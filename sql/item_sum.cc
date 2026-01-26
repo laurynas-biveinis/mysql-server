@@ -1339,7 +1339,7 @@ void Aggregator_distinct::clear() {
 */
 
 bool Aggregator_distinct::add() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (const_distinct == CONST_NULL) return false;
 
@@ -1349,11 +1349,11 @@ bool Aggregator_distinct::add() {
 
     if (const_distinct == CONST_NOT_NULL) {
       assert(item_sum->fixed);
-      Item_sum_count *sum = (Item_sum_count *)item_sum;
+      auto *const sum = down_cast<Item_sum_count *>(item_sum);
       sum->count = 1;
       return false;
     }
-    if (copy_funcs(tmp_table_param, *thd)) return true;
+    if (copy_funcs(tmp_table_param, thd)) return true;
 
     for (Field **field = table->field; *field; field++)
       if ((*field)->is_real_null()) return false;  // Don't count NULL
@@ -1381,13 +1381,13 @@ bool Aggregator_distinct::add() {
     }
     return false;
   } else {
-    const enum_check_fields saved_value = thd->check_for_truncated_fields;
+    const auto saved_value = thd.check_for_truncated_fields;
     auto reset_check_truncated_fields = create_scope_guard(
-        [thd, saved_value] { thd->check_for_truncated_fields = saved_value; });
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
+        [&thd, saved_value] { thd.check_for_truncated_fields = saved_value; });
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
 
     item_sum->get_arg(0)->save_in_field(table->field[0], false);
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       return true;
     }
     if (table->field[0]->is_null()) return false;
@@ -4525,8 +4525,8 @@ void Item_func_group_concat::clear() {
 
 bool Item_func_group_concat::add() {
   if (m_null_executed) return false;
-  THD *thd = current_thd;
-  if (copy_funcs(tmp_table_param, *thd)) return true;
+  auto &thd = *current_thd;
+  if (copy_funcs(tmp_table_param, thd)) return true;
 
   for (uint i = 0; i < m_field_arg_count; i++) {
     Item *item = args[i];
@@ -6007,13 +6007,13 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
 }
 
 bool Item_sum_json::do_itemize(Parse_context *pc, Item **res) {
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
 
   if (m_json_constructor_null_clause ==
           Json_constructor_null_clause::ABSENT_ON_NULL &&
       !(lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW ||
-        thd->parsing_json_duality_view)) {
+        thd.parsing_json_duality_view)) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "JSON constructor null clause ABSENT ON NULL in JSON_ARRAYAGG");
     return true;
@@ -6279,13 +6279,13 @@ bool Item_sum_json_array::add() {
   assert(fixed);
   assert(arg_count == 1);
 
-  const THD *thd = base_query_block->parent_lex->thd;
+  const auto &thd = *base_query_block->parent_lex->thd;
   /*
      Checking if an error happened inside one of the functions that have no
      way of returning an error status. (reset_field(), update_field() or
      clear())
    */
-  if (thd->is_error()) return error_json();
+  if (thd.is_error()) return error_json();
 
   try {
     if (m_is_window_function) {
@@ -6341,21 +6341,21 @@ bool Item_sum_json_object::add() {
   assert(fixed);
   assert(arg_count == 2);
 
-  const THD *thd = base_query_block->parent_lex->thd;
+  const auto &thd = *base_query_block->parent_lex->thd;
   /*
      Checking if an error happened inside one of the functions that have no
      way of returning an error status. (reset_field(), update_field() or
      clear())
    */
-  if (thd->is_error()) return error_json();
+  if (thd.is_error()) return error_json();
 
   try {
     // key
-    Item *key_item = args[0];
+    auto *const key_item = args[0];
     const char *safep;   // contents of key_item, possibly converted
     size_t safe_length;  // length of safep
 
-    if (get_json_object_member_name(thd, key_item, &m_tmp_key_value,
+    if (get_json_object_member_name(&thd, key_item, &m_tmp_key_value,
                                     &m_conversion_buffer, &safep, &safe_length))
       return error_json();
 
@@ -6782,10 +6782,9 @@ bool Item_sum_collect::add() {
   assert(fixed);
   assert(arg_count == 1);
 
-  THD *thd = base_query_block->parent_lex->thd;
+  auto &thd = *base_query_block->parent_lex->thd;
 
-  GeometryExtractionResult geometryExtractionResult =
-      ExtractGeometry(*args, thd, func_name());
+  auto geometryExtractionResult = ExtractGeometry(*args, &thd, func_name());
 
   std::unique_ptr<gis::Geometry> currentGeometry;
   gis::srid_t currentSrid = 0;

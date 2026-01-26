@@ -7991,11 +7991,11 @@ bool TABLE::setup_partial_update(bool logical_diffs) {
   DBUG_TRACE;
   assert(m_partial_update_info == nullptr);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (!has_columns_marked_for_partial_update()) return false;
 
-  Opt_trace_context *trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (trace->is_started()) {
     const Opt_trace_object trace_wrapper(trace);
     Opt_trace_object trace_partial_update(trace, "json_partial_update");
@@ -8008,28 +8008,28 @@ bool TABLE::setup_partial_update(bool logical_diffs) {
     }
   }
 
-  m_partial_update_info = new (thd->mem_root)
+  m_partial_update_info = new (thd.mem_root)
       Partial_update_info(this, m_partial_update_columns, logical_diffs);
-  return thd->is_error();
+  return thd.is_error();
 }
 
 bool TABLE::setup_partial_update() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   const bool logical_diffs =
-      (thd->variables.binlog_row_value_options & PARTIAL_JSON_UPDATES) != 0 &&
+      (thd.variables.binlog_row_value_options & PARTIAL_JSON_UPDATES) != 0 &&
       mysql_bin_log.is_open() &&
-      (thd->variables.option_bits & OPTION_BIN_LOG) != 0 &&
-      thd->is_current_stmt_binlog_format_row();
+      (thd.variables.option_bits & OPTION_BIN_LOG) != 0 &&
+      thd.is_current_stmt_binlog_format_row();
   DBUG_PRINT("info", ("TABLE::setup_partial_update(): logical_diffs=%d "
                       "because binlog_row_value_options=%d binlog.is_open=%d "
                       "sql_log_bin=%d rbr=%d",
                       logical_diffs,
-                      (thd->variables.binlog_row_value_options &
+                      (thd.variables.binlog_row_value_options &
                        PARTIAL_JSON_UPDATES) != 0,
                       mysql_bin_log.is_open(),
-                      (thd->variables.option_bits & OPTION_BIN_LOG) != 0,
-                      thd->is_current_stmt_binlog_format_row()));
+                      (thd.variables.option_bits & OPTION_BIN_LOG) != 0,
+                      thd.is_current_stmt_binlog_format_row()));
   return setup_partial_update(logical_diffs);
 }
 

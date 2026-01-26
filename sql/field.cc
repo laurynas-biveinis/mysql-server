@@ -1710,12 +1710,12 @@ type_conversion_status Field_num::check_int(const CHARSET_INFO *cs,
                                             const char *int_end, int error) {
   /* Test if we get an empty string or wrong integer */
   if (str == int_end || error == MY_ERRNO_EDOM) {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
     const ErrConvString err(str, length, cs);
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "integer", err.ptr(),
-        field_name, thd->get_stmt_da()->current_row_for_condition());
+        &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "integer", err.ptr(),
+        field_name, thd.get_stmt_da()->current_row_for_condition());
     return TYPE_ERR_BAD_VALUE;
   }
   /* Test if we have garbage at the end of the given string. */
@@ -2027,11 +2027,11 @@ bool Field::compatible_field_size(uint field_metadata, Relay_log_info *, uint16,
 type_conversion_status Field::store(const char *to, size_t length,
                                     const CHARSET_INFO *cs,
                                     enum_check_fields check_level) {
-  THD *thd = current_thd;
-  const enum_check_fields old_check_level = thd->check_for_truncated_fields;
-  thd->check_for_truncated_fields = check_level;
-  const type_conversion_status res = store(to, length, cs);
-  thd->check_for_truncated_fields = old_check_level;
+  auto &thd = *current_thd;
+  const auto old_check_level = thd.check_for_truncated_fields;
+  thd.check_for_truncated_fields = check_level;
+  const auto res = store(to, length, cs);
+  thd.check_for_truncated_fields = old_check_level;
   return res;
 }
 
@@ -2438,7 +2438,7 @@ type_conversion_status Field_decimal::store(const char *from_arg, size_t len,
   String tmp(buff, sizeof(buff), &my_charset_bin);
   const uchar *from = pointer_cast<const uchar *>(from_arg);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   /* Convert character set if the old one is multi uchar */
   if (cs->mbmaxlen > 1) {
@@ -2562,7 +2562,7 @@ type_conversion_status Field_decimal::store(const char *from_arg, size_t len,
     it makes the code easier to read.
   */
 
-  if (thd->check_for_truncated_fields) {
+  if (thd.check_for_truncated_fields) {
     // Skip end spaces
     for (; from != end && my_isspace(&my_charset_bin, *from); from++)
       ;
@@ -2717,7 +2717,7 @@ type_conversion_status Field_decimal::store(const char *from_arg, size_t len,
   if (expo_sign_char == '-') {
     while (frac_digits_added_zeros-- > 0) {
       if (pos == right_wall) {
-        if (thd->check_for_truncated_fields &&
+        if (thd.check_for_truncated_fields &&
             !has_incremented_num_truncated_fields)
           break;  // Go on below to see if we lose non zero digits
         return TYPE_OK;
@@ -3080,18 +3080,18 @@ type_conversion_status Field_new_decimal::store(
   my_decimal decimal_value;
   DBUG_TRACE;
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   const int err =
       str2my_decimal(E_DEC_FATAL_ERROR & ~(E_DEC_OVERFLOW | E_DEC_BAD_NUM),
                      from, length, charset_arg, &decimal_value);
 
-  if (err != 0 && !thd->lex->is_ignore() && thd->is_strict_mode()) {
+  if (err != 0 && !thd.lex->is_ignore() && thd.is_strict_mode()) {
     const ErrConvString errmsg(from, length, charset_arg);
-    const Diagnostics_area *da = thd->get_stmt_da();
+    const auto *const da = thd.get_stmt_da();
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
+        &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
         errmsg.ptr(), field_name, da->current_row_for_condition());
     if (err == E_DEC_BAD_NUM) return store_value(&decimal_value);
     // Ensure that we always store something for virtual generated columns.
@@ -3100,7 +3100,7 @@ type_conversion_status Field_new_decimal::store(
   }
 
   if (err != 0) {
-    set_decimal_warning(thd, this, err, &decimal_value, from, length,
+    set_decimal_warning(&thd, this, err, &decimal_value, from, length,
                         charset_arg);
   }
 #ifndef NDEBUG
@@ -3118,20 +3118,20 @@ type_conversion_status Field_new_decimal::store(
 type_conversion_status store_internal_with_error_check(Field_new_decimal *field,
                                                        int err,
                                                        my_decimal *value) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  type_conversion_status stat = TYPE_OK;
+  auto stat = TYPE_OK;
   if (err == E_DEC_OVERFLOW) {
     field->set_value_on_overflow(value, value->sign());
     stat = TYPE_WARN_OUT_OF_RANGE;
   } else if (err == E_DEC_TRUNCATED) {
     stat = TYPE_NOTE_TRUNCATED;
   }
-  const uint cond_count = thd->get_stmt_da()->cond_count();
-  const type_conversion_status store_stat = field->store_value(value);
+  const auto cond_count = thd.get_stmt_da()->cond_count();
+  const auto store_stat = field->store_value(value);
   if (store_stat != TYPE_OK)
     return store_stat;
-  else if (err != 0 && thd->get_stmt_da()->cond_count() == cond_count) {
+  else if (err != 0 && thd.get_stmt_da()->cond_count() == cond_count) {
     /* Only issue a warning if store_value doesn't issue an warning */
     field->warn_if_overflow(err);
   }
@@ -4273,25 +4273,24 @@ type_conversion_status Field_real::store_time(MYSQL_TIME *ltime, uint8) {
 
 type_conversion_status Field_float::store(const char *from, size_t len,
                                           const CHARSET_INFO *cs) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   int conv_error;
-  type_conversion_status error = TYPE_OK;
+  auto error = TYPE_OK;
   const char *end;
   const double nr = my_strntod(cs, from, len, &end, &conv_error);
   if (conv_error != 0 || end == from ||
       (from + len != end && !check_if_only_end_space(cs, end, from + len) &&
-       thd->check_for_truncated_fields)) {
+       thd.check_for_truncated_fields)) {
     if (conv_error != 0) {
       set_warning(Sql_condition::SL_WARNING, ER_WARN_DATA_OUT_OF_RANGE, 1);
     } else {
       const ErrConvString err(from, len, cs);
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "FLOAT",
-          err.ptr(), field_name,
-          thd->get_stmt_da()->current_row_for_condition());
-      thd->num_truncated_fields += 1;
+          &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "FLOAT", err.ptr(),
+          field_name, thd.get_stmt_da()->current_row_for_condition());
+      thd.num_truncated_fields += 1;
     }
     error = conv_error != 0 ? TYPE_WARN_OUT_OF_RANGE : TYPE_WARN_TRUNCATED;
   }
@@ -4449,25 +4448,24 @@ void Field_float::sql_type(String &res) const {
 
 type_conversion_status Field_double::store(const char *from, size_t len,
                                            const CHARSET_INFO *cs) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   int conv_error;
-  type_conversion_status error = TYPE_OK;
+  auto error = TYPE_OK;
   const char *end;
   const double nr = my_strntod(cs, from, len, &end, &conv_error);
   if (conv_error != 0 || end == from ||
       (from + len != end && !check_if_only_end_space(cs, end, from + len) &&
-       thd->check_for_truncated_fields)) {
+       thd.check_for_truncated_fields)) {
     if (conv_error != 0) {
       set_warning(Sql_condition::SL_WARNING, ER_WARN_DATA_OUT_OF_RANGE, 1);
     } else {
       const ErrConvString err(from, len, cs);
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "DOUBLE",
-          err.ptr(), field_name,
-          thd->get_stmt_da()->current_row_for_condition());
-      thd->num_truncated_fields += 1;
+          &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "DOUBLE", err.ptr(),
+          field_name, thd.get_stmt_da()->current_row_for_condition());
+      thd.num_truncated_fields += 1;
     }
     error = conv_error != 0 ? TYPE_WARN_OUT_OF_RANGE : TYPE_WARN_TRUNCATED;
   }
@@ -5032,10 +5030,10 @@ type_conversion_status Field_temporal_with_date::convert_number_to_TIME(
 type_conversion_status Field_temporal_with_date::store_time(Time_val time,
                                                             uint8) {
   // Convert TIME to DATETIME before insertion
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   MYSQL_TIME mtime1 = MYSQL_TIME(time);
   MYSQL_TIME mtime2;
-  time_to_datetime(thd, &mtime1, &mtime2);
+  time_to_datetime(&thd, &mtime1, &mtime2);
   int warnings = 0;
   type_conversion_status error = store_internal_adjust_frac(&mtime2, &warnings);
   if (warnings != 0 &&
@@ -5069,9 +5067,9 @@ type_conversion_status Field_temporal_with_date::store_time(MYSQL_TIME *ltime,
       break;
     case MYSQL_TIMESTAMP_TIME: {
       /* Convert TIME to DATETIME */
-      THD *thd = current_thd;
+      auto &thd = *current_thd;
       MYSQL_TIME ltime2;
-      time_to_datetime(thd, ltime, &ltime2);
+      time_to_datetime(&thd, ltime, &ltime2);
       error = store_internal_adjust_frac(&ltime2, &warnings);
       break;
     }
@@ -5267,9 +5265,9 @@ void Field_timestamp::store_timestamp_internal(const my_timeval *tm) {
 
 type_conversion_status Field_timestamp::store_internal(const MYSQL_TIME *ltime,
                                                        int *warnings) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   my_timeval tm;
-  convert_TIME_to_timestamp(ltime, *thd->time_zone(), &tm, warnings);
+  convert_TIME_to_timestamp(ltime, *thd.time_zone(), &tm, warnings);
   const type_conversion_status error =
       time_warning_to_type_conversion_status(*warnings);
   store_timestamp_internal(&tm);
@@ -5304,8 +5302,8 @@ void Field_timestamp::sql_type(String &res) const {
 }
 
 bool Field_timestamp::get_date_internal(MYSQL_TIME *ltime) const {
-  THD *thd = current_thd;
-  return get_date_internal_at(thd->time_zone(), ltime);
+  auto &thd = *current_thd;
+  return get_date_internal_at(thd.time_zone(), ltime);
 }
 
 bool Field_timestamp::get_date_internal_at_utc(MYSQL_TIME *ltime) const {
@@ -5313,8 +5311,8 @@ bool Field_timestamp::get_date_internal_at_utc(MYSQL_TIME *ltime) const {
 }
 
 bool Field_timestamp::get_timestamp(my_timeval *tm, int *) const {
-  THD *thd = current_thd;
-  thd->time_zone_used = true;
+  auto &thd = *current_thd;
+  thd.time_zone_used = true;
   assert(!is_null());
   my_timestamp_from_binary(tm, ptr, dec);
   return false;
@@ -5626,10 +5624,10 @@ type_conversion_status Field_year::store(double nr) {
 
 type_conversion_status Field_year::store_time(Time_val time, uint8) {
   // Get year value from current date, time value is actually ignored.
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   MYSQL_TIME mtime1 = MYSQL_TIME(time);
   MYSQL_TIME mtime2;
-  time_to_datetime(thd, &mtime1, &mtime2);
+  time_to_datetime(&thd, &mtime1, &mtime2);
   return store(mtime2.year, false);
 }
 
@@ -5637,9 +5635,9 @@ type_conversion_status Field_year::store_time(MYSQL_TIME *ltime, uint8) {
   if (ltime->time_type != MYSQL_TIMESTAMP_DATETIME &&
       ltime->time_type != MYSQL_TIMESTAMP_DATE) {
     /* Convert time to datetime, then store year of the result */
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
     MYSQL_TIME ltime2;
-    time_to_datetime(thd, ltime, &ltime2);
+    time_to_datetime(&thd, ltime, &ltime2);
     return store(ltime2.year, false);
   }
   return store(ltime->year, false);
@@ -5846,9 +5844,9 @@ my_time_flags_t Field_datetime::date_flags(const THD *thd) const {
 
 void Field_datetime::store_timestamp_internal(const my_timeval *tm) {
   MYSQL_TIME mysql_time;
-  THD *thd = current_thd;
-  thd->variables.time_zone->gmt_sec_to_TIME(&mysql_time, *tm);
-  thd->time_zone_used = true;
+  auto &thd = *current_thd;
+  thd.variables.time_zone->gmt_sec_to_TIME(&mysql_time, *tm);
+  thd.time_zone_used = true;
   int warnings = 0;
   store_internal(&mysql_time, &warnings);
 }
@@ -5945,7 +5943,7 @@ type_conversion_status Field_longstr::check_string_copy_error(
     const CHARSET_INFO *from_cs, const CHARSET_INFO *to_cs) {
   const char *pos;
   char tmp[32];
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (!(pos = well_formed_error_pos) && !(pos = cannot_convert_error_pos))
     return report_if_important_data(from_end_pos, end, count_spaces);
@@ -5958,9 +5956,9 @@ type_conversion_status Field_longstr::check_string_copy_error(
     return TYPE_ERR_BAD_VALUE;
   } else {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "string", tmp,
-        field_name, thd->get_stmt_da()->current_row_for_condition());
+        &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "string", tmp,
+        field_name, thd.get_stmt_da()->current_row_for_condition());
 
     if (well_formed_error_pos != nullptr) return TYPE_WARN_INVALID_STRING;
 
@@ -5992,12 +5990,12 @@ type_conversion_status Field_longstr::report_if_important_data(
     const char *pstr, const char *end, bool count_spaces) {
   if (pstr < end)  // String is truncated
   {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     if (test_if_important_data(field_charset, pstr, end)) {
       // Warning should only be written when check_for_truncated_fields is set
-      if (thd->check_for_truncated_fields) {
-        if (!thd->lex->is_ignore() && thd->is_strict_mode())
+      if (thd.check_for_truncated_fields) {
+        if (!thd.lex->is_ignore() && thd.is_strict_mode())
           set_warning(Sql_condition::SL_WARNING, ER_DATA_TOO_LONG, 1);
         else
           set_warning(Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED, 1);
@@ -6005,7 +6003,7 @@ type_conversion_status Field_longstr::report_if_important_data(
       return TYPE_WARN_TRUNCATED;
     } else if (count_spaces) {
       // If we lost only spaces then produce a NOTE, not a WARNING
-      if (thd->check_for_truncated_fields) {
+      if (thd.check_for_truncated_fields) {
         set_warning(Sql_condition::SL_NOTE, WARN_DATA_TRUNCATED, 1);
       }
       return TYPE_NOTE_TRUNCATED;
@@ -6061,9 +6059,9 @@ type_conversion_status Field_str::store(double nr) {
     length = my_gcvt(nr, MY_GCVT_ARG_DOUBLE, local_char_length, buff, &error);
 
   if (error) {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
-    if (!thd->lex->is_ignore() && thd->is_strict_mode())
+    if (!thd.lex->is_ignore() && thd.is_strict_mode())
       set_warning(Sql_condition::SL_WARNING, ER_DATA_TOO_LONG, 1);
     else
       set_warning(Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED, 1);
@@ -6900,7 +6898,7 @@ type_conversion_status Field_blob::store_internal(const char *from,
   char buff[STRING_BUFFER_USUAL_SIZE], *tmp;
   String tmpstr(buff, sizeof(buff), &my_charset_bin);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   /*
     If the 'from' address is in the range of the temporary 'value'-
@@ -6917,8 +6915,8 @@ type_conversion_status Field_blob::store_internal(const char *from,
     if (!String::needs_conversion_on_storage(length, cs, field_charset)) {
       if (length > max_len) {
         store_ptr_and_length(from, max_len);
-        if (thd->check_for_truncated_fields) {
-          if (thd->is_strict_mode() && !thd->lex->is_ignore())
+        if (thd.check_for_truncated_fields) {
+          if (thd.is_strict_mode() && !thd.lex->is_ignore())
             set_warning(Sql_condition::SL_WARNING, ER_DATA_TOO_LONG, 1);
           else
             set_warning(Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED, 1);
@@ -9694,22 +9692,22 @@ bool Field::set_warning(Sql_condition::enum_severity_level level, uint code,
     will have table == NULL.
   */
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  if (!thd->check_for_truncated_fields)
+  if (!thd.check_for_truncated_fields)
     return level >= Sql_condition::SL_WARNING;
 
-  thd->num_truncated_fields += truncate_increment;
+  thd.num_truncated_fields += truncate_increment;
 
-  if (thd->lex->sql_command != SQLCOM_INSERT &&
-      thd->lex->sql_command != SQLCOM_INSERT_SELECT &&
-      thd->lex->sql_command != SQLCOM_REPLACE &&
-      thd->lex->sql_command != SQLCOM_REPLACE_SELECT) {
+  if (thd.lex->sql_command != SQLCOM_INSERT &&
+      thd.lex->sql_command != SQLCOM_INSERT_SELECT &&
+      thd.lex->sql_command != SQLCOM_REPLACE &&
+      thd.lex->sql_command != SQLCOM_REPLACE_SELECT) {
     // We aggregate warnings from only INSERT and REPLACE statements.
 
-    push_warning_printf(thd, level, code, ER_THD_NONCONST(thd, code),
+    push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
                         field_name,
-                        thd->get_stmt_da()->current_row_for_condition());
+                        thd.get_stmt_da()->current_row_for_condition());
 
     return false;
   }
@@ -9723,22 +9721,22 @@ bool Field::set_warning(Sql_condition::enum_severity_level level, uint code,
 
   if (current_warning_mask) {
     if (!(m_warnings_pushed & current_warning_mask)) {
-      push_warning_printf(thd, level, code, ER_THD_NONCONST(thd, code),
+      push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
                           field_name,
-                          thd->get_stmt_da()->current_row_for_condition());
+                          thd.get_stmt_da()->current_row_for_condition());
       m_warnings_pushed |= current_warning_mask;
     }
   } else if (code == ER_NO_DEFAULT_FOR_VIEW_FIELD) {
     if (!(m_warnings_pushed & NO_DEFAULT_FOR_VIEW_FIELD_PUSHED)) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_VIEW_FIELD,
-          ER_THD(thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view_db_name, view_name);
+          &thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_VIEW_FIELD,
+          ER_THD(&thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view_db_name, view_name);
       m_warnings_pushed |= NO_DEFAULT_FOR_VIEW_FIELD_PUSHED;
     }
   } else {
-    push_warning_printf(thd, level, code, ER_THD_NONCONST(thd, code),
+    push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
                         field_name,
-                        thd->get_stmt_da()->current_row_for_condition());
+                        thd.get_stmt_da()->current_row_for_condition());
   }
 
   return false;
@@ -9748,14 +9746,14 @@ bool Field_temporal::set_datetime_warning(
     Sql_condition::enum_severity_level level, uint code,
     const ErrConvString &val, enum_mysql_timestamp_type ts_type,
     int truncate_increment) {
-  THD *thd = current_thd;
-  if ((!thd->lex->is_ignore() &&
-       ((thd->variables.sql_mode & MODE_STRICT_ALL_TABLES) ||
-        (thd->variables.sql_mode & MODE_STRICT_TRANS_TABLES &&
-         !thd->get_transaction()->cannot_safely_rollback(
+  auto &thd = *current_thd;
+  if ((!thd.lex->is_ignore() &&
+       ((thd.variables.sql_mode & MODE_STRICT_ALL_TABLES) ||
+        (thd.variables.sql_mode & MODE_STRICT_TRANS_TABLES &&
+         !thd.get_transaction()->cannot_safely_rollback(
              Transaction_ctx::STMT)))) ||
       set_warning(level, code, truncate_increment))
-    return make_truncated_value_warning(thd, level, val, ts_type, field_name);
+    return make_truncated_value_warning(&thd, level, val, ts_type, field_name);
 
   return false;
 }
@@ -10105,14 +10103,14 @@ size_t Field_typed_array::make_sort_key(Json_wrapper *wr, uchar *to,
       break;
   }
 #endif
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   // Force error on bad data
 #ifndef NDEBUG
   const bool res =
 #endif
-      save_json_to_field(thd, m_conv_item->field, wr, true);
+      save_json_to_field(&thd, m_conv_item->field, wr, true);
   // Data should be already properly converted so no error is expected here
-  assert(!res && !thd->is_error());
+  assert(!res && !thd.is_error());
 
   return m_conv_item->field->make_sort_key(to, length);
 }

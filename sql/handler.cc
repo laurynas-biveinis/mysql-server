@@ -3896,8 +3896,8 @@ inline ulonglong prev_insert_id(ulonglong nr,
 int handler::update_auto_increment() {
   ulonglong nr, nb_reserved_values = 0;
   bool append = false;
-  THD *thd = table->in_use;
-  struct System_variables *variables = &thd->variables;
+  auto &thd = *table->in_use;
+  auto *const variables = &thd.variables;
   assert(table_share->tmp_table != NO_TMP_TABLE || m_lock_type != F_UNLCK);
   DBUG_TRACE;
 
@@ -3909,12 +3909,12 @@ int handler::update_auto_increment() {
 
   if ((nr = table->next_number_field->val_int()) != 0 ||
       (table->autoinc_field_has_explicit_non_null_value &&
-       thd->variables.sql_mode & MODE_NO_AUTO_VALUE_ON_ZERO)) {
+       thd.variables.sql_mode & MODE_NO_AUTO_VALUE_ON_ZERO)) {
     /*
       First test if the query was aborted due to strict mode constraints.
     */
-    if (thd->is_error() &&
-        thd->get_stmt_da()->mysql_errno() == ER_TRUNCATED_WRONG_VALUE)
+    if (thd.is_error() &&
+        thd.get_stmt_da()->mysql_errno() == ER_TRUNCATED_WRONG_VALUE)
       return HA_ERR_AUTOINC_ERANGE;
 
     /*
@@ -3947,7 +3947,7 @@ int handler::update_auto_increment() {
 
   if ((nr = next_insert_id) >= auto_inc_interval_for_cur_row.maximum()) {
     /* next_insert_id is beyond what is reserved, so we reserve more. */
-    const Discrete_interval *forced = thd->auto_inc_intervals_forced.get_next();
+    const auto *const forced = thd.auto_inc_intervals_forced.get_next();
     if (forced != nullptr) {
       nr = forced->minimum();
       /*
@@ -3981,13 +3981,13 @@ int handler::update_auto_increment() {
       if ((auto_inc_intervals_count == 0) && (estimation_rows_to_insert > 0))
         nb_desired_values = estimation_rows_to_insert;
       else if ((auto_inc_intervals_count == 0) &&
-               (thd->lex->bulk_insert_row_cnt > 0)) {
+               (thd.lex->bulk_insert_row_cnt > 0)) {
         /*
           For multi-row inserts, if the bulk inserts cannot be started, the
           handler::estimation_rows_to_insert will not be set. But we still
           want to reserve the autoinc values.
         */
-        nb_desired_values = thd->lex->bulk_insert_row_cnt;
+        nb_desired_values = thd.lex->bulk_insert_row_cnt;
       } else /* go with the increasing defaults */
       {
         /* avoid overflow in formula, with this if() */
@@ -4038,8 +4038,8 @@ int handler::update_auto_increment() {
     /*
       first test if the query was aborted due to strict mode constraints
     */
-    if (thd->is_error() &&
-        thd->get_stmt_da()->mysql_errno() == ER_WARN_DATA_OUT_OF_RANGE)
+    if (thd.is_error() &&
+        thd.get_stmt_da()->mysql_errno() == ER_WARN_DATA_OUT_OF_RANGE)
       return HA_ERR_AUTOINC_ERANGE;
 
     /*
@@ -4059,8 +4059,8 @@ int handler::update_auto_increment() {
                                           variables->auto_increment_increment);
     auto_inc_intervals_count++;
     /* Row-based replication does not need to store intervals in binlog */
-    if (mysql_bin_log.is_open() && !thd->is_current_stmt_binlog_format_row())
-      thd->auto_inc_intervals_in_cur_stmt_for_binlog.append(
+    if (mysql_bin_log.is_open() && !thd.is_current_stmt_binlog_format_row())
+      thd.auto_inc_intervals_in_cur_stmt_for_binlog.append(
           auto_inc_interval_for_cur_row.minimum(),
           auto_inc_interval_for_cur_row.values(),
           variables->auto_increment_increment);
@@ -4330,8 +4330,8 @@ bool handler::is_fatal_error(int error) {
     - table->alias
 */
 void handler::print_error(int error, myf errflag) {
-  THD *thd = current_thd;
-  Foreign_key_error_handler foreign_key_error_handler(thd, this);
+  auto &thd = *current_thd;
+  Foreign_key_error_handler foreign_key_error_handler(&thd, this);
 
   DBUG_TRACE;
   DBUG_PRINT("enter", ("error: %d", error));
@@ -4471,12 +4471,12 @@ void handler::print_error(int error, myf errflag) {
         Manipulate the error message while handling the error
         condition based on the access check.
       */
-      thd->push_internal_handler(&foreign_key_error_handler);
+      thd.push_internal_handler(&foreign_key_error_handler);
       get_error_message(error, &str);
       std::string err_msg = str.c_ptr_safe();
       err_msg = " (" + err_msg + ")";
       my_error(ER_ROW_IS_REFERENCED_2, errflag, err_msg.c_str());
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
       return;
     }
     case HA_ERR_NO_REFERENCED_ROW: {
@@ -4485,12 +4485,12 @@ void handler::print_error(int error, myf errflag) {
         Manipulate the error message while handling the error
         condition based on the access check.
       */
-      thd->push_internal_handler(&foreign_key_error_handler);
+      thd.push_internal_handler(&foreign_key_error_handler);
       get_error_message(error, &str);
       std::string err_msg = str.c_ptr_safe();
       err_msg = " (" + err_msg + ")";
       my_error(ER_NO_REFERENCED_ROW_2, errflag, err_msg.c_str());
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
       return;
     }
     case HA_ERR_TABLE_DEF_CHANGED:
@@ -6356,17 +6356,17 @@ ha_rows handler::multi_range_read_info_const(uint keyno, RANGE_SEQ_IF *seq,
   range_seq_t seq_it;
   ha_rows rows, total_rows = 0;
   uint n_ranges = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   *force_default_mrr = false;
 
   /* Default MRR implementation doesn't need buffer */
   *bufsz = 0;
 
-  DBUG_EXECUTE_IF("bug13822652_2", thd->killed = THD::KILL_QUERY;);
+  DBUG_EXECUTE_IF("bug13822652_2", thd.killed = THD::KILL_QUERY;);
 
   seq_it = seq->init(seq_init_param, n_ranges, *flags);
   while (!seq->next(seq_it, &range)) {
-    if (unlikely(thd->killed != 0)) return HA_POS_ERROR;
+    if (unlikely(thd.killed != 0)) return HA_POS_ERROR;
 
     n_ranges++;
     key_range *min_endp, *max_endp;
@@ -6469,7 +6469,7 @@ ha_rows handler::multi_range_read_info_const(uint keyno, RANGE_SEQ_IF *seq,
 
   // Cost computation.
   assert(cost->is_zero());
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     cost->add_cpu(EstimateIndexRangeScanCost(
         table, keyno, RangeScanType::kMultiRange, n_ranges, total_rows));
   } else {
@@ -7148,13 +7148,13 @@ ha_rows DsMrr_impl::dsmrr_info_const(uint keyno, RANGE_SEQ_IF *seq,
 bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
                                  uint *bufsz, Cost_estimate *cost) {
   bool res;
-  THD *thd = current_thd;
-  Table_ref *tl = table->pos_in_table_list;
+  auto &thd = *current_thd;
+  auto *const tl = table->pos_in_table_list;
   const bool mrr_on =
-      hint_key_state(thd, tl, keyno, MRR_HINT_ENUM, OPTIMIZER_SWITCH_MRR);
+      hint_key_state(&thd, tl, keyno, MRR_HINT_ENUM, OPTIMIZER_SWITCH_MRR);
   const bool force_dsmrr_by_hints =
-      hint_key_state(thd, tl, keyno, MRR_HINT_ENUM, 0) ||
-      hint_table_state(thd, tl, BKA_HINT_ENUM, 0);
+      hint_key_state(&thd, tl, keyno, MRR_HINT_ENUM, 0) ||
+      hint_table_state(&thd, tl, BKA_HINT_ENUM, 0);
 
   if (!(mrr_on || force_dsmrr_by_hints) ||
       *flags & (HA_MRR_INDEX_ONLY | HA_MRR_SORTED) ||  // Unsupported by DS-MRR
@@ -7177,7 +7177,7 @@ bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
     c) Since there is an initial setup cost of DS-MRR, so it is only
        considered if at least 50 records will be read.
   */
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED) &&
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED) &&
       !force_dsmrr_by_hints) {
     /*
       If the storage engine has a database buffer we use this as the
@@ -7208,7 +7208,7 @@ bool DsMrr_impl::choose_mrr_impl(uint keyno, ha_rows rows, uint *flags,
   */
   const bool force_dsmrr =
       (force_dsmrr_by_hints ||
-       !thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED));
+       !thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MRR_COST_BASED));
 
   if (force_dsmrr && dsmrr_cost.total_cost() > cost->total_cost())
     dsmrr_cost = *cost;

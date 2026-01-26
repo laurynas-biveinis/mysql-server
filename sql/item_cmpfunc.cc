@@ -1116,7 +1116,7 @@ static ulonglong get_date_from_str(THD *thd, String *str,
 */
 bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
                                          ulonglong *const_value) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   assert(str_arg->result_type() == STRING_RESULT);
   /*
     Don't use cache while in the context analysis mode only (i.e. for
@@ -1125,8 +1125,8 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
     confuse storage engines since in context analysis mode tables
     aren't locked.
   */
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
-      str_arg->may_evaluate_const(thd)) {
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+      str_arg->may_evaluate_const(&thd)) {
     ulonglong value;
     if (str_arg->data_type() == MYSQL_TYPE_TIME) {
       // Convert from TIME to DATETIME numeric packed value
@@ -1139,19 +1139,20 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
           (date_arg_type == MYSQL_TYPE_DATE ? MYSQL_TIMESTAMP_DATE
                                             : MYSQL_TIMESTAMP_DATETIME);
       String tmp;
-      String *str_val = str_arg->val_str(&tmp);
+      auto *const str_val = str_arg->val_str(&tmp);
       if (str_arg->null_value) return true;
       bool error;
-      value = get_date_from_str(thd, str_val, t_type, date_arg->item_name.ptr(),
+      value = get_date_from_str(&thd, str_val, t_type, date_arg->item_name.ptr(),
                                 &error);
       if (error) {
-        const char *typestr = (date_arg_type == MYSQL_TYPE_DATE) ? "DATE"
-                              : (date_arg_type == MYSQL_TYPE_DATETIME)
-                                  ? "DATETIME"
-                                  : "TIMESTAMP";
+        const auto *const typestr = (date_arg_type == MYSQL_TYPE_DATE)
+                                        ? "DATE"
+                                        : (date_arg_type == MYSQL_TYPE_DATETIME)
+                                              ? "DATETIME"
+                                              : "TIMESTAMP";
 
         const ErrConvString err(str_val->ptr(), str_val->length(),
-                                thd->variables.character_set_client);
+                                thd.variables.character_set_client);
         my_error(ER_WRONG_VALUE, MYF(0), typestr, err.ptr());
 
         return true;
@@ -1377,9 +1378,9 @@ bool Arg_comparator::set_cmp_func(Item_func *owner_arg, Item **left_arg,
     type = DECIMAL_RESULT;
   }
 
-  THD *thd = current_thd;
-  left = cache_converted_constant(thd, left, &left_cache, type);
-  right = cache_converted_constant(thd, right, &right_cache, type);
+  auto &thd = *current_thd;
+  left = cache_converted_constant(&thd, left, &left_cache, type);
+  right = cache_converted_constant(&thd, right, &right_cache, type);
   return set_compare_func(owner_arg, type);
 }
 
@@ -1406,7 +1407,7 @@ bool Arg_comparator::set_cmp_func(Item_func *owner_arg, Item **left_arg,
    @returns true if error (OOM), false otherwise.
  */
 bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Item *cast = nullptr;
   switch (type) {
     case MYSQL_TYPE_DATETIME: {
@@ -1433,10 +1434,10 @@ bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
   }
   if (cast == nullptr) return true;
 
-  if (fix_new_item && cast->fix_fields(thd, item)) {
+  if (fix_new_item && cast->fix_fields(&thd, item)) {
     return true;
   }
-  thd->change_item_tree(item, cast);
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1451,11 +1452,11 @@ bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
  */
 bool wrap_in_decimal_cast(Item **item, int precision, int scale,
                           bool fix_new_item) {
-  THD *thd = current_thd;
-  Item *cast = new Item_typecast_decimal(POS(), *item, precision, scale);
+  auto &thd = *current_thd;
+  auto *const cast = new Item_typecast_decimal(POS(), *item, precision, scale);
   if (cast == nullptr) return true;
-  if (fix_new_item && cast->fix_fields(thd, item)) return true;
-  thd->change_item_tree(item, cast);
+  if (fix_new_item && cast->fix_fields(&thd, item)) return true;
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1468,7 +1469,7 @@ bool wrap_in_decimal_cast(Item **item, int precision, int scale,
    @returns true if an error occurs, false otherwise.
  */
 bool wrap_in_int_cast(Item **item, bool is_unsigned, bool fix_new_item) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Item *cast = nullptr;
   if (is_unsigned) {
     cast = new Item_typecast_unsigned(POS(), *item);
@@ -1477,8 +1478,8 @@ bool wrap_in_int_cast(Item **item, bool is_unsigned, bool fix_new_item) {
   }
   if (cast == nullptr) return true;
 
-  if (fix_new_item && cast->fix_fields(thd, item)) return true;
-  thd->change_item_tree(item, cast);
+  if (fix_new_item && cast->fix_fields(&thd, item)) return true;
+  thd.change_item_tree(item, cast);
 
   return false;
 }
@@ -1807,11 +1808,11 @@ static longlong get_year_value(THD *, Item ***item_arg, Item **, const Item *,
 int Arg_comparator::compare_datetime() {
   bool left_is_null, right_is_null;
   longlong left_value, right_value;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   /* Get DATE/DATETIME/TIME value of the 'left' item. */
   left_value =
-      (*get_value_a_func)(thd, &left, &left_cache, *right, &left_is_null);
+      (*get_value_a_func)(&thd, &left, &left_cache, *right, &left_is_null);
   if (left_is_null) {
     if (set_null) owner->null_value = true;
     return -1;
@@ -1819,7 +1820,7 @@ int Arg_comparator::compare_datetime() {
 
   /* Get DATE/DATETIME/TIME value of the 'right' item. */
   right_value =
-      (*get_value_b_func)(thd, &right, &right_cache, *left, &right_is_null);
+      (*get_value_b_func)(&thd, &right, &right_cache, *left, &right_is_null);
   if (right_is_null) {
     if (set_null) owner->null_value = true;
     return -1;
@@ -3569,7 +3570,7 @@ static inline longlong compare_between_int_result(
 
 longlong Item_func_between::val_int() {  // ANSI BETWEEN
   assert(fixed);
-  THD *thd = current_thd;
+  const auto &thd = *current_thd;
   if (compare_as_dates_with_strings) {
     const int ge_res = ge_cmp.compare();
     if ((null_value = args[0]->null_value)) return 0;
@@ -3583,20 +3584,20 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
       null_value = ge_res >= 0;
     }
   } else if (cmp_type == STRING_RESULT) {
-    const CHARSET_INFO *cs = cmp_collation.collation;
+    const auto *const cs = cmp_collation.collation;
 
-    String *value = eval_string_arg(cs, args[0], &value0);
+    auto *const value = eval_string_arg(cs, args[0], &value0);
     null_value = args[0]->null_value;
     if (value == nullptr) {
       null_value = true;
       return 0;
     }
-    String *a = eval_string_arg(cs, args[1], &value1);
-    if (thd->is_error()) {
+    auto *const a = eval_string_arg(cs, args[1], &value1);
+    if (thd.is_error()) {
       return error_int();
     }
-    String *b = eval_string_arg(cs, args[2], &value2);
-    if (thd->is_error()) {
+    auto *const b = eval_string_arg(cs, args[2], &value2);
+    if (thd.is_error()) {
       return error_int();
     }
     if (!args[1]->null_value && !args[2]->null_value)
@@ -3642,12 +3643,12 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
   } else {
     const double value = args[0]->val_real();
     double a, b;
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     if ((null_value = args[0]->null_value)) return 0; /* purecov: inspected */
     a = args[1]->val_real();
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     b = args[2]->val_real();
-    if (thd->is_error()) return false;
+    if (thd.is_error()) return false;
     if (!args[1]->null_value && !args[2]->null_value)
       return (longlong)((value >= a && value <= b) != negated);
     if (args[1]->null_value && args[2]->null_value)

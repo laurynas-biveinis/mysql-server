@@ -7378,12 +7378,12 @@ longlong Item_func_get_system_var::get_sys_var_safe(THD *thd, sys_var *var) {
 }
 
 longlong Item_func_get_system_var::val_int() {
-  THD *thd = current_thd;
-  const Audit_global_variable_get_event audit_sys_var(thd, this,
+  auto &thd = *current_thd;
+  const Audit_global_variable_get_event audit_sys_var(&thd, this,
                                                       GET_SYS_VAR_CACHE_LONG);
   assert(fixed);
 
-  if (cache_present && thd->query_id == used_query_id) {
+  if (cache_present && thd.query_id == used_query_id) {
     if (cache_present & GET_SYS_VAR_CACHE_LONG) {
       null_value = cached_null_value;
       return cached_llval;
@@ -7406,31 +7406,31 @@ longlong Item_func_get_system_var::val_int() {
     }
   }
 
-  auto f = [this, thd](const System_variable_tracker &,
-                       sys_var *var) -> longlong {
+  auto f = [this, &thd](const System_variable_tracker &,
+                        sys_var *var) -> longlong {
     switch (var->show_type()) {
       case SHOW_INT:
-        return get_sys_var_safe<uint>(thd, var);
+        return get_sys_var_safe<uint>(&thd, var);
       case SHOW_LONG:
-        return get_sys_var_safe<ulong>(thd, var);
+        return get_sys_var_safe<ulong>(&thd, var);
       case SHOW_LONGLONG:
-        return get_sys_var_safe<ulonglong>(thd, var);
+        return get_sys_var_safe<ulonglong>(&thd, var);
       case SHOW_SIGNED_INT:
-        return get_sys_var_safe<int>(thd, var);
+        return get_sys_var_safe<int>(&thd, var);
       case SHOW_SIGNED_LONG:
-        return get_sys_var_safe<long>(thd, var);
+        return get_sys_var_safe<long>(&thd, var);
       case SHOW_SIGNED_LONGLONG:
-        return get_sys_var_safe<longlong>(thd, var);
+        return get_sys_var_safe<longlong>(&thd, var);
       case SHOW_HA_ROWS:
-        return get_sys_var_safe<ha_rows>(thd, var);
+        return get_sys_var_safe<ha_rows>(&thd, var);
       case SHOW_BOOL:
-        return get_sys_var_safe<bool>(thd, var);
+        return get_sys_var_safe<bool>(&thd, var);
       case SHOW_MY_BOOL:
-        return get_sys_var_safe<bool>(thd, var);
+        return get_sys_var_safe<bool>(&thd, var);
       case SHOW_DOUBLE: {
         const double dval = val_real();
 
-        used_query_id = thd->query_id;
+        used_query_id = thd.query_id;
         cached_llval = (longlong)dval;
         cache_present |= GET_SYS_VAR_CACHE_LONG;
         return cached_llval;
@@ -7438,7 +7438,7 @@ longlong Item_func_get_system_var::val_int() {
       case SHOW_CHAR:
       case SHOW_CHAR_PTR:
       case SHOW_LEX_STRING: {
-        String *str_val = val_str(nullptr);
+        auto *const str_val = val_str(nullptr);
         // Treat empty strings as NULL, like val_real() does.
         if (str_val && str_val->length()) {
           cached_llval = longlong_from_string_with_check(
@@ -7459,17 +7459,17 @@ longlong Item_func_get_system_var::val_int() {
         return 0;  // keep the compiler happy
     }
   };
-  return var_tracker.access_system_variable<longlong>(thd, f).value_or(0);
+  return var_tracker.access_system_variable<longlong>(&thd, f).value_or(0);
 }
 
 String *Item_func_get_system_var::val_str(String *str) {
   DEBUG_SYNC(current_thd, "after_error_checking");
-  THD *thd = current_thd;
-  const Audit_global_variable_get_event audit_sys_var(thd, this,
+  auto &thd = *current_thd;
+  const Audit_global_variable_get_event audit_sys_var(&thd, this,
                                                       GET_SYS_VAR_CACHE_STRING);
   assert(fixed);
 
-  if (cache_present && thd->query_id == used_query_id) {
+  if (cache_present && thd.query_id == used_query_id) {
     if (cache_present & GET_SYS_VAR_CACHE_STRING) {
       null_value = cached_null_value;
       return null_value ? nullptr : &cached_strval;
@@ -7490,23 +7490,23 @@ String *Item_func_get_system_var::val_str(String *str) {
   str = &cached_strval;
   null_value = false;
 
-  auto f = [this, thd, &str](const System_variable_tracker &, sys_var *var) {
+  auto f = [this, &thd, &str](const System_variable_tracker &, sys_var *var) {
     switch (var->show_type()) {
       case SHOW_CHAR:
       case SHOW_CHAR_PTR:
       case SHOW_LEX_STRING: {
         mysql_mutex_lock(&LOCK_global_system_variables);
-        const char *cptr =
+        const auto *const cptr =
             var->show_type() == SHOW_CHAR
                 ? pointer_cast<const char *>(var->value_ptr(
-                      thd, var_scope, var_tracker.get_keycache_name()))
+                      &thd, var_scope, var_tracker.get_keycache_name()))
                 : *pointer_cast<const char *const *>(var->value_ptr(
-                      thd, var_scope, var_tracker.get_keycache_name()));
+                      &thd, var_scope, var_tracker.get_keycache_name()));
         if (cptr) {
-          size_t len =
+          const auto len =
               var->show_type() == SHOW_LEX_STRING
                   ? (pointer_cast<const LEX_STRING *>(var->value_ptr(
-                         thd, var_scope, var_tracker.get_keycache_name())))
+                         &thd, var_scope, var_tracker.get_keycache_name())))
                         ->length
                   : strlen(cptr);
           if (str->copy(cptr, len, collation.collation)) {
@@ -7545,23 +7545,23 @@ String *Item_func_get_system_var::val_str(String *str) {
         break;
     }
   };
-  if (var_tracker.access_system_variable(thd, f)) {
+  if (var_tracker.access_system_variable(&thd, f)) {
     str = error_str();
   }
 
   cache_present |= GET_SYS_VAR_CACHE_STRING;
-  used_query_id = thd->query_id;
+  used_query_id = thd.query_id;
   cached_null_value = null_value;
   return str;
 }
 
 double Item_func_get_system_var::val_real() {
-  THD *thd = current_thd;
-  const Audit_global_variable_get_event audit_sys_var(thd, this,
+  auto &thd = *current_thd;
+  const Audit_global_variable_get_event audit_sys_var(&thd, this,
                                                       GET_SYS_VAR_CACHE_DOUBLE);
   assert(fixed);
 
-  if (cache_present && thd->query_id == used_query_id) {
+  if (cache_present && thd.query_id == used_query_id) {
     if (cache_present & GET_SYS_VAR_CACHE_DOUBLE) {
       null_value = cached_null_value;
       return cached_dval;
@@ -7583,15 +7583,15 @@ double Item_func_get_system_var::val_real() {
     }
   }
 
-  auto f = [this, thd](const System_variable_tracker &,
-                       sys_var *var) -> double {
+  auto f = [this, &thd](const System_variable_tracker &,
+                        sys_var *var) -> double {
     switch (var->show_type()) {
       case SHOW_DOUBLE:
         mysql_mutex_lock(&LOCK_global_system_variables);
         cached_dval = *pointer_cast<const double *>(
-            var->value_ptr(thd, var_scope, var_tracker.get_keycache_name()));
+            var->value_ptr(&thd, var_scope, var_tracker.get_keycache_name()));
         mysql_mutex_unlock(&LOCK_global_system_variables);
-        used_query_id = thd->query_id;
+        used_query_id = thd.query_id;
         cached_null_value = null_value;
         if (null_value) cached_dval = 0;
         cache_present |= GET_SYS_VAR_CACHE_DOUBLE;
@@ -7600,12 +7600,12 @@ double Item_func_get_system_var::val_real() {
       case SHOW_LEX_STRING:
       case SHOW_CHAR_PTR: {
         mysql_mutex_lock(&LOCK_global_system_variables);
-        const char *cptr =
+        const auto *const cptr =
             var->show_type() == SHOW_CHAR
                 ? pointer_cast<const char *>(var->value_ptr(
-                      thd, var_scope, var_tracker.get_keycache_name()))
+                      &thd, var_scope, var_tracker.get_keycache_name()))
                 : *pointer_cast<const char *const *>(var->value_ptr(
-                      thd, var_scope, var_tracker.get_keycache_name()));
+                      &thd, var_scope, var_tracker.get_keycache_name()));
         // Treat empty strings as NULL, like val_int() does.
         if (cptr && *cptr)
           cached_dval = double_from_string_with_check(system_charset_info, cptr,
@@ -7615,7 +7615,7 @@ double Item_func_get_system_var::val_real() {
           cached_dval = 0;
         }
         mysql_mutex_unlock(&LOCK_global_system_variables);
-        used_query_id = thd->query_id;
+        used_query_id = thd.query_id;
         cached_null_value = null_value;
         cache_present |= GET_SYS_VAR_CACHE_DOUBLE;
         return cached_dval;
@@ -7631,7 +7631,7 @@ double Item_func_get_system_var::val_real() {
       case SHOW_MY_BOOL:
         cached_dval = (double)val_int();
         cache_present |= GET_SYS_VAR_CACHE_DOUBLE;
-        used_query_id = thd->query_id;
+        used_query_id = thd.query_id;
         cached_null_value = null_value;
         return cached_dval;
       default:
@@ -7639,7 +7639,7 @@ double Item_func_get_system_var::val_real() {
         return 0;
     }
   };
-  return var_tracker.access_system_variable<double>(thd, f).value_or(0);
+  return var_tracker.access_system_variable<double>(&thd, f).value_or(0);
 }
 
 bool Item_func_get_system_var::eq_specific(const Item *item) const {
@@ -8194,11 +8194,11 @@ bool NonAggregatedFullTextSearchVisitor::operator()(Item *item) {
 Item *get_system_variable(Parse_context *pc, enum_var_type scope,
                           const LEX_CSTRING &prefix, const LEX_CSTRING &suffix,
                           bool unsafe_for_replication) {
-  THD *thd = pc->thd;
+  auto &thd = *pc->thd;
 
   enum_var_type resolved_scope;
   bool written_to_binlog_flag = false;
-  auto f = [thd, scope, &resolved_scope, &written_to_binlog_flag](
+  auto f = [&thd, scope, &resolved_scope, &written_to_binlog_flag](
                const System_variable_tracker &, sys_var *v) -> bool {
     if (scope == OPT_DEFAULT) {
       if (v->check_scope(OPT_SESSION)) {
@@ -8217,20 +8217,20 @@ Item *get_system_variable(Parse_context *pc, enum_var_type scope,
     }
 
     written_to_binlog_flag = v->is_written_to_binlog(resolved_scope);
-    v->do_deprecated_warning(thd);
+    v->do_deprecated_warning(&thd);
     return false;
   };
   const System_variable_tracker var_tracker =
       System_variable_tracker::make_tracker(to_string_view(prefix),
                                             to_string_view(suffix));
-  if (var_tracker.access_system_variable<bool>(thd, f).value_or(true)) {
+  if (var_tracker.access_system_variable<bool>(&thd, f).value_or(true)) {
     return nullptr;
   }
 
   if (unsafe_for_replication && !written_to_binlog_flag)
-    thd->lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_SYSTEM_VARIABLE);
+    thd.lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_SYSTEM_VARIABLE);
 
-  thd->lex->set_uncacheable(pc->select, UNCACHEABLE_SIDEEFFECT);
+  thd.lex->set_uncacheable(pc->select, UNCACHEABLE_SIDEEFFECT);
 
   return new Item_func_get_system_var(var_tracker, resolved_scope);
 }
@@ -8273,21 +8273,21 @@ bool Item_func_sp::do_itemize(Parse_context *pc, Item **res) {
   if (super::do_itemize(pc, res)) return true;
   if (m_name == nullptr) return true;  // OOM
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
 
   m_name_resolution_ctx = lex->current_context();
   lex->safe_to_cache_query = false;
 
   if (m_name->m_db.str == nullptr) {
-    if (thd->lex->copy_db_to(&m_name->m_db.str, &m_name->m_db.length)) {
+    if (thd.lex->copy_db_to(&m_name->m_db.str, &m_name->m_db.length)) {
       my_error(ER_NO_DB_ERROR, MYF(0));
       return true;
     }
   }
 
-  m_name->init_qname(thd);
-  sp_add_own_used_routine(lex, thd, Sroutine_hash_entry::FUNCTION, m_name);
+  m_name->init_qname(&thd);
+  sp_add_own_used_routine(lex, &thd, Sroutine_hash_entry::FUNCTION, m_name);
 
   return false;
 }
@@ -9664,10 +9664,11 @@ static ulonglong get_table_statistics(
   if (is_infoschema_db(schema_name_ptr->ptr())) return 0;
 
   // Read the statistic value from cache.
-  THD *thd = current_thd;
-  const dd::Object_id se_private_id = (dd::Object_id)args[3]->val_uint();
-  const ulonglong result = thd->lex->m_IS_table_stats.read_stat(
-      thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
+  auto &thd = *current_thd;
+  const auto se_private_id =
+      static_cast<dd::Object_id>(args[3]->val_uint());
+  const ulonglong result = thd.lex->m_IS_table_stats.read_stat(
+      &thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
       (partition_name_ptr ? partition_name_ptr->c_ptr_safe() : nullptr),
       se_private_id,
       (ts_se_private_data_ptr ? ts_se_private_data_ptr->c_ptr_safe() : nullptr),
@@ -9866,9 +9867,9 @@ longlong Item_func_internal_index_column_cardinality::val_int() {
   engine_name_ptr->c_ptr_safe();
 
   ulonglong result = 0;
-  THD *thd = current_thd;
-  result = thd->lex->m_IS_table_stats.read_stat(
-      thd, *schema_name_ptr, *table_name_ptr, *index_name_ptr, nullptr,
+  auto &thd = *current_thd;
+  result = thd.lex->m_IS_table_stats.read_stat(
+      &thd, *schema_name_ptr, *table_name_ptr, *index_name_ptr, nullptr,
       *column_name_ptr, index_ordinal_position - 1, column_ordinal_position - 1,
       *engine_name_ptr, se_private_id, nullptr, nullptr, stat_cardinality,
       cached_timestamp,
@@ -9930,10 +9931,10 @@ longlong Item_func_internal_tablespace_id::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_ID, &result);
     return result;
   }
@@ -9945,10 +9946,10 @@ longlong Item_func_internal_tablespace_logfile_group_number::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_LOGFILE_GROUP_NUMBER,
         &result);
     if (result == (ulonglong)-1) null_value = true;
@@ -9963,10 +9964,10 @@ longlong Item_func_internal_tablespace_free_extents::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_FREE_EXTENTS, &result);
     return result;
   }
@@ -9978,10 +9979,10 @@ longlong Item_func_internal_tablespace_total_extents::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_TOTAL_EXTENTS, &result);
     return result;
   }
@@ -9993,10 +9994,10 @@ longlong Item_func_internal_tablespace_extent_size::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_EXTENT_SIZE, &result);
     return result;
   }
@@ -10008,10 +10009,10 @@ longlong Item_func_internal_tablespace_initial_size::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_INITIAL_SIZE, &result);
     return result;
   }
@@ -10023,10 +10024,10 @@ longlong Item_func_internal_tablespace_maximum_size::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_MAXIMUM_SIZE, &result);
     if (result == (ulonglong)-1) null_value = true;
 
@@ -10040,10 +10041,10 @@ longlong Item_func_internal_tablespace_autoextend_size::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_AUTOEXTEND_SIZE,
         &result);
     return result;
@@ -10056,10 +10057,10 @@ longlong Item_func_internal_tablespace_version::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_VERSION, &result);
     if (result == (ulonglong)-1) null_value = true;
 
@@ -10073,10 +10074,10 @@ longlong Item_func_internal_tablespace_data_free::val_int() {
   DBUG_TRACE;
   ulonglong result = -1;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_DATA_FREE, &result);
     return result;
   }
@@ -10354,7 +10355,7 @@ longlong Item_func_internal_use_terminology_previous::val_int() {
 
 longlong Item_func_internal_is_enabled_role::val_int() {
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   // Read schema_name
   String role_name;
@@ -10366,7 +10367,7 @@ longlong Item_func_internal_is_enabled_role::val_int() {
     return 0;
   }
 
-  if (thd->m_main_security_ctx.get_active_roles()->size() == 0) return 0;
+  if (thd.m_main_security_ctx.get_active_roles()->size() == 0) return 0;
 
   // Create Auth_id for ID being searched.
   LEX_CSTRING lex_user;
@@ -10378,7 +10379,7 @@ longlong Item_func_internal_is_enabled_role::val_int() {
   lex_host.length = role_host_ptr->length();
 
   // Match the ID and return true if found.
-  for (auto &rid : *thd->m_main_security_ctx.get_active_roles()) {
+  for (const auto &rid : *thd.m_main_security_ctx.get_active_roles()) {
     if (rid == std::make_pair(lex_user, lex_host)) return 1;
   }
 

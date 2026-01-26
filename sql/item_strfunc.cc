@@ -542,22 +542,22 @@ String *Item_func_aes_encrypt::val_str(String *str) {
   assert(fixed);
   char key_buff[80]{'\0'};
   String tmp_key_value(key_buff, sizeof(key_buff), system_charset_info);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   iv_argument iv_arg;
   DBUG_TRACE;
 
-  String *sptr = args[0]->val_str(str);  // String to encrypt
+  auto *const sptr = args[0]->val_str(str);  // String to encrypt
   if (sptr == nullptr) return error_str();
 
-  String *key = args[1]->val_str(&tmp_key_value);  // key
+  auto *const key = args[1]->val_str(&tmp_key_value);  // key
   if (key == nullptr) return error_str();
 
   const auto aes_opmode =
-      static_cast<my_aes_opmode>(thd->variables.my_aes_mode);
+      static_cast<my_aes_opmode>(thd.variables.my_aes_mode);
   assert(aes_opmode <= MY_AES_END);
 
-  const unsigned char *iv_str = iv_arg.retrieve_iv_ptr(
-      aes_opmode, arg_count, args, func_name(), thd, &null_value);
+  const auto *const iv_str = iv_arg.retrieve_iv_ptr(
+      aes_opmode, arg_count, args, func_name(), &thd, &null_value);
   if (null_value) return error_str();
 
   vector<string> kdf_options;
@@ -569,10 +569,10 @@ String *Item_func_aes_encrypt::val_str(String *str) {
 
   tmp_value.set_charset(&my_charset_bin);
   const uint rkey_size = my_aes_opmode_key_sizes[aes_opmode] / 8;
-  const uint key_size = key->length();
+  const auto key_size = key->length();
   if ((key_size > rkey_size) && kdf_options.empty()) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_AES_KEY_SIZE,
-                        ER_THD(thd, WARN_AES_KEY_SIZE), rkey_size);
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_AES_KEY_SIZE,
+                        ER_THD(&thd, WARN_AES_KEY_SIZE), rkey_size);
   }
   if (tmp_value.alloc(aes_length)) return error_str();
 
@@ -635,22 +635,22 @@ String *Item_func_aes_decrypt::val_str(String *str) {
   assert(fixed);
   char key_buff[80];
   String tmp_key_value(key_buff, sizeof(key_buff), system_charset_info);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   iv_argument iv_arg;
   DBUG_TRACE;
 
-  String *sptr = args[0]->val_str(str);  // String to decrypt
+  auto *const sptr = args[0]->val_str(str);  // String to decrypt
   if (sptr == nullptr) return error_str();
 
-  String *key = args[1]->val_str(&tmp_key_value);  // Key
+  auto *const key = args[1]->val_str(&tmp_key_value);  // Key
   if (key == nullptr) return error_str();
 
-  const my_aes_opmode aes_opmode =
-      static_cast<my_aes_opmode>(thd->variables.my_aes_mode);
+  const auto aes_opmode =
+      static_cast<my_aes_opmode>(thd.variables.my_aes_mode);
   assert(aes_opmode <= MY_AES_END);
 
-  const unsigned char *iv_str = iv_arg.retrieve_iv_ptr(
-      aes_opmode, arg_count, args, func_name(), thd, &null_value);
+  const auto *const iv_str = iv_arg.retrieve_iv_ptr(
+      aes_opmode, arg_count, args, func_name(), &thd, &null_value);
   if (null_value) return error_str();
 
   str_value.set_charset(&my_charset_bin);
@@ -1014,16 +1014,16 @@ String *Item_func_statement_digest::val_str_ascii(String *buf) {
 
   uchar digest[DIGEST_HASH_SIZE];
   {
-    THD *thd = current_thd;
-    const Thd_parse_modifier thd_mod(thd, m_token_buffer);
-    const CHARSET_INFO *cs = statement_string->charset();
+    auto &thd = *current_thd;
+    const Thd_parse_modifier thd_mod(&thd, m_token_buffer);
+    const auto *const cs = statement_string->charset();
     if (!is_supported_parser_charset(cs) || cs == &my_charset_bin) {
       my_error(ER_FUNCTION_DOES_NOT_SUPPORT_CHARACTER_SET, myf(0), func_name(),
                cs->m_coll_name);
       return error_str();
     }
-    if (parse(*thd, args[0], statement_string)) return error_str();
-    compute_digest_hash(&thd->m_digest->m_digest_storage, digest);
+    if (parse(thd, args[0], statement_string)) return error_str();
+    compute_digest_hash(&thd.m_digest->m_digest_storage, digest);
   }
   assert(buf->charset() != nullptr);
   if (buf->reserve(DIGEST_HASH_TO_STRING_LENGTH)) return error_str();
@@ -1051,18 +1051,18 @@ String *Item_func_statement_digest_text::val_str(String *buf) {
   if (statement_string == nullptr) return null_return_str();
   null_value = false;
 
-  THD *thd = current_thd;
-  const Thd_parse_modifier thd_mod(thd, m_token_buffer);
-  const CHARSET_INFO *cs = statement_string->charset();
+  auto &thd = *current_thd;
+  const Thd_parse_modifier thd_mod(&thd, m_token_buffer);
+  const auto *const cs = statement_string->charset();
   if (!is_supported_parser_charset(cs) || cs == &my_charset_bin) {
     my_error(ER_FUNCTION_DOES_NOT_SUPPORT_CHARACTER_SET, myf(0), func_name(),
              cs->m_coll_name);
     return error_str();
   }
-  if (parse(*thd, args[0], statement_string)) return error_str();
+  if (parse(thd, args[0], statement_string)) return error_str();
 
   assert(buf->charset() != nullptr);
-  compute_digest_text(&thd->m_digest->m_digest_storage, buf);
+  compute_digest_text(&thd.m_digest->m_digest_storage, buf);
 
   return buf;
 }
@@ -1075,18 +1075,18 @@ String *Item_func_statement_digest_text::val_str(String *buf) {
 String *Item_func_concat::val_str(String *str) {
   assert(fixed);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   null_value = false;
   tmp_value.length(0);
   for (uint i = 0; i < arg_count; ++i) {
-    String *res = eval_string_arg(collation.collation, args[i], str);
+    auto *const res = eval_string_arg(collation.collation, args[i], str);
     if (res == nullptr) {  // NULL value or error
-      assert(thd->is_error() || (args[i]->null_value && is_nullable()));
+      assert(thd.is_error() || (args[i]->null_value && is_nullable()));
       return error_str();
     }
     if (res->length() + tmp_value.length() >
-        thd->variables.max_allowed_packet) {
-      return push_packet_overflow_warning(thd, func_name());
+        thd.variables.max_allowed_packet) {
+      return push_packet_overflow_warning(&thd, func_name());
     }
     if (tmp_value.append(*res)) return error_str();
   }
@@ -1128,24 +1128,25 @@ String *Item_func_concat_ws::val_str(String *str) {
   char sep_buff[10];
   String tmp_sep_str(sep_buff, sizeof(sep_buff), default_charset_info);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   null_value = false;
 
-  String *sep_str = eval_string_arg(collation.collation, args[0], &tmp_sep_str);
+  auto *const sep_str =
+      eval_string_arg(collation.collation, args[0], &tmp_sep_str);
   if (sep_str == nullptr) return error_str();
 
   tmp_value.set("", 0, collation.collation);
 
   uint non_null_args = 0;
   for (uint i = 1; i < arg_count; i++) {
-    String *res = eval_string_arg(collation.collation, args[i], str);
+    auto *const res = eval_string_arg(collation.collation, args[i], str);
     if (res == nullptr) {
-      if (thd->is_error()) return error_str();
+      if (thd.is_error()) return error_str();
       continue;  // Skip NULL
     }
     if (tmp_value.length() + sep_str->length() + res->length() >
-        thd->variables.max_allowed_packet) {
-      return push_packet_overflow_warning(thd, func_name());
+        thd.variables.max_allowed_packet) {
+      return push_packet_overflow_warning(&thd, func_name());
     }
     if (non_null_args++ > 0) {
       if (tmp_value.append(*sep_str)) return error_str();
@@ -1180,7 +1181,7 @@ bool Item_func_concat_ws::resolve_type(THD *thd) {
 String *Item_func_etag::val_str(String *str) {
   assert(fixed);
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   m_tmp_value.length(0);
   XXH128_hash_t final_hash{0, 0};
 
@@ -1211,9 +1212,9 @@ String *Item_func_etag::val_str(String *str) {
         return error_str();
       } break;
       default: {
-        String *sptr = args[i]->val_str(str);
+        auto *const sptr = args[i]->val_str(str);
         if (sptr == nullptr && !args[i]->null_value) {
-          assert(thd->is_error());
+          assert(thd.is_error());
           return error_str();
         }
         if (args[i]->null_value) {
@@ -1225,7 +1226,7 @@ String *Item_func_etag::val_str(String *str) {
           hash_key.add_string(sptr->ptr(), sptr->length());
         }
 
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           return error_str();
         }
       } break;
@@ -1335,21 +1336,21 @@ String *Item_func_replace::val_str(String *str) {
 
   if (res1->length() == 0 || res2->length() == 0) return res1;
 
-  THD *thd = current_thd;
-  const unsigned long max_size = thd->variables.max_allowed_packet;
+  auto &thd = *current_thd;
+  const auto max_size = thd.variables.max_allowed_packet;
 
-  const char *search = res2->ptr();
-  const size_t from_length = res2->length();
-  const char *search_end = search + from_length;
-  const size_t to_length = res3->length();
-  const char *ptr = res1->ptr();
-  const char *strend = res1->ptr() + res1->length();
+  const auto *const search = res2->ptr();
+  const auto from_length = res2->length();
+  const auto *const search_end = search + from_length;
+  const auto to_length = res3->length();
+  const auto *ptr = res1->ptr();
+  const auto *const strend = res1->ptr() + res1->length();
   while (ptr < strend) {
     if (ptr + from_length <= strend && std::equal(search, search_end, ptr)) {
       if (to_length > from_length &&
           result->length() + (to_length - from_length) + (strend - ptr) >
               max_size) {
-        return push_packet_overflow_warning(thd, func_name());
+        return push_packet_overflow_warning(&thd, func_name());
       }
       if (result->append(*res3)) return error_str();
       ptr += from_length;
@@ -1996,12 +1997,12 @@ bool Item_func_database::do_itemize(Parse_context *pc, Item **res) {
 
 String *Item_func_database::val_str(String *str) {
   assert(fixed);
-  THD *thd = current_thd;
-  if (thd->db().str == nullptr) {
+  auto &thd = *current_thd;
+  if (thd.db().str == nullptr) {
     null_value = true;
     return nullptr;
   } else
-    str->copy(thd->db().str, thd->db().length, system_charset_info);
+    str->copy(thd.db().str, thd.db().length, system_charset_info);
   return str;
 }
 
@@ -2264,13 +2265,14 @@ const int FORMAT_MAX_DECIMALS = 30;
 
 MY_LOCALE *Item_func_format::get_locale(Item *) {
   assert(arg_count == 3);
-  THD *thd = current_thd;
-  String tmp, *locale_name = args[2]->val_str_ascii(&tmp);
+  auto &thd = *current_thd;
+  String tmp;
+  auto *const locale_name = args[2]->val_str_ascii(&tmp);
   MY_LOCALE *lc;
-  if (!locale_name || !(lc = my_locale_by_name(thd, locale_name->ptr(),
+  if (!locale_name || !(lc = my_locale_by_name(&thd, locale_name->ptr(),
                                                locale_name->length()))) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_LOCALE,
-                        ER_THD(thd, ER_UNKNOWN_LOCALE),
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_LOCALE,
+                        ER_THD(&thd, ER_UNKNOWN_LOCALE),
                         locale_name ? locale_name->c_ptr_safe() : "NULL");
     lc = &my_locale_en_US;
   }
@@ -2494,7 +2496,7 @@ String *Item_func_make_set::val_str(String *str) {
   assert(fixed);
   bool first_found = false;
   Item **ptr = args + 1;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   ulonglong bits = args[0]->val_int();
   if ((null_value = args[0]->null_value)) return nullptr;
@@ -2506,9 +2508,9 @@ String *Item_func_make_set::val_str(String *str) {
     if ((bits & 1) == 0) {
       continue;
     }
-    String *res = eval_string_arg(collation.collation, *ptr, str);
+    auto *const res = eval_string_arg(collation.collation, *ptr, str);
     if (res == nullptr) {
-      if (thd->is_error()) {
+      if (thd.is_error()) {
         return error_str();
       }
       continue;  // Skip nulls
@@ -3127,9 +3129,9 @@ void Item_func_conv_charset::print(const THD *thd, String *str,
 
 bool Item_func_set_collation::do_itemize(Parse_context *pc, Item **res) {
   if (skip_itemize(res)) return false;
-  THD *thd = pc->thd;
+  auto &thd = *pc->thd;
   args[1] = new (pc->mem_root) Item_string(
-      collation_string.str, collation_string.length, thd->charset());
+      collation_string.str, collation_string.length, thd.charset());
   if (args[1] == nullptr) return true;
 
   return super::do_itemize(pc, res);
@@ -3526,12 +3528,12 @@ String *Item_charset_conversion::val_str(String *str) {
   /* Cache is only ever used by Item_func_conv_charset */
   if (m_use_cached_value) return null_value ? nullptr : &str_value;
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   if (m_cast_length >= 0 && static_cast<ulonglong>(m_cast_length) >
-                                thd->variables.max_allowed_packet) {
+                                thd.variables.max_allowed_packet) {
     return push_packet_overflow_warning(
-        thd, m_cast_cs == &my_charset_bin ? "cast_as_binary" : func_name());
+        &thd, m_cast_cs == &my_charset_bin ? "cast_as_binary" : func_name());
   }
 
   String *res = args[0]->val_str(str);
@@ -3577,8 +3579,8 @@ String *Item_charset_conversion::val_str(String *str) {
       }
       const ErrConvString err(res);
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), char_type, err.ptr());
+          &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), char_type, err.ptr());
       res->length(length);
     } else if (m_cast_cs == &my_charset_bin &&
                res->length() < static_cast<ulonglong>(m_cast_length)) {
@@ -4347,7 +4349,7 @@ bool Item_func_uuid::do_itemize(Parse_context *pc, Item **res) {
 
 String *mysql_generate_uuid(String *str) {
   char *s;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   mysql_mutex_lock(&LOCK_uuid_generator);
   if (!uuid_time) /* first UUID() call. initializing data */
@@ -4364,7 +4366,7 @@ String *mysql_generate_uuid(String *str) {
         randominit() here
       */
       randominit(&uuid_rand,
-                 tmp + static_cast<ulong>(reinterpret_cast<uintptr_t>(thd)),
+                 tmp + static_cast<ulong>(reinterpret_cast<uintptr_t>(&thd)),
                  tmp + (ulong)atomic_global_query_id);
       for (i = 0; i < (int)sizeof(mac); i++)
         mac[i] = (uchar)(my_rnd(&uuid_rand) * 255);
@@ -4376,7 +4378,7 @@ String *mysql_generate_uuid(String *str) {
       *--s = dig_vec_lower[mac[i] >> 4];
     }
     randominit(&uuid_rand, tmp + (ulong)server_start_time,
-               tmp + (ulong)thd->status_var.bytes_sent);
+               tmp + (ulong)thd.status_var.bytes_sent);
     set_clock_seq_str();
   }
 
@@ -4495,16 +4497,16 @@ String *Item_func_get_dd_column_privileges::val_str(String *str) {
       // Get privileges
       //
 
-      THD *thd = current_thd;
+      auto &thd = *current_thd;
       GRANT_INFO grant_info;
-      fill_effective_table_privileges(thd, &grant_info,
+      fill_effective_table_privileges(&thd, &grant_info,
                                       schema_name_ptr->c_ptr_safe(),
                                       table_name_ptr->c_ptr_safe());
 
       // Get column grants
       Access_bitmask col_access;
       col_access =
-          get_column_grant(thd, &grant_info, schema_name_ptr->c_ptr_safe(),
+          get_column_grant(&thd, &grant_info, schema_name_ptr->c_ptr_safe(),
                            table_name_ptr->c_ptr_safe(),
                            field_name_ptr->c_ptr_safe()) &
           COL_ACLS;
@@ -4814,7 +4816,7 @@ String *Item_func_internal_get_comment_or_error::val_str(String *str) {
     return nullptr;
   }
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   std::ostringstream oss("");
 
   DBUG_EXECUTE_IF("fetch_system_view_definition", {
@@ -4844,18 +4846,18 @@ String *Item_func_internal_get_comment_or_error::val_str(String *str) {
 
     if (view_options->get("view_valid", &is_view_valid)) return nullptr;
 
-    if (is_view_valid == false && thd->lex->sql_command != SQLCOM_SHOW_TABLES) {
+    if (is_view_valid == false && thd.lex->sql_command != SQLCOM_SHOW_TABLES) {
       oss << push_view_warning_or_error(current_thd, schema_ptr->c_ptr_safe(),
                                         view_ptr->c_ptr_safe());
     } else
       oss << "VIEW";
-  } else if (!thd->lex->m_IS_table_stats.error().empty()) {
+  } else if (!thd.lex->m_IS_table_stats.error().empty()) {
     /*
       There could be error generated due to INTERNAL_*() UDF calls
       in I_S query. If there was a error found, we show that as
       part of COMMENT field.
     */
-    oss << thd->lex->m_IS_table_stats.error();
+    oss << thd.lex->m_IS_table_stats.error();
   } else {
     oss << comment_ptr->c_ptr_safe();
   }
@@ -4913,10 +4915,10 @@ String *Item_func_internal_tablespace_type::val_str(String *str) {
   DBUG_TRACE;
   dd::String_type result;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_TYPE, &result);
     str->copy(result.c_str(), result.length(), system_charset_info);
 
@@ -4930,10 +4932,10 @@ String *Item_func_internal_tablespace_logfile_group_name::val_str(String *str) {
   DBUG_TRACE;
   dd::String_type result;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_LOGFILE_GROUP_NAME,
         &result);
     if (result.length())
@@ -4953,10 +4955,10 @@ String *Item_func_internal_tablespace_status::val_str(String *str) {
   DBUG_TRACE;
   dd::String_type result;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_STATUS, &result);
     str->copy(result.c_str(), result.length(), system_charset_info);
 
@@ -4970,10 +4972,10 @@ String *Item_func_internal_tablespace_row_format::val_str(String *str) {
   DBUG_TRACE;
   dd::String_type result;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_ROW_FORMAT, &result);
     if (result.length())
       str->copy(result.c_str(), result.length(), system_charset_info);
@@ -4992,10 +4994,10 @@ String *Item_func_internal_tablespace_extra::val_str(String *str) {
   DBUG_TRACE;
   dd::String_type result;
 
-  THD *thd = current_thd;
-  retrieve_tablespace_statistics(thd, args, &null_value);
+  auto &thd = *current_thd;
+  retrieve_tablespace_statistics(&thd, args, &null_value);
   if (null_value == false) {
-    thd->lex->m_IS_tablespace_stats.get_stat(
+    thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_EXTRA, &result);
     if (result.length())
       str->copy(result.c_str(), result.length(), system_charset_info);
@@ -5510,11 +5512,11 @@ String *Item_func_internal_get_username::val_str(String *str) {
     otherwise retrieve the user name from the given argument.
   */
   if (arg_count == 0) {
-    THD *thd = current_thd;
-    str->copy(thd->m_main_security_ctx.priv_user().str,
-              thd->m_main_security_ctx.priv_user().length, system_charset_info);
+    auto &thd = *current_thd;
+    str->copy(thd.m_main_security_ctx.priv_user().str,
+              thd.m_main_security_ctx.priv_user().length, system_charset_info);
   } else {
-    String *username_ptr = args[0]->val_str(&username);
+    auto *const username_ptr = args[0]->val_str(&username);
     auto user_host_pair =
         get_authid_from_quoted_string(username_ptr->c_ptr_safe());
 
@@ -5547,11 +5549,11 @@ String *Item_func_internal_get_hostname::val_str(String *str) {
     otherwise retrieve the host name from the given argument.
   */
   if (arg_count == 0) {
-    THD *thd = current_thd;
-    str->copy(thd->m_main_security_ctx.priv_host().str,
-              thd->m_main_security_ctx.priv_host().length, system_charset_info);
+    auto &thd = *current_thd;
+    str->copy(thd.m_main_security_ctx.priv_host().str,
+              thd.m_main_security_ctx.priv_host().length, system_charset_info);
   } else {
-    String *hostname_ptr = args[0]->val_str(&hostname);
+    auto *const hostname_ptr = args[0]->val_str(&hostname);
     auto user_host_pair =
         get_authid_from_quoted_string(hostname_ptr->c_ptr_safe());
 
@@ -5569,14 +5571,14 @@ String *Item_func_internal_get_hostname::val_str(String *str) {
   @return returns a pointer to the json string with the user name.
 */
 String *Item_func_internal_get_enabled_role_json::val_str(String *str) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   std::ostringstream oss("");
 
   // Iterate through active roles.
-  if (thd->security_context()->get_active_roles()->size()) {
+  if (thd.security_context()->get_active_roles()->size()) {
     oss << "[";
     bool first = true;
-    for (auto &ref : *thd->security_context()->get_active_roles()) {
+    for (const auto &ref : *thd.security_context()->get_active_roles()) {
       if (!first) {
         oss << ",";
       } else {
