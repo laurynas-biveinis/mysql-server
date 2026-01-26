@@ -148,7 +148,7 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
 static bool pull_out_semijoin_tables(JOIN *join);
 static void add_loose_index_scan_and_skip_scan_keys(JOIN *join,
                                                     JOIN_TAB *join_tab);
-static ha_rows get_quick_record_count(THD *thd, JOIN_TAB *tab, ha_rows limit,
+static ha_rows get_quick_record_count(THD &thd, JOIN_TAB *tab, ha_rows limit,
                                       Item *condition);
 static bool only_eq_ref_tables(JOIN *join, ORDER *order, table_map tables,
                                table_map *cached_eq_ref_tables,
@@ -162,7 +162,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
 static Item_func_match *test_if_ft_index_order(ORDER *order);
 
 static uint32 get_key_length_tmp_table(Item *item);
-static bool can_switch_from_ref_to_range(THD *thd, JOIN_TAB *tab,
+static bool can_switch_from_ref_to_range(THD &thd, JOIN_TAB *tab,
                                          enum_order ordering,
                                          bool recheck_range);
 
@@ -2642,7 +2642,7 @@ check_reverse_order:
         Check if it is possible to shift from ref to range. The index chosen
         for 'ref' has changed since the last time this function was called.
       */
-      if (can_switch_from_ref_to_range(thd, tab, order.order->direction,
+      if (can_switch_from_ref_to_range(*thd, tab, order.order->direction,
                                        true)) {
         // Allow the code to fall-through to the next if condition.
         set_up_ref_access_to_key = false;
@@ -2905,7 +2905,7 @@ bool JOIN::prune_table_partitions() {
   @todo: This decision should rather be made in best_access_path()
 */
 
-static bool can_switch_from_ref_to_range(THD *thd, JOIN_TAB *tab,
+static bool can_switch_from_ref_to_range(THD &thd, JOIN_TAB *tab,
                                          enum_order ordering,
                                          bool recheck_range) {
   if ((tab->range_scan() &&                                            // 1)
@@ -2920,7 +2920,7 @@ static bool can_switch_from_ref_to_range(THD *thd, JOIN_TAB *tab,
                              nullptr, &length, &keyparts, &dep_map,
                              &maybe_null);
 
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       return true;
     }
     if (!maybe_null &&  // 3)
@@ -2931,7 +2931,7 @@ static bool can_switch_from_ref_to_range(THD *thd, JOIN_TAB *tab,
         Key_map new_ref_key_map;
         new_ref_key_map.set_bit(tab->ref().key);
 
-        Opt_trace_context *const trace = &thd->opt_trace;
+        auto *const trace = &thd.opt_trace;
         const Opt_trace_object trace_wrapper(trace);
         const Opt_trace_object can_switch(
             trace, "check_if_range_uses_more_keyparts_than_ref");
@@ -2940,9 +2940,9 @@ static bool can_switch_from_ref_to_range(THD *thd, JOIN_TAB *tab,
 
         AccessPath *range_scan;
         MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                               thd->variables.range_alloc_block_size);
+                               thd.variables.range_alloc_block_size);
         if (test_quick_select(
-                thd, thd->mem_root, &temp_mem_root, new_ref_key_map, 0,
+                &thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
                 0,  // empty table_map
                 tab->join()->row_limit, false, ordering, tab->table(),
                 tab->skip_records_in_range(),
@@ -3013,7 +3013,7 @@ void JOIN::adjust_access_methods() {
         // From table scan to index scan, thus filter effect needs no recalc.
       }
     } else if (tab->type() == JT_REF) {
-      if (can_switch_from_ref_to_range(thd, tab, ORDER_NOT_RELEVANT, false)) {
+      if (can_switch_from_ref_to_range(*thd, tab, ORDER_NOT_RELEVANT, false)) {
         tab->set_type(JT_RANGE);
 
         Opt_trace_context *const trace = &thd->opt_trace;
@@ -6046,7 +6046,7 @@ bool JOIN::estimate_rowcount() {
         It also fills tab->needed_reg.
       */
       const ha_rows records =
-          get_quick_record_count(thd, tab, row_limit, condition);
+          get_quick_record_count(*thd, tab, row_limit, condition);
 
       if (records == 0 && thd->is_error()) return true;
       if (records == 0 && tab->table()->reginfo.impossible_range)
@@ -6306,25 +6306,25 @@ static bool check_skip_records_in_range_qualification(JOIN_TAB *tab, THD &thd) {
   @retval 0            If impossible query (i.e. certainly no rows will be
                        selected.)
 */
-static ha_rows get_quick_record_count(THD *thd, JOIN_TAB *tab, ha_rows limit,
+static ha_rows get_quick_record_count(THD &thd, JOIN_TAB *tab, ha_rows limit,
                                       Item *condition) {
   DBUG_TRACE;
   uchar buff[STACK_BUFF_ALLOC];
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
     return 0;  // Fatal error flag is set
-  Table_ref *const tl = tab->table_ref;
+  auto *const tl = tab->table_ref;
   tab->set_skip_records_in_range(
-      check_skip_records_in_range_qualification(tab, *thd));
+      check_skip_records_in_range_qualification(tab, thd));
 
   // Derived tables aren't filled yet, so no stats are available.
   if (!tl->uses_materialization()) {
     AccessPath *range_scan;
-    Key_map keys_to_use = tab->const_keys;
+    auto keys_to_use = tab->const_keys;
     keys_to_use.merge(tab->skip_scan_keys);
     MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                           thd->variables.range_alloc_block_size);
-    const int error = test_quick_select(
-        thd, thd->mem_root, &temp_mem_root, keys_to_use, 0,
+                           thd.variables.range_alloc_block_size);
+    const auto error = test_quick_select(
+        &thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
         0,  // empty table_map
         limit,
         false,  // don't force quick range
@@ -6339,7 +6339,7 @@ static ha_rows get_quick_record_count(THD *thd, JOIN_TAB *tab, ha_rows limit,
       return 0;
     }
     DBUG_PRINT("warning", ("Couldn't use record count on const keypart"));
-  } else if (tl->is_table_function() || tl->materializable_is_const(thd)) {
+  } else if (tl->is_table_function() || tl->materializable_is_const(&thd)) {
     tl->fetch_number_of_rows();
     return tl->table->file->stats.records;
   }
