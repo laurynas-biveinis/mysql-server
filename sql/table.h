@@ -4471,7 +4471,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
 TABLE_SHARE *alloc_table_share(const char *db, const char *table_name,
                                const char *key, size_t key_length,
                                bool open_secondary);
-void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
+void init_tmp_table_share(THD &thd, TABLE_SHARE *share, const char *key,
                           size_t key_length, const char *table_name,
                           const char *path, MEM_ROOT *mem_root);
 void free_table_share(TABLE_SHARE *share);

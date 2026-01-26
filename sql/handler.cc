@@ -5376,7 +5376,7 @@ int ha_create_table(THD *thd, const char *path, const char *db,
 #endif
   DBUG_TRACE;
 
-  init_tmp_table_share(thd, &share, db, 0, table_name, path, nullptr);
+  init_tmp_table_share(*thd, &share, db, 0, table_name, path, nullptr);
 
   if (open_table_def(thd, &share, *table_def)) goto err;
 
@@ -5481,7 +5481,7 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   build_table_filename(path, sizeof(path) - 1, db, name, "", 0);
 
   TABLE_SHARE share;
-  init_tmp_table_share(thd, &share, db, 0, name, path, nullptr);
+  init_tmp_table_share(*thd, &share, db, 0, name, path, nullptr);
 
   if (open_table_def(thd, &share, *table_def)) return 3;
 

@@ -181,7 +181,7 @@ TABLE *Ndb_event_data::open_shadow_table(THD *thd, const char *db,
       (TABLE_SHARE *)mem_root.Alloc(sizeof(TABLE_SHARE));
   TABLE *shadow_table = (TABLE *)mem_root.Alloc(sizeof(TABLE));
 
-  init_tmp_table_share(thd, shadow_table_share, db, 0, table_name, key,
+  init_tmp_table_share(*thd, shadow_table_share, db, 0, table_name, key,
                        nullptr);
 
   int error = 0;

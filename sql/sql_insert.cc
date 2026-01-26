@@ -2695,7 +2695,7 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     promote_first_timestamp_column(&alter_info->create_list);
 
   TABLE_SHARE share;
-  init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
+  init_tmp_table_share(*thd, &share, "", 0, "", "", nullptr);
   share.db_create_options = 0;
   share.db_low_byte_first = (create_info->db_type == myisam_hton ||
                              create_info->db_type == heap_hton);

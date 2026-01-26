@@ -348,7 +348,7 @@ int acquire_uncached_table(THD *thd, dd::cache::Dictionary_client *client,
     table_cache_key_len = schema->name().size();
   }
 
-  init_tmp_table_share(thd, ts, table_cache_key, table_cache_key_len,
+  init_tmp_table_share(*thd, ts, table_cache_key, table_cache_key_len,
                        dd_table->name().c_str(), "" /* file name */, nullptr);
 
   error = open_table_def_suppress_invalid_meta_data(thd, ts, dd_table->table());
@@ -5333,7 +5333,7 @@ static void dd_open_table_one_on_name(const char *name, bool dict_locked,
 
     TABLE_SHARE ts;
 
-    init_tmp_table_share(thd, &ts, db_str.c_str(), db_str.length(),
+    init_tmp_table_share(*thd, &ts, db_str.c_str(), db_str.length(),
                          dd_table->name().c_str(), "" /* file name */, nullptr);
 
     ulint error =

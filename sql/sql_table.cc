@@ -1162,7 +1162,7 @@ static bool rea_create_base_table(
       TABLE table;
       TABLE_SHARE share;
 
-      init_tmp_table_share(thd, &share, db, 0, table_name, path, nullptr);
+      init_tmp_table_share(*thd, &share, db, 0, table_name, path, nullptr);
 
       const bool result =
           open_table_def(thd, &share, *table_def) ||
@@ -8187,7 +8187,7 @@ static Create_field *add_functional_index_to_create_list(
   TABLE tmp_table;
   TABLE_SHARE share;
   tmp_table.s = &share;
-  init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
+  init_tmp_table_share(*thd, &share, "", 0, "", "", nullptr);
 
   tmp_table.s->db_create_options = 0;
   tmp_table.s->db_low_byte_first = false;

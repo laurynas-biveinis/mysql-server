@@ -297,7 +297,7 @@ static bool fill_dd_view_columns(THD *thd, View *view_obj,
   // reuse them for all the fields.
   TABLE table;
   TABLE_SHARE share;
-  init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
+  init_tmp_table_share(*thd, &share, "", 0, "", "", nullptr);
   table.s = &share;
   handler *file = get_new_handler(&share, false, thd->mem_root,
                                   ha_default_temp_handlerton(thd));

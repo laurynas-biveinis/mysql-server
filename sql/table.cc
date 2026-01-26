@@ -466,7 +466,7 @@ TABLE_SHARE *alloc_table_share(const char *db, const char *table_name,
     use key_length= 0 as neither table_cache_key or key_length will be used).
 */
 
-void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
+void init_tmp_table_share(THD &thd, TABLE_SHARE *share, const char *key,
                           size_t key_length, const char *table_name,
                           const char *path, MEM_ROOT *mem_root) {
   DBUG_TRACE;
@@ -498,7 +498,7 @@ void init_tmp_table_share(THD *thd, TABLE_SHARE *share, const char *key,
     table_map_id is also used for MERGE tables to suppress repeated
     compatibility checks.
   */
-  share->table_map_id = (ulonglong)thd->query_id;
+  share->table_map_id = static_cast<ulonglong>(thd.query_id);
 
   share->m_flush_tickets.clear();
 }
@@ -4319,7 +4319,7 @@ bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
     if (!(name = (char *)m_root->Alloc(strlen(path) + 1))) return true;
     my_stpcpy(name, path);
 
-    init_tmp_table_share(thd, share, "", 0, name, name, m_root);
+    init_tmp_table_share(*thd, share, "", 0, name, name, m_root);
   } else {
     const LEX_CSTRING empty_name = {STRING_WITH_LEN("")};
     share->db = empty_name;
@@ -7799,19 +7799,20 @@ LEX_USER *LEX_USER::alloc(THD *thd, LEX_STRING *user_arg,
   return LEX_USER::init(ret, thd, user_arg, host_arg);
 }
 
-void warn_user_trimmed(THD *thd, LEX_STRING *user_arg, LEX_STRING *host_arg) {
+static void warn_user_trimmed(THD &thd, LEX_STRING *user_arg,
+                              LEX_STRING *host_arg) {
   const String user(user_arg->str, user_arg->length, system_charset_info);
   const String host =
       host_arg ? String(host_arg->str, host_arg->length, system_charset_info)
                : String("%", 1, system_charset_info);
   String account(user.length() + host.length() + sizeof("''@''"));
 
-  append_query_string(thd, system_charset_info, &user, &account);
+  append_query_string(&thd, system_charset_info, &user, &account);
   account.append('@');
-  append_query_string(thd, system_charset_info, &host, &account);
-  account.append((char)0);
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
-                      ER_THD(thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
+  append_query_string(&thd, system_charset_info, &host, &account);
+  account.append(static_cast<char>(0));
+  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
+                      ER_THD(&thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
                       account.ptr());
 }
 
@@ -7829,10 +7830,10 @@ LEX_USER *LEX_USER::init(LEX_USER *ret, THD *thd [[maybe_unused]],
     untrimmed_len = host_arg->length;
     trim_whitespace(system_charset_info, host_arg);
     if (username_trimmed || untrimmed_len > host_arg->length) {
-      warn_user_trimmed(thd, user_arg, host_arg);
+      warn_user_trimmed(*thd, user_arg, host_arg);
     }
   } else if (username_trimmed) {
-    warn_user_trimmed(thd, user_arg, host_arg);
+    warn_user_trimmed(*thd, user_arg, host_arg);
   }
 
   ret->user.str = user_arg->str;
@@ -8375,7 +8376,7 @@ int create_table_share_for_upgrade(THD *thd, const char *path,
                                    bool is_fix_view_cols_and_deps) {
   DBUG_TRACE;
 
-  init_tmp_table_share(thd, share, db_name, 0, table_name, path, nullptr);
+  init_tmp_table_share(*thd, share, db_name, 0, table_name, path, nullptr);
 
   // Fix table categories set by init_tmp_table_share
   share->table_category = TABLE_UNKNOWN_CATEGORY;

@@ -704,7 +704,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     build_table_filename(path, sizeof(path) - 1, first_table->db,
                          first_table->table_name, "", 0);
 
-    init_tmp_table_share(thd, &share, first_table->db, 0,
+    init_tmp_table_share(*thd, &share, first_table->db, 0,
                          first_table->table_name, path, nullptr);
 
     auto free_share_lambda = [](TABLE_SHARE *share_arg) {
