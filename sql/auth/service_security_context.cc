@@ -198,7 +198,7 @@ my_svc_bool security_context_lookup(MYSQL_SECURITY_CONTEXT ctx,
   }
 
   if (tmp_thd) {
-    destroy_internal_thd(tmp_thd);
+    destroy_internal_thd(*tmp_thd);
     tmp_thd = nullptr;
   }
   return retval;

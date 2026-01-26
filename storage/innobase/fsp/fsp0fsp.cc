@@ -4944,7 +4944,7 @@ void fsp_init_resume_alter_encrypt_tablespace() {
 
   resume_alter_encrypt_tablespace(thd);
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 void File_segment_inode::write_not_full_n_used(uint32_t n_used) {

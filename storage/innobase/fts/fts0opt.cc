@@ -3000,7 +3000,7 @@ static void fts_optimize_thread(ib_wqueue_t *wq) {
 
   ib::info(ER_IB_MSG_505) << "FTS optimize thread exiting.";
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Startup the optimize thread and create the work queue. */

@@ -2075,7 +2075,7 @@ void Fixup_data::fix_objects(THD *thd, const DD_Objs_Iter<T> &begin,
 
   /* Destroy thread if newly spawned task */
   if (thread_created) {
-    destroy_internal_thd(thd);
+    destroy_internal_thd(*thd);
   }
 }
 

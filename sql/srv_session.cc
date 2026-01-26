@@ -889,7 +889,7 @@ bool Srv_session::open() {
     separation between open() and attach() so it is likely that
     a conceptually better solution is required long-term.
   */
-  thd_set_thread_stack(m_thd, &stack_start);
+  thd_set_thread_stack(*m_thd, &stack_start);
   m_thd->store_globals();
 
   Global_THD_manager::get_instance()->add_thd(m_thd);
@@ -1106,7 +1106,7 @@ bool Srv_session::close() {
 */
 void Srv_session::set_attached(const char *stack) {
   m_state = SRV_SESSION_ATTACHED;
-  thd_set_thread_stack(m_thd, stack);
+  thd_set_thread_stack(*m_thd, stack);
 }
 
 /**
@@ -1114,7 +1114,7 @@ void Srv_session::set_attached(const char *stack) {
 */
 void Srv_session::set_detached() {
   m_state = SRV_SESSION_DETACHED;
-  thd_set_thread_stack(m_thd, nullptr);
+  thd_set_thread_stack(*m_thd, nullptr);
 }
 
 int Srv_session::execute_command(enum enum_server_command command,
@@ -1222,7 +1222,7 @@ bool Srv_session::is_associated() const {
 bool Srv_session::associate() {
   if (!is_associate()) return true;
   const char *stack_start = m_thd->thread_stack ? m_thd->thread_stack : nullptr;
-  thd_set_thread_stack(m_thd, stack_start);
+  thd_set_thread_stack(*m_thd, stack_start);
   // This will install our new THD object as current_thd
   m_thd->store_globals();
   thd_clear_errors(m_thd);

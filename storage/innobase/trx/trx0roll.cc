@@ -853,7 +853,7 @@ void trx_recovery_rollback_thread() {
 
   trx_recovery_rollback(thd);
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Tries truncate the undo logs. */

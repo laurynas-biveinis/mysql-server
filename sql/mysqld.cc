@@ -4172,7 +4172,7 @@ static int check_enough_stack_size(int recurse_level) {
 
   THD *my_thd = current_thd;
   if (my_thd != nullptr)
-    return check_stack_overrun(my_thd, STACK_MIN_SIZE * 4, &stack_top);
+    return check_stack_overrun(*my_thd, STACK_MIN_SIZE * 4, &stack_top);
   return 0;
 }
 }  // extern "C"

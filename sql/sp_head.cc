@@ -2065,7 +2065,7 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     const int sp_stack_size = 8 * STACK_MIN_SIZE;
 #endif
 
-    if (check_stack_overrun(thd, sp_stack_size, (uchar *)&old_packet))
+    if (check_stack_overrun(*thd, sp_stack_size, (uchar *)&old_packet))
       return true;
   }
 
@@ -2504,7 +2504,7 @@ bool sp_head::execute_external_routine(THD *thd) {
     const int sp_stack_size = 8 * STACK_MIN_SIZE;
 #endif
 
-    if (check_stack_overrun(thd, sp_stack_size, (uchar *)&err_status))
+    if (check_stack_overrun(*thd, sp_stack_size, (uchar *)&err_status))
       return true;
   }
 

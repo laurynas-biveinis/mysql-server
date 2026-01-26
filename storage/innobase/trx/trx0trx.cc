@@ -1328,7 +1328,7 @@ static void trx_start_low(
     trx->start_time.store(thd_start_time(trx->mysql_thd),
                           std::memory_order_relaxed);
     if (!trx->ddl_operation) {
-      trx->ddl_operation = thd_is_dd_update_stmt(trx->mysql_thd);
+      trx->ddl_operation = thd_is_dd_update_stmt(*trx->mysql_thd);
     }
   } else {
     trx->start_time.store(std::chrono::system_clock::from_time_t(time(nullptr)),

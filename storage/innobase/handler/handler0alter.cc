@@ -1111,7 +1111,7 @@ enum_alter_inplace_result ha_innobase::check_if_supported_inplace_alter(
   NULL to a NOT NULL value. */
   if ((ha_alter_info->handler_flags &
        Alter_inplace_info::ALTER_COLUMN_NOT_NULLABLE) &&
-      !thd_is_strict_mode(m_user_thd)) {
+      !thd_is_strict_mode(*m_user_thd)) {
     ha_alter_info->unsupported_reason =
         innobase_get_err_msg(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_NOT_NULL);
     return HA_ALTER_INPLACE_NOT_SUPPORTED;
@@ -4531,7 +4531,7 @@ template <typename Table>
     /* This should have been blocked in
     check_if_supported_inplace_alter(). */
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
-             thd_query_unsafe(ctx->prebuilt->trx->mysql_thd).str);
+             thd_query_unsafe(*ctx->prebuilt->trx->mysql_thd).str);
     ut_d(ut_error);
     ut_o(goto error_handled);
   }

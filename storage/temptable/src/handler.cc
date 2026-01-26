@@ -71,7 +71,7 @@ static void log_event(const std::string &msg, loglevel lvl) {
  * there is a leaked temptable in the optimizer layer, so any time this is
  * called it indicates a bug. It logs an error to the server logs. */
 static void erase_owned_temptables(THD *thd) {
-  const auto id = thd_thread_id(thd);
+  const auto id = thd_thread_id(*thd);
   const std::vector<std::string> tables = kv_store_shard[id].find_all(id);
 
   for (const auto &t : tables) {
@@ -89,7 +89,7 @@ static void erase_owned_temptables(THD *thd) {
 /** Small helper function which releases the slot (and memory occupied by the
  * Block) in shared-block pool. */
 static void shared_block_pool_release(THD *thd) {
-  shared_block_pool.try_release(thd_thread_id(thd));
+  shared_block_pool.try_release(thd_thread_id(*thd));
 }
 
 /** Helper function that performs the temptable related cleanup. Called from
@@ -113,7 +113,7 @@ DWORD win_page_size;
 Handler::Handler(handlerton *hton, TABLE_SHARE *table_share_arg)
     : ::handler(hton, table_share_arg),
       m_opened_table(),
-      m_shared_block(shared_block_pool.try_acquire(thd_thread_id(ha_thd()))),
+      m_shared_block(shared_block_pool.try_acquire(thd_thread_id(*ha_thd()))),
       m_rnd_iterator(),
       m_rnd_iterator_is_positioned(),
       m_index_cursor(),
@@ -182,8 +182,8 @@ int Handler::create(const char *table_name, TABLE *mysql_table,
         DBUG_RET(Result::TOO_BIG_ROW);
     }
 
-    size_t per_table_limit = thd_get_tmp_table_size(ha_thd());
-    auto &kv_store = kv_store_shard[thd_thread_id(ha_thd())];
+    size_t per_table_limit = thd_get_tmp_table_size(*ha_thd());
+    auto &kv_store = kv_store_shard[thd_thread_id(*ha_thd())];
     const auto insert_result = kv_store.emplace(
         std::piecewise_construct, std::forward_as_tuple(table_name),
         std::forward_as_tuple(mysql_table, m_shared_block,
@@ -211,7 +211,7 @@ int Handler::delete_table(const char *table_name, const dd::Table *) {
   Result ret;
 
   try {
-    auto &kv_store = kv_store_shard[thd_thread_id(ha_thd())];
+    auto &kv_store = kv_store_shard[thd_thread_id(*ha_thd())];
     auto table = kv_store.find(table_name);
     if (table) {
       if (m_opened_table != table) {
@@ -249,7 +249,7 @@ int Handler::open(const char *table_name, int, uint, const dd::Table *) {
   Result ret;
 
   try {
-    auto &kv_store = kv_store_shard[thd_thread_id(ha_thd())];
+    auto &kv_store = kv_store_shard[thd_thread_id(*ha_thd())];
     m_opened_table = kv_store.find(table_name);
     if (m_opened_table) {
       ret = Result::OK;

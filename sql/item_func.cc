@@ -423,7 +423,7 @@ bool Item_func::fix_fields(THD *thd, Item **) {
     MIPS, it takes about 22kB to make one recursive
     call to Item_func::fix_fields())
   */
-  if (check_stack_overrun(thd, STACK_MIN_SIZE * 2, buff))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE * 2, buff))
     return true;    // Fatal error if flag is set!
   if (arg_count) {  // Print purify happy
     for (arg = args, arg_end = args + arg_count; arg != arg_end; arg++) {
@@ -4704,7 +4704,7 @@ bool udf_handler::fix_fields(THD *thd, Item_result_field *func, uint arg_count,
   uchar buff[STACK_BUFF_ALLOC];  // Max argument in function
   DBUG_TRACE;
 
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
     return true;  // Fatal error flag is set!
 
   udf_func *tmp_udf = find_udf(u_d->name.str, (uint)u_d->name.length, true);

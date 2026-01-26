@@ -197,7 +197,7 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
     }
 
     if (tmp_thd) {
-      destroy_internal_thd(tmp_thd);
+      destroy_internal_thd(*tmp_thd);
       tmp_thd = nullptr;
     }
     return retval;

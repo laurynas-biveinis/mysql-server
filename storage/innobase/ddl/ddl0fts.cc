@@ -1552,7 +1552,7 @@ dberr_t FTS::start_parse_threads(Builder *builder) noexcept {
       parser->parse(builder);
       thd->pop_diagnostics_area();
 
-      destroy_internal_thd(current_thd);
+      destroy_internal_thd(*current_thd);
       /* Return value ignored but required for Runnable::operator() */
       return DB_SUCCESS;
     });

@@ -3291,7 +3291,7 @@ thread_exit:
 
   buf_flush_page_cleaner_close();
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Worker thread of page_cleaner. */

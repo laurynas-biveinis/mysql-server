@@ -410,7 +410,7 @@ void dict_stats_thread() {
     os_event_reset(dict_stats_event);
   }
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Shutdown the dict stats thread. */

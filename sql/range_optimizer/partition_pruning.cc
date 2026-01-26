@@ -719,7 +719,7 @@ static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
   bool ignore_part_fields = ppar->ignore_part_fields;
   bool did_set_ignore_part_fields = false;
 
-  if (check_stack_overrun(thd, 3 * STACK_MIN_SIZE, nullptr)) return -1;
+  if (check_stack_overrun(*thd, 3 * STACK_MIN_SIZE, nullptr)) return -1;
 
   if (key_tree->left != null_element) {
     if (-1 == (left_res = find_used_partitions(thd, ppar, key_tree_type,

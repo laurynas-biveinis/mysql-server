@@ -134,7 +134,7 @@ DEFINE_METHOD(void, mysql_clone_finish_statement, (THD * thd)) {
 
   my_thread_end();
   thd->set_psi(nullptr);
-  destroy_thd(thd);
+  destroy_thd(*thd);
 }
 
 template <typename T>

@@ -2874,7 +2874,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
   assert(table_list->is_view() || table_list->table == nullptr);
 
   /* an open table operation needs a lot of the stack space */
-  if (check_stack_overrun(thd, STACK_MIN_SIZE_FOR_OPEN, (uchar *)&alias))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE_FOR_OPEN, (uchar *)&alias))
     return true;
 
   // New DD- In current_thd->is_strict_mode() mode we call open_table

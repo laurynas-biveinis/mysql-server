@@ -283,7 +283,7 @@ class Parse_tree_node_tmpl {
   */
   virtual bool do_contextualize(Context *pc) {
     uchar dummy;
-    if (check_stack_overrun(pc->thd, STACK_MIN_SIZE, &dummy)) return true;
+    if (check_stack_overrun(*pc->thd, STACK_MIN_SIZE, &dummy)) return true;
 
 #ifndef NDEBUG
     assert(!contextualized);

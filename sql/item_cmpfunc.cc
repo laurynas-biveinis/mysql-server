@@ -4282,7 +4282,7 @@ bool Item_func_case::fix_fields(THD *thd, Item **ref) {
     Call check_stack_overrun after fix_fields to be sure that stack variable
     is not optimized away
   */
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
     return true;  // Fatal error flag is set!
   return res;
 }
@@ -6033,7 +6033,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
   else
     not_null_tables_cache = ~(table_map)0;
 
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
     return true;  // Fatal error flag is set!
   Item *new_item = nullptr;
   bool remove_condition = false, can_remove_cond = true;

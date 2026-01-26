@@ -358,7 +358,7 @@ void lock_sys_resize(ulint n_cells) {
     THD *thd = create_internal_thd();
     ut_ad(current_thd == thd);
     CONDITIONAL_SYNC_POINT("after_lock_sys_resize_rec_hash");
-    destroy_internal_thd(thd);
+    destroy_internal_thd(*thd);
     ut_ad(current_thd == nullptr);
   });
 

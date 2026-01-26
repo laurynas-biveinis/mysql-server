@@ -107,11 +107,11 @@ std::atomic<long> max_stack_used;
   - For -flto builds, the dummy buffer may be optimized away,
     so we need to write something into it.
 */
-bool check_stack_overrun(const THD *thd, long margin, unsigned char *buf) {
-  assert(thd == current_thd);
+bool check_stack_overrun(const THD &thd, long margin, unsigned char *buf) {
+  assert(&thd == current_thd);
   assert(stack_direction == -1 || stack_direction == 1);
 
-  if (!my_thread_equal(thd->real_id, my_thread_self())) return false;
+  if (!my_thread_equal(thd.real_id, my_thread_self())) return false;
 
 #if defined(HAVE_ASAN)
   // Stack grows upward, but our address computations do not work with
@@ -126,7 +126,7 @@ bool check_stack_overrun(const THD *thd, long margin, unsigned char *buf) {
 
   long stack_used = 0;
   stack_used =
-      used_stack(thd->thread_stack, reinterpret_cast<char *>(&stack_used));
+      used_stack(thd.thread_stack, reinterpret_cast<char *>(&stack_used));
   if (stack_used >= static_cast<long>(my_thread_stack_size - margin) ||
       DBUG_EVALUATE_IF("simulate_stack_overrun", true, false)) {
     // Touch the buffer, so that it is not optimized away by -flto.
@@ -139,7 +139,7 @@ bool check_stack_overrun(const THD *thd, long margin, unsigned char *buf) {
     char *ebuff = new (std::nothrow) char[MYSQL_ERRMSG_SIZE];
     if (ebuff) {
       snprintf(ebuff, MYSQL_ERRMSG_SIZE,
-               ER_THD(thd, ER_STACK_OVERRUN_NEED_MORE), stack_used,
+               ER_THD(&thd, ER_STACK_OVERRUN_NEED_MORE), stack_used,
                my_thread_stack_size, margin);
       my_message(ER_STACK_OVERRUN_NEED_MORE, ebuff, MYF(ME_FATALERROR));
       delete[] ebuff;

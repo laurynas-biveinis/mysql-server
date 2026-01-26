@@ -650,7 +650,7 @@ void Clone_persist_gtid::periodic_write() {
   }
 
   m_active.store(false);
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
   m_thread_active.store(false);
 }
 

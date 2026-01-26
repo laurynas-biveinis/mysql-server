@@ -93,8 +93,8 @@ THD *create_internal_thd() {
   return thd;
 }
 
-void destroy_internal_thd(THD *thd) {
-  assert(thd->system_thread == SYSTEM_THREAD_BACKGROUND);
+void destroy_internal_thd(THD &thd) {
+  assert(thd.system_thread == SYSTEM_THREAD_BACKGROUND);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   PSI_thread *psi;
@@ -104,38 +104,38 @@ void destroy_internal_thd(THD *thd) {
       Dissociate this THD from the background thread instrumentation.
     */
     PSI_THREAD_CALL(set_thread_THD)(psi, nullptr);
-    thd->set_psi(nullptr);
+    thd.set_psi(nullptr);
   }
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-  thd->release_resources();
-  delete thd;
+  thd.release_resources();
+  delete &thd;
 }
 
-void thd_init(THD *thd, char *stack_start) {
+void thd_init(THD &thd, char *stack_start) {
   DBUG_TRACE;
   // TODO: Purge threads currently terminate too late for them to be added.
   // Note that P_S interprets all threads with thread_id != 0 as
   // foreground threads. And THDs need thread_id != 0 to be added
   // to the global THD list.
-  if (thd->system_thread != SYSTEM_THREAD_BACKGROUND) {
-    thd->set_new_thread_id();
-    Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-    thd_manager->add_thd(thd);
+  if (thd.system_thread != SYSTEM_THREAD_BACKGROUND) {
+    thd.set_new_thread_id();
+    auto *const thd_manager = Global_THD_manager::get_instance();
+    thd_manager->add_thd(&thd);
   }
 
-  if (!thd->system_thread) {
+  if (!thd.system_thread) {
     DBUG_PRINT("info",
-               ("init new connection. thd: %p fd: " MY_SOCKET_FMT, thd,
+               ("init new connection. thd: %p fd: " MY_SOCKET_FMT, &thd,
                 mysql_socket_getfd(
-                    thd->get_protocol_classic()->get_vio()->mysql_socket)));
+                    thd.get_protocol_classic()->get_vio()->mysql_socket)));
   }
   thd_set_thread_stack(thd, stack_start);
 
-  thd->store_globals();
+  thd.store_globals();
 }
 
-void thd_init(THD *thd, char *stack_start, bool bound [[maybe_unused]],
+void thd_init(THD &thd, char *stack_start, bool bound [[maybe_unused]],
               PSI_thread_key psi_key [[maybe_unused]],
               unsigned int psi_seqnum [[maybe_unused]]) {
   DBUG_TRACE;
@@ -143,13 +143,13 @@ void thd_init(THD *thd, char *stack_start, bool bound [[maybe_unused]],
   thd_init(thd, stack_start);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  PSI_thread *psi;
-  psi = PSI_THREAD_CALL(new_thread)(psi_key, psi_seqnum, thd, thd->thread_id());
+  auto *const psi =
+      PSI_THREAD_CALL(new_thread)(psi_key, psi_seqnum, &thd, thd.thread_id());
   if (bound) {
     PSI_THREAD_CALL(set_thread_os_id)(psi);
   }
-  PSI_THREAD_CALL(set_thread_THD)(psi, thd);
-  thd->set_psi(psi);
+  PSI_THREAD_CALL(set_thread_THD)(psi, &thd);
+  thd.set_psi(psi);
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 }
 
@@ -161,30 +161,30 @@ THD *create_thd(bool enable_plugins, bool background_thread, bool bound,
     // Skip grants and set the system_user flag in THD.
     thd->security_context()->skip_grants();
   }
-  (void)thd_init(thd, reinterpret_cast<char *>(&thd), bound, psi_key,
+  (void)thd_init(*thd, reinterpret_cast<char *>(&thd), bound, psi_key,
                  psi_seqnum);
   return thd;
 }
 
-void destroy_thd(THD *thd, bool clear_pfs_events [[maybe_unused]]) {
-  thd->release_resources();
+void destroy_thd(THD &thd, bool clear_pfs_events [[maybe_unused]]) {
+  thd.release_resources();
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  if (clear_pfs_events) PSI_THREAD_CALL(delete_thread)(thd->get_psi());
-  thd->set_psi(nullptr);
+  if (clear_pfs_events) PSI_THREAD_CALL(delete_thread)(thd.get_psi());
+  thd.set_psi(nullptr);
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   // TODO: Purge threads currently terminate too late for them to be added.
-  if (thd->system_thread != SYSTEM_THREAD_BACKGROUND) {
-    Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-    thd_manager->remove_thd(thd);
+  if (thd.system_thread != SYSTEM_THREAD_BACKGROUND) {
+    auto *const thd_manager = Global_THD_manager::get_instance();
+    thd_manager->remove_thd(&thd);
   }
-  delete thd;
+  delete &thd;
 }
 
-void destroy_thd(THD *thd) { return destroy_thd(thd, true); }
+void destroy_thd(THD &thd) { return destroy_thd(thd, true); }
 
-void thd_set_thread_stack(THD *thd, const char *stack_start) {
-  thd->thread_stack = stack_start;
+void thd_set_thread_stack(THD &thd, const char *stack_start) {
+  thd.thread_stack = stack_start;
 }
 
 extern "C" void thd_enter_cond(void *opaque_thd, mysql_cond_t *cond,
@@ -246,49 +246,49 @@ void thd_increment_bytes_received(size_t length) {
   }
 }
 
-partition_info *thd_get_work_part_info(THD *thd) { return thd->work_part_info; }
+partition_info *thd_get_work_part_info(THD &thd) { return thd.work_part_info; }
 
-enum_tx_isolation thd_get_trx_isolation(const THD *thd) {
-  return thd->tx_isolation;
+enum_tx_isolation thd_get_trx_isolation(const THD &thd) {
+  return thd.tx_isolation;
 }
 
-const CHARSET_INFO *thd_charset(THD *thd) { return (thd->charset()); }
+const CHARSET_INFO *thd_charset(THD &thd) { return (thd.charset()); }
 
-LEX_CSTRING thd_query_unsafe(THD *thd) {
-  assert(current_thd == thd);
-  return thd->query();
+LEX_CSTRING thd_query_unsafe(THD &thd) {
+  assert(current_thd == &thd);
+  return thd.query();
 }
 
-size_t thd_query_safe(THD *thd, char *buf, size_t buflen) {
-  mysql_mutex_lock(&thd->LOCK_thd_query);
-  const LEX_CSTRING query_string = thd->query();
-  size_t len = std::min(buflen - 1, query_string.length);
+size_t thd_query_safe(THD &thd, char *buf, size_t buflen) {
+  mysql_mutex_lock(&thd.LOCK_thd_query);
+  const LEX_CSTRING query_string = thd.query();
+  const auto len = std::min(buflen - 1, query_string.length);
   if (len > 0) strncpy(buf, query_string.str, len);
   buf[len] = '\0';
-  mysql_mutex_unlock(&thd->LOCK_thd_query);
+  mysql_mutex_unlock(&thd.LOCK_thd_query);
   return len;
 }
 
-int thd_slave_thread(const THD *thd) { return (thd->slave_thread); }
+int thd_slave_thread(const THD &thd) { return (thd.slave_thread); }
 
-int thd_non_transactional_update(const THD *thd) {
-  return thd->get_transaction()->has_modified_non_trans_table(
+int thd_non_transactional_update(const THD &thd) {
+  return thd.get_transaction()->has_modified_non_trans_table(
       Transaction_ctx::SESSION);
 }
 
-int thd_binlog_format(const THD *thd) {
-  if (mysql_bin_log.is_open() && (thd->variables.option_bits & OPTION_BIN_LOG))
-    return (int)thd->variables.binlog_format;
+int thd_binlog_format(const THD &thd) {
+  if (mysql_bin_log.is_open() && (thd.variables.option_bits & OPTION_BIN_LOG))
+    return (int)thd.variables.binlog_format;
   else
     return BINLOG_FORMAT_UNSPEC;
 }
 
-bool thd_binlog_filter_ok(const THD *thd) {
-  return binlog_filter->db_ok(thd->db().str);
+bool thd_binlog_filter_ok(const THD &thd) {
+  return binlog_filter->db_ok(thd.db().str);
 }
 
-bool thd_sqlcom_can_generate_row_events(const THD *thd) {
-  return sqlcom_can_generate_row_events(thd->lex->sql_command);
+bool thd_sqlcom_can_generate_row_events(const THD &thd) {
+  return sqlcom_can_generate_row_events(thd.lex->sql_command);
 }
 
 enum durability_properties thd_get_durability_property(const THD *thd) {
@@ -299,14 +299,14 @@ enum durability_properties thd_get_durability_property(const THD *thd) {
   return ret;
 }
 
-void thd_get_autoinc(const THD *thd, ulong *off, ulong *inc) {
-  *off = thd->variables.auto_increment_offset;
-  *inc = thd->variables.auto_increment_increment;
+void thd_get_autoinc(const THD &thd, ulong *off, ulong *inc) {
+  *off = thd.variables.auto_increment_offset;
+  *inc = thd.variables.auto_increment_increment;
 }
 
-size_t thd_get_tmp_table_size(const THD *thd) {
+size_t thd_get_tmp_table_size(const THD &thd) {
   // We are intentionally narrowing the unsigned long long int (type of
-  // thd->variables.tmp_table_size) to size_t here. Issue with the former is
+  // thd.variables.tmp_table_size) to size_t here. Issue with the former is
   // that it represents more memory than one can address, in particular this is
   // the case with 32-bit builds because unsigned long long int is guaranteed
   // to be _at least_ 64 bits wide. That is much larger than the available
@@ -315,16 +315,16 @@ size_t thd_get_tmp_table_size(const THD *thd) {
   // Given that tmp_table_size sysvar is about limiting the consumed (virtual)
   // memory, size_t is the type which actually only makes sense to use here as
   // it represents exactly the theoretical maximum sized object
-  if (thd->variables.tmp_table_size < std::numeric_limits<size_t>::max()) {
-    return thd->variables.tmp_table_size;
+  if (thd.variables.tmp_table_size < std::numeric_limits<size_t>::max()) {
+    return thd.variables.tmp_table_size;
   } else {
     return std::numeric_limits<size_t>::max();
   }
 }
 
-bool thd_is_strict_mode(const THD *thd) { return thd->is_strict_mode(); }
+bool thd_is_strict_mode(const THD &thd) { return thd.is_strict_mode(); }
 
-bool thd_is_error(const THD *thd) { return thd->is_error(); }
+bool thd_is_error(const THD &thd) { return thd.is_error(); }
 
 bool is_mysql_datadir_path(const char *path) {
   if (path == nullptr || strlen(path) >= FN_REFLEN) return false;
@@ -360,15 +360,12 @@ int mysql_tmpfile_path(const char *path, const char *prefix) {
   return fd;
 }
 
-bool thd_is_bootstrap_thread(THD *thd) {
-  assert(thd);
-  return (thd->is_bootstrap_system_thread() &&
-          !thd->is_init_file_system_thread());
+bool thd_is_bootstrap_thread(THD &thd) {
+  return (thd.is_bootstrap_system_thread() &&
+          !thd.is_init_file_system_thread());
 }
 
-bool thd_is_dd_update_stmt(const THD *thd) {
-  assert(thd != nullptr);
-
+bool thd_is_dd_update_stmt(const THD &thd) {
   /*
     OPTION_DD_UPDATE_CONTEXT flag is set when thread switches context to
     update data dictionary tables for the
@@ -380,10 +377,10 @@ bool thd_is_dd_update_stmt(const THD *thd) {
     So verifying OPTION_DD_UPDATE_CONTEXT flag value to check if thread is
     updating the data dictionary tables.
   */
-  return (thd->variables.option_bits & OPTION_DD_UPDATE_CONTEXT);
+  return (thd.variables.option_bits & OPTION_DD_UPDATE_CONTEXT);
 }
 
-my_thread_id thd_thread_id(const THD *thd) { return (thd->thread_id()); }
+my_thread_id thd_thread_id(const THD &thd) { return (thd.thread_id()); }
 
 bool thd_is_sql_fk_checks_enabled() {
   if (current_thd == nullptr) return true;

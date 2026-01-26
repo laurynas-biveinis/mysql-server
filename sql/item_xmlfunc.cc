@@ -1812,7 +1812,7 @@ static int my_xpath_parse_OrExpr(MY_XPATH *xpath) {
   THD *thd = current_thd;
   uchar stack_top;
 
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, &stack_top)) return 1;
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, &stack_top)) return 1;
 
   if (!my_xpath_parse_AndExpr(xpath)) return 0;
 
@@ -2064,7 +2064,7 @@ static int my_xpath_parse_UnaryExpr(MY_XPATH *xpath) {
   THD *thd = current_thd;
   uchar stack_top;
 
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, &stack_top)) return 0;
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, &stack_top)) return 0;
 
   if (!my_xpath_parse_term(xpath, MY_XPATH_LEX_MINUS))
     return my_xpath_parse_UnionExpr(xpath);

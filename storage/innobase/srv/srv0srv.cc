@@ -2718,7 +2718,7 @@ void srv_master_thread() {
   srv_master_shutdown_loop();
 
   srv_main_thread_op_info = "exiting";
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /**
@@ -2836,7 +2836,7 @@ void srv_worker_thread() {
 
   rw_lock_x_unlock(&purge_sys->latch);
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Do the actual purge operation.
@@ -3142,7 +3142,7 @@ void srv_purge_coordinator_thread() {
   For explanation look at comment for similar usage above. */
   srv_thread_delay_cleanup_if_needed(false);
 
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /** Enqueues a task to server task queue and releases a worker thread, if there

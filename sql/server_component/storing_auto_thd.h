@@ -31,7 +31,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 #include "sql/auth/auth_acls.h"
 
 THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx);
-void destroy_internal_thd_ctx(THD *thd, Sctx_ptr<Security_context> &ctx);
+void destroy_internal_thd_ctx(THD &thd, Sctx_ptr<Security_context> &ctx);
 
 /**
   A version of Auto_THD that:
@@ -64,7 +64,7 @@ class Storing_auto_THD {
 
       prev_da->copy_sql_conditions_from_da(m_previous_thd, curr_da);
     }
-    destroy_internal_thd_ctx(thd, ctx);
+    destroy_internal_thd_ctx(*thd, ctx);
     if (!m_previous_thd) {
       my_thread_end();
     }

@@ -251,7 +251,7 @@ class Wkb_parser {
   }
 
   Point_t parse_wkb_point() {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Byte_order const bo = parse_byte_order();
     Geometry_type const type = parse_geometry_type(bo);
@@ -270,7 +270,7 @@ class Wkb_parser {
   }
 
   Linestring_t parse_wkb_linestring() {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Byte_order const bo = parse_byte_order();
     Geometry_type const type = parse_geometry_type(bo);
@@ -295,7 +295,7 @@ class Wkb_parser {
   }
 
   Polygon_t parse_wkb_polygon() {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Byte_order const bo = parse_byte_order();
     Geometry_type const type = parse_geometry_type(bo);
@@ -305,7 +305,7 @@ class Wkb_parser {
   }
 
   Multipoint_t parse_multipoint(Byte_order bo) {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Multipoint_t mpt;
     std::uint32_t const num_points = parse_uint32(bo);
@@ -317,7 +317,7 @@ class Wkb_parser {
   }
 
   Multilinestring_t parse_multilinestring(Byte_order bo) {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Multilinestring_t mls;
     std::uint32_t const num_linestrings = parse_uint32(bo);
@@ -330,7 +330,7 @@ class Wkb_parser {
   }
 
   Multipolygon_t parse_multipolygon(Byte_order bo) {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Multipolygon_t mpy;
     std::uint32_t const num_polygons = parse_uint32(bo);
@@ -342,7 +342,7 @@ class Wkb_parser {
   }
 
   Geometrycollection_t parse_geometrycollection(Byte_order bo) {
-    if (m_thd != nullptr && check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr))
+    if (m_thd != nullptr && check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr))
       throw std::exception();
     Geometrycollection_t gc;
     std::uint32_t const num_geometries = parse_uint32(bo);

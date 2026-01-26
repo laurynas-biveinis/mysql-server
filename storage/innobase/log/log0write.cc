@@ -2316,7 +2316,7 @@ void log_writer(log_t *log_ptr) {
 
   log_writer_mutex_exit(log);
 
-  ut_d(destroy_internal_thd(log.m_writer_thd));
+  ut_d(destroy_internal_thd(*log.m_writer_thd));
 }
 
 /** @} */

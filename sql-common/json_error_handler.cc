@@ -63,7 +63,7 @@ void JsonSerializationDefaultErrorHandler::InternalError(
 }
 
 bool JsonSerializationDefaultErrorHandler::CheckStack() const {
-  return check_stack_overrun(m_thd, STACK_MIN_SIZE, nullptr);
+  return check_stack_overrun(*m_thd, STACK_MIN_SIZE, nullptr);
 }
 
 void JsonCoercionErrorHandler::operator()(const char *target_type,

@@ -81,7 +81,7 @@ class Thd_creator {
   */
   ~Thd_creator() {
     if (m_thd == nullptr && m_tmp_thd != nullptr) {
-      destroy_internal_thd(m_tmp_thd);
+      destroy_internal_thd(*m_tmp_thd);
     }
   }
 

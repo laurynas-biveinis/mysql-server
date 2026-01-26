@@ -1395,7 +1395,7 @@ void log_files_governor(log_t *log_ptr) {
     log_files_process_consumed_files(log);
   }
 
-  ut_d(destroy_internal_thd(log.m_files_governor_thd));
+  ut_d(destroy_internal_thd(*log.m_files_governor_thd));
 }
 
 void log_files_wait_for_next_file_available(log_t &log) {

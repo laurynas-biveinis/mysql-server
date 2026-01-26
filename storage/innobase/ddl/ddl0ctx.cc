@@ -544,7 +544,7 @@ Sequence::Sequence(THD *thd, ulonglong start_value,
                    ulonglong max_value) noexcept
     : m_max_value(max_value), m_next_value(start_value) {
   if (thd != nullptr && m_max_value > 0) {
-    thd_get_autoinc(thd, &m_offset, &m_increment);
+    thd_get_autoinc(*thd, &m_offset, &m_increment);
 
     if (m_increment > 1 || m_offset > 1) {
       /* If there is an offset or increment specified

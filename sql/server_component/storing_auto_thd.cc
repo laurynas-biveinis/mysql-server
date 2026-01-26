@@ -71,9 +71,9 @@ THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx) {
   @param thd Pointer to THD object to be destroyed.
   @param ctx Security context smart pointer to be cleared.
 */
-void destroy_internal_thd_ctx(THD *thd, Sctx_ptr<Security_context> &ctx) {
-  thd->free_items();
-  lex_end(thd->lex);
+void destroy_internal_thd_ctx(THD &thd, Sctx_ptr<Security_context> &ctx) {
+  thd.free_items();
+  lex_end(thd.lex);
   ctx.reset(nullptr);
   destroy_internal_thd(thd);
 }

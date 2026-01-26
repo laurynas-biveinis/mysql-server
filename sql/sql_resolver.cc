@@ -5463,7 +5463,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
 
   size_t name_len;
   char buff[NAME_LEN + 1];
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, pointer_cast<uchar *>(buff)))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, pointer_cast<uchar *>(buff)))
     return true; /* purecov: inspected */
 
   size_t item_index = 0;

@@ -1147,7 +1147,7 @@ class PT_option_value_list : public PT_option_value_list_head {
 
   bool do_contextualize(Parse_context *pc) override {
     uchar dummy;
-    if (check_stack_overrun(pc->thd, STACK_MIN_SIZE, &dummy)) return true;
+    if (check_stack_overrun(*pc->thd, STACK_MIN_SIZE, &dummy)) return true;
     return head->contextualize(pc) || super::do_contextualize(pc);
   }
 };

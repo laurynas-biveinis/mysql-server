@@ -6788,7 +6788,7 @@ int DsMrr_impl::dsmrr_init(RANGE_SEQ_IF *seq_funcs, void *seq_init_param,
       @todo Is this still the case? Leave it as it is for now but could
             likely be removed?
     */
-    if (check_stack_overrun(thd, 5 * STACK_MIN_SIZE, (uchar *)&new_h2))
+    if (check_stack_overrun(*thd, 5 * STACK_MIN_SIZE, (uchar *)&new_h2))
       return 1;
 
     if (!(new_h2 = h->clone(table->s->normalized_path.str, thd->mem_root)))

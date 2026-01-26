@@ -536,7 +536,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
          single-lookup subqueries.
   */
   uchar buff[STACK_BUFF_ALLOC];
-  if (check_stack_overrun(thd, 3 * STACK_MIN_SIZE + sizeof(RANGE_OPT_PARAM),
+  if (check_stack_overrun(*thd, 3 * STACK_MIN_SIZE + sizeof(RANGE_OPT_PARAM),
                           buff)) {
     return 0;  // Fatal error flag is set
   }

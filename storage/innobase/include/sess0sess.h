@@ -132,7 +132,7 @@ class innodb_session_t {
 
   ibt::Tablespace *get_usr_temp_tblsp() {
     if (m_usr_temp_tblsp == nullptr) {
-      my_thread_id id = thd_thread_id(m_trx->mysql_thd);
+      my_thread_id id = thd_thread_id(*m_trx->mysql_thd);
       m_usr_temp_tblsp = ibt::tbsp_pool->get(id, ibt::TBSP_USER);
     }
 
@@ -141,7 +141,7 @@ class innodb_session_t {
 
   ibt::Tablespace *get_instrinsic_temp_tblsp() {
     if (m_intrinsic_temp_tblsp == nullptr) {
-      my_thread_id id = thd_thread_id(m_trx->mysql_thd);
+      my_thread_id id = thd_thread_id(*m_trx->mysql_thd);
       m_intrinsic_temp_tblsp = ibt::tbsp_pool->get(id, ibt::TBSP_INTRINSIC);
     }
 

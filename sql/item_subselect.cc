@@ -625,7 +625,7 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
 #ifndef NDEBUG
   assert(contextualized);
 #endif
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, (uchar *)&res)) return true;
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, (uchar *)&res)) return true;
 
   if (!query_expr()->is_prepared() &&
       query_expr()->prepare(thd, m_query_result, nullptr, SELECT_NO_UNLOCK, 0))

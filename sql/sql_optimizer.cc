@@ -4277,7 +4277,7 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
   COND_EQUAL cond_equal;
   cond_equal.upper_levels = inherited;
   assert(cond->is_bool_func());
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr))
     return true;  // Fatal error flag is set!
 
   const enum Item::Type cond_type = cond->type();
@@ -6310,7 +6310,7 @@ static ha_rows get_quick_record_count(THD *thd, JOIN_TAB *tab, ha_rows limit,
                                       Item *condition) {
   DBUG_TRACE;
   uchar buff[STACK_BUFF_ALLOC];
-  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
     return 0;  // Fatal error flag is set
   Table_ref *const tl = tab->table_ref;
   tab->set_skip_records_in_range(

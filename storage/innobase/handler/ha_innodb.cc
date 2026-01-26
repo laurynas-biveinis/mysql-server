@@ -1796,7 +1796,7 @@ static handler *innobase_create_handler(handlerton *hton, TABLE_SHARE *table,
  @return true if thd is the replication thread */
 bool thd_is_replication_slave_thread(THD *thd) /*!< in: thread handle */
 {
-  return thd != nullptr && thd_slave_thread(thd);
+  return thd != nullptr && thd_slave_thread(*thd);
 }
 
 /** Gets information on the durability property requested by thread.
@@ -1951,7 +1951,7 @@ const char *server_get_hostname() { return (glob_hostname); }
  @return true if non-transactional tables have been edited */
 bool thd_has_edited_nontrans_tables(THD *thd) /*!< in: thread handle */
 {
-  return thd_non_transactional_update(thd);
+  return thd_non_transactional_update(*thd);
 }
 
 /** Returns true if the thread is executing a SELECT statement.
@@ -2446,7 +2446,7 @@ void innobase_casedn_path(char *a) /*!< in/out: string to put in lower case */
 const CHARSET_INFO *innobase_get_charset(
     THD *mysql_thd) /*!< in: MySQL thread handle */
 {
-  return (thd_charset(mysql_thd));
+  return (thd_charset(*mysql_thd));
 }
 
 /** Determines the current SQL statement.
@@ -2457,7 +2457,7 @@ Thread unsafe, can only be called from the thread owning the THD.
 const char *innobase_get_stmt_unsafe(THD *thd, size_t *length) {
   LEX_CSTRING stmt;
 
-  stmt = thd_query_unsafe(thd);
+  stmt = thd_query_unsafe(*thd);
   *length = stmt.length;
   return (stmt.str);
 }
@@ -2470,7 +2470,7 @@ into the provided buffer.
 @param[in]      buflen  Length of provided buffer
 @return                 Length of the SQL statement */
 size_t innobase_get_stmt_safe(THD *thd, char *buf, size_t buflen) {
-  return (thd_query_safe(thd, buf, buflen));
+  return (thd_query_safe(*thd, buf, buflen));
 }
 
 /** Get the current setting of the table_def_size global parameter. We do
@@ -3445,7 +3445,7 @@ void Validate_files::check(const Const_iter &begin, const Const_iter &end,
 
   const auto thd_guard = create_scope_guard([internal_thd]() {
     if (internal_thd != nullptr) {
-      destroy_internal_thd(internal_thd);
+      destroy_internal_thd(*internal_thd);
     }
   });
 
@@ -5965,7 +5965,7 @@ static int innobase_start_trx_and_assign_read_view(
   Do this only if transaction is using REPEATABLE READ isolation
   level. */
   trx->isolation_level =
-      innobase_trx_map_isolation_level(thd_get_trx_isolation(thd));
+      innobase_trx_map_isolation_level(thd_get_trx_isolation(*thd));
 
   if (trx->isolation_level == TRX_ISO_REPEATABLE_READ) {
     trx_assign_read_view(trx);
@@ -6608,7 +6608,7 @@ handler::Table_flags ha_innobase::table_flags() const {
   /* If querying the table flags when no table_share is given,
   then we must check if the table to be created/checked is partitioned.
   */
-  if (table_share == nullptr && thd_get_work_part_info(thd) != nullptr) {
+  if (table_share == nullptr && thd_get_work_part_info(*thd) != nullptr) {
     /* Currently ha_innopart does not support
     all InnoDB features such as GEOMETRY, FULLTEXT etc. */
     flags &= ~(HA_INNOPART_DISABLED_TABLE_FLAGS);
@@ -18963,8 +18963,8 @@ int ha_innobase::external_lock(THD *thd, /*!< in: handle to the user thread */
   except it cannot give the extra details. */
 
   if (lock_type == F_WRLCK && !(table_flags() & HA_BINLOG_STMT_CAPABLE) &&
-      thd_binlog_format(thd) == BINLOG_FORMAT_STMT &&
-      thd_binlog_filter_ok(thd) && thd_sqlcom_can_generate_row_events(thd)) {
+      thd_binlog_format(*thd) == BINLOG_FORMAT_STMT &&
+      thd_binlog_filter_ok(*thd) && thd_sqlcom_can_generate_row_events(*thd)) {
     bool skip = false;
 
     /* used by test case */
@@ -19782,7 +19782,7 @@ THR_LOCK_DATA **ha_innobase::store_lock(
 
   if (lock_type != TL_IGNORE && trx->n_mysql_tables_in_use == 0) {
     trx->isolation_level =
-        innobase_trx_map_isolation_level(thd_get_trx_isolation(thd));
+        innobase_trx_map_isolation_level(thd_get_trx_isolation(*thd));
 
     if (trx->isolation_level <= TRX_ISO_READ_COMMITTED &&
         MVCC::is_view_active(trx->read_view)) {

@@ -42,7 +42,7 @@ Auto_THD::Auto_THD() : thd(create_internal_thd()) {
 */
 Auto_THD::~Auto_THD() {
   thd->pop_internal_handler();
-  destroy_internal_thd(thd);
+  destroy_internal_thd(*thd);
 }
 
 /**

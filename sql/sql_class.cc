@@ -2935,7 +2935,7 @@ void THD::vsyntax_error_at(const char *pos_in_lexer_raw_buffer,
           pos_in_lexer_raw_buffer <= m_parser_state->m_lip.get_end_of_query()));
 
   char buff[MYSQL_ERRMSG_SIZE];
-  if (check_stack_overrun(this, STACK_MIN_SIZE, (uchar *)buff)) return;
+  if (check_stack_overrun(*this, STACK_MIN_SIZE, (uchar *)buff)) return;
 
   const uint lineno =
       pos_in_lexer_raw_buffer

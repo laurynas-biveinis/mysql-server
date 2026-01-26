@@ -84,8 +84,8 @@ namespace dd {
 class Table;
 }  // namespace dd
 
-// In sql_class.cc:
-int thd_binlog_format(const MYSQL_THD thd);
+// In sql_thd_internal_api.cc:
+int thd_binlog_format(const THD &thd);
 
 /** operation names for the enum_part_operation. */
 static const char *opt_op_name[] = {
@@ -727,7 +727,7 @@ void Partition_helper::get_auto_increment_first_field(
     this first one, we must exclusively lock the generator until the statement
     is done.
   */
-  const int binlog_format = thd_binlog_format(thd);
+  const int binlog_format = thd_binlog_format(*thd);
   if (!m_auto_increment_safe_stmt_log_lock &&
       thd->lex->sql_command != SQLCOM_INSERT &&
       binlog_format != BINLOG_FORMAT_UNSPEC &&
