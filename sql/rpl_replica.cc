@@ -7164,7 +7164,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       /* execute init_replica variable */
       if (opt_init_replica.length) {
-        execute_init_command(thd, &opt_init_replica, &LOCK_sys_init_replica);
+        execute_init_command(*thd, &opt_init_replica, &LOCK_sys_init_replica);
         if (thd->is_slave_error) {
           rli->report(ERROR_LEVEL, ER_SERVER_REPLICA_INIT_QUERY_FAILED,
                       ER_THD(current_thd, ER_SERVER_REPLICA_INIT_QUERY_FAILED),

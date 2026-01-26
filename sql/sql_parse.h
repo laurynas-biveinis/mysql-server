@@ -120,7 +120,7 @@ bool prepare_index_and_data_dir_path(THD &thd, const char **data_file_name,
                                      const char *table_name);
 int append_file_to_dir(THD &thd, const char **filename_ptr,
                        const char *table_name);
-void execute_init_command(THD *thd, LEX_STRING *init_command,
+void execute_init_command(THD &thd, LEX_STRING *init_command,
                           mysql_rwlock_t *var_lock);
 void add_to_list(SQL_I_List<ORDER> &list, ORDER *order);
 void add_join_on(Table_ref *b, Item *expr);

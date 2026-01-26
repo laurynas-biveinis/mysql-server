@@ -832,7 +832,7 @@ static void prepare_new_connection_state(THD *thd) {
     // Do not print OOM error to error log.
     thd->m_mem_cnt.set_curr_mode(
         (MEM_CNT_UPDATE_GLOBAL_COUNTER | MEM_CNT_GENERATE_ERROR));
-    execute_init_command(thd, &opt_init_connect, &LOCK_sys_init_connect);
+    execute_init_command(*thd, &opt_init_connect, &LOCK_sys_init_connect);
     thd->m_mem_cnt.set_curr_mode(MEM_CNT_DEFAULT);
     if (thd->is_error()) {
       Host_errors errors;

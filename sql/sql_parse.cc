@@ -1239,11 +1239,9 @@ static bool sqlcom_needs_autocommit_off(const LEX *lex) {
          (lex->sql_command == SQLCOM_DROP_TABLE && !lex->drop_temporary);
 }
 
-void execute_init_command(THD *thd, LEX_STRING *init_command,
+void execute_init_command(THD &thd, LEX_STRING *init_command,
                           mysql_rwlock_t *var_lock) {
-  Protocol_classic *protocol = thd->get_protocol_classic();
-  Vio *save_vio;
-  ulong save_client_capabilities;
+  auto *const protocol = thd.get_protocol_classic();
   COM_DATA com_data;
 
   mysql_rwlock_rdlock(var_lock);
@@ -1257,30 +1255,30 @@ void execute_init_command(THD *thd, LEX_STRING *init_command,
     init_command has to be executed without a lock held,
     as it may try to change itself
   */
-  size_t len = init_command->length;
-  char *buf = thd->strmake(init_command->str, len);
+  const size_t len = init_command->length;
+  auto *const buf = thd.strmake(init_command->str, len);
   mysql_rwlock_unlock(var_lock);
 
 #if defined(ENABLED_PROFILING)
-  thd->profiling->start_new_query();
-  thd->profiling->set_query_source(buf, len);
+  thd.profiling->start_new_query();
+  thd.profiling->set_query_source(buf, len);
 #endif
 
   /*
     Clear the DA in anticipation of possible failures in anticipation
     of possible command parsing failures.
   */
-  thd->get_stmt_da()->reset_diagnostics_area();
+  thd.get_stmt_da()->reset_diagnostics_area();
 
   /* For per-query performance counters with log_slow_statement */
   struct System_status_var query_start_status;
-  thd->clear_copy_status_var();
+  thd.clear_copy_status_var();
   if (opt_log_slow_extra) {
-    thd->copy_status_var(&query_start_status);
+    thd.copy_status_var(&query_start_status);
   }
 
-  THD_STAGE_INFO(thd, stage_execution_of_init_command);
-  save_client_capabilities = protocol->get_client_capabilities();
+  THD_STAGE_INFO(&thd, stage_execution_of_init_command);
+  const auto save_client_capabilities = protocol->get_client_capabilities();
   protocol->add_client_capability(CLIENT_MULTI_QUERIES);
   /*
     We do not prepare a COM_QUERY packet with query attributes
@@ -1291,15 +1289,16 @@ void execute_init_command(THD *thd, LEX_STRING *init_command,
     We don't need return result of execution to client side.
     To forbid this we should set thd->net.vio to 0.
   */
-  save_vio = protocol->get_vio();
+  auto *const save_vio = protocol->get_vio();
   protocol->set_vio(nullptr);
-  if (!protocol->create_command(&com_data, COM_QUERY, (uchar *)buf, len))
-    dispatch_command(thd, &com_data, COM_QUERY);
+  if (!protocol->create_command(&com_data, COM_QUERY,
+                                reinterpret_cast<uchar *>(buf), len))
+    dispatch_command(&thd, &com_data, COM_QUERY);
   protocol->set_client_capabilities(save_client_capabilities);
   protocol->set_vio(save_vio);
 
 #if defined(ENABLED_PROFILING)
-  thd->profiling->finish_current_query();
+  thd.profiling->finish_current_query();
 #endif
 }
 
