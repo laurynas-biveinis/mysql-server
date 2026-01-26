@@ -8369,13 +8369,13 @@ ignore_file:
   return -2;
 }
 
-int create_table_share_for_upgrade(THD *thd, const char *path,
+int create_table_share_for_upgrade(THD &thd, const char *path,
                                    TABLE_SHARE *share, FRM_context *frm_context,
                                    const char *db_name, const char *table_name,
                                    bool is_fix_view_cols_and_deps) {
   DBUG_TRACE;
 
-  init_tmp_table_share(*thd, share, db_name, 0, table_name, path, nullptr);
+  init_tmp_table_share(thd, share, db_name, 0, table_name, path, nullptr);
 
   // Fix table categories set by init_tmp_table_share
   share->table_category = TABLE_UNKNOWN_CATEGORY;
@@ -8383,8 +8383,8 @@ int create_table_share_for_upgrade(THD *thd, const char *path,
   mysql_mutex_init(key_TABLE_SHARE_LOCK_ha_data, &share->LOCK_ha_data,
                    MY_MUTEX_INIT_FAST);
 
-  const int r = read_frm_file(thd, share, frm_context, table_name,
-                              is_fix_view_cols_and_deps);
+  const auto r = read_frm_file(&thd, share, frm_context, table_name,
+                               is_fix_view_cols_and_deps);
   if (r != 0) {
     free_table_share(share);
     return r;

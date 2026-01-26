@@ -4799,7 +4799,7 @@ class FRM_context {
   @retval -1           ON FAILURE
   @retval -2           ON LESS SEVER FAILURE (see read_frm_file)
 */
-int create_table_share_for_upgrade(THD *thd, const char *path,
+int create_table_share_for_upgrade(THD &thd, const char *path,
                                    TABLE_SHARE *share, FRM_context *frm_context,
                                    const char *db, const char *table,
                                    bool is_fix_view_cols_and_deps);

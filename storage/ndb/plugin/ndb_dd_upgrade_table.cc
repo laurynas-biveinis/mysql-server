@@ -319,9 +319,9 @@ bool migrate_table_to_dd(THD *thd, Ndb_dd_client *dd_client,
   (void)mysql_file_close(frm_file, MYF(0));
 
   // Create table share for tables
-  int r = create_table_share_for_upgrade(thd, path, &share, &frm_context,
-                                         schema_name.c_str(),
-                                         table_name.c_str(), false);
+  auto r = create_table_share_for_upgrade(*thd, path, &share, &frm_context,
+                                          schema_name.c_str(),
+                                          table_name.c_str(), false);
   if (r != 0) {
     if (r == 10) {
       /*
