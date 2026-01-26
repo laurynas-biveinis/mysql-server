@@ -296,37 +296,37 @@ typedef struct Trans_binlog_info {
 
 int get_user_var_int(const char *name, long long int *value, int *null_value) {
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   *value = it->second->val_int(&null_val);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 
 int get_user_var_real(const char *name, double *value, int *null_value) {
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   *value = it->second->val_real(&null_val);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 
@@ -334,20 +334,20 @@ int get_user_var_str(const char *name, char *value, size_t len,
                      unsigned int precision, int *null_value) {
   String str;
   bool null_val;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
-  const auto it = thd->user_vars.find(name);
-  if (it == thd->user_vars.end()) {
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+  const auto it = thd.user_vars.find(name);
+  if (it == thd.user_vars.end()) {
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
     return 1;
   }
   it->second->val_str(&null_val, &str, precision);
   strncpy(value, str.c_ptr(), len);
   if (null_value) *null_value = null_val;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return 0;
 }
 

@@ -263,13 +263,13 @@ Binlog_sender::Binlog_sender(THD *thd, const char *start_file,
 
 void Binlog_sender::init() {
   DBUG_TRACE;
-  THD *thd = m_thd;
+  auto &thd = *m_thd;
 
-  thd->push_diagnostics_area(&m_diag_area);
+  thd.push_diagnostics_area(&m_diag_area);
   init_heartbeat_period();
   m_last_event_sent_ts = now_in_nanosecs();
 
-  m_linfo.thread_id = thd->thread_id();
+  m_linfo.thread_id = thd.thread_id();
   mysql_bin_log.register_log_info(&m_linfo);
 
   /* Initialize the buffer only once. */
@@ -304,12 +304,12 @@ void Binlog_sender::init() {
 
   if (check_start_file()) return;
 
-  LogErr(INFORMATION_LEVEL, ER_RPL_BINLOG_STARTING_DUMP, thd->thread_id(),
-         thd->server_id, m_start_file, m_start_pos);
+  LogErr(INFORMATION_LEVEL, ER_RPL_BINLOG_STARTING_DUMP, thd.thread_id(),
+         thd.server_id, m_start_file, m_start_pos);
 
   if (RUN_HOOK(
           binlog_transmit, transmit_start,
-          (thd, m_flag, m_start_file, m_start_pos, &m_observe_transmission))) {
+          (&thd, m_flag, m_start_file, m_start_pos, &m_observe_transmission))) {
     set_unknown_error("Failed to run hook 'transmit_start'");
     return;
   }
@@ -350,9 +350,9 @@ void Binlog_sender::init() {
     killed.
   */
   m_wait_new_events =
-      !((thd->server_id == 0) || ((m_flag & BINLOG_DUMP_NON_BLOCK) != 0));
+      !((thd.server_id == 0) || ((m_flag & BINLOG_DUMP_NON_BLOCK) != 0));
   /* Binary event can be vary large. So set it to max allowed packet. */
-  thd->variables.max_allowed_packet = mysql::binlog::event::max_log_event_size;
+  thd.variables.max_allowed_packet = mysql::binlog::event::max_log_event_size;
 
 #ifndef NDEBUG
   if (opt_sporadic_binlog_dump_fail && (binlog_dump_count++ % 2))
@@ -366,21 +366,21 @@ void Binlog_sender::init() {
 void Binlog_sender::cleanup() {
   DBUG_TRACE;
 
-  THD *thd = m_thd;
+  auto &thd = *m_thd;
 
   if (m_transmit_started)
-    (void)RUN_HOOK(binlog_transmit, transmit_stop, (thd, m_flag));
+    (void)RUN_HOOK(binlog_transmit, transmit_stop, (&thd, m_flag));
 
   mysql_bin_log.unregister_log_info(&m_linfo);
 
-  thd->variables.max_allowed_packet =
+  thd.variables.max_allowed_packet =
       global_system_variables.max_allowed_packet;
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
   if (has_error())
     my_message(m_errno, m_errmsg, MYF(0));
   else
-    my_eof(*thd);
+    my_eof(thd);
 }
 
 void Binlog_sender::run() {
@@ -572,8 +572,8 @@ int Binlog_sender::send_heartbeat_event(my_off_t log_pos) {
 int Binlog_sender::send_events(File_reader &reader, my_off_t end_pos) {
   DBUG_TRACE;
 
-  THD *thd = m_thd;
-  const char *log_file = m_linfo.log_file_name;
+  auto &thd = *m_thd;
+  const auto *const log_file = m_linfo.log_file_name;
   my_off_t log_pos = reader.position();
   my_off_t exclude_group_end_pos = 0;
   bool in_exclude_group = false;
@@ -582,7 +582,7 @@ int Binlog_sender::send_events(File_reader &reader, my_off_t end_pos) {
     uchar *event_ptr = nullptr;
     uint32 event_len = 0;
 
-    if (unlikely(thd->killed)) return 1;
+    if (unlikely(thd.killed)) return 1;
 
     if (unlikely(read_event(reader, &event_ptr, &event_len))) return 1;
 
@@ -605,12 +605,12 @@ int Binlog_sender::send_events(File_reader &reader, my_off_t end_pos) {
 
     DBUG_EXECUTE_IF("dump_thread_wait_before_send_xid", {
       if (event_type == mysql::binlog::event::XID_EVENT) {
-        thd->get_protocol()->flush();
+        thd.get_protocol()->flush();
         const char act[] =
             "now "
             "wait_for signal.continue";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
       }
     });
 
