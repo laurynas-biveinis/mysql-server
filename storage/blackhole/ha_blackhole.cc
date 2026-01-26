@@ -108,15 +108,15 @@ int ha_blackhole::write_row(uchar *) {
 
 int ha_blackhole::update_row(const uchar *, uchar *) {
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr) return 0;
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr) return 0;
   return HA_ERR_WRONG_COMMAND;
 }
 
 int ha_blackhole::delete_row(const uchar *) {
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr) return 0;
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr) return 0;
   return HA_ERR_WRONG_COMMAND;
 }
 
@@ -128,8 +128,8 @@ int ha_blackhole::rnd_init(bool) {
 int ha_blackhole::rnd_next(uchar *) {
   int rc;
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr)
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr)
     rc = 0;
   else
     rc = HA_ERR_END_OF_FILE;
@@ -196,8 +196,8 @@ int ha_blackhole::index_read_map(uchar *, const uchar *, key_part_map,
                                  enum ha_rkey_function) {
   int rc;
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr)
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr)
     rc = 0;
   else
     rc = HA_ERR_END_OF_FILE;
@@ -208,8 +208,8 @@ int ha_blackhole::index_read_idx_map(uchar *, uint, const uchar *, key_part_map,
                                      enum ha_rkey_function) {
   int rc;
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr)
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr)
     rc = 0;
   else
     rc = HA_ERR_END_OF_FILE;
@@ -219,8 +219,8 @@ int ha_blackhole::index_read_idx_map(uchar *, uint, const uchar *, key_part_map,
 int ha_blackhole::index_read_last_map(uchar *, const uchar *, key_part_map) {
   int rc;
   DBUG_TRACE;
-  THD *thd = ha_thd();
-  if (is_slave_applier(thd) && thd->query().str == nullptr)
+  auto &thd = *ha_thd();
+  if (is_slave_applier(&thd) && thd.query().str == nullptr)
     rc = 0;
   else
     rc = HA_ERR_END_OF_FILE;
