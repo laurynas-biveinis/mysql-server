@@ -1196,7 +1196,7 @@ void Sql_cmd_dml::set_query_result(Query_result *result_arg) {
   @retval false There was no locking clause or access was allowed to it. This
   is always returned in an embedded build.
 */
-static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
+static bool check_locking_clause_access(THD &thd, Global_tables_list tables) {
   for (Table_ref *table_ref : tables)
     if (table_ref->lock_descriptor().type == TL_WRITE) {  // i.e. FOR UPDATE
       bool access_is_granted = false;
@@ -1206,8 +1206,8 @@ static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
       */
       for (Access_bitmask allowed_priv :
            {UPDATE_ACL, DELETE_ACL, LOCK_TABLES_ACL}) {
-        Access_bitmask priv = SELECT_ACL | allowed_priv;
-        if (!check_table_access(thd, priv, table_ref, false, 1, true)) {
+        const auto priv = SELECT_ACL | allowed_priv;
+        if (!check_table_access(&thd, priv, table_ref, false, 1, true)) {
           access_is_granted = true;
           // No need to check for other privileges for this table.
           // However, we still need to check privileges for other tables.
@@ -1216,7 +1216,7 @@ static bool check_locking_clause_access(THD *thd, Global_tables_list tables) {
       }
 
       if (!access_is_granted) {
-        const Security_context *sctx = thd->security_context();
+        const auto *const sctx = thd.security_context();
 
         my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0),
                  "SELECT with locking clause", sctx->priv_user().str,
@@ -1270,7 +1270,7 @@ bool Sql_cmd_select::precheck(THD *thd) {
   else
     res = check_access(thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
 
-  return res || check_locking_clause_access(thd, Global_tables_list(tables));
+  return res || check_locking_clause_access(*thd, Global_tables_list(tables));
 }
 
 /**
@@ -1288,7 +1288,7 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
 
   if (check_all_table_privileges(thd)) return true;
 
-  if (check_locking_clause_access(thd, Global_tables_list(lex->query_tables)))
+  if (check_locking_clause_access(*thd, Global_tables_list(lex->query_tables)))
     return true;
 
   Query_expression *const unit = lex->unit;
