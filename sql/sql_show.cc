@@ -537,7 +537,7 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
   if (for_user == nullptr || for_user->user.str == nullptr) {
     // SHOW PRIVILEGE FOR CURRENT_USER
     LEX_USER current_user;
-    get_default_definer(thd, &current_user);
+    get_default_definer(*thd, &current_user);
     if (!have_using_clause) {
       const List_of_auth_id_refs *active_list =
           thd->security_context()->get_active_roles();

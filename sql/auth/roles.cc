@@ -148,7 +148,7 @@ bool Role_activation::activate_role_default() {
   m_sctx->get_active_roles()->clear();
   LEX_USER current_user;
   /* hack for the current_user token */
-  get_default_definer(m_thd, &current_user);
+  get_default_definer(*m_thd, &current_user);
   Auth_id_ref current_user_authid = create_authid_from(&current_user);
   /*
     Search global structure for target user;

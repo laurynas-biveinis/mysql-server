@@ -6861,8 +6861,8 @@ void create_table_set_open_action_and_adjust_tables(LEX *lex) {
   @param[out] definer   definer
 */
 
-void get_default_definer(THD *thd, LEX_USER *definer) {
-  const Security_context *sctx = thd->security_context();
+void get_default_definer(THD &thd, LEX_USER *definer) {
+  const auto *const sctx = thd.security_context();
 
   definer->user.str = sctx->priv_user().str;
   definer->user.length = strlen(definer->user.str);

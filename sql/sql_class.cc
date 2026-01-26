@@ -2660,7 +2660,7 @@ void THD::get_definer(LEX_USER *definer) {
     definer->first_factor_auth_info.plugin = EMPTY_CSTR;
     definer->first_factor_auth_info.auth = {};
   } else
-    get_default_definer(this, definer);
+    get_default_definer(*this, definer);
 }
 
 /**

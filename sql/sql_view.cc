@@ -1233,7 +1233,7 @@ bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref) {
     push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_FRM_NO_USER,
                         ER_THD(thd, ER_VIEW_FRM_NO_USER), view_ref->db,
                         view_ref->table_name);
-    get_default_definer(thd, &view_ref->definer);
+    get_default_definer(*thd, &view_ref->definer);
   }
 
   /*
