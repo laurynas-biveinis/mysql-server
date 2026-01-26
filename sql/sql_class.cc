@@ -1371,7 +1371,7 @@ void THD::cleanup(void) {
   /*
     If Backup Lock was acquired it must be released on disconnect.
   */
-  release_backup_lock(this);
+  release_backup_lock(*this);
 
   /* All metadata locks must have been released by now. */
   assert(!mdl_context.has_locks());

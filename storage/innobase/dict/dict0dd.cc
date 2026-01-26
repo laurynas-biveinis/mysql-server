@@ -7040,7 +7040,7 @@ bool dd_tablespace_get_mdl(const char *space_name, MDL_ticket **mdl_ticket,
     result = dd::acquire_exclusive_tablespace_mdl(thd, space_name, false,
                                                   mdl_ticket, trx_duration);
     if (result) {
-      release_backup_lock(thd);
+      release_backup_lock(*thd);
     }
   }
 
@@ -7055,7 +7055,7 @@ bool dd_tablespace_get_mdl(const char *space_name, MDL_ticket **mdl_ticket,
 @param[in]  mdl_ticket  tablespace MDL ticket */
 void dd_release_mdl(MDL_ticket *mdl_ticket) {
   dd::release_mdl(current_thd, mdl_ticket);
-  release_backup_lock(current_thd);
+  release_backup_lock(*current_thd);
 }
 
 #ifdef UNIV_DEBUG

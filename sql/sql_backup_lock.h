@@ -155,6 +155,6 @@ bool acquire_shared_backup_lock(THD *thd, unsigned long lock_wait_timeout,
   @param[in] thd         Current thread context
 */
 
-void release_backup_lock(THD *thd);
+void release_backup_lock(THD &thd);
 
 #endif /* SQL_LOCK_INCLUDED */

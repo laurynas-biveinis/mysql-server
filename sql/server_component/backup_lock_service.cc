@@ -61,7 +61,7 @@ DEFINE_BOOL_METHOD(mysql_release_backup_lock, (MYSQL_THD opaque_thd)) {
   // nullptr. And the MDL system will already have been deinit'ed, so there is
   // nothing to do.
   if (thd != nullptr) {
-    release_backup_lock(thd);
+    release_backup_lock(*thd);
   }
 
   return false;

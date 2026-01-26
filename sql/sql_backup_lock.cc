@@ -72,7 +72,7 @@ bool Sql_cmd_lock_instance::execute(THD *thd) {
 bool Sql_cmd_unlock_instance::execute(THD *thd) {
   if (check_backup_admin_privilege(thd)) return true;
 
-  release_backup_lock(thd);
+  release_backup_lock(*thd);
 
   my_ok(*thd);
   return false;
@@ -92,7 +92,7 @@ Shared_backup_lock_guard::Shared_backup_lock_guard(THD *thd) : m_thd(thd) {
 
 Shared_backup_lock_guard::~Shared_backup_lock_guard() {
   if (m_lock_state == Shared_backup_lock_guard::Lock_result::locked) {
-    release_backup_lock(m_thd);
+    release_backup_lock(*m_thd);
   }
 }
 
@@ -156,9 +156,9 @@ class Release_all_backup_locks : public MDL_release_locks_visitor {
   }
 };
 
-void release_backup_lock(THD *thd) {
+void release_backup_lock(THD &thd) {
   Release_all_backup_locks lock_visitor;
-  thd->mdl_context.release_locks(&lock_visitor);
+  thd.mdl_context.release_locks(&lock_visitor);
 }
 
 /*

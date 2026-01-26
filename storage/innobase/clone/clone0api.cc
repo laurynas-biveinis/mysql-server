@@ -2723,7 +2723,7 @@ static int clone_init_tablespaces(THD *thd) {
     my_error(ER_INTERNAL_ERROR, MYF(0),
              "Innodb Clone failed to load tablespaces");
 
-    release_backup_lock(thd);
+    release_backup_lock(*thd);
     ut_d(ut_error);
     ut_o(return ER_INTERNAL_ERROR);
   }
@@ -2797,7 +2797,7 @@ static int clone_init_tablespaces(THD *thd) {
   clone_sys->set_space_initialized();
   ib::info(ER_IB_CLONE_SQL) << "Clone: Finished loading tablespaces";
 
-  release_backup_lock(thd);
+  release_backup_lock(*thd);
   return 0;
 }
 
