@@ -28,24 +28,24 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 
 DEFINE_METHOD(int, mysql_audit_api_connection_imp::emit,
               (void *thd, mysql_event_connection_subclass_t type)) {
-  THD *t = static_cast<THD *>(thd);
+  auto &t = *static_cast<THD *>(thd);
   switch (type) {
     case MYSQL_AUDIT_CONNECTION_CONNECT:
-      mysql_audit_enable_auditing(t);
+      mysql_audit_enable_auditing(&t);
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT));
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT));
       break;
     case MYSQL_AUDIT_CONNECTION_DISCONNECT:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT));
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT));
       break;
     case MYSQL_AUDIT_CONNECTION_CHANGE_USER:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER));
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER));
       break;
     case MYSQL_AUDIT_CONNECTION_PRE_AUTHENTICATE:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE));
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE));
       break;
     default:
       break;
@@ -57,24 +57,24 @@ DEFINE_METHOD(int, mysql_audit_api_connection_imp::emit,
 DEFINE_METHOD(int, mysql_audit_api_connection_with_error_imp::emit,
               (void *thd, mysql_event_connection_subclass_t type,
                int errcode)) {
-  THD *t = static_cast<THD *>(thd);
+  auto &t = *static_cast<THD *>(thd);
   switch (type) {
     case MYSQL_AUDIT_CONNECTION_CONNECT:
-      mysql_audit_enable_auditing(t);
+      mysql_audit_enable_auditing(&t);
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT), errcode);
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT), errcode);
       break;
     case MYSQL_AUDIT_CONNECTION_DISCONNECT:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), errcode);
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), errcode);
       break;
     case MYSQL_AUDIT_CONNECTION_CHANGE_USER:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER), errcode);
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER), errcode);
       break;
     case MYSQL_AUDIT_CONNECTION_PRE_AUTHENTICATE:
       return mysql_event_tracking_connection_notify(
-          t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE), errcode);
+          &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE), errcode);
       break;
     default:
       break;

@@ -39,13 +39,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 */
 DEFINE_BOOL_METHOD(mysql_security_context_imp::get,
                    (void *_thd, Security_context_handle *out_ctx)) {
-  THD *thd = reinterpret_cast<THD *>(_thd);
+  auto &thd = *reinterpret_cast<THD *>(_thd);
 
   if (!out_ctx) return true;
 
   try {
     *out_ctx =
-        reinterpret_cast<Security_context_handle>(thd->security_context());
+        reinterpret_cast<Security_context_handle>(thd.security_context());
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);
@@ -63,21 +63,21 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::get,
 */
 DEFINE_BOOL_METHOD(mysql_security_context_imp::set,
                    (void *_thd, Security_context_handle in_ctx)) {
-  THD *thd = reinterpret_cast<THD *>(_thd);
+  auto &thd = *reinterpret_cast<THD *>(_thd);
 
   if (!in_ctx) return true;
 
   try {
-    Security_context *in_sctx = reinterpret_cast<Security_context *>(in_ctx);
+    auto *const in_sctx = reinterpret_cast<Security_context *>(in_ctx);
     if (in_sctx) {
-      thd->set_security_context(in_sctx);
-      in_sctx->set_thd(thd);
+      thd.set_security_context(in_sctx);
+      in_sctx->set_thd(&thd);
 
       // Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege
-      set_system_user_flag(thd);
+      set_system_user_flag(&thd);
       // Update the flag in THD based on if the user is granted CONNECTION_ADMIN
       // privilege
-      set_connection_admin_flag(thd);
+      set_connection_admin_flag(&thd);
     }
     return false;
   } catch (...) {
