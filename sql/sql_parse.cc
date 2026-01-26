@@ -6684,7 +6684,7 @@ void killall_non_super_threads(THD &thd) {
   @return true                  An error occurred
 */
 
-bool prepare_index_and_data_dir_path(THD *thd, const char **data_file_name,
+bool prepare_index_and_data_dir_path(THD &thd, const char **data_file_name,
                                      const char **index_file_name,
                                      const char *table_name) {
   int ret_val;
@@ -6724,12 +6724,10 @@ err:
 
 /** If pointer is not a null pointer, append filename to it. */
 
-int append_file_to_dir(THD *thd, const char **filename_ptr,
+int append_file_to_dir(THD &thd, const char **filename_ptr,
                        const char *table_name) {
   char tbbuff[FN_REFLEN];
   char buff[FN_REFLEN];
-  char *ptr;
-  char *end;
 
   if (!*filename_ptr) return 0;  // nothing to do
 
@@ -6745,9 +6743,10 @@ int append_file_to_dir(THD *thd, const char **filename_ptr,
 
   /* Fix is using unix filename format on dos */
   my_stpcpy(buff, *filename_ptr);
-  end = convert_dirname(buff, *filename_ptr, NullS);
+  auto *const end = convert_dirname(buff, *filename_ptr, NullS);
 
-  ptr = (char *)thd->alloc((size_t)(end - buff) + tab_len + 1);
+  auto *const ptr =
+      static_cast<char *>(thd.alloc((size_t)(end - buff) + tab_len + 1));
   if (ptr == nullptr) return ER_OUTOFMEMORY;  // End of memory
   *filename_ptr = ptr;
   strxmov(ptr, buff, tbbuff, NullS);

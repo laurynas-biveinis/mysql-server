@@ -216,7 +216,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     return true;
 
   /* Fix names if symlinked or relocated tables */
-  if (prepare_index_and_data_dir_path(thd, &create_info.data_file_name,
+  if (prepare_index_and_data_dir_path(*thd, &create_info.data_file_name,
                                       &create_info.index_file_name,
                                       create_table->table_name))
     return true;
