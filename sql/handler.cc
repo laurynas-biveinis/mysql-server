@@ -306,7 +306,7 @@ TYPELIB tx_isolation_typelib = {array_elements(tx_isolation_names) - 1, "",
 static bool check_engine_system_table_handlerton(THD *unused, plugin_ref plugin,
                                                  void *arg);
 
-static int ha_discover(THD *thd, const char *db, const char *name,
+static int ha_discover(THD &thd, const char *db, const char *name,
                        uchar **frmblob, size_t *frmlen);
 
 /**
@@ -336,9 +336,9 @@ struct st_sys_tbl_chk_params {
   } status;  // OUT param
 };
 
-static plugin_ref ha_default_plugin(THD *thd) {
-  if (thd->variables.table_plugin) return thd->variables.table_plugin;
-  return my_plugin_lock(thd, &global_system_variables.table_plugin);
+static plugin_ref ha_default_plugin(THD &thd) {
+  if (thd.variables.table_plugin) return thd.variables.table_plugin;
+  return my_plugin_lock(&thd, &global_system_variables.table_plugin);
 }
 
 /** @brief
@@ -353,7 +353,7 @@ static plugin_ref ha_default_plugin(THD *thd) {
     pointer to handlerton
 */
 handlerton *ha_default_handlerton(THD *thd) {
-  plugin_ref plugin = ha_default_plugin(thd);
+  plugin_ref plugin = ha_default_plugin(*thd);
   assert(plugin);
   handlerton *hton = plugin_data<handlerton *>(plugin);
   assert(hton);
@@ -414,7 +414,8 @@ plugin_ref ha_resolve_by_name(THD *thd, const LEX_CSTRING *name,
                               bool is_temp_table) {
   if (thd && 0 == strnncmp_nopads(hton_charset(), *name,
                                   {STRING_WITH_LEN("DEFAULT")})) {
-    return is_temp_table ? ha_default_plugin(thd) : ha_default_temp_plugin(thd);
+    return is_temp_table ? ha_default_plugin(*thd)
+                         : ha_default_temp_plugin(thd);
   }
 
   // Note that thd CAN be nullptr here - it is not actually needed by
@@ -1449,7 +1450,7 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
                 engines with read-write changes.
 */
 
-static uint ha_check_and_coalesce_trx_read_only(THD *thd,
+static uint ha_check_and_coalesce_trx_read_only(THD &thd,
                                                 Ha_trx_info_list &ha_list,
                                                 bool all) {
   /* The number of storage engines that have actual changes. */
@@ -1460,7 +1461,7 @@ static uint ha_check_and_coalesce_trx_read_only(THD *thd,
 
     if (!all) {
       Ha_trx_info *ha_info_all =
-          &thd->get_ha_data(ha_info.ht()->slot)->ha_info[1];
+          &thd.get_ha_data(ha_info.ht()->slot)->ha_info[1];
       assert(&ha_info != ha_info_all);
       /*
         Merge read-only/read-write information about statement
@@ -1571,9 +1572,9 @@ bool is_ha_commit_low_invoking_commit_order(THD *thd, bool all) {
   @retval true Error came from SE that uses deferred processing
 
 */
-static bool error_from_deferred_processing_se(const THD *thd) {
+static bool error_from_deferred_processing_se(const THD &thd) {
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   while ((err = it++)) {
     const uint error = err->mysql_errno();
@@ -1801,7 +1802,7 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
      can happen when the slave's binlog is disabled)
     */
     if (ha_info->is_started())
-      rw_ha_count = ha_check_and_coalesce_trx_read_only(thd, ha_info, all);
+      rw_ha_count = ha_check_and_coalesce_trx_read_only(*thd, ha_info, all);
     trn_ctx->set_rw_ha_count(trx_scope, rw_ha_count);
     /* rw_trans is true when we in a transaction changing data */
     rw_trans = is_real_trans && (rw_ha_count > 0);
@@ -2022,7 +2023,7 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
             no-op for threads other than replication applier threads.
     */
     if (is_applier_wait_enabled) {
-      if (error != 0 && error_from_deferred_processing_se(thd)) {
+      if (error != 0 && error_from_deferred_processing_se(*thd)) {
         // Don't schedule next applier thread directly, the error need to be
         // compared against expected result first.
       } else {
@@ -5449,7 +5450,7 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name '%s'.'%s'", db, name));
 
-  if ((error = ha_discover(thd, db, name, &sdi_blob, &sdi_len))) {
+  if ((error = ha_discover(*thd, db, name, &sdi_blob, &sdi_len))) {
     /* Table could not be discovered and thus not created */
     return error;
   }
@@ -5528,7 +5529,7 @@ bool ha_check_if_table_exists(THD *thd, const char *db, const char *name,
   size_t frmlen;
   DBUG_TRACE;
 
-  *exists = !ha_discover(thd, db, name, &frmblob, &frmlen);
+  *exists = !ha_discover(*thd, db, name, &frmblob, &frmlen);
   if (*exists) my_free(frmblob);
 
   return false;
@@ -5846,7 +5847,7 @@ static bool discover_handlerton(THD *thd, plugin_ref plugin, void *arg) {
     >0   error.  frmblob and frmlen may not be set
 
 */
-static int ha_discover(THD *thd, const char *db, const char *name,
+static int ha_discover(THD &thd, const char *db, const char *name,
                        uchar **frmblob, size_t *frmlen) {
   int error = -1;  // Table does not exist in any handler
   DBUG_TRACE;
@@ -5856,14 +5857,14 @@ static int ha_discover(THD *thd, const char *db, const char *name,
   if (is_prefix(name, tmp_file_prefix)) /* skip temporary tables */
     return error;
 
-  if (plugin_foreach(thd, discover_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+  if (plugin_foreach(&thd, discover_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                      &args))
     error = 0;
 
   if (!error) {
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_discover_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_discover_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_discover_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_discover_count++;
   }
   return error;
 }
@@ -5981,45 +5982,45 @@ static bool binlog_func_list(THD *, plugin_ref plugin, void *arg) {
   return false;
 }
 
-static bool binlog_func_foreach(THD *thd, binlog_func_st *bfn) {
+static bool binlog_func_foreach(THD &thd, binlog_func_st *bfn) {
   hton_list_st hton_list;
   uint i, sz;
 
   hton_list.sz = 0;
-  plugin_foreach(thd, binlog_func_list, MYSQL_STORAGE_ENGINE_PLUGIN,
+  plugin_foreach(&thd, binlog_func_list, MYSQL_STORAGE_ENGINE_PLUGIN,
                  &hton_list);
 
   for (i = 0, sz = hton_list.sz; i < sz; i++)
-    hton_list.hton[i]->binlog_func(hton_list.hton[i], thd, bfn->fn, bfn->arg);
+    hton_list.hton[i]->binlog_func(hton_list.hton[i], &thd, bfn->fn, bfn->arg);
   return false;
 }
 
 int ha_reset_logs(THD *thd) {
   binlog_func_st bfn = {BFN_RESET_LOGS, nullptr};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
   return 0;
 }
 
 void ha_reset_slave(THD *thd) {
   binlog_func_st bfn = {BFN_RESET_SLAVE, nullptr};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
 }
 
 void ha_binlog_wait(THD *thd) {
   binlog_func_st bfn = {BFN_BINLOG_WAIT, nullptr};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
 }
 
 int ha_binlog_index_purge_file(THD *thd, const char *file) {
   binlog_func_st bfn = {BFN_BINLOG_PURGE_FILE, const_cast<char *>(file)};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
   return 0;
 }
 
 void ha_binlog_index_purge_wait(THD *thd) {
   assert(thd);
   binlog_func_st bfn = {BFN_BINLOG_PURGE_WAIT, nullptr};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
 }
 
 struct binlog_log_query_st {
@@ -6064,7 +6065,7 @@ void ha_binlog_log_query(THD *thd, handlerton *hton,
 
 int ha_binlog_end(THD *thd) {
   binlog_func_st bfn = {BFN_BINLOG_END, nullptr};
-  binlog_func_foreach(thd, &bfn);
+  binlog_func_foreach(*thd, &bfn);
   return 0;
 }
 
@@ -7920,7 +7921,7 @@ bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
   - table is not mysql.event
 */
 
-static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
+static bool check_table_binlog_row_based(THD &thd, TABLE *table) {
   if (table->s->cached_row_logging_check == -1) {
     int const check(table->s->tmp_table == NO_TMP_TABLE &&
                     !table->no_replicate &&
@@ -7931,9 +7932,9 @@ static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
   assert(table->s->cached_row_logging_check == 0 ||
          table->s->cached_row_logging_check == 1);
 
-  return (thd->is_current_stmt_binlog_format_row() &&
+  return (thd.is_current_stmt_binlog_format_row() &&
           table->s->cached_row_logging_check &&
-          (thd->variables.option_bits & OPTION_BIN_LOG) &&
+          (thd.variables.option_bits & OPTION_BIN_LOG) &&
           mysql_bin_log.is_open());
 }
 
@@ -7957,20 +7958,20 @@ static bool check_table_binlog_row_based(THD *thd, TABLE *table) {
        THD::lock
 */
 
-static int write_locked_table_maps(THD *thd) {
+static int write_locked_table_maps(THD &thd) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p  thd->lock: %p "
-                       "thd->extra_lock: %p",
-                       thd, thd->lock, thd->extra_lock));
+  DBUG_PRINT("enter", ("thd: %p  thd.lock: %p "
+                       "thd.extra_lock: %p",
+                       &thd, thd.lock, thd.extra_lock));
 
   DBUG_PRINT("debug",
-             ("get_binlog_table_maps(): %d", thd->get_binlog_table_maps()));
+             ("get_binlog_table_maps(): %d", thd.get_binlog_table_maps()));
 
-  if (thd->get_binlog_table_maps() == 0) {
-    for (MYSQL_LOCK *lock : {thd->extra_lock, thd->lock}) {
+  if (thd.get_binlog_table_maps() == 0) {
+    for (MYSQL_LOCK *lock : {thd.extra_lock, thd.lock}) {
       if (lock == nullptr) continue;
 
-      bool need_binlog_rows_query = thd->variables.binlog_rows_query_log_events;
+      bool need_binlog_rows_query = thd.variables.binlog_rows_query_log_events;
       TABLE **const end_ptr = lock->table + lock->table_count;
       for (TABLE **table_ptr = lock->table; table_ptr != end_ptr; ++table_ptr) {
         TABLE *const table = *table_ptr;
@@ -7990,10 +7991,10 @@ static int write_locked_table_maps(THD *thd) {
             which calls the current function, we check the type of the table
             of the current row.
           */
-          bool const has_trans = thd->lex->sql_command == SQLCOM_CREATE_TABLE ||
+          bool const has_trans = thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
                                  table->file->has_transactions();
-          int const error = thd->binlog_write_table_map(table, has_trans,
-                                                        need_binlog_rows_query);
+          int const error = thd.binlog_write_table_map(table, has_trans,
+                                                       need_binlog_rows_query);
           /* Binlog Rows_query log event once for one statement which updates
              two or more tables.*/
           if (need_binlog_rows_query) need_binlog_rows_query = false;
@@ -8061,7 +8062,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
   bool error = false;
   THD *const thd = table->in_use;
 
-  if (check_table_binlog_row_based(thd, table)) {
+  if (check_table_binlog_row_based(*thd, table)) {
     // Transacction write-set extraction.
     try {
       MY_BITMAP save_read_set;
@@ -8109,7 +8110,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
       the first row handled in this statement. In that case, we need
       to write table maps for all locked tables to the binary log.
     */
-    if (likely(!(error = write_locked_table_maps(thd)))) {
+    if (likely(!(error = write_locked_table_maps(*thd)))) {
       /*
         We need to have a transactional behavior for SQLCOM_CREATE_TABLE
         (i.e. CREATE TABLE... SELECT * FROM TABLE) in order to keep a
@@ -8477,7 +8478,7 @@ static void copy_blob_data(const TABLE *table, const MY_BITMAP *const fields,
   @return true in case of error, false otherwise.
 */
 
-static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
+static bool my_eval_gcolumn_expr_helper(THD &thd, TABLE *table,
                                         const MY_BITMAP *const fields,
                                         uchar *record, bool in_purge,
                                         const char **mv_data_ptr,
@@ -8485,7 +8486,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
                                         bool include_stored_gcols) {
   DBUG_TRACE;
   assert(table && table->vfield);
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   uchar *old_buf = table->record[0];
   repoint_field_to_record(table, old_buf, record);
@@ -8558,7 +8559,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
 
     const type_conversion_status save_in_field_status =
         field->gcol_info->expr_item->save_in_field(field, false);
-    assert(!thd->is_error() || save_in_field_status != TYPE_OK);
+    assert(!thd.is_error() || save_in_field_status != TYPE_OK);
 
     /*
       save_in_field() may return non-zero if a warning is raised
@@ -8566,7 +8567,7 @@ static bool my_eval_gcolumn_expr_helper(THD *thd, TABLE *table,
       type of the virtual column). We should stop only if the
       non-zero return value was caused by an actual error.
     */
-    if (save_in_field_status != TYPE_OK && thd->is_error()) {
+    if (save_in_field_status != TYPE_OK && thd.is_error()) {
       res = true;
       break;
     }
@@ -8667,7 +8668,7 @@ bool handler::my_eval_gcolumn_expr_with_open(THD *thd, const char *db_name,
   TABLE *table = tblhdl.open(thd, db_name, table_name);
 
   if (table) {
-    retval = my_eval_gcolumn_expr_helper(thd, table, fields, record, true,
+    retval = my_eval_gcolumn_expr_helper(*thd, table, fields, record, true,
                                          mv_data_ptr, mv_length, false);
   }
 
@@ -8681,7 +8682,7 @@ bool handler::my_eval_gcolumn_expr(THD *thd, TABLE *table,
   DBUG_TRACE;
 
   const bool res =
-      my_eval_gcolumn_expr_helper(thd, table, fields, record, false,
+      my_eval_gcolumn_expr_helper(*thd, table, fields, record, false,
                                   mv_data_ptr, mv_length, include_stored_gcols);
   return res;
 }
