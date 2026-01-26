@@ -5975,7 +5975,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
   Such column references are rejected if the ONLY_FULL_GROUP_BY SQL mode is
   enabled, in a later resolution phase.
 */
-bool is_null_on_empty_table(THD *thd, Item_field *i) {
+bool is_null_on_empty_table(THD &thd, Item_field *i) {
   /*
     Nullability of a column item 'i' is normally determined from table's or
     view's definition. Additionally, an item may be nullable because its table
@@ -6036,9 +6036,9 @@ bool is_null_on_empty_table(THD *thd, Item_field *i) {
             qsl->olap == ROLLUP_TYPE);
   else
     return (sl->resolve_place == Query_block::RESOLVE_SELECT_LIST ||
-            (thd->lex->using_hypergraph_optimizer() && sl->is_ordered())) &&
+            (thd.lex->using_hypergraph_optimizer() && sl->is_ordered())) &&
            ((sl->with_sum_func && sl->group_list.elements == 0 &&
-             thd->lex->in_sum_func == nullptr) ||
+             thd.lex->in_sum_func == nullptr) ||
             sl->olap == ROLLUP_TYPE);
 }
 
@@ -6251,7 +6251,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
 
   // If this is a view column reference, returned item is completely resolved:
   if (ref_field != nullptr) {
-    if (is_null_on_empty_table(thd, this)) {
+    if (is_null_on_empty_table(*thd, this)) {
       ref_field->set_nullable(true);
       if (ref_field->real_item()->type() == Item::FIELD_ITEM) {
         // See below for explanation.
@@ -6293,7 +6293,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     }
   }
   fixed = true;
-  if (is_null_on_empty_table(thd, this)) {
+  if (is_null_on_empty_table(*thd, this)) {
     set_nullable(true);
 
     // The Item is now nullable, but the underlying field still isn't,
@@ -9815,8 +9815,8 @@ Item_result item_cmp_type(Item_result a, Item_result b) {
   @returns false if success, true if error
 */
 
-bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
-  Item *item = *ref;
+bool resolve_const_item(THD &thd, Item **ref, Item *comp_item) {
+  auto *const item = *ref;
   assert(item->const_item());
 
   Item *new_item = nullptr;
@@ -9826,7 +9826,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
   switch (res_type) {
     case STRING_RESULT: {
       if (item->data_type() == MYSQL_TYPE_JSON) {
-        auto wr = make_unique_destroy_only<Json_wrapper>(thd->mem_root);
+        auto wr = make_unique_destroy_only<Json_wrapper>(thd.mem_root);
         if (wr == nullptr) return true;
         if (item->val_json(wr.get())) return true;
         if (item->null_value)
@@ -9838,14 +9838,14 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
       char buff[MAX_FIELD_WIDTH];
       String tmp(buff, sizeof(buff), &my_charset_bin), *result;
       result = item->val_str(&tmp);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (item->null_value)
         new_item = new Item_null(item->item_name);
       else if (item->is_temporal()) {
         const enum_field_types type = item->data_type() == MYSQL_TYPE_TIMESTAMP
                                           ? MYSQL_TYPE_DATETIME
                                           : item->data_type();
-        new_item = create_temporal_literal(thd, result->ptr(), result->length(),
+        new_item = create_temporal_literal(&thd, result->ptr(), result->length(),
                                            result->charset(), type, true);
       } else {
         const size_t length = result->length();
@@ -9857,7 +9857,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     }
     case INT_RESULT: {
       const longlong result = item->val_int();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const uint length = item->max_length;
       const bool null_value = item->null_value;
       if (null_value)
@@ -9899,7 +9899,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     }
     case REAL_RESULT: {  // It must REAL_RESULT
       const double result = item->val_real();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const uint length = item->max_length, decimals = item->decimals;
       const bool null_value = item->null_value;
       new_item = (null_value ? (Item *)new Item_null(item->item_name)
@@ -9910,7 +9910,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
     case DECIMAL_RESULT: {
       my_decimal decimal_value;
       my_decimal *result = item->val_decimal(&decimal_value);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       const bool null_value = item->null_value;
       new_item = (null_value ? (Item *)new Item_null(item->item_name)
                              : (Item *)new Item_decimal(item->item_name, result,
@@ -9949,7 +9949,7 @@ bool resolve_const_item(THD *thd, Item **ref, Item *comp_item) {
         is done correctly (as int/decimal/float according to literal type).
 */
 
-int stored_field_cmp_to_item(THD *thd, Field *field, Item *item) {
+int stored_field_cmp_to_item(THD &thd, Field *field, Item *item) {
   const Item_result res_type =
       item_cmp_type(field->result_type(), item->result_type());
   if (field->type() == MYSQL_TYPE_TIME &&
@@ -9990,8 +9990,8 @@ int stored_field_cmp_to_item(THD *thd, Field *field, Item *item) {
           field_type_to_timestamp_type(field->type());
       const char *field_name = field->field_name;
       MYSQL_TIME field_time, item_time;
-      get_mysql_time_from_str(thd, field_result, type, field_name, &field_time);
-      get_mysql_time_from_str(thd, item_result, type, field_name, &item_time);
+      get_mysql_time_from_str(&thd, field_result, type, field_name, &field_time);
+      get_mysql_time_from_str(&thd, item_result, type, field_name, &item_time);
       /*
         If the string represents a UTC timestamp (with timezone
         offset), convert it to a datetime in the current time zone.

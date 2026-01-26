@@ -5026,7 +5026,7 @@ static bool propagate_cond_constants(THD *thd, I_List<COND_CMP> *save_list,
           args[0]->result_type() == args[1]->result_type()) {
         if (right_const) {
           Item *item = args[1];
-          if (resolve_const_item(thd, &item, args[0])) return true;
+          if (resolve_const_item(*thd, &item, args[0])) return true;
           thd->change_item_tree(&args[1], item);
           func->update_used_tables();
           if (change_cond_ref_to_const(thd, save_list, and_father, and_father,
@@ -5034,7 +5034,7 @@ static bool propagate_cond_constants(THD *thd, I_List<COND_CMP> *save_list,
             return true;
         } else if (left_const) {
           Item *item = args[0];
-          if (resolve_const_item(thd, &item, args[1])) return true;
+          if (resolve_const_item(*thd, &item, args[1])) return true;
           thd->change_item_tree(&args[0], item);
           func->update_used_tables();
           if (change_cond_ref_to_const(thd, save_list, and_father, and_father,

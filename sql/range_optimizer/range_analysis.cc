@@ -258,7 +258,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         // the min value for the current range).
         op->m_const_array->value_to_item(i - 1, previous_range_value);
         int cmp_value =
-            stored_field_cmp_to_item(thd, field, previous_range_value);
+            stored_field_cmp_to_item(*thd, field, previous_range_value);
         if (op->m_const_array->compare_elems(i, i - 1)) {
           /* Get a SEL_TREE for "-inf < X < c_i" interval */
           op->m_const_array->value_to_item(i, value_item);
@@ -1648,7 +1648,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
         /*
           Set NEAR_MAX to read values lesser than the stored value.
         */
-        const int cmp_value = stored_field_cmp_to_item(thd, field, value);
+        const int cmp_value = stored_field_cmp_to_item(*thd, field, value);
         if ((type == Item_func::LT_FUNC && cmp_value >= 0) ||
             (type == Item_func::LE_FUNC && cmp_value > 0))
           tree->root->max_flag = NEAR_MAX;
@@ -1671,7 +1671,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
         /*
           Set NEAR_MIN to read values greater than the stored value.
         */
-        const int cmp_value = stored_field_cmp_to_item(thd, field, value);
+        const int cmp_value = stored_field_cmp_to_item(*thd, field, value);
         if ((type == Item_func::GT_FUNC && cmp_value <= 0) ||
             (type == Item_func::GE_FUNC && cmp_value < 0))
           tree->root->min_flag = NEAR_MIN;

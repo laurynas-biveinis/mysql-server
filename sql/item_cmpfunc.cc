@@ -674,7 +674,7 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         See Bug#13580652 YEAR COLUMN CAN BE EQUAL TO 1999.1
       */
       if (field->type() == MYSQL_TYPE_LONGLONG) {
-        field_cmp = stored_field_cmp_to_item(thd, field, *item);
+        field_cmp = stored_field_cmp_to_item(*thd, field, *item);
         DBUG_PRINT("info", ("convert_constant_item %d", field_cmp));
       }
 
