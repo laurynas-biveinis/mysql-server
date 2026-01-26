@@ -1356,7 +1356,7 @@ static AccessPath *NewWeedoutAccessPathForTables(
 
   JOIN *join = qep_tabs[0].join();
   SJ_TMP_TABLE *sjtbl =
-      create_sj_tmp_table(thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
+      create_sj_tmp_table(*thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
   return CreateWeedoutOrLimitAccessPath(thd, path, sjtbl);
 }
 

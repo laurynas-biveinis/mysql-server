@@ -977,7 +977,7 @@ bool init_ref_part(THD &thd, unsigned part_no, Item *val, bool *cond_guard,
   @param first_tab first table in row key (inclusive)
   @param last_tab last table in row key (exclusive)
  */
-SJ_TMP_TABLE *create_sj_tmp_table(THD *thd, JOIN *join,
+SJ_TMP_TABLE *create_sj_tmp_table(THD &thd, JOIN *join,
                                   SJ_TMP_TABLE_TAB *first_tab,
                                   SJ_TMP_TABLE_TAB *last_tab);
 
