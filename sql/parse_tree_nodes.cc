@@ -208,15 +208,13 @@ bool PT_option_value_no_option_type_charset::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  int flags = opt_charset ? 0 : set_var_collation_client::SET_CS_DEFAULT;
-  const CHARSET_INFO *cs2;
-  cs2 =
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  const int flags = opt_charset ? 0 : set_var_collation_client::SET_CS_DEFAULT;
+  const auto *const cs2 =
       opt_charset ? opt_charset : global_system_variables.character_set_client;
-  set_var_collation_client *var;
-  var = new (thd->mem_root) set_var_collation_client(
-      flags, cs2, thd->variables.collation_database, cs2);
+  auto *const var = new (thd.mem_root) set_var_collation_client(
+      flags, cs2, thd.variables.collation_database, cs2);
   if (var == nullptr) return true;
   lex->var_list.push_back(var);
   return false;
@@ -225,10 +223,10 @@ bool PT_option_value_no_option_type_charset::do_contextualize(
 bool PT_option_value_no_option_type_names::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
-  LEX_CSTRING names = {STRING_WITH_LEN("names")};
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const pctx = lex->get_sp_current_parsing_ctx();
+  const LEX_CSTRING names = {STRING_WITH_LEN("names")};
 
   if (pctx && pctx->find_variable(names.str, names.length, false))
     my_error(ER_SP_BAD_VAR_SHADOW, MYF(0), names.str);
@@ -241,15 +239,14 @@ bool PT_option_value_no_option_type_names::do_contextualize(Parse_context *pc) {
 bool PT_set_names::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  const CHARSET_INFO *cs2;
-  const CHARSET_INFO *cs3;
-  int flags = set_var_collation_client::SET_CS_NAMES |
-              (opt_charset ? 0 : set_var_collation_client::SET_CS_DEFAULT) |
-              (opt_collation ? set_var_collation_client::SET_CS_COLLATE : 0);
-  cs2 =
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  const int flags = set_var_collation_client::SET_CS_NAMES |
+                    (opt_charset ? 0 : set_var_collation_client::SET_CS_DEFAULT) |
+                    (opt_collation ? set_var_collation_client::SET_CS_COLLATE : 0);
+  const auto *const cs2 =
       opt_charset ? opt_charset : global_system_variables.character_set_client;
+  const CHARSET_INFO *cs3;
   if (opt_collation != nullptr) {
     if (!my_charset_same(cs2, opt_collation)) {
       my_error(ER_COLLATION_CHARSET_MISMATCH, MYF(0),
@@ -259,13 +256,13 @@ bool PT_set_names::do_contextualize(Parse_context *pc) {
     cs3 = opt_collation;
   } else {
     if (cs2 == &my_charset_utf8mb4_0900_ai_ci &&
-        cs2 != thd->variables.default_collation_for_utf8mb4)
-      cs3 = thd->variables.default_collation_for_utf8mb4;
+        cs2 != thd.variables.default_collation_for_utf8mb4)
+      cs3 = thd.variables.default_collation_for_utf8mb4;
     else
       cs3 = cs2;
   }
-  set_var_collation_client *var;
-  var = new (thd->mem_root) set_var_collation_client(flags, cs3, cs3, cs3);
+  auto *const var =
+      new (thd.mem_root) set_var_collation_client(flags, cs3, cs3, cs3);
   if (var == nullptr) return true;
   lex->var_list.push_back(var);
   return false;
@@ -387,8 +384,8 @@ void PT_group::check_if_execute_only_in_secondary_engine(
 
 bool PT_group::allocate_grouping_sets(Parse_context *pc,
                                       int &num_grouping_sets) {
-  Query_block *qb = pc->select;
-  THD *thd = pc->thd;
+  auto *const qb = pc->select;
+  auto &thd = *pc->thd;
 
   if (set_num_grouping_sets(pc, num_grouping_sets)) {
     return true;
@@ -396,16 +393,16 @@ bool PT_group::allocate_grouping_sets(Parse_context *pc,
   check_if_execute_only_in_secondary_engine(pc, num_grouping_sets);
 
   assert(num_grouping_sets != 0);
-  int num_gs = num_grouping_sets;
+  const int num_gs = num_grouping_sets;
   /*  Allocate bitmap for grouping sets. */
   for (ORDER *grp = qb->group_list.first; grp != nullptr; grp = grp->next) {
     grp->grouping_set_info =
-        pointer_cast<MY_BITMAP *>(thd->alloc(sizeof(MY_BITMAP)));
+        pointer_cast<MY_BITMAP *>(thd.alloc(sizeof(MY_BITMAP)));
     if (grp->grouping_set_info == nullptr) {
       return true;
     }
-    my_bitmap_map *bitbuf =
-        pointer_cast<my_bitmap_map *>(thd->alloc(bitmap_buffer_size(num_gs)));
+    auto *const bitbuf =
+        pointer_cast<my_bitmap_map *>(thd.alloc(bitmap_buffer_size(num_gs)));
     if (bitbuf == nullptr) {
       return true;
     }
@@ -711,9 +708,9 @@ static sp_variable *find_sp_variable(const Parse_context &pc,
 static bool set_trigger_new_row(Parse_context *pc,
                                 LEX_CSTRING trigger_field_name, Item *expr_item,
                                 const POS &expr_pos) {
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  sp_head *sp = lex->sphead;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const sp = lex->sphead;
 
   assert(expr_item != nullptr);
 
@@ -728,7 +725,7 @@ static bool set_trigger_new_row(Parse_context *pc,
 
   LEX_CSTRING expr_query{};
   if (lex->is_metadata_used()) {
-    expr_query = make_string(thd, expr_pos.raw.start, expr_pos.raw.end);
+    expr_query = make_string(&thd, expr_pos.raw.start, expr_pos.raw.end);
     if (expr_query.str == nullptr) return true;  // OOM
   }
 
@@ -755,7 +752,7 @@ static bool set_trigger_new_row(Parse_context *pc,
   sp->m_cur_instr_trig_field_items.link_in_list(trg_fld,
                                                 &trg_fld->next_trg_field);
 
-  return sp->add_instr(thd, sp_instr);
+  return sp->add_instr(&thd, sp_instr);
 }
 
 /**
@@ -913,9 +910,8 @@ bool PT_option_value_no_option_type_password_for::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  set_var_password *var;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
   lex->contains_plaintext_password = true;
 
   /*
@@ -925,13 +921,13 @@ bool PT_option_value_no_option_type_password_for::do_contextualize(
     In this case, set user information as of the current user.
   */
   if (!user->user.str) {
-    LEX_CSTRING sctx_priv_user = thd->security_context()->priv_user();
+    const LEX_CSTRING sctx_priv_user = thd.security_context()->priv_user();
     assert(sctx_priv_user.str);
     user->user.str = sctx_priv_user.str;
     user->user.length = sctx_priv_user.length;
   }
   if (!user->host.str) {
-    LEX_CSTRING sctx_priv_host = thd->security_context()->priv_host();
+    const LEX_CSTRING sctx_priv_host = thd.security_context()->priv_host();
     assert(sctx_priv_host.str);
     user->host.str = sctx_priv_host.str;
     user->host.length = sctx_priv_host.length;
@@ -942,7 +938,7 @@ bool PT_option_value_no_option_type_password_for::do_contextualize(
 
   if (random_password_generator) password = nullptr;
 
-  var = new (thd->mem_root) set_var_password(
+  auto *const var = new (thd.mem_root) set_var_password(
       user, const_cast<char *>(password), const_cast<char *>(current_password),
       retain_current_password, random_password_generator);
 
@@ -951,7 +947,7 @@ bool PT_option_value_no_option_type_password_for::do_contextualize(
   }
   lex->sql_command = SQLCOM_SET_PASSWORD;
   if (lex->sphead) lex->sphead->m_flags |= sp_head::HAS_SET_AUTOCOMMIT_STMT;
-  if (sp_create_assignment_instr(pc->thd, expr_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(&thd, expr_pos.raw.end)) return true;
   return false;
 }
 
@@ -959,11 +955,11 @@ bool PT_option_value_no_option_type_password::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  sp_head *sp = lex->sphead;
-  sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
-  LEX_CSTRING pw = {STRING_WITH_LEN("password")};
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const sp = lex->sphead;
+  auto *const pctx = lex->get_sp_current_parsing_ctx();
+  const LEX_CSTRING pw = {STRING_WITH_LEN("password")};
   lex->contains_plaintext_password = true;
 
   if (pctx && pctx->find_variable(pw.str, pw.length, false)) {
@@ -971,17 +967,17 @@ bool PT_option_value_no_option_type_password::do_contextualize(
     return true;
   }
 
-  LEX_CSTRING sctx_user = thd->security_context()->user();
-  LEX_CSTRING sctx_priv_host = thd->security_context()->priv_host();
+  LEX_CSTRING sctx_user = thd.security_context()->user();
+  LEX_CSTRING sctx_priv_host = thd.security_context()->priv_host();
   assert(sctx_priv_host.str);
 
-  LEX_USER *user = LEX_USER::alloc(thd, (LEX_STRING *)&sctx_user,
-                                   (LEX_STRING *)&sctx_priv_host);
+  auto *const user = LEX_USER::alloc(&thd, (LEX_STRING *)&sctx_user,
+                                     (LEX_STRING *)&sctx_priv_host);
   if (!user) return true;
 
   if (random_password_generator) password = nullptr;
 
-  set_var_password *var = new (thd->mem_root) set_var_password(
+  auto *const var = new (thd.mem_root) set_var_password(
       user, const_cast<char *>(password), const_cast<char *>(current_password),
       retain_current_password, random_password_generator);
 
@@ -992,7 +988,7 @@ bool PT_option_value_no_option_type_password::do_contextualize(
 
   if (sp) sp->m_flags |= sp_head::HAS_SET_AUTOCOMMIT_STMT;
 
-  if (sp_create_assignment_instr(pc->thd, expr_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(&thd, expr_pos.raw.end)) return true;
 
   return false;
 }
@@ -2927,18 +2923,18 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
 
 bool PT_table_locking_clause::set_lock_for_tables(Parse_context *pc) {
   assert(!m_tables.empty());
-  for (Table_ident *table_ident : m_tables) {
-    Query_block *select = pc->select;
+  for (auto *const table_ident : m_tables) {
+    auto *const select = pc->select;
 
-    Table_ref *table_list = select->find_table_by_name(table_ident);
+    auto *const table_list = select->find_table_by_name(table_ident);
 
-    THD *thd = pc->thd;
+    auto &thd = *pc->thd;
 
     if (table_list == nullptr)
-      return raise_error(thd, table_ident, ER_UNRESOLVED_TABLE_LOCK);
+      return raise_error(&thd, table_ident, ER_UNRESOLVED_TABLE_LOCK);
 
     if (table_list->lock_descriptor().type != TL_READ_DEFAULT)
-      return raise_error(thd, table_ident, ER_DUPLICATE_TABLE_LOCK);
+      return raise_error(&thd, table_ident, ER_DUPLICATE_TABLE_LOCK);
 
     select->set_lock_for_table(get_lock_descriptor(), table_list);
   }
@@ -4357,8 +4353,8 @@ bool PT_limit_clause::do_contextualize(Parse_context *pc) {
 bool PT_table_factor_table_ident::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  Yacc_state *yyps = &thd->m_parser_state->m_yacc;
+  auto &thd = *pc->thd;
+  auto *const yyps = &thd.m_parser_state->m_yacc;
 
   if (pc->select->table_count() >= MAX_TABLES) {
     my_error(ER_TOO_MANY_TABLES, MYF(0), static_cast<int>(MAX_TABLES));
@@ -4366,7 +4362,7 @@ bool PT_table_factor_table_ident::do_contextualize(Parse_context *pc) {
   }
 
   m_table_ref = pc->select->add_table_to_list(
-      thd, table_ident, opt_table_alias, 0, yyps->m_lock_type, yyps->m_mdl_type,
+      &thd, table_ident, opt_table_alias, 0, yyps->m_lock_type, yyps->m_mdl_type,
       opt_key_definition, opt_use_partition, nullptr, pc);
   if (m_table_ref == nullptr) return true;
 
@@ -4376,7 +4372,7 @@ bool PT_table_factor_table_ident::do_contextualize(Parse_context *pc) {
             pc, &opt_tablesample->m_sample_percentage))
       return true;
 
-    thd->lex->set_execute_only_in_secondary_engine(true, TABLESAMPLE);
+    thd.lex->set_execute_only_in_secondary_engine(true, TABLESAMPLE);
     m_table_ref->set_tablesample(opt_tablesample->m_sampling_type,
                                  opt_tablesample->m_sample_percentage);
   }
@@ -4533,9 +4529,9 @@ bool PT_set_scoped_system_variable::do_contextualize(Parse_context *pc) {
   }
 
   // Remove deprecation warning when FULL is used as keyword.
-  THD *thd = pc->thd;
-  if (thd->get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
-    thd->get_stmt_da()->reset_condition_info(thd);
+  auto &thd = *pc->thd;
+  if (thd.get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
+    thd.get_stmt_da()->reset_condition_info(&thd);
   }
 
   const bool is_1d_name = m_opt_prefix.str == nullptr;
@@ -4565,21 +4561,21 @@ bool PT_set_scoped_system_variable::do_contextualize(Parse_context *pc) {
     return true;
   }
 
-  return add_system_variable_assignment(pc->thd, m_opt_prefix, m_name,
-                                        pc->thd->lex->option_type, m_opt_expr);
+  return add_system_variable_assignment(&thd, m_opt_prefix, m_name,
+                                        thd.lex->option_type, m_opt_expr);
 }
 
 bool PT_option_value_no_option_type_user_var::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc) || expr->itemize(pc, &expr)) return true;
 
-  THD *thd = pc->thd;
-  Item_func_set_user_var *item =
+  auto &thd = *pc->thd;
+  auto *const item =
       new (pc->mem_root) Item_func_set_user_var(name, expr);
   if (item == nullptr) return true;
-  set_var_user *var = new (thd->mem_root) set_var_user(item);
+  auto *const var = new (thd.mem_root) set_var_user(item);
   if (var == nullptr) return true;
-  return thd->lex->var_list.push_back(var);
+  return thd.lex->var_list.push_back(var);
 }
 
 bool PT_set_system_variable::do_contextualize(Parse_context *pc) {
@@ -4588,9 +4584,9 @@ bool PT_set_system_variable::do_contextualize(Parse_context *pc) {
   }
 
   // Remove deprecation warning when FULL is used as keyword.
-  THD *thd = pc->thd;
-  if (thd->get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
-    thd->get_stmt_da()->reset_condition_info(thd);
+  auto &thd = *pc->thd;
+  if (thd.get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
+    thd.get_stmt_da()->reset_condition_info(&thd);
   }
 
   /*
@@ -4601,7 +4597,7 @@ bool PT_set_system_variable::do_contextualize(Parse_context *pc) {
     return true;
   }
 
-  return add_system_variable_assignment(thd, m_opt_prefix, m_name, m_scope,
+  return add_system_variable_assignment(&thd, m_opt_prefix, m_name, m_scope,
                                         m_opt_expr);
 }
 
@@ -4613,20 +4609,20 @@ bool PT_option_value_type::do_contextualize(Parse_context *pc) {
 bool PT_option_value_list_head::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
+  auto &thd = *pc->thd;
 #ifndef NDEBUG
-  LEX *old_lex = thd->lex;
+  auto *const old_lex = thd.lex;
 #endif  // NDEBUG
 
-  sp_create_assignment_lex(thd, delimiter_pos.raw.end);
-  assert(thd->lex->query_block == thd->lex->current_query_block());
-  Parse_context inner_pc(pc->thd, thd->lex->query_block,
+  sp_create_assignment_lex(&thd, delimiter_pos.raw.end);
+  assert(thd.lex->query_block == thd.lex->current_query_block());
+  Parse_context inner_pc(pc->thd, thd.lex->query_block,
                          pc->m_show_parse_tree.get());
 
   if (value->contextualize(&inner_pc)) return true;
 
   if (sp_create_assignment_instr(pc->thd, value_pos.raw.end)) return true;
-  assert(thd->lex == old_lex && thd->lex->current_query_block() == pc->select);
+  assert(thd.lex == old_lex && thd.lex->current_query_block() == pc->select);
 
   return false;
 }
@@ -4646,18 +4642,17 @@ bool PT_start_option_value_list_no_type::do_contextualize(Parse_context *pc) {
 bool PT_transaction_characteristic::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  Item *item = new (pc->mem_root) Item_int(value);
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const item = new (pc->mem_root) Item_int(value);
   if (item == nullptr) return true;
-  System_variable_tracker var_tracker =
-      System_variable_tracker::make_tracker(name);
-  if (var_tracker.access_system_variable(thd)) {
+  auto var_tracker = System_variable_tracker::make_tracker(name);
+  if (var_tracker.access_system_variable(&thd)) {
     assert(false);
     return true;  // should never happen / OOM
   }
-  set_var *var =
-      new (thd->mem_root) set_var(lex->option_type, var_tracker, item);
+  auto *const var =
+      new (thd.mem_root) set_var(lex->option_type, var_tracker, item);
   if (var == nullptr) return true;
   return lex->var_list.push_back(var);
 }
@@ -4666,11 +4661,11 @@ bool PT_start_option_value_list_transaction::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  thd->lex->option_type = OPT_DEFAULT;
+  auto &thd = *pc->thd;
+  thd.lex->option_type = OPT_DEFAULT;
   if (characteristics->contextualize(pc)) return true;
 
-  if (sp_create_assignment_instr(thd, end_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(&thd, end_pos.raw.end)) return true;
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 
@@ -4716,14 +4711,14 @@ bool PT_start_option_value_list_type::do_contextualize(Parse_context *pc) {
 bool PT_set::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
   lex->sql_command = SQLCOM_SET_OPTION;
   lex->option_type = OPT_SESSION;
   lex->var_list.clear();
   lex->autocommit = false;
 
-  sp_create_assignment_lex(thd, set_pos.raw.end);
+  sp_create_assignment_lex(&thd, set_pos.raw.end);
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 

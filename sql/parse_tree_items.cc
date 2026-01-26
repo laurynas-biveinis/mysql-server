@@ -213,8 +213,8 @@ bool PTI_function_call_nonkeyword_sysdate::do_itemize(Parse_context *pc,
     sysdate_is_now=1, because the slave may have
     sysdate_is_now=0.
   */
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
   lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_SYSTEM_FUNCTION);
   if (global_system_variables.sysdate_is_now == 0)
     *res = new (pc->mem_root) Item_func_sysdate_local(dec);
@@ -255,7 +255,7 @@ bool PTI_function_call_generic_ident_sys::do_itemize(Parse_context *pc,
                                                      Item **res) {
   if (super::do_itemize(pc, res)) return true;
 
-  THD *thd = pc->thd;
+  auto &thd = *pc->thd;
   udf = nullptr;
   if (using_udf_functions && (udf = find_udf(ident.str, ident.length)) &&
       udf->type == UDFTYPE_AGGREGATE) {
@@ -273,21 +273,21 @@ bool PTI_function_call_generic_ident_sys::do_itemize(Parse_context *pc,
 
     This will be revised with WL#2128 (SQL PATH)
   */
-  Create_func *builder = find_native_function_builder(ident);
+  auto *const builder = find_native_function_builder(ident);
   if (builder)
-    *res = builder->create_func(thd, m_pos, ident, opt_udf_expr_list);
+    *res = builder->create_func(&thd, m_pos, ident, opt_udf_expr_list);
   else {
     if (udf) {
       if (udf->type == UDFTYPE_AGGREGATE) {
         pc->select->in_sum_expr--;
       }
 
-      *res = Create_udf_func::s_singleton.create(thd, m_pos, udf,
+      *res = Create_udf_func::s_singleton.create(&thd, m_pos, udf,
                                                  opt_udf_expr_list);
     } else {
-      builder = find_qualified_function_builder(thd);
-      assert(builder);
-      *res = builder->create_func(thd, m_pos, ident, opt_udf_expr_list);
+      auto *const qbuilder = find_qualified_function_builder(&thd);
+      assert(qbuilder);
+      *res = qbuilder->create_func(&thd, m_pos, ident, opt_udf_expr_list);
       pc->select->n_stored_func_calls++;
     }
   }
@@ -407,13 +407,13 @@ void PTI_expr_with_alias::add_json_info(Json_object *obj) {
 bool PTI_simple_ident_ident::do_itemize(Parse_context *pc, Item **res) {
   if (super::do_itemize(pc, res)) return true;
 
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const pctx = lex->get_sp_current_parsing_ctx();
   sp_variable *spv;
 
   if (pctx && (spv = pctx->find_variable(ident.str, ident.length, false))) {
-    sp_head *sp = lex->sphead;
+    auto *const sp = lex->sphead;
 
     assert(sp);
 
@@ -424,7 +424,7 @@ bool PTI_simple_ident_ident::do_itemize(Parse_context *pc, Item **res) {
     }
 
     *res = create_item_for_sp_var(
-        thd, ident, spv, sp->m_parser_data.get_current_stmt_start_ptr(),
+        &thd, ident, spv, sp->m_parser_data.get_current_stmt_start_ptr(),
         raw.start, raw.end);
     lex->safe_to_cache_query = false;
   } else {
@@ -444,12 +444,12 @@ bool PTI_simple_ident_ident::do_itemize(Parse_context *pc, Item **res) {
 bool PTI_simple_ident_q_3d::do_itemize(Parse_context *pc, Item **res) {
   if (super::do_itemize(pc, res)) return true;
 
-  THD *thd = pc->thd;
-  const char *schema =
-      thd->get_protocol()->has_client_capability(CLIENT_NO_SCHEMA) ? nullptr
-                                                                   : db;
+  auto &thd = *pc->thd;
+  const auto *const schema =
+      thd.get_protocol()->has_client_capability(CLIENT_NO_SCHEMA) ? nullptr
+                                                                  : db;
   if (pc->select->no_table_names_allowed) {
-    my_error(ER_TABLENAME_NOT_ALLOWED_HERE, MYF(0), table, thd->where);
+    my_error(ER_TABLENAME_NOT_ALLOWED_HERE, MYF(0), table, thd.where);
     return true;
   }
   if ((pc->select->parsing_place != CTX_HAVING) ||
@@ -463,9 +463,9 @@ bool PTI_simple_ident_q_3d::do_itemize(Parse_context *pc, Item **res) {
 }
 
 bool PTI_simple_ident_q_2d::do_itemize(Parse_context *pc, Item **res) {
-  THD *thd = pc->thd;
-  LEX *lex = thd->lex;
-  sp_head *sp = lex->sphead;
+  auto &thd = *pc->thd;
+  auto *const lex = thd.lex;
+  auto *const sp = lex->sphead;
 
   /*
     References with OLD and NEW designators can be used in expressions in
@@ -477,7 +477,7 @@ bool PTI_simple_ident_q_2d::do_itemize(Parse_context *pc, Item **res) {
        !my_strcasecmp(system_charset_info, table, "OLD"))) {
     if (Parse_tree_item::do_itemize(pc, res)) return true;
 
-    bool new_row = (table[0] == 'N' || table[0] == 'n');
+    const bool new_row = (table[0] == 'N' || table[0] == 'n');
 
     if (sp->m_trg_chistics.event == TRG_EVENT_INSERT && !new_row) {
       my_error(ER_TRG_NO_SUCH_ROW_IN_TRG, MYF(0), "OLD", "on INSERT");
@@ -493,7 +493,7 @@ bool PTI_simple_ident_q_2d::do_itemize(Parse_context *pc, Item **res) {
                         sp->m_trg_chistics.event == TRG_EVENT_UPDATE));
     const bool read_only =
         !(new_row && sp->m_trg_chistics.action_time == TRG_ACTION_BEFORE);
-    Item_trigger_field *trg_fld = new (pc->mem_root)
+    auto *trg_fld = new (pc->mem_root)
         Item_trigger_field(POS(), new_row ? TRG_NEW_ROW : TRG_OLD_ROW, field,
                            SELECT_ACL, read_only);
     if (trg_fld == nullptr || trg_fld->itemize(pc, (Item **)&trg_fld))
@@ -570,18 +570,18 @@ bool PTI_function_call_nonkeyword_now::do_itemize(Parse_context *pc,
 bool PTI_text_literal_text_string::do_itemize(Parse_context *pc, Item **res) {
   if (super::do_itemize(pc, res)) return true;
 
-  THD *thd = pc->thd;
+  auto &thd = *pc->thd;
   LEX_STRING tmp;
-  const CHARSET_INFO *cs_con = thd->variables.collation_connection;
-  const CHARSET_INFO *cs_cli = thd->variables.character_set_client;
-  uint repertoire = is_7bit && my_charset_is_ascii_based(cs_cli)
-                        ? MY_REPERTOIRE_ASCII
-                        : MY_REPERTOIRE_UNICODE30;
-  if (thd->charset_is_collation_connection ||
+  const auto *const cs_con = thd.variables.collation_connection;
+  const auto *const cs_cli = thd.variables.character_set_client;
+  const uint repertoire = is_7bit && my_charset_is_ascii_based(cs_cli)
+                              ? MY_REPERTOIRE_ASCII
+                              : MY_REPERTOIRE_UNICODE30;
+  if (thd.charset_is_collation_connection ||
       (repertoire == MY_REPERTOIRE_ASCII && my_charset_is_ascii_based(cs_con)))
     tmp = literal;
   else {
-    if (thd->convert_string(&tmp, cs_con, literal.str, literal.length, cs_cli))
+    if (thd.convert_string(&tmp, cs_con, literal.str, literal.length, cs_cli))
       return true;
   }
   init(tmp.str, tmp.length, cs_con, DERIVATION_COERCIBLE, repertoire);
