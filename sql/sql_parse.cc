@@ -221,7 +221,7 @@ using std::max;
        ? "FUNCTION"                                        \
        : "PROCEDURE")
 
-static void sql_kill(THD *thd, my_thread_id id, bool only_kill_query);
+static void sql_kill(THD &thd, my_thread_id id, bool only_kill_query);
 
 const std::string Command_names::m_names[] = {
     "Sleep",
@@ -4313,7 +4313,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       const my_thread_id thread_id = static_cast<my_thread_id>(it->val_int());
       if (thd->is_error()) goto error;
 
-      sql_kill(thd, thread_id, lex->type & ONLY_KILL_QUERY);
+      sql_kill(*thd, thread_id, lex->type & ONLY_KILL_QUERY);
       break;
     }
     case SQLCOM_SHOW_CREATE_USER: {
@@ -6600,10 +6600,10 @@ static uint kill_one_thread(THD *thd, my_thread_id id, bool only_kill_query) {
     only_kill_query     Should it kill the query or the connection
 */
 
-static void sql_kill(THD *thd, my_thread_id id, bool only_kill_query) {
-  uint error;
-  if (!(error = kill_one_thread(thd, id, only_kill_query))) {
-    if (!thd->killed) my_ok(*thd);
+static void sql_kill(THD &thd, my_thread_id id, bool only_kill_query) {
+  const uint error = kill_one_thread(&thd, id, only_kill_query);
+  if (error == 0) {
+    if (!thd.killed) my_ok(thd);
   } else
     my_error(error, MYF(0), id);
 }
