@@ -2904,7 +2904,7 @@ static inline void binlog_gtid_end_transaction(THD *thd) {
     (void)mysql_bin_log.gtid_end_transaction(thd);
 }
 
-void add_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
+void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                                  const char *db_name, const char *sp_name) {
   /* only add privileges if really necessary */
 
@@ -2926,8 +2926,8 @@ void add_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
     both creation of routine and implicit GRANT parts of one fully
     atomic statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(thd);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
+  close_thread_tables(&thd);
   /*
     Check if invoker exists on slave, then use invoker privilege to
     insert routine privileges to mysql.procs_priv. If invoker is not
@@ -2942,43 +2942,43 @@ void add_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
     so no routine privilege record  will insert into mysql.procs_priv.
   */
 
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     LEX_CSTRING current_user;
     LEX_CSTRING current_host;
-    if (thd->has_invoker()) {
-      current_host = thd->get_invoker_host();
-      current_user = thd->get_invoker_user();
+    if (thd.has_invoker()) {
+      current_host = thd.get_invoker_host();
+      current_user = thd.get_invoker_user();
     } else {
-      current_host = thd->lex->definer->host;
-      current_user = thd->lex->definer->user;
+      current_host = thd.lex->definer->host;
+      current_user = thd.lex->definer->user;
     }
-    if (is_acl_user(thd, current_host.str, current_user.str)) {
-      security_context.change_security_context(thd, current_user, current_host,
+    if (is_acl_user(&thd, current_host.str, current_user.str)) {
+      security_context.change_security_context(&thd, current_user, current_host,
                                                db_name, &backup);
       restore_backup_context = true;
     }
   }
 
   if (sp_automatic_privileges && !opt_noacl &&
-      check_routine_access(thd, DEFAULT_CREATE_PROC_ACLS, db_name, sp_name,
+      check_routine_access(&thd, DEFAULT_CREATE_PROC_ACLS, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type), true)) {
-    if (sp_grant_privileges(thd, db_name, sp_name,
+    if (sp_grant_privileges(&thd, db_name, sp_name,
                             enum_sp_type_to_acl_type(sp_type)))
-      push_warning(thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
-                   ER_THD(thd, ER_PROC_AUTO_GRANT_FAIL));
-    thd->clear_error();
+      push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
+                   ER_THD(&thd, ER_PROC_AUTO_GRANT_FAIL));
+    thd.clear_error();
   }
 
   /*
     Restore current user with GLOBAL_ACL privilege of SQL thread
   */
   if (restore_backup_context) {
-    assert(thd->slave_thread == 1);
-    thd->security_context()->restore_security_context(thd, backup);
+    assert(thd.slave_thread == 1);
+    thd.security_context()->restore_security_context(&thd, backup);
   }
 }
 
-bool remove_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
+bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                                     bool sp_did_not_exist, const char *db_name,
                                     const char *sp_name) {
   /*
@@ -2996,14 +2996,14 @@ bool remove_automatic_sp_privileges(THD *thd, enum_sp_type sp_type,
     dropping of routine and implicit REVOKE parts of one fully atomic
     statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(thd);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
+  close_thread_tables(&thd);
 
   if (!sp_did_not_exist && sp_automatic_privileges && !opt_noacl &&
-      sp_revoke_privileges(thd, db_name, sp_name,
+      sp_revoke_privileges(&thd, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type))) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
-                 ER_THD(thd, ER_PROC_AUTO_REVOKE_FAIL));
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
+                 ER_THD(&thd, ER_PROC_AUTO_REVOKE_FAIL));
     /* If this happens, an error should have been reported. */
     return true;
   }
@@ -4511,7 +4511,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
               (lex->sql_command == SQLCOM_CREATE_PROCEDURE)
                   ? enum_sp_type::PROCEDURE
                   : enum_sp_type::FUNCTION;
-          add_automatic_sp_privileges(thd, sp_type, lex->sphead->m_db.str,
+          add_automatic_sp_privileges(*thd, sp_type, lex->sphead->m_db.str,
                                       name);
         }
         my_ok(*thd);
@@ -4596,7 +4596,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           sp_drop_routine(thd, sp_type, lex->spname);
 
       if (remove_automatic_sp_privileges(
-              thd, sp_type, sp_result == SP_DOES_NOT_EXISTS, db, name)) {
+              *thd, sp_type, sp_result == SP_DOES_NOT_EXISTS, db, name)) {
         goto error;
       }
 

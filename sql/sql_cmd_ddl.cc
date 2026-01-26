@@ -161,7 +161,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   }
 
   if (!sp_already_exists) {
-    add_automatic_sp_privileges(thd, enum_sp_type::LIBRARY, m_name->m_db.str,
+    add_automatic_sp_privileges(*thd, enum_sp_type::LIBRARY, m_name->m_db.str,
                                 m_name->m_name.str);
   }
 
@@ -199,7 +199,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
   const enum_sp_return_code sp_result =
       sp_drop_routine(thd, enum_sp_type::LIBRARY, m_name);
 
-  if (remove_automatic_sp_privileges(thd, enum_sp_type::LIBRARY,
+  if (remove_automatic_sp_privileges(*thd, enum_sp_type::LIBRARY,
                                      sp_result == SP_DOES_NOT_EXISTS,
                                      m_name->m_db.str, m_name->m_name.str)) {
     return true;
