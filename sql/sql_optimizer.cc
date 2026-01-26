@@ -4901,13 +4901,13 @@ Item *substitute_for_best_equal_field(THD &thd, Item *cond,
   @returns false if success, true if error
 */
 
-static bool change_cond_ref_to_const(THD *thd, I_List<COND_CMP> *save_list,
+static bool change_cond_ref_to_const(THD &thd, I_List<COND_CMP> *save_list,
                                      Item *and_father, Item *cond, Item *field,
                                      Item *value) {
   assert(cond->real_item()->is_bool_func());
   if (cond->type() == Item::COND_ITEM) {
-    Item_cond *const item_cond = down_cast<Item_cond *>(cond);
-    bool and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
+    auto *const item_cond = down_cast<Item_cond *>(cond);
+    const auto and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
     List_iterator<Item> li(*item_cond->argument_list());
     Item *item;
     while ((item = li++)) {
@@ -4920,29 +4920,29 @@ static bool change_cond_ref_to_const(THD *thd, I_List<COND_CMP> *save_list,
   if (cond->eq_cmp_result() == Item::COND_OK)
     return false;  // Not a boolean function
 
-  Item_bool_func2 *func = down_cast<Item_bool_func2 *>(cond);
-  Item **args = func->arguments();
-  Item *left_item = args[0];
-  Item *right_item = args[1];
-  Item_func::Functype functype = func->functype();
+  auto *const func = down_cast<Item_bool_func2 *>(cond);
+  Item **const args = func->arguments();
+  auto *const left_item = args[0];
+  auto *const right_item = args[1];
+  const auto functype = func->functype();
 
   if (right_item->eq(field) && left_item != value &&
       right_item->cmp_context == field->cmp_context &&
       (left_item->result_type() != STRING_RESULT ||
        value->result_type() != STRING_RESULT ||
        left_item->collation.collation == value->collation.collation)) {
-    Item *const clone = value->clone_item();
-    if (thd->is_error()) return true;
+    auto *const clone = value->clone_item();
+    if (thd.is_error()) return true;
 
     if (clone == nullptr) return false;
 
     clone->collation.set(right_item->collation);
-    thd->change_item_tree(args + 1, clone);
+    thd.change_item_tree(args + 1, clone);
     func->update_used_tables();
     if ((functype == Item_func::EQ_FUNC || functype == Item_func::EQUAL_FUNC) &&
         and_father != cond && !left_item->const_item()) {
       cond->marker = Item::MARKER_CONST_PROPAG;
-      COND_CMP *const cond_cmp = new COND_CMP(and_father, func);
+      auto *const cond_cmp = new COND_CMP(and_father, func);
       if (cond_cmp == nullptr) return true;
 
       save_list->push_back(cond_cmp);
@@ -4953,21 +4953,21 @@ static bool change_cond_ref_to_const(THD *thd, I_List<COND_CMP> *save_list,
              (right_item->result_type() != STRING_RESULT ||
               value->result_type() != STRING_RESULT ||
               right_item->collation.collation == value->collation.collation)) {
-    Item *const clone = value->clone_item();
-    if (thd->is_error()) return true;
+    auto *const clone = value->clone_item();
+    if (thd.is_error()) return true;
 
     if (clone == nullptr) return false;
 
     clone->collation.set(left_item->collation);
-    thd->change_item_tree(args, clone);
+    thd.change_item_tree(args, clone);
     value = clone;
     func->update_used_tables();
     if ((functype == Item_func::EQ_FUNC || functype == Item_func::EQUAL_FUNC) &&
         and_father != cond && !right_item->const_item()) {
       args[0] = args[1];  // For easy check
-      thd->change_item_tree(args + 1, value);
+      thd.change_item_tree(args + 1, value);
       cond->marker = Item::MARKER_CONST_PROPAG;
-      COND_CMP *const cond_cmp = new COND_CMP(and_father, func);
+      auto *const cond_cmp = new COND_CMP(and_father, func);
       if (cond_cmp == nullptr) return true;
 
       save_list->push_back(cond_cmp);
@@ -4987,12 +4987,12 @@ static bool change_cond_ref_to_const(THD *thd, I_List<COND_CMP> *save_list,
 
   @returns false if success, true if error
 */
-static bool propagate_cond_constants(THD *thd, I_List<COND_CMP> *save_list,
+static bool propagate_cond_constants(THD &thd, I_List<COND_CMP> *save_list,
                                      Item *and_father, Item *cond) {
   assert(cond->real_item()->is_bool_func());
   if (cond->type() == Item::COND_ITEM) {
-    Item_cond *const item_cond = down_cast<Item_cond *>(cond);
-    bool and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
+    auto *const item_cond = down_cast<Item_cond *>(cond);
+    const auto and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
     List_iterator_fast<Item> li(*item_cond->argument_list());
     Item *item;
     I_List<COND_CMP> save;
@@ -5004,7 +5004,7 @@ static bool propagate_cond_constants(THD *thd, I_List<COND_CMP> *save_list,
       I_List_iterator<COND_CMP> cond_itr(save);
       COND_CMP *cond_cmp;
       while ((cond_cmp = cond_itr++)) {
-        Item **args = cond_cmp->cmp_func->arguments();
+        auto *const *const args = cond_cmp->cmp_func->arguments();
         if (!args[0]->const_item() &&
             change_cond_ref_to_const(thd, &save, cond_cmp->and_level,
                                      cond_cmp->and_level, args[0], args[1]))
@@ -5019,23 +5019,23 @@ static bool propagate_cond_constants(THD *thd, I_List<COND_CMP> *save_list,
         (func = down_cast<Item_func *>(cond)) &&
         (func->functype() == Item_func::EQ_FUNC ||
          func->functype() == Item_func::EQUAL_FUNC)) {
-      Item **args = func->arguments();
-      const bool left_const = args[0]->const_item();
-      const bool right_const = args[1]->const_item();
+      Item **const args = func->arguments();
+      const auto left_const = args[0]->const_item();
+      const auto right_const = args[1]->const_item();
       if (!(left_const && right_const) &&
           args[0]->result_type() == args[1]->result_type()) {
         if (right_const) {
           Item *item = args[1];
-          if (resolve_const_item(*thd, &item, args[0])) return true;
-          thd->change_item_tree(&args[1], item);
+          if (resolve_const_item(thd, &item, args[0])) return true;
+          thd.change_item_tree(&args[1], item);
           func->update_used_tables();
           if (change_cond_ref_to_const(thd, save_list, and_father, and_father,
                                        args[0], args[1]))
             return true;
         } else if (left_const) {
           Item *item = args[0];
-          if (resolve_const_item(*thd, &item, args[1])) return true;
-          thd->change_item_tree(&args[0], item);
+          if (resolve_const_item(thd, &item, args[1])) return true;
+          thd.change_item_tree(&args[0], item);
           func->update_used_tables();
           if (change_cond_ref_to_const(thd, save_list, and_father, and_father,
                                        args[1], args[0]))
@@ -9094,13 +9094,13 @@ bool ref_lookup_subsumes_comparison(THD &thd, Field *field, Item *right_item,
   usage/modifications of test_if_ref().
 */
 
-static bool test_if_ref(THD *thd, Item_field *left_item, Item *right_item,
+static bool test_if_ref(THD &thd, Item_field *left_item, Item *right_item,
                         bool *redundant) {
   *redundant = false;
   if (left_item->depended_from)
     return false;  // don't even read join_tab of inner subquery!
-  Field *field = left_item->field;
-  JOIN_TAB *join_tab = field->table->reginfo.join_tab;
+  auto *const field = left_item->field;
+  auto *const join_tab = field->table->reginfo.join_tab;
   if (join_tab == nullptr) return false;
 
   ASSERT_BEST_REF_IN_JOIN_ORDER(join_tab->join());
@@ -9109,13 +9109,14 @@ static bool test_if_ref(THD *thd, Item_field *left_item, Item *right_item,
   if (!field->table->const_table &&
       /* "ref_or_null" implements "x=y or x is null", not "x=y" */
       (join_tab->type() != JT_REF_OR_NULL)) {
-    Item *ref_item = part_of_refkey(field->table, &join_tab->ref(), field);
+    auto *const ref_item =
+        part_of_refkey(field->table, &join_tab->ref(), field);
     if (ref_item != nullptr && ref_item->eq(right_item)) {
-      const bool can_evaluate =
+      const auto can_evaluate =
           right_item->const_for_execution() &&
           evaluate_during_optimization(right_item,
-                                       thd->lex->current_query_block());
-      if (ref_lookup_subsumes_comparison(*thd, field, right_item, can_evaluate,
+                                       thd.lex->current_query_block());
+      if (ref_lookup_subsumes_comparison(thd, field, right_item, can_evaluate,
                                          redundant)) {
         return true;
       }
@@ -9152,7 +9153,7 @@ static bool test_if_ref(THD *thd, Item_field *left_item, Item *right_item,
 
   @returns              false if success, true if error
 */
-static bool reduce_cond_for_table(THD *thd, Item *cond, table_map null_extended,
+static bool reduce_cond_for_table(THD &thd, Item *cond, table_map null_extended,
                                   Item **reduced) {
   DBUG_TRACE;
   DBUG_EXECUTE("where",
@@ -9161,7 +9162,7 @@ static bool reduce_cond_for_table(THD *thd, Item *cond, table_map null_extended,
   *reduced = nullptr;
 
   if (cond->type() == Item::COND_ITEM) {
-    List<Item> *arguments = down_cast<Item_cond *>(cond)->argument_list();
+    auto *const arguments = down_cast<Item_cond *>(cond)->argument_list();
     List_iterator<Item> li(*arguments);
     if (down_cast<Item_cond *>(cond)->functype() == Item_func::COND_AND_FUNC) {
       Item *item;
@@ -9198,9 +9199,9 @@ static bool reduce_cond_for_table(THD *thd, Item *cond, table_map null_extended,
       }
     }
   } else if (cond->type() == Item::FUNC_ITEM) {
-    Item_func *func = down_cast<Item_func *>(cond);
+    auto *const func = down_cast<Item_func *>(cond);
     if (func->functype() == Item_func::TRIG_COND_FUNC) {
-      Item_func_trig_cond *func_trig = down_cast<Item_func_trig_cond *>(func);
+      auto *const func_trig = down_cast<Item_func_trig_cond *>(func);
       if (func_trig->get_trig_type() == Item_func_trig_cond::FOUND_MATCH) {
         /*
           All inner-tables are possible null-extended when evaluating
@@ -9211,7 +9212,7 @@ static bool reduce_cond_for_table(THD *thd, Item *cond, table_map null_extended,
         null_extended |= func_trig->get_inner_tables();
       }
 
-      Item *cond_arg = func->arguments()[0];
+      auto *const cond_arg = func->arguments()[0];
       Item *upd_arg;
       if (reduce_cond_for_table(thd, cond_arg, null_extended, &upd_arg)) {
         return true;
@@ -9241,8 +9242,8 @@ static bool reduce_cond_for_table(THD *thd, Item *cond, table_map null_extended,
         - for the execution phase, all possible execution methods must test
         ref->null_rejecting.
       */
-      Item *left_item = func->arguments()[0]->real_item();
-      Item *right_item = func->arguments()[1]->real_item();
+      auto *const left_item = func->arguments()[0]->real_item();
+      auto *const right_item = func->arguments()[1]->real_item();
       bool redundant = false;
       if (left_item->type() == Item::FIELD_ITEM &&
           !(left_item->used_tables() & null_extended) &&
@@ -9319,7 +9320,7 @@ bool JOIN::finalize_table_conditions(THD *thd) {
     */
     const table_map null_extended =
         query_block->outer_join & ~best_ref[i]->table_ref->map();
-    if (reduce_cond_for_table(thd, condition, null_extended, &condition)) {
+    if (reduce_cond_for_table(*thd, condition, null_extended, &condition)) {
       return true;
     }
     if (condition != nullptr) condition->update_used_tables();
@@ -10498,7 +10499,7 @@ bool optimize_cond(THD &thd, Item **cond, COND_EQUAL **cond_equal,
       const Opt_trace_disable_I_S disable_trace_wrapper(
           trace, !(*cond)->has_subquery());
       const Opt_trace_array trace_subselect(trace, "subselect_evaluation");
-      if (propagate_cond_constants(&thd, nullptr, *cond, *cond)) return true;
+      if (propagate_cond_constants(thd, nullptr, *cond, *cond)) return true;
     }
     step_wrapper.add("resulting_condition", *cond);
   }
