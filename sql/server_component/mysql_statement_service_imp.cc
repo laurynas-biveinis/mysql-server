@@ -870,9 +870,9 @@ DEFINE_BOOL_METHOD(mysql_stmt_get_string_imp::get,
     *is_null = false;
   } else if (std::holds_alternative<decimal *>(*column)) {
     auto value = std::get<decimal *>(*column);
-    THD *thd = current_thd;
-    char *buf = static_cast<char *>(thd->alloc(DECIMAL_MAX_STR_LENGTH));
-    String *str = new (thd->mem_root)
+    auto &thd = *current_thd;
+    auto *const buf = static_cast<char *>(thd.alloc(DECIMAL_MAX_STR_LENGTH));
+    auto *const str = new (thd.mem_root)
         String(buf, DECIMAL_MAX_STR_LENGTH, &my_charset_numeric);
     auto rc = my_decimal2string(E_DEC_FATAL_ERROR, &value->decimal, str);
     if (rc) return MYSQL_FAILURE;

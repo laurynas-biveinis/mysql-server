@@ -14690,9 +14690,8 @@ bool create_native_table_for_pfs(const Plugin_table *t) {
   /* If InnoDB is not initialized yet, return error */
   if (!is_builtin_and_core_se_initialized()) return true;
 
-  THD *thd = current_thd;
-  assert(thd);
-  return do_create_native_table_for_pfs(thd, t);
+  auto &thd = *current_thd;
+  return do_create_native_table_for_pfs(&thd, t);
 }
 
 static bool do_drop_native_table_for_pfs(THD *thd, const char *schema_name,

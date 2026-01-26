@@ -833,9 +833,9 @@ Trigger_impl *Table_impl::create_trigger() {
   Trigger_impl *trigger = new (std::nothrow) Trigger_impl(this);
   if (trigger == nullptr) return nullptr;
 
-  THD *thd = current_thd;
-  trigger->set_created(thd->query_start_timeval_trunc(2));
-  trigger->set_last_altered(thd->query_start_timeval_trunc(2));
+  auto &thd = *current_thd;
+  trigger->set_created(thd.query_start_timeval_trunc(2));
+  trigger->set_last_altered(thd.query_start_timeval_trunc(2));
 
   return trigger;
 }

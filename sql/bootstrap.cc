@@ -116,21 +116,22 @@ static int process_iterator(THD *thd, Command_iterator *it,
 static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
   DBUG_TRACE;
 
-  THD *thd = args->m_thd;
+  auto &thd = *args->m_thd;
   int rc;
+  char stack_start;
 
-  thd->thread_stack = (char *)&thd;
-  thd->security_context()->assign_user(STRING_WITH_LEN("boot"));
-  thd->security_context()->skip_grants("", "");
+  thd.thread_stack = &stack_start;
+  thd.security_context()->assign_user(STRING_WITH_LEN("boot"));
+  thd.security_context()->skip_grants("", "");
 
   /*
     Make the "client" handle multiple results. This is necessary
     to enable stored procedures with SELECTs and Dynamic SQL
     in init-file.
   */
-  thd->get_protocol_classic()->add_client_capability(CLIENT_MULTI_RESULTS);
+  thd.get_protocol_classic()->add_client_capability(CLIENT_MULTI_RESULTS);
 
-  thd->init_query_mem_roots();
+  thd.init_query_mem_roots();
 
   if (opt_initialize) {
     /*
@@ -140,7 +141,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       term solution to allow SRS data to be entered by INSERT statements
       instead of CREATE statements.
     */
-    assert(thd->system_thread == SYSTEM_THREAD_SERVER_INITIALIZE);
+    assert(thd.system_thread == SYSTEM_THREAD_SERVER_INITIALIZE);
 
     sysd::notify("STATUS=Initialization of MySQL system tables in progress\n");
 
@@ -151,13 +152,13 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       We disable SQL_LOG_BIN session variable while processing compiled
       statements.
     */
-    const Disable_binlog_guard disable_binlog(thd);
-    const Disable_sql_log_bin_guard disable_sql_log_bin(thd);
+    const Disable_binlog_guard disable_binlog(&thd);
+    const Disable_sql_log_bin_guard disable_sql_log_bin(&thd);
 
     Compiled_in_command_iterator comp_iter;
-    rc = process_iterator(thd, &comp_iter, true);
+    rc = process_iterator(&thd, &comp_iter, true);
 
-    thd->system_thread = SYSTEM_THREAD_INIT_FILE;
+    thd.system_thread = SYSTEM_THREAD_INIT_FILE;
 
     sysd::notify("STATUS=Initialization of MySQL system tables ",
                  rc ? "unsuccessful" : "successful", "\n");
@@ -174,14 +175,14 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       statement from an init file, we must make sure that the thread type is
       set to the appropriate value.
     */
-    assert(thd->system_thread == SYSTEM_THREAD_INIT_FILE);
+    assert(thd.system_thread == SYSTEM_THREAD_INIT_FILE);
 
     sysd::notify(
         "STATUS=Execution of SQL Commands from Init-file in progress\n");
 
     File_command_iterator file_iter(args->m_file_name, args->m_file,
                                     mysql_file_fgets_fn);
-    rc = process_iterator(thd, &file_iter, false);
+    rc = process_iterator(&thd, &file_iter, false);
 
     sysd::notify("STATUS=Execution of SQL Commands from Init-file ",
                  rc ? "unsuccessful" : "successful", "\n");

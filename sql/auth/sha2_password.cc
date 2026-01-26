@@ -1154,8 +1154,8 @@ static int caching_sha2_password_generate(char *outbuf, unsigned int *buflen,
   if (inbuflen > sha2_password::CACHING_SHA2_PASSWORD_MAX_PASSWORD_LENGTH)
     return 1;
 
-  THD *thd = current_thd;
-  if (!thd->m_disable_password_validation) {
+  auto &thd = *current_thd;
+  if (!thd.m_disable_password_validation) {
     if (my_validate_password_policy(inbuf, inbuflen)) return 1;
   }
 

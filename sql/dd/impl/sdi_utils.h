@@ -58,8 +58,8 @@ namespace sdi_utils {
  */
 inline bool checked_return(bool ret) {
 #ifndef NDEBUG
-  THD *cthd = current_thd;
-  assert(!ret || cthd->is_system_thread() || cthd->is_error() || cthd->killed);
+  auto &cthd = *current_thd;
+  assert(!ret || cthd.is_system_thread() || cthd.is_error() || cthd.killed);
 #endif /*!NDEBUG*/
   return ret;
 }

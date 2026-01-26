@@ -4508,8 +4508,8 @@ static int generate_sha256_password(char *outbuf, unsigned int *buflen,
           PLUGIN_CACHING_SHA2_PASSWORD));
   if (inbuflen > SHA256_PASSWORD_MAX_PASSWORD_LENGTH) return 1;
 
-  THD *thd = current_thd;
-  if (!thd->m_disable_password_validation) {
+  auto &thd = *current_thd;
+  if (!thd.m_disable_password_validation) {
     if (my_validate_password_policy(inbuf, inbuflen)) return 1;
   }
   if (inbuflen == 0) {
