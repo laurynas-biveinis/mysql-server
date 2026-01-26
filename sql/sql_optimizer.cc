@@ -4271,21 +4271,21 @@ static bool check_equality(THD &thd, Item *item, COND_EQUAL *cond_equal,
   @returns false if success, true if error
 */
 
-static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
+static bool build_equal_items_for_cond(THD &thd, Item *cond, Item **retcond,
                                        COND_EQUAL *inherited, bool do_inherit) {
   Item_multi_eq *item_equal;
   COND_EQUAL cond_equal;
   cond_equal.upper_levels = inherited;
   assert(cond->is_bool_func());
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr))
     return true;  // Fatal error flag is set!
 
-  const enum Item::Type cond_type = cond->type();
+  const auto cond_type = cond->type();
   if (cond_type == Item::COND_ITEM) {
     List<Item> eq_list;
-    Item_cond *const item_cond = down_cast<Item_cond *>(cond);
-    const bool and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
-    List<Item> *args = item_cond->argument_list();
+    auto *const item_cond = down_cast<Item_cond *>(cond);
+    const auto and_level = item_cond->functype() == Item_func::COND_AND_FUNC;
+    auto *const args = item_cond->argument_list();
 
     List_iterator<Item> li(*args);
     Item *item;
@@ -4304,7 +4304,7 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
           re-execution of any prepared statement/stored procedure.
         */
         bool equality;
-        if (check_equality(*thd, item, &cond_equal, &eq_list, &equality))
+        if (check_equality(thd, item, &cond_equal, &eq_list, &equality))
           return true;
         if (equality) li.remove();
       }
@@ -4321,14 +4321,14 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
 
       List_iterator_fast<Item_multi_eq> it(cond_equal.current_level);
       while ((item_equal = it++)) {
-        if (item_equal->resolve_type(thd)) return true;
+        if (item_equal->resolve_type(&thd)) return true;
         item_equal->update_used_tables();
-        thd->lex->current_query_block()->max_equal_elems =
-            std::max(thd->lex->current_query_block()->max_equal_elems,
+        thd.lex->current_query_block()->max_equal_elems =
+            std::max(thd.lex->current_query_block()->max_equal_elems,
                      item_equal->members());
       }
 
-      Item_cond_and *const item_cond_and = down_cast<Item_cond_and *>(cond);
+      auto *const item_cond_and = down_cast<Item_cond_and *>(cond);
       item_cond_and->cond_equal = cond_equal;
       inherited = &item_cond_and->cond_equal;
     }
@@ -4369,19 +4369,19 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
       b=c is replaced by =(a,b,c,d).
      */
     bool equality;
-    if (check_equality(*thd, cond, &cond_equal, &eq_list, &equality))
+    if (check_equality(thd, cond, &cond_equal, &eq_list, &equality))
       return true;
     if (equality) {
-      int n = cond_equal.current_level.elements + eq_list.elements;
+      const auto n = cond_equal.current_level.elements + eq_list.elements;
       if (n == 0) {
         *retcond = new Item_func_true();
         return *retcond == nullptr;
       } else if (n == 1) {
         if ((item_equal = cond_equal.current_level.pop())) {
-          if (item_equal->resolve_type(thd)) return true;
+          if (item_equal->resolve_type(&thd)) return true;
           item_equal->update_used_tables();
-          thd->lex->current_query_block()->max_equal_elems =
-              std::max(thd->lex->current_query_block()->max_equal_elems,
+          thd.lex->current_query_block()->max_equal_elems =
+              std::max(thd.lex->current_query_block()->max_equal_elems,
                        item_equal->members());
           *retcond = item_equal;
           return false;
@@ -4394,17 +4394,17 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
           Here a new AND level must be created. It can happen only
           when a row equality is processed as a standalone predicate.
         */
-        Item_cond_and *and_cond = new Item_cond_and(eq_list);
+        auto *const and_cond = new Item_cond_and(eq_list);
         if (and_cond == nullptr) return true;
 
         and_cond->quick_fix_field();
-        List<Item> *args = and_cond->argument_list();
+        auto *const args = and_cond->argument_list();
         List_iterator_fast<Item_multi_eq> it(cond_equal.current_level);
         while ((item_equal = it++)) {
-          if (item_equal->resolve_type(thd)) return true;
+          if (item_equal->resolve_type(&thd)) return true;
           item_equal->update_used_tables();
-          thd->lex->current_query_block()->max_equal_elems =
-              std::max(thd->lex->current_query_block()->max_equal_elems,
+          thd.lex->current_query_block()->max_equal_elems =
+              std::max(thd.lex->current_query_block()->max_equal_elems,
                        item_equal->members());
         }
         and_cond->cond_equal = cond_equal;
@@ -4508,7 +4508,7 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
   @returns false if success, true if error
 */
 
-static bool build_equal_items(THD *thd, Item *cond, Item **retcond,
+static bool build_equal_items(THD &thd, Item *cond, Item **retcond,
                               COND_EQUAL *inherited, bool do_inherit,
                               mem_root_deque<Table_ref *> *join_list,
                               COND_EQUAL **cond_equal_ref) {
@@ -4519,16 +4519,16 @@ static bool build_equal_items(THD *thd, Item *cond, Item **retcond,
       return true;
     cond->update_used_tables();
     // update_used_tables() returns void but can still fail.
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
-    const enum Item::Type cond_type = cond->type();
+    const auto cond_type = cond->type();
     if (cond_type == Item::COND_ITEM &&
         down_cast<Item_cond *>(cond)->functype() == Item_func::COND_AND_FUNC)
       cond_equal = &down_cast<Item_cond_and *>(cond)->cond_equal;
     else if (cond_type == Item::FUNC_ITEM &&
              down_cast<Item_func *>(cond)->functype() ==
                  Item_func::MULTI_EQ_FUNC) {
-      cond_equal = new (thd->mem_root) COND_EQUAL;
+      cond_equal = new (thd.mem_root) COND_EQUAL;
       if (cond_equal == nullptr) return true;
       cond_equal->current_level.push_back(down_cast<Item_multi_eq *>(cond));
     }
@@ -4540,9 +4540,9 @@ static bool build_equal_items(THD *thd, Item *cond, Item **retcond,
   *cond_equal_ref = cond_equal;
 
   if (join_list) {
-    for (Table_ref *table : *join_list) {
+    for (auto *const table : *join_list) {
       if (table->join_cond_optim()) {
-        mem_root_deque<Table_ref *> *nested_join_list =
+        auto *const nested_join_list =
             table->nested_join ? &table->nested_join->m_tables : nullptr;
         Item *join_cond;
         if (build_equal_items(thd, table->join_cond_optim(), &join_cond,
@@ -10483,7 +10483,7 @@ bool optimize_cond(THD &thd, Item **cond, COND_EQUAL **cond_equal,
       const Opt_trace_disable_I_S disable_trace_wrapper(
           trace, !(*cond && (*cond)->has_subquery()));
       const Opt_trace_array trace_subselect(trace, "subselect_evaluation");
-      if (build_equal_items(&thd, *cond, cond, nullptr, true, join_list,
+      if (build_equal_items(thd, *cond, cond, nullptr, true, join_list,
                             cond_equal))
         return true;
     }
