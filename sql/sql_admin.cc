@@ -2083,7 +2083,7 @@ error:
 bool Sql_cmd_shutdown::execute(THD *thd) {
   DBUG_TRACE;
   bool res = true;
-  res = !shutdown(thd, SHUTDOWN_DEFAULT);
+  res = !shutdown(*thd, SHUTDOWN_DEFAULT);
 
   return res;
 }

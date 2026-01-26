@@ -2552,12 +2552,12 @@ done:
 
 */
 
-bool shutdown(THD *thd, enum mysql_enum_shutdown_level level) {
+bool shutdown(THD &thd, enum mysql_enum_shutdown_level level) {
   DBUG_TRACE;
   bool res = false;
-  thd->lex->no_write_to_binlog = true;
+  thd.lex->no_write_to_binlog = true;
 
-  if (check_global_access(thd, SHUTDOWN_ACL))
+  if (check_global_access(&thd, SHUTDOWN_ACL))
     goto error; /* purecov: inspected */
 
   if (level == SHUTDOWN_DEFAULT)
@@ -2568,14 +2568,14 @@ bool shutdown(THD *thd, enum mysql_enum_shutdown_level level) {
     ;
   }
 
-  my_ok(*thd);
+  my_ok(thd);
 
   LogErr(SYSTEM_LEVEL, ER_SERVER_SHUTDOWN_INFO,
-         thd->security_context()->user().str, server_version,
+         thd.security_context()->user().str, server_version,
          MYSQL_COMPILATION_COMMENT_SERVER);
 
   DBUG_PRINT("quit", ("Got shutdown command for level %u", level));
-  query_logger.general_log_print(thd, COM_QUERY, NullS);
+  query_logger.general_log_print(&thd, COM_QUERY, NullS);
   kill_mysql();
   res = true;
 
