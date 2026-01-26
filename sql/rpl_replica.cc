@@ -1283,9 +1283,9 @@ int load_mi_and_rli_from_repositories(
     bool skip_received_gtid_set_and_relaylog_recovery, bool force_load) {
   DBUG_TRACE;
   assert(mi != nullptr && mi->rli != nullptr);
-  int init_error = 0;
-  enum_return_check check_return = ERROR_CHECKING_REPOSITORY;
-  THD *thd = current_thd;
+  auto init_error = 0;
+  auto check_return = ERROR_CHECKING_REPOSITORY;
+  auto *thd = current_thd;
 
   /*
     We need a mutex while we are changing master info parameters to
@@ -1299,8 +1299,8 @@ int load_mi_and_rli_from_repositories(
     transaction start to avoid table access deadlocks when START REPLICA
     is executed after RESET REPLICA.
   */
-  if (is_autocommit_off(thd)) {
-    if (trans_begin(thd)) {
+  if (thd != nullptr && is_autocommit_off(*thd)) {
+    if (trans_begin(*thd)) {
       init_error = 1;
       goto end;
     }
@@ -1367,8 +1367,8 @@ end:
     commit to avoid table access deadlocks when START REPLICA is executed
     after RESET REPLICA.
   */
-  if (is_autocommit_off(thd))
-    if (trans_commit(thd)) init_error = 1;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_commit(*thd)) init_error = 1;
 
   mysql_mutex_unlock(&mi->rli->data_lock);
   mysql_mutex_unlock(&mi->data_lock);
@@ -6159,8 +6159,8 @@ bool mts_recovery_groups(Relay_log_info *rli) {
 
   Log_info linfo;
   my_off_t offset = 0;
-  MY_BITMAP *groups = &rli->recovery_groups;
-  THD *thd = current_thd;
+  auto *const groups = &rli->recovery_groups;
+  auto *thd = current_thd;
 
   DBUG_TRACE;
 
@@ -6207,15 +6207,15 @@ bool mts_recovery_groups(Relay_log_info *rli) {
     transaction start to avoid table access deadlocks when START REPLICA
     is executed after STOP REPLICA with MTS enabled.
   */
-  if (is_autocommit_off(thd))
-    if (trans_begin(thd)) goto err;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_begin(*thd)) goto err;
 
   for (uint id = 0; id < rli->recovery_parallel_workers; id++) {
     Slave_worker *worker =
         Rpl_info_factory::create_worker(INFO_REPOSITORY_TABLE, id, rli, true);
 
     if (!worker) {
-      if (is_autocommit_off(thd)) trans_rollback(thd);
+      if (thd != nullptr && is_autocommit_off(*thd)) trans_rollback(*thd);
       goto err;
     }
 
@@ -6247,8 +6247,8 @@ bool mts_recovery_groups(Relay_log_info *rli) {
     commit to avoid table access deadlocks when START REPLICA is executed
     after STOP REPLICA with MTS enabled.
   */
-  if (is_autocommit_off(thd))
-    if (trans_commit(thd)) goto err;
+  if (thd != nullptr && is_autocommit_off(*thd))
+    if (trans_commit(*thd)) goto err;
 
   /*
     In what follows, the group Recovery Bitmap is constructed.
