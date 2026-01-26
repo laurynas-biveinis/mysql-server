@@ -381,7 +381,7 @@ the auto recalc list and proceeds them, eventually recalculating their
 statistics. */
 void dict_stats_thread() {
   ut_a(!srv_read_only_mode);
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   while (!SHUTTING_DOWN()) {
     /* Wake up periodically even if not signaled. This is
@@ -405,12 +405,12 @@ void dict_stats_thread() {
       break;
     }
 
-    dict_stats_process_entry_from_recalc_pool(thd);
+    dict_stats_process_entry_from_recalc_pool(&thd);
 
     os_event_reset(dict_stats_event);
   }
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Shutdown the dict stats thread. */

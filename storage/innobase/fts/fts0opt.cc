@@ -2880,7 +2880,7 @@ static void fts_optimize_thread(ib_wqueue_t *wq) {
 
   ut_ad(!srv_read_only_mode);
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   heap = mem_heap_create(sizeof(dict_table_t *) * 64, UT_LOCATION_HERE);
   heap_alloc = ib_heap_allocator_create(heap);
@@ -3000,7 +3000,7 @@ static void fts_optimize_thread(ib_wqueue_t *wq) {
 
   ib::info(ER_IB_MSG_505) << "FTS optimize thread exiting.";
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Startup the optimize thread and create the work queue. */

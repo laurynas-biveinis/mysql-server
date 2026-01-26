@@ -3024,10 +3024,10 @@ void ha_innobase::update_thd(THD *thd) /*!< in: thd to use the handle */
  m_prebuilt struct. */
 
 void ha_innobase::update_thd() {
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
 
-  ut_ad(EQ_CURRENT_THD(thd));
-  update_thd(thd);
+  ut_ad(EQ_CURRENT_THD(&thd));
+  update_thd(&thd);
 }
 
 /** Registers an InnoDB transaction with the MySQL 2PC coordinator, so that
@@ -6602,13 +6602,13 @@ enum row_type ha_innobase::get_real_row_type(
  @return table flags */
 
 handler::Table_flags ha_innobase::table_flags() const {
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
   handler::Table_flags flags = m_int_table_flags;
 
   /* If querying the table flags when no table_share is given,
   then we must check if the table to be created/checked is partitioned.
   */
-  if (table_share == nullptr && thd_get_work_part_info(*thd) != nullptr) {
+  if (table_share == nullptr && thd_get_work_part_info(thd) != nullptr) {
     /* Currently ha_innopart does not support
     all InnoDB features such as GEOMETRY, FULLTEXT etc. */
     flags &= ~(HA_INNOPART_DISABLED_TABLE_FLAGS);
@@ -6623,7 +6623,7 @@ handler::Table_flags ha_innobase::table_flags() const {
   /* Need to use tx_isolation here since table flags is (also)
   called before prebuilt is inited. */
 
-  ulong const tx_isolation = thd_tx_isolation(thd);
+  const auto tx_isolation = thd_tx_isolation(&thd);
 
   if (tx_isolation <= ISO_READ_COMMITTED) {
     return (flags);
@@ -15070,7 +15070,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
                                             const KEY *, uint,
                                             dd::Table *dd_table) {
   DBUG_TRACE;
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
   dd::Index *primary = nullptr;
   bool has_fulltext = false;
   const dd::Index *fts_doc_id_index = nullptr;
@@ -15159,7 +15159,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
         case dd::Index::IT_SPATIAL:
           my_error(ER_INNODB_FT_WRONG_DOCID_INDEX, MYF(0),
                    fts_doc_id_index->name().c_str());
-          push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_NAME_FOR_INDEX,
+          push_warning(&thd, Sql_condition::SL_WARNING, ER_WRONG_NAME_FOR_INDEX,
                        " InnoDB: Index name " FTS_DOC_ID_INDEX_NAME
                        " is reserved"
                        " for UNIQUE INDEX(" FTS_DOC_ID_COL_NAME
@@ -15176,7 +15176,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
           fts_doc_id->name() != FTS_DOC_ID_COL_NAME) {
         my_error(ER_INNODB_FT_WRONG_DOCID_COLUMN, MYF(0),
                  fts_doc_id->name().c_str());
-        push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_COLUMN_NAME,
+        push_warning(&thd, Sql_condition::SL_WARNING, ER_WRONG_COLUMN_NAME,
                      " InnoDB: Column name " FTS_DOC_ID_COL_NAME
                      " is reserved for"
                      " FULLTEXT Document ID indexing.");
@@ -15380,17 +15380,17 @@ at statement commit time.
 @retval 0 on success */
 int ha_innobase::create(const char *name, TABLE *form,
                         HA_CREATE_INFO *create_info, dd::Table *table_def) {
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
 
-  if (thd_sql_command(thd) == SQLCOM_TRUNCATE ||
-      thd_sql_command(thd) == SQLCOM_LOAD) {
+  if (thd_sql_command(&thd) == SQLCOM_TRUNCATE ||
+      thd_sql_command(&thd) == SQLCOM_LOAD) {
     return (truncate_impl(name, form, table_def));
   }
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *const trx = check_trx_exists(&thd);
 
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE)) {
-    innobase_register_trx(ht, thd, trx);
+    innobase_register_trx(ht, &thd, trx);
   }
 
   /* Determine if this CREATE TABLE will be making a file-per-table
@@ -15398,7 +15398,7 @@ int ha_innobase::create(const char *name, TABLE *form,
   dict_sys mutex protection, and could be changed while creating the
   table. So we read the current value here and make all further
   decisions based on this. */
-  return (innobase_basic_ddl::create_impl(ha_thd(), name, form, create_info,
+  return (innobase_basic_ddl::create_impl(&thd, name, form, create_info,
                                           table_def, srv_file_per_table, true,
                                           false, 0, 0, nullptr));
 }
@@ -15554,7 +15554,7 @@ int ha_innobase::truncate_impl(const char *name, TABLE *form,
   }
 
   char norm_name[FN_REFLEN];
-  THD *thd = ha_thd();
+  auto &thd = *ha_thd();
   dict_table_t *innodb_table = nullptr;
   bool has_autoinc = false;
   int error = 0;
@@ -15567,8 +15567,8 @@ int ha_innobase::truncate_impl(const char *name, TABLE *form,
     /* purecov: end */
   }
 
-  innobase_truncate<dd::Table> truncator(thd, norm_name, form, table_def, false,
-                                         true);
+  innobase_truncate<dd::Table> truncator(&thd, norm_name, form, table_def,
+                                         false, true);
 
   error = truncator.open_table(innodb_table);
 
@@ -15579,14 +15579,14 @@ int ha_innobase::truncate_impl(const char *name, TABLE *form,
   has_autoinc = dict_table_has_autoinc_col(innodb_table);
 
   if (dict_table_is_discarded(innodb_table)) {
-    ib_senderrf(thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, norm_name);
+    ib_senderrf(&thd, IB_LOG_LEVEL_ERROR, ER_TABLESPACE_DISCARDED, norm_name);
     return HA_ERR_NO_SUCH_TABLE;
   } else if (innodb_table->ibd_file_missing) {
     return HA_ERR_TABLESPACE_MISSING;
   }
 
-  trx_t *trx = check_trx_exists(thd);
-  innobase_register_trx(ht, thd, trx);
+  auto *const trx = check_trx_exists(&thd);
+  innobase_register_trx(ht, &thd, trx);
 
   error = truncator.exec();
 
@@ -15618,14 +15618,14 @@ int ha_innobase::delete_table(const char *name, const dd::Table *table_def) {
     return (HA_ERR_UNSUPPORTED);
   }
 
-  THD *thd = ha_thd();
-  trx_t *trx = check_trx_exists(thd);
+  auto &thd = *ha_thd();
+  auto *const trx = check_trx_exists(&thd);
 
   if (table_def != nullptr && table_def->is_persistent()) {
-    innobase_register_trx(ht, thd, trx);
+    innobase_register_trx(ht, &thd, trx);
   }
 
-  return (innobase_basic_ddl::delete_impl(thd, name, table_def, nullptr));
+  return (innobase_basic_ddl::delete_impl(&thd, name, table_def, nullptr));
 }
 
 /** Validate the parameters in st_alter_tablespace
@@ -16845,8 +16845,8 @@ handle_error:
 int ha_innobase::rename_table(const char *from, const char *to,
                               const dd::Table *from_table_def,
                               dd::Table *to_table_def) {
-  THD *thd = ha_thd();
-  trx_t *trx = check_trx_exists(thd);
+  auto &thd = *ha_thd();
+  auto *const trx = check_trx_exists(&thd);
   TrxInInnoDB trx_in_innodb(trx);
 
   DBUG_TRACE;
@@ -16855,7 +16855,7 @@ int ha_innobase::rename_table(const char *from, const char *to,
         to_table_def->se_private_data().raw_string());
 
   if (high_level_read_only) {
-    ib_senderrf(thd, IB_LOG_LEVEL_WARN, ER_READ_ONLY_MODE);
+    ib_senderrf(&thd, IB_LOG_LEVEL_WARN, ER_READ_ONLY_MODE);
     return HA_ERR_TABLE_READONLY;
   }
 
@@ -16864,10 +16864,10 @@ int ha_innobase::rename_table(const char *from, const char *to,
     return HA_ERR_UNSUPPORTED;
   }
 
-  innobase_register_trx(ht, thd, trx);
+  innobase_register_trx(ht, &thd, trx);
 
   return innobase_basic_ddl::rename_impl<dd::Table>(
-      thd, from, to, from_table_def, to_table_def, nullptr);
+      &thd, from, to, from_table_def, to_table_def, nullptr);
 }
 
 /** Returns the exact number of records that this client can see using this

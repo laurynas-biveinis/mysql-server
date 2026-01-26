@@ -4940,11 +4940,11 @@ static void resume_alter_encrypt_tablespace(THD *thd) {
 
 /* Initiate roll-forward of alter encrypt in background thread */
 void fsp_init_resume_alter_encrypt_tablespace() {
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
-  resume_alter_encrypt_tablespace(thd);
+  resume_alter_encrypt_tablespace(&thd);
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 void File_segment_inode::write_not_full_n_used(uint32_t n_used) {

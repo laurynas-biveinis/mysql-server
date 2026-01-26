@@ -2878,7 +2878,7 @@ static void buf_flush_page_coordinator_thread() {
   ulint last_activity = srv_get_activity_count();
   ulint last_pages = 0;
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
 #ifdef UNIV_LINUX
   /* linux might be able to set different setting for each thread.
@@ -3155,7 +3155,7 @@ static void buf_flush_page_coordinator_thread() {
   }
 
   /* This is just for test scenarios. */
-  srv_thread_delay_cleanup_if_needed(thd);
+  srv_thread_delay_cleanup_if_needed(true);
 
   ut_ad(srv_shutdown_state.load() >= SRV_SHUTDOWN_CLEANUP);
 
@@ -3291,7 +3291,7 @@ thread_exit:
 
   buf_flush_page_cleaner_close();
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Worker thread of page_cleaner. */

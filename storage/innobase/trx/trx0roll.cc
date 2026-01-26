@@ -849,11 +849,11 @@ committed, then we clean up a possible insert undo log. If the
 transaction was not yet committed, then we roll it back.
 Note: this is done in a background thread. */
 void trx_recovery_rollback_thread() {
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
-  trx_recovery_rollback(thd);
+  trx_recovery_rollback(&thd);
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Tries truncate the undo logs. */

@@ -2692,7 +2692,7 @@ void srv_master_thread() {
 
   srv_slot_t *slot;
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   ut_ad(!srv_read_only_mode);
 
@@ -2718,7 +2718,7 @@ void srv_master_thread() {
   srv_master_shutdown_loop();
 
   srv_main_thread_op_info = "exiting";
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /**
@@ -2792,7 +2792,7 @@ void srv_worker_thread() {
   ut_ad(!srv_read_only_mode);
   ut_a(srv_force_recovery < SRV_FORCE_NO_BACKGROUND);
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   purge_sys->is_this_a_purge_thread = true;
 
@@ -2836,7 +2836,7 @@ void srv_worker_thread() {
 
   rw_lock_x_unlock(&purge_sys->latch);
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Do the actual purge operation.
@@ -3032,10 +3032,10 @@ static void srv_purge_coordinator_suspend(
 void srv_purge_coordinator_thread() {
   srv_slot_t *slot;
 
-  THD *thd = create_internal_thd();
+  auto &thd = *create_internal_thd();
 
   // Allow purge in read only mode as well.
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   purge_sys->is_this_a_purge_thread = true;
 
@@ -3142,7 +3142,7 @@ void srv_purge_coordinator_thread() {
   For explanation look at comment for similar usage above. */
   srv_thread_delay_cleanup_if_needed(false);
 
-  destroy_internal_thd(*thd);
+  destroy_internal_thd(thd);
 }
 
 /** Enqueues a task to server task queue and releases a worker thread, if there
