@@ -470,13 +470,13 @@ bool validate_use_secondary_engine(const LEX *lex) {
   if (lex->m_sql_cmd == nullptr) {
     return false;
   }
-  THD *thd = lex->thd;
-  const Sql_cmd *sql_cmd = lex->m_sql_cmd;
+  auto &thd = *lex->thd;
+  const auto *const sql_cmd = lex->m_sql_cmd;
   // Ensure that all read columns are in the secondary engine.
   if (sql_cmd->using_secondary_storage_engine()) {
     std::string_view not_secondary_col_str;
     if (reads_not_secondary_columns(lex, &not_secondary_col_str)) {
-      std::string_view err_msg = find_secondary_engine_fail_reason(lex);
+      const auto err_msg = find_secondary_engine_fail_reason(lex);
       assert(!err_msg.empty());
       set_fail_reason_and_raise_error(lex, err_msg);
       return true;
@@ -484,21 +484,21 @@ bool validate_use_secondary_engine(const LEX *lex) {
     return false;
   }
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     // Gather secondary-engine-specific error message.
-    std::string_view offloadfail_reason = get_secondary_engine_fail_reason(lex);
+    const auto offloadfail_reason = get_secondary_engine_fail_reason(lex);
     if (!offloadfail_reason.empty()) {
-      if (thd->is_error()) {
-        thd->clear_error();
+      if (thd.is_error()) {
+        thd.clear_error();
       }
       my_error(ER_SECONDARY_ENGINE, MYF(0), std::data(offloadfail_reason));
       return true;
     }
     // If we haven't generated a specific error so far,
     // we try to generate one here.
-    if (!thd->is_error()) {
+    if (!thd.is_error()) {
       find_and_set_offload_fail_reason(lex);
       return true;
     }
@@ -1649,7 +1649,7 @@ SJ_TMP_TABLE *create_sj_tmp_table(THD &thd, JOIN *join,
 
 static bool setup_semijoin_dups_elimination(JOIN *join, uint no_jbuf_after) {
   uint tableno;
-  THD *thd = join->thd;
+  auto &thd = *join->thd;
   DBUG_TRACE;
   ASSERT_BEST_REF_IN_JOIN_ORDER(join);
 
@@ -1820,7 +1820,7 @@ static bool setup_semijoin_dups_elimination(JOIN *join, uint no_jbuf_after) {
           }
         }
 
-        SJ_TMP_TABLE *sjtbl = create_sj_tmp_table(*thd, join, sjtabs, last_tab);
+        auto *const sjtbl = create_sj_tmp_table(thd, join, sjtabs, last_tab);
         if (sjtbl == nullptr) {
           return true;
         }
@@ -2546,17 +2546,17 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
 
   const uint key = org_keyuse->key;
   const bool ftkey = (org_keyuse->keypart == FT_KEYPART);
-  THD *const thd = join->thd;
+  auto &thd = *join->thd;
   uint keyparts, length;
-  TABLE *const table = j->table();
-  KEY *const keyinfo = table->key_info + key;
+  auto *const table = j->table();
+  auto *const keyinfo = table->key_info + key;
   Key_use *chosen_keyuses[MAX_REF_PARTS];
 
   assert(j->keys().is_set(org_keyuse->key));
 
   /* Calculate the length of the used key. */
   if (ftkey) {
-    Item_func_match *ifm = down_cast<Item_func_match *>(org_keyuse->val);
+    auto *const ifm = down_cast<Item_func_match *>(org_keyuse->val);
 
     length = 0;
     keyparts = 1;
@@ -2564,11 +2564,11 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
   } else /* not ftkey */
     calc_length_and_keyparts(org_keyuse, j, key, used_tables, chosen_keyuses,
                              &length, &keyparts, nullptr, nullptr);
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     return true;
   }
   /* set up fieldref */
-  if (init_ref(*thd, keyparts, length, (int)key, &j->ref())) {
+  if (init_ref(thd, keyparts, length, (int)key, &j->ref())) {
     return true;
   }
 
@@ -2602,7 +2602,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
       keyuse->used_tables = keyuse->val->used_tables();
     }
 
-    if (init_ref_part(*thd, part_no, keyuse->val, keyuse->cond_guard,
+    if (init_ref_part(thd, part_no, keyuse->val, keyuse->cond_guard,
                       keyuse->null_rejecting, join->const_table_map,
                       keyuse->used_tables, nullable,
                       &keyinfo->key_part[part_no], key_buff, &j->ref())) {
@@ -2659,7 +2659,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
     j->position()->rows_fetched = 1.0;
   }
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 namespace {
@@ -2756,19 +2756,17 @@ store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
 }
 
 store_key::store_key_result store_key::copy() {
-  enum store_key_result result;
-  THD *thd = current_thd;
-  const enum_check_fields saved_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  const sql_mode_t sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode &= ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE);
+  auto &thd = *current_thd;
+  const auto saved_check_for_truncated_fields = thd.check_for_truncated_fields;
+  const auto sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode &= ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE);
 
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  result = copy_inner();
+  const auto result = copy_inner();
 
-  thd->check_for_truncated_fields = saved_check_for_truncated_fields;
-  thd->variables.sql_mode = sql_mode;
+  thd.check_for_truncated_fields = saved_check_for_truncated_fields;
+  thd.variables.sql_mode = sql_mode;
 
   return result;
 }
@@ -2788,21 +2786,21 @@ enum store_key::store_key_result store_key_hash_item::copy_inner() {
 namespace {
 
 enum store_key::store_key_result store_key_json_item::copy_inner() {
-  THD *thd = current_thd;
-  TABLE *table = to_field->table;
+  auto &thd = *current_thd;
+  auto *const table = to_field->table;
   // Temporarily mark all table's fields writable to avoid assert.
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
   if (!m_inited) {
     Json_wrapper wr;
     String str_val, buf;
 
     const Functional_index_error_handler functional_index_error_handler(
-        to_field, thd);
+        to_field, &thd);
     // Get JSON value and store its value as the key. MEMBER OF is the only
     // function that can use this function
     if (get_json_atom_wrapper(&item, 0, "MEMBER OF", &str_val, &buf, &wr,
                               nullptr, true) ||
-        save_json_to_field(thd, to_field, &wr, false))
+        save_json_to_field(&thd, to_field, &wr, false))
       return STORE_KEY_FATAL;
     // Copy constant key only once
     if (m_const_key) m_inited = true;
@@ -2810,7 +2808,7 @@ enum store_key::store_key_result store_key_json_item::copy_inner() {
 
   dbug_tmp_restore_column_map(table->write_set, old_map);
   null_key = to_field->is_null() || item->null_value;
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return STORE_KEY_OK;
 }
 
@@ -2841,19 +2839,19 @@ static store_key::store_key_result type_conversion_status_to_store_key(
 }
 
 enum store_key::store_key_result store_key::copy_inner() {
-  THD *thd = current_thd;
-  TABLE *table = to_field->table;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
-  const type_conversion_status save_res = item->save_in_field(to_field, true);
+  auto &thd = *current_thd;
+  auto *const table = to_field->table;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  const auto save_res = item->save_in_field(to_field, true);
   store_key_result res;
   /*
     Item::save_in_field() may call Item::val_xxx(). And if this is a subquery
     we need to check for errors executing it and react accordingly.
   */
-  if (save_res != TYPE_OK && thd->is_error())
+  if (save_res != TYPE_OK && thd.is_error())
     res = STORE_KEY_FATAL;
   else
-    res = type_conversion_status_to_store_key(thd, save_res);
+    res = type_conversion_status_to_store_key(&thd, save_res);
   dbug_tmp_restore_column_map(table->write_set, old_map);
   null_key = to_field->is_null() || item->null_value;
   return to_field->is_tmp_null() ? STORE_KEY_FATAL : res;
