@@ -4440,7 +4440,7 @@ void init_mdl_requests(Table_ref *table_list);
   @retval false Success.
 */
 
-bool unpack_value_generator(THD *thd, TABLE *table,
+bool unpack_value_generator(THD &thd, TABLE *table,
                             Value_generator **val_generator,
                             Value_generator_source source,
                             const char *source_name, Field *field,

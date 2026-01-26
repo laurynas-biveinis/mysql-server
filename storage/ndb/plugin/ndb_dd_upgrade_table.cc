@@ -235,7 +235,7 @@ static bool fix_generated_columns_for_upgrade(
       // Field has generated col information.
       if (sql_field->gcol_info && (*field_ptr)->gcol_info) {
         if (unpack_value_generator(
-                thd, table, &(*field_ptr)->gcol_info, VGS_GENERATED_COLUMN,
+                *thd, table, &(*field_ptr)->gcol_info, VGS_GENERATED_COLUMN,
                 (*field_ptr)->field_name, *field_ptr, false, &error_reported)) {
           error = false;
           break;
