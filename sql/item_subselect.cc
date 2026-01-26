@@ -3457,21 +3457,21 @@ bool Item_singlerow_subselect::create_row(
 
   @retval true on error
  */
-bool ExecuteExistsQuery(THD *thd, Query_expression *qe, RowIterator *iterator,
+bool ExecuteExistsQuery(THD &thd, Query_expression *qe, RowIterator *iterator,
                         bool *found) {
-  Query_block *saved_query_block = thd->lex->current_query_block();
-  auto restore_query_block = create_scope_guard([thd, saved_query_block]() {
-    thd->lex->set_current_query_block(saved_query_block);
+  auto *const saved_query_block = thd.lex->current_query_block();
+  auto restore_query_block = create_scope_guard([&thd, saved_query_block]() {
+    thd.lex->set_current_query_block(saved_query_block);
   });
 
   // Collect information about the chosen plan for the subquery on the first
   // execution.
   if (!qe->is_executed()) {
-    const JOIN *const join = qe->first_query_block()->join;
-    CollectStatusVariables(thd, join, *join->root_access_path());
+    const auto *const join = qe->first_query_block()->join;
+    CollectStatusVariables(&thd, join, *join->root_access_path());
   }
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_exec(trace, "join_execution");
   if (qe->is_simple()) {
@@ -3484,14 +3484,14 @@ bool ExecuteExistsQuery(THD *thd, Query_expression *qe, RowIterator *iterator,
   }
 
   qe->set_executed();
-  thd->get_stmt_da()->reset_current_row_for_condition();
+  thd.get_stmt_da()->reset_current_row_for_condition();
   if (iterator->Init()) {
     return true;
   }
 
   // See if we can get at least one row.
-  const int error = iterator->Read();
-  if (error == 1 || thd->is_error()) {
+  const auto error = iterator->Read();
+  if (error == 1 || thd.is_error()) {
     return true;
   }
 
@@ -3515,7 +3515,7 @@ bool ExecuteExistsQuery(THD *thd, Query_expression *qe, RowIterator *iterator,
 bool subselect_indexsubquery_engine::exec(THD *thd) {
   Query_expression *qe = item->query_expr();
   bool found;
-  if (ExecuteExistsQuery(thd, qe, qe->root_iterator(), &found)) {
+  if (ExecuteExistsQuery(*thd, qe, qe->root_iterator(), &found)) {
     return true;
   }
   item->m_value = found;
@@ -3956,7 +3956,7 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
 
   m_hash = 0;
   bool found;
-  if (ExecuteExistsQuery(thd, item->query_expr(), m_iterator.get(), &found)) {
+  if (ExecuteExistsQuery(*thd, item->query_expr(), m_iterator.get(), &found)) {
     return true;
   }
   item->m_value = found;

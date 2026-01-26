@@ -950,33 +950,33 @@ class Parse_error_anonymizer : public Internal_error_handler {
   @retval true Error.
   @retval false All went well, the digest information is in THD::m_digest.
 */
-bool parse(THD *thd, Item *statement_expr, String *statement_string) {
+bool parse(THD &thd, Item *statement_expr, String *statement_string) {
   // The lexer can't handle non-zero-length strings starting with NUL and we
   // can't return NULL for them because this function is declared
   // nonnullable.
   if (statement_string->length() > 0 && (*statement_string)[0] == '\0')
     statement_string->length(0);
 
-  const CHARSET_INFO *cs = statement_string->charset();
-  thd->variables.character_set_client = cs;
-  thd->update_charset();
+  const auto *const cs = statement_string->charset();
+  thd.variables.character_set_client = cs;
+  thd.update_charset();
 
   Parser_state ps;
 
   // The lexer needs null-terminated strings, despite boasting the below
   // interface. Hence the use of c_ptr_safe().
-  if (ps.init(thd, statement_string->c_ptr_safe(), statement_string->length()))
+  if (ps.init(&thd, statement_string->c_ptr_safe(), statement_string->length()))
     return true;
 
   ps.m_lip.multi_statements = false;
-  ps.m_lip.m_digest = thd->m_digest;
+  ps.m_lip.m_digest = thd.m_digest;
   ps.m_lip.m_digest->m_digest_storage.m_charset_number = cs->number;
 
-  thd->m_parser_state = &ps;
+  thd.m_parser_state = &ps;
 
   {
-    const Parse_error_anonymizer pea(thd, statement_expr);
-    if (thd->sql_parser()) {
+    const Parse_error_anonymizer pea(&thd, statement_expr);
+    if (thd.sql_parser()) {
       return true;
     }
   }
@@ -1022,7 +1022,7 @@ String *Item_func_statement_digest::val_str_ascii(String *buf) {
                cs->m_coll_name);
       return error_str();
     }
-    if (parse(thd, args[0], statement_string)) return error_str();
+    if (parse(*thd, args[0], statement_string)) return error_str();
     compute_digest_hash(&thd->m_digest->m_digest_storage, digest);
   }
   assert(buf->charset() != nullptr);
@@ -1059,7 +1059,7 @@ String *Item_func_statement_digest_text::val_str(String *buf) {
              cs->m_coll_name);
     return error_str();
   }
-  if (parse(thd, args[0], statement_string)) return error_str();
+  if (parse(*thd, args[0], statement_string)) return error_str();
 
   assert(buf->charset() != nullptr);
   compute_digest_text(&thd->m_digest->m_digest_storage, buf);
