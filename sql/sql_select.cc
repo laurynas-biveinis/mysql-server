@@ -135,7 +135,7 @@ using std::max;
 using std::min;
 using namespace std::literals;
 
-static store_key *get_store_key(THD *thd, Item *val, table_map used_tables,
+static store_key *get_store_key(THD &thd, Item *val, table_map used_tables,
                                 table_map const_tables,
                                 const KEY_PART_INFO *key_part, uchar *key_buff,
                                 uint maybe_null);
@@ -1060,19 +1060,20 @@ bool optimize_secondary_engine(THD *thd) {
          secondary_engine->optimize_secondary_engine(thd, thd->lex);
 }
 
-void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd) {
-  auto executed_in = (cmd != nullptr && cmd->using_secondary_storage_engine())
-                         ? SelectExecutedIn::kSecondaryEngine
-                         : SelectExecutedIn::kPrimaryEngine;
+void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd) {
+  auto executed_in =
+      (cmd != nullptr && cmd->using_secondary_storage_engine())
+          ? SelectExecutedIn::kSecondaryEngine
+          : SelectExecutedIn::kPrimaryEngine;
 
   /* If a cached plugin has been found, and query is non-trivial as defined by
    * m_current_query_cost > 10, invoke the plugin callback directly. */
-  if (thd->m_current_query_cost >= 10 &&
-      thd->eligible_secondary_engine_handlerton() != nullptr &&
-      thd->eligible_secondary_engine_handlerton()->notify_after_select !=
+  if (thd.m_current_query_cost >= 10 &&
+      thd.eligible_secondary_engine_handlerton() != nullptr &&
+      thd.eligible_secondary_engine_handlerton()->notify_after_select !=
           nullptr) {
-    thd->eligible_secondary_engine_handlerton()->notify_after_select(
-        thd, executed_in);
+    thd.eligible_secondary_engine_handlerton()->notify_after_select(
+        &thd, executed_in);
     return;
   }
 
@@ -1085,23 +1086,23 @@ void notify_plugins_after_select(THD *thd, const Sql_cmd *cmd) {
    * This prevents calling plugin_foreach for short queries, reducing the
    * overhead. */
 
-  bool is_secondary_engine_not_forced =
-      thd->variables.use_secondary_engine != SECONDARY_ENGINE_FORCED;
-  if (is_secondary_engine_not_forced && !thd->lex->has_external_tables() &&
-      ((thd->secondary_engine_statement_context() == nullptr &&
-        thd->m_current_query_cost <=
-            thd->variables.secondary_engine_cost_threshold) ||
-       (thd->secondary_engine_statement_context() != nullptr &&
-        thd->secondary_engine_statement_context()
+  const bool is_secondary_engine_not_forced =
+      thd.variables.use_secondary_engine != SECONDARY_ENGINE_FORCED;
+  if (is_secondary_engine_not_forced && !thd.lex->has_external_tables() &&
+      ((thd.secondary_engine_statement_context() == nullptr &&
+        thd.m_current_query_cost <=
+            thd.variables.secondary_engine_cost_threshold) ||
+       (thd.secondary_engine_statement_context() != nullptr &&
+        thd.secondary_engine_statement_context()
             ->is_primary_engine_optimal()))) {
     return;
   }
 
   /* if secondary engine has not been cached, check for all plugins */
   plugin_foreach(
-      thd,
+      &thd,
       [](THD *t, plugin_ref plugin, void *arg) -> bool {
-        handlerton *hton = plugin_data<handlerton *>(plugin);
+        auto *const hton = plugin_data<handlerton *>(plugin);
         if (hton->notify_after_select != nullptr) {
           hton->notify_after_select(t, *(static_cast<SelectExecutedIn *>(arg)));
         }
@@ -1151,7 +1152,7 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
   } else {
     if (unit->execute(thd)) return true;
 
-    notify_plugins_after_select(thd, lex->m_sql_cmd);
+    notify_plugins_after_select(*thd, lex->m_sql_cmd);
   }
 
   return false;
@@ -2437,17 +2438,16 @@ void calc_length_and_keyparts(Key_use *keyuse, JOIN_TAB *tab, const uint key,
   *keyparts_out = keyparts;
 }
 
-bool init_ref(THD *thd, unsigned keyparts, unsigned length, unsigned keyno,
+bool init_ref(THD &thd, unsigned keyparts, unsigned length, unsigned keyno,
               Index_lookup *ref) {
   ref->key_parts = keyparts;
   ref->key_length = length;
   ref->key = keyno;
-  if (!(ref->key_buff = thd->mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
-      !(ref->key_buff2 =
-            thd->mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
-      !(ref->key_copy = thd->mem_root->ArrayAlloc<store_key *>(keyparts)) ||
-      !(ref->items = thd->mem_root->ArrayAlloc<Item *>(keyparts)) ||
-      !(ref->cond_guards = thd->mem_root->ArrayAlloc<bool *>(keyparts))) {
+  if (!(ref->key_buff = thd.mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
+      !(ref->key_buff2 = thd.mem_root->ArrayAlloc<uchar>(ALIGN_SIZE(length))) ||
+      !(ref->key_copy = thd.mem_root->ArrayAlloc<store_key *>(keyparts)) ||
+      !(ref->items = thd.mem_root->ArrayAlloc<Item *>(keyparts)) ||
+      !(ref->cond_guards = thd.mem_root->ArrayAlloc<bool *>(keyparts))) {
     return true;
   }
   ref->key_err = true;
@@ -2457,7 +2457,7 @@ bool init_ref(THD *thd, unsigned keyparts, unsigned length, unsigned keyno,
   return false;
 }
 
-bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
+bool init_ref_part(THD &thd, unsigned part_no, Item *val, bool *cond_guard,
                    bool null_rejecting, table_map const_tables,
                    table_map used_tables, bool nullable,
                    const KEY_PART_INFO *key_part_info, uchar *key_buff,
@@ -2468,12 +2468,12 @@ bool init_ref_part(THD *thd, unsigned part_no, Item *val, bool *cond_guard,
   if (null_rejecting && (nullable || val->is_nullable()))
     ref->null_rejecting |= (key_part_map)1 << part_no;
 
-  store_key *s_key = get_store_key(thd, val, used_tables, const_tables,
-                                   key_part_info, key_buff, nullable);
-  if (unlikely(!s_key || thd->is_error())) return true;
+  auto *const s_key = get_store_key(thd, val, used_tables, const_tables,
+                                    key_part_info, key_buff, nullable);
+  if (unlikely(!s_key || thd.is_error())) return true;
 
   if (used_tables & ~INNER_TABLE_BIT ||
-      !evaluate_during_optimization(val, thd->lex->current_query_block())) {
+      !evaluate_during_optimization(val, thd.lex->current_query_block())) {
     /* Comparing against a non-constant. */
     ref->key_copy[part_no] = s_key;
   } else {
@@ -2568,7 +2568,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
     return true;
   }
   /* set up fieldref */
-  if (init_ref(thd, keyparts, length, (int)key, &j->ref())) {
+  if (init_ref(*thd, keyparts, length, (int)key, &j->ref())) {
     return true;
   }
 
@@ -2602,7 +2602,7 @@ bool create_ref_for_key(JOIN *join, JOIN_TAB *j, Key_use *org_keyuse,
       keyuse->used_tables = keyuse->val->used_tables();
     }
 
-    if (init_ref_part(thd, part_no, keyuse->val, keyuse->cond_guard,
+    if (init_ref_part(*thd, part_no, keyuse->val, keyuse->cond_guard,
                       keyuse->null_rejecting, join->const_table_map,
                       keyuse->used_tables, nullable,
                       &keyinfo->key_part[part_no], key_buff, &j->ref())) {
@@ -2710,24 +2710,24 @@ class store_key_json_item final : public store_key {
 
 }  // namespace
 
-static store_key *get_store_key(THD *thd, Item *val, table_map used_tables,
+static store_key *get_store_key(THD &thd, Item *val, table_map used_tables,
                                 table_map const_tables,
                                 const KEY_PART_INFO *key_part, uchar *key_buff,
                                 uint maybe_null) {
   if (key_part->field->is_array()) {
-    return new (thd->mem_root)
-        store_key_json_item(thd, key_part->field, key_buff + maybe_null,
+    return new (thd.mem_root)
+        store_key_json_item(&thd, key_part->field, key_buff + maybe_null,
                             maybe_null ? key_buff : nullptr, key_part->length,
                             val, (!((~const_tables) & used_tables)));
   }
   if (!((~const_tables) & used_tables))  // if const item
   {
-    return new (thd->mem_root) store_key_const_item(
-        thd, key_part->field, key_buff + maybe_null,
+    return new (thd.mem_root) store_key_const_item(
+        &thd, key_part->field, key_buff + maybe_null,
         maybe_null ? key_buff : nullptr, key_part->length, val);
   }
-  return new (thd->mem_root)
-      store_key(thd, key_part->field, key_buff + maybe_null,
+  return new (thd.mem_root)
+      store_key(&thd, key_part->field, key_buff + maybe_null,
                 maybe_null ? key_buff : nullptr, key_part->length, val);
 }
 

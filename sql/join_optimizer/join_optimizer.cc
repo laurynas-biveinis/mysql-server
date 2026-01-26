@@ -1215,7 +1215,7 @@ RefAccessBuilder::KeyMatch RefAccessBuilder::FindKeyMatch() const {
 std::optional<RefAccessBuilder::Lookup> RefAccessBuilder::BuildLookup(
     const KeyMatch &key_match) const {
   Index_lookup *ref = new (thd()->mem_root) Index_lookup;
-  if (init_ref(thd(), key_match.matched_keyparts, key_match.length, m_key_idx,
+  if (init_ref(*thd(), key_match.matched_keyparts, key_match.length, m_key_idx,
                ref)) {
     return {};
   }
@@ -1229,7 +1229,7 @@ std::optional<RefAccessBuilder::Lookup> RefAccessBuilder::BuildLookup(
     const KeypartForRef *keypart = &key_match.keyparts[keypart_idx];
     const KEY_PART_INFO *keyinfo = &key->key_part[keypart_idx];
 
-    if (init_ref_part(thd(), keypart_idx, keypart->val, /*cond_guard=*/nullptr,
+    if (init_ref_part(*thd(), keypart_idx, keypart->val, /*cond_guard=*/nullptr,
                       keypart->null_rejecting, /*const_tables=*/0,
                       keypart->used_tables, keyinfo->null_bit, keyinfo,
                       key_buff, ref)) {
@@ -4195,7 +4195,7 @@ bool CostingReceiver::ProposeFullTextIndexScan(
   }
 
   Index_lookup *ref = new (m_thd->mem_root) Index_lookup;
-  if (init_ref(m_thd, /*keyparts=*/1, /*length=*/0, key_idx, ref)) {
+  if (init_ref(*m_thd, /*keyparts=*/1, /*length=*/0, key_idx, ref)) {
     return true;
   }
   ref->items[0] = match->key_item();

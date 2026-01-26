@@ -124,7 +124,7 @@ static bool populate_table(THD *thd, LEX *lex) {
 
   if (unit->execute(thd)) return true;
 
-  notify_plugins_after_select(thd, lex->m_sql_cmd);
+  notify_plugins_after_select(*thd, lex->m_sql_cmd);
 
   return false;
 }
