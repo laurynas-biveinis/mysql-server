@@ -204,7 +204,7 @@ longlong Mts_submode_logical_clock::get_lwm_timestamp(Relay_log_info *rli,
 */
 bool Mts_submode_logical_clock::wait_for_last_committed_trx(
     Relay_log_info *rli, longlong last_committed_arg) {
-  THD *thd = rli->info_thd;
+  auto &thd = *rli->info_thd;
 
   DBUG_TRACE;
 
@@ -230,15 +230,15 @@ bool Mts_submode_logical_clock::wait_for_last_committed_trx(
 
     assert(rli->gaq->get_length() >= 2);  // there's someone to wait
 
-    thd->ENTER_COND(&rli->logical_clock_cond, &rli->mts_gaq_LOCK,
-                    &stage_worker_waiting_for_commit_parent, &old_stage);
+    thd.ENTER_COND(&rli->logical_clock_cond, &rli->mts_gaq_LOCK,
+                   &stage_worker_waiting_for_commit_parent, &old_stage);
     do {
       mysql_cond_wait(&rli->logical_clock_cond, &rli->mts_gaq_LOCK);
     } while ((!rli->info_thd->killed && !is_error) &&
              !clock_leq(last_committed_arg, estimate_lwm_timestamp()));
     min_waited_timestamp.store(SEQ_UNINIT);  // reset waiting flag
     mysql_mutex_unlock(&rli->mts_gaq_LOCK);
-    thd->EXIT_COND(&old_stage);
+    thd.EXIT_COND(&old_stage);
   } else {
     min_waited_timestamp.store(SEQ_UNINIT);
     mysql_mutex_unlock(&rli->mts_gaq_LOCK);
@@ -556,7 +556,7 @@ Slave_worker *Mts_submode_logical_clock::get_least_occupied_worker(
     Log_event *ev [[maybe_unused]]) {
   Slave_worker *worker = nullptr;
   PSI_stage_info *old_stage = nullptr;
-  THD *thd = rli->info_thd;
+  auto &thd = *rli->info_thd;
   DBUG_TRACE;
 #ifndef NDEBUG
 
@@ -598,9 +598,9 @@ Slave_worker *Mts_submode_logical_clock::get_least_occupied_worker(
                        .get_workers_available_wait_metric()
                        .time_scope();
       // Update thd info as waiting for workers to finish.
-      thd->enter_stage(&stage_replica_waiting_for_workers_to_process_queue,
-                       old_stage, __func__, __FILE__, __LINE__);
-      while (!worker && !thd->killed) {
+      thd.enter_stage(&stage_replica_waiting_for_workers_to_process_queue,
+                      old_stage, __func__, __FILE__, __LINE__);
+      while (!worker && !thd.killed) {
         /*
           Busy wait with yielding thread control before to next attempt
           to find a free worker. As of current, a worker
@@ -618,7 +618,7 @@ Slave_worker *Mts_submode_logical_clock::get_least_occupied_worker(
 #endif
         worker = get_free_worker(rli);
       }
-      THD_STAGE_INFO(thd, *old_stage);
+      THD_STAGE_INFO(&thd, *old_stage);
 
       /*
         Even OPTION_BEGIN is set, the 'BEGIN' event is not dispatched to
@@ -635,7 +635,7 @@ Slave_worker *Mts_submode_logical_clock::get_least_occupied_worker(
   assert(ptr_group);
   // assert that we have a worker thread for this event or the slave has
   // stopped.
-  assert(worker != nullptr || thd->killed);
+  assert(worker != nullptr || thd.killed);
 
   return worker;
 }
@@ -671,13 +671,13 @@ Slave_worker *Mts_submode_logical_clock::get_free_worker(Relay_log_info *rli) {
 int Mts_submode_logical_clock::wait_for_workers_to_finish(
     Relay_log_info *rli, [[maybe_unused]] Slave_worker *ignore) {
   PSI_stage_info *old_stage = nullptr;
-  THD *thd = rli->info_thd;
+  auto &thd = *rli->info_thd;
   DBUG_TRACE;
   DBUG_PRINT("info", ("delegated %d, jobs_done %d", delegated_jobs, jobs_done));
   // Update thd info as waiting for workers to finish.
-  thd->enter_stage(&stage_replica_waiting_for_workers_to_process_queue,
-                   old_stage, __func__, __FILE__, __LINE__);
-  while (delegated_jobs > jobs_done && !thd->killed && !is_error) {
+  thd.enter_stage(&stage_replica_waiting_for_workers_to_process_queue,
+                  old_stage, __func__, __FILE__, __LINE__);
+  while (delegated_jobs > jobs_done && !thd.killed && !is_error) {
     // Todo: consider to replace with a. GAQ::get_lwm_timestamp() or
     // b. (better) pthread wait+signal similarly to DB type.
     if (mta_checkpoint_routine(rli, true)) return -1;
@@ -686,7 +686,7 @@ int Mts_submode_logical_clock::wait_for_workers_to_finish(
   // Check if there is a failure on a not-ignored Worker
   for (Slave_worker **it = rli->workers.begin(); it != rli->workers.end();
        ++it) {
-    Slave_worker *w_i = *it;
+    auto *const w_i = *it;
     if (w_i->running_status != Slave_worker::RUNNING) return -1;
   }
 
@@ -698,12 +698,12 @@ int Mts_submode_logical_clock::wait_for_workers_to_finish(
   // The current commit point sequence may end here (e.g Rotate to new log)
   rli->gaq->lwm.sequence_number = SEQ_UNINIT;
   // Restore previous info.
-  THD_STAGE_INFO(thd, *old_stage);
+  THD_STAGE_INFO(&thd, *old_stage);
   DBUG_PRINT("info", ("delegated %d, jobs_done %d, Workers have finished their"
                       " jobs",
                       delegated_jobs, jobs_done));
   rli->mts_group_status = Relay_log_info::MTS_NOT_IN_GROUP;
-  return !thd->killed && !is_error ? 0 : -1;
+  return !thd.killed && !is_error ? 0 : -1;
 }
 
 /**
