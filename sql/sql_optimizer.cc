@@ -4101,27 +4101,27 @@ static bool check_simple_equality(THD &thd, Item *left_item, Item *right_item,
   @returns false if conversion succeeded, true if any error.
 */
 
-static bool check_row_equality(THD *thd, Item *left_row, Item_row *right_row,
+static bool check_row_equality(THD &thd, Item *left_row, Item_row *right_row,
                                COND_EQUAL *cond_equal, List<Item> *eq_list,
                                bool *simple_equality) {
   *simple_equality = false;
   const uint n = left_row->cols();
   for (uint i = 0; i < n; i++) {
     bool is_converted;
-    Item *left_item = left_row->element_index(i);
-    Item *right_item = right_row->element_index(i);
+    auto *const left_item = left_row->element_index(i);
+    auto *const right_item = right_row->element_index(i);
     if (left_item->type() == Item::ROW_ITEM &&
         right_item->type() == Item::ROW_ITEM) {
       if (check_row_equality(thd, down_cast<Item_row *>(left_item),
                              down_cast<Item_row *>(right_item), cond_equal,
                              eq_list, &is_converted))
         return true;
-      if (!is_converted) thd->lex->current_query_block()->cond_count++;
+      if (!is_converted) thd.lex->current_query_block()->cond_count++;
     } else {
-      if (check_simple_equality(*thd, left_item, right_item, nullptr, cond_equal,
+      if (check_simple_equality(thd, left_item, right_item, nullptr, cond_equal,
                                 &is_converted))
         return true;
-      thd->lex->current_query_block()->cond_count++;
+      thd.lex->current_query_block()->cond_count++;
     }
 
     if (!is_converted) {
@@ -4195,7 +4195,7 @@ static bool check_equality(THD *thd, Item *item, COND_EQUAL *cond_equal,
     if (left_item->type() == Item::ROW_ITEM &&
         right_item->type() == Item::ROW_ITEM) {
       thd->lex->current_query_block()->cond_count--;
-      return check_row_equality(thd, down_cast<Item_row *>(left_item),
+      return check_row_equality(*thd, down_cast<Item_row *>(left_item),
                                 down_cast<Item_row *>(right_item), cond_equal,
                                 eq_list, equality);
     } else
