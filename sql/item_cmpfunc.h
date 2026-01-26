@@ -2939,10 +2939,10 @@ longlong get_time_value(THD *thd, Item ***item_arg, Item ** /* cache_arg */,
                         const Item *warn_item, bool *is_null);
 
 // TODO: the next two functions should be moved to sql_time.{h,cc}
-bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
+bool get_mysql_time_from_str_no_warn(THD &thd, String *str, MYSQL_TIME *l_time,
                                      MYSQL_TIME_STATUS *status);
 
-bool get_mysql_time_from_str(THD *thd, String *str,
+bool get_mysql_time_from_str(THD &thd, String *str,
                              enum_mysql_timestamp_type warn_type,
                              const char *warn_name, MYSQL_TIME *l_time);
 

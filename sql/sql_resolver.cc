@@ -1056,7 +1056,7 @@ static bool simplify_const_condition(THD *thd, Item **cond, bool remove_cond,
   else if (thd->is_strict_mode())
     thd->push_internal_handler(&strict_handler);
 
-  bool err = eval_const_cond(thd, *cond, &cond_value);
+  bool err = eval_const_cond(*thd, *cond, &cond_value);
   /* Pop ignore / strict error handler */
   if (thd->lex->is_ignore() || thd->is_strict_mode())
     thd->pop_internal_handler();
@@ -2373,7 +2373,7 @@ bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
       else if (thd->is_strict_mode())
         thd->push_internal_handler(&strict_handler);
 
-      bool err = eval_const_cond(thd, predicate, &cond_value);
+      bool err = eval_const_cond(*thd, predicate, &cond_value);
       /* Pop ignore / strict error handler */
       if (thd->lex->is_ignore() || thd->is_strict_mode())
         thd->pop_internal_handler();

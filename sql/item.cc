@@ -9990,8 +9990,8 @@ int stored_field_cmp_to_item(THD &thd, Field *field, Item *item) {
           field_type_to_timestamp_type(field->type());
       const char *field_name = field->field_name;
       MYSQL_TIME field_time, item_time;
-      get_mysql_time_from_str(&thd, field_result, type, field_name, &field_time);
-      get_mysql_time_from_str(&thd, item_result, type, field_name, &item_time);
+      get_mysql_time_from_str(thd, field_result, type, field_name, &field_time);
+      get_mysql_time_from_str(thd, item_result, type, field_name, &item_time);
       /*
         If the string represents a UTC timestamp (with timezone
         offset), convert it to a datetime in the current time zone.

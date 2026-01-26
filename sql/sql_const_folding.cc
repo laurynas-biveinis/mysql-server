@@ -798,7 +798,7 @@ static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
           comparison as strings (e.g. '2018'). Cf. comment on Bug#27692509. Any
           warnings have already been given earlier, so ignore.
         */
-        if (get_mysql_time_from_str_no_warn(thd, res, &ltime, &status)) {
+        if (get_mysql_time_from_str_no_warn(*thd, res, &ltime, &status)) {
           // Could not fold, so leave untouched.
           return false;
         }

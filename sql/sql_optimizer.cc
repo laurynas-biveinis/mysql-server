@@ -10656,7 +10656,7 @@ bool remove_eq_conds(THD &thd, Item *cond, Item **retcond,
     }
   } else if (can_evaluate_condition(thd, cond)) {
     bool value;
-    if (eval_const_cond(&thd, cond, &value)) return true;
+    if (eval_const_cond(thd, cond, &value)) return true;
     *cond_value = value ? Item::COND_TRUE : Item::COND_FALSE;
     *retcond = nullptr;
     return false;

@@ -1000,14 +1000,14 @@ bool Arg_comparator::set_compare_func(Item_func *item, Item_result type) {
   @param[in, out] status     Any warnings given are returned here
   @returns true if error
 */
-bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
+bool get_mysql_time_from_str_no_warn(THD &thd, String *str, MYSQL_TIME *l_time,
                                      MYSQL_TIME_STATUS *status) {
   my_time_flags_t flags = TIME_FUZZY_DATE | TIME_INVALID_DATES;
 
-  if (thd->variables.sql_mode & MODE_NO_ZERO_IN_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_IN_DATE)
     flags |= TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
-  if (thd->is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
   return str_to_datetime(str, l_time, flags, status);
 }
 /**
@@ -1031,20 +1031,20 @@ bool get_mysql_time_from_str_no_warn(THD *thd, String *str, MYSQL_TIME *l_time,
   @retval True Indicates failure.
 */
 
-bool get_mysql_time_from_str(THD *thd, String *str,
+bool get_mysql_time_from_str(THD &thd, String *str,
                              enum_mysql_timestamp_type warn_type,
                              const char *warn_name, MYSQL_TIME *l_time) {
   bool value;
   MYSQL_TIME_STATUS status;
   my_time_flags_t flags = TIME_FUZZY_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_IN_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_IN_DATE)
     flags |= TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
-  if (thd->is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
-  if (thd->variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
+  if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
 
   if (!propagate_datetime_overflow(
-          thd, &status.warnings,
+          &thd, &status.warnings,
           str_to_datetime(str, l_time, flags, &status)) &&
       (l_time->time_type == MYSQL_TIMESTAMP_DATETIME ||
        l_time->time_type == MYSQL_TIMESTAMP_DATETIME_TZ ||
@@ -1053,7 +1053,7 @@ bool get_mysql_time_from_str(THD *thd, String *str,
       Do not return yet, we may still want to throw a "trailing garbage"
       warning.
     */
-    check_deprecated_datetime_format(thd, str->charset(), status);
+    check_deprecated_datetime_format(&thd, str->charset(), status);
     value = false;
   } else {
     value = true;
@@ -1061,7 +1061,7 @@ bool get_mysql_time_from_str(THD *thd, String *str,
   }
 
   if (status.warnings > 0) {
-    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), warn_type, warn_name))
       return true;
   }
@@ -1092,7 +1092,7 @@ static ulonglong get_date_from_str(THD *thd, String *str,
                                    enum_mysql_timestamp_type warn_type,
                                    const char *warn_name, bool *error_arg) {
   MYSQL_TIME l_time;
-  *error_arg = get_mysql_time_from_str(thd, str, warn_type, warn_name, &l_time);
+  *error_arg = get_mysql_time_from_str(*thd, str, warn_type, warn_name, &l_time);
 
   if (*error_arg) return 0;
   return TIME_to_longlong_datetime_packed(l_time);
@@ -6205,7 +6205,7 @@ bool Item_cond::remove_const_conds(THD *thd, Item *item, Item **new_item) {
   else if (thd->is_strict_mode())
     thd->push_internal_handler(&strict_handler);
 
-  const bool err = eval_const_cond(thd, item, &cond_value);
+  const bool err = eval_const_cond(*thd, item, &cond_value);
   /* Pop ignore / strict error handler */
   if (thd->lex->is_ignore() || thd->is_strict_mode())
     thd->pop_internal_handler();
