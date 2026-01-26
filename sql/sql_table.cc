@@ -1542,7 +1542,7 @@ void Foreign_key_parents_invalidator::invalidate(THD *thd) {
     if (parent_it.second.second ==
         enum_invalidation_type::INVALIDATE_AND_CLOSE_TABLE) {
       // Invalidate Table and Table Definition Caches too.
-      mysql_ha_flush_table(thd, parent_it.first.first.c_str(),
+      mysql_ha_flush_table(*thd, parent_it.first.first.c_str(),
                            parent_it.first.second.c_str());
       close_all_tables_for_name(thd, parent_it.first.first.c_str(),
                                 parent_it.first.second.c_str(), false);
@@ -2658,7 +2658,7 @@ static bool adjust_fk_children_for_parent_drop(
       my_casedn_str(system_charset_info, buff_table);
     }
 
-    mysql_ha_flush_table(thd, buff_db, buff_table);
+    mysql_ha_flush_table(*thd, buff_db, buff_table);
     close_all_tables_for_name(thd, buff_db, buff_table, false);
 
 #ifdef DISABLED_UNTIL_WL9533
@@ -10575,7 +10575,7 @@ bool adjust_fk_children_after_parent_def_change(
       return true;
 
     if (invalidate_tdc) {
-      mysql_ha_flush_table(thd, schema_name, table_name);
+      mysql_ha_flush_table(*thd, schema_name, table_name);
       close_all_tables_for_name(thd, schema_name, table_name, false);
     }
 
@@ -10767,7 +10767,7 @@ static bool adjust_fk_children_after_parent_rename(
 
     if (thd->dd_client()->update(child_table_def)) return true;
 
-    mysql_ha_flush_table(thd, schema_name, table_name);
+    mysql_ha_flush_table(*thd, schema_name, table_name);
     close_all_tables_for_name(thd, schema_name, table_name, false);
 
 #ifdef DISABLED_UNTIL_WL9533

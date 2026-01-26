@@ -1347,7 +1347,7 @@ void THD::cleanup(void) {
   }
 
   locked_tables_list.unlock_locked_tables(this);
-  mysql_ha_cleanup(this);
+  mysql_ha_cleanup(*this);
 
   assert(open_tables == nullptr);
   /*
@@ -2646,7 +2646,7 @@ void THD::leave_locked_tables_mode() {
       Also ensure that we don't release metadata locks for open HANDLERs
       and user-level locks.
     */
-    if (!handler_tables_hash.empty()) mysql_ha_set_explicit_lock_duration(this);
+    if (!handler_tables_hash.empty()) mysql_ha_set_explicit_lock_duration(*this);
     if (!ull_hash.empty()) mysql_ull_set_explicit_lock_duration(this);
   }
   locked_tables_mode = LTM_NONE;

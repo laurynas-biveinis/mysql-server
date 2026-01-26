@@ -3426,7 +3426,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     HANDLER doesn't require any privileges anyway.
   */
   if (sql_command_flags[lex->sql_command] & CF_HA_CLOSE)
-    mysql_ha_rm_tables(thd, all_tables);
+    mysql_ha_rm_tables(*thd, all_tables);
 
   /*
     Check that the command is allowed on the PROTOCOL_PLUGIN

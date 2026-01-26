@@ -1264,7 +1264,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
         (tables ? tables : thd->locked_tables_list.locked_tables());
 
     /* Close open HANLER instances to avoid self-deadlock. */
-    mysql_ha_flush_tables(thd, tables_to_reopen);
+    mysql_ha_flush_tables(*thd, tables_to_reopen);
 
     for (Table_ref *table_list = tables_to_reopen; table_list;
          table_list = table_list->next_global) {
@@ -1293,7 +1293,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
       To a self-deadlock or deadlocks with other FLUSH threads
       waiting on our open HANDLERs, we have to flush them.
     */
-    mysql_ha_flush(thd);
+    mysql_ha_flush(*thd);
     DEBUG_SYNC(thd, "after_flush_unlock");
 
     mysql_mutex_lock(&LOCK_open);
@@ -1849,7 +1849,7 @@ bool close_temporary_tables(THD *thd) {
     This is necessary when close_temporary_tables() is called as part
     of execution of BINLOG statement (e.g. for format description event).
   */
-  mysql_ha_rm_temporary_tables(thd);
+  mysql_ha_rm_temporary_tables(*thd);
   if (!mysql_bin_log.is_open()) {
     TABLE *tmp_next;
     for (TABLE *t = thd->temporary_tables; t; t = tmp_next) {
@@ -6040,7 +6040,7 @@ restart:
     the current session (i.e. to avoid having a DDL blocked by HANDLERs
     opened for a long time).
   */
-  if (!thd->handler_tables_hash.empty()) mysql_ha_flush(thd);
+  if (!thd->handler_tables_hash.empty()) mysql_ha_flush(*thd);
 
   has_prelocking_list = thd->lex->requires_prelocking();
   table_to_open = start;

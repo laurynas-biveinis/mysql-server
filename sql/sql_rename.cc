@@ -157,7 +157,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   Table_ref *ren_table = nullptr;
   DBUG_TRACE;
 
-  mysql_ha_rm_tables(thd, table_list);
+  mysql_ha_rm_tables(*thd, table_list);
 
   /*
     The below Auto_releaser allows to keep uncommitted versions of data-

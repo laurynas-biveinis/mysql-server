@@ -113,18 +113,18 @@ static bool mysql_ha_open_table(THD *thd, Table_ref *table);
   @note Broadcasts refresh if it closed a table with old version.
 */
 
-static void mysql_ha_close_table(THD *thd, Table_ref *tables) {
+static void mysql_ha_close_table(THD &thd, Table_ref *tables) {
   if (tables->table && !tables->table->s->tmp_table) {
     /* Non temporary table. */
     tables->table->file->ha_index_or_rnd_end();
     tables->table->open_by_handler = false;
-    close_thread_table(thd, &tables->table);
-    thd->mdl_context.release_lock(tables->mdl_request.ticket);
+    close_thread_table(&thd, &tables->table);
+    thd.mdl_context.release_lock(tables->mdl_request.ticket);
   } else if (tables->table) {
     /* Must be a temporary table */
-    TABLE *table = tables->table;
+    auto *const table = tables->table;
     table->file->ha_index_or_rnd_end();
-    table->query_id = thd->query_id;
+    table->query_id = thd.query_id;
     table->open_by_handler = false;
     mark_tmp_table_for_reuse(table);
   }
@@ -351,7 +351,7 @@ bool Sql_cmd_handler_close::execute(THD *thd) {
   }
   auto it = thd->handler_tables_hash.find(tables->alias);
   if (it != thd->handler_tables_hash.end()) {
-    mysql_ha_close_table(thd, it->second.get());
+    mysql_ha_close_table(*thd, it->second.get());
     thd->handler_tables_hash.erase(it);
   } else {
     my_error(ER_UNKNOWN_TABLE, MYF(0), tables->alias, "HANDLER");
@@ -498,7 +498,7 @@ retry:
         process, but it's the legacy server behaviour we should preserve.
       */
       assert(error && !thd->is_error());
-      mysql_ha_close_table(thd, hash_tables);
+      mysql_ha_close_table(*thd, hash_tables);
       goto retry;
     }
 
@@ -543,7 +543,7 @@ retry:
     assert(!thd->transaction_rollback_request);
     trans_rollback_stmt(thd);
     thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
-    mysql_ha_close_table(thd, hash_tables);
+    mysql_ha_close_table(*thd, hash_tables);
     goto retry;
   }
 
@@ -800,13 +800,14 @@ err0:
   no table was matched.
 */
 
-static Table_ref *mysql_ha_find(THD *thd, Table_ref *tables) {
-  Table_ref *head = nullptr, *first = tables;
+static Table_ref *mysql_ha_find(THD &thd, Table_ref *tables) {
+  Table_ref *head = nullptr;
+  auto *const first = tables;
   DBUG_TRACE;
 
   /* search for all handlers with matching table names */
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *hash_tables = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const hash_tables = key_and_value.second.get();
     for (tables = first; tables; tables = tables->next_local) {
       if (tables->is_derived()) continue;
       if ((!*tables->get_db_name() ||
@@ -834,18 +835,17 @@ static Table_ref *mysql_ha_find(THD *thd, Table_ref *tables) {
   @note Broadcasts refresh if it closed a table with old version.
 */
 
-void mysql_ha_rm_tables(THD *thd, Table_ref *tables) {
-  Table_ref *hash_tables, *next;
+void mysql_ha_rm_tables(THD &thd, Table_ref *tables) {
   DBUG_TRACE;
 
   assert(tables);
 
-  hash_tables = mysql_ha_find(thd, tables);
+  auto *hash_tables = mysql_ha_find(thd, tables);
 
   while (hash_tables) {
-    next = hash_tables->next_local;
+    auto *const next = hash_tables->next_local;
     if (hash_tables->table) mysql_ha_close_table(thd, hash_tables);
-    thd->handler_tables_hash.erase(hash_tables->alias);
+    thd.handler_tables_hash.erase(hash_tables->alias);
     hash_tables = next;
   }
 
@@ -853,8 +853,8 @@ void mysql_ha_rm_tables(THD *thd, Table_ref *tables) {
     Mark MDL_context as no longer breaking protocol if we have
     closed last HANDLER.
   */
-  if (thd->handler_tables_hash.empty())
-    thd->mdl_context.set_needs_thr_lock_abort(false);
+  if (thd.handler_tables_hash.empty())
+    thd.mdl_context.set_needs_thr_lock_abort(false);
 }
 
 /**
@@ -864,15 +864,15 @@ void mysql_ha_rm_tables(THD *thd, Table_ref *tables) {
   @param all_tables The list of tables to flush.
 */
 
-void mysql_ha_flush_tables(THD *thd, Table_ref *all_tables) {
+void mysql_ha_flush_tables(THD &thd, Table_ref *all_tables) {
   DBUG_TRACE;
 
-  for (Table_ref *table_list = all_tables; table_list;
+  for (auto *table_list = all_tables; table_list;
        table_list = table_list->next_global) {
-    Table_ref *hash_tables = mysql_ha_find(thd, table_list);
+    auto *hash_tables = mysql_ha_find(thd, table_list);
     /* Close all aliases of the same table. */
     while (hash_tables) {
-      Table_ref *next_local = hash_tables->next_local;
+      auto *const next_local = hash_tables->next_local;
       if (hash_tables->table) mysql_ha_close_table(thd, hash_tables);
       hash_tables = next_local;
     }
@@ -886,12 +886,12 @@ void mysql_ha_flush_tables(THD *thd, Table_ref *all_tables) {
   @param db_name    Database name for the table.
   @param table_name Table name.
 */
-void mysql_ha_flush_table(THD *thd, const char *db_name,
+void mysql_ha_flush_table(THD &thd, const char *db_name,
                           const char *table_name) {
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *hash_tables = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const hash_tables = key_and_value.second.get();
     if (!my_strcasecmp(&my_charset_latin1, hash_tables->get_db_name(),
                        db_name) &&
         !my_strcasecmp(&my_charset_latin1, hash_tables->get_table_name(),
@@ -910,7 +910,7 @@ void mysql_ha_flush_table(THD *thd, const char *db_name,
   @note Broadcasts refresh if it closed a table with old version.
 */
 
-void mysql_ha_flush(THD *thd) {
+void mysql_ha_flush(THD &thd) {
   DBUG_TRACE;
 
   mysql_mutex_assert_not_owner(&LOCK_open);
@@ -920,10 +920,10 @@ void mysql_ha_flush(THD *thd) {
     system tables. The main MDL context is backed up and we can't
     properly release HANDLER locks stored there.
   */
-  if (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) return;
+  if (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) return;
 
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *hash_tables = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const hash_tables = key_and_value.second.get();
     /*
       TABLE::mdl_ticket is 0 for temporary tables so we need extra check.
     */
@@ -946,12 +946,12 @@ void mysql_ha_flush(THD *thd) {
   @sa close_temporary_tables
   @param thd Thread identifier.
 */
-void mysql_ha_rm_temporary_tables(THD *thd) {
+void mysql_ha_rm_temporary_tables(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *tmp_handler_tables = nullptr;
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *handler_table = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const handler_table = key_and_value.second.get();
 
     if (handler_table->table && handler_table->table->s->tmp_table) {
       handler_table->next_local = tmp_handler_tables;
@@ -960,9 +960,9 @@ void mysql_ha_rm_temporary_tables(THD *thd) {
   }
 
   while (tmp_handler_tables) {
-    Table_ref *nl = tmp_handler_tables->next_local;
+    auto *const nl = tmp_handler_tables->next_local;
     mysql_ha_close_table(thd, tmp_handler_tables);
-    thd->handler_tables_hash.erase(tmp_handler_tables->alias);
+    thd.handler_tables_hash.erase(tmp_handler_tables->alias);
     tmp_handler_tables = nl;
   }
 
@@ -970,8 +970,8 @@ void mysql_ha_rm_temporary_tables(THD *thd) {
     Mark MDL_context as no longer breaking protocol if we have
     closed last HANDLER.
   */
-  if (thd->handler_tables_hash.empty()) {
-    thd->mdl_context.set_needs_thr_lock_abort(false);
+  if (thd.handler_tables_hash.empty()) {
+    thd.mdl_context.set_needs_thr_lock_abort(false);
   }
 }
 
@@ -983,15 +983,15 @@ void mysql_ha_rm_temporary_tables(THD *thd) {
   @note Broadcasts refresh if it closed a table with old version.
 */
 
-void mysql_ha_cleanup(THD *thd) {
+void mysql_ha_cleanup(THD &thd) {
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *hash_tables = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const hash_tables = key_and_value.second.get();
     if (hash_tables->table) mysql_ha_close_table(thd, hash_tables);
   }
 
-  thd->handler_tables_hash.clear();
+  thd.handler_tables_hash.clear();
 }
 
 /**
@@ -1001,13 +1001,13 @@ void mysql_ha_cleanup(THD *thd) {
   @param thd Thread identifier.
 */
 
-void mysql_ha_set_explicit_lock_duration(THD *thd) {
+void mysql_ha_set_explicit_lock_duration(THD &thd) {
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->handler_tables_hash) {
-    Table_ref *hash_tables = key_and_value.second.get();
+  for (const auto &key_and_value : thd.handler_tables_hash) {
+    auto *const hash_tables = key_and_value.second.get();
     if (hash_tables->table && hash_tables->table->mdl_ticket)
-      thd->mdl_context.set_lock_duration(hash_tables->table->mdl_ticket,
-                                         MDL_EXPLICIT);
+      thd.mdl_context.set_lock_duration(hash_tables->table->mdl_ticket,
+                                        MDL_EXPLICIT);
   }
 }

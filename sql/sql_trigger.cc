@@ -260,7 +260,7 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
   tables->open_type = OT_BASE_ONLY;
 
   /* Keep consistent with respect to other DDL statements */
-  mysql_ha_rm_tables(thd, tables);
+  mysql_ha_rm_tables(*thd, tables);
 
   if (thd->locked_tables_mode) {
     /* Under LOCK TABLES we must only accept write locked tables. */

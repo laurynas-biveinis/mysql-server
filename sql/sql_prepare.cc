@@ -1252,7 +1252,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
   }
 
   if (sql_command_flags[sql_command] & CF_HA_CLOSE)
-    mysql_ha_rm_tables(thd, tables);
+    mysql_ha_rm_tables(*thd, tables);
 
   /*
     Open temporary tables that are known now. Temporary tables added by
