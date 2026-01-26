@@ -384,5 +384,5 @@ my_thread_id thd_thread_id(const THD &thd) { return (thd.thread_id()); }
 
 bool thd_is_sql_fk_checks_enabled() {
   if (current_thd == nullptr) return true;
-  return (is_sql_fk_checks_enabled(current_thd));
+  return is_sql_fk_checks_enabled(*current_thd);
 }

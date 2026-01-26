@@ -7903,7 +7903,7 @@ bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
     }
   }
 
-  if (!result) my_eof(thd);
+  if (!result) my_eof(*thd);
   return result;
 }
 

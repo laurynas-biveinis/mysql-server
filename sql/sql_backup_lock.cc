@@ -65,7 +65,7 @@ bool Sql_cmd_lock_instance::execute(THD *thd) {
           false))
     return true;
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -74,7 +74,7 @@ bool Sql_cmd_unlock_instance::execute(THD *thd) {
 
   release_backup_lock(thd);
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 

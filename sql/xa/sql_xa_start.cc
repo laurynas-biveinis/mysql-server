@@ -43,7 +43,7 @@ bool Sql_cmd_xa_start::execute(THD *thd) {
 
   if (!st) {
     thd->rpl_detach_engine_ha_data();
-    my_ok(thd);
+    my_ok(*thd);
   }
 
   return st;

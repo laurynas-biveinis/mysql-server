@@ -159,7 +159,7 @@ int make_profile_table_for_show(THD *thd, ST_SCHEMA_TABLE *schema_table) {
         new Item_field(context, NullS, NullS, field_info->field_name);
     if (field) {
       field->item_name.copy(field_info->old_name);
-      if (add_item_to_list(thd, field)) return 1;
+      if (add_item_to_list(*thd, field)) return 1;
     }
   }
   return 0;
@@ -472,7 +472,7 @@ bool PROFILING::show_profiles() {
 
     if (protocol->end_row()) return true;
   }
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 

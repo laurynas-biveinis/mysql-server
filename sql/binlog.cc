@@ -3101,7 +3101,7 @@ static bool purge_error_message(THD *thd, int res) {
     my_error(errcode, MYF(0));
     return true;
   }
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -3466,7 +3466,7 @@ err:
       my_error(ER_ERROR_WHEN_EXECUTING_COMMAND, MYF(0), "SHOW BINLOG EVENTS",
                errmsg.c_str());
   } else
-    my_eof(thd);
+    my_eof(*thd);
 
   binary_log->unregister_log_info(&linfo);
 

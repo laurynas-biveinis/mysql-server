@@ -177,7 +177,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   }
 
   ret = false;
-  my_ok(thd);
+  my_ok(*thd);
   return ret;
 }
 
@@ -210,7 +210,7 @@ bool Sql_cmd_uninstall_component::execute(THD *thd) {
     return ret;
   }
   ret = false;
-  my_ok(thd);
+  my_ok(*thd);
   return ret;
 }
 

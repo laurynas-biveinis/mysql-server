@@ -1002,7 +1002,7 @@ bool mysqld_show_privileges(THD *thd) {
                                      })) {
     return true;
   }
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 
@@ -1259,7 +1259,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
   if (protocol->end_row()) goto exit;
 
   error = false;
-  my_eof(thd);
+  my_eof(*thd);
 
 exit:
   if (table_list->is_view()) {
@@ -1377,7 +1377,7 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   protocol->store_string(buffer.ptr(), buffer.length(), buffer.charset());
 
   if (protocol->end_row()) return true;
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 
@@ -1423,7 +1423,7 @@ void mysqld_list_fields(THD *thd, Table_ref *table_list, const char *wild) {
     free_tmp_table(table);
     table_list->table = nullptr;
   }
-  my_eof(thd);
+  my_eof(*thd);
 }
 
 /*
@@ -3596,7 +3596,7 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
   if (has_cursor)
     thd->lex->unit->query_result()->send_eof(thd);
   else
-    my_eof(thd);
+    my_eof(*thd);
 }
 
 /**
@@ -5264,7 +5264,7 @@ static int make_old_format(THD *thd, ST_SCHEMA_TABLE *schema_table) {
           new Item_field(context, NullS, NullS, field_info->field_name);
       if (field) {
         field->item_name.copy(field_info->old_name);
-        if (add_item_to_list(thd, field)) return 1;
+        if (add_item_to_list(*thd, field)) return 1;
       }
     }
   }
@@ -5293,7 +5293,7 @@ static int make_tmp_table_columns_format(THD *thd,
         new Item_field(context, NullS, NullS, field_info->field_name);
     if (field) {
       field->item_name.copy(field_info->old_name);
-      if (add_item_to_list(thd, field)) return 1;
+      if (add_item_to_list(*thd, field)) return 1;
     }
   }
   return 0;
@@ -5810,7 +5810,7 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
 
   if (rc || p->end_row()) return true;
 
-  my_eof(thd);
+  my_eof(*thd);
 
   return false;
 }

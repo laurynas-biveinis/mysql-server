@@ -54,6 +54,6 @@ bool Query_result_do::send_eof(THD *thd) {
     sent or are sending an error)
   */
   if (thd->is_error()) return true;
-  ::my_ok(thd);
+  ::my_ok(*thd);
   return false;
 }

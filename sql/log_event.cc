@@ -7646,7 +7646,7 @@ Rows_log_event::Rows_log_event(THD *thd_arg, TABLE *tbl_arg,
     set_flags(NO_FOREIGN_KEY_CHECKS_F);
   if (thd_arg->variables.option_bits & OPTION_RELAXED_UNIQUE_CHECKS)
     set_flags(RELAXED_UNIQUE_CHECKS_F);
-  if (is_sql_fk_checks_enabled(thd_arg)) set_flags(USE_SQL_FOREIGN_KEY_F);
+  if (is_sql_fk_checks_enabled(*thd_arg)) set_flags(USE_SQL_FOREIGN_KEY_F);
 #ifndef NDEBUG
   uchar extra_data[255];
   DBUG_EXECUTE_IF("extra_row_ndb_info_set_618",
@@ -12091,7 +12091,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
     be the same on all row events of a transaction, thence it is sufficient to
     read it once on Rows_log_event::do_apply_event().
   */
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Insert log event on table %s", m_table->alias));
     if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_INSERT))
       return HA_ERR_NO_REFERENCED_ROW;
@@ -12283,7 +12283,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
 
       goto error;
     } else {
-      if (use_sql_fk_checks_for_table(thd, table)) {
+      if (use_sql_fk_checks_for_table(*thd, table)) {
         DBUG_PRINT("fk", ("SQL FK - Deleting offending row and trying to write"
                           " new one on table %s",
                           table->alias));
@@ -12434,7 +12434,7 @@ int Delete_rows_log_event::do_exec_row(const Relay_log_info *const) {
     thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
   }
 
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Delete log event on table %s", m_table->alias));
     if (check_all_child_fk_ref(thd, m_table, enum_fk_dml_type::FK_DELETE))
       return HA_ERR_ROW_IS_REFERENCED;
@@ -12615,7 +12615,7 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
     thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
   }
 
-  if (use_sql_fk_checks_for_table(thd, m_table)) {
+  if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Update log event on table %s", m_table->alias));
     if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_UPDATE))
       return HA_ERR_NO_REFERENCED_ROW;

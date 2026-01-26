@@ -1787,7 +1787,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
   }
 
   if (thd_sql_command(thd) != SQLCOM_LOAD) {
-    my_ok(thd);
+    my_ok(*thd);
   }
   return false;
 }
@@ -12342,7 +12342,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
   if (mdl_ticket) mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
 
   if (error == 0) {
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
 
@@ -12728,7 +12728,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
 
   if (cleanup()) return true;
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -16972,7 +16972,7 @@ static bool simple_rename_or_index_change(
 
   bool reopen_error = thd->locked_tables_list.reopen_tables(thd);
 
-  if (!error && !reopen_error) my_ok(thd);
+  if (!error && !reopen_error) my_ok(*thd);
 
   if ((thd->locked_tables_mode == LTM_LOCK_TABLES ||
        thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
@@ -19209,7 +19209,7 @@ end_temporary:
   snprintf(alter_ctx.tmp_name, sizeof(alter_ctx.tmp_name),
            ER_THD(thd, ER_INSERT_INFO), (long)(copied + deleted), (long)deleted,
            (long)thd->get_stmt_da()->current_statement_cond_count());
-  my_ok(thd, copied + deleted, 0L, alter_ctx.tmp_name);
+  my_ok(*thd, copied + deleted, 0L, alter_ctx.tmp_name);
   return false;
 
 err_new_table_cleanup:
@@ -19639,7 +19639,7 @@ static int copy_data_between_tables(
     error = invoke_table_check_constraints(thd, to);
     if (error) break;
 
-    if (use_sql_fk_checks_for_table(thd, to) &&
+    if (use_sql_fk_checks_for_table(*thd, to) &&
         check_all_parent_fk_ref(thd, to, enum_fk_dml_type::FK_INSERT)) {
       error = 1;
       break;
@@ -19896,7 +19896,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
     if (protocol->end_row()) goto err;
   }
 
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 
 err:

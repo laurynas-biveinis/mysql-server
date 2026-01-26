@@ -4459,7 +4459,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     if (res == CR_OK_HANDSHAKE_COMPLETE)
       thd->get_stmt_da()->disable_status();
     else
-      my_ok(thd);
+      my_ok(*thd);
 
     /*
       Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege.

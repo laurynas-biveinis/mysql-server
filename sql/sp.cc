@@ -1520,7 +1520,7 @@ static bool send_show_create_stored_function_and_procedure(
 
   const bool err_status = protocol->end_row();
 
-  if (!err_status) my_eof(thd);
+  if (!err_status) my_eof(*thd);
 
   return err_status;
 }
@@ -1586,7 +1586,7 @@ static bool send_show_create_library(THD *thd, const dd::Routine *library,
 
   const bool err_status = protocol->end_row();
 
-  if (!err_status) my_eof(thd);
+  if (!err_status) my_eof(*thd);
 
   return err_status;
 }

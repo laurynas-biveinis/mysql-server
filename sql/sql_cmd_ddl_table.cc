@@ -363,7 +363,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
         push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
                             ER_THD(thd, ER_TABLE_EXISTS_ERROR),
                             create_info.alias);
-        my_ok(thd);
+        my_ok(*thd);
         return false;
       } else {
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), create_info.alias);
@@ -481,7 +481,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
               ->is_enabled())
         thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
             ->mark_as_changed(thd, {});
-      my_ok(thd);
+      my_ok(*thd);
     }
   }
   // The following code is required to make CREATE TABLE re-execution safe.

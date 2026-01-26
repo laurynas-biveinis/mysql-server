@@ -275,7 +275,7 @@ bool show_replicas(THD *thd) {
     }
   }
   mysql_mutex_unlock(&LOCK_replica_list);
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 
@@ -1267,7 +1267,7 @@ bool show_binary_log_status(THD *thd) {
   const Gtid_set *gtid_set = gtid_state->get_executed_gtids();
   if ((gtid_set_size = gtid_set->to_string(&gtid_set_buffer)) < 0) {
     global_tsid_lock->unlock();
-    my_eof(thd);
+    my_eof(*thd);
     my_free(gtid_set_buffer);
     return true;
   }
@@ -1303,7 +1303,7 @@ bool show_binary_log_status(THD *thd) {
       return true;
     }
   }
-  my_eof(thd);
+  my_eof(*thd);
   my_free(gtid_set_buffer);
   return false;
 }
@@ -1397,7 +1397,7 @@ bool show_binlogs(THD *thd) {
   }
   if (index_file->error == -1) goto err;
   mysql_bin_log.unlock_index();
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 
 err:

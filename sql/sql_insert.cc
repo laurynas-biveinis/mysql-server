@@ -669,7 +669,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         continue;
       }
 
-      if (use_sql_fk_checks_for_table(thd, insert_table)) {
+      if (use_sql_fk_checks_for_table(*thd, insert_table)) {
         if (check_all_parent_fk_ref(thd, insert_table,
                                     enum_fk_dml_type::FK_INSERT)) {
           if (thd->is_error()) {
@@ -793,7 +793,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
   if (insert_many_values.size() == 1 &&
       (!(thd->variables.option_bits & OPTION_WARNINGS) ||
        !thd->num_truncated_fields)) {
-    my_ok(thd,
+    my_ok(*thd,
           info.stats.copied + info.stats.deleted +
               (thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
                    ? info.stats.touched
@@ -814,7 +814,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
                (long)info.stats.records, (long)(info.stats.deleted + updated),
                (long)thd->get_stmt_da()->current_statement_cond_count());
-    my_ok(thd, info.stats.copied + info.stats.deleted + updated, id, buff);
+    my_ok(*thd, info.stats.copied + info.stats.deleted + updated, id, buff);
   }
 
   /*
@@ -2026,7 +2026,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             goto ok_or_after_trg_err;
           }
 
-          if (use_sql_fk_checks_for_table(thd, table)) {
+          if (use_sql_fk_checks_for_table(*thd, table)) {
             if (check_all_child_fk_ref(thd, table,
                                        enum_fk_dml_type::FK_UPDATE) ||
                 check_all_parent_fk_ref(thd, table,
@@ -2145,7 +2145,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
                                                 TRG_ACTION_BEFORE, true))
             goto before_trg_err;
 
-          if (use_sql_fk_checks_for_table(thd, table)) {
+          if (use_sql_fk_checks_for_table(*thd, table)) {
             // FK_DELETE_REPLACE is passed so that record[1] is used to
             // populate search key instead of record[0]
             if (check_all_child_fk_ref(thd, table,
@@ -2412,7 +2412,7 @@ bool Query_result_insert::send_data(THD *thd,
     return thd->is_error();
   }
 
-  if (use_sql_fk_checks_for_table(thd, table)) {
+  if (use_sql_fk_checks_for_table(*thd, table)) {
     if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT))
       return thd->is_error();
   }
@@ -2554,7 +2554,7 @@ bool Query_result_insert::send_eof(THD *thd) {
                   ? thd->first_successful_insert_id_in_prev_stmt
                   : (info.stats.copied ? autoinc_value_of_last_inserted_row
                                        : 0));
-  my_ok(thd, row_count, id, buff);
+  my_ok(*thd, row_count, id, buff);
 
   /*
     If we have inserted into a VIEW, and the base table has

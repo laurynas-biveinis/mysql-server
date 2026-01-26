@@ -218,7 +218,7 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
     return true;
   }
 
-  my_ok(thd);
+  my_ok(*thd);
 
   DBUG_PRINT("exit", ("OK"));
   return false;
@@ -366,7 +366,7 @@ bool Sql_cmd_handler_close::execute(THD *thd) {
   if (thd->handler_tables_hash.empty())
     thd->mdl_context.set_needs_thr_lock_abort(false);
 
-  my_ok(thd);
+  my_ok(*thd);
   DBUG_PRINT("exit", ("OK"));
   return false;
 }
@@ -772,7 +772,7 @@ ok:
   mysql_unlock_tables(thd, lock);
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
   table->cleanup_value_generator_items();
-  my_eof(thd);
+  my_eof(*thd);
   DBUG_PRINT("exit", ("OK"));
   return false;
 

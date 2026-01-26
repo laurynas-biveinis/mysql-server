@@ -106,7 +106,7 @@ class Query_result_delete final : public Query_result_interceptor {
     return false;
   }
   bool send_eof(THD *thd) override {
-    my_ok(thd, thd->get_row_count_func());
+    my_ok(*thd, thd->get_row_count_func());
     return false;
   }
 };
@@ -123,7 +123,7 @@ bool DeleteCurrentRowAndProcessTriggers(THD *thd, TABLE *table,
     }
   }
 
-  if (use_sql_fk_checks_for_table(thd, table)) {
+  if (use_sql_fk_checks_for_table(*thd, table)) {
     if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_DELETE)) {
       return thd->is_error();
     }
@@ -411,7 +411,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
             explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
-      my_ok(thd, 0);
+      my_ok(*thd, 0);
       return false;
     }
   }
@@ -456,7 +456,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
         return err;
       }
 
-      my_ok(thd, 0);
+      my_ok(*thd, 0);
       return false;  // Nothing to delete
     }
   }  // Ends scope for optimizer trace wrapper
@@ -680,7 +680,7 @@ cleanup:
 
   if (table_list->is_json_duality_view()) {
     if (error < 0) {
-      my_ok(thd, jdv_affected_rows);
+      my_ok(*thd, jdv_affected_rows);
     }
     // For JSON duality view, event is already written to binlog.
     return error > 0;
@@ -718,7 +718,7 @@ cleanup:
   assert(transactional_table || deleted_rows == 0 ||
          thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
   if (error < 0) {
-    my_ok(thd, deleted_rows);
+    my_ok(*thd, deleted_rows);
     DBUG_PRINT("info", ("%ld records deleted", (long)deleted_rows));
   }
   return error > 0;
@@ -951,7 +951,7 @@ bool Sql_cmd_delete::execute_inner(THD *thd) {
       return explain_single_table_modification(thd, thd, &plan,
                                                lex->query_block);
     }
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
   return (multitable &&

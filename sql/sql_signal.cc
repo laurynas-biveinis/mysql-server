@@ -401,7 +401,7 @@ bool Sql_cmd_signal::execute(THD *thd) {
   }
 
   if (cond.severity() == Sql_condition::SL_WARNING) {
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
 

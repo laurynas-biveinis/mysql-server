@@ -495,7 +495,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
             explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
-      my_ok(thd);
+      my_ok(*thd);
       return false;
     }
   }
@@ -551,7 +551,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       char buff[MYSQL_ERRMSG_SIZE];
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), 0L, 0L,
                (long)thd->get_stmt_da()->current_statement_cond_count());
-      my_ok(thd, 0, 0, buff);
+      my_ok(*thd, 0, 0, buff);
 
       DBUG_PRINT("info", ("0 records updated"));
       return false;
@@ -992,7 +992,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(thd, table)) {
+        if (use_sql_fk_checks_for_table(*thd, table)) {
           if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_UPDATE) ||
               check_all_parent_fk_ref(thd, table,
                                       enum_fk_dml_type::FK_UPDATE)) {
@@ -1176,7 +1176,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       snprintf(buff, sizeof(buff), ER_THD(thd, ER_JDV_DML_INFO),
                static_cast<long>(jdv_affected_rows),
                (long)thd->get_stmt_da()->current_statement_cond_count());
-      my_ok(thd, jdv_affected_rows, 0, buff);
+      my_ok(*thd, jdv_affected_rows, 0, buff);
       DBUG_PRINT("info", ("%ld records affected",
                           static_cast<long>(jdv_affected_rows)));
     }
@@ -1221,7 +1221,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
              (long)updated_rows,
              (long)thd->get_stmt_da()->current_statement_cond_count());
-    my_ok(thd,
+    my_ok(*thd,
           thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,
@@ -1900,7 +1900,7 @@ bool Sql_cmd_update::execute_inner(THD *thd) {
       return explain_single_table_modification(thd, thd, &plan,
                                                lex->query_block);
     }
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
   return multitable ? Sql_cmd_dml::execute_inner(thd)
@@ -2574,7 +2574,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(thd(), table)) {
+        if (use_sql_fk_checks_for_table(*thd(), table)) {
           if (check_all_child_fk_ref(thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
               check_all_parent_fk_ref(thd(), table,
@@ -2884,7 +2884,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(thd(), table)) {
+        if (use_sql_fk_checks_for_table(*thd(), table)) {
           if (check_all_child_fk_ref(thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
               check_all_parent_fk_ref(thd(), table,
@@ -3063,7 +3063,7 @@ bool Query_result_update::send_eof(THD *thd) {
   snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
            (long)updated_rows,
            (long)thd->get_stmt_da()->current_statement_cond_count());
-  ::my_ok(thd,
+  ::my_ok(*thd,
           thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,

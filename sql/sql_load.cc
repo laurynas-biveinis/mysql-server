@@ -686,7 +686,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
       static_cast<long>(affected_rows), 0L, 0L,
       static_cast<long>(thd->get_stmt_da()->current_statement_cond_count()));
 
-  my_ok(thd, affected_rows, 0LL, ok_message);
+  my_ok(*thd, affected_rows, 0LL, ok_message);
 
   return false;
 }
@@ -1317,7 +1317,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   }
 
   /* ok to client sent only after binlog write and engine commit */
-  my_ok(thd, info.stats.copied + info.stats.deleted, 0L, name);
+  my_ok(*thd, info.stats.copied + info.stats.deleted, 0L, name);
 err:
   assert(table->file->has_transactions() ||
          !(info.stats.copied || info.stats.deleted) ||
@@ -1511,7 +1511,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
       goto continue_loop;
     }
 
-    if (use_sql_fk_checks_for_table(thd, table)) {
+    if (use_sql_fk_checks_for_table(*thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.
@@ -1761,7 +1761,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       goto continue_loop;
     }
 
-    if (use_sql_fk_checks_for_table(thd, table)) {
+    if (use_sql_fk_checks_for_table(*thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.
@@ -1951,7 +1951,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
       goto continue_loop;
     }
 
-    if (use_sql_fk_checks_for_table(thd, table)) {
+    if (use_sql_fk_checks_for_table(*thd, table)) {
       if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.

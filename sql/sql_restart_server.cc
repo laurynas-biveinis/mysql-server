@@ -83,7 +83,7 @@ bool Sql_cmd_restart_server::execute(THD *thd) {
 
   LogErr(SYSTEM_LEVEL, ER_RESTART_RECEIVED_INFO,
          thd->security_context()->user().str, server_version);
-  my_ok(thd);
+  my_ok(*thd);
 
   return false;
 }

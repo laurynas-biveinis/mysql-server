@@ -201,7 +201,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
         return false;
       });
 
-  my_ok(thd);
+  my_ok(*thd);
   return trans_commit_stmt(thd) || trans_commit(thd);
 }
 

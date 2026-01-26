@@ -150,7 +150,7 @@ bool Rotate_innodb_master_key::execute() {
                  ER_THD(m_thd, ER_MASTER_KEY_ROTATION_BINLOG_FAILED));
   }
 
-  my_ok(m_thd);
+  my_ok(*m_thd);
   return false;
 }
 
@@ -196,7 +196,7 @@ bool Innodb_redo_log::execute() {
   options are low level physical attribute which is not needed to replicate
   to other instances. */
 
-  my_ok(m_thd);
+  my_ok(*m_thd);
   return false;
 }
 
@@ -223,7 +223,7 @@ bool Rotate_binlog_master_key::execute() {
 
   if (rpl_encryption.rotate_master_key()) return true;
 
-  my_ok(m_thd);
+  my_ok(*m_thd);
   return false;
 }
 
@@ -250,6 +250,6 @@ bool Reload_keyring::execute() {
   */
   persisted_variables_refresh_keyring_support();
 
-  my_ok(m_thd);
+  my_ok(*m_thd);
   return false;
 }

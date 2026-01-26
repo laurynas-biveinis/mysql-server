@@ -506,7 +506,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       }
     }
   }
-  if (!error) my_ok(thd);
+  if (!error) my_ok(*thd);
 
   return error;
 }

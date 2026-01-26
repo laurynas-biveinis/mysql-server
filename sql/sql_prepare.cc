@@ -1819,7 +1819,7 @@ void mysql_sql_stmt_prepare(THD *thd) {
             ->is_enabled())
       thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->mark_as_changed(thd, {});
-    my_ok(thd, 0L, 0L, "Statement prepared");
+    my_ok(*thd, 0L, 0L, "Statement prepared");
   }
 }
 
@@ -2022,7 +2022,7 @@ void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
 
   query_logger.general_log_print(thd, thd->get_command(), NullS);
 
-  my_ok(thd);
+  my_ok(*thd);
 }
 
 /**
@@ -2089,7 +2089,7 @@ void mysql_sql_stmt_close(THD *thd) {
           ->is_enabled())
     thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
         ->mark_as_changed(thd, {});
-  my_ok(thd);
+  my_ok(*thd);
 }
 
 /**
@@ -2162,7 +2162,7 @@ bool Query_fetch_protocol_binary::send_eof(THD *thd) {
   */
   if (thd->is_error()) return true;
 
-  ::my_eof(thd);
+  ::my_eof(*thd);
   return false;
 }
 

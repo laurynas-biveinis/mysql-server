@@ -579,7 +579,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
         return true;
       }
       // Don't bother checking killed flag here...
-      my_ok(thd);
+      my_ok(*thd);
       return false;
     }
 
@@ -642,7 +642,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
       }
     }
 
-    if (thd->killed == THD::NOT_KILLED) my_ok(thd);
+    if (thd->killed == THD::NOT_KILLED) my_ok(*thd);
     return false;
   }
 

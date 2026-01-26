@@ -668,7 +668,7 @@ bool start_slave(THD *thd) {
   }
   if (!error) {
     /* no error */
-    my_ok(thd);
+    my_ok(*thd);
   }
   return error;
 }
@@ -715,7 +715,7 @@ int stop_slave(THD *thd) {
 
   if (!error) {
     /* no error */
-    my_ok(thd);
+    my_ok(*thd);
   }
 
   return error;
@@ -813,7 +813,7 @@ bool start_slave_cmd(THD *thd) {
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
 
-    if (!res) my_ok(thd);
+    if (!res) my_ok(*thd);
   }
 err:
   channel_map.unlock();
@@ -3778,7 +3778,7 @@ bool show_slave_status(THD *thd) {
 
       if ((io_gtid_set_size =
                io_gtid_set->to_string(&io_gtid_set_buffer_array[idx])) < 0) {
-        my_eof(thd);
+        my_eof(*thd);
         my_free(sql_gtid_set_buffer);
 
         for (uint i = 0; i < idx - 1; i++) {
@@ -3826,7 +3826,7 @@ bool show_slave_status(THD *thd) {
 
   ret = false;
 err:
-  my_eof(thd);
+  my_eof(*thd);
   for (uint i = 0; i < num_io_gtid_sets; i++) {
     my_free(io_gtid_set_buffer_array[i]);
   }
@@ -3869,7 +3869,7 @@ bool show_slave_status(THD *thd, Master_info *mi) {
     mi->rli->get_tsid_lock()->unlock();
 
     if (sql_gtid_set_size < 0 || io_gtid_set_size < 0) {
-      my_eof(thd);
+      my_eof(*thd);
       my_free(sql_gtid_set_buffer);
       my_free(io_gtid_set_buffer);
       return true;
@@ -3899,7 +3899,7 @@ bool show_slave_status(THD *thd, Master_info *mi) {
       return true;
     }
   }
-  my_eof(thd);
+  my_eof(*thd);
   my_free(sql_gtid_set_buffer);
   my_free(io_gtid_set_buffer);
   return false;
@@ -9060,7 +9060,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     if (net_report) my_error(slave_errno, MYF(0));
     return 1;
   } else if (net_report && for_one_channel)
-    my_ok(thd);
+    my_ok(*thd);
 
   return 0;
 }
@@ -11050,7 +11050,7 @@ bool change_master_cmd(THD *thd) {
           goto err;
       }
 
-      my_ok(thd);
+      my_ok(*thd);
     }
   } else {
     /*

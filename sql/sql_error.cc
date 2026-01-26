@@ -865,7 +865,7 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
   thd->pop_diagnostics_area();
 
   if (!rc) {
-    my_eof(thd);
+    my_eof(*thd);
     return false;
   }
 

@@ -487,7 +487,7 @@ err:
   lex->x509_subject = x509_subject;
 
   lex->alter_password = alter_info;
-  if (!thd->get_stmt_da()->is_error()) my_eof(thd);
+  if (!thd->get_stmt_da()->is_error()) my_eof(*thd);
   return error;
 }
 
@@ -1016,7 +1016,7 @@ bool send_password_result_set(
     // items clean themselves up when THD dies.
     item_list.clear();
   }
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 
@@ -3087,7 +3087,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
 
   if (result == 0) {
     if (generated_passwords.size() == 0) {
-      my_ok(thd);
+      my_ok(*thd);
     } else if (send_password_result_set(thd, generated_passwords)) {
       result = 1;
     }
@@ -3754,7 +3754,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
 
   if (result == 0) {
     if (generated_passwords.size() == 0 && server_challenge.size() == 0) {
-      my_ok(thd);
+      my_ok(*thd);
     } else {
       if (generated_passwords.size() &&
           send_password_result_set(thd, generated_passwords)) {
@@ -3780,7 +3780,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
           if (output.send_data(thd, item_list)) result = 1;
           item_list.clear();
         }
-        my_eof(thd);
+        my_eof(*thd);
       }
     }
   }  // end if

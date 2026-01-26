@@ -538,7 +538,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     }
   }
 
-  my_ok(thd);
+  my_ok(*thd);
 
   return false;
 }
@@ -806,7 +806,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
 
   (void)thd->locked_tables_list.reopen_tables(thd);
 
-  if (!error) my_ok(thd);
+  if (!error) my_ok(*thd);
 
   return error;
 }

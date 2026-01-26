@@ -254,7 +254,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
     return true;
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -421,7 +421,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
       resource_group->clear();
     }
   }
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -477,7 +477,7 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
   if (resource_group != nullptr)
     Resource_group_mgr::instance()->remove_resource_group(m_name.str);
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -704,7 +704,7 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
                                            false);
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 

@@ -3102,7 +3102,7 @@ Sql_cmd *PT_show_count_base::make_cmd_generic(
       strxmov(buff, session_prefix, diagnostic_variable_name.str, nullptr);
   var->item_name.copy(buff, end - buff);
 
-  add_item_to_list(thd, var);
+  add_item_to_list(*thd, var);
 
   return new (thd->mem_root) Sql_cmd_select(nullptr);
 }

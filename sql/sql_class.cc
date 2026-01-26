@@ -403,39 +403,39 @@ void Thd_mem_cnt::set_thd_error_status() const {
   m_thd->get_stmt_da()->set_overwrite_status(false);
 }
 
-void THD::Transaction_state::backup(THD *thd) {
-  this->m_sql_command = thd->lex->sql_command;
-  this->m_trx = thd->get_transaction();
+void THD::Transaction_state::backup(THD &thd) {
+  m_sql_command = thd.lex->sql_command;
+  m_trx = thd.get_transaction();
 
-  thd->backup_ha_data(&this->m_ha_data);
+  thd.backup_ha_data(&m_ha_data);
 
-  this->m_tx_isolation = thd->tx_isolation;
-  this->m_tx_read_only = thd->tx_read_only;
-  this->m_thd_option_bits = thd->variables.option_bits;
-  this->m_sql_mode = thd->variables.sql_mode;
-  this->m_transaction_psi = thd->m_transaction_psi;
-  this->m_server_status = thd->server_status;
-  this->m_in_lock_tables = thd->in_lock_tables;
-  this->m_time_zone_used = thd->time_zone_used;
-  this->m_transaction_rollback_request = thd->transaction_rollback_request;
+  m_tx_isolation = thd.tx_isolation;
+  m_tx_read_only = thd.tx_read_only;
+  m_thd_option_bits = thd.variables.option_bits;
+  m_sql_mode = thd.variables.sql_mode;
+  m_transaction_psi = thd.m_transaction_psi;
+  m_server_status = thd.server_status;
+  m_in_lock_tables = thd.in_lock_tables;
+  m_time_zone_used = thd.time_zone_used;
+  m_transaction_rollback_request = thd.transaction_rollback_request;
 }
 
-void THD::Transaction_state::restore(THD *thd) {
-  thd->set_transaction(this->m_trx);
+void THD::Transaction_state::restore(THD &thd) {
+  thd.set_transaction(m_trx);
 
-  thd->restore_ha_data(this->m_ha_data);
+  thd.restore_ha_data(m_ha_data);
 
-  thd->tx_isolation = this->m_tx_isolation;
-  thd->variables.sql_mode = this->m_sql_mode;
-  thd->tx_read_only = this->m_tx_read_only;
-  thd->variables.option_bits = this->m_thd_option_bits;
+  thd.tx_isolation = m_tx_isolation;
+  thd.variables.sql_mode = m_sql_mode;
+  thd.tx_read_only = m_tx_read_only;
+  thd.variables.option_bits = m_thd_option_bits;
 
-  thd->m_transaction_psi = this->m_transaction_psi;
-  thd->server_status = this->m_server_status;
-  thd->lex->sql_command = this->m_sql_command;
-  thd->in_lock_tables = this->m_in_lock_tables;
-  thd->time_zone_used = this->m_time_zone_used;
-  thd->transaction_rollback_request = this->m_transaction_rollback_request;
+  thd.m_transaction_psi = m_transaction_psi;
+  thd.server_status = m_server_status;
+  thd.lex->sql_command = m_sql_command;
+  thd.in_lock_tables = m_in_lock_tables;
+  thd.time_zone_used = m_time_zone_used;
+  thd.transaction_rollback_request = m_transaction_rollback_request;
 }
 
 THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
@@ -445,7 +445,7 @@ THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
       m_trx_state() {
   // Save the transaction state.
 
-  m_trx_state.backup(m_thd);
+  m_trx_state.backup(*m_thd);
 
   // Save and reset query-tables-list and reset the sql-command.
   //
@@ -566,7 +566,7 @@ THD::Attachable_trx::~Attachable_trx() {
 
   // Restore the transaction state.
 
-  m_trx_state.restore(m_thd);
+  m_trx_state.restore(*m_thd);
 
   m_thd->restore_backup_open_tables_state(&m_trx_state.m_open_tables_state);
 
@@ -928,11 +928,11 @@ void THD::store_cached_properties(cached_properties prop_mask) {
     m_cached_rw_status.store(m_protocol->get_rw_status());
 }
 
-void THD::copy_table_access_properties(THD *thd) {
-  thread_stack = thd->thread_stack;
-  variables.option_bits = thd->variables.option_bits & OPTION_BIN_LOG;
-  skip_readonly_check = thd->skip_readonly_check;
-  tx_isolation = thd->tx_isolation;
+void THD::copy_table_access_properties(const THD &thd) {
+  thread_stack = thd.thread_stack;
+  variables.option_bits = thd.variables.option_bits & OPTION_BIN_LOG;
+  skip_readonly_check = thd.skip_readonly_check;
+  tx_isolation = thd.tx_isolation;
 }
 
 void THD::set_transaction(Transaction_ctx *transaction_ctx) {
@@ -3151,8 +3151,8 @@ const String THD::normalized_query() {
   return m_normalized_query;
 }
 
-bool add_item_to_list(THD *thd, Item *item) {
-  return thd->lex->query_block->add_item_to_list(item);
+bool add_item_to_list(THD &thd, Item *item) {
+  return thd.lex->query_block->add_item_to_list(item);
 }
 
 THD::Transaction_state::Transaction_state()
@@ -3842,18 +3842,19 @@ void Transactional_ddl_context::post_ddl() {
   m_tablename = "";
 }
 
-void my_ok(THD *thd, ulonglong affected_rows, ulonglong id,
+void my_ok(THD &thd, ulonglong affected_rows, ulonglong id,
            const char *message) {
-  thd->set_row_count_func(affected_rows);
-  thd->get_stmt_da()->set_ok_status(affected_rows, id, message);
+  thd.set_row_count_func(affected_rows);
+  thd.get_stmt_da()->set_ok_status(affected_rows, id, message);
 }
 
-void my_eof(THD *thd) {
-  thd->set_row_count_func(-1);
-  thd->get_stmt_da()->set_eof_status(thd);
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
-    tst->add_trx_state(thd, TX_RESULT_SET);
+void my_eof(THD &thd) {
+  thd.set_row_count_func(-1);
+  thd.get_stmt_da()->set_eof_status(&thd);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    auto *const tst = static_cast<Transaction_state_tracker *>(
+        thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
+    tst->add_trx_state(&thd, TX_RESULT_SET);
   }
 }
 
@@ -3870,7 +3871,7 @@ const Cost_model_server *THD::cost_model() const {
   }
 }
 
-bool use_sql_fk_checks_for_table(THD *thd, TABLE *table) {
+bool use_sql_fk_checks_for_table(const THD &thd, TABLE *table) {
   return ((table->s->db_type()->flags & HTON_SUPPORTS_SQL_FK) &&
           is_sql_fk_checks_enabled(thd));
 }

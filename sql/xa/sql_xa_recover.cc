@@ -76,7 +76,7 @@ bool Sql_cmd_xa_recover::trans_xa_recover(THD *thd) {
     }
   }
 
-  my_eof(thd);
+  my_eof(*thd);
   return false;
 }
 

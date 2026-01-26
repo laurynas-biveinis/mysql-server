@@ -736,7 +736,7 @@ bool mysqld_help(THD *thd, const char *mask) {
 
   if (thd->killed) goto error;
 
-  my_eof(thd);
+  my_eof(*thd);
 
   close_trans_system_tables(thd);
   return false;

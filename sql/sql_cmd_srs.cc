@@ -194,7 +194,7 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_SRS_ID_ALREADY_EXISTS,
                           ER_THD(thd, ER_WARN_SRS_ID_ALREADY_EXISTS), m_srid);
-      my_ok(thd);
+      my_ok(*thd);
       return false;
     }
     if (!m_or_replace) {
@@ -218,7 +218,7 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
 
     rollback_guard.release();
     if (commit(thd)) return true; /* purecov: inspected */
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
 
@@ -234,7 +234,7 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
 
   rollback_guard.release();
   if (commit(thd)) return true; /* purecov: inspected */
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -268,7 +268,7 @@ bool Sql_cmd_drop_srs::execute(THD *thd) {
     if (m_if_exists) {
       push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_SRS_NOT_FOUND,
                           ER_THD(thd, ER_SRS_NOT_FOUND), m_srid);
-      my_ok(thd);
+      my_ok(*thd);
     } else {
       my_error(ER_SRS_NOT_FOUND, MYF(0), m_srid);
     }
@@ -285,6 +285,6 @@ bool Sql_cmd_drop_srs::execute(THD *thd) {
   if (dd_client->drop(srs)) return true; /* purecov: inspected */
   rollback_guard.release();
   if (commit(thd)) return true; /* purecov: inspected */
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }

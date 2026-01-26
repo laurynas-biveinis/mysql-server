@@ -754,7 +754,7 @@ bool Sql_cmd_truncate_table::execute(THD *thd) {
   else
     truncate_base(thd, first_table);
 
-  if (!m_error) my_ok(thd);
+  if (!m_error) my_ok(*thd);
 
   return m_error;
 }

@@ -189,7 +189,7 @@ bool complete_stmt(THD *thd, handlerton *hton, DISABLE_ROLLBACK &&dr,
     hton->post_ddl(thd);
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 

@@ -794,7 +794,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
                         ER_THD(thd, ER_TABLE_EXISTS_ERROR), views->table_name);
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   lex->link_first_table_back(view, link_to_local);
   return false;
 
@@ -2011,7 +2011,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
 
   if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 

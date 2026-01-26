@@ -241,7 +241,7 @@ bool Sql_cmd_call::execute_inner(THD *thd) {
     return true;  // Substatement should already have sent error
   }
 
-  my_ok(thd, max(thd->get_row_count_func(), 0LL));
+  my_ok(*thd, max(thd->get_row_count_func(), 0LL));
 
   return false;
 }

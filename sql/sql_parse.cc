@@ -1904,7 +1904,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       if (!mysql_change_db(thd, tmp_cstr, false)) {
         query_logger.general_log_write(thd, command, thd->db().str,
                                        thd->db().length);
-        my_ok(thd);
+        my_ok(*thd);
       }
       break;
     }
@@ -1912,14 +1912,14 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       // TODO: access of protocol_classic should be removed
       if (!register_replica(thd, thd->get_protocol_classic()->get_raw_packet(),
                             thd->get_protocol_classic()->get_packet_length()))
-        my_ok(thd);
+        my_ok(*thd);
       break;
     }
     case COM_RESET_CONNECTION: {
       thd->status_var.com_other++;
       global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
       thd->cleanup_connection();
-      my_ok(thd);
+      my_ok(*thd);
       break;
     }
     case COM_CLONE: {
@@ -1957,7 +1957,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         break;
       }
 
-      my_ok(thd);
+      my_ok(*thd);
 
       break;
     }
@@ -2408,7 +2408,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
     case COM_PING:
       thd->status_var.com_other++;
       global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-      my_ok(thd);  // Tell client we are alive
+      my_ok(*thd);  // Tell client we are alive
       break;
     case COM_SET_OPTION: {
       thd->status_var.com_stat[SQLCOM_SET_OPTION]++;
@@ -2420,12 +2420,12 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
           // TODO: access of protocol_classic should be removed
           thd->get_protocol_classic()->add_client_capability(
               CLIENT_MULTI_STATEMENTS);
-          my_eof(thd);
+          my_eof(*thd);
           break;
         case (int)MYSQL_OPTION_MULTI_STATEMENTS_OFF:
           thd->get_protocol_classic()->remove_client_capability(
               CLIENT_MULTI_STATEMENTS);
-          my_eof(thd);
+          my_eof(*thd);
           break;
         default:
           my_error(ER_UNKNOWN_COM_ERROR, MYF(0));
@@ -2438,7 +2438,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
       if (check_global_access(thd, SUPER_ACL)) break; /* purecov: inspected */
       query_logger.general_log_print(thd, command, NullS);
-      my_eof(thd);
+      my_eof(*thd);
 #ifdef WITH_LOCK_ORDER
       LO_dump();
 #endif /* WITH_LOCK_ORDER */
@@ -2568,7 +2568,7 @@ bool shutdown(THD *thd, enum mysql_enum_shutdown_level level) {
     ;
   }
 
-  my_ok(thd);
+  my_ok(*thd);
 
   LogErr(SYSTEM_LEVEL, ER_SERVER_SHUTDOWN_INFO,
          thd->security_context()->user().str, server_version,
@@ -3329,7 +3329,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case GTID_STATEMENT_CANCEL:
       return -1;
     case GTID_STATEMENT_SKIP:
-      my_ok(thd);
+      my_ok(*thd);
       binlog_gtid_end_transaction(thd);
       return 0;
   }
@@ -3493,7 +3493,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     }
 
     case SQLCOM_EMPTY_QUERY:
-      my_ok(thd);
+      my_ok(*thd);
       break;
 
     case SQLCOM_HELP:
@@ -3638,7 +3638,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           my_error(ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING, MYF(0));
           goto error;
       }
-      my_ok(thd);
+      my_ok(*thd);
       res = 0;
       break;
     }
@@ -3704,7 +3704,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       // Allow the command to commit any underlying transaction
       lex->set_was_replication_command_executed();
       thd->set_skip_readonly_check();
-      my_ok(thd);
+      my_ok(*thd);
       res = 0;
       break;
     }
@@ -3820,7 +3820,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_CHANGE_DB: {
       const LEX_CSTRING db_str = {query_block->db, strlen(query_block->db)};
 
-      if (!mysql_change_db(thd, db_str, false)) my_ok(thd);
+      if (!mysql_change_db(thd, db_str, false)) my_ok(*thd);
 
       break;
     }
@@ -3844,7 +3844,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           return true;
       }
       if (!(res = sql_set_variables(thd, lex_var_list, true)))
-        my_ok(thd);
+        my_ok(*thd);
       else {
         /*
           We encountered some sort of error, but no message was sent.
@@ -3890,7 +3890,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (generated_passwords.size() > 0) {
           if (send_password_result_set(thd, generated_passwords)) goto error;
         }  // end if generated_passwords
-        if (generated_passwords.size() == 0) my_ok(thd);
+        if (generated_passwords.size() == 0) my_ok(*thd);
       } else {
         // We encountered some sort of error, but no message was sent.
         if (!thd->is_error())
@@ -3922,7 +3922,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (thd->global_read_lock.is_acquired())
         thd->global_read_lock.unlock_global_read_lock(thd);
       if (res) goto error;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     case SQLCOM_LOCK_TABLES:
       /*
@@ -3958,7 +3958,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (res) {
         thd->variables.option_bits &= ~(OPTION_TABLE_LOCK);
       } else {
-        my_ok(thd);
+        my_ok(*thd);
       }
       break;
 
@@ -4022,7 +4022,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (!(res = mysql_create_function(
                 thd, &lex->udf,
                 lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS)))
-        my_ok(thd);
+        my_ok(*thd);
       break;
     }
     case SQLCOM_CREATE_USER: {
@@ -4048,7 +4048,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       /* Conditionally writes to binlog */
       if (!(res = mysql_drop_user(thd, lex->users_list, lex->drop_if_exists,
                                   false)))
-        my_ok(thd);
+        my_ok(*thd);
 
       break;
     }
@@ -4058,7 +4058,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           check_global_access(thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
-      if (!(res = mysql_rename_user(thd, lex->users_list))) my_ok(thd);
+      if (!(res = mysql_rename_user(thd, lex->users_list))) my_ok(*thd);
       break;
     }
     case SQLCOM_REVOKE_ALL: {
@@ -4071,7 +4071,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       thd->binlog_invoker();
 
       /* Conditionally writes to binlog */
-      if (!(res = mysql_revoke_all(thd, lex->users_list))) my_ok(thd);
+      if (!(res = mysql_revoke_all(thd, lex->users_list))) my_ok(*thd);
       break;
     }
     case SQLCOM_REVOKE:
@@ -4182,7 +4182,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
               thd, all_tables, lex_type_to_acl_type(lex->type), lex->users_list,
               grants, lex->sql_command == SQLCOM_REVOKE, true,
               lex->all_privileges);
-          if (!res) my_ok(thd);
+          if (!res) my_ok(*thd);
         } else {
           if (check_grant(thd, (lex->grant | lex->grant_tot_col | GRANT_ACL),
                           all_tables, false, UINT_MAX, false))
@@ -4238,7 +4238,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           if (pv->reset_persisted_variables(thd, lex->name.str,
                                             lex->drop_if_exists))
             goto error;
-        my_ok(thd);
+        my_ok(*thd);
         break;
       }
       [[fallthrough]];
@@ -4252,7 +4252,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                false, UINT_MAX, false))
           goto error;
         if (flush_tables_with_read_lock(thd, all_tables)) goto error;
-        my_ok(thd);
+        my_ok(*thd);
         break;
       } else if (first_table && lex->type & REFRESH_FOR_EXPORT) {
         /* Check table-level privileges. */
@@ -4260,7 +4260,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                false, UINT_MAX, false))
           goto error;
         if (flush_tables_for_export(thd, all_tables)) goto error;
-        my_ok(thd);
+        my_ok(*thd);
         break;
       }
 
@@ -4291,7 +4291,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           res = 1;
         }
 
-        if (!res) my_ok(thd);
+        if (!res) my_ok(*thd);
       }
 
       break;
@@ -4331,7 +4331,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     }
     case SQLCOM_BEGIN:
       if (trans_begin(thd, lex->start_transaction_opt)) goto error;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     case SQLCOM_COMMIT: {
       assert(thd->lock == nullptr ||
@@ -4354,7 +4354,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
       /* Disconnect the current client connection. */
       if (tx_release) thd->killed = THD::KILL_CONNECTION;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     }
     case SQLCOM_ROLLBACK: {
@@ -4378,20 +4378,20 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
       /* Disconnect the current client connection. */
       if (tx_release) thd->killed = THD::KILL_CONNECTION;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     }
     case SQLCOM_RELEASE_SAVEPOINT:
       if (trans_release_savepoint(thd, lex->ident)) goto error;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     case SQLCOM_ROLLBACK_TO_SAVEPOINT:
       if (trans_rollback_to_savepoint(thd, lex->ident)) goto error;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     case SQLCOM_SAVEPOINT:
       if (trans_savepoint(thd, lex->ident)) goto error;
-      my_ok(thd);
+      my_ok(*thd);
       break;
     case SQLCOM_CREATE_PROCEDURE:
     case SQLCOM_CREATE_SPFUNCTION: {
@@ -4514,7 +4514,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           add_automatic_sp_privileges(thd, sp_type, lex->sphead->m_db.str,
                                       name);
         }
-        my_ok(thd);
+        my_ok(*thd);
       }
       break; /* break super switch */
     }        /* end case group bracket */
@@ -4540,7 +4540,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       res = sp_update_routine(thd, sp_type, lex->spname, &lex->sp_chistics);
       if (res || thd->killed) goto error;
 
-      my_ok(thd);
+      my_ok(*thd);
       break;
     }
     case SQLCOM_DROP_PROCEDURE:
@@ -4556,7 +4556,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             goto error;
 
           if (!(res = mysql_drop_function(thd, &lex->spname->m_name))) {
-            my_ok(thd);
+            my_ok(*thd);
             break;
           }
           my_error(ER_SP_DROP_FAILED, MYF(0), "FUNCTION (UDF)",
@@ -4571,7 +4571,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                 ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 "FUNCTION (UDF)", lex->spname->m_name.str);
             res = false;
-            my_ok(thd);
+            my_ok(*thd);
             break;
           }
           my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "FUNCTION (UDF)",
@@ -4603,7 +4603,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       res = sp_result;
       switch (sp_result) {
         case SP_OK:
-          my_ok(thd);
+          my_ok(*thd);
           break;
         case SP_DOES_NOT_EXISTS:
           if (lex->drop_if_exists) {
@@ -4613,7 +4613,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                 ER_SP_DOES_NOT_EXIST,
                                 ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 SP_COM_STRING(lex), lex->spname->m_qname.str);
-            if (!res) my_ok(thd);
+            if (!res) my_ok(*thd);
             break;
           }
           my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_COM_STRING(lex),
@@ -4901,7 +4901,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     }
     default:
       assert(0); /* Impossible */
-      my_ok(thd);
+      my_ok(*thd);
       break;
   }
   goto finish;
@@ -6604,7 +6604,7 @@ static uint kill_one_thread(THD *thd, my_thread_id id, bool only_kill_query) {
 static void sql_kill(THD *thd, my_thread_id id, bool only_kill_query) {
   uint error;
   if (!(error = kill_one_thread(thd, id, only_kill_query))) {
-    if (!thd->killed) my_ok(thd);
+    if (!thd->killed) my_ok(*thd);
   } else
     my_error(error, MYF(0), id);
 }

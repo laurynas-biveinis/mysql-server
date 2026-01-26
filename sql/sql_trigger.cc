@@ -468,7 +468,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     trans_rollback(thd);
   } else {
     if (!(result = trans_commit_stmt(thd)) && !(result = trans_commit(thd))) {
-      my_ok(thd);
+      my_ok(*thd);
     }
   }
 
@@ -542,7 +542,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     bool result =
         write_bin_log(thd, true, stmt_query.ptr(), stmt_query.length(), false);
 
-    if (!result) my_ok(thd);
+    if (!result) my_ok(*thd);
     return result;
   }
 
@@ -596,7 +596,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
                     thd->lex->spname->m_db.length, thd->lex->spname->m_name.str,
                     thd->lex->spname->m_name.length);
 #endif
-      my_ok(thd);
+      my_ok(*thd);
     }
   }
 

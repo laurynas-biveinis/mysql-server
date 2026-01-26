@@ -72,7 +72,7 @@ bool Sql_cmd_xa_commit::execute(THD *thd) {
     */
     trans_reset_one_shot_chistics(thd);
 
-    my_ok(thd);
+    my_ok(*thd);
   }
   return st;
 }

@@ -1575,7 +1575,7 @@ bool Sql_cmd_change_repl_filter::change_rpl_filter(THD *thd) {
   rpl_channel_filters.unlock();
 #endif /* WITH_PERFSCHEMA_STORAGE_ENGINE */
 
-  my_ok(thd);
+  my_ok(*thd);
 
 err:
   channel_map.unlock();

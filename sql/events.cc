@@ -851,7 +851,7 @@ static bool send_show_create_event(THD *thd, Event_timed *et,
 
   if (protocol->end_row()) return true;
 
-  my_eof(thd);
+  my_eof(*thd);
 
   return false;
 }

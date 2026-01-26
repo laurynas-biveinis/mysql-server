@@ -1655,7 +1655,7 @@ static bool mysql_admin_table(
     thd->mdl_context.release_transactional_locks();
   }
 
-  my_eof(thd);
+  my_eof(*thd);
 
   if (gtid_rollback_must_be_skipped) thd->skip_gtid_rollback = false;
 
@@ -1928,7 +1928,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
   }
 
   close_thread_tables(thd);
-  my_eof(thd);
+  my_eof(*thd);
   return secondary_error;
 }
 
@@ -2136,7 +2136,7 @@ class Alter_instance_reload_tls : public Alter_instance {
       }
     }
 
-    if (!res) my_ok(m_thd);
+    if (!res) my_ok(*m_thd);
     return res;
   }
   ~Alter_instance_reload_tls() override = default;
@@ -2273,7 +2273,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
       return true;
     }
 
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
 
@@ -2337,7 +2337,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
     return true;
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -2360,7 +2360,7 @@ bool Sql_cmd_clone::load(THD *thd) {
     return true;
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -2379,7 +2379,7 @@ bool Sql_cmd_clone::execute_server(THD *thd) {
   auto err = m_clone->clone_remote_server(thd, sock);
 
   if (err == 0) {
-    my_ok(thd);
+    my_ok(*thd);
   }
 
   thd->pop_diagnostics_area();
@@ -2513,7 +2513,7 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
   if (mysql_drop_user(thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
                       !on_create_user_priv))
     return true;
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -2580,7 +2580,7 @@ bool Sql_cmd_alter_user_default_role::execute(THD *thd) {
 
   const bool ret =
       mysql_alter_or_clear_default_roles(thd, role_type, users, roles);
-  if (!ret) my_ok(thd);
+  if (!ret) my_ok(*thd);
 
   return ret;
 }

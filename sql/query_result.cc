@@ -117,7 +117,7 @@ bool Query_result_send::send_eof(THD *thd) {
     sent or are sending an error)
   */
   if (thd->is_error()) return true;
-  ::my_eof(thd);
+  ::my_eof(*thd);
   is_result_set_started = false;
   return false;
 }
@@ -450,7 +450,7 @@ bool Query_result_to_file::send_eof(THD *thd) {
   if (mysql_file_close(file, MYF(MY_WME)) || thd->is_error()) error = true;
 
   if (!error) {
-    ::my_ok(thd, row_count);
+    ::my_ok(*thd, row_count);
   }
   file = -1;
   return error;
@@ -476,7 +476,7 @@ void Query_result_to_file::cleanup() {
  */
 bool Query_result_to_object_store::send_eof(THD *thd) {
   if (thd->is_error()) return true;
-  ::my_ok(thd, thd->current_found_rows);
+  ::my_ok(*thd, thd->current_found_rows);
   return false;
 }
 
@@ -1063,6 +1063,6 @@ bool Query_dumpvar::send_eof(THD *thd) {
   */
   if (thd->is_error()) return true;
 
-  ::my_ok(thd, row_count);
+  ::my_ok(*thd, row_count);
   return false;
 }

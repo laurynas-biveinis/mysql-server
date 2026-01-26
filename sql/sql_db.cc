@@ -603,7 +603,7 @@ bool mysql_create_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
   if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
 
   failed = false;
-  my_ok(thd, 1);
+  my_ok(*thd, 1);
   return false;
 }
 
@@ -750,7 +750,7 @@ bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     }
   }
 
-  my_ok(thd, 1);
+  my_ok(*thd, 1);
   return false;
 }
 
@@ -1096,7 +1096,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
   }
 
   thd->server_status |= SERVER_STATUS_DB_DROPPED;
-  my_ok(thd, deleted_tables);
+  my_ok(*thd, deleted_tables);
   return false;
 }
 

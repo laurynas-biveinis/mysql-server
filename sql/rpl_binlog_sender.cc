@@ -380,7 +380,7 @@ void Binlog_sender::cleanup() {
   if (has_error())
     my_message(m_errno, m_errmsg, MYF(0));
   else
-    my_eof(thd);
+    my_eof(*thd);
 }
 
 void Binlog_sender::run() {

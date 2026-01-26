@@ -3489,7 +3489,7 @@ bool sp_head::show_routine_code(THD *thd) {
     if ((res = protocol->end_row())) break;
   }
 
-  if (!res) my_eof(thd);
+  if (!res) my_eof(*thd);
 
   return res;
 }

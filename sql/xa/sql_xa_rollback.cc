@@ -51,7 +51,7 @@ bool Sql_cmd_xa_rollback::execute(THD *thd) {
       isolation level and access mode to the session default.
     */
     trans_reset_one_shot_chistics(thd);
-    my_ok(thd);
+    my_ok(*thd);
   }
 
   DBUG_EXECUTE_IF("crash_after_xa_rollback", DBUG_SUICIDE(););

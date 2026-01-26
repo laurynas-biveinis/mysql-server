@@ -448,7 +448,7 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
 
   if (m_alter_info->validation_only && m_alter_info->validate_num_rows == 0) {
     // There is nothing to do
-    my_ok(thd);
+    my_ok(*thd);
     return false;
   }
 

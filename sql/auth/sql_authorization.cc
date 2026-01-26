@@ -2918,7 +2918,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
   } /* Critical section */
 
   if (!result) {
-    my_ok(thd);
+    my_ok(*thd);
     /* Notify storage engines */
     acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
                      &user_list);
@@ -3247,7 +3247,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
   } /* Critical section */
 
   if (!errors) {
-    my_ok(thd);
+    my_ok(*thd);
     /* Notify storage engines */
     acl_notify_htons(thd, SQLCOM_REVOKE, users);
   }
@@ -3460,7 +3460,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
   } /* Critical section */
 
   if (!errors) {
-    my_ok(thd);
+    my_ok(*thd);
     /* Notify storage engines */
     acl_notify_htons(thd, SQLCOM_GRANT, users);
   }
@@ -3756,7 +3756,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
   } /* Critical section */
 
   if (!error) {
-    my_ok(thd);
+    my_ok(*thd);
     /* Notify storage engines */
     acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT, &list,
                      nullptr, granted_dynamic_privs);
@@ -4949,7 +4949,7 @@ bool mysql_show_grants(THD *thd, LEX_USER *lex_user,
   make_with_admin_privilege_statement(thd, acl_user, protocol, with_admin_acl,
                                       granted_roles);
 
-  my_eof(thd);
+  my_eof(*thd);
   return error;
 }
 
@@ -6784,7 +6784,7 @@ bool mysql_set_active_role_none(THD *thd) {
   Roles::Role_activation role_activation(thd, thd->security_context(),
                                          role_enum::ROLE_NONE, nullptr, false);
   ret = role_activation.activate();
-  if (!ret) my_ok(thd);
+  if (!ret) my_ok(*thd);
   return ret;
 }
 
@@ -6805,7 +6805,7 @@ bool mysql_set_role_default(THD *thd) {
   Roles::Role_activation role_activation(thd, thd->security_context(),
                                          role_enum::ROLE_DEFAULT, nullptr);
   ret = role_activation.activate();
-  if (!ret) my_ok(thd);
+  if (!ret) my_ok(*thd);
   return ret;
 }
 
@@ -6828,7 +6828,7 @@ bool mysql_set_active_role_all(THD *thd, const List<LEX_USER> *except_users) {
   Roles::Role_activation role_activation(thd, thd->security_context(),
                                          role_enum::ROLE_ALL, except_users);
   ret = role_activation.activate();
-  if (!ret) my_ok(thd);
+  if (!ret) my_ok(*thd);
   return ret;
 }
 
@@ -6838,7 +6838,7 @@ bool mysql_set_active_role(THD *thd, const List<LEX_USER> *role_list) {
   Roles::Role_activation role_activation(thd, thd->security_context(),
                                          role_enum::ROLE_NAME, role_list);
   ret = role_activation.activate();
-  if (!ret) my_ok(thd);
+  if (!ret) my_ok(*thd);
   return ret;
 }
 

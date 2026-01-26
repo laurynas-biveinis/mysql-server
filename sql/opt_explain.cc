@@ -2542,7 +2542,7 @@ bool Sql_cmd_explain_other_thread::execute(THD *thd) {
 
 err:
   DEBUG_SYNC(thd, "after_explain_other");
-  if (!res && send_ok) my_ok(thd, 0);
+  if (!res && send_ok) my_ok(*thd, 0);
 
   return false;  // Always return "success".
 }
@@ -2662,6 +2662,6 @@ bool Query_result_explain_into_var::send_data(
 }
 
 bool Query_result_explain_into_var::send_eof(THD *thd) {
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }

@@ -4476,7 +4476,7 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
                                  const char *fk_name, bool cascade,
                                  uint8 dml_action, thr_lock_type lock_type,
                                  enum_mdl_type mdl_type) {
-  if (!is_sql_fk_checks_enabled(thd)) return false;
+  if (!is_sql_fk_checks_enabled(*thd)) return false;
 
   const Prepared_stmt_arena_holder ps_holder(thd);
   char *db_str = strmake_root(thd->mem_root, db_name, db_length);
@@ -4590,7 +4590,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
   if (is_insert || (is_update_on_child && is_update)) {
     for (TABLE_SHARE_FOREIGN_KEY_INFO *fk = share->foreign_key;
          fk < share->foreign_key + share->foreign_keys; ++fk) {
-      if (!is_sql_fk_checks_enabled(thd)) {
+      if (!is_sql_fk_checks_enabled(*thd)) {
         (void)sp_add_used_routine(
             prelocking_ctx, thd->stmt_arena,
             Sroutine_hash_entry::FK_TABLE_ROLE_PARENT_CHECK,
@@ -4636,7 +4636,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           (is_delete &&
            (fk_p->delete_rule == dd::Foreign_key::RULE_NO_ACTION ||
             fk_p->delete_rule == dd::Foreign_key::RULE_RESTRICT))) {
-        if (!is_sql_fk_checks_enabled(thd)) {
+        if (!is_sql_fk_checks_enabled(*thd)) {
           (void)sp_add_used_routine(
               prelocking_ctx, thd->stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_CHECK,
@@ -4664,7 +4664,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           (is_delete &&
            (fk_p->delete_rule == dd::Foreign_key::RULE_SET_NULL ||
             fk_p->delete_rule == dd::Foreign_key::RULE_SET_DEFAULT))) {
-        if (!is_sql_fk_checks_enabled(thd)) {
+        if (!is_sql_fk_checks_enabled(*thd)) {
           (void)sp_add_used_routine(
               prelocking_ctx, thd->stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_UPDATE,
@@ -4688,7 +4688,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
       }
 
       if (is_delete && fk_p->delete_rule == dd::Foreign_key::RULE_CASCADE) {
-        if (!is_sql_fk_checks_enabled(thd)) {
+        if (!is_sql_fk_checks_enabled(*thd)) {
           (void)sp_add_used_routine(
               prelocking_ctx, thd->stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_DELETE,

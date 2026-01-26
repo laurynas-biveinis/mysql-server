@@ -2036,8 +2036,8 @@ class THD : public MDL_context_owner,
   struct Transaction_state {
     Transaction_state();
     ~Transaction_state();
-    void backup(THD *thd);
-    void restore(THD *thd);
+    void backup(THD &thd);
+    void restore(THD &thd);
 
     /// SQL-command.
     enum_sql_command m_sql_command;
@@ -4860,7 +4860,7 @@ class THD : public MDL_context_owner,
 
     @param thd parent session
   */
-  void copy_table_access_properties(THD *thd);
+  void copy_table_access_properties(const THD &thd);
   mysql_mutex_t LOCK_group_replication_connection_mutex;
   mysql_cond_t COND_group_replication_connection_cond_var;
 
@@ -4967,13 +4967,13 @@ inline bool secondary_engine_lock_tables_mode(const THD &cthd) {
 }
 
 /** A short cut for thd->get_stmt_da()->set_ok_status(). */
-void my_ok(THD *thd, ulonglong affected_rows = 0, ulonglong id = 0,
+void my_ok(THD &thd, ulonglong affected_rows = 0, ulonglong id = 0,
            const char *message = nullptr);
 
 /** A short cut for thd->get_stmt_da()->set_eof_status(). */
-void my_eof(THD *thd);
+void my_eof(THD &thd);
 
-bool add_item_to_list(THD *thd, Item *item);
+bool add_item_to_list(THD &thd, Item *item);
 
 /*************************************************************************/
 
@@ -5056,11 +5056,10 @@ inline bool is_rpl_source_older(const THD *thd, uint version) {
  * @return true      If enabled.
  * @return false     Otherwise.
  */
-inline bool is_sql_fk_checks_enabled(THD *thd) {
+inline bool is_sql_fk_checks_enabled(const THD &thd) {
   DBUG_EXECUTE_IF("force_innodb_fk", return false;);
   DBUG_EXECUTE_IF("force_sql_fk", return true;);
-  assert(thd != nullptr);
-  return thd->variables.option_bits & OPTION_USE_SQL_FOREIGN_KEY_HANDLING;
+  return thd.variables.option_bits & OPTION_USE_SQL_FOREIGN_KEY_HANDLING;
 }
 
 /**
@@ -5072,5 +5071,5 @@ inline bool is_sql_fk_checks_enabled(THD *thd) {
  * @return true            if SQL FK checks supported for SE.
  * @return false           Otherwise.
  */
-bool use_sql_fk_checks_for_table(THD *thd, TABLE *table);
+bool use_sql_fk_checks_for_table(const THD &thd, TABLE *table);
 #endif /* SQL_CLASS_INCLUDED */

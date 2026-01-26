@@ -609,7 +609,7 @@ bool Prepared_statement_handle::internal_prepare() {
             ->is_enabled())
       m_thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->mark_as_changed(m_thd, {});
-    my_ok(m_thd, 0L, 0L, "Statement prepared");
+    my_ok(*m_thd, 0L, 0L, "Statement prepared");
   }
 
   /*

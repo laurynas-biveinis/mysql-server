@@ -165,7 +165,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
                                 m_name->m_name.str);
   }
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -186,7 +186,7 @@ bool Sql_cmd_alter_library::execute(THD *thd) {
   if (sp_update_routine(thd, enum_sp_type::LIBRARY, m_name, &chistics))
     return true;
 
-  my_ok(thd);
+  my_ok(*thd);
   return false;
 }
 
@@ -207,7 +207,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
 
   switch (sp_result) {
     case SP_OK:
-      my_ok(thd);
+      my_ok(*thd);
       return false;
     case SP_DOES_NOT_EXISTS:
       if (m_if_exists) {
@@ -221,7 +221,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
         push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
                             ER_THD(thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
                             m_name->m_qname.str);
-        my_ok(thd);
+        my_ok(*thd);
         return false;
       }
       my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "LIBRARY", m_name->m_qname.str);
