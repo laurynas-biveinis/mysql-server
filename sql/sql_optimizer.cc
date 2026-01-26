@@ -3052,11 +3052,11 @@ void JOIN::adjust_access_methods() {
   }
 }
 
-static JOIN_TAB *alloc_jtab_array(THD *thd, uint table_count) {
-  JOIN_TAB *t = new (thd->mem_root) JOIN_TAB[table_count];
+static JOIN_TAB *alloc_jtab_array(THD &thd, uint table_count) {
+  auto *const t = new (thd.mem_root) JOIN_TAB[table_count];
   if (!t) return nullptr; /* purecov: inspected */
 
-  QEP_shared *qs = new (thd->mem_root) QEP_shared[table_count];
+  auto *qs = new (thd.mem_root) QEP_shared[table_count];
   if (!qs) return nullptr; /* purecov: inspected */
 
   for (uint i = 0; i < table_count; ++i) t[i].set_qs(qs++);
@@ -3164,7 +3164,7 @@ bool JOIN::get_best_combination() {
   JOIN_TAB *tmp_join_tabs = nullptr;
   if (sjm_nests + num_tmp_tables) {
     // join_tab array only has "primary_tables" tables. We need those more:
-    if (!(tmp_join_tabs = alloc_jtab_array(thd, sjm_nests + num_tmp_tables)))
+    if (!(tmp_join_tabs = alloc_jtab_array(*thd, sjm_nests + num_tmp_tables)))
       return true; /* purecov: inspected */
   }
 
@@ -5486,7 +5486,7 @@ bool JOIN::init_planner_arrays() {
 
   assert(primary_tables == 0 && tables == 0);
 
-  if (!(join_tab = alloc_jtab_array(thd, table_count))) return true;
+  if (!(join_tab = alloc_jtab_array(*thd, table_count))) return true;
 
   /*
     We add 2 cells:
