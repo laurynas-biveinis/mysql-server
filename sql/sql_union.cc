@@ -845,7 +845,7 @@ void Query_expression::create_access_paths(THD *thd) {
   } else {
     // Just append all the UNION ALL sub-blocks.
     assert(streaming_allowed);
-    m_root_access_path = NewAppendAccessPath(thd, union_all_sub_paths);
+    m_root_access_path = NewAppendAccessPath(*thd, union_all_sub_paths);
   }
 
   // NOTE: If there's a fake_query_block, its JOIN's iterator already handles
@@ -853,7 +853,7 @@ void Query_expression::create_access_paths(THD *thd) {
   if (streaming_allowed && (limit != HA_POS_ERROR || offset != 0) &&
       (is_simple() || set_operation()->last_distinct() == 0)) {
     m_root_access_path = NewLimitOffsetAccessPath(
-        thd, m_root_access_path, limit, offset, calc_found_rows,
+        *thd, m_root_access_path, limit, offset, calc_found_rows,
         /*reject_multiple_rows=*/false, &send_records);
   }
 }

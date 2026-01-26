@@ -1710,10 +1710,10 @@ std::optional<CostingReceiver::ProposeRefsResult> CostingReceiver::ProposeRefs(
 
 void CostingReceiver::ProposeZeroRowsAccessPath(int node_idx) {
   AccessPath *const table_path = NewTableScanAccessPath(
-      m_thd, m_graph->nodes[node_idx].table(), /*count_examined_rows=*/false);
+      *m_thd, m_graph->nodes[node_idx].table(), /*count_examined_rows=*/false);
 
   AccessPath *const zero_path =
-      NewZeroRowsAccessPath(m_thd, table_path, kWhereAlwaysFalse);
+      NewZeroRowsAccessPath(*m_thd, table_path, kWhereAlwaysFalse);
 
   // We need to get the set of functional dependencies right,
   // even though we don't need to actually apply any filters.
@@ -3739,7 +3739,7 @@ AccessPath *CostingReceiver::MakeMaterializePath(const AccessPath &path,
   const char *always_empty_cause = nullptr;
   if (tl->is_table_function()) {
     materialize_path = NewMaterializedTableFunctionAccessPath(
-        m_thd, table, tl->table_function, stable_path);
+        *m_thd, table, tl->table_function, stable_path);
     CopyBasicProperties(*stable_path, materialize_path);
     materialize_path->set_cost_before_filter(materialize_path->cost());
     materialize_path->set_init_cost(materialize_path->cost());
@@ -3802,7 +3802,7 @@ AccessPath *CostingReceiver::MakeMaterializePath(const AccessPath &path,
     // return a ZERO_ROWS path directly for the derived table. This also
     // allows subtrees of this query block to be removed (if the derived table
     // is inner-joined to some other tables).
-    return NewZeroRowsAccessPath(m_thd, materialize_path, always_empty_cause);
+    return NewZeroRowsAccessPath(*m_thd, materialize_path, always_empty_cause);
   }
   return materialize_path;
 }
@@ -3859,7 +3859,7 @@ bool CostingReceiver::ProposeTableScan(
     // MEM_ROOT.
     AccessPath *new_path = new (m_thd->mem_root) AccessPath(path);
     AccessPath *materialize_path =
-        NewMaterializeInformationSchemaTableAccessPath(m_thd, new_path, tl,
+        NewMaterializeInformationSchemaTableAccessPath(*m_thd, new_path, tl,
                                                        /*condition=*/nullptr);
     materialize_path->num_output_rows_before_filter = num_output_rows;
     materialize_path->set_init_cost(path.cost());       // Rudimentary.
@@ -4253,7 +4253,7 @@ bool CostingReceiver::ProposeFullTextIndexScan(
       EstimateRefAccessCost(table, key_idx, num_output_rows_from_index);
 
   AccessPath *path = NewFullTextSearchAccessPath(
-      m_thd, table, ref, match, use_order,
+      *m_thd, table, ref, match, use_order,
       IsLimitHintPushableToFullTextSearch(match, *m_graph,
                                           m_sargable_fulltext_predicates),
       /*count_examined_rows=*/true);
@@ -4759,7 +4759,7 @@ void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
     conds.push_back(cond);
   }
   Item *filter_cond = CreateConjunction(&conds);
-  AccessPath *filter_path = NewFilterAccessPath(thd, *right_path, filter_cond);
+  AccessPath *filter_path = NewFilterAccessPath(*thd, *right_path, filter_cond);
   CopyBasicProperties(**right_path, filter_path);
   filter_path->filter_predicates = (*right_path)->filter_predicates;
   filter_path->delayed_predicates = (*right_path)->delayed_predicates;
@@ -4946,7 +4946,7 @@ bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
       // don't need to care much about the ordering, since we don't propagate
       // the right-hand ordering properties through joins.
       AccessPath *zero_path = NewZeroRowsAccessPath(
-          m_thd, right_path, "Join condition rejects all rows");
+          *m_thd, right_path, "Join condition rejects all rows");
       zero_path->applied_sargable_join_predicates() =
           ClearFilterPredicates(right_path->applied_sargable_join_predicates(),
                                 m_graph->num_where_predicates, m_thd->mem_root);
@@ -5040,7 +5040,7 @@ bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
         !it->second.always_empty) {
       AccessPath *first_candidate = it->second.paths.front();
       AccessPath *zero_path =
-          NewZeroRowsAccessPath(m_thd, first_candidate, "impossible WHERE");
+          NewZeroRowsAccessPath(*m_thd, first_candidate, "impossible WHERE");
       zero_path->applied_sargable_join_predicates() = ClearFilterPredicates(
           first_candidate->applied_sargable_join_predicates(),
           m_graph->num_where_predicates, m_thd->mem_root);
@@ -5070,7 +5070,7 @@ AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
   AccessPath *dedup_path = nullptr;
   if (semijoin_group.empty() &&
       (expr->sj_enabled_strategies & OPTIMIZER_SWITCH_FIRSTMATCH)) {
-    dedup_path = NewLimitOffsetAccessPath(thd, path, /*limit=*/1, /*offset=*/0,
+    dedup_path = NewLimitOffsetAccessPath(*thd, path, /*limit=*/1, /*offset=*/0,
                                           /*count_all_rows=*/false,
                                           /*reject_multiple_rows=*/false,
                                           /*send_records_override=*/nullptr);
@@ -5108,7 +5108,7 @@ AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
       return dedup_path;
     }
 
-    dedup_path = NewRemoveDuplicatesAccessPath(thd, path, semijoin_group);
+    dedup_path = NewRemoveDuplicatesAccessPath(*thd, path, semijoin_group);
     CopyBasicProperties(*path, dedup_path);
     dedup_path->set_num_output_rows(
         EstimateDistinctRows(thd, path->num_output_rows(), semijoin_group));
@@ -6965,7 +6965,7 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
       return path;
     }
     AccessPath *stream_path = NewStreamingAccessPath(
-        thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
+        *thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
         /*ref_slice=*/-1);
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
         thd, stream_path, &graph};
@@ -7019,11 +7019,11 @@ AccessPath *CreateMaterializationPath(
                        : -1);
 
   AccessPath *table_path =
-      NewTableScanAccessPath(thd, temp_table, /*count_examined_rows=*/false);
+      NewTableScanAccessPath(*thd, temp_table, /*count_examined_rows=*/false);
 
   AccessPath *materialize_path = NewMaterializeAccessPath(
-      thd,
-      SingleMaterializeQueryBlock(thd, path, /*select_number=*/-1, join,
+      *thd,
+      SingleMaterializeQueryBlock(*thd, path, /*select_number=*/-1, join,
                                   copy_items, temp_table_param),
       /*invalidators=*/nullptr, temp_table, table_path, /*cte=*/nullptr,
       /*unit=*/nullptr, ref_slice,
@@ -7496,7 +7496,7 @@ AccessPath CreateStreamingAggregationPath(THD *thd, const JoinHypergraph &graph,
   // position of the underlying scans.
   if (join->contains_non_aggregated_fts()) {
     child_path = NewStreamingAccessPath(
-        thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
+        *thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
         /*ref_slice=*/-1);
     secondary_engine_nrows_params.access_path = child_path;
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -7615,10 +7615,10 @@ static AccessPath *CreateTemptableAggregationPath(THD *thd,
                                                   AccessPath *child_path,
                                                   double *aggregate_rows) {
   AccessPath *table_path =
-      NewTableScanAccessPath(thd, /*temp_table=*/nullptr,
+      NewTableScanAccessPath(*thd, /*temp_table=*/nullptr,
                              /*count_examined_rows=*/false);
   AccessPath *aggregate_path = NewTemptableAggregateAccessPath(
-      thd, child_path, query_block->join, /*temp_table_param=*/nullptr,
+      *thd, child_path, query_block->join, /*temp_table_param=*/nullptr,
       /*table=*/nullptr, table_path, REF_SLICE_TMP1);
   // Use a possibly cached row count.
   aggregate_path->set_num_output_rows(*aggregate_rows);
@@ -7966,7 +7966,7 @@ void ApplyDistinctParameters::ProposeDistinctPaths(
   if (group_items.size() == 0) {
     // Only const fields.
     AccessPath *limit_path =
-        NewLimitOffsetAccessPath(thd, root_path, /*limit=*/1, /*offset=*/0,
+        NewLimitOffsetAccessPath(*thd, root_path, /*limit=*/1, /*offset=*/0,
                                  /*calc_found_rows=*/false,
                                  /*reject_multiple_rows=*/false,
                                  /*send_records_override=*/nullptr);
@@ -8001,7 +8001,7 @@ void ApplyDistinctParameters::ProposeDistinctPaths(
         group_items.Clone(thd->mem_root)};
 
     AccessPath *dedup_path =
-        NewRemoveDuplicatesAccessPath(thd, root_path, group_items_copy);
+        NewRemoveDuplicatesAccessPath(*thd, root_path, group_items_copy);
 
     CopyBasicProperties(*root_path, dedup_path);
     dedup_path->set_num_output_rows(output_rows);
@@ -8205,7 +8205,7 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
 
     if (offset_rows != 0 || (limit_rows != HA_POS_ERROR &&
                              (!sort_needed || !push_limit_to_filesort))) {
-      root_path = NewLimitOffsetAccessPath(thd, root_path, limit_rows,
+      root_path = NewLimitOffsetAccessPath(*thd, root_path, limit_rows,
                                            offset_rows, join->calc_found_rows,
                                            /*reject_multiple_rows=*/false,
                                            /*send_records_override=*/nullptr);
@@ -8225,7 +8225,7 @@ static AccessPath *ApplyWindow(THD *thd, const JoinHypergraph &graph,
                                AccessPath *root_path, Window *window,
                                JOIN *join, bool need_rowid_for_window) {
   AccessPath *window_path =
-      NewWindowAccessPath(thd, root_path, window, /*temp_table_param=*/nullptr,
+      NewWindowAccessPath(*thd, root_path, window, /*temp_table_param=*/nullptr,
                           /*ref_slice=*/-1, window->needs_buffering());
 
   CopyBasicProperties(*root_path, window_path);
@@ -9413,7 +9413,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   AccessPathArray root_candidates = receiver.root_candidates();
   if (query_block->is_table_value_constructor) {
     assert(root_candidates.empty());
-    AccessPath *path = NewTableValueConstructorAccessPath(thd, join);
+    AccessPath *path = NewTableValueConstructorAccessPath(*thd, join);
     path->set_num_output_rows(query_block->row_value_list->size());
     path->num_output_rows_before_filter = path->num_output_rows();
     path->set_cost(0.0);
@@ -9648,7 +9648,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
     for (AccessPath *root_path : root_candidates) {
       AccessPath *limit_path = NewLimitOffsetAccessPath(
-          thd, root_path, query_expression->select_limit_cnt,
+          *thd, root_path, query_expression->select_limit_cnt,
           query_expression->offset_limit_cnt, join->calc_found_rows,
           /*reject_multiple_rows=*/false,
           /*send_records_override=*/nullptr);
@@ -9673,7 +9673,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                ->pos_in_table_list->map();
       }
       AccessPath *delete_path = NewDeleteRowsAccessPath(
-          thd, root_path, update_delete_target_tables, immediate_tables);
+          *thd, root_path, update_delete_target_tables, immediate_tables);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
           thd, delete_path, &graph};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -9692,7 +9692,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                ->pos_in_table_list->map();
       }
       AccessPath *update_path = NewUpdateRowsAccessPath(
-          thd, root_path, update_delete_target_tables, immediate_tables);
+          *thd, root_path, update_delete_target_tables, immediate_tables);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
           thd, update_path, &graph};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);

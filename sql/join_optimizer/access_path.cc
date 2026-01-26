@@ -145,10 +145,10 @@ bool ApplySecondaryEngineNrowsHook(
   return nrow_hook.value()(params);
 }
 
-AccessPath *NewStreamingAccessPath(THD *thd, AccessPath *child, JOIN *join,
+AccessPath *NewStreamingAccessPath(THD &thd, AccessPath *child, JOIN *join,
                                    Temp_table_param *temp_table_param,
                                    TABLE *table, int ref_slice) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::STREAM;
   path->stream().child = child;
   path->stream().join = join;
@@ -163,13 +163,13 @@ AccessPath *NewStreamingAccessPath(THD *thd, AccessPath *child, JOIN *join,
   return path;
 }
 
-AccessPath *NewSortAccessPath(THD *thd, AccessPath *child, Filesort *filesort,
+AccessPath *NewSortAccessPath(THD &thd, AccessPath *child, Filesort *filesort,
                               ORDER *order, bool count_examined_rows) {
   assert(child != nullptr);
   assert(filesort != nullptr);
   assert(order != nullptr);
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::SORT;
   path->count_examined_rows = count_examined_rows;
   path->sort().child = child;
@@ -198,11 +198,11 @@ AccessPath *NewSortAccessPath(THD *thd, AccessPath *child, Filesort *filesort,
   return path;
 }
 
-AccessPath *NewDeleteRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewDeleteRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map delete_tables,
                                     table_map immediate_tables) {
   assert(IsSubset(immediate_tables, delete_tables));
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::DELETE_ROWS;
   path->delete_rows().child = child;
   path->delete_rows().tables_to_delete_from = delete_tables;
@@ -210,11 +210,11 @@ AccessPath *NewDeleteRowsAccessPath(THD *thd, AccessPath *child,
   return path;
 }
 
-AccessPath *NewUpdateRowsAccessPath(THD *thd, AccessPath *child,
+AccessPath *NewUpdateRowsAccessPath(THD &thd, AccessPath *child,
                                     table_map update_tables,
                                     table_map immediate_tables) {
   assert(IsSubset(immediate_tables, update_tables));
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::UPDATE_ROWS;
   path->update_rows().child = child;
   path->update_rows().tables_to_update = update_tables;
@@ -242,15 +242,15 @@ static Mem_root_array<Item_values_column *> *GetTableValueConstructorOutputRefs(
   return columns;
 }
 
-AccessPath *NewTableValueConstructorAccessPath(const THD *thd,
+AccessPath *NewTableValueConstructorAccessPath(const THD &thd,
                                                const JOIN *join) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *const path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::TABLE_VALUE_CONSTRUCTOR;
   // The iterator keeps track of which row it is at in examined_rows,
   // so we always need to give it the pointer.
   path->count_examined_rows = true;
   path->table_value_constructor().output_refs =
-      GetTableValueConstructorOutputRefs(thd->mem_root, join);
+      GetTableValueConstructorOutputRefs(thd.mem_root, join);
   return path;
 }
 

@@ -334,7 +334,7 @@ static AccessPath *add_materialized_access_path(
     Mem_root_array<MaterializePathParameters::Operand> &operands, TABLE *dest,
     ha_rows limit = HA_POS_ERROR) {
   AccessPath *path = qt->query_block()->join->root_access_path();
-  path = NewMaterializeAccessPath(thd, std::move(operands),
+  path = NewMaterializeAccessPath(*thd, std::move(operands),
                                   /*invalidators=*/nullptr, dest, path,
                                   /*cte=*/nullptr, /*unit=*/nullptr,
                                   /*ref_slice=*/-1,
@@ -780,7 +780,7 @@ AccessPath *Query_term_set_op::make_set_op_access_path(
       ConvertItemsToCopy(*join->fields, dest->visible_field_ptr(),
                          &join->tmp_table_param);
       AppendPathParameters param{
-          NewStreamingAccessPath(thd, child_path, join, &join->tmp_table_param,
+          NewStreamingAccessPath(*thd, child_path, join, &join->tmp_table_param,
                                  dest,
                                  /*ref_slice=*/-1),
           join};

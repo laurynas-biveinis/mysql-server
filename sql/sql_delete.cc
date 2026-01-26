@@ -529,7 +529,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
                                    /*count_examined_rows=*/true);
     } else {
       empty_record(table);
-      path = NewIndexScanAccessPath(thd, table, usable_index,
+      path = NewIndexScanAccessPath(*thd, table, usable_index,
                                     /*use_order=*/true, reverse,
                                     /*count_examined_rows=*/false);
     }
@@ -539,14 +539,14 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       assert(usable_index == MAX_KEY);
 
       if (conds != nullptr) {
-        path = NewFilterAccessPath(thd, path, conds);
+        path = NewFilterAccessPath(*thd, path, conds);
       }
 
       fsort.reset(new (thd->mem_root) Filesort(
           thd, {table}, /*keep_buffers=*/false, order, HA_POS_ERROR,
           /*remove_duplicates=*/false,
           /*force_sort_rowids=*/true, /*unwrap_rollup=*/false));
-      path = NewSortAccessPath(thd, path, fsort.get(), order,
+      path = NewSortAccessPath(*thd, path, fsort.get(), order,
                                /*count_examined_rows=*/false);
       iterator = CreateIteratorFromAccessPath(thd, path, &join,
                                               /*eligible_for_batch_mode=*/true);
