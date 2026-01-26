@@ -680,16 +680,16 @@ static bool myisam_is_supported_system_table(const char *db,
     During upgrade, server side execution of SQL statement is allowed to use
     this SE for system tables.
   */
-  THD *thd = current_thd;
-  if (thd->is_server_upgrade_thread()) return true;
+  auto &thd = *current_thd;
+  if (thd.is_server_upgrade_thread()) return true;
 
   /*
     For client side SQL, creating system tables in this SE is allowed to support
     logical upgrade.
   */
-  if (thd->lex->sql_command == SQLCOM_CREATE_TABLE) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
-                        ER_THD(thd, ER_UNSUPPORTED_ENGINE), "MyISAM", db,
+  if (thd.lex->sql_command == SQLCOM_CREATE_TABLE) {
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
+                        ER_THD(&thd, ER_UNSUPPORTED_ENGINE), "MyISAM", db,
                         table_name);
     return true;
   }
@@ -1317,19 +1317,19 @@ int ha_myisam::enable_indexes(uint mode) {
        but mode==HA_KEY_SWITCH_ALL forbids it.
     */
   } else if (mode == HA_KEY_SWITCH_NONUNIQ_SAVE) {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
     MI_CHECK param;
-    const char *save_proc_info = thd->proc_info();
-    thd_proc_info(thd, "Creating index");
+    const char *const save_proc_info = thd.proc_info();
+    thd_proc_info(&thd, "Creating index");
     myisamchk_init(&param);
     param.op_name = "recreating_index";
     param.testflag =
         (T_SILENT | T_REP_BY_SORT | T_QUICK | T_CREATE_MISSING_KEYS);
     param.myf_rw &= ~MY_WAIT_IF_FULL;
-    param.sort_buffer_length = THDVAR(thd, sort_buffer_size);
-    param.stats_method = (enum_mi_stats_method)THDVAR(thd, stats_method);
+    param.sort_buffer_length = THDVAR(&thd, sort_buffer_size);
+    param.stats_method = (enum_mi_stats_method)THDVAR(&thd, stats_method);
     param.tmpdir = &mysql_tmpdir_list;
-    if ((error = (repair(thd, param, false) != HA_ADMIN_OK)) &&
+    if ((error = (repair(&thd, param, false) != HA_ADMIN_OK)) &&
         param.retry_repair) {
       LogErr(WARNING_LEVEL, ER_ERROR_ENABLING_KEYS, my_errno(), param.db_name,
              param.table_name);
@@ -1341,17 +1341,17 @@ int ha_myisam::enable_indexes(uint mode) {
       */
       if (!(param.testflag & T_RETRY_WITHOUT_QUICK)) {
         param.testflag &= ~T_REP_BY_SORT;
-        error = (repair(thd, param, false) != HA_ADMIN_OK);
+        error = (repair(&thd, param, false) != HA_ADMIN_OK);
       }
       /*
         If the standard repair succeeded, clear all error messages which
         might have been set by the first repair. They can still be seen
         with SHOW WARNINGS then.
       */
-      if (!error) thd->clear_error();
+      if (!error) thd.clear_error();
     }
     info(HA_STATUS_CONST);
-    thd_proc_info(thd, save_proc_info);
+    thd_proc_info(&thd, save_proc_info);
   } else {
     /* mode not implemented */
     error = HA_ERR_WRONG_COMMAND;
@@ -1394,7 +1394,7 @@ int ha_myisam::indexes_are_disabled(void) {
 
 void ha_myisam::start_bulk_insert(ha_rows rows) {
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   can_enable_indexes =
       mi_is_all_keys_active(file->s->state.key_map, file->s->base.keys);
@@ -1411,7 +1411,7 @@ void ha_myisam::start_bulk_insert(ha_rows rows) {
     mi_disable_non_unique_index(file, rows);
   else if (!file->bulk_insert &&
            (!rows || rows >= MI_MIN_ROWS_TO_USE_BULK_INSERT)) {
-    mi_init_bulk_insert(file, thd->variables.bulk_insert_buff_size, rows);
+    mi_init_bulk_insert(file, thd.variables.bulk_insert_buff_size, rows);
   }
 }
 

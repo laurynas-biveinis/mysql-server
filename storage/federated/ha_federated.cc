@@ -1912,11 +1912,11 @@ int ha_federated::end_bulk_insert() {
   thd->insert_id(ID)).
 */
 void ha_federated::update_auto_increment(void) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   DBUG_TRACE;
 
   ha_federated::info(HA_STATUS_AUTO);
-  thd->first_successful_insert_id_in_cur_stmt = stats.auto_increment_value;
+  thd.first_successful_insert_id_in_cur_stmt = stats.auto_increment_value;
   DBUG_PRINT("info", ("last_insert_id: %ld", (long)stats.auto_increment_value));
 }
 
@@ -2905,12 +2905,11 @@ THR_LOCK_DATA **ha_federated::store_lock(THD *thd, THR_LOCK_DATA **to,
 
 int ha_federated::create(const char *, TABLE *table_arg, HA_CREATE_INFO *,
                          dd::Table *) {
-  int retval;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   FEDERATED_SHARE tmp_share;  // Only a temporary share, to test the url
   DBUG_TRACE;
 
-  retval = parse_url(thd->mem_root, &tmp_share, table_arg, 1);
+  const auto retval = parse_url(thd.mem_root, &tmp_share, table_arg, 1);
 
   return retval;
 }
