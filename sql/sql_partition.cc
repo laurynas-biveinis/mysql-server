@@ -212,13 +212,13 @@ static uint32 get_list_array_idx_for_endpoint(partition_info *part_info,
 */
 
 Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
-  THD *thd = current_thd;
-  Query_block *qb = thd->lex->current_query_block();
+  auto &thd = *current_thd;
+  Query_block *qb = thd.lex->current_query_block();
   Name_resolution_context *context = nullptr;
   Table_ref *save_list = nullptr;
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
 
-  item = item->convert_charset(thd, cs);
+  item = item->convert_charset(&thd, cs);
   if (item == nullptr) return nullptr;
 
   if (qb != nullptr) {
@@ -226,9 +226,9 @@ Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
     save_list = context->table_list;
     context->table_list = nullptr;
   }
-  thd->where = "convert character set partition constant";
-  if (item->fix_fields(thd, nullptr)) return nullptr;
-  thd->where = save_where;
+  thd.where = "convert character set partition constant";
+  if (item->fix_fields(&thd, nullptr)) return nullptr;
+  thd.where = save_where;
   if (qb != nullptr) {
     context->table_list = save_list;
   }
@@ -1750,11 +1750,11 @@ static bool append_field_list(THD *thd, String *str, List<char> field_list) {
 
 static int add_part_field_list(File fptr, List<char> field_list) {
   int err = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   String str("", 0, system_charset_info);
 
   err += add_begin_parenthesis(fptr);
-  if (append_field_list(thd, &str, field_list)) {
+  if (append_field_list(&thd, &str, field_list)) {
     err++;
   }
   err += add_string_object(fptr, &str);
@@ -1769,12 +1769,11 @@ static int add_ident_string(File fptr, const char *name) {
 }
 
 static int add_name_string(File fptr, const char *name) {
-  int err;
-  THD *thd = current_thd;
-  const ulonglong save_options = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-  err = add_ident_string(fptr, name);
-  thd->variables.option_bits = save_options;
+  auto &thd = *current_thd;
+  const ulonglong save_options = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const int err = add_ident_string(fptr, name);
+  thd.variables.option_bits = save_options;
   return err;
 }
 

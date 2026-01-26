@@ -1984,8 +1984,8 @@ Rewriter_create_external_table::Rewriter_create_external_table(
 */
 bool Rewriter_create_external_table::rewrite(String &rlb) const {
   DBUG_TRACE;
-  THD *thd = m_thd;
-  LEX *lex = thd->lex;
+  auto &thd = *m_thd;
+  LEX *lex = thd.lex;
 
   // Ensure we have a valid create_info
   if (!lex->create_info) {
@@ -1995,23 +1995,22 @@ bool Rewriter_create_external_table::rewrite(String &rlb) const {
   size_t insert_pos = lex->create_info->create_table_columns_end_pos;
 
   String source_query;
-  if (thd->rewritten_query().length() > 0) {
+  if (thd.rewritten_query().length() > 0) {
     // Validate that rewritten buffer matches original query up to insertion
     // point
-    const char *original = thd->query().str;
-    const char *rewritten = thd->rewritten_query().ptr();
-    size_t check_len = std::min(
-        insert_pos,
-        std::min(thd->query().length, thd->rewritten_query().length()));
+    const char *original = thd.query().str;
+    const char *rewritten = thd.rewritten_query().ptr();
+    const auto check_len = std::min(
+        insert_pos, std::min(thd.query().length, thd.rewritten_query().length()));
     if (memcmp(rewritten, original, check_len) != 0) {
       my_error(ER_INTERNAL_ERROR, MYF(0),
                "Rewritten query structure differs from original");
       return false;
     }
 
-    source_query.copy(thd->rewritten_query());
+    source_query.copy(thd.rewritten_query());
   } else {
-    source_query.set(thd->query().str, thd->query().length, thd->charset());
+    source_query.set(thd.query().str, thd.query().length, thd.charset());
   }
   const char *query = source_query.c_ptr();
   size_t query_len = source_query.length();
@@ -2042,7 +2041,7 @@ bool Rewriter_create_external_table::rewrite(String &rlb) const {
   }
 
   // Find "EXTERNAL" position
-  const CHARSET_INFO *cs = thd->charset();
+  const auto *const cs = thd.charset();
   my_match_t match;
   if (!cs->coll->strstr(cs, query, strlen(query), "EXTERNAL", 8, &match)) {
     return false;

@@ -1289,11 +1289,11 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
     is lower. This is currently ignored since single table
     optimization performance is so important.
   */
-  const THD *thd = tab->join()->thd;
+  const auto &thd = *tab->join()->thd;
   TABLE *const table = tab->table();
   const table_map remaining_tables =
       ~used_tables & ~tab->table_ref->map() & tab->join()->all_table_map;
-  if (!(thd->optimizer_switch_flag(
+  if (!(thd.optimizer_switch_flag(
             OPTIMIZER_SWITCH_COND_FANOUT_FILTER) &&  // 1)
         (is_join_buffering ||                        // 2a
          remaining_tables != 0 ||                    // 2b
@@ -1303,9 +1303,9 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
          !tab->join()->query_block->sj_nests.empty() ||  // 2d
          ((!tab->join()->order.empty() || !tab->join()->group_list.empty()) &&
           tab->join()->query_expression()->select_limit_cnt !=
-              HA_POS_ERROR) ||                                      // 2e
-         thd->lex->is_explain() ||                                  // 2f
-         !Overlaps(thd->variables.option_bits, OPTION_BIG_SELECTS)  // 2g
+              HA_POS_ERROR) ||                                     // 2e
+         thd.lex->is_explain() ||                                  // 2f
+         !Overlaps(thd.variables.option_bits, OPTION_BIG_SELECTS)  // 2g
          )))
     return COND_FILTER_ALLPASS;
 

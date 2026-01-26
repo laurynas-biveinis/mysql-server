@@ -198,12 +198,12 @@ bool str_to_datetime(const CHARSET_INFO *cs, const char *str, size_t length,
 bool str_to_datetime_with_warn(String *str, MYSQL_TIME *l_time,
                                my_time_flags_t flags) {
   MYSQL_TIME_STATUS status;
-  THD *thd = current_thd;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
-  if (thd->variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
-  if (thd->is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
+  auto &thd = *current_thd;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
+  if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
   bool ret_val = propagate_datetime_overflow(
-      thd, &status.warnings, str_to_datetime(str, l_time, flags, &status));
+      &thd, &status.warnings, str_to_datetime(str, l_time, flags, &status));
   if (ret_val || status.warnings) {
     if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), l_time->time_type,
@@ -214,7 +214,7 @@ bool str_to_datetime_with_warn(String *str, MYSQL_TIME *l_time,
   check_deprecated_datetime_format(current_thd, str->charset(), status);
 
   if (ret_val) return true;
-  return convert_time_zone_displacement(thd->time_zone(), l_time);
+  return convert_time_zone_displacement(thd.time_zone(), l_time);
 }
 
 /**
@@ -665,21 +665,21 @@ bool str_to_time_with_warn(String *str, Time_val *time) {
   MYSQL_TIME_STATUS status;
   MYSQL_TIME m_time;
   my_time_flags_t flags = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  if (thd->is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
+  if (thd.is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
 
   bool ret_val = propagate_datetime_overflow(
-      thd, &status.warnings, str_to_time(str, &m_time, flags, &status));
+      &thd, &status.warnings, str_to_time(str, &m_time, flags, &status));
   if (ret_val || status.warnings != 0) {
-    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), MYSQL_TIMESTAMP_TIME,
                                      NullS)) {
       return true;
     }
   }
-  check_deprecated_datetime_format(thd, str->charset(), status);
-  if (convert_time_zone_displacement(thd->time_zone(), &m_time)) {
+  check_deprecated_datetime_format(&thd, str->charset(), status);
+  if (convert_time_zone_displacement(thd.time_zone(), &m_time)) {
     return true;
   }
   if (m_time.time_type == MYSQL_TIMESTAMP_TIME) {
@@ -705,21 +705,21 @@ bool str_to_time_with_warn(String *str, Time_val *time) {
 bool str_to_time_with_warn(String *str, MYSQL_TIME *l_time) {
   MYSQL_TIME_STATUS status;
   my_time_flags_t flags = 0;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  if (current_thd->is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
+  if (thd.is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
 
   bool ret_val = propagate_datetime_overflow(
-      current_thd, &status.warnings, str_to_time(str, l_time, flags, &status));
+      &thd, &status.warnings, str_to_time(str, l_time, flags, &status));
   if (ret_val || status.warnings) {
-    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), MYSQL_TIMESTAMP_TIME,
                                      NullS))
       return true;
   }
-  check_deprecated_datetime_format(current_thd, str->charset(), status);
+  check_deprecated_datetime_format(&thd, str->charset(), status);
   if (!ret_val)
-    if (convert_time_zone_displacement(thd->time_zone(), l_time)) return true;
+    if (convert_time_zone_displacement(thd.time_zone(), l_time)) return true;
 
   return ret_val;
 }
@@ -952,8 +952,8 @@ ulonglong gmt_time_to_local_time(ulonglong gmt_time) {
   MYSQL_TIME time;
   bool not_used;
 
-  THD *thd = current_thd;
-  Time_zone *tz = thd->variables.time_zone;
+  auto &thd = *current_thd;
+  auto *const tz = thd.variables.time_zone;
 
   // Convert longlong time to MYSQL_TIME format
   my_longlong_to_datetime_with_warn(gmt_time, &time, MYF(0));

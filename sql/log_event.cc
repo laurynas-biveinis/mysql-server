@@ -2884,7 +2884,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
   DBUG_PRINT("info", ("event_type=%s", get_type_str()));
   bool parallel = false;
   enum enum_mts_event_exec_mode actual_exec_mode = EVENT_EXEC_PARALLEL;
-  THD *rli_thd = rli->info_thd;
+  auto &rli_thd = *rli->info_thd;
 
   worker = rli;
 
@@ -3054,7 +3054,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
                ("Assigning job to worker %lu", rli->last_assigned_worker->id));
 #endif
 
-  if (rli_thd->is_error() || (!worker && rli->abort_slave)) {
+  if (rli_thd.is_error() || (!worker && rli->abort_slave)) {
     assert(!worker);
 
     /*
@@ -3069,7 +3069,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
     rli->curr_group_da.clear();
   }
 
-  return (!(rli_thd->is_error() || (!worker && rli->abort_slave)) ||
+  return (!(rli_thd.is_error() || (!worker && rli->abort_slave)) ||
           DBUG_EVALUATE_IF("fault_injection_get_replica_worker", 1, 0))
              ? 0
              : -1;

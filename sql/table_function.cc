@@ -353,7 +353,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
       break;
     }
     case enum_jt_column::JTC_PATH: {
-      THD *thd = current_thd;
+      auto &thd = *current_thd;
       // Vector of matches
       Json_wrapper_vector data_v(key_memory_JSON);
       m_jds_elt->jdata.seek(m_path_json, m_path_json.leg_count(), &data_v, true,
@@ -390,12 +390,12 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
           // respected.
           Ignore_warnings_error_handler ignore_warnings;
           const bool no_error = m_on_error != Json_on_response_type::ERROR;
-          if (no_error) thd->push_internal_handler(&ignore_warnings);
+          if (no_error) thd.push_internal_handler(&ignore_warnings);
           if (buf.type() == enum_json_type::J_NULL)  // see JSON_VALUE
             fld->set_null();
           else
-            is_error = save_json_to_field(thd, fld, &buf, no_error);
-          if (no_error) thd->pop_internal_handler();
+            is_error = save_json_to_field(&thd, fld, &buf, no_error);
+          if (no_error) thd.pop_internal_handler();
         }
         if (is_error) {
           switch (m_on_error) {
@@ -404,7 +404,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
               break;
             }
             case Json_on_response_type::DEFAULT: {
-              save_json_to_field(thd, fld, &m_default_error_json, true);
+              save_json_to_field(&thd, fld, &m_default_error_json, true);
               break;
             }
             case Json_on_response_type::NULL_VALUE:
@@ -421,7 +421,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
             return true;
           }
           case Json_on_response_type::DEFAULT: {
-            save_json_to_field(thd, fld, &m_default_empty_json, true);
+            save_json_to_field(&thd, fld, &m_default_empty_json, true);
             break;
           }
           case Json_on_response_type::NULL_VALUE:

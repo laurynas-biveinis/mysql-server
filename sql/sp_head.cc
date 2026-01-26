@@ -1921,11 +1921,11 @@ sp_head::~sp_head() {
     string parsing and execution will be stopped anyway.
   */
   while ((lex = m_parser_data.pop_lex())) {
-    THD *thd = lex->thd;
-    thd->lex->sphead = nullptr;
-    lex_end(thd->lex);
-    delete thd->lex;
-    thd->lex = lex;
+    auto &thd = *lex->thd;
+    thd.lex->sphead = nullptr;
+    lex_end(thd.lex);
+    delete thd.lex;
+    thd.lex = lex;
   }
 
   sp_head::destroy(m_next_cached_sp);

@@ -1823,13 +1823,13 @@ bool Item_func_json_array_append::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1909,13 +1909,13 @@ bool Item_func_json_insert::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays and objects
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -2033,13 +2033,13 @@ bool Item_func_json_array_insert::val_json(Json_wrapper *wr) {
       return false;
     }
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 1; i < arg_count; i += 2) {
       // Need a DOM to be able to manipulate arrays and objects
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -2159,7 +2159,7 @@ static void disable_binary_diffs(const Field_json *field) {
   Common implementation for JSON_SET and JSON_REPLACE
 */
 bool Item_func_json_set_replace::val_json(Json_wrapper *wr) {
-  const THD *thd = current_thd;
+  const auto &thd = *current_thd;
 
   // Should we collect binary or logical diffs? We'll see later...
   bool binary_diffs = false;
@@ -2198,7 +2198,7 @@ bool Item_func_json_set_replace::val_json(Json_wrapper *wr) {
     }
 
     for (uint32 i = 1; i < arg_count; i += 2) {
-      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
         return error_json();
       const Json_path *current_path = m_path_cache.get_path(i);
       if (current_path == nullptr) goto return_null;
@@ -2431,7 +2431,7 @@ bool Item_func_json_row_object::val_json(Json_wrapper *wr) {
     if (!object) return error_json(); /* purecov: inspected */
     Json_wrapper docw(object);
 
-    const THD *thd = current_thd;
+    const auto &thd = *current_thd;
     for (uint32 i = 0; i < arg_count; ++i) {
       /*
         arguments come in pairs. we have already verified that there
@@ -2447,7 +2447,7 @@ bool Item_func_json_row_object::val_json(Json_wrapper *wr) {
       const char *safep;   // contents of key_item, possibly converted
       size_t safe_length;  // length of safep
 
-      if (get_json_object_member_name(thd, key_item, &tmp_key_value, &utf8_res,
+      if (get_json_object_member_name(&thd, key_item, &tmp_key_value, &utf8_res,
                                       &safep, &safe_length))
         return error_json();
 
@@ -3845,7 +3845,7 @@ Field *Item_func_array_cast::tmp_table_field(TABLE *table) {
 bool Field_typed_array::coerce_json_value(const Json_wrapper *wr, bool no_error,
                                           Json_wrapper *coerced) const {
   Json_wrapper saved;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   // Save JSON value to the conversion field
   if (wr->type() == enum_json_type::J_NULL) {
     Json_dom_ptr elt;
@@ -3859,7 +3859,7 @@ bool Field_typed_array::coerce_json_value(const Json_wrapper *wr, bool no_error,
     the value is coercible at all. In such case don't throw an error, just
     return 'true' when value isn't coercible.
   */
-  if (save_json_to_field(thd, m_conv_item->field, wr, no_error)) return true;
+  if (save_json_to_field(&thd, m_conv_item->field, wr, no_error)) return true;
   // The calling_function arg below isn't needed as it's used only for
   // geometry and geometry arrays aren't supported
   if (sql_scalar_to_json(m_conv_item, "<typed array>", &value, &tmp, &saved,
@@ -4610,11 +4610,11 @@ bool Item_func_json_value::extract_json_value(
       Json_dom_ptr dom;
       bool parse_error = false;
       {
-        THD *thd = current_thd;
+        auto &thd = *current_thd;
         // For all other modes than ERROR ON ERROR, downgrade parse errors to
         // warnings.
         Ignore_json_syntax_handler error_handler(
-            thd, m_on_error != Json_on_response_type::ERROR);
+            &thd, m_on_error != Json_on_response_type::ERROR);
         const char *json_func_name = func_name();
         if (parse_json(
                 *doc_string, &dom, true,
@@ -4625,7 +4625,7 @@ bool Item_func_json_value::extract_json_value(
                   parse_error = true;
                 },
                 JsonDepthErrorHandler) &&
-            thd->is_error())
+            thd.is_error())
           return error_json();
       }
 

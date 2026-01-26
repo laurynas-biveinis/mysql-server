@@ -403,7 +403,7 @@ bool Materialized_cursor::open(THD *thd) {
 */
 
 bool Materialized_cursor::fetch(ulong num_rows) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   int res = 0;
   for (fetch_limit += num_rows; fetch_count < fetch_limit; fetch_count++) {
@@ -414,17 +414,17 @@ bool Materialized_cursor::fetch(ulong num_rows) {
       the error has already been set. Return true if the error
       is set.
     */
-    if (m_result->send_data(thd, item_list)) return true;
+    if (m_result->send_data(&thd, item_list)) return true;
   }
 
   switch (res) {
     case 0:
-      thd->server_status |= SERVER_STATUS_CURSOR_EXISTS;
-      m_result->send_eof(thd);
+      thd.server_status |= SERVER_STATUS_CURSOR_EXISTS;
+      m_result->send_eof(&thd);
       break;
     case HA_ERR_END_OF_FILE:
-      thd->server_status |= SERVER_STATUS_LAST_ROW_SENT;
-      m_result->send_eof(thd);
+      thd.server_status |= SERVER_STATUS_LAST_ROW_SENT;
+      m_result->send_eof(&thd);
       close();
       break;
     default:

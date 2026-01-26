@@ -2273,7 +2273,7 @@ bool Query_result_update::optimize() {
 
   Query_block *const select = unit->first_query_block();
   JOIN *const join = select->join;
-  THD *thd = join->thd;
+  auto &thd = *join->thd;
 
   Table_ref *leaves = select->leaf_tables;
 
@@ -2304,7 +2304,7 @@ bool Query_result_update::optimize() {
   // Skip remaining optimization if no plan is generated
   if (select->join->zero_result_cause) return false;
 
-  if (!thd->lex->is_explain() && CheckSqlSafeUpdate(thd, join)) {
+  if (!thd.lex->is_explain() && CheckSqlSafeUpdate(&thd, join)) {
     return true;
   }
 
@@ -2322,14 +2322,14 @@ bool Query_result_update::optimize() {
     table_to_update = nullptr;
   }
 
-  if (prepare_partial_update(&thd->opt_trace, *fields, *values))
+  if (prepare_partial_update(&thd.opt_trace, *fields, *values))
     return true; /* purecov: inspected */
 
   /* Any update has at least one pair (field, value) */
   assert(!fields->empty());
 
   // Allocate temporary table structs per execution (they use the mem_root)
-  tmp_table_param = new (thd->mem_root) Temp_table_param[update_table_count];
+  tmp_table_param = new (thd.mem_root) Temp_table_param[update_table_count];
   if (tmp_table_param == nullptr) return true;
 
   /*
@@ -2346,28 +2346,28 @@ bool Query_result_update::optimize() {
        table_ref = table_ref->next_local) {
     TABLE *table = table_ref->table;
     uint cnt = table_ref->shared;
-    mem_root_deque<Item *> temp_fields(thd->mem_root);
+    mem_root_deque<Item *> temp_fields(thd.mem_root);
     ORDER *group = nullptr;
     Temp_table_param *tmp_param;
 
-    if (thd->lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
+    if (thd.lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
     if (table == main_table)  // First table in join
     {
       if (table == table_to_update) {
         assert(bitmap_is_clear_all(&table->tmp_set));
         table->mark_columns_needed_for_update(
-            thd, true /*mark_binlog_columns=true*/);
+            &thd, true /*mark_binlog_columns=true*/);
         if (table->setup_partial_update()) return true; /* purecov: inspected */
         continue;
       }
       bitmap_clear_all(&main_table->tmp_set);
     }
-    table->mark_columns_needed_for_update(thd,
+    table->mark_columns_needed_for_update(&thd,
                                           true /*mark_binlog_columns=true*/);
 
     if (table != table_to_update &&
         table->has_columns_marked_for_partial_update()) {
-      Opt_trace_context *trace = &thd->opt_trace;
+      auto *const trace = &thd.opt_trace;
       if (trace->is_started()) {
         Opt_trace_object trace_wrapper(trace);
         Opt_trace_object trace_partial_update(trace, "json_partial_update");
@@ -2427,15 +2427,15 @@ bool Query_result_update::optimize() {
       OPTION condition.
     */
 
-    if (AddRowIdAsTempTableField(thd, table, &temp_fields)) return true;
+    if (AddRowIdAsTempTableField(&thd, table, &temp_fields)) return true;
     for (TABLE &tbl : unupdated_check_opt_tables) {
-      if (AddRowIdAsTempTableField(thd, &tbl, &temp_fields)) return true;
+      if (AddRowIdAsTempTableField(&thd, &tbl, &temp_fields)) return true;
     }
 
     temp_fields.insert(temp_fields.end(), fields_for_table[cnt]->begin(),
                        fields_for_table[cnt]->end());
 
-    group = new (thd->mem_root) ORDER;
+    group = new (thd.mem_root) ORDER;
     /* Make an unique key over the first field to avoid duplicated updates */
     group->direction = ORDER_ASC;
     group->item = &temp_fields.front();
@@ -2445,7 +2445,7 @@ bool Query_result_update::optimize() {
     tmp_param->group_parts = 1;
     tmp_param->group_length = table->file->ref_length;
     tmp_tables[cnt] =
-        create_tmp_table(thd, tmp_param, temp_fields, group, false, false,
+        create_tmp_table(&thd, tmp_param, temp_fields, group, false, false,
                          TMP_TABLE_ALL_COLUMNS, HA_POS_ERROR, "");
     if (!tmp_tables[cnt]) return true;
 
