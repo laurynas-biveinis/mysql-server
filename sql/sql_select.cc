@@ -4599,13 +4599,13 @@ bool JOIN::make_tmp_tables_info() {
     // Change sum_fields reference to calculated fields in tmp_table
     if (streaming_aggregation || qep_tab[curr_tmp_table].table()->group ||
         tmp_table_param.precomputed_group_by) {
-      if (change_to_use_tmp_fields(fields, thd, ref_items[REF_SLICE_TMP1],
+      if (change_to_use_tmp_fields(fields, *thd, ref_items[REF_SLICE_TMP1],
                                    &tmp_fields[REF_SLICE_TMP1],
                                    query_block->m_added_non_hidden_fields))
         return true;
     } else {
       if (change_to_use_tmp_fields_except_sums(
-              fields, thd, query_block, ref_items[REF_SLICE_TMP1],
+              fields, *thd, query_block, ref_items[REF_SLICE_TMP1],
               &tmp_fields[REF_SLICE_TMP1],
               query_block->m_added_non_hidden_fields))
         return true;
@@ -4738,7 +4738,7 @@ bool JOIN::make_tmp_tables_info() {
               is_agg_loose_index_scan(qep_tab[0].range_scan()));
         if (prepare_sum_aggregators(sum_funcs, need_distinct)) return true;
         group_list.clean();
-        if (setup_sum_funcs(thd, sum_funcs)) return true;
+        if (setup_sum_funcs(*thd, sum_funcs)) return true;
       }
 
       /*
@@ -4748,7 +4748,7 @@ bool JOIN::make_tmp_tables_info() {
       if (alloc_ref_item_slice(thd, REF_SLICE_TMP2)) return true;
 
       // No sum funcs anymore
-      if (change_to_use_tmp_fields(&tmp_fields[REF_SLICE_TMP1], thd,
+      if (change_to_use_tmp_fields(&tmp_fields[REF_SLICE_TMP1], *thd,
                                    ref_items[REF_SLICE_TMP2],
                                    &tmp_fields[REF_SLICE_TMP2],
                                    query_block->m_added_non_hidden_fields))
@@ -4827,7 +4827,7 @@ bool JOIN::make_tmp_tables_info() {
         !(qep_tab && qep_tab[0].range_scan() &&
           is_agg_loose_index_scan(qep_tab[0].range_scan()));
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) return true;
-    if (setup_sum_funcs(thd, sum_funcs) || thd->is_fatal_error()) return true;
+    if (setup_sum_funcs(*thd, sum_funcs) || thd->is_fatal_error()) return true;
   }
 
   if (qep_tab && (!group_list.empty() ||
@@ -4959,7 +4959,7 @@ bool JOIN::make_tmp_tables_info() {
 
         if (alloc_ref_item_slice(thd, widx)) return true;
 
-        if (change_to_use_tmp_fields(curr_fields, thd, ref_items[widx],
+        if (change_to_use_tmp_fields(curr_fields, *thd, ref_items[widx],
                                      &tmp_fields[widx],
                                      query_block->m_added_non_hidden_fields,
                                      /*windowing*/ true))

@@ -180,7 +180,7 @@ int EQRefIterator::DoRead() {
     memcpy(m_ref->key_buff2, m_ref->key_buff, m_ref->key_length);
 
   // Create new key for lookup
-  m_ref->key_err = construct_lookup(thd(), table(), m_ref);
+  m_ref->key_err = construct_lookup(*thd(), table(), m_ref);
   if (m_ref->key_err) {
     table()->set_no_row();
     return -1;
@@ -284,7 +284,7 @@ int PushedJoinRefIterator::DoRead() {
       return -1;
     }
 
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -372,7 +372,7 @@ int RefIterator<false>::DoRead() {  // Forward read.
       table()->set_no_row();
       return -1;
     }
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -425,7 +425,7 @@ int RefIterator<true>::DoRead() {  // Reverse read.
       table()->set_no_row();
       return -1;
     }
-    if (construct_lookup(thd(), table(), m_ref)) {
+    if (construct_lookup(*thd(), table(), m_ref)) {
       table()->set_no_row();
       return -1;
     }
@@ -716,7 +716,7 @@ int RefOrNullIterator::DoRead() {
     /* Perform "Late NULLs Filtering" (see internals manual for explanations)
      */
     if (m_ref->impossible_null_ref() ||
-        construct_lookup(thd(), table(), m_ref)) {
+        construct_lookup(*thd(), table(), m_ref)) {
       // Skip searching for non-NULL rows; go straight to NULL rows.
       *m_ref->null_ref_key = true;
     }
@@ -866,7 +866,7 @@ int UnqualifiedCountIterator::DoRead() {
   // If we are outputting to a temporary table, we need to copy the results
   // into it here. It is also used for nonaggregated items, even when there are
   // no temporary tables involved.
-  if (copy_funcs(&m_join->tmp_table_param, m_join->thd)) {
+  if (copy_funcs(&m_join->tmp_table_param, *m_join->thd)) {
     return 1;
   }
 

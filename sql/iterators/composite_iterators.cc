@@ -2402,7 +2402,7 @@ int MaterializeIterator<Profiler>::read_next_row(const Operand &operand) {
     m_read_rows_before_dedup++;
     // Materialize items for this row.
     if (operand.copy_items) {
-      if (copy_funcs(operand.temp_table_param, thd())) return 1;
+      if (copy_funcs(operand.temp_table_param, *thd())) return 1;
     }
   }
   return result;
@@ -3282,7 +3282,7 @@ bool SpillState::save_operand_to_IF_chunk_files(
         } else {
           // Materialize items for this row.
           if (current_operand->copy_items) {
-            if (copy_funcs(current_operand->temp_table_param, m_thd))
+            if (copy_funcs(current_operand->temp_table_param, *m_thd))
               return true;
           }
           if (StoreFromTableBuffers(m_table_collection, &m_row_buffer))
@@ -3833,7 +3833,7 @@ int StreamingIterator::DoRead() {
   if (error != 0) return error;
 
   // Materialize items for this row.
-  if (copy_funcs(m_temp_table_param, thd())) return 1;
+  if (copy_funcs(m_temp_table_param, *thd())) return 1;
 
   if (m_provide_rowid) {
     memcpy(table()->file->ref, &m_row_number, sizeof(m_row_number));
@@ -4005,7 +4005,7 @@ bool TemptableAggregateIterator<Profiler>::DoInit() {
     }
 
     // Materialize items for this row.
-    if (copy_funcs(m_temp_table_param, thd(), CFT_FIELDS))
+    if (copy_funcs(m_temp_table_param, *thd(), CFT_FIELDS))
       return true; /* purecov: inspected */
 
     // See if we have seen this row already; if so, we want to update it,
@@ -4019,7 +4019,7 @@ bool TemptableAggregateIterator<Profiler>::DoInit() {
         evaluation of functions to be copied when 2nd and further records
         in group are found.
       */
-      if (copy_funcs(m_temp_table_param, thd()))
+      if (copy_funcs(m_temp_table_param, *thd()))
         return true; /* purecov: inspected */
       group_found = !check_unique_fields(table());
     } else {
@@ -4131,7 +4131,7 @@ bool TemptableAggregateIterator<Profiler>::DoInit() {
           memcpy(table()->record[0] + key_part->offset - 1, group->buff - 1, 1);
       }
       /* See comment on copy_funcs above. */
-      if (copy_funcs(m_temp_table_param, thd())) return true;
+      if (copy_funcs(m_temp_table_param, *thd())) return true;
     }
     assert(!thd()->is_error());
     init_tmptable_sum_functions(m_join->sum_funcs);
@@ -4292,7 +4292,7 @@ int WeedoutIterator::DoRead() {
       }
     }
 
-    ret = do_sj_dups_weedout(thd(), m_sj);
+    ret = do_sj_dups_weedout(*thd(), m_sj);
     if (ret == -1) {
       // Error.
       return 1;

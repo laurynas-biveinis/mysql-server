@@ -402,7 +402,7 @@ uint MultiRangeRowIterator::MrrNextCallback(KEY_MULTI_RANGE *range) {
 
     LoadBufferRowIntoTableBuffers(m_outer_input_tables, *m_current_pos);
 
-    construct_lookup(thd(), table(), m_ref);
+    construct_lookup(*thd(), table(), m_ref);
     if (!m_ref->impossible_null_ref()) {
       break;
     }

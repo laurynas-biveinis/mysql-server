@@ -319,7 +319,7 @@ bool JOIN::create_intermediate_table(
         !(tab->range_scan() &&
           tab->range_scan()->type == AccessPath::GROUP_INDEX_SKIP_SCAN);
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) goto err;
-    if (setup_sum_funcs(thd, sum_funcs)) goto err;
+    if (setup_sum_funcs(*thd, sum_funcs)) goto err;
     group_list.clean();
   } else {
     if (make_sum_func_list(*fields, false)) goto err;
@@ -327,7 +327,7 @@ bool JOIN::create_intermediate_table(
         !(tab->range_scan() &&
           tab->range_scan()->type == AccessPath::GROUP_INDEX_SKIP_SCAN);
     if (prepare_sum_aggregators(sum_funcs, need_distinct)) goto err;
-    if (setup_sum_funcs(thd, sum_funcs)) goto err;
+    if (setup_sum_funcs(*thd, sum_funcs)) goto err;
 
     // In many cases, we can resolve ORDER BY for a query, if requested, by
     // sorting this temporary table. However, we cannot do so if the sort is
@@ -449,11 +449,11 @@ bool prepare_sum_aggregators(Item_sum **sum_funcs, bool need_distinct) {
     true   error
 */
 
-bool setup_sum_funcs(THD *thd, Item_sum **func_ptr) {
-  Item_sum *func;
+bool setup_sum_funcs(THD &thd, Item_sum **func_ptr) {
   DBUG_TRACE;
+  Item_sum *func;
   while ((func = *(func_ptr++))) {
-    if (func->aggregator_setup(thd)) return true;
+    if (func->aggregator_setup(&thd)) return true;
   }
   return false;
 }
@@ -490,7 +490,7 @@ void update_tmptable_sum_func(Item_sum **func_ptr,
   @retval
     true on error
 */
-bool copy_funcs(Temp_table_param *param, const THD *thd, Copy_func_type type) {
+bool copy_funcs(Temp_table_param *param, const THD &thd, Copy_func_type type) {
   DBUG_TRACE;
   if (param->items_to_copy == nullptr) {
     return false;
@@ -506,7 +506,7 @@ bool copy_funcs(Temp_table_param *param, const THD *thd, Copy_func_type type) {
         TODO: change it for a real status check when Item::val_xxx()
         are extended to return status code.
       */
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
   }
   return false;
@@ -3578,7 +3578,7 @@ void JOIN::create_access_paths_for_index_subquery() {
     0   The row combination is not a duplicate (continue)
 */
 
-int do_sj_dups_weedout(THD *thd, SJ_TMP_TABLE *sjtbl) {
+int do_sj_dups_weedout(THD &thd, SJ_TMP_TABLE *sjtbl) {
   int error;
   SJ_TMP_TABLE_TAB *tab = sjtbl->tabs;
   SJ_TMP_TABLE_TAB *tab_end = sjtbl->tabs_end;
@@ -3632,7 +3632,7 @@ int do_sj_dups_weedout(THD *thd, SJ_TMP_TABLE *sjtbl) {
       Other error than duplicate error: Attempt to create a temporary table.
     */
     bool is_duplicate;
-    if (create_ondisk_from_heap(thd, sjtbl->tmp_table, error,
+    if (create_ondisk_from_heap(&thd, sjtbl->tmp_table, error,
                                 /*insert_last_record=*/true,
                                 /*ignore_last_dup=*/true, &is_duplicate))
       return -1;
@@ -3813,7 +3813,7 @@ int read_const(TABLE *table, Index_lookup *ref) {
   if (!table->is_started())  // If first read
   {
     /* Perform "Late NULLs Filtering" (see internals manual for explanations) */
-    if (ref->impossible_null_ref() || construct_lookup(current_thd, table, ref))
+    if (ref->impossible_null_ref() || construct_lookup(*current_thd, table, ref))
       error = HA_ERR_KEY_NOT_FOUND;
     else {
       error = table->file->ha_index_init(ref->key, false);
@@ -4257,29 +4257,29 @@ bool check_unique_fields(TABLE *table) {
   return true;
 }
 
-bool construct_lookup(THD *thd, TABLE *table, Index_lookup *ref) {
+bool construct_lookup(THD &thd, TABLE *table, Index_lookup *ref) {
   const enum enum_check_fields save_check_for_truncated_fields =
-      thd->check_for_truncated_fields;
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
+      thd.check_for_truncated_fields;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
   bool result = false;
 
   for (uint part_no = 0; part_no < ref->key_parts; part_no++) {
-    store_key *s_key = ref->key_copy[part_no];
+    auto *const s_key = ref->key_copy[part_no];
     if (!s_key) continue;
 
     /*
       copy() can return STORE_KEY_OK even when there are errors so need to
-      check thd->is_error().
+      check thd.is_error().
       @todo This is due to missing handling of error return value from
       Field::store().
     */
-    if (s_key->copy() != store_key::STORE_KEY_OK || thd->is_error()) {
+    if (s_key->copy() != store_key::STORE_KEY_OK || thd.is_error()) {
       result = true;
       break;
     }
   }
-  thd->check_for_truncated_fields = save_check_for_truncated_fields;
+  thd.check_for_truncated_fields = save_check_for_truncated_fields;
   dbug_tmp_restore_column_map(table->write_set, old_map);
   return result;
 }
@@ -4386,13 +4386,13 @@ size_t compute_ria_idx(const mem_root_deque<Item *> &fields, size_t i,
   @returns false if OK, true on error.
 */
 
-bool copy_fields(Temp_table_param *param, const THD *thd, bool reverse_copy) {
+bool copy_fields(Temp_table_param *param, const THD &thd, bool reverse_copy) {
   DBUG_TRACE;
 
   DBUG_PRINT("enter", ("for param %p", param));
   for (Copy_field &ptr : param->copy_fields) ptr.invoke_do_copy(reverse_copy);
 
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   return false;
 }
 
@@ -4456,7 +4456,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
   @returns false if success, true if error
 */
 
-bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
+bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
                               Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *res_fields,
                               size_t added_non_hidden_fields, bool windowing) {
@@ -4477,9 +4477,10 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
     if (item->has_aggregation() && item->type() != Item::SUM_FUNC_ITEM)
       new_item = item;
     else if (item->type() == Item::FIELD_ITEM)
-      new_item = item->get_tmp_table_item(thd);
+      new_item = item->get_tmp_table_item(&thd);
     else if (item->type() == Item::FUNC_ITEM &&
-             ((Item_func *)item)->functype() == Item_func::SUSERVAR_FUNC &&
+             down_cast<Item_func *>(item)->functype() ==
+                 Item_func::SUSERVAR_FUNC &&
              (!windowing || item->has_wf())) {
       field = item->get_tmp_table_field();
       if (field != nullptr) {
@@ -4489,7 +4490,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
           We do not perform the special handling for tmp tables used for
           windowing, though.
         */
-        new_item = ReplaceSetVarItem(thd, item, new Item_field(field));
+        new_item = ReplaceSetVarItem(&thd, item, new Item_field(field));
         if (new_item == nullptr) return true;
       } else
         new_item = item;
@@ -4498,7 +4499,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
         new_item = down_cast<Item_sum *>(item)->result_item(field);
         assert(new_item != nullptr);
       } else {
-        new_item = new (thd->mem_root) Item_field(field);
+        new_item = new (thd.mem_root) Item_field(field);
         if (new_item == nullptr) return true;
       }
       new_item->item_name = item->item_name;
@@ -4515,7 +4516,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD *thd,
       }
     } else {
       new_item = item;
-      replace_embedded_rollup_references_with_tmp_fields(thd, item, fields);
+      replace_embedded_rollup_references_with_tmp_fields(&thd, item, fields);
     }
 
     new_item->hidden = item->hidden;
@@ -4554,11 +4555,11 @@ static Item_rollup_group_item *find_rollup_item_in_group_list(
   Which temporary field to use is found by looking at the Query_block's group
   items, and looking up their (previously set) result fields.
  */
-bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
+bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD &thd,
                                                          Query_block *select,
                                                          Item *item_arg) {
   return WalkAndReplace(
-      thd, item_arg, [thd, select](Item *item) -> ReplaceResult {
+      &thd, item_arg, [&thd, select](Item *item) -> ReplaceResult {
         if (!is_rollup_group_wrapper(item)) {
           return {ReplaceResult::KEEP_TRAVERSING, nullptr};
         }
@@ -4568,9 +4569,9 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
         Item_rollup_group_item *group_rollup_item =
             find_rollup_item_in_group_list(rollup_item, select);
         assert(group_rollup_item != nullptr);
-        Item_rollup_group_item *new_item = new Item_rollup_group_item(
+        auto *const new_item = new Item_rollup_group_item(
             rollup_item->min_rollup_level(),
-            group_rollup_item->inner_item()->get_tmp_table_item(thd));
+            group_rollup_item->inner_item()->get_tmp_table_item(&thd));
         if (new_item == nullptr ||
             select->join->rollup_group_items.push_back(new_item)) {
           return {ReplaceResult::ERROR, nullptr};
@@ -4604,7 +4605,7 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD *thd,
 */
 
 bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
-                                          THD *thd, Query_block *select,
+                                          THD &thd, Query_block *select,
                                           Ref_item_array ref_item_array,
                                           mem_root_deque<Item *> *res_fields,
                                           size_t added_non_hidden_fields) {
@@ -4696,7 +4697,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
           down_cast<Item_rollup_group_item *>(item);
 
       rollup_item->inner_item()->set_result_field(item->get_result_field());
-      new_item = rollup_item->inner_item()->get_tmp_table_item(thd);
+      new_item = rollup_item->inner_item()->get_tmp_table_item(&thd);
 
       Item_rollup_group_item *group_rollup_item =
           find_rollup_item_in_group_list(rollup_item, select);
@@ -4717,7 +4718,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
       // on the lower level, but also pointless.
       Item *unwrapped_item = unwrap_rollup_group(item);
       unwrapped_item->hidden = item->hidden;
-      thd->change_item_tree(&*it, unwrapped_item);
+      thd.change_item_tree(&*it, unwrapped_item);
 
     } else if ((select->is_implicitly_grouped() &&
                 ((item->used_tables() & ~(RAND_TABLE_BIT | INNER_TABLE_BIT)) ==
@@ -4732,10 +4733,10 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
         (2) 'item' has a group by modifier. Then we delay processing
             until below; see comment further down.
       */
-      new_item = item->copy_or_same(thd);
+      new_item = item->copy_or_same(&thd);
       if (new_item == nullptr) return true;
     } else {
-      new_item = item->get_tmp_table_item(thd);
+      new_item = item->get_tmp_table_item(&thd);
       if (new_item == nullptr) return true;
     }
 
@@ -4765,7 +4766,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 

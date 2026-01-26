@@ -1353,7 +1353,7 @@ bool Aggregator_distinct::add() {
       sum->count = 1;
       return false;
     }
-    if (copy_funcs(tmp_table_param, thd)) return true;
+    if (copy_funcs(tmp_table_param, *thd)) return true;
 
     for (Field **field = table->field; *field; field++)
       if ((*field)->is_real_null()) return false;  // Don't count NULL
@@ -4526,7 +4526,7 @@ void Item_func_group_concat::clear() {
 bool Item_func_group_concat::add() {
   if (m_null_executed) return false;
   THD *thd = current_thd;
-  if (copy_funcs(tmp_table_param, thd)) return true;
+  if (copy_funcs(tmp_table_param, *thd)) return true;
 
   for (uint i = 0; i < m_field_arg_count; i++) {
     Item *item = args[i];
