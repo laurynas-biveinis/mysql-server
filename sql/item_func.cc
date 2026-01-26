@@ -748,16 +748,16 @@ void Item_func::update_used_tables() {
 }
 
 void Item_func::raise_temporal_overflow(const char *type_name) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   char buf[256];
   String str(buf, sizeof(buf), system_charset_info);
   str.length(0);
-  print(thd, &str, QT_NO_DATA_EXPANSION);
+  print(&thd, &str, QT_NO_DATA_EXPANSION);
   str.append('\0');
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, ER_TEMPORAL_FUNCTION_OVERFLOW,
-      ER_THD(thd, ER_TEMPORAL_FUNCTION_OVERFLOW), type_name, str.ptr());
-  if (!thd->is_error()) {
+      &thd, Sql_condition::SL_WARNING, ER_TEMPORAL_FUNCTION_OVERFLOW,
+      ER_THD(&thd, ER_TEMPORAL_FUNCTION_OVERFLOW), type_name, str.ptr());
+  if (!thd.is_error()) {
     null_value = true;
   }
 }
@@ -911,18 +911,18 @@ void Item_func::fix_num_length_and_dec() {
 void Item_func_numhybrid::fix_num_length_and_dec() {}
 
 void Item_func::signal_divide_by_null() {
-  THD *thd = current_thd;
-  if (thd->variables.sql_mode & MODE_ERROR_FOR_DIVISION_BY_ZERO)
-    push_warning(thd, Sql_condition::SL_WARNING, ER_DIVISION_BY_ZERO,
-                 ER_THD(thd, ER_DIVISION_BY_ZERO));
+  auto &thd = *current_thd;
+  if (thd.variables.sql_mode & MODE_ERROR_FOR_DIVISION_BY_ZERO)
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_DIVISION_BY_ZERO,
+                 ER_THD(&thd, ER_DIVISION_BY_ZERO));
   null_value = true;
 }
 
 void Item_func::signal_invalid_argument_for_log() {
-  THD *thd = current_thd;
-  push_warning(thd, Sql_condition::SL_WARNING,
+  auto &thd = *current_thd;
+  push_warning(&thd, Sql_condition::SL_WARNING,
                ER_INVALID_ARGUMENT_FOR_LOGARITHM,
-               ER_THD(thd, ER_INVALID_ARGUMENT_FOR_LOGARITHM));
+               ER_THD(&thd, ER_INVALID_ARGUMENT_FOR_LOGARITHM));
   null_value = true;
 }
 
@@ -1223,35 +1223,35 @@ static bool substitute_gc_expression(Item **expr, Item **value,
 
   // A matching expression is found. Substitute the expression with
   // the matching generated column.
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (item_field->returns_array() && value) {
     Json_wrapper wr;
     String str_val, buf;
-    Field_typed_array *afld = down_cast<Field_typed_array *>(item_field->field);
+    auto *const afld = down_cast<Field_typed_array *>(item_field->field);
 
     const Functional_index_error_handler functional_index_error_handler(afld,
-                                                                        thd);
+                                                                        &thd);
 
     if (get_json_atom_wrapper(value, 0, "MEMBER OF", &str_val, &buf, &wr,
                               nullptr, true))
       return true;
 
-    auto to_wr = make_unique_destroy_only<Json_wrapper>(thd->mem_root);
+    auto to_wr = make_unique_destroy_only<Json_wrapper>(thd.mem_root);
     if (to_wr == nullptr) return true;
 
     // Don't substitute if value can't be coerced to field's type
     if (afld->coerce_json_value(&wr, /*no_error=*/true, to_wr.get()))
       return false;
 
-    Item_json *jsn =
-        new (thd->mem_root) Item_json(std::move(to_wr), predicate->item_name);
-    if (jsn == nullptr || jsn->fix_fields(thd, nullptr)) return true;
-    thd->change_item_tree(value, jsn);
+    auto *const jsn =
+        new (thd.mem_root) Item_json(std::move(to_wr), predicate->item_name);
+    if (jsn == nullptr || jsn->fix_fields(&thd, nullptr)) return true;
+    thd.change_item_tree(value, jsn);
   }
-  thd->change_item_tree(expr, item_field);
+  thd.change_item_tree(expr, item_field);
 
   // Adjust the predicate.
-  return predicate->resolve_type(thd);
+  return predicate->resolve_type(&thd);
 }
 
 /**
@@ -1278,24 +1278,24 @@ static void gc_subst_overlaps_contains(Item **func, Item **vals,
   Field *found = nullptr;
   assert(vals_wr.type() != enum_json_type::J_OBJECT &&
          vals_wr.type() != enum_json_type::J_ERROR);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   // Vector of coerced keys
-  Json_array_ptr coerced_keys = create_dom_ptr<Json_array>();
+  auto coerced_keys = create_dom_ptr<Json_array>();
 
   // Find a field that matches the expression
   for (Field &fld : *gc_fields) {
     bool can_use_index = true;
     // Check whether field has usable keys
-    Key_map tkm = fld.part_of_key;
+    auto tkm = fld.part_of_key;
     tkm.intersect(fld.table->keys_in_use_for_query);
 
     if (tkm.is_clear_all() || !fld.is_array()) continue;
-    Functional_index_error_handler func_idx_err_hndl(&fld, thd);
+    Functional_index_error_handler func_idx_err_hndl(&fld, &thd);
     found = nullptr;
 
     get_gc_for_expr(*func, &fld, fld.result_type(), &found);
     if (!found || !found->is_array()) continue;
-    Field_typed_array *afld = down_cast<Field_typed_array *>(found);
+    auto *const afld = down_cast<Field_typed_array *>(found);
     // Check that array's values can be coerced to found field's type
     uint len;
     if (vals_wr.type() == enum_json_type::J_ARRAY)
@@ -1304,7 +1304,7 @@ static void gc_subst_overlaps_contains(Item **func, Item **vals,
       len = 1;
     coerced_keys->clear();
     for (uint i = 0; i < len; i++) {
-      Json_wrapper elt = vals_wr[i];
+      auto elt = vals_wr[i];
       Json_wrapper res;
       if (afld->coerce_json_value(&elt, true, &res)) {
         can_use_index = false;
@@ -1316,18 +1316,18 @@ static void gc_subst_overlaps_contains(Item **func, Item **vals,
     if (can_use_index) break;
   }
   if (!found) return;
-  TABLE *table = found->table;
-  Item_field *subs_item = new Item_field(found);
+  auto *const table = found->table;
+  auto *const subs_item = new Item_field(found);
   if (!subs_item) return;
-  auto res = make_unique_destroy_only<Json_wrapper>(thd->mem_root,
+  auto res = make_unique_destroy_only<Json_wrapper>(thd.mem_root,
                                                     coerced_keys.release());
   if (res == nullptr) return;
-  Item_json *array_arg =
-      new (thd->mem_root) Item_json(std::move(res), (*func)->item_name);
-  if (!array_arg || array_arg->fix_fields(thd, nullptr)) return;
+  auto *const array_arg =
+      new (thd.mem_root) Item_json(std::move(res), (*func)->item_name);
+  if (!array_arg || array_arg->fix_fields(&thd, nullptr)) return;
   table->mark_column_used(found, MARK_COLUMNS_READ);
-  thd->change_item_tree(func, subs_item);
-  thd->change_item_tree(vals, array_arg);
+  thd.change_item_tree(func, subs_item);
+  thd.change_item_tree(vals, array_arg);
 }
 
 /**
@@ -3803,13 +3803,13 @@ double Item_func_rand::val_real() {
       Once events are forwarded rather than recreated,
       the following can be skipped if inside the slave thread
     */
-    THD *const thd = current_thd;
-    if (!thd->rand_used) {
-      thd->rand_used = true;
-      thd->rand_saved_seed1 = thd->rand.seed1;
-      thd->rand_saved_seed2 = thd->rand.seed2;
+    auto &thd = *current_thd;
+    if (!thd.rand_used) {
+      thd.rand_used = true;
+      thd.rand_saved_seed1 = thd.rand.seed1;
+      thd.rand_saved_seed2 = thd.rand.seed2;
     }
-    rand = &thd->rand;
+    rand = &thd.rand;
   }
   return my_rnd(rand);
 }
@@ -3967,16 +3967,16 @@ bool Item_func_min_max::compare_as_dates() const {
 }
 
 bool Item_func_min_max::cmp_datetimes(longlong *value) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   longlong res = 0;
   for (uint i = 0; i < arg_count; i++) {
-    Item **arg = args + i;
+    auto **arg = args + i;
     bool is_null;
-    const longlong tmp =
-        get_datetime_value(thd, &arg, nullptr, temporal_item, &is_null);
+    const auto tmp =
+        get_datetime_value(&thd, &arg, nullptr, temporal_item, &is_null);
 
     // Check if we need to stop (because of error or KILL)  and stop the loop
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       null_value = is_nullable();
       return true;
     }
@@ -4660,15 +4660,15 @@ void udf_handler::cleanup() {
     (re)preparing the UDF function call. The handler allocated by
     udf_handler::fix_fields() will be used in execution.
   */
-  THD *thd = current_thd;
-  if (thd->stmt_arena->is_stmt_prepare() && thd->stmt_arena->is_repreparing)
+  auto &thd = *current_thd;
+  if (thd.stmt_arena->is_stmt_prepare() && thd.stmt_arena->is_repreparing)
     return;
 
   if (m_init_func_called && u_d->func_deinit != nullptr) {
     (*u_d->func_deinit)(&initid);
     m_init_func_called = false;
   }
-  DEBUG_SYNC(current_thd, "udf_handler_destroy_sync");
+  DEBUG_SYNC(&thd, "udf_handler_destroy_sync");
   free_handler();
 }
 
@@ -4861,9 +4861,9 @@ bool udf_handler::fix_fields(THD *thd, Item_result_field *func, uint arg_count,
 bool udf_handler::call_init_func() {
   char init_msg_buff[MYSQL_ERRMSG_SIZE];
   *init_msg_buff = '\0';
-  char *to = num_buffer;
+  auto *to = num_buffer;
   f_args.extension = &m_args_extension;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   for (uint i = 0; i < f_args.arg_count; i++) {
     /*
@@ -4884,19 +4884,19 @@ bool udf_handler::call_init_func() {
         case STRING_RESULT:
         case DECIMAL_RESULT: {
           get_string(i);
-          if (thd->is_error()) return true;
+          if (thd.is_error()) return true;
           break;
         }
         case INT_RESULT:
-          *((longlong *)to) = args[i]->val_int();
-          if (thd->is_error()) return true;
+          *reinterpret_cast<longlong *>(to) = args[i]->val_int();
+          if (thd.is_error()) return true;
           if (args[i]->null_value) continue;
           f_args.args[i] = to;
           to += ALIGN_SIZE(sizeof(longlong));
           break;
         case REAL_RESULT:
-          *((double *)to) = args[i]->val_real();
-          if (thd->is_error()) return true;
+          *reinterpret_cast<double *>(to) = args[i]->val_real();
+          if (thd.is_error()) return true;
           if (args[i]->null_value) continue;
           f_args.args[i] = to;
           to += ALIGN_SIZE(sizeof(double));
@@ -4909,8 +4909,8 @@ bool udf_handler::call_init_func() {
       }
     }
   }
-  Udf_func_init init = u_d->func_init;
-  if ((error = (uchar)init(&initid, &f_args, init_msg_buff))) {
+  const auto init = u_d->func_init;
+  if ((error = static_cast<uchar>(init(&initid, &f_args, init_msg_buff)))) {
     my_error(ER_CANT_INITIALIZE_UDF, MYF(0), u_d->name.str, init_msg_buff);
     return true;
   }
@@ -5295,24 +5295,24 @@ bool Item_source_pos_wait::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_source_pos_wait::val_int() {
   assert(fixed);
-  THD *thd = current_thd;
-  String *log_name = args[0]->val_str(&value);
+  auto &thd = *current_thd;
+  auto *const log_name = args[0]->val_str(&value);
   int event_count = 0;
 
   null_value = false;
-  if (thd->slave_thread || !log_name || !log_name->length()) {
+  if (thd.slave_thread || !log_name || !log_name->length()) {
     null_value = true;
     return 0;
   }
   Master_info *mi;
-  const longlong pos = (ulong)args[1]->val_int();
-  const double timeout = (arg_count >= 3) ? args[2]->val_real() : 0;
+  const auto pos = static_cast<ulong>(args[1]->val_int());
+  const auto timeout = (arg_count >= 3) ? args[2]->val_real() : 0;
   if (timeout < 0) {
-    if (thd->is_strict_mode()) {
+    if (thd.is_strict_mode()) {
       my_error(ER_WRONG_ARGUMENTS, MYF(0), "SOURCE_POS_WAIT.");
     } else {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
-                          ER_THD(thd, ER_WRONG_ARGUMENTS), "SOURCE_POS_WAIT.");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+                          ER_THD(&thd, ER_WRONG_ARGUMENTS), "SOURCE_POS_WAIT.");
       null_value = true;
     }
     return 0;
@@ -5341,7 +5341,7 @@ longlong Item_source_pos_wait::val_int() {
 
   channel_map.unlock();
 
-  if (mi == nullptr || (event_count = mi->rli->wait_for_pos(thd, log_name, pos,
+  if (mi == nullptr || (event_count = mi->rli->wait_for_pos(&thd, log_name, pos,
                                                             timeout)) == -2) {
     null_value = true;
     event_count = 0;
@@ -5610,10 +5610,10 @@ bool Item_func_get_lock::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_get_lock::val_int() {
   assert(fixed);
-  String *res = args[0]->val_str(&value);
-  ulonglong timeout = args[1]->val_int();
+  auto *const res = args[0]->val_str(&value);
+  auto timeout = static_cast<ulonglong>(args[1]->val_int());
   char name[NAME_LEN + 1];
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   DBUG_TRACE;
 
   null_value = true;
@@ -5624,14 +5624,14 @@ longlong Item_func_get_lock::val_int() {
     same other concurrent threads environment. No matter what we return here,
     it's not guaranteed to be same as on master. So we always return 1.
   */
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     null_value = false;
     return 1;
   }
 
   if (check_and_convert_ull_name(name, res)) return 0;
 
-  DBUG_PRINT("info", ("lock %s, thd=%lu", name, (ulong)thd->real_id));
+  DBUG_PRINT("info", ("lock %s, thd=%lu", name, (ulong)thd.real_id));
 
   /*
     Convert too big and negative timeout values to INT_MAX32.
@@ -5645,8 +5645,8 @@ longlong Item_func_get_lock::val_int() {
   std::string ull_key(pointer_cast<const char *>(ull_request.key.ptr()),
                       ull_request.key.length());
 
-  const auto it = thd->ull_hash.find(ull_key);
-  if (it != thd->ull_hash.end()) {
+  const auto it = thd.ull_hash.find(ull_key);
+  if (it != thd.ull_hash.end()) {
     /* Recursive lock. */
     it->second->refs++;
     null_value = false;
@@ -5655,10 +5655,10 @@ longlong Item_func_get_lock::val_int() {
 
   User_level_lock_wait_error_handler error_handler;
 
-  thd->push_internal_handler(&error_handler);
-  bool error =
-      thd->mdl_context.acquire_lock(&ull_request, static_cast<ulong>(timeout));
-  (void)thd->pop_internal_handler();
+  thd.push_internal_handler(&error_handler);
+  const auto error =
+      thd.mdl_context.acquire_lock(&ull_request, static_cast<ulong>(timeout));
+  (void)thd.pop_internal_handler();
 
   if (error) {
     /*
@@ -5670,19 +5670,18 @@ longlong Item_func_get_lock::val_int() {
     return 0;
   }
 
-  User_level_lock *ull = nullptr;
-  ull = reinterpret_cast<User_level_lock *>(
+  auto *ull = reinterpret_cast<User_level_lock *>(
       my_malloc(key_memory_User_level_lock, sizeof(User_level_lock), MYF(0)));
 
   if (ull == nullptr) {
-    thd->mdl_context.release_lock(ull_request.ticket);
+    thd.mdl_context.release_lock(ull_request.ticket);
     return 0;
   }
 
   ull->ticket = ull_request.ticket;
   ull->refs = 1;
 
-  thd->ull_hash.emplace(ull_key, ull);
+  thd.ull_hash.emplace(ull_key, ull);
   null_value = false;
 
   return 1;
@@ -5714,9 +5713,9 @@ bool Item_func_release_lock::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_release_lock::val_int() {
   assert(fixed);
-  String *res = args[0]->val_str(&value);
+  auto *const res = args[0]->val_str(&value);
   char name[NAME_LEN + 1];
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   DBUG_TRACE;
 
   null_value = true;
@@ -5728,9 +5727,9 @@ longlong Item_func_release_lock::val_int() {
   MDL_key ull_key;
   ull_key.mdl_key_init(MDL_key::USER_LEVEL_LOCK, "", name);
 
-  const auto it = thd->ull_hash.find(
+  const auto it = thd.ull_hash.find(
       std::string(pointer_cast<const char *>(ull_key.ptr()), ull_key.length()));
-  if (it == thd->ull_hash.end()) {
+  if (it == thd.ull_hash.end()) {
     /*
       When RELEASE_LOCK() is called for lock which is not owned by the
       connection it should return 0 or NULL depending on whether lock
@@ -5738,19 +5737,18 @@ longlong Item_func_release_lock::val_int() {
     */
     MDL_lock_get_owner_thread_id_visitor get_owner_visitor;
 
-    if (thd->mdl_context.find_lock_owner(&ull_key, &get_owner_visitor))
-      return 0;
+    if (thd.mdl_context.find_lock_owner(&ull_key, &get_owner_visitor)) return 0;
 
     null_value = get_owner_visitor.get_owner_id() == 0;
 
     return 0;
   }
-  User_level_lock *ull = it->second;
+  auto *const ull = it->second;
 
   null_value = false;
   if (--ull->refs == 0) {
-    thd->ull_hash.erase(it);
-    thd->mdl_context.release_lock(ull->ticket);
+    thd.ull_hash.erase(it);
+    thd.mdl_context.release_lock(ull->ticket);
     my_free(ull);
   }
   return 1;
@@ -5772,17 +5770,17 @@ bool Item_func_release_all_locks::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_release_all_locks::val_int() {
   assert(fixed);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   uint result = 0;
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->ull_hash) {
-    User_level_lock *ull = key_and_value.second;
-    thd->mdl_context.release_lock(ull->ticket);
+  for (const auto &key_and_value : thd.ull_hash) {
+    auto *const ull = key_and_value.second;
+    thd.mdl_context.release_lock(ull->ticket);
     result += ull->refs;
     my_free(ull);
   }
-  thd->ull_hash.clear();
+  thd.ull_hash.clear();
 
   return result;
 }
@@ -5814,9 +5812,9 @@ bool Item_func_is_free_lock::do_itemize(Parse_context *pc, Item **res) {
 longlong Item_func_is_free_lock::val_int() {
   assert(fixed);
   value.length(0);
-  String *res = args[0]->val_str(&value);
+  auto *const res = args[0]->val_str(&value);
   char name[NAME_LEN + 1];
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   null_value = true;
 
@@ -5827,7 +5825,7 @@ longlong Item_func_is_free_lock::val_int() {
 
   MDL_lock_get_owner_thread_id_visitor get_owner_visitor;
 
-  if (thd->mdl_context.find_lock_owner(&ull_key, &get_owner_visitor)) return 0;
+  if (thd.mdl_context.find_lock_owner(&ull_key, &get_owner_visitor)) return 0;
 
   null_value = false;
   return (get_owner_visitor.get_owner_id() == 0);
@@ -5856,9 +5854,9 @@ bool Item_func_is_used_lock::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_is_used_lock::val_int() {
   assert(fixed);
-  String *res = args[0]->val_str(&value);
+  auto *const res = args[0]->val_str(&value);
   char name[NAME_LEN + 1];
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   null_value = true;
 
@@ -5869,9 +5867,9 @@ longlong Item_func_is_used_lock::val_int() {
 
   MDL_lock_get_owner_thread_id_visitor get_owner_visitor;
 
-  if (thd->mdl_context.find_lock_owner(&ull_key, &get_owner_visitor)) return 0;
+  if (thd.mdl_context.find_lock_owner(&ull_key, &get_owner_visitor)) return 0;
 
-  const my_thread_id thread_id = get_owner_visitor.get_owner_id();
+  const auto thread_id = get_owner_visitor.get_owner_id();
   if (thread_id == 0) return 0;
 
   null_value = false;
@@ -5887,10 +5885,10 @@ bool Item_func_last_insert_id::do_itemize(Parse_context *pc, Item **res) {
 }
 
 longlong Item_func_last_insert_id::val_int() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   assert(fixed);
   if (arg_count) {
-    const longlong value = args[0]->val_int();
+    const auto value = args[0]->val_int();
     null_value = args[0]->null_value;
     /*
       LAST_INSERT_ID(X) must affect the client's mysql_insert_id() as
@@ -5899,12 +5897,12 @@ longlong Item_func_last_insert_id::val_int() {
       LAST_INSERT_ID(X) take precedence over an generated auto_increment
       value for this row.
     */
-    thd->arg_of_last_insert_id_function = true;
-    thd->first_successful_insert_id_in_prev_stmt = value;
+    thd.arg_of_last_insert_id_function = true;
+    thd.first_successful_insert_id_in_prev_stmt = value;
     return value;
   }
   return static_cast<longlong>(
-      thd->read_first_successful_insert_id_in_prev_stmt());
+      thd.read_first_successful_insert_id_in_prev_stmt());
 }
 
 bool Item_func_benchmark::do_itemize(Parse_context *pc, Item **res) {
@@ -5921,19 +5919,19 @@ longlong Item_func_benchmark::val_int() {
   char buff[MAX_FIELD_WIDTH];
   String tmp(buff, sizeof(buff), &my_charset_bin);
   my_decimal tmp_decimal;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   ulonglong loop_count;
 
-  loop_count = (ulonglong)args[0]->val_int();
+  loop_count = static_cast<ulonglong>(args[0]->val_int());
 
   if (args[0]->null_value ||
-      (!args[0]->unsigned_flag && (((longlong)loop_count) < 0))) {
+      (!args[0]->unsigned_flag && (static_cast<longlong>(loop_count) < 0))) {
     if (!args[0]->null_value) {
       char errbuff[22];
-      llstr(((longlong)loop_count), errbuff);
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      llstr(static_cast<longlong>(loop_count), errbuff);
+      push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WRONG_VALUE_FOR_TYPE,
-                          ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE), "count",
+                          ER_THD(&thd, ER_WRONG_VALUE_FOR_TYPE), "count",
                           errbuff, "benchmark");
     }
 
@@ -5941,32 +5939,32 @@ longlong Item_func_benchmark::val_int() {
     return 0;
   }
 
-  const int result_type = args[1]->result_type();
+  const auto result_type = args[1]->result_type();
 
   null_value = false;
   switch (result_type) {
     case REAL_RESULT:
-      for (ulonglong loop = 0; loop < loop_count && !thd->killed; loop++) {
+      for (ulonglong loop = 0; loop < loop_count && !thd.killed; loop++) {
         (void)args[1]->val_real();
-        if (thd->is_error()) return error_int();
+        if (thd.is_error()) return error_int();
       }
       break;
     case INT_RESULT:
-      for (ulonglong loop = 0; loop < loop_count && !thd->killed; loop++) {
+      for (ulonglong loop = 0; loop < loop_count && !thd.killed; loop++) {
         (void)args[1]->val_int();
-        if (thd->is_error()) return error_int();
+        if (thd.is_error()) return error_int();
       }
       break;
     case STRING_RESULT:
-      for (ulonglong loop = 0; loop < loop_count && !thd->killed; loop++) {
+      for (ulonglong loop = 0; loop < loop_count && !thd.killed; loop++) {
         (void)args[1]->val_str(&tmp);
-        if (thd->is_error()) return error_int();
+        if (thd.is_error()) return error_int();
       }
       break;
     case DECIMAL_RESULT:
-      for (ulonglong loop = 0; loop < loop_count && !thd->killed; loop++) {
+      for (ulonglong loop = 0; loop < loop_count && !thd.killed; loop++) {
         (void)args[1]->val_decimal(&tmp_decimal);
-        if (thd->is_error()) return error_int();
+        if (thd.is_error()) return error_int();
       }
       break;
     case ROW_RESULT:
@@ -6038,15 +6036,14 @@ bool Item_func_sleep::do_itemize(Parse_context *pc, Item **res) {
 /** This function is just used to create tests with time gaps. */
 
 longlong Item_func_sleep::val_int() {
-  THD *thd = current_thd;
-  Interruptible_wait timed_cond(thd);
+  auto &thd = *current_thd;
+  Interruptible_wait timed_cond(&thd);
   mysql_cond_t cond;
-  double timeout;
   int error;
 
   assert(fixed);
 
-  timeout = args[0]->val_real();
+  auto timeout = args[0]->val_real();
 
   /*
     Report error or warning depending on the value of SQL_MODE.
@@ -6055,12 +6052,12 @@ longlong Item_func_sleep::val_int() {
   */
 
   if (args[0]->null_value || timeout < 0) {
-    if (!thd->lex->is_ignore() && thd->is_strict_mode()) {
+    if (!thd.lex->is_ignore() && thd.is_strict_mode()) {
       my_error(ER_WRONG_ARGUMENTS, MYF(0), "sleep.");
       return 0;
     } else
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
-                          ER_THD(thd, ER_WRONG_ARGUMENTS), "sleep.");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+                          ER_THD(&thd, ER_WRONG_ARGUMENTS), "sleep.");
   }
   /*
     On 64-bit OSX mysql_cond_timedwait() waits forever
@@ -6073,23 +6070,23 @@ longlong Item_func_sleep::val_int() {
   */
   if (timeout < 0.00001) return 0;
 
-  timed_cond.set_timeout((ulonglong)(timeout * 1000000000.0));
+  timed_cond.set_timeout(static_cast<ulonglong>(timeout * 1000000000.0));
 
   mysql_cond_init(key_item_func_sleep_cond, &cond);
   mysql_mutex_lock(&LOCK_item_func_sleep);
 
-  thd->ENTER_COND(&cond, &LOCK_item_func_sleep, &stage_user_sleep, nullptr);
+  thd.ENTER_COND(&cond, &LOCK_item_func_sleep, &stage_user_sleep, nullptr);
 
   error = 0;
-  thd_wait_begin(thd, THD_WAIT_SLEEP);
-  while (!thd->killed) {
+  thd_wait_begin(&thd, THD_WAIT_SLEEP);
+  while (!thd.killed) {
     error = timed_cond.wait(&cond, &LOCK_item_func_sleep);
     if (is_timeout(error)) break;
     error = 0;
   }
-  thd_wait_end(thd);
+  thd_wait_end(&thd);
   mysql_mutex_unlock(&LOCK_item_func_sleep);
-  thd->EXIT_COND(nullptr);
+  thd.EXIT_COND(nullptr);
 
   mysql_cond_destroy(&cond);
 
@@ -6785,12 +6782,12 @@ type_conversion_status Item_func_set_user_var::save_in_field(
 String *Item_func_get_user_var::val_str(String *str) {
   assert(fixed);
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (var_entry == nullptr &&
-      get_var_with_binlog(thd, thd->lex->sql_command, name, &var_entry))
+      get_var_with_binlog(&thd, thd.lex->sql_command, name, &var_entry))
     return error_str();
   if (var_entry == nullptr) return error_str();  // No such variable
-  String *res = var_entry->val_str(&null_value, str, decimals);
+  auto *const res = var_entry->val_str(&null_value, str, decimals);
   if (res && !my_charset_same(res->charset(), collation.collation)) {
     String tmpstr;
     uint error;
@@ -8250,9 +8247,9 @@ bool Item_func_row_count::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_row_count::val_int() {
   assert(fixed);
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  return thd->get_row_count_func();
+  return thd.get_row_count_func();
 }
 
 Item_func_sp::Item_func_sp(const POS &pos, const LEX_STRING &db_name,
@@ -8266,8 +8263,8 @@ Item_func_sp::Item_func_sp(const POS &pos, const LEX_STRING &db_name,
   null_on_null = false;
   set_nullable(true);
   set_stored_program();
-  THD *thd = current_thd;
-  m_name = new (thd->mem_root)
+  auto &thd = *current_thd;
+  m_name = new (thd.mem_root)
       sp_name(to_lex_cstring(db_name), fn_name, use_explicit_name);
 }
 
@@ -8305,9 +8302,9 @@ void Item_func_sp::cleanup() {
 }
 
 const char *Item_func_sp::func_name() const {
-  const THD *thd = current_thd;
+  const auto &thd = *current_thd;
   /* Calculate length to avoid reallocation of string for sure */
-  const size_t len =
+  const auto len =
       (((m_name->m_explicit_name ? m_name->m_db.length : 0) +
         m_name->m_name.length) *
            2 +                              // characters*quoting
@@ -8315,14 +8312,15 @@ const char *Item_func_sp::func_name() const {
        (m_name->m_explicit_name ? 3 : 0) +  // '`', '`' and '.' for the db
        1 +                                  // end of string
        ALIGN_SIZE(1));                      // to avoid String reallocation
-  String qname((char *)thd->mem_root->Alloc(len), len, system_charset_info);
+  String qname(static_cast<char *>(thd.mem_root->Alloc(len)), len,
+               system_charset_info);
 
   qname.length(0);
   if (m_name->m_explicit_name) {
-    append_identifier(thd, &qname, m_name->m_db.str, m_name->m_db.length);
+    append_identifier(&thd, &qname, m_name->m_db.str, m_name->m_db.length);
     qname.append('.');
   }
-  append_identifier(thd, &qname, m_name->m_name.str, m_name->m_name.length);
+  append_identifier(&thd, &qname, m_name->m_name.str, m_name->m_name.length);
   return qname.ptr();
 }
 
@@ -8499,30 +8497,30 @@ bool Item_func_sp::val_json(Json_wrapper *result) {
 */
 
 bool Item_func_sp::execute() {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  assert(!thd->lex->is_explain() || thd->lex->is_explain_analyze);
+  assert(!thd.lex->is_explain() || thd.lex->is_explain_analyze);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, m_name_resolution_ctx->view_error_handler,
+      &thd, m_name_resolution_ctx->view_error_handler,
       m_name_resolution_ctx->view_error_handler_arg);
 
   // Bind to an instance of the stored function:
   if (m_sp == nullptr) {
-    m_sp = sp_setup_routine(thd, enum_sp_type::FUNCTION, m_name,
-                            &thd->sp_func_cache);
+    m_sp = sp_setup_routine(&thd, enum_sp_type::FUNCTION, m_name,
+                            &thd.sp_func_cache);
     if (m_sp == nullptr) return true;
     if (sp_result_field != nullptr) {
       assert(sp_result_field->table->in_use == nullptr);
-      sp_result_field->table->in_use = thd;
+      sp_result_field->table->in_use = &thd;
     }
   }
 
   /* Execute function and store the return value in the field. */
 
-  if (execute_impl(thd)) {
+  if (execute_impl(&thd)) {
     null_value = true;
-    if (thd->killed) thd->send_kill_message();
+    if (thd.killed) thd.send_kill_message();
     return true;
   }
 
@@ -8913,8 +8911,8 @@ longlong Item_func_can_access_database::val_int() {
   schema_name_ptr->c_ptr_safe();
 
   // Check if schema is hidden.
-  THD *thd = current_thd;
-  if (is_hidden_by_ndb(thd, schema_name_ptr, nullptr)) return 0;
+  auto &thd = *current_thd;
+  if (is_hidden_by_ndb(&thd, schema_name_ptr, nullptr)) return 0;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return 1;
@@ -8931,12 +8929,12 @@ longlong Item_func_can_access_database::val_int() {
   }
 
   // Check access
-  Security_context *sctx = thd->security_context();
+  auto *const sctx = thd.security_context();
   if (!(sctx->master_access(schema_name_ptr->ptr()) &
             (DB_OP_ACLS | SHOW_DB_ACL) ||
-        sctx->check_db_level_access(thd, schema_name_ptr->ptr(),
+        sctx->check_db_level_access(&thd, schema_name_ptr->ptr(),
                                     schema_name_ptr->length()) ||
-        !check_grant_db(thd, schema_name_ptr->ptr()))) {
+        !check_grant_db(&thd, schema_name_ptr->ptr()))) {
     return 0;
   }
 
@@ -8962,8 +8960,8 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
   table_name_ptr->c_ptr_safe();
 
   // Check if table is hidden.
-  THD *thd = current_thd;
-  if (is_hidden_by_ndb(thd, schema_name_ptr, table_name_ptr)) return false;
+  auto &thd = *current_thd;
+  if (is_hidden_by_ndb(&thd, schema_name_ptr, table_name_ptr)) return false;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return true;
@@ -8981,8 +8979,8 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
 
   // Check access
   Access_bitmask db_access = 0;
-  if (check_access(thd, SELECT_ACL, schema_name_ptr->ptr(), &db_access, nullptr,
-                   false, true))
+  if (check_access(&thd, SELECT_ACL, schema_name_ptr->ptr(), &db_access,
+                   nullptr, false, true))
     return false;
 
   Table_ref table_list;
@@ -8996,13 +8994,13 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
     if (db_access & TABLE_OP_ACLS) return true;
 
     // Check table access
-    if (check_grant(thd, TABLE_OP_ACLS, &table_list, true, 1, true))
+    if (check_grant(&thd, TABLE_OP_ACLS, &table_list, true, 1, true))
       return false;
   } else  // Trigger check.
   {
     // Check trigger access
     if (check_trigger_acl &&
-        check_table_access(thd, TRIGGER_ACL, &table_list, false, 1, true))
+        check_table_access(&thd, TRIGGER_ACL, &table_list, false, 1, true))
       return false;
   }
 
@@ -9048,12 +9046,12 @@ longlong Item_func_can_access_table::val_int() {
 longlong Item_func_can_access_user::val_int() {
   DBUG_TRACE;
 
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   // Read user, host
   String user_name;
-  String *user_name_ptr = args[0]->val_str(&user_name);
+  auto *const user_name_ptr = args[0]->val_str(&user_name);
   String host_name;
-  String *host_name_ptr = args[1]->val_str(&host_name);
+  auto *const host_name_ptr = args[1]->val_str(&host_name);
   if (host_name_ptr == nullptr || user_name_ptr == nullptr) {
     null_value = true;
     return 0;
@@ -9064,13 +9062,12 @@ longlong Item_func_can_access_user::val_int() {
   user_name_ptr->c_ptr_safe();
   MYSQL_LEX_STRING user_str = {const_cast<char *>(user_name_ptr->ptr()),
                                user_name_ptr->length()};
-  MYSQL_LEX_STRING
-  host_str = {const_cast<char *>(host_name_ptr->ptr()),
-              host_name_ptr->length()};
+  MYSQL_LEX_STRING host_str = {const_cast<char *>(host_name_ptr->ptr()),
+                               host_name_ptr->length()};
   LEX_USER user;
-  if (!LEX_USER::init(&user, thd, &user_str, &host_str)) return 0;
+  if (!LEX_USER::init(&user, &thd, &user_str, &host_str)) return 0;
 
-  return acl_can_access_user(thd, &user) ? 1 : 0;
+  return acl_can_access_user(&thd, &user) ? 1 : 0;
 }
 
 /**
@@ -9170,9 +9167,9 @@ longlong Item_func_can_access_routine::val_int() {
     my_casedn_str(files_charset_info, schema_name_ptr->ptr());
   }
 
-  THD *thd = current_thd;
-  const bool full_access = has_full_view_routine_access(
-      thd, schema_name_ptr->ptr(), user_name.str, host_name.str);
+  auto &thd = *current_thd;
+  const auto full_access = has_full_view_routine_access(
+      &thd, schema_name_ptr->ptr(), user_name.str, host_name.str);
 
   if (check_full_access) {
     return full_access ? 1 : 0;
@@ -9180,7 +9177,7 @@ longlong Item_func_can_access_routine::val_int() {
   assert(sp_type == enum_sp_type::PROCEDURE ||
          sp_type == enum_sp_type::FUNCTION || sp_type == enum_sp_type::LIBRARY);
   if (!full_access && !has_partial_view_routine_access(
-                          thd, schema_name_ptr->ptr(), routine_name_ptr->ptr(),
+                          &thd, schema_name_ptr->ptr(), routine_name_ptr->ptr(),
                           enum_sp_type_to_acl_type(sp_type))) {
     return 0;
   }
@@ -9207,7 +9204,7 @@ longlong Item_func_can_access_event::val_int() {
 
   // Read schema_name
   String schema_name;
-  String *schema_name_ptr = args[0]->val_str(&schema_name);
+  auto *const schema_name_ptr = args[0]->val_str(&schema_name);
   if (schema_name_ptr == nullptr) {
     null_value = true;
     return 0;
@@ -9217,8 +9214,8 @@ longlong Item_func_can_access_event::val_int() {
   schema_name_ptr->c_ptr_safe();
 
   // Check if schema is hidden.
-  THD *thd = current_thd;
-  if (is_hidden_by_ndb(thd, schema_name_ptr, nullptr)) return 0;
+  auto &thd = *current_thd;
+  if (is_hidden_by_ndb(&thd, schema_name_ptr, nullptr)) return 0;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return 1;
@@ -9232,7 +9229,7 @@ longlong Item_func_can_access_event::val_int() {
   }
 
   // Check access
-  if (check_access(thd, EVENT_ACL, schema_name_ptr->ptr(), nullptr, nullptr,
+  if (check_access(&thd, EVENT_ACL, schema_name_ptr->ptr(), nullptr, nullptr,
                    false, true)) {
     return 0;
   }
@@ -9335,12 +9332,12 @@ longlong Item_func_can_access_column::val_int() {
   table_name_ptr->c_ptr_safe();
 
   // Check if table is hidden.
-  THD *thd = current_thd;
-  if (is_hidden_by_ndb(thd, schema_name_ptr, table_name_ptr)) return 0;
+  auto &thd = *current_thd;
+  if (is_hidden_by_ndb(&thd, schema_name_ptr, table_name_ptr)) return 0;
 
   // Read column_name.
   String column_name;
-  String *column_name_ptr = args[2]->val_str(&column_name);
+  auto *const column_name_ptr = args[2]->val_str(&column_name);
   if (column_name_ptr == nullptr) {
     null_value = true;
     return 0;
@@ -9364,12 +9361,12 @@ longlong Item_func_can_access_column::val_int() {
     my_casedn_str(files_charset_info, table_name_ptr->ptr());
   }
 
-  if (check_access(thd, SELECT_ACL, schema_name_ptr->ptr(),
+  if (check_access(&thd, SELECT_ACL, schema_name_ptr->ptr(),
                    &grant_info.privilege, nullptr, false, true))
     return 0;
 
-  const Access_bitmask col_access =
-      get_column_grant(thd, &grant_info, schema_name_ptr->ptr(),
+  const auto col_access =
+      get_column_grant(&thd, &grant_info, schema_name_ptr->ptr(),
                        table_name_ptr->ptr(), column_name_ptr->ptr()) &
       COL_ACLS;
   if (!col_access) {
@@ -9451,27 +9448,27 @@ longlong Item_func_can_access_view::val_int() {
   if (view_options->get("view_valid", &is_view_valid)) return 0;
 
   // Show warning/error if view is invalid.
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   const String db_str(schema_name_ptr->c_ptr_safe(), system_charset_info);
   const String name_str(table_name_ptr->c_ptr_safe(), system_charset_info);
   if (!is_view_valid &&
-      !thd->lex->m_IS_table_stats.check_error_for_key(db_str, name_str)) {
-    const std::string err_message = push_view_warning_or_error(
-        current_thd, schema_name_ptr->ptr(), table_name_ptr->ptr());
+      !thd.lex->m_IS_table_stats.check_error_for_key(db_str, name_str)) {
+    const auto err_message = push_view_warning_or_error(
+        &thd, schema_name_ptr->ptr(), table_name_ptr->ptr());
 
     /*
       Cache the error message, so that we do not show the same error multiple
       times.
      */
-    thd->lex->m_IS_table_stats.store_error_message(db_str, name_str, nullptr,
-                                                   err_message.c_str());
+    thd.lex->m_IS_table_stats.store_error_message(db_str, name_str, nullptr,
+                                                  err_message.c_str());
   }
 
   //
   // Check if definer user/host has access.
   //
 
-  Security_context *sctx = thd->security_context();
+  auto *const sctx = thd.security_context();
 
   // NOTE: this is a copy/paste from sp_head::set_definer().
 
@@ -9501,8 +9498,8 @@ longlong Item_func_can_access_view::val_int() {
   table_list.table_name = table_name_ptr->ptr();
   table_list.table_name_length = table_name_ptr->length();
 
-  if (!check_table_access(thd, (SHOW_VIEW_ACL | SELECT_ACL), &table_list, false,
-                          1, true))
+  if (!check_table_access(&thd, (SHOW_VIEW_ACL | SELECT_ACL), &table_list,
+                          false, 1, true))
     return 1;
 
   return 0;
@@ -9537,18 +9534,18 @@ longlong Item_func_is_visible_dd_object::val_int() {
   }
 
   null_value = false;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
-  auto table_type =
+  const auto table_type =
       static_cast<dd::Abstract_table::enum_hidden_type>(args[0]->val_int());
 
-  bool show_table = (table_type == dd::Abstract_table::HT_VISIBLE);
+  auto show_table = (table_type == dd::Abstract_table::HT_VISIBLE);
 
   // Make I_S.TABLES show the hidden system view 'show_statistics' for
   // testing purpose.
   DBUG_EXECUTE_IF("fetch_system_view_definition", { return 1; });
 
-  if (thd->lex->m_extended_show)
+  if (thd.lex->m_extended_show)
     show_table =
         show_table || (table_type == dd::Abstract_table::HT_HIDDEN_DDL);
 
@@ -9556,9 +9553,9 @@ longlong Item_func_is_visible_dd_object::val_int() {
 
   // Skip generated invisible primary key and key columns.
   if (arg_count == 3 && !args[2]->is_null() &&
-      !thd->variables.show_gipk_in_create_table_and_information_schema) {
+      !thd.variables.show_gipk_in_create_table_and_information_schema) {
     String options;
-    String *options_ptr = args[2]->val_str(&options);
+    auto *const options_ptr = args[2]->val_str(&options);
 
     if (options_ptr != nullptr) {
       // Read options from properties
@@ -9585,7 +9582,7 @@ longlong Item_func_is_visible_dd_object::val_int() {
   }
 
   bool show_non_table_objects;
-  if (thd->lex->m_extended_show)
+  if (thd.lex->m_extended_show)
     show_non_table_objects = true;
   else
     show_non_table_objects = (args[1]->val_bool() == false);

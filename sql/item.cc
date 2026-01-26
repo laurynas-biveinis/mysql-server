@@ -1818,11 +1818,11 @@ const CHARSET_INFO *Item::default_charset() {
 type_conversion_status Item::save_in_field_no_warnings(Field *field,
                                                        bool no_conversions) {
   DBUG_TRACE;
-  TABLE *table = field->table;
-  THD *thd = current_thd;
-  const enum_check_fields tmp = thd->check_for_truncated_fields;
-  my_bitmap_map *old_map = dbug_tmp_use_all_columns(table, table->write_set);
-  const sql_mode_t sql_mode = thd->variables.sql_mode;
+  auto *const table = field->table;
+  auto &thd = *current_thd;
+  const auto tmp = thd.check_for_truncated_fields;
+  auto *const old_map = dbug_tmp_use_all_columns(table, table->write_set);
+  const auto sql_mode = thd.variables.sql_mode;
   /*
     For cases like data truncation still warning is reported here. Which was
     avoided before with THD::abort_on_warning flag. Since the flag is removed
@@ -1830,16 +1830,16 @@ type_conversion_status Item::save_in_field_no_warnings(Field *field,
     MODE_ERROR_FOR_DIVISION_BY_ZERO are merged with strict mode, removing even
     strict modes from sql_mode here to avoid warnings.
   */
-  thd->variables.sql_mode &=
+  thd.variables.sql_mode &=
       ~(MODE_NO_ZERO_IN_DATE | MODE_NO_ZERO_DATE | MODE_STRICT_ALL_TABLES |
         MODE_STRICT_TRANS_TABLES);
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  const type_conversion_status res = save_in_field(field, no_conversions);
+  const auto res = save_in_field(field, no_conversions);
 
-  thd->check_for_truncated_fields = tmp;
+  thd.check_for_truncated_fields = tmp;
   dbug_tmp_restore_column_map(table->write_set, old_map);
-  thd->variables.sql_mode = sql_mode;
+  thd.variables.sql_mode = sql_mode;
   return res;
 }
 
@@ -2858,10 +2858,10 @@ bool agg_item_collations_for_comparison(DTCollation &c, const char *fname,
   @returns false if successful, true if error
 */
 bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   for (uint i = 0; i < nargs; i++) {
-    Item *arg = args[i];
+    auto *const arg = args[i];
     size_t dummy_offset;
     if (!String::needs_conversion(1, arg->collation.collation, coll.collation,
                                   &dummy_offset)) {
@@ -2873,7 +2873,7 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
           coll.collation != arg->collation.collation &&
           (my_charset_same(coll.collation, arg->collation.collation) ||
            coll.collation == &my_charset_bin)) {
-        Item_string *string = down_cast<Item_string *>(arg);
+        auto *const string = down_cast<Item_string *>(arg);
         string->collation.set(coll.collation);
         string->set_value_collation();
       }
@@ -2898,10 +2898,10 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
       continue;
 
     // Non-const values are converted at runtime
-    if (!arg->may_evaluate_const(thd)) {
+    if (!arg->may_evaluate_const(&thd)) {
       continue;
     }
-    Item *conv = arg->convert_charset(thd, coll.collation);
+    auto *const conv = arg->convert_charset(&thd, coll.collation);
     if (conv == nullptr) return true;
 
     assert(conv->fixed);
@@ -2909,8 +2909,8 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
     conv->disable_constant_propagation(nullptr);
 
     // Update the Item pointer in-place
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(args + i, conv);
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(args + i, conv);
     } else {
       args[i] = conv;
     }
@@ -6558,8 +6558,9 @@ Item *Item_field::replace_item_field(uchar *arg) {
     if (info->m_outer_field != nullptr)  // have made one already, reuse it
       return info->m_outer_field;
 
-    THD *const thd = current_thd;
-    Item_field *outer_field = new (thd->mem_root) Item_field(thd, info->m_item);
+    auto &thd = *current_thd;
+    auto *const outer_field =
+        new (thd.mem_root) Item_field(&thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -6572,8 +6573,7 @@ Item *Item_field::replace_item_field(uchar *arg) {
 }
 
 bool Item_default_value::collect_item_field_or_view_ref_processor(uchar *argp) {
-  Collect_item_fields_or_view_refs *info =
-      pointer_cast<Collect_item_fields_or_view_refs *>(argp);
+  auto *const info = pointer_cast<Collect_item_fields_or_view_refs *>(argp);
   if (info->is_stopped(this)) return false;
 
   List_iterator<Item> item_list_it(*info->m_item_fields_or_view_refs);
@@ -6596,11 +6596,11 @@ bool Item_default_value::collect_item_field_or_view_ref_processor(uchar *argp) {
 */
 
 Item *Item_default_value::replace_item_field(uchar *argp) {
-  auto *info = pointer_cast<Item::Item_field_replacement *>(argp);
+  auto *const info = pointer_cast<Item::Item_field_replacement *>(argp);
   if (info->m_default_value == Item::Item_field_replacement::Mode::CONFLATE)
     return Item_field::Item::replace_item_field(argp);
 
-  Item_field *f = down_cast<Item_field *>(this->arg->real_item());
+  auto *const f = down_cast<Item_field *>(this->arg->real_item());
   if (f->field == info->m_target &&
       info->m_default_value ==
           Item::Item_field_replacement::Mode::DEFAULT_VALUE) {
@@ -6608,8 +6608,9 @@ Item *Item_default_value::replace_item_field(uchar *argp) {
 
     // The field is an outer reference, so we cannot reuse transformed query
     // block's Item_field; make a new one for this query block
-    THD *const thd = current_thd;
-    Item_field *outer_field = new (thd->mem_root) Item_field(thd, info->m_item);
+    auto &thd = *current_thd;
+    auto *const outer_field =
+        new (thd.mem_root) Item_field(&thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -6729,18 +6730,18 @@ String *Item::check_well_formed_result(String *str, bool send_error,
 
   if (validate_string(cs, str->ptr(), str->length(), &valid_length,
                       &length_error)) {
-    const char *str_end = str->ptr() + str->length();
-    const char *print_byte = str->ptr() + valid_length;
-    THD *thd = current_thd;
+    const auto *const str_end = str->ptr() + str->length();
+    const auto *const print_byte = str->ptr() + valid_length;
+    auto &thd = *current_thd;
     char hexbuf[7];
-    const size_t diff = min(size_t(str_end - print_byte), size_t(3));
+    const auto diff = min(size_t(str_end - print_byte), size_t(3));
     octet2hex(hexbuf, print_byte, diff);
     if (send_error && length_error) {
       my_error(ER_INVALID_CHARACTER_STRING, MYF(0), cs->csname, hexbuf);
       return nullptr;
     }
     if (truncate && length_error) {
-      if (thd->is_strict_mode()) {
+      if (thd.is_strict_mode()) {
         null_value = true;
         str = nullptr;
       } else {
@@ -6748,8 +6749,8 @@ String *Item::check_well_formed_result(String *str, bool send_error,
       }
     }
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_INVALID_CHARACTER_STRING,
-        ER_THD(thd, ER_INVALID_CHARACTER_STRING), cs->csname, hexbuf);
+        &thd, Sql_condition::SL_WARNING, ER_INVALID_CHARACTER_STRING,
+        ER_THD(&thd, ER_INVALID_CHARACTER_STRING), cs->csname, hexbuf);
   }
   return str;
 }
@@ -7566,10 +7567,10 @@ longlong Item_hex_string::val_int() {
         }
         *errptr++ = '\'';
         *errptr++ = 0;
-        THD *thd = current_thd;
+        auto &thd = *current_thd;
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-            ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "BINARY", errbuff);
+            &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+            ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), "BINARY", errbuff);
         return 0;
       }
   }
@@ -7773,8 +7774,8 @@ bool Item_json::val_time(Time_val *time) {
 }
 
 Item *Item_json::clone_item() const {
-  THD *const thd = current_thd;
-  auto wr = make_unique_destroy_only<Json_wrapper>(thd->mem_root,
+  auto &thd = *current_thd;
+  auto wr = make_unique_destroy_only<Json_wrapper>(thd.mem_root,
                                                    m_value->clone_dom());
   if (wr == nullptr) return nullptr;
   return new Item_json(std::move(wr), item_name);
@@ -9452,7 +9453,7 @@ uint64_t Item_default_value::hash() {
 
 type_conversion_status Item_default_value::save_in_field_inner(
     Field *field_arg, bool no_conversions) {
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   if (!arg) {
     if ((field_arg->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
          field_arg->m_default_val_expr == nullptr) &&
@@ -9463,15 +9464,15 @@ type_conversion_status Item_default_value::save_in_field_inner(
       }
 
       if (context->view_error_handler) {
-        Table_ref *view = m_table_ref->top_table();
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        auto *const view = m_table_ref->top_table();
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_NO_DEFAULT_FOR_VIEW_FIELD,
-                            ER_THD(thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view->db,
+                            ER_THD(&thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view->db,
                             view->table_name);
       } else {
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
-            ER_THD(thd, ER_NO_DEFAULT_FOR_FIELD), field_arg->field_name);
+            &thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
+            ER_THD(&thd, ER_NO_DEFAULT_FOR_FIELD), field_arg->field_name);
       }
       return TYPE_ERR_BAD_VALUE;
     }
@@ -9489,7 +9490,7 @@ type_conversion_status Item_default_value::save_in_field_inner(
     }
 
     field_arg->set_default();
-    return field_arg->validate_stored_val(current_thd);
+    return field_arg->validate_stored_val(&thd);
   }
   return Item_field::save_in_field_inner(field_arg, no_conversions);
 }
@@ -10736,9 +10737,9 @@ type_conversion_status Item_cache_str::save_in_field_inner(
 
 bool Item_cache_row::allocate(uint num) {
   item_count = num;
-  THD *thd = current_thd;
-  return (!(values = (Item_cache **)thd->mem_calloc(sizeof(Item_cache *) *
-                                                    item_count)));
+  auto &thd = *current_thd;
+  return (!(values = static_cast<Item_cache **>(
+                thd.mem_calloc(sizeof(Item_cache *) * item_count))));
 }
 
 bool Item_cache_row::setup(Item *item) {
@@ -11304,10 +11305,10 @@ void convert_and_print(const String *from_str, String *to_str,
     from_str->print(to_str);  // already in to_cs, no need to convert
   } else                      // need to convert
   {
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
     LEX_STRING lex_str;
-    thd->convert_string(&lex_str, to_cs, from_str->ptr(), from_str->length(),
-                        from_str->charset());
+    thd.convert_string(&lex_str, to_cs, from_str->ptr(), from_str->length(),
+                       from_str->charset());
     const String tmp(lex_str.str, lex_str.length, to_cs);
     tmp.print(to_str);
   }
