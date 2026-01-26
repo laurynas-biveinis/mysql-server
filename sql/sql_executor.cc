@@ -3678,13 +3678,13 @@ int report_handler_error(TABLE *table, int error) {
 int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
   int error;
   DBUG_TRACE;
-  TABLE *table = tab->table();
-  THD *const thd = tab->join()->thd;
+  auto *const table = tab->table();
+  auto &thd = *tab->join()->thd;
   table->const_table = true;
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   if (table->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE) {
-    const enum_sql_command sql_command = tab->join()->thd->lex->sql_command;
+    const auto sql_command = thd.lex->sql_command;
     if (sql_command == SQLCOM_UPDATE_MULTI || sql_command == SQLCOM_UPDATE ||
         sql_command == SQLCOM_DELETE_MULTI || sql_command == SQLCOM_DELETE) {
       /*
@@ -3728,7 +3728,7 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
 
   if (error) {
     // Promote error to fatal if an actual error was reported
-    if (thd->is_error()) error = 1;
+    if (thd.is_error()) error = 1;
     /* Mark for EXPLAIN that the row was not found */
     pos->filter_effect = 1.0;
     pos->rows_fetched = 0.0;
@@ -3741,12 +3741,12 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
     // We cannot handle outer-joined tables with expensive join conditions here:
     assert(!tab->join_cond()->cost().IsExpensive());
     if (tab->join_cond()->val_int() == 0) table->set_null_row();
-    if (thd->is_error()) return 1;
+    if (thd.is_error()) return 1;
   }
 
   /* Check appearance of new constant items in Item_multi_eq objects */
-  JOIN *const join = tab->join();
-  if (join->where_cond && update_const_equal_items(*thd, join->where_cond, tab))
+  auto *const join = tab->join();
+  if (join->where_cond && update_const_equal_items(thd, join->where_cond, tab))
     return 1;
   Table_ref *tbl;
   for (tbl = join->query_block->leaf_tables; tbl; tbl = tbl->next_leaf) {
@@ -3755,7 +3755,7 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
     do {
       embedded = embedding;
       if (embedded->join_cond_optim() &&
-          update_const_equal_items(*thd, embedded->join_cond_optim(), tab))
+          update_const_equal_items(thd, embedded->join_cond_optim(), tab))
         return 1;
       embedding = embedded->embedding;
     } while (embedding && embedding->nested_join->m_tables.front() == embedded);
