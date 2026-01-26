@@ -691,32 +691,32 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
     return;
   }
 
-  const enum_mysql_show_type show_var_type = show_var->type;
+  const auto show_var_type = show_var->type;
   assert(show_var_type == SHOW_SYS);
-  THD *current_thread = current_thd;
+  auto &current_thread = *current_thd;
 
   strncpy(m_name_str, show_var->name, sizeof(m_name_str) - 1);
   m_name_str[sizeof(m_name_str) - 1] = 0;
   m_name_length = strlen(m_name_str);
 
   /* Block remote target thread from updating this system variable. */
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_lock(&target_thd->LOCK_thd_sysvar);
   }
   /* Block system variable additions or deletions. */
   mysql_mutex_lock(&LOCK_global_system_variables);
 
-  auto *system_var = (sys_var *)show_var->value;
+  auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
   m_charset = system_var->charset(target_thd);
   m_type = system_var->show_type();
   m_scope = system_var->scope();
 
   /* Get the value of the system variable. */
-  const char *value;
-  value = get_one_variable_ext(current_thread, target_thd, show_var,
-                               query_scope, show_var_type, nullptr, &m_charset,
-                               m_value_str, &m_value_length);
+  const auto *const value =
+      get_one_variable_ext(&current_thread, target_thd, show_var, query_scope,
+                           show_var_type, nullptr, &m_charset, m_value_str,
+                           &m_value_length);
 
   m_value_length = std::min(m_value_length, size_t{SHOW_VAR_FUNC_BUFF_SIZE});
 
@@ -727,7 +727,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
   m_value_str[m_value_length] = 0;
 
   mysql_mutex_unlock(&LOCK_global_system_variables);
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_unlock(&target_thd->LOCK_thd_sysvar);
   }
 
@@ -742,20 +742,20 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var) {
     return;
   }
 
-  const THD *current_thread = current_thd;
+  const auto &current_thread = *current_thd;
 
   strncpy(m_name_str, show_var->name, sizeof(m_name_str) - 1);
   m_name_str[sizeof(m_name_str) - 1] = 0;
   m_name_length = strlen(m_name_str);
 
   /* Block remote target thread from updating this system variable. */
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_lock(&target_thd->LOCK_thd_sysvar);
   }
   /* Block system variable additions or deletions. */
   mysql_mutex_lock(&LOCK_global_system_variables);
 
-  auto *system_var = (sys_var *)show_var->value;
+  auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
   m_charset = system_var->charset(target_thd);
   m_type = system_var->show_type();
@@ -820,7 +820,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var) {
     pv->unlock();
   }
   mysql_mutex_unlock(&LOCK_global_system_variables);
-  if (target_thd != current_thread) {
+  if (target_thd != &current_thread) {
     mysql_mutex_unlock(&target_thd->LOCK_thd_sysvar);
   }
 
@@ -1554,10 +1554,9 @@ void reset_pfs_status_stats() {
   during a query. This can happen when a plugin is loaded or unloaded.
 */
 void system_variable_warning() {
-  THD *thd = current_thd;
-  assert(thd != nullptr);
-  push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
-  push_warning(thd, ER_SYSVAR_CHANGE_DURING_QUERY);
+  auto &thd = *current_thd;
+  push_warning(&thd, ER_WARN_TOO_FEW_RECORDS);
+  push_warning(&thd, ER_SYSVAR_CHANGE_DURING_QUERY);
 }
 
 /**
@@ -1565,8 +1564,7 @@ void system_variable_warning() {
   This can happen when a plugin is loaded or unloaded.
 */
 void status_variable_warning() {
-  THD *thd = current_thd;
-  assert(thd != nullptr);
-  push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
-  push_warning(thd, ER_GLOBSTAT_CHANGE_DURING_QUERY);
+  auto &thd = *current_thd;
+  push_warning(&thd, ER_WARN_TOO_FEW_RECORDS);
+  push_warning(&thd, ER_GLOBSTAT_CHANGE_DURING_QUERY);
 }

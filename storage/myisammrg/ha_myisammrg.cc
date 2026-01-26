@@ -385,8 +385,8 @@ int ha_myisammrg::open(const char *name, int mode [[maybe_unused]],
 */
 
 int ha_myisammrg::add_children_list(void) {
-  Table_ref *parent_l = this->table->pos_in_table_list;
-  THD *thd = table->in_use;
+  auto *const parent_l = this->table->pos_in_table_list;
+  auto &thd = *table->in_use;
   List_iterator_fast<Mrg_child_def> it(child_def_list);
   Mrg_child_def *mrg_child_def;
   DBUG_TRACE;
@@ -422,14 +422,14 @@ int ha_myisammrg::add_children_list(void) {
     char *db;
     char *table_name;
 
-    db = (char *)thd->memdup(mrg_child_def->db.str,
-                             mrg_child_def->db.length + 1);
-    table_name = (char *)thd->memdup(mrg_child_def->name.str,
-                                     mrg_child_def->name.length + 1);
+    db = static_cast<char *>(
+        thd.memdup(mrg_child_def->db.str, mrg_child_def->db.length + 1));
+    table_name = static_cast<char *>(
+        thd.memdup(mrg_child_def->name.str, mrg_child_def->name.length + 1));
 
     if (db == nullptr || table_name == nullptr) return 1;
 
-    child_l = new (thd->mem_root) Table_ref(
+    child_l = new (thd.mem_root) Table_ref(
         db, mrg_child_def->db.length, table_name, mrg_child_def->name.length,
         table_name, parent_l->lock_descriptor().type);
 
@@ -473,7 +473,7 @@ int ha_myisammrg::add_children_list(void) {
       SRO locks don't require similar handling since they are never upgraded and
       underlying tables are always properly protected by thr_lock.c locks.
     */
-    if (!thd->locked_tables_mode &&
+    if (!thd.locked_tables_mode &&
         parent_l->mdl_request.type == MDL_SHARED_UPGRADABLE)
       child_l->mdl_request.set_type(MDL_SHARED_NO_WRITE);
     /* Link Table_ref object into the children list. */
@@ -498,8 +498,8 @@ int ha_myisammrg::add_children_list(void) {
     the tail of the table list in order to be able correctly add more
     elements to it (e.g. as part of prelocking process).
   */
-  if (thd->lex->query_tables_last == &parent_l->next_global)
-    thd->lex->query_tables_last = this->children_last_l;
+  if (thd.lex->query_tables_last == &parent_l->next_global)
+    thd.lex->query_tables_last = this->children_last_l;
   /*
     The branch below works only when re-executing a prepared
     statement or a stored routine statement:
@@ -510,8 +510,8 @@ int ha_myisammrg::add_children_list(void) {
     (*) A double update is, e.g. when a user issues UPDATE t1 and
     t1 has an AFTER UPDATE trigger that also modifies t1.
   */
-  if (thd->lex->query_tables_own_last == &parent_l->next_global)
-    thd->lex->query_tables_own_last = this->children_last_l;
+  if (thd.lex->query_tables_own_last == &parent_l->next_global)
+    thd.lex->query_tables_own_last = this->children_last_l;
 
 end:
   return 0;
@@ -875,7 +875,7 @@ int ha_myisammrg::detach_children(void) {
   }
 
   if (this->children_l) {
-    THD *thd = table->in_use;
+    auto &thd = *table->in_use;
 
     /* Clear TABLE references. */
     for (child_l = this->children_l;; child_l = child_l->next_global) {
@@ -917,8 +917,8 @@ int ha_myisammrg::detach_children(void) {
       need to adjust LEX::query_tables_last member to point to the
       new last element of the list.
     */
-    if (thd->lex->query_tables_last == this->children_last_l)
-      thd->lex->query_tables_last = this->children_l->prev_global;
+    if (thd.lex->query_tables_last == this->children_last_l)
+      thd.lex->query_tables_last = this->children_l->prev_global;
 
     /*
       If the statement requires prelocking, and prelocked
@@ -926,8 +926,8 @@ int ha_myisammrg::detach_children(void) {
       last own table pointer to point at prev_global of the merge
       parent.
     */
-    if (thd->lex->query_tables_own_last == this->children_last_l)
-      thd->lex->query_tables_own_last = this->children_l->prev_global;
+    if (thd.lex->query_tables_own_last == this->children_last_l)
+      thd.lex->query_tables_own_last = this->children_l->prev_global;
 
     /* Terminate child list. So it cannot be tried to remove again. */
     *this->children_last_l = nullptr;
@@ -1264,7 +1264,7 @@ void ha_myisammrg::update_create_info(HA_CREATE_INFO *create_info) {
 
   if (!(create_info->used_fields & HA_CREATE_USED_UNION)) {
     Table_ref *child_table;
-    THD *thd = current_thd;
+    auto &thd = *current_thd;
 
     create_info->merge_list.next = &create_info->merge_list.first;
     create_info->merge_list.elements = 0;
@@ -1273,13 +1273,14 @@ void ha_myisammrg::update_create_info(HA_CREATE_INFO *create_info) {
       for (child_table = children_l;; child_table = child_table->next_global) {
         Table_ref *ptr;
 
-        if (!(ptr = (Table_ref *)thd->mem_calloc(sizeof(Table_ref)))) goto err;
+        if (!(ptr = static_cast<Table_ref *>(thd.mem_calloc(sizeof(Table_ref)))))
+          goto err;
 
-        if (!(ptr->table_name = thd->strmake(child_table->table_name,
-                                             child_table->table_name_length)))
+        if (!(ptr->table_name = thd.strmake(child_table->table_name,
+                                            child_table->table_name_length)))
           goto err;
         if (child_table->db &&
-            !(ptr->db = thd->strmake(child_table->db, child_table->db_length)))
+            !(ptr->db = thd.strmake(child_table->db, child_table->db_length)))
           goto err;
 
         create_info->merge_list.elements++;
@@ -1305,14 +1306,14 @@ int ha_myisammrg::create(const char *name, TABLE *, HA_CREATE_INFO *create_info,
                          dd::Table *) {
   char buff[FN_REFLEN];
   const char **table_names, **pos;
-  Table_ref *tables = create_info->merge_list.first;
-  THD *thd = current_thd;
-  size_t dirlgt = dirname_length(name);
+  auto *tables = create_info->merge_list.first;
+  auto &thd = *current_thd;
+  const auto dirlgt = dirname_length(name);
   DBUG_TRACE;
 
   /* Allocate a table_names array in thread mem_root. */
-  if (!(table_names = (const char **)thd->alloc(
-            (create_info->merge_list.elements + 1) * sizeof(char *))))
+  if (!(table_names = static_cast<const char **>(
+            thd.alloc((create_info->merge_list.elements + 1) * sizeof(char *)))))
     return HA_ERR_OUT_OF_MEM; /* purecov: inspected */
 
   /* Create child path names. */
@@ -1346,7 +1347,7 @@ int ha_myisammrg::create(const char *name, TABLE *, HA_CREATE_INFO *create_info,
       table_name += dirlgt;
       length -= dirlgt;
     }
-    if (!(table_name = thd->strmake(table_name, length)))
+    if (!(table_name = thd.strmake(table_name, length)))
       return HA_ERR_OUT_OF_MEM; /* purecov: inspected */
 
     *pos++ = table_name;
@@ -1363,7 +1364,7 @@ int ha_myisammrg::create(const char *name, TABLE *, HA_CREATE_INFO *create_info,
 void ha_myisammrg::append_create_info(String *packet) {
   const char *current_db;
   size_t db_length;
-  const THD *thd = current_thd;
+  const auto &thd = *current_thd;
   Table_ref *open_table, *first;
 
   if (file->merge_insert_method != MERGE_INSERT_DISABLED) {
@@ -1388,10 +1389,10 @@ void ha_myisammrg::append_create_info(String *packet) {
     /* Report database for mapped table if it isn't in current database */
     if (db.length &&
         (db_length != db.length || strncmp(current_db, db.str, db.length))) {
-      append_identifier(thd, packet, db.str, db.length);
+      append_identifier(&thd, packet, db.str, db.length);
       packet->append('.');
     }
-    append_identifier(thd, packet, open_table->table_name,
+    append_identifier(&thd, packet, open_table->table_name,
                       open_table->table_name_length);
     if (&open_table->next_global == children_last_l) break;
   }

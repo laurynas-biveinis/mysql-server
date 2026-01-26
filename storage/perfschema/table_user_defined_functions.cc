@@ -83,9 +83,8 @@ PFS_engine_table *table_user_defined_functions::create(
     PFS_engine_table_share *) {
   auto *t = new table_user_defined_functions();
   if (t != nullptr) {
-    THD *thd = current_thd;
-    assert(thd != nullptr);
-    t->materialize(thd);
+    auto &thd = *current_thd;
+    t->materialize(&thd);
   }
   return t;
 }

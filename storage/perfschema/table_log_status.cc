@@ -138,10 +138,10 @@ static bool iter_storage_engines_register(THD *, plugin_ref plugin, void *arg) {
 
 int table_log_status::make_row() {
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
 
   /* Report an error if THD has no BACKUP_ADMIN privilege */
-  Security_context *sctx = thd->security_context();
+  auto *const sctx = thd.security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("BACKUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "BACKUP_ADMIN");
     return HA_ERR_RECORD_DELETED;
@@ -248,7 +248,7 @@ int table_log_status::make_row() {
   */
   {
     st_register_hton_arg args = {&resources, &json_storage_engines};
-    error = plugin_foreach(thd, iter_storage_engines_register,
+    error = plugin_foreach(&thd, iter_storage_engines_register,
                            MYSQL_STORAGE_ENGINE_PLUGIN, &args);
     if (error || DBUG_EVALUATE_IF("log_status_oom_se", 1, 0)) {
       my_error(ER_UNABLE_TO_COLLECT_LOG_STATUS, MYF(0), "STORAGE_ENGINE",
@@ -263,7 +263,7 @@ int table_log_status::make_row() {
     (*it)->lock();
   }
 
-  DBUG_SIGNAL_WAIT_FOR(thd, "pause_collecting_instance_logs_info",
+  DBUG_SIGNAL_WAIT_FOR(&thd, "pause_collecting_instance_logs_info",
                        "reached_collecting_instance_logs_info",
                        "continue_collecting_instance_logs_info");
 

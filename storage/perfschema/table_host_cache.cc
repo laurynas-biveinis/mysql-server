@@ -120,9 +120,8 @@ bool PFS_index_host_cache_by_host::match(const row_host_cache *row) {
 PFS_engine_table *table_host_cache::create(PFS_engine_table_share *) {
   auto *t = new table_host_cache();
   if (t != nullptr) {
-    THD *thd = current_thd;
-    assert(thd != nullptr);
-    t->materialize(thd);
+    auto &thd = *current_thd;
+    t->materialize(&thd);
   }
   return t;
 }
