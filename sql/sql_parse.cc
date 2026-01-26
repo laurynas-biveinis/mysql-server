@@ -2696,10 +2696,10 @@ bool alloc_query(THD &thd, const char *packet, size_t packet_length) {
   return false;
 }
 
-bool sp_process_definer(THD *thd) {
+bool sp_process_definer(THD &thd) {
   DBUG_TRACE;
 
-  LEX *lex = thd->lex;
+  auto *const lex = thd.lex;
 
   /*
     If the definer is not specified, this means that CREATE-statement missed
@@ -2727,17 +2727,17 @@ bool sp_process_definer(THD *thd) {
   */
 
   if (!lex->definer) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    lex->definer = create_default_definer(thd);
+    lex->definer = create_default_definer(&thd);
 
     /* Error has been already reported. */
     if (lex->definer == nullptr) return true;
 
-    if (thd->slave_thread && lex->sphead)
+    if (thd.slave_thread && lex->sphead)
       lex->sphead->m_chistics->suid = SP_IS_NOT_SUID;
   }
-  if (check_valid_definer(thd, lex->definer)) return true;
+  if (check_valid_definer(&thd, lex->definer)) return true;
 
   return false;
 }
@@ -4493,7 +4493,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (import_error) goto error;
       }
 
-      if (sp_process_definer(thd)) goto error;
+      if (sp_process_definer(*thd)) goto error;
 
       /*
         Record the CURRENT_USER in binlog. The CURRENT_USER is used on slave to

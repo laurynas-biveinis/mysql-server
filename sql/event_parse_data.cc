@@ -615,7 +615,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
     thd->lex->set_using_hypergraph_optimizer(
         thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-    if (sp_process_definer(thd)) {
+    if (sp_process_definer(*thd)) {
       return true;
     }
 
