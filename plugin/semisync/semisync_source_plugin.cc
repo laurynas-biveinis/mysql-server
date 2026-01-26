@@ -186,15 +186,15 @@ static int repl_semi_after_send_event(Binlog_transmit_param *param,
       repl_semisync->skipReplicaReply(event_buf, param->server_id,
                                       skipped_log_file, skipped_log_pos);
     else {
-      THD *thd = current_thd;
+      auto &thd = *current_thd;
       /*
         Possible errors in reading replica reply are ignored deliberately
         because we do not want dump thread to quit on this. Error
         messages are already reported.
       */
       (void)repl_semisync->readReplicaReply(
-          thd->get_protocol_classic()->get_net(), event_buf);
-      thd->clear_error();
+          thd.get_protocol_classic()->get_net(), event_buf);
+      thd.clear_error();
     }
   }
   return 0;

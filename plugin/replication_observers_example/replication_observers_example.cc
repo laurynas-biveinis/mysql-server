@@ -1016,11 +1016,11 @@ bool test_channel_service_interface_relay_log_renamed() {
                         CHANNEL_APPLIER_THREAD, true);
 
   if (error) {
-    THD *thd = current_thd;
-    thd->clear_error();
+    auto &thd = *current_thd;
+    thd.clear_error();
 #if !defined(NDEBUG)
     const char act[] = "now SIGNAL reached_sql_thread_startup_failed";
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
 #endif
   } else {
 #if !defined(NDEBUG)

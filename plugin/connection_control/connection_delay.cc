@@ -311,16 +311,15 @@ void set_connection_delay_IS_table(TABLE *t) { connection_delay_IS_table = t; }
 int connection_delay_IS_table_writer(const uchar *ptr,
                                      void *arg [[maybe_unused]]) {
   /* Always return "no match" so that we go through all entries */
-  THD *thd = current_thd;
-  const Connection_event_record *const *entry;
-  const Connection_event_record *entry_info;
-  entry = reinterpret_cast<const Connection_event_record *const *>(ptr);
-  entry_info = *entry;
+  auto &thd = *current_thd;
+  const auto *const *const entry =
+      reinterpret_cast<const Connection_event_record *const *>(ptr);
+  const auto *const entry_info = *entry;
   connection_delay_IS_table->field[0]->store((char *)entry_info->get_userhost(),
                                              entry_info->get_length(),
                                              system_charset_info);
   connection_delay_IS_table->field[1]->store(entry_info->get_count(), true);
-  if (schema_table_store_record(thd, connection_delay_IS_table)) return 1;
+  if (schema_table_store_record(&thd, connection_delay_IS_table)) return 1;
   /* Always return "no match" so that we go over all entries in the hash */
   return 0;
 }
