@@ -19544,7 +19544,7 @@ static int copy_data_between_tables(
         goto err; /* purecov: inspected */
       }
       mem_root_deque<Item *> fields(thd->mem_root);
-      if (setup_order(thd, select->base_ref_items, &tables, &fields, order))
+      if (setup_order(*thd, select->base_ref_items, &tables, &fields, order))
         goto err;
     }
     fsort.reset(new (thd->mem_root) Filesort(

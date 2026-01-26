@@ -4656,7 +4656,7 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     must be recreated during optimization to create tmp table columns.
   */
   if (m_order_arg_count > 0 && !m_null_resolved &&
-      setup_order(thd, Ref_item_array(args, arg_count), context->table_list,
+      setup_order(*thd, Ref_item_array(args, arg_count), context->table_list,
                   &fields, order_array.begin()))
     return true;
 

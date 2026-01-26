@@ -883,7 +883,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
     assert(!select->group_list.elements);
     if (select->setup_base_ref_items(thd)) return true; /* purecov: inspected */
-    if (setup_order(thd, select->base_ref_items, &tables, &select->fields,
+    if (setup_order(*thd, select->base_ref_items, &tables, &select->fields,
                     select->order_list.first))
       return true;
   }

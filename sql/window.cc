@@ -701,7 +701,7 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
       return true;
     }
 
-    if (find_order_in_list(thd, ref_item_array, tables, order, fields, false,
+    if (find_order_in_list(*thd, ref_item_array, tables, order, fields, false,
                            true))
       return true;
     oi = *order->item;

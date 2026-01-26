@@ -406,7 +406,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // Set up the ORDER BY clause
   all_fields_count = fields.size();
   if (order_list.elements) {
-    if (setup_order(thd, base_ref_items, get_table_list(), &fields,
+    if (setup_order(*thd, base_ref_items, get_table_list(), &fields,
                     order_list.first))
       return true;
   }
@@ -802,7 +802,7 @@ bool Query_block::prepare_values(THD *thd) {
     not necessary since this construct cannot be aggregated.
   */
   const size_t all_fields_count = fields.size();
-  if (is_ordered() && setup_order(thd, base_ref_items, get_table_list(),
+  if (is_ordered() && setup_order(*thd, base_ref_items, get_table_list(),
                                   &fields, order_list.first)) {
     return true;
   }
@@ -4198,7 +4198,7 @@ bool Query_block::empty_order_list(Query_block *sl) {
     true  if error occurred
 */
 
-bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
+bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
                         Table_ref *tables, ORDER *order,
                         mem_root_deque<Item *> *fields, bool is_group_field,
                         bool is_window_order) {
@@ -4211,9 +4211,9 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
   enum_resolution_type resolution;
 
   if (order_item->type() == Item::INT_ITEM) { /* Order by position */
-    uint count = (uint)order_item->val_int();
+    auto count = static_cast<uint>(order_item->val_int());
     if (count == 0 || count > CountVisibleFields(*fields)) {
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), order_item->full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), order_item->full_name(), thd.where);
       return true;
     }
     order->item = &ref_item_array[count - 1];
@@ -4234,16 +4234,16 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
     // 'a' in the order by would not be resolved so find_item_in_list below
     // would fail.
     const bool saved_group_fix_field =
-        thd->lex->current_query_block()->group_fix_field;
-    if (is_group_field) thd->lex->current_query_block()->group_fix_field = true;
-    if ((!order_item->fixed && (order_item->fix_fields(thd, order->item) ||
+        thd.lex->current_query_block()->group_fix_field;
+    if (is_group_field) thd.lex->current_query_block()->group_fix_field = true;
+    if ((!order_item->fixed && (order_item->fix_fields(&thd, order->item) ||
                                 (order_item = *order->item)->check_cols(1))))
       return true;
-    thd->lex->current_query_block()->group_fix_field = saved_group_fix_field;
+    thd.lex->current_query_block()->group_fix_field = saved_group_fix_field;
   }
 
   /* Lookup the current GROUP/ORDER field in the SELECT clause. */
-  if (find_item_in_list(thd, order_item, fields, &select_item, &counter,
+  if (find_item_in_list(&thd, order_item, fields, &select_item, &counter,
                         &resolution)) {
     return true;
   }
@@ -4259,7 +4259,7 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       for this name (in case if we would perform lookup in all tables).
     */
     if (resolution == RESOLVED_BEHIND_ALIAS && !order_item->fixed &&
-        order_item->fix_fields(thd, order->item))
+        order_item->fix_fields(&thd, order->item))
       return true;
 
     /*
@@ -4273,8 +4273,8 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       Item_ident *find_ident = down_cast<Item_ident *>(order_item);
       Table_ref *saved = find_ident->m_table_ref;
       find_ident->m_table_ref = nullptr;
-      if (find_field_in_tables(thd, find_ident, tables, nullptr,
-                               REPORT_NO_ERRORS, thd->want_privilege, &result,
+      if (find_field_in_tables(&thd, find_ident, tables, nullptr,
+                               REPORT_NO_ERRORS, thd.want_privilege, &result,
                                &from_field, &ref_field))
         return true;
       find_ident->m_table_ref = saved;
@@ -4310,7 +4310,7 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       */
       if ((*order->item)->real_item() != (*select_item)->real_item()) {
         Item::Cleanup_after_removal_context ctx(
-            thd->lex->current_query_block());
+            thd.lex->current_query_block());
         (*order->item)
             ->walk(&Item::clean_up_after_removal, walk_options,
                    pointer_cast<uchar *>(&ctx));
@@ -4335,9 +4335,9 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
       table expression, cf. SQL 2016 section 7.15 SR 4)
     */
     if (!is_window_order) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
-                          ER_THD(thd, ER_NON_UNIQ_ERROR),
-                          ((Item_ident *)order_item)->field_name, thd->where);
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
+                          ER_THD(&thd, ER_NON_UNIQ_ERROR),
+                          ((Item_ident *)order_item)->field_name, thd.where);
     }
   }
 
@@ -4387,18 +4387,18 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
     is_window_order is used to signal that we do not accept outer references
   */
   const bool save_group_fix_field =
-      thd->lex->current_query_block()->group_fix_field;
+      thd.lex->current_query_block()->group_fix_field;
   const bool save_window_order =
-      thd->lex->current_query_block()->m_window_order_fix_field;
-  thd->lex->current_query_block()->group_fix_field = is_group_field;
-  thd->lex->current_query_block()->m_window_order_fix_field = is_window_order;
+      thd.lex->current_query_block()->m_window_order_fix_field;
+  thd.lex->current_query_block()->group_fix_field = is_group_field;
+  thd.lex->current_query_block()->m_window_order_fix_field = is_window_order;
 
   bool ret =
-      (!order_item->fixed && (order_item->fix_fields(thd, order->item) ||
+      (!order_item->fixed && (order_item->fix_fields(&thd, order->item) ||
                               (order_item = *order->item)->check_cols(1)));
 
-  thd->lex->current_query_block()->group_fix_field = save_group_fix_field;
-  thd->lex->current_query_block()->m_window_order_fix_field = save_window_order;
+  thd.lex->current_query_block()->group_fix_field = save_group_fix_field;
+  thd.lex->current_query_block()->m_window_order_fix_field = save_window_order;
 
   if (ret) return true; /* Wrong field. */
 
@@ -4452,15 +4452,15 @@ bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
   @returns false if success, true if error.
 */
 
-bool setup_order(THD *thd, Ref_item_array ref_item_array, Table_ref *tables,
+bool setup_order(THD &thd, Ref_item_array ref_item_array, Table_ref *tables,
                  mem_root_deque<Item *> *fields, ORDER *order) {
   DBUG_TRACE;
 
   assert(order);
 
-  Query_block *const select = thd->lex->current_query_block();
+  auto *const select = thd.lex->current_query_block();
 
-  thd->where = "order clause";
+  thd.where = "order clause";
 
   const bool for_set_operation =
       select->master_query_expression()->is_set_operation() &&
@@ -4536,7 +4536,7 @@ bool setup_order(THD *thd, Ref_item_array ref_item_array, Table_ref *tables,
       return true;
     }
     if ((*order->item)->data_type() == MYSQL_TYPE_INVALID &&
-        (*order->item)->propagate_type(thd, MYSQL_TYPE_VARCHAR))
+        (*order->item)->propagate_type(&thd, MYSQL_TYPE_VARCHAR))
       return true;
   }
   return false;
@@ -4638,7 +4638,7 @@ bool Query_block::setup_group(THD *thd) {
   thd->where = "group statement";
 
   for (ORDER *group = group_list.first; group; group = group->next) {
-    if (find_order_in_list(thd, base_ref_items, get_table_list(), group,
+    if (find_order_in_list(*thd, base_ref_items, get_table_list(), group,
                            &fields, true, false))
       return true;
 

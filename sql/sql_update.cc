@@ -1853,7 +1853,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   }
   if (select->order_list.first) {
     mem_root_deque<Item *> fields(thd->mem_root);
-    if (setup_order(thd, select->base_ref_items, table_list, &fields,
+    if (setup_order(*thd, select->base_ref_items, table_list, &fields,
                     select->order_list.first))
       return true;
   }

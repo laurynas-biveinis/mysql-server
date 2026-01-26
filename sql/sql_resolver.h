@@ -49,12 +49,12 @@ class mem_root_deque;
 
 void propagate_nullability(mem_root_deque<Table_ref *> *tables, bool nullable);
 
-bool setup_order(THD *thd, Ref_item_array ref_item_array, Table_ref *tables,
+bool setup_order(THD &thd, Ref_item_array ref_item_array, Table_ref *tables,
                  mem_root_deque<Item *> *fields, ORDER *order);
 bool validate_gc_assignment(const mem_root_deque<Item *> &fields,
                             const mem_root_deque<Item *> &values, TABLE *tab);
 
-bool find_order_in_list(THD *thd, Ref_item_array ref_item_array,
+bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
                         Table_ref *tables, ORDER *order,
                         mem_root_deque<Item *> *fields, bool is_group_field,
                         bool is_window_order);
