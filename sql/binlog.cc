@@ -6186,17 +6186,17 @@ int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD *thd,
 */
 
 bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
-  THD *const thd = event_info->thd;
+  auto &thd = *event_info->thd;
   constexpr bool error = true;
   DBUG_TRACE;
 
-  if (thd->binlog_evt_union.do_union) {
+  if (thd.binlog_evt_union.do_union) {
     /*
       In Stored function; Remember that function call caused an update.
       We will log the function call to the binary log on function exit
     */
-    thd->binlog_evt_union.unioned_events = true;
-    thd->binlog_evt_union.unioned_events_trans |=
+    thd.binlog_evt_union.unioned_events = true;
+    thd.binlog_evt_union.unioned_events_trans |=
         event_info->is_using_trans_cache();
     return false;
   }
@@ -6212,12 +6212,12 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
     same statement and result in data loss on slave. Hence in this case we
     force the end_stmt to be true.
   */
-  bool const end_stmt =
-      (thd->in_sub_stmt && thd->lex->sql_command == SQLCOM_SAVEPOINT)
+  const auto end_stmt =
+      (thd.in_sub_stmt && thd.lex->sql_command == SQLCOM_SAVEPOINT)
           ? true
-          : (thd->locked_tables_mode && thd->lex->requires_prelocking());
-  if (thd->binlog_flush_pending_rows_event(end_stmt,
-                                           event_info->is_using_trans_cache()))
+          : (thd.locked_tables_mode && thd.lex->requires_prelocking());
+  if (thd.binlog_flush_pending_rows_event(end_stmt,
+                                          event_info->is_using_trans_cache()))
     return error;
 
   /*
@@ -6231,10 +6231,10 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
       "do the involved tables match (to be implemented)
       binlog_[wild_]{do|ignore}_table?" (WL#1049)"
     */
-    const char *local_db = event_info->get_db();
-    if (!(thd->variables.option_bits & OPTION_BIN_LOG) ||
-        (thd->lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT &&
-         thd->lex->sql_command != SQLCOM_SAVEPOINT &&
+    const auto *const local_db = event_info->get_db();
+    if (!(thd.variables.option_bits & OPTION_BIN_LOG) ||
+        (thd.lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT &&
+         thd.lex->sql_command != SQLCOM_SAVEPOINT &&
          (!event_info->is_no_filter_event() &&
           !binlog_filter->db_ok(local_db))))
       return false;
@@ -6242,10 +6242,10 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
     assert(event_info->is_using_trans_cache() ||
            event_info->is_using_stmt_cache());
 
-    if (binlog_start_trans_and_stmt(thd, event_info)) return error;
+    if (binlog_start_trans_and_stmt(&thd, event_info)) return error;
 
-    const bool is_trans_cache = event_info->is_using_trans_cache();
-    binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+    const auto is_trans_cache = event_info->is_using_trans_cache();
+    auto *const cache_mngr = thd_get_cache_mngr(&thd);
     binlog_cache_data *const cache_data =
         cache_mngr->get_binlog_cache_data(is_trans_cache);
 
@@ -6259,35 +6259,38 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
        of the SQL command. If row-based binlogging, Insert_id, Rand
        and other kind of "setting context" events are not needed.
     */
-    if (!thd->is_current_stmt_binlog_format_row()) {
-      if (thd->stmt_depends_on_first_successful_insert_id_in_prev_stmt) {
+    if (!thd.is_current_stmt_binlog_format_row()) {
+      if (thd.stmt_depends_on_first_successful_insert_id_in_prev_stmt) {
         Intvar_log_event e(
-            thd,
-            (uchar)mysql::binlog::event::Intvar_event::LAST_INSERT_ID_EVENT,
-            thd->first_successful_insert_id_in_prev_stmt_for_binlog,
+            &thd,
+            static_cast<uchar>(
+                mysql::binlog::event::Intvar_event::LAST_INSERT_ID_EVENT),
+            thd.first_successful_insert_id_in_prev_stmt_for_binlog,
             event_info->event_cache_type, event_info->event_logging_type);
         if (cache_data->write_event(&e)) goto err;
       }
-      if (thd->auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements() > 0) {
+      if (thd.auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements() > 0) {
         DBUG_PRINT(
             "info",
             ("number of auto_inc intervals: %u",
-             thd->auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements()));
+             thd.auto_inc_intervals_in_cur_stmt_for_binlog.nb_elements()));
         Intvar_log_event e(
-            thd, (uchar)mysql::binlog::event::Intvar_event::INSERT_ID_EVENT,
-            thd->auto_inc_intervals_in_cur_stmt_for_binlog.minimum(),
+            &thd,
+            static_cast<uchar>(
+                mysql::binlog::event::Intvar_event::INSERT_ID_EVENT),
+            thd.auto_inc_intervals_in_cur_stmt_for_binlog.minimum(),
             event_info->event_cache_type, event_info->event_logging_type);
         if (cache_data->write_event(&e)) goto err;
       }
-      if (thd->rand_used) {
-        Rand_log_event e(thd, thd->rand_saved_seed1, thd->rand_saved_seed2,
+      if (thd.rand_used) {
+        Rand_log_event e(&thd, thd.rand_saved_seed1, thd.rand_saved_seed2,
                          event_info->event_cache_type,
                          event_info->event_logging_type);
         if (cache_data->write_event(&e)) goto err;
       }
-      if (!thd->user_var_events.empty()) {
-        for (size_t i = 0; i < thd->user_var_events.size(); i++) {
-          Binlog_user_var_event *user_var_event = thd->user_var_events[i];
+      if (!thd.user_var_events.empty()) {
+        for (size_t i = 0; i < thd.user_var_events.size(); i++) {
+          auto *const user_var_event = thd.user_var_events[i];
 
           /* setting flags for user var log event */
           uchar flags = User_var_log_event::UNDEF_F;
@@ -6295,7 +6298,7 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
             flags |= User_var_log_event::UNSIGNED_F;
 
           User_var_log_event e(
-              thd, user_var_event->user_var_event->entry_name.ptr(),
+              &thd, user_var_event->user_var_event->entry_name.ptr(),
               user_var_event->user_var_event->entry_name.length(),
               user_var_event->value, user_var_event->length,
               user_var_event->type, user_var_event->charset_number, flags,
@@ -6317,14 +6320,14 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
       change was written into it, the cache is marked as cannot safely
       roll back.
     */
-    if (is_trans_cache && stmt_cannot_safely_rollback(thd))
+    if (is_trans_cache && stmt_cannot_safely_rollback(&thd))
       cache_mngr->trx_cache.set_cannot_rollback();
 
     return false;
 
   err:
-    report_cache_write_error(thd, is_trans_cache);
-    if (check_write_error(thd) && stmt_cannot_safely_rollback(thd))
+    report_cache_write_error(&thd, is_trans_cache);
+    if (check_write_error(&thd) && stmt_cannot_safely_rollback(&thd))
       cache_data->set_incident();
   }
 
@@ -7677,8 +7680,8 @@ bool MYSQL_BIN_LOG::change_stage(THD *thd [[maybe_unused]],
 
 int MYSQL_BIN_LOG::flush_cache_to_file(my_off_t *end_pos_var) {
   if (m_binlog_file->flush()) {
-    THD *thd = current_thd;
-    thd->commit_error = THD::CE_FLUSH_ERROR;
+    auto &thd = *current_thd;
+    thd.commit_error = THD::CE_FLUSH_ERROR;
     return ER_ERROR_ON_WRITE;
   }
   *end_pos_var = m_binlog_file->position();
@@ -7702,8 +7705,8 @@ std::pair<bool, bool> MYSQL_BIN_LOG::sync_binlog_file(bool force) {
     */
     if (DBUG_EVALUATE_IF("simulate_error_during_sync_binlog_file", 1,
                          m_binlog_file->is_open() && m_binlog_file->sync())) {
-      THD *thd = current_thd;
-      thd->commit_error = THD::CE_SYNC_ERROR;
+      auto &thd = *current_thd;
+      thd.commit_error = THD::CE_SYNC_ERROR;
       return std::make_pair(true, synced);
     }
     synced = true;
@@ -8197,20 +8200,20 @@ commit_stage:
 void MYSQL_BIN_LOG::report_missing_purged_gtids(
     const Gtid_set *slave_executed_gtid_set, std::string &errmsg) {
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   Gtid_set gtid_missing(gtid_state->get_lost_gtids()->get_tsid_map());
   gtid_missing.add_gtid_set(gtid_state->get_lost_gtids());
   gtid_missing.remove_gtid_set(slave_executed_gtid_set);
 
   String tmp_uuid;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  const auto it = thd->user_vars.find("replica_uuid");
-  if (it != thd->user_vars.end() && it->second->length() > 0) {
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  const auto it = thd.user_vars.find("replica_uuid");
+  if (it != thd.user_vars.end() && it->second->length() > 0) {
     tmp_uuid.copy(it->second->ptr(), it->second->length(), nullptr);
   }
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   char *missing_gtids = nullptr;
   char *slave_executed_gtids = nullptr;
@@ -8233,7 +8236,7 @@ void MYSQL_BIN_LOG::report_missing_purged_gtids(
   std::ostringstream gtid_info;
   gtid_info << "The GTID set sent by the replica is '" << slave_executed_gtids
             << "', and the missing transactions are '" << missing_gtids << "'";
-  errmsg.assign(ER_THD(thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
+  errmsg.assign(ER_THD(&thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
 
   /* Don't consider the "%s" in the format string. Subtract 2 from the
      total length */
@@ -8262,7 +8265,7 @@ void MYSQL_BIN_LOG::report_missing_gtids(
     const Gtid_set *previous_gtid_set, const Gtid_set *slave_executed_gtid_set,
     std::string &errmsg) {
   DBUG_TRACE;
-  THD *thd = current_thd;
+  auto &thd = *current_thd;
   char *missing_gtids = nullptr;
   char *slave_executed_gtids = nullptr;
   Gtid_set gtid_missing(slave_executed_gtid_set->get_tsid_map());
@@ -8273,13 +8276,13 @@ void MYSQL_BIN_LOG::report_missing_gtids(
 
   String tmp_uuid;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  const auto it = thd->user_vars.find("replica_uuid");
-  if (it != thd->user_vars.end() && it->second->length() > 0) {
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  const auto it = thd.user_vars.find("replica_uuid");
+  if (it != thd.user_vars.end() && it->second->length() > 0) {
     tmp_uuid.copy(it->second->ptr(), it->second->length(), nullptr);
   }
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   /*
      Log the information about the missing purged GTIDs to the error log.
@@ -8298,7 +8301,7 @@ void MYSQL_BIN_LOG::report_missing_gtids(
   std::ostringstream gtid_info;
   gtid_info << "The GTID set sent by the replica is '" << slave_executed_gtids
             << "', and the missing transactions are '" << missing_gtids << "'";
-  errmsg.assign(ER_THD(thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
+  errmsg.assign(ER_THD(&thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
 
   /* Don't consider the "%s" in the format string. Subtract 2 from the
      total length */
