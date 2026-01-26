@@ -6233,9 +6233,9 @@ static void semijoin_types_allow_materialization(Table_ref *sj_nest) {
   @param thd   THD object.
 */
 
-static bool check_skip_records_in_range_qualification(JOIN_TAB *tab, THD *thd) {
-  Query_block *select = thd->lex->current_query_block();
-  TABLE *table = tab->table();
+static bool check_skip_records_in_range_qualification(JOIN_TAB *tab, THD &thd) {
+  auto *const select = thd.lex->current_query_block();
+  auto *const table = tab->table();
 
   if ((!table->force_index ||
        table->keys_in_use_for_query.bits_set() != 1) ||   // F1.a
@@ -6314,7 +6314,7 @@ static ha_rows get_quick_record_count(THD *thd, JOIN_TAB *tab, ha_rows limit,
     return 0;  // Fatal error flag is set
   Table_ref *const tl = tab->table_ref;
   tab->set_skip_records_in_range(
-      check_skip_records_in_range_qualification(tab, thd));
+      check_skip_records_in_range_qualification(tab, *thd));
 
   // Derived tables aren't filled yet, so no stats are available.
   if (!tl->uses_materialization()) {
