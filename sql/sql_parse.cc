@@ -5271,12 +5271,12 @@ void THD::reset_for_next_command() {
 /*
   Helper function to send the statement_id to the session var
 */
-void statement_id_to_session(THD *thd) {
-  auto sysvar_tracker =
-      thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER);
+void statement_id_to_session(THD &thd) {
+  auto *const sysvar_tracker =
+      thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER);
   if (sysvar_tracker->is_enabled()) {
     const LEX_CSTRING cs_statement = {STRING_WITH_LEN("statement_id")};
-    sysvar_tracker->mark_as_changed(thd, cs_statement);
+    sysvar_tracker->mark_as_changed(&thd, cs_statement);
   }
 }
 /*
@@ -5299,7 +5299,7 @@ void statement_id_to_session(THD *thd) {
 void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
   DBUG_TRACE;
   DBUG_PRINT("dispatch_sql_command", ("query: '%s'", thd->query().str));
-  statement_id_to_session(thd);
+  statement_id_to_session(*thd);
   DBUG_EXECUTE_IF("parser_debug", turn_parser_debug_on(););
 
   mysql_reset_thd_for_next_command(thd);

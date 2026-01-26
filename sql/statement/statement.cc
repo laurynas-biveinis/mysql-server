@@ -676,7 +676,7 @@ bool Prepared_statement_handle::internal_execute() {
     internal_reset(false);
   }
 
-  statement_id_to_session(m_thd);
+  statement_id_to_session(*m_thd);
 
 #if defined(ENABLED_PROFILING)
   m_thd->profiling->set_query_source(m_stmt->m_query_string.str,  // TODO
