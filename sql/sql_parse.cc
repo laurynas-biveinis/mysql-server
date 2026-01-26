@@ -3299,7 +3299,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       tables. Except for the replication thread and the 'super' users.
     */
     if (deny_updates_if_read_only_option(*thd, all_tables)) {
-      err_readonly(thd);
+      err_readonly(*thd);
       return -1;
     }
   } /* endif unlikely slave */

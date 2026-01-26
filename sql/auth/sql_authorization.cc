@@ -1880,7 +1880,7 @@ bool check_readonly(THD *thd, bool err_if_readonly) {
   if (is_super && !opt_super_readonly) return false;
 
   /* throw error in standardized way if requested: */
-  if (err_if_readonly) err_readonly(thd);
+  if (err_if_readonly) err_readonly(*thd);
 
   /* in all other cases, prohibit operation: */
   return true;
@@ -1893,10 +1893,10 @@ bool check_readonly(THD *thd, bool err_if_readonly) {
   @param thd              Thread handler
 
 */
-void err_readonly(THD *thd) {
+void err_readonly(THD &thd) {
   my_error(ER_OPTION_PREVENTS_STATEMENT, MYF(0),
-           thd->security_context()->check_access(SUPER_ACL) ||
-                   thd->security_context()
+           thd.security_context()->check_access(SUPER_ACL) ||
+                   thd.security_context()
                        ->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN"))
                        .first
                ? "--super-read-only"

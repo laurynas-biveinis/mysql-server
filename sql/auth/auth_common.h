@@ -842,7 +842,7 @@ bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
 bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
                                              bool *fake_lock_tables_acl);
 bool check_readonly(THD *thd, bool err_if_readonly);
-void err_readonly(THD *thd);
+void err_readonly(THD &thd);
 
 bool is_secure_transport(int vio_type);
 
