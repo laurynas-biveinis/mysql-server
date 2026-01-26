@@ -1654,8 +1654,8 @@ void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
   // Try partial pushdown into the left side (see function comment).
   if (can_push_into_left &&
       Overlaps(used_tables, expr->left->tables_in_subtree)) {
-    Item *partial_cond = make_cond_for_table(
-        current_thd, cond, expr->left->tables_in_subtree, /*used_table=*/0,
+    auto *const partial_cond = make_cond_for_table(
+        *current_thd, cond, expr->left->tables_in_subtree, /*used_table=*/0,
         /*exclude_expensive_cond=*/true);
     if (partial_cond != nullptr) {
       PushDownCondition(thd, partial_cond, expr->left,
@@ -1669,8 +1669,8 @@ void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
   // Then the right side, if it's allowed.
   if (can_push_into_right &&
       Overlaps(used_tables, expr->right->tables_in_subtree)) {
-    Item *partial_cond = make_cond_for_table(
-        current_thd, cond, expr->right->tables_in_subtree, /*used_table=*/0,
+    auto *const partial_cond = make_cond_for_table(
+        *current_thd, cond, expr->right->tables_in_subtree, /*used_table=*/0,
         /*exclude_expensive_cond=*/true);
     if (partial_cond != nullptr) {
       PushDownCondition(thd, partial_cond, expr->right,
@@ -2468,7 +2468,7 @@ bool EarlyNormalizeConditions(THD *thd, const RelationalExpression *join,
 
     const Item *const old_item = *it;
     Item::cond_result res;
-    if (remove_eq_conds(thd, *it, &*it, &res)) {
+    if (remove_eq_conds(*thd, *it, &*it, &res)) {
       return true;
     }
 

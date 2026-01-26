@@ -1299,7 +1299,7 @@ RefAccessBuilder::AnalyzePredicates(
 
     const KeypartForRef &keypart = key_match.keyparts[keypart_idx];
     bool subsumes;
-    if (ref_lookup_subsumes_comparison(thd(), keypart.field, keypart.val,
+    if (ref_lookup_subsumes_comparison(*thd(), keypart.field, keypart.val,
                                        keypart.can_evaluate, &subsumes)) {
       return {};
     }

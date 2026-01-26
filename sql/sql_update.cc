@@ -444,7 +444,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     updates are optimized in JOIN::optimize().
   */
   if (conds || order)
-    static_cast<void>(substitute_gc(thd, query_block, conds, nullptr, order));
+    static_cast<void>(substitute_gc(*thd, query_block, conds, nullptr, order));
 
   if (conds != nullptr) {
     if (table_list->check_option) {
@@ -455,7 +455,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     }
     COND_EQUAL *cond_equal = nullptr;
     Item::cond_result result;
-    if (optimize_cond(thd, &conds, &cond_equal,
+    if (optimize_cond(*thd, &conds, &cond_equal,
                       query_block->m_current_table_nest, &result))
       return true;
 
@@ -470,7 +470,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       }
     }
     if (conds != nullptr) {
-      conds = substitute_for_best_equal_field(thd, conds, cond_equal, nullptr);
+      conds = substitute_for_best_equal_field(*thd, conds, cond_equal, nullptr);
       if (conds == nullptr) return true;
 
       conds->update_used_tables();

@@ -476,7 +476,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
   }
 
   if (where_cond || query_block->outer_join) {
-    if (optimize_cond(thd, &where_cond, &cond_equal, &query_block->m_table_nest,
+    if (optimize_cond(*thd, &where_cond, &cond_equal, &query_block->m_table_nest,
                       &query_block->cond_value)) {
       error = 1;
       DBUG_PRINT("error", ("Error from optimize_cond"));
@@ -490,7 +490,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
     }
   }
   if (having_cond) {
-    if (optimize_cond(thd, &having_cond, &cond_equal, nullptr,
+    if (optimize_cond(*thd, &having_cond, &cond_equal, nullptr,
                       &query_block->having_value)) {
       error = 1;
       DBUG_PRINT("error", ("Error from optimize_cond"));
@@ -556,8 +556,8 @@ bool JOIN::optimize(bool finalize_access_paths) {
 #ifndef NDEBUG
           // Verify, to be sure.
           if (where_cond != nullptr) {
-            Item *table_independent_conds = make_cond_for_table(
-                thd, where_cond, PSEUDO_TABLE_BITS, table_map(0),
+            auto *const table_independent_conds = make_cond_for_table(
+                *thd, where_cond, PSEUDO_TABLE_BITS, table_map(0),
                 /*exclude_expensive_cond=*/true);
             assert(table_independent_conds == nullptr);
           }
@@ -610,7 +610,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
   }
 
   if ((where_cond || !group_list.empty() || !order.empty()) &&
-      substitute_gc(thd, query_block, where_cond, group_list.order,
+      substitute_gc(*thd, query_block, where_cond, group_list.order,
                     order.order)) {
     // We added hidden fields to the all_fields list, count them.
     count_field_types(query_block, &tmp_table_param, query_block->fields, false,
@@ -750,7 +750,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
   */
   if (where_cond) {
     where_cond =
-        substitute_for_best_equal_field(thd, where_cond, cond_equal, map2table);
+        substitute_for_best_equal_field(*thd, where_cond, cond_equal, map2table);
     if (thd->is_error()) {
       error = 1;
       DBUG_PRINT("error", ("Error from substitute_for_best_equal"));
@@ -769,7 +769,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
     JOIN_TAB *const tab = best_ref[i];
     if (tab->position() != nullptr && tab->join_cond() != nullptr) {
       tab->set_join_cond(substitute_for_best_equal_field(
-          thd, tab->join_cond(), tab->cond_equal, map2table));
+          *thd, tab->join_cond(), tab->cond_equal, map2table));
       if (thd->is_error()) {
         error = 1;
         DBUG_PRINT("error", ("Error from substitute_for_best_equal"));
@@ -840,7 +840,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
   */
   if (having_cond && !having_cond->has_aggregation() && (const_tables > 0)) {
     having_cond->update_used_tables();
-    if (remove_eq_conds(thd, having_cond, &having_cond,
+    if (remove_eq_conds(*thd, having_cond, &having_cond,
                         &query_block->having_value)) {
       error = 1;
       DBUG_PRINT("error", ("Error from remove_eq_conds"));
@@ -1210,10 +1210,10 @@ bool JOIN::push_to_engines() {
           changed, false otherwise
 */
 
-bool substitute_gc(THD *thd, Query_block *query_block, Item *where_cond,
+bool substitute_gc(THD &thd, Query_block *query_block, Item *where_cond,
                    ORDER *group_list, ORDER *order) {
   List<Field> indexed_gc;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object subst_gc(trace, "substitute_generated_columns");
 
@@ -1246,7 +1246,7 @@ bool substitute_gc(THD *thd, Query_block *query_block, Item *where_cond,
   }
 
   // An error occur during substitution. Let caller handle it.
-  if (thd->is_error()) return false;
+  if (thd.is_error()) return false;
 
   if (!(group_list || order)) return false;
   // Filter out GCs that do not have index usable for GROUP/ORDER
@@ -1274,19 +1274,19 @@ bool substitute_gc(THD *thd, Query_block *query_block, Item *where_cond,
         changed = true;
         /* Add new field to field list. */
         Item **new_field = query_block->add_hidden_item(field);
-        thd->change_item_tree(ord->item, *new_field);
+        thd.change_item_tree(ord->item, *new_field);
         query_block->hidden_items_from_optimization++;
         break;
       }
     }
   }
   // An error occur during substitution. Let caller handle it.
-  if (thd->is_error()) return false;
+  if (thd.is_error()) return false;
 
   if (changed && trace->is_started()) {
     String str;
     Query_block::print_order(
-        thd, &str, list,
+        &thd, &str, list,
         enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                         QT_NO_DEFAULT_DB));
     subst_gc.add_utf8(group_list ? "resulting_GROUP_BY" : "resulting_ORDER_BY",
@@ -4647,7 +4647,7 @@ static int compare_fields_by_table_order(Item_field *field1, Item_field *field2,
     - 0, otherwise.
 */
 
-static Item *eliminate_item_equal(THD *thd, Item *cond,
+static Item *eliminate_item_equal(THD &thd, Item *cond,
                                   COND_EQUAL *upper_levels,
                                   Item_multi_eq *item_equal) {
   List<Item> eq_list;
@@ -4753,13 +4753,13 @@ static Item *eliminate_item_equal(THD *thd, Item *cond,
     if (item_const != nullptr) {
       eq_item->apply_is_true();
       Item::cond_result res;
-      if (fold_condition(thd, eq_item, &eq_item, &res)) return nullptr;
+      if (fold_condition(&thd, eq_item, &eq_item, &res)) return nullptr;
       if (res == Item::COND_FALSE) {
-        eq_item = new (thd->mem_root) Item_func_false();
+        eq_item = new (thd.mem_root) Item_func_false();
         if (eq_item == nullptr) return nullptr;
         return eq_item;  // entire AND is false
       } else if (res == Item::COND_TRUE) {
-        eq_item = new (thd->mem_root) Item_func_true();
+        eq_item = new (thd.mem_root) Item_func_true();
         if (eq_item == nullptr) return nullptr;
       }
     }
@@ -4814,7 +4814,7 @@ static Item *eliminate_item_equal(THD *thd, Item *cond,
     The transformed condition, or NULL in case of error
 */
 
-Item *substitute_for_best_equal_field(THD *thd, Item *cond,
+Item *substitute_for_best_equal_field(THD &thd, Item *cond,
                                       COND_EQUAL *cond_equal,
                                       JOIN_TAB **table_join_idx) {
   assert(cond->is_bool_func());
@@ -4840,8 +4840,8 @@ Item *substitute_for_best_equal_field(THD *thd, Item *cond,
     List_iterator<Item> li(*cond_list);
     Item *item;
     while ((item = li++)) {
-      Item *new_item = substitute_for_best_equal_field(thd, item, cond_equal,
-                                                       table_join_idx);
+      auto *const new_item = substitute_for_best_equal_field(thd, item, cond_equal,
+                                                            table_join_idx);
       if (new_item == nullptr) return nullptr;
       /*
         This works OK with PS/SP re-execution as changes are made to
@@ -8777,7 +8777,7 @@ bool JOIN::attach_join_condition_to_nest(plan_idx first_inner,
     of the outer join.
   */
   Item *cond =
-      make_cond_for_table(thd, join_cond, const_table_map, table_map(0), false);
+      make_cond_for_table(*thd, join_cond, const_table_map, table_map(0), false);
   if (cond) {
     if (!is_sj_mat_cond) {
       cond = new Item_func_trig_cond(cond, nullptr, this, first_inner,
@@ -8812,7 +8812,7 @@ bool JOIN::attach_join_condition_to_nest(plan_idx first_inner,
       added_tables |= RAND_TABLE_BIT;
     }
     cond =
-        make_cond_for_table(thd, join_cond, prefix_tables, added_tables, false);
+        make_cond_for_table(*thd, join_cond, prefix_tables, added_tables, false);
     if (cond == nullptr) continue;
     /*
       If the table is part of an outer join that is embedded in the
@@ -9007,7 +9007,7 @@ static Item *part_of_refkey(TABLE *table, Index_lookup *ref,
   return nullptr;
 }
 
-bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
+bool ref_lookup_subsumes_comparison(THD &thd, Field *field, Item *right_item,
                                     bool can_evaluate, bool *subsumes) {
   *subsumes = false;
   right_item = right_item->real_item();
@@ -9022,13 +9022,13 @@ bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
   bool right_is_null = true;
   if (can_evaluate) {
     assert(evaluate_during_optimization(right_item,
-                                        thd->lex->current_query_block()));
-    if (thd->lex->using_hypergraph_optimizer()) {
+                                        thd.lex->current_query_block()));
+    if (thd.lex->using_hypergraph_optimizer()) {
       right_is_null = right_item->has_subquery();
     } else {
       right_is_null = right_item->is_nullable() && right_item->is_null();
     }
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   }
   if (!right_is_null) {
     /*
@@ -9066,7 +9066,7 @@ bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
         !(field->type() == MYSQL_TYPE_FLOAT && field->decimals() > 0))  // 2
     {
       *subsumes = !right_item->save_in_field_no_warnings(field, true);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
   }
   return false;
@@ -9116,7 +9116,7 @@ static bool test_if_ref(THD *thd, Item_field *left_item, Item *right_item,
           right_item->const_for_execution() &&
           evaluate_during_optimization(right_item,
                                        thd->lex->current_query_block());
-      if (ref_lookup_subsumes_comparison(thd, field, right_item, can_evaluate,
+      if (ref_lookup_subsumes_comparison(*thd, field, right_item, can_evaluate,
                                          redundant)) {
         return true;
       }
@@ -9603,7 +9603,7 @@ void JOIN::finalize_derived_keys() {
     make_cond_for_table().
 */
 
-Item *make_cond_for_table(THD *thd, Item *cond, table_map tables,
+Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
                           table_map used_table, bool exclude_expensive_cond) {
   /*
     May encounter an Item_cache_int as "condition" here, so cannot
@@ -9630,8 +9630,8 @@ Item *make_cond_for_table(THD *thd, Item *cond, table_map tables,
       List_iterator<Item> li(*((Item_cond *)cond)->argument_list());
       Item *item;
       while ((item = li++)) {
-        Item *fix = make_cond_for_table(thd, item, tables, used_table,
-                                        exclude_expensive_cond);
+        auto *const fix = make_cond_for_table(thd, item, tables, used_table,
+                                              exclude_expensive_cond);
         if (fix) new_cond->argument_list()->push_back(fix);
       }
       switch (new_cond->argument_list()->elements) {
@@ -9640,21 +9640,21 @@ Item *make_cond_for_table(THD *thd, Item *cond, table_map tables,
         case 1:
           return new_cond->argument_list()->head();
         default:
-          if (new_cond->fix_fields(thd, nullptr)) return nullptr;
+          if (new_cond->fix_fields(&thd, nullptr)) return nullptr;
           return new_cond;
       }
     } else {  // Or list
-      Item_cond_or *new_cond = new Item_cond_or;
+      auto *const new_cond = new Item_cond_or;
       if (!new_cond) return nullptr;
       List_iterator<Item> li(*((Item_cond *)cond)->argument_list());
       Item *item;
       while ((item = li++)) {
-        Item *fix = make_cond_for_table(thd, item, tables, table_map(0),
-                                        exclude_expensive_cond);
+        auto *const fix = make_cond_for_table(thd, item, tables, table_map(0),
+                                              exclude_expensive_cond);
         if (!fix) return nullptr;  // Always true
         new_cond->argument_list()->push_back(fix);
       }
-      if (new_cond->fix_fields(thd, nullptr)) return nullptr;
+      if (new_cond->fix_fields(&thd, nullptr)) return nullptr;
       return new_cond;
     }
   }
@@ -9722,7 +9722,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
   */
   Item *const_cond = nullptr;
   if (cond)
-    const_cond = make_cond_for_table(thd, cond, join->const_table_map,
+    const_cond = make_cond_for_table(*thd, cond, join->const_table_map,
                                      table_map(0), true);
 
   // Add conditions added by add_not_null_conds()
@@ -9787,7 +9787,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
       Item *tmp = nullptr;
 
       if (cond)
-        tmp = make_cond_for_table(thd, cond, used_tables, current_map, false);
+        tmp = make_cond_for_table(*thd, cond, used_tables, current_map, false);
       /* Add conditions added by add_not_null_conds(). */
       if (and_conditions(&tmp, tab->condition())) return true;
 
@@ -10447,11 +10447,11 @@ ORDER *JOIN::remove_const(ORDER *first_order, Item *cond, bool change,
   @returns false if success, true if error
 */
 
-bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
+bool optimize_cond(THD &thd, Item **cond, COND_EQUAL **cond_equal,
                    mem_root_deque<Table_ref *> *join_list,
                    Item::cond_result *cond_value) {
   DBUG_TRACE;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
 
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_cond(trace, "condition_processing");
@@ -10483,7 +10483,7 @@ bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
       const Opt_trace_disable_I_S disable_trace_wrapper(
           trace, !(*cond && (*cond)->has_subquery()));
       const Opt_trace_array trace_subselect(trace, "subselect_evaluation");
-      if (build_equal_items(thd, *cond, cond, nullptr, true, join_list,
+      if (build_equal_items(&thd, *cond, cond, nullptr, true, join_list,
                             cond_equal))
         return true;
     }
@@ -10499,7 +10499,7 @@ bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
       const Opt_trace_disable_I_S disable_trace_wrapper(
           trace, !(*cond)->has_subquery());
       const Opt_trace_array trace_subselect(trace, "subselect_evaluation");
-      if (propagate_cond_constants(thd, nullptr, *cond, *cond)) return true;
+      if (propagate_cond_constants(&thd, nullptr, *cond, *cond)) return true;
     }
     step_wrapper.add("resulting_condition", *cond);
   }
@@ -10509,7 +10509,7 @@ bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
     Remove all and-levels where CONST item != CONST item
   */
   DBUG_EXECUTE("where",
-               print_where(thd, *cond, "after const change", QT_ORDINARY););
+               print_where(&thd, *cond, "after const change", QT_ORDINARY););
   if (*cond) {
     Opt_trace_object step_wrapper(trace);
     step_wrapper.add_alnum("transformation", "trivial_condition_removal");
@@ -10521,7 +10521,7 @@ bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
     }
     step_wrapper.add("resulting_condition", *cond);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   return false;
 }
 
@@ -10531,19 +10531,19 @@ bool optimize_cond(THD *thd, Item **cond, COND_EQUAL **cond_equal,
   it contains a subquery, it should not be evaluated if the option
   OPTION_NO_SUBQUERY_DURING_OPTIMIZATION is active.
 */
-static bool can_evaluate_condition(THD *thd, Item *condition) {
+static bool can_evaluate_condition(THD &thd, Item *condition) {
   return condition->const_for_execution() && !condition->cost().IsExpensive() &&
          evaluate_during_optimization(condition,
-                                      thd->lex->current_query_block());
+                                      thd.lex->current_query_block());
 }
 
 /**
   Calls fold_condition. If that made the condition constant for execution,
   simplify and fold again. @see fold_condition() for arguments.
 */
-static bool fold_condition_exec(THD *thd, Item *cond, Item **retcond,
+static bool fold_condition_exec(THD &thd, Item *cond, Item **retcond,
                                 Item::cond_result *cond_value) {
-  if (fold_condition(thd, cond, retcond, cond_value)) return true;
+  if (fold_condition(&thd, cond, retcond, cond_value)) return true;
   if (*retcond != nullptr &&
       can_evaluate_condition(thd, *retcond))  // simplify further maybe
     return remove_eq_conds(thd, *retcond, retcond, cond_value);
@@ -10563,7 +10563,7 @@ static bool fold_condition_exec(THD *thd, Item *cond, Item **retcond,
 
   @returns false if success, true if error
 */
-bool remove_eq_conds(THD *thd, Item *cond, Item **retcond,
+bool remove_eq_conds(THD &thd, Item *cond, Item **retcond,
                      Item::cond_result *cond_value) {
   assert(cond->real_item()->is_bool_func());
   if (cond->type() == Item::COND_ITEM) {
@@ -10656,7 +10656,7 @@ bool remove_eq_conds(THD *thd, Item *cond, Item **retcond,
     }
   } else if (can_evaluate_condition(thd, cond)) {
     bool value;
-    if (eval_const_cond(thd, cond, &value)) return true;
+    if (eval_const_cond(&thd, cond, &value)) return true;
     *cond_value = value ? Item::COND_TRUE : Item::COND_FALSE;
     *retcond = nullptr;
     return false;

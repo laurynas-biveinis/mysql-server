@@ -296,7 +296,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
     deletes are optimized in JOIN::optimize().
   */
   if (conds || order)
-    static_cast<void>(substitute_gc(thd, query_block, conds, nullptr, order));
+    static_cast<void>(substitute_gc(*thd, query_block, conds, nullptr, order));
 
   const bool const_cond = conds == nullptr || conds->const_item();
   const bool const_cond_result = const_cond && (!conds || conds->val_int());
@@ -375,7 +375,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
     COND_EQUAL *cond_equal = nullptr;
     Item::cond_result result;
 
-    if (optimize_cond(thd, &conds, &cond_equal,
+    if (optimize_cond(*thd, &conds, &cond_equal,
                       query_block->m_current_table_nest, &result))
       return true;
     if (result == Item::COND_FALSE)  // Impossible where
@@ -391,7 +391,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       }
     }
     if (conds) {
-      conds = substitute_for_best_equal_field(thd, conds, cond_equal, nullptr);
+      conds = substitute_for_best_equal_field(*thd, conds, cond_equal, nullptr);
       if (conds == nullptr) return true;
 
       conds->update_used_tables();

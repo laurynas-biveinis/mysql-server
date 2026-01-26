@@ -913,7 +913,7 @@ TEST_F(MakeHypergraphTest, MultipleEqualitiesCauseCycle) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -964,7 +964,7 @@ TEST_F(MakeHypergraphTest, CyclesGetConsistentSelectivities) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -991,7 +991,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateAppliedOnce) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1048,7 +1048,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateNoRedundantJoinCondition) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1101,7 +1101,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateNoRedundantJoinCondition2) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1165,7 +1165,7 @@ TEST_F(MakeHypergraphTest, ConflictRulesWithManyTables) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1203,7 +1203,7 @@ TEST_F(MakeHypergraphTest, HyperpredicatesDoNotBlockExtraCycleEdges) {
 
   // Build (trivial!) multiple equalities from the ON conditions.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1254,7 +1254,7 @@ TEST_F(MakeHypergraphTest, Flattening) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   EXPECT_EQ("(multiple equal(t1.y, t4.y) and multiple equal(t2.x, t3.x, t4.x))",
@@ -1321,7 +1321,7 @@ TEST_F(MakeHypergraphTest, PredicatePromotionOnMultipleEquals) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1402,7 +1402,7 @@ TEST_F(MakeHypergraphTest, MultipleEqualityPushedFromJoinConditions) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1455,7 +1455,7 @@ TEST_F(MakeHypergraphTest, UnpushableMultipleEqualityCausesCycle) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1539,7 +1539,7 @@ TEST_F(MakeHypergraphTest, UnpushableMultipleEqualityWithSameTableTwice) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1606,7 +1606,7 @@ TEST_F(MakeHypergraphTest, EqualityPropagationExpandsTopConjunction) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1650,7 +1650,7 @@ TEST_F(MakeHypergraphTest, PartialPushdownOfNonDeterministicPredicate) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -1727,7 +1727,7 @@ TEST_P(MakeHypergraphMultipleEqualParamTest,
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -2247,7 +2247,7 @@ TEST_F(HypergraphOptimizerTest, MultiEqualitySargable) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -2293,7 +2293,7 @@ TEST_F(HypergraphOptimizerTest, DoNotApplyBothSargableJoinAndFilterJoin) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -2643,7 +2643,7 @@ TEST_F(HypergraphOptimizerTest, SargablePredicateWithExtraNonEquality) {
 
   // Build multiple equalities from WHERE/ON clauses.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -2688,7 +2688,7 @@ TEST_F(HypergraphOptimizerTest, SargablePredicatesInBigTables) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -3189,7 +3189,7 @@ TEST_P(HypergraphOptimizerCyclePredicatesSargableTest,
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -3337,7 +3337,7 @@ TEST_F(HypergraphOptimizerTest, StraightJoinWithMoreTables) {
   // Make a call to optimize_cond() so that we have the equalities
   // placed at the end in the final where condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -3515,7 +3515,7 @@ TEST_F(HypergraphOptimizerTest, CycleFromMultipleEquality) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -3593,7 +3593,7 @@ TEST_F(HypergraphOptimizerTest, SubsumedSargableInDoubleCycle) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -3746,7 +3746,7 @@ TEST_F(HypergraphOptimizerTest, SemiJoinPredicateNotRedundant2) {
   // Build a multiple equality from the WHERE condition:
   // t2.x = t3.x = t4.x = t5.x
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   EXPECT_EQ(1, cond_equal->current_level.size());
@@ -3810,7 +3810,7 @@ TEST_F(HypergraphOptimizerTest, SemijoinToInnerWithSargable) {
   // Build a multiple equality from the WHERE condition:
   // t1.x = t2.x = t3.x
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   EXPECT_EQ(1, cond_equal->current_level.size());
@@ -3907,7 +3907,7 @@ TEST_F(HypergraphOptimizerTest, HyperpredicatesConsistentRowEstimates) {
 
   // Build two multiple equalities: t1.x = t2.x = t3.x and t2.y = t3.y = t4.y.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   EXPECT_EQ(2, cond_equal->current_level.size());
@@ -4151,7 +4151,7 @@ TEST_F(HypergraphOptimizerTest, HashJoinWithSubqueryPredicate) {
   }
 
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -6621,7 +6621,7 @@ TEST_F(HypergraphOptimizerTest, PropagateCondConstants) {
                       /*nullable=*/true);
 
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              nullptr, &query_block->cond_value));
   // Check that the second predicate in the where condition is removed
   // as it's always true.
@@ -6634,7 +6634,7 @@ TEST_F(HypergraphOptimizerTest, PropagationInNonEqualities) {
       /*nullable=*/true);
 
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   m_fake_tables["t1"]->file->stats.records = 100;
@@ -6672,7 +6672,7 @@ TEST_F(HypergraphOptimizerTest, PropagateEqualityToZeroRows) {
                       /*nullable=*/true);
 
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -6692,7 +6692,7 @@ TEST_F(HypergraphOptimizerTest, PropagateEqualityToZeroRowsAggregated) {
       /*nullable=*/true);
 
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -7205,7 +7205,7 @@ TEST_P(MultiColumnIndexStatisticsForRefTest, UseMultiColumnStatistics) {
 
   // Build multiple equalities from the WHERE condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
 
@@ -7625,7 +7625,7 @@ TEST_F(HypergraphSecondaryEngineTest, SemiJoinWithOuterJoinMultipleEqual) {
 
   // Build multiple equalities from the join condition.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(m_thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*m_thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   TraceGuard trace(m_thd);
@@ -8637,7 +8637,7 @@ static void BM_FindBestQueryPlanPointSelect(size_t num_iterations) {
 
   // Build multiple equalities from the WHERE clause.
   COND_EQUAL *cond_equal = nullptr;
-  EXPECT_FALSE(optimize_cond(thd, query_block->where_cond_ref(), &cond_equal,
+  EXPECT_FALSE(optimize_cond(*thd, query_block->where_cond_ref(), &cond_equal,
                              &query_block->m_table_nest,
                              &query_block->cond_value));
   EXPECT_EQ(1, cond_equal->current_level.size());

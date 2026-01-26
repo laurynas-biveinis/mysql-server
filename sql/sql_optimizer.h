@@ -1108,12 +1108,12 @@ uint get_tmp_table_rec_length(const mem_root_deque<Item *> &items,
                               bool include_hidden, bool can_skip_aggs);
 bool uses_index_fields_only(Item *item, TABLE *tbl, uint keyno,
                             bool other_tbls_ok);
-bool remove_eq_conds(THD *thd, Item *cond, Item **retcond,
+bool remove_eq_conds(THD &thd, Item *cond, Item **retcond,
                      Item::cond_result *cond_value);
-bool optimize_cond(THD *thd, Item **conds, COND_EQUAL **cond_equal,
+bool optimize_cond(THD &thd, Item **conds, COND_EQUAL **cond_equal,
                    mem_root_deque<Table_ref *> *join_list,
                    Item::cond_result *cond_value);
-Item *substitute_for_best_equal_field(THD *thd, Item *cond,
+Item *substitute_for_best_equal_field(THD &thd, Item *cond,
                                       COND_EQUAL *cond_equal,
                                       JOIN_TAB **table_join_idx);
 bool is_indexed_agg_distinct(JOIN *join,
@@ -1122,7 +1122,7 @@ Key_use_array *create_keyuse_for_table(
     THD *thd, uint keyparts, Item_field **fields,
     const mem_root_deque<Item *> &outer_exprs);
 Item_field *get_best_field(Item_field *item_field, COND_EQUAL *cond_equal);
-Item *make_cond_for_table(THD *thd, Item *cond, table_map tables,
+Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
                           table_map used_table, bool exclude_expensive_cond);
 uint build_bitmap_for_nested_joins(mem_root_deque<Table_ref *> *join_list,
                                    uint first_unused);
@@ -1155,7 +1155,7 @@ inline bool field_time_cmp_date(const Field *f, const Item *v) {
          v->is_temporal_with_date();
 }
 
-bool substitute_gc(THD *thd, Query_block *query_block, Item *where_cond,
+bool substitute_gc(THD &thd, Query_block *query_block, Item *where_cond,
                    ORDER *group_list, ORDER *order);
 
 /**
@@ -1258,7 +1258,7 @@ double find_worst_seeks(const TABLE *table, double num_rows,
 
   @returns false if success, true if error
  */
-bool ref_lookup_subsumes_comparison(THD *thd, Field *field, Item *right_item,
+bool ref_lookup_subsumes_comparison(THD &thd, Field *field, Item *right_item,
                                     bool can_evaluate, bool *subsumes);
 
 /**
