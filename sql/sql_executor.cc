@@ -3133,17 +3133,17 @@ void JOIN::create_access_paths() {
   m_root_access_path = path;
 }
 
-static AccessPath *add_filter_access_path(THD *thd, AccessPath *path,
+static AccessPath *add_filter_access_path(THD &thd, AccessPath *path,
                                           Item *condition,
                                           const Query_block *query_block) {
-  AccessPath *filter_path = NewFilterAccessPath(thd, path, condition);
+  auto *const filter_path = NewFilterAccessPath(&thd, path, condition);
   CopyBasicProperties(*path, filter_path);
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // We cannot call EstimateFilterCost() in the pre-hypergraph optimizer,
     // as on repeated execution of a prepared query, the condition may contain
     // references to subqueries that are destroyed and not re-optimized yet.
-    const FilterCost filter_cost = EstimateFilterCost(
-        thd, filter_path->num_output_rows(), condition, query_block);
+    const auto filter_cost = EstimateFilterCost(
+        &thd, filter_path->num_output_rows(), condition, query_block);
     filter_path->set_cost(filter_path->cost() +
                           filter_cost.cost_if_not_materialized);
     filter_path->set_init_cost(filter_path->init_cost() +
@@ -3168,7 +3168,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     // Table value constructors may get a synthetic WHERE clause from an
     // IN-to-EXISTS transformation. If so, add a filter for it.
     if (where_cond != nullptr) {
-      path = add_filter_access_path(thd, path, where_cond, query_block);
+      path = add_filter_access_path(*thd, path, where_cond, query_block);
     }
   } else if (const_tables == primary_tables) {
     // Only const tables, so add a fake single row to join in all
@@ -3502,12 +3502,12 @@ AccessPath *JOIN::attach_access_paths_for_having_qualify_limit(
   // We don't currently bother with materializing subqueries
   // in HAVING, as they should be rare.
   if (having_cond != nullptr) {
-    path = add_filter_access_path(thd, path, having_cond, query_block);
+    path = add_filter_access_path(*thd, path, having_cond, query_block);
   }
 
   if (Item *qualify_cond = query_block->qualify_cond();
       qualify_cond != nullptr) {
-    path = add_filter_access_path(thd, path, qualify_cond, query_block);
+    path = add_filter_access_path(*thd, path, qualify_cond, query_block);
   }
 
   Query_expression *const qe = query_expression();
