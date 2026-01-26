@@ -18067,7 +18067,7 @@ no_definer:
 definer:
           DEFINER_SYM EQ user
           {
-            YYTHD->lex->definer= get_current_user(YYTHD, $3);
+            YYTHD->lex->definer= get_current_user(*YYTHD, $3);
           }
         ;
 

@@ -221,7 +221,7 @@ bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
   /* show everything if slave thread */
   if (thd->slave_thread) return true;
 
-  LEX_USER *user = get_current_user(thd, user_arg);
+  LEX_USER *user = get_current_user(*thd, user_arg);
 
   /* hide the rows whose user can't be inited */
   if (!user) return false;
@@ -2869,7 +2869,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
       /*
         Ignore the current user as it already exists.
       */
-      if (!(user_name = get_current_user(thd, tmp_user_name))) {
+      if (!(user_name = get_current_user(*thd, tmp_user_name))) {
         result = 1;
         log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                  "User account already exists");
@@ -3063,7 +3063,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
     LEX_USER *processed_user;
     DEBUG_SYNC(thd, "before_reset_mqh_in_create_user");
     for (LEX_USER *one_user : processed_users) {
-      if ((processed_user = get_current_user(thd, one_user))) {
+      if ((processed_user = get_current_user(*thd, one_user))) {
         /* reset connection resources for processed users */
         reset_mqh(thd, processed_user, false);
         Acl_cache_lock_guard acl_cache_lock{thd,
@@ -3186,7 +3186,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
     while ((tmp_user_name = user_list++)) {
-      if (!(user_name = get_current_user(thd, tmp_user_name))) {
+      if (!(user_name = get_current_user(*thd, tmp_user_name))) {
         result = 1;
         continue;
       }
@@ -3248,7 +3248,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *audit_user;
       for (LEX_USER *one_user : audit_users) {
-        if ((audit_user = get_current_user(thd, one_user)))
+        if ((audit_user = get_current_user(*thd, one_user)))
           mysql_event_tracking_authentication_notify(
               thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_DROP),
               thd->is_error(), audit_user->user.str, audit_user->host.str,
@@ -3301,7 +3301,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     if (check_system_user_privilege(thd, list)) return true;
 
     while ((authid = authid_list_iterator++)) {
-      if (!(authid = get_current_user(thd, authid))) {
+      if (!(authid = get_current_user(*thd, authid))) {
         /*
           This user is not a role.
         */
@@ -3340,12 +3340,12 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     while ((tmp_user_from = user_list++)) {
       LEX_USER *user_from;
       LEX_USER *user_to;
-      if (!(user_from = get_current_user(thd, tmp_user_from))) {
+      if (!(user_from = get_current_user(*thd, tmp_user_from))) {
         result = 1;
         continue;
       }
       tmp_user_to = user_list++;
-      if (!(user_to = get_current_user(thd, tmp_user_to))) {
+      if (!(user_to = get_current_user(*thd, tmp_user_to))) {
         result = 1;
         continue;
       }
@@ -3458,8 +3458,8 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     while ((audit_user_from = audit_user_list++)) {
       audit_user_to = audit_user_list++;
 
-      if ((((user_from = get_current_user(thd, audit_user_from)) &&
-            ((user_to = get_current_user(thd, audit_user_to))))))
+      if ((((user_from = get_current_user(*thd, audit_user_from)) &&
+            ((user_to = get_current_user(*thd, audit_user_to))))))
         mysql_event_tracking_authentication_notify(
             thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_RENAME),
             thd->is_error(), user_from->user.str, user_from->host.str,
@@ -3552,7 +3552,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         if (tmp_lex_mfa->init_registration) write_to_binlog = false;
       }
       /* add the defaults where needed */
-      if (!(user_from = get_current_user(thd, tmp_user_from))) {
+      if (!(user_from = get_current_user(*thd, tmp_user_from))) {
         log_user(thd, &wrong_users, tmp_user_from, wrong_users.length() > 0,
                  nullptr);  // should not happen
         result = 1;
@@ -3710,7 +3710,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     /* Notify audit plugin. We will ignore the return value. */
     LEX_USER *audit_user;
     for (LEX_USER *one_user : audit_users) {
-      if ((audit_user = get_current_user(thd, one_user)))
+      if ((audit_user = get_current_user(*thd, one_user)))
         mysql_event_tracking_authentication_notify(
             thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
             thd->is_error(), audit_user->user.str, audit_user->host.str,
@@ -3723,7 +3723,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     LEX_USER *extra_user;
     DEBUG_SYNC(thd, "before_reset_mqh_in_alter_user");
     for (LEX_USER *one_user : reset_users) {
-      if ((extra_user = get_current_user(thd, one_user))) {
+      if ((extra_user = get_current_user(*thd, one_user))) {
         reset_mqh(thd, extra_user, false);
       }
     }
@@ -3731,7 +3731,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
   if (!result) {
     LEX_USER *user;
     for (LEX_USER *one_user : mfa_users) {
-      if ((user = get_current_user(thd, one_user))) {
+      if ((user = get_current_user(*thd, one_user))) {
         Acl_cache_lock_guard acl_cache_lock{thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;

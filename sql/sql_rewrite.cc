@@ -859,7 +859,7 @@ void Rewriter_user::rewrite_users(LEX *lex, String *str) const {
   LEX_USER *user_name, *tmp_user_name;
   List_iterator<LEX_USER> user_list(lex->users_list);
   while ((tmp_user_name = user_list++)) {
-    if ((user_name = get_current_user(m_thd, tmp_user_name))) {
+    if ((user_name = get_current_user(*m_thd, tmp_user_name))) {
       append_user_auth_info(user_name, comma, str);
       comma = true;
     }
@@ -1386,7 +1386,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     LEX_USER *user_name, *tmp_user_name;
     bool comma = false;
     while ((tmp_user_name = list++)) {
-      if ((user_name = get_current_user(thd, tmp_user_name))) {
+      if ((user_name = get_current_user(*thd, tmp_user_name))) {
         append_auth_id(thd, user_name, comma, &rlb);
         comma = true;
       }
@@ -1478,7 +1478,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
   if (proxy_grant) {
     bool comma = false;
     tmp_user_name = user_list++;
-    user_name = get_current_user(m_thd, tmp_user_name);
+    user_name = get_current_user(*m_thd, tmp_user_name);
     if (user_name) append_auth_id(m_thd, user_name, comma, &rlb);
   } else if (first_table) {
     append_identifier(m_thd, &rlb, first_table->db, strlen(first_table->db));
@@ -1513,7 +1513,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     if (grant_params->grant_as_provided ||
         (m_consumer_type == Consumer_type::BINLOG && grant_as &&
          grant_as->grant_as_used)) {
-      if ((user_name = get_current_user(m_thd, grant_as->user))) {
+      if ((user_name = get_current_user(*m_thd, grant_as->user))) {
         rlb.append(STRING_WITH_LEN(" AS "));
         append_auth_id(m_thd, user_name, false, &rlb);
         rlb.append(STRING_WITH_LEN(" WITH ROLE "));

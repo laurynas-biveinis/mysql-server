@@ -4135,7 +4135,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
         List_iterator<LEX_USER> user_list(lex->users_list);
         while ((tmp_user = user_list++)) {
-          if (!(user = get_current_user(thd, tmp_user))) goto error;
+          if (!(user = get_current_user(*thd, tmp_user))) goto error;
           if (specialflag & SPECIAL_NO_RESOLVE &&
               hostname_requires_resolving(user->host.str))
             push_warning(thd, Sql_condition::SL_WARNING,
@@ -4318,7 +4318,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_SHOW_CREATE_USER: {
-      LEX_USER *show_user = get_current_user(thd, lex->grant_user);
+      LEX_USER *show_user = get_current_user(*thd, lex->grant_user);
       Security_context *sctx = thd->security_context();
       const bool are_both_users_same =
           !strcmp(sctx->priv_user().str, show_user->user.str) &&
@@ -4793,7 +4793,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           tmp_user->user.str = sctx->user().str;
           tmp_user->user.length = strlen(sctx->user().str);
         }
-        if (!(user = get_current_user(thd, tmp_user))) goto error;
+        if (!(user = get_current_user(*thd, tmp_user))) goto error;
 
         /* copy password expire attributes to individual lex user */
         user->alter_status = thd->lex->alter_password;
@@ -6925,11 +6925,11 @@ LEX_USER *create_default_definer(THD &thd) {
     - On error, return 0.
 */
 
-LEX_USER *get_current_user(THD *thd, LEX_USER *user) {
+LEX_USER *get_current_user(THD &thd, LEX_USER *user) {
   if (!user || !user->user.str)  // current_user
   {
-    LEX_USER *default_definer = create_default_definer(*thd);
-    if (default_definer) {
+    auto *const default_definer = create_default_definer(thd);
+    if (default_definer != nullptr) {
       /*
         Inherit parser semantics from the statement in which the user parameter
         was used.

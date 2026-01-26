@@ -450,7 +450,7 @@ bool Sql_cmd_show_create_trigger::execute_inner(THD *thd) {
 bool Sql_cmd_show_create_user::check_privileges(THD *) { return false; }
 
 bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
-  LEX_USER *show_user = get_current_user(thd, lex->grant_user);
+  LEX_USER *show_user = get_current_user(*thd, lex->grant_user);
   Security_context *sctx = thd->security_context();
   const bool are_both_users_same =
       !strcmp(sctx->priv_user().str, show_user->user.str) &&
@@ -564,7 +564,7 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
   }
 
   LEX_USER *tmp_user = const_cast<LEX_USER *>(for_user);
-  tmp_user = get_current_user(thd, tmp_user);
+  tmp_user = get_current_user(*thd, tmp_user);
   return mysql_show_grants(thd, tmp_user, authid_list, show_mandatory_roles,
                            have_using_clause);
 }

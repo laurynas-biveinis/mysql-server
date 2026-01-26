@@ -329,7 +329,7 @@ bool Grant_validator::validate_and_process_grant_as() {
 
   if (m_grant_as == nullptr || !m_grant_as->grant_as_used) return false;
 
-  LEX_USER *user = get_current_user(m_thd, m_grant_as->user);
+  LEX_USER *user = get_current_user(*m_thd, m_grant_as->user);
   if (user == nullptr) return mask_and_return_error();
 
   /* Change security context */
@@ -447,7 +447,7 @@ bool Grant_validator::validate_dynamic_privileges() {
               const_cast<List<LEX_USER> &>(m_user_list));
           LEX_USER *user, *target_user;
           while ((target_user = str_list++)) {
-            if (!(user = get_current_user(m_thd, target_user))) {
+            if (!(user = get_current_user(*m_thd, target_user))) {
               my_error(ER_OUTOFMEMORY, MYF(0), sizeof(LEX_USER));
               return true;
             }
@@ -2554,7 +2554,7 @@ bool has_grant_role_privilege(THD *thd, const List<LEX_USER> *roles) {
   std::vector<LEX_USER *> remaining_roles;
 
   while ((tmp_role_name = role_list++)) {
-    if (!(role = get_current_user(thd, tmp_role_name))) {
+    if (!(role = get_current_user(*thd, tmp_role_name))) {
       remaining_roles.push_back(tmp_role_name);
       continue;
     }
@@ -2581,7 +2581,7 @@ bool has_grant_role_privilege(THD *thd, const List<LEX_USER> *roles) {
   get_granted_roles(&user, &granted_roles);
 
   for (auto tmp_role : remaining_roles) {
-    if (!(role = get_current_user(thd, tmp_role))) return false;
+    if (!(role = get_current_user(*thd, tmp_role))) return false;
     std::string role_id(create_authid_str_from(role));
     auto it = find(granted_roles.begin(), granted_roles.end(), role_id);
     if (it == granted_roles.end()) return false;
@@ -2795,7 +2795,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
       int error;
       GRANT_TABLE *grant_table;
 
-      if (!(Str = get_current_user(thd, tmp_Str))) {
+      if (!(Str = get_current_user(*thd, tmp_Str))) {
         result = true;
         continue;
       }
@@ -2906,7 +2906,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *existing_user;
       for (LEX_USER *one_user : existing_users) {
-        if ((existing_user = get_current_user(thd, one_user)))
+        if ((existing_user = get_current_user(*thd, one_user)))
           mysql_event_tracking_authentication_notify(
               thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
               thd->is_error(), existing_user->user.str, existing_user->host.str,
@@ -3009,7 +3009,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
       int error;
       GRANT_NAME *grant_name;
 
-      if (!(Str = get_current_user(thd, tmp_Str))) {
+      if (!(Str = get_current_user(*thd, tmp_Str))) {
         result = true;
         continue;
       }
@@ -3101,7 +3101,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
       /* Notify audit plugin. We will ignore the return value. */
       for (LEX_USER *one_user : existing_users) {
         LEX_USER *existing_user;
-        if ((existing_user = get_current_user(thd, one_user)))
+        if ((existing_user = get_current_user(*thd, one_user)))
           mysql_event_tracking_authentication_notify(
               thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
               thd->is_error(), existing_user->user.str, existing_user->host.str,
@@ -3184,7 +3184,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
       roles_it.rewind();
       if (lex_user->user.str == nullptr) {
         // HACK: We're using CURRENT_USER()
-        lex_user = get_current_user(thd, lex_user);
+        lex_user = get_current_user(*thd, lex_user);
         DBUG_PRINT("note", ("current user= %s@%s", lex_user->user.str,
                             lex_user->host.str));
       }
@@ -3386,7 +3386,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
       LEX_USER *role;
       if (lex_user->user.str == nullptr) {
         // HACK: We're using CURRENT_USER()
-        lex_user = get_current_user(thd, lex_user);
+        lex_user = get_current_user(*thd, lex_user);
         DBUG_PRINT("note", ("current user= %s@%s", lex_user->user.str,
                             lex_user->host.str));
       } else if (lex_user->user.length == 0 || *(lex_user->user.str) == '\0') {
@@ -3532,7 +3532,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
     /* go through users in user_list */
     grant_version++;
     while ((target_user = str_list++)) {
-      if (!(user = get_current_user(thd, target_user))) {
+      if (!(user = get_current_user(*thd, target_user))) {
         error = true;
         continue;
       }
@@ -3743,7 +3743,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *existing_user;
       for (LEX_USER *one_user : existing_users) {
-        if ((existing_user = get_current_user(thd, one_user)))
+        if ((existing_user = get_current_user(*thd, one_user)))
           mysql_event_tracking_authentication_notify(
               thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
               thd->is_error(), existing_user->user.str, existing_user->host.str,
@@ -5231,7 +5231,7 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
 
     while ((tmp_lex_user = user_list++)) {
       ulong what_to_set = 0;
-      if (!(lex_user = get_current_user(thd, tmp_lex_user))) {
+      if (!(lex_user = get_current_user(*thd, tmp_lex_user))) {
         result = true;
         continue;
       }
@@ -6527,7 +6527,7 @@ bool mysql_alter_or_clear_default_roles(THD *thd, role_enum role_type,
 
     while ((user = users_it++) && !ret) {
       // Check for CURRENT_USER token
-      user = get_current_user(thd, user);
+      user = get_current_user(*thd, user);
       if (strcmp(thd->security_context()->priv_user().str, user->user.str) !=
               0 ||
           strcmp(thd->security_context()->priv_host().str, user->host.str) !=
@@ -7646,7 +7646,7 @@ bool check_system_user_privilege(THD *thd, List<LEX_USER> list) {
   assert(assert_acl_cache_read_lock(thd));
   if (list.size() == 0) return (false);
   while ((tmp_user = user_list++)) {
-    if (!(user = get_current_user(thd, tmp_user))) {
+    if (!(user = get_current_user(*thd, tmp_user))) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
                consts::system_user.c_str());
       return (true);
