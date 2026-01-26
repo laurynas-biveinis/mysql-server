@@ -2473,7 +2473,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   stmt_backup.save_rlb(thd);
   thd->swap_query_arena(m_arena, &arena_backup);
 
-  if (alloc_query(thd, query_str, query_length)) {
+  if (alloc_query(*thd, query_str, query_length)) {
     stmt_backup.restore_thd(thd, this);
     stmt_backup.restore_rlb(thd);
     thd->swap_query_arena(arena_backup, &m_arena);
@@ -3655,7 +3655,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     mysql_mutex_lock(&thd->LOCK_thd_data);
     thd->lex = stmt_backup.lex();
     mysql_mutex_unlock(&thd->LOCK_thd_data);
-    alloc_query(thd, thd->query().str, thd->query().length);
+    alloc_query(*thd, thd->query().str, thd->query().length);
 
     thd->stmt_arena = old_stmt_arena;
 
@@ -3688,7 +3688,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
 
   // Allocate the expanded query on the THD memroot
   if (expanded_query->length() != 0 &&
-      alloc_query(thd, expanded_query->ptr(), expanded_query->length())) {
+      alloc_query(*thd, expanded_query->ptr(), expanded_query->length())) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), expanded_query->length());
     return true;
   }

@@ -980,7 +980,7 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
   /*
     If we can't set thd->query_string at all, we give up on this statement.
   */
-  if (alloc_query(thd, m_query.str, m_query.length)) return true;
+  if (alloc_query(*thd, m_query.str, m_query.length)) return true;
 
   /*
     Check whether we actually need a substitution of SP variables with

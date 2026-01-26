@@ -48,7 +48,7 @@ Statement_runnable::Statement_runnable(LEX_STRING sql_text)
 */
 
 bool Statement_runnable::execute_server_code(THD *thd) {
-  if (alloc_query(thd, m_sql_text.str, m_sql_text.length)) return true;
+  if (alloc_query(*thd, m_sql_text.str, m_sql_text.length)) return true;
 
   Parser_state parser_state;
   if (parser_state.init(thd, thd->query().str, thd->query().length)) {

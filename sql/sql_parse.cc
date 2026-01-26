@@ -2103,7 +2103,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->m_digest = &thd->m_digest_state;
       thd->m_digest->reset(thd->m_token_array, max_digest_length);
 
-      if (alloc_query(thd, com_data->com_query.query,
+      if (alloc_query(*thd, com_data->com_query.query,
                       com_data->com_query.length)) {
         MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
         break;  // fatal error is set
@@ -2671,28 +2671,28 @@ int prepare_schema_table(THD *thd, LEX *lex, Table_ident *table_ident,
     true  error;  In this case thd->fatal_error is set
 */
 
-bool alloc_query(THD *thd, const char *packet, size_t packet_length) {
+bool alloc_query(THD &thd, const char *packet, size_t packet_length) {
   DBUG_TRACE;
   /* Remove garbage at start and end of query */
-  while (packet_length > 0 && my_isspace(thd->charset(), packet[0])) {
+  while (packet_length > 0 && my_isspace(thd.charset(), packet[0])) {
     packet++;
     packet_length--;
   }
-  const char *pos = packet + packet_length;  // Point at end null
+  const auto *pos = packet + packet_length;  // Point at end null
   while (packet_length > 0 &&
-         (pos[-1] == ';' || my_isspace(thd->charset(), pos[-1]))) {
+         (pos[-1] == ';' || my_isspace(thd.charset(), pos[-1]))) {
     pos--;
     packet_length--;
   }
 
-  char *query = static_cast<char *>(thd->alloc(packet_length + 1));
+  auto *const query = static_cast<char *>(thd.alloc(packet_length + 1));
   if (!query) return true;
   memcpy(query, packet, packet_length);
   query[packet_length] = '\0';
 
-  thd->set_query(query, packet_length);
+  thd.set_query(query, packet_length);
   DBUG_PRINT("thd_query", ("thd->thread_id():%u thd:%p query:%s",
-                           thd->thread_id(), thd, query));
+                           thd.thread_id(), &thd, query));
   return false;
 }
 

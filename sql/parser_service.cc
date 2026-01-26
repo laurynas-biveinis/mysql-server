@@ -247,7 +247,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
 
   lex_start(thd);
 
-  if (alloc_query(thd, query.str, query.length))
+  if (alloc_query(*thd, query.str, query.length))
     return 1;  // Fatal error flag set
 
   Parser_state parser_state;
