@@ -2085,7 +2085,7 @@ class Ndb_schema_event_handler {
     DBUG_EXECUTE_IF("ndb_defer_sending_participant_ack", {
       ndb_log_info("sending participant ack deferred");
       const char action[] = "now WAIT_FOR resume_sending_participant_ack";
-      assert(!debug_sync_set_action(m_thd, action, strlen(action)));
+      assert(!debug_sync_set_action(*m_thd, action, strlen(action)));
       ndb_log_info("continuing..");
     });
 
@@ -2214,7 +2214,7 @@ class Ndb_schema_event_handler {
       const char action[] =
           "now SIGNAL reached_check_wakeup_clients "
           "WAIT_FOR continue_check_wakeup_clients NO_CLEAR_EVENT";
-      assert(!debug_sync_set_action(m_thd, action, strlen(action)));
+      assert(!debug_sync_set_action(*m_thd, action, strlen(action)));
     });
 
     // Build list of current subscribers

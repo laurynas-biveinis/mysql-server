@@ -433,7 +433,7 @@ enum_wait_on_start_process_result initiate_wait_on_start_process() {
   DBUG_EXECUTE_IF("group_replication_wait_thread_for_server_online", {
     const char act[] =
         "now wait_for signal.continue_applier_thread NO_CLEAR_EVENT";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 #endif
   return lv.wait_on_start_process;
@@ -568,7 +568,7 @@ int plugin_group_replication_start(char **error_message) {
   DBUG_EXECUTE_IF("group_replication_wait_on_start", {
     const char act[] =
         "now signal signal.start_waiting wait_for signal.start_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   if (plugin_is_group_replication_running()) {
@@ -852,7 +852,7 @@ int initialize_plugin_and_join(
     const char act[] =
         "now signal signal.group_join_waiting "
         "wait_for signal.continue_group_join";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   if ((error = start_group_communication())) {
@@ -918,7 +918,7 @@ err:
       const char act[] =
           "now signal signal.wait_leave_process "
           "wait_for signal.continue_leave_process";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     member_actions_handler->release_send_service();
@@ -1295,7 +1295,7 @@ int plugin_group_replication_stop(char **error_message) {
         "signal.reached_plugin_gr_stop_after_holding_plugin_running_lock "
         "wait_for "
         "signal.resume_plugin_gr_stop_after_holding_plugin_running_lock";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   /*
@@ -1334,7 +1334,7 @@ int plugin_group_replication_stop(char **error_message) {
     const char act[] =
         "now signal signal.stopping_before_leave_the_group "
         "wait_for signal.resume_stop_before_leave_the_group";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   // wait for all transactions waiting for certification
@@ -1619,7 +1619,7 @@ int terminate_plugin_modules(gr_modules::mask modules_to_terminate,
 
   DBUG_EXECUTE_IF("group_replication_after_recovery_module_terminated", {
     const char act[] = "now wait_for signal.termination_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   /*
@@ -1944,7 +1944,7 @@ bool attempt_rejoin() {
                   "now wait_for "
                   "signal.group_replication_autorejoin_allow_join_to_change_"
                   "state_resume";
-              assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+              assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
             });
       }
     } else {
@@ -3740,7 +3740,7 @@ static int check_force_members(MYSQL_THD thd, SYS_VAR *, void *save,
         "signal.reached_group_replication_wait_on_check_force_members "
         "wait_for "
         "signal.resume_group_replication_wait_on_check_force_members ";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   // String validations.

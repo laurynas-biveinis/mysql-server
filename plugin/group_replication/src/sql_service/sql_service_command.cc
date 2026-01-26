@@ -559,7 +559,7 @@ int Session_plugin_thread::session_thread_handler() {
           "wait_for "
           "signal.group_replication_session_plugin_handler_before_pop_"
           "continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     this->incoming_methods->pop(&method);

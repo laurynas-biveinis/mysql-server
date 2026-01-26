@@ -7548,7 +7548,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
     */
     DBUG_SET("-d,wait_in_the_middle_of_trx");
     const char dbug_wait[] = "now WAIT_FOR signal.rpl_requested_for_a_flush";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_wait)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_wait)));
   });
 
   /*

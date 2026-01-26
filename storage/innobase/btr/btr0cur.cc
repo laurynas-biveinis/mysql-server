@@ -2819,18 +2819,18 @@ dberr_t btr_cur_optimistic_insert(
       DBUG_EXECUTE_IF(
           "btr_ins_pause_on_mtr_redo_before_add_dirty_blocks",
           ut_ad(!debug_sync_set_action(
-              current_thd, STRING_WITH_LEN("mtr_redo_before_add_dirty_blocks "
-                                           "SIGNAL btr_ins_paused "
-                                           "WAIT_FOR btr_ins_resume "
-                                           "NO_CLEAR_EVENT"))););
+              *current_thd, STRING_WITH_LEN("mtr_redo_before_add_dirty_blocks "
+                                            "SIGNAL btr_ins_paused "
+                                            "WAIT_FOR btr_ins_resume "
+                                            "NO_CLEAR_EVENT"))););
 
       DBUG_EXECUTE_IF(
           "btr_ins_pause_on_mtr_noredo_before_add_dirty_blocks",
           ut_ad(!debug_sync_set_action(
-              current_thd, STRING_WITH_LEN("mtr_noredo_before_add_dirty_blocks "
-                                           "SIGNAL btr_ins_paused "
-                                           "WAIT_FOR btr_ins_resume "
-                                           "NO_CLEAR_EVENT"))););
+              *current_thd, STRING_WITH_LEN("mtr_noredo_before_add_dirty_blocks "
+                                            "SIGNAL btr_ins_paused "
+                                            "WAIT_FOR btr_ins_resume "
+                                            "NO_CLEAR_EVENT"))););
 
       *rec =
           page_cur_tuple_insert(page_cursor, entry, index, offsets, heap, mtr);

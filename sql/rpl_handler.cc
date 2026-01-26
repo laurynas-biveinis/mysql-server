@@ -600,7 +600,7 @@ int Trans_delegate::before_commit(THD *thd, bool all,
         "wait_for "
         "signal.trans_delegate_before_commit_before_before_call_observers_"
         "waiting";
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
   });
 
   thd->rpl_thd_ctx.set_tx_rpl_delegate_stage_status(

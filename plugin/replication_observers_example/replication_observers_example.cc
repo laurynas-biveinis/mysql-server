@@ -329,7 +329,7 @@ static int trans_before_rollback(Trans_param *) {
 static int trans_after_commit(Trans_param *) {
   DBUG_EXECUTE_IF("bgc_after_after_commit_stage", {
     const char act[] = "now wait_for continue_commit";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   trans_after_commit_call++;
@@ -876,7 +876,7 @@ bool test_channel_service_interface_is_io_stopping() {
     const char act[] =
         "now "
         "WAIT_FOR reached_stopping_io_thread";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   // Register the thread stop hook again
@@ -899,12 +899,12 @@ bool test_channel_service_interface_is_io_stopping() {
     const char act[] =
         "now "
         "SIGNAL reached_io_thread_started";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   DBUG_EXECUTE_IF("pause_after_io_thread_stop_hook", {
     const char act[] = "now SIGNAL continue_to_stop_io_thread";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   // The plug-in has missed the stop
@@ -951,7 +951,7 @@ bool test_channel_service_interface_is_sql_stopping() {
     const char act[] =
         "now "
         "WAIT_FOR reached_stopping_sql_thread";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   // Register the thread stop hook again
@@ -974,12 +974,12 @@ bool test_channel_service_interface_is_sql_stopping() {
     const char act[] =
         "now "
         "SIGNAL reached_sql_thread_started";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   DBUG_EXECUTE_IF("pause_after_sql_thread_stop_hook", {
     const char act[] = "now SIGNAL continue_to_stop_sql_thread";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   // The plug-in has missed the stop
@@ -1020,12 +1020,12 @@ bool test_channel_service_interface_relay_log_renamed() {
     thd->clear_error();
 #if !defined(NDEBUG)
     const char act[] = "now SIGNAL reached_sql_thread_startup_failed";
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
 #endif
   } else {
 #if !defined(NDEBUG)
     const char act[] = "now SIGNAL reached_sql_thread_started";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
 #endif
   }
 

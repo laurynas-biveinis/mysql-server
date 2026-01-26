@@ -471,7 +471,7 @@ THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
   m_thd->m_transaction.release();  // it's been backed up.
   DBUG_EXECUTE_IF("after_delete_wait", {
     const char act[] = "now SIGNAL leader_reached WAIT_FOR leader_proceed";
-    assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
     DBUG_SET("-d,after_delete_wait");
     DBUG_SET("-d,block_leader_after_delete");
   };);
@@ -1200,7 +1200,7 @@ void THD::init(void) {
 
 #if defined(ENABLED_DEBUG_SYNC)
   /* Initialize the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_init_thread(this);
+  debug_sync_init_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
 
   /* Initialize session_tracker and create all tracker objects */
@@ -1266,7 +1266,7 @@ void THD::cleanup_connection(void) {
   cleanup();
 #if defined(ENABLED_DEBUG_SYNC)
   /* End the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_end_thread(this);
+  debug_sync_end_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
   killed = NOT_KILLED;
   rpl_thd_ctx.set_tx_rpl_delegate_stage_status(
@@ -1481,7 +1481,7 @@ void THD::release_resources() {
   */
 #if defined(ENABLED_DEBUG_SYNC)
   /* End the Debug Sync Facility. See debug_sync.cc. */
-  debug_sync_end_thread(this);
+  debug_sync_end_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
 
   plugin_thdvar_cleanup(this, m_enable_plugins);
@@ -1710,7 +1710,7 @@ void THD::awake(THD::killed_state state_to_set) {
       DBUG_EXECUTE_IF("before_dump_thread_acquires_current_mutex", {
         const char act[] =
             "now signal dump_thread_signal wait_for go_dump_thread";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
       mysql_mutex_lock(current_mutex);
       mysql_cond_broadcast(current_cond);
@@ -3073,7 +3073,7 @@ void THD::claim_memory_ownership(bool claim [[maybe_unused]]) {
     my_claim(key_and_value.second.get(), claim);
   }
 #if defined(ENABLED_DEBUG_SYNC)
-  debug_sync_claim_memory_ownership(this, claim);
+  debug_sync_claim_memory_ownership(*this, claim);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
   get_transaction()->claim_memory_ownership(claim);
   stmt_map.claim_memory_ownership(claim);

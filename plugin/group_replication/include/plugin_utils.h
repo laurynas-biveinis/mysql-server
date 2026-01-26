@@ -769,7 +769,7 @@ class Shared_writelock {
     mysql_mutex_lock(&write_lock);
     DBUG_EXECUTE_IF("group_replication_continue_kill_pending_transaction", {
       const char act[] = "now SIGNAL signal.gr_applier_early_failure";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     };);
     while (write_lock_in_use == true) {
       struct timespec abstime;

@@ -561,9 +561,9 @@ static void init_debug_sync_psi_keys(void) {
   does not cause the instrumentations to record
   spurious data.
 */
-static const char *debug_sync_thd_proc_info(THD *thd, const char *info) {
-  const char *old_proc_info = thd->proc_info();
-  thd->set_proc_info(info);
+static const char *debug_sync_thd_proc_info(THD &thd, const char *info) {
+  const auto *const old_proc_info = thd.proc_info();
+  thd.set_proc_info(info);
   return old_proc_info;
 }
 
@@ -661,15 +661,14 @@ static void debug_sync_emergency_disable(void) {
   @param[in]    thd             thread handle
 */
 
-void debug_sync_init_thread(THD *thd) {
+void debug_sync_init_thread(THD &thd) {
   DBUG_TRACE;
-  assert(thd);
 
   if (opt_debug_sync_timeout) {
-    thd->debug_sync_control = (st_debug_sync_control *)my_malloc(
+    thd.debug_sync_control = (st_debug_sync_control *)my_malloc(
         key_debug_THD_debug_sync_control, sizeof(st_debug_sync_control),
         MYF(MY_WME | MY_ZEROFILL));
-    if (!thd->debug_sync_control) {
+    if (!thd.debug_sync_control) {
       /*
         Error is reported by my_malloc().
         We must disable the facility. We have no way to return an error.
@@ -679,16 +678,15 @@ void debug_sync_init_thread(THD *thd) {
   }
 }
 
-void debug_sync_claim_memory_ownership(THD *thd, bool claim) {
+void debug_sync_claim_memory_ownership(THD &thd, bool claim) {
   DBUG_TRACE;
-  assert(thd);
 
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
+  auto *const ds_control = thd.debug_sync_control;
 
   if (ds_control != nullptr) {
     if (ds_control->ds_action) {
-      st_debug_sync_action *action = ds_control->ds_action;
-      st_debug_sync_action *action_end = action + ds_control->ds_allocated;
+      auto *action = ds_control->ds_action;
+      auto *const action_end = action + ds_control->ds_allocated;
       for (; action < action_end; action++) {
         action->signal.mem_claim(claim);
         action->wait_for.mem_claim(claim);
@@ -707,22 +705,21 @@ void debug_sync_claim_memory_ownership(THD *thd, bool claim) {
   @param[in]    thd             thread handle
 */
 
-void debug_sync_end_thread(THD *thd) {
+void debug_sync_end_thread(THD &thd) {
   DBUG_TRACE;
-  assert(thd);
 
-  if (thd->debug_sync_control) {
-    st_debug_sync_control *ds_control = thd->debug_sync_control;
+  if (thd.debug_sync_control) {
+    auto *const ds_control = thd.debug_sync_control;
 
     /*
       This synchronization point can be used to synchronize on thread end.
       This is the latest point in a THD's life, where this can be done.
     */
-    DEBUG_SYNC(thd, "thread_end");
+    DEBUG_SYNC(&thd, "thread_end");
 
     if (ds_control->ds_action) {
-      st_debug_sync_action *action = ds_control->ds_action;
-      st_debug_sync_action *action_end = action + ds_control->ds_allocated;
+      auto *action = ds_control->ds_action;
+      auto *const action_end = action + ds_control->ds_allocated;
       for (; action < action_end; action++) {
         action->signal.mem_free();
         action->wait_for.mem_free();
@@ -740,7 +737,7 @@ void debug_sync_end_thread(THD *thd) {
     mysql_mutex_unlock(&debug_sync_global.ds_mutex);
 
     my_free(ds_control);
-    thd->debug_sync_control = nullptr;
+    thd.debug_sync_control = nullptr;
   }
 }
 
@@ -824,16 +821,14 @@ static void debug_sync_action_string(char *result, uint size,
   @param[in]    thd             thread handle
 */
 
-static void debug_sync_print_actions(THD *thd) {
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
-  uint idx;
+static void debug_sync_print_actions(THD &thd) {
+  auto *const ds_control = thd.debug_sync_control;
   DBUG_TRACE;
-  assert(thd);
 
   if (!ds_control) return;
 
-  for (idx = 0; idx < ds_control->ds_active; idx++) {
-    const char *dsp_name = ds_control->ds_action[idx].sync_point.c_ptr();
+  for (uint idx = 0; idx < ds_control->ds_active; idx++) {
+    const auto *const dsp_name = ds_control->ds_action[idx].sync_point.c_ptr();
     char action_string[256];
 
     debug_sync_action_string(action_string, sizeof(action_string),
@@ -907,10 +902,9 @@ static st_debug_sync_action *debug_sync_find(st_debug_sync_action *actionarr,
     Clear the global signal.
 */
 
-static void debug_sync_reset(THD *thd) {
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
+static void debug_sync_reset(THD &thd) {
+  auto *const ds_control = thd.debug_sync_control;
   DBUG_TRACE;
-  assert(thd);
   assert(ds_control);
 
   /* Remove all actions of this thread. */
@@ -991,17 +985,17 @@ static void debug_sync_remove_action(st_debug_sync_control *ds_control,
     Find the debug sync action for a debug sync point or make a new one.
 */
 
-static st_debug_sync_action *debug_sync_get_action(THD *thd,
+static st_debug_sync_action *debug_sync_get_action(THD &thd,
                                                    const char *dsp_name,
                                                    size_t name_len) {
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
+  auto *const ds_control = thd.debug_sync_control;
   st_debug_sync_action *action;
   DBUG_TRACE;
-  assert(thd);
   assert(dsp_name);
   assert(name_len);
   assert(ds_control);
-  DBUG_PRINT("debug_sync", ("sync_point: '%.*s'", (int)name_len, dsp_name));
+  DBUG_PRINT("debug_sync",
+             ("sync_point: '%.*s'", static_cast<int>(name_len), dsp_name));
   DBUG_PRINT("debug_sync", ("active: %u  allocated: %u", ds_control->ds_active,
                             ds_control->ds_allocated));
 
@@ -1015,17 +1009,20 @@ static st_debug_sync_action *debug_sync_get_action(THD *thd,
       (action = debug_sync_find(ds_control->ds_action, ds_control->ds_active,
                                 dsp_name, name_len))) {
     /* Reuse an already active sync point action. */
-    assert((uint)(action - ds_control->ds_action) < ds_control->ds_active);
-    DBUG_PRINT("debug_sync", ("reuse action idx: %ld",
-                              (long)(action - ds_control->ds_action)));
+    assert(static_cast<uint>(action - ds_control->ds_action) <
+           ds_control->ds_active);
+    DBUG_PRINT("debug_sync",
+               ("reuse action idx: %ld",
+                static_cast<long>(action - ds_control->ds_action)));
   } else {
     /* Create a new action. */
-    int dsp_idx = ds_control->ds_active++;
+    const auto dsp_idx = ds_control->ds_active++;
     ds_control->dsp_max_active =
-        std::max(ds_control->dsp_max_active, ulonglong(ds_control->ds_active));
+        std::max(ds_control->dsp_max_active,
+                 static_cast<ulonglong>(ds_control->ds_active));
     if (ds_control->ds_active > ds_control->ds_allocated) {
-      uint new_alloc = ds_control->ds_active + 3;
-      void *new_action =
+      const auto new_alloc = ds_control->ds_active + 3;
+      auto *const new_action =
           my_malloc(key_debug_THD_debug_sync_action,
                     new_alloc * sizeof(st_debug_sync_action), MYF(MY_WME));
       if (!new_action) {
@@ -1035,20 +1032,21 @@ static st_debug_sync_action *debug_sync_get_action(THD *thd,
       // Move objects into newly allocated memory.
       // TODO: use std::uninitialized_move in C++17
       if (ds_control->ds_action != nullptr) {
-        st_debug_sync_action *d_first =
+        auto *const d_first =
             static_cast<st_debug_sync_action *>(new_action);
-        for (int ix = 0; ix < dsp_idx; ++ix) {
-          st_debug_sync_action *src = ds_control->ds_action + ix;
-          st_debug_sync_action *dst = d_first + ix;
+        for (uint ix = 0; ix < dsp_idx; ++ix) {
+          auto *const src = ds_control->ds_action + ix;
+          auto *const dst = d_first + ix;
           new (dst) st_debug_sync_action(std::move(*src));
         }
         my_free(ds_control->ds_action);
       }
 
-      ds_control->ds_action = (st_debug_sync_action *)new_action;
+      ds_control->ds_action =
+          static_cast<st_debug_sync_action *>(new_action);
       ds_control->ds_allocated = new_alloc;
       /* Clear new entries. */
-      st_debug_sync_action *dest_action = ds_control->ds_action + dsp_idx;
+      auto *const dest_action = ds_control->ds_action + dsp_idx;
       std::uninitialized_fill_n(dest_action, (new_alloc - dsp_idx),
                                 st_debug_sync_action());
     }
@@ -1102,11 +1100,10 @@ static st_debug_sync_action *debug_sync_get_action(THD *thd,
     If the sync point name is "now", it is executed immediately.
 */
 
-static bool debug_sync_set_action(THD *thd, st_debug_sync_action *action) {
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
+static bool debug_sync_set_action(THD &thd, st_debug_sync_action *action) {
+  auto *const ds_control = thd.debug_sync_control;
   bool is_dsp_now = false;
   DBUG_TRACE;
-  assert(thd);
   assert(action);
   assert(ds_control);
 
@@ -1147,24 +1144,24 @@ static bool debug_sync_set_action(THD *thd, st_debug_sync_action *action) {
 
   /* Execute the special sync point 'now' if activated above. */
   if (is_dsp_now) {
-    DEBUG_SYNC(thd, "now");
+    DEBUG_SYNC(&thd, "now");
     /*
       If HIT_LIMIT for sync point "now" was 1, the execution of the sync
       point decremented it to 0. In this case the following happened:
 
       - an error message was reported with my_error() and
-      - the statement was killed with thd->killed= THD::KILL_QUERY.
+      - the statement was killed with thd.killed= THD::KILL_QUERY.
 
       If a statement reports an error, it must not call send_ok().
       The calling functions will not call send_ok(), if we return true
       from this function.
 
-      thd->killed is also set if the wait is interrupted from a
+      thd.killed is also set if the wait is interrupted from a
       KILL or KILL QUERY statement. In this case, no error is reported
       and shall not be reported as a result of SET DEBUG_SYNC.
       Hence, we check for the first condition above.
     */
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   }
 
   return false;
@@ -1376,14 +1373,13 @@ end:
     for the string.
 */
 
-static bool debug_sync_eval_action(THD *thd, char *action_str) {
+static bool debug_sync_eval_action(THD &thd, char *action_str) {
   st_debug_sync_action *action = nullptr;
   const char *errmsg;
   char *ptr;
   char *token;
   size_t token_length = 0;
   DBUG_TRACE;
-  assert(thd);
   assert(action_str);
 
   /*
@@ -1443,9 +1439,9 @@ static bool debug_sync_eval_action(THD *thd, char *action_str) {
     }
 
     /* Execute sync point. */
-    debug_sync(thd, action->sync_point.ptr(), action->sync_point.length());
+    debug_sync(&thd, action->sync_point.ptr(), action->sync_point.length());
     /* Fix statistics. This was not a real hit of the sync point. */
-    thd->debug_sync_control->dsp_hits--;
+    thd.debug_sync_control->dsp_hits--;
     goto end;
   }
 
@@ -1598,11 +1594,11 @@ err:
       It can be NULL if an error message is already reported
       (e.g. by my_malloc()).
     */
-    token_length =
-        std::min(token_length, size_t(64)); /* Limit error message length. */
+    token_length = std::min(token_length,
+                            static_cast<size_t>(64)); /* Limit error message length. */
     my_printf_error(ER_PARSE_ERROR, errmsg, MYF(0), token_length, token);
   }
-  if (action) debug_sync_remove_action(thd->debug_sync_control, action);
+  if (action) debug_sync_remove_action(thd.debug_sync_control, action);
   return true;
 
 set_action:
@@ -1632,7 +1628,7 @@ end:
     terminators in the string. So we need to take a copy here.
 */
 
-bool debug_sync_update(THD *thd, char *val_str) {
+bool debug_sync_update(THD &thd, char *val_str) {
   DBUG_TRACE;
   DBUG_PRINT("debug_sync", ("set action: '%s'", val_str));
 
@@ -1659,7 +1655,7 @@ bool debug_sync_update(THD *thd, char *val_str) {
     When "ON", the list of signals signalled are added separated by comma.
 */
 
-uchar *debug_sync_value_ptr(THD *thd) {
+uchar *debug_sync_value_ptr(THD &thd) {
   char *value;
   DBUG_TRACE;
 
@@ -1670,8 +1666,7 @@ uchar *debug_sync_value_ptr(THD *thd) {
     // Ensure exclusive access to debug_sync_global.ds_signal_set
     mysql_mutex_lock(&debug_sync_global.ds_mutex);
 
-    signal_event_set::const_iterator iter;
-    for (iter = debug_sync_global.ds_signal_set.begin();
+    for (auto iter = debug_sync_global.ds_signal_set.begin();
          iter != debug_sync_global.ds_signal_set.end();) {
       signals_on.append(*iter);
       if ((++iter) != debug_sync_global.ds_signal_set.end())
@@ -1679,10 +1674,11 @@ uchar *debug_sync_value_ptr(THD *thd) {
     }
     signals_on.append("'");
 
-    const char *c_str = signals_on.c_str();
-    const size_t lgt = strlen(c_str) + 1;
+    const auto *const c_str = signals_on.c_str();
+    const auto lgt = strlen(c_str) + 1;
 
-    if ((value = (char *)thd->mem_root->Alloc(lgt))) memcpy(value, c_str, lgt);
+    value = static_cast<char *>(thd.mem_root->Alloc(lgt));
+    if (value) memcpy(value, c_str, lgt);
 
     mysql_mutex_unlock(&debug_sync_global.ds_mutex);
   } else {
@@ -1691,7 +1687,7 @@ uchar *debug_sync_value_ptr(THD *thd) {
     /* purecov: end */
   }
 
-  return (uchar *)value;
+  return reinterpret_cast<uchar *>(value);
 }
 
 /**
@@ -1754,14 +1750,13 @@ static inline void clear_signal_event(const std::string *signal_name) {
     This is to be called only if activation count > 0.
 */
 
-static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
+static void debug_sync_execute(THD &thd, st_debug_sync_action *action) {
 #ifndef NDEBUG
-  const char *dsp_name = action->sync_point.c_ptr();
-  const char *sig_emit = action->signal.c_ptr();
-  const char *sig_wait = action->wait_for.c_ptr();
+  const auto *const dsp_name = action->sync_point.c_ptr();
+  const auto *const sig_emit = action->signal.c_ptr();
+  const auto *const sig_wait = action->wait_for.c_ptr();
 #endif
   DBUG_TRACE;
-  assert(thd);
   assert(action);
   DBUG_PRINT("debug_sync",
              ("sync_point: '%s'  activation_count: %lu  hit_limit: %lu  "
@@ -1783,10 +1778,10 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
       if they awake before we enter_cond() below.
     */
     if (action->wait_for.length()) {
-      st_debug_sync_control *ds_control = thd->debug_sync_control;
+      auto *const ds_control = thd.debug_sync_control;
       strxnmov(ds_control->ds_proc_info, sizeof(ds_control->ds_proc_info) - 1,
                "debug sync point: ", action->sync_point.c_ptr(), NullS);
-      old_proc_info = thd->proc_info();
+      old_proc_info = thd.proc_info();
       debug_sync_thd_proc_info(thd, ds_control->ds_proc_info);
     }
 
@@ -1803,7 +1798,7 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
       myu::Split(
           signal.begin(), signal.end(), myu::IsComma,
           [](std::string::const_iterator f, std::string::const_iterator l) {
-            auto tr = myu::FindTrimmedRange(f, l, myu::IsSpace);
+            const auto tr = myu::FindTrimmedRange(f, l, myu::IsSpace);
             if (tr.first != tr.second) {
               std::string s{tr.first, tr.second};
               add_signal_event(&s);
@@ -1831,10 +1826,10 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
         Note that we cannot lock LOCK_current_cond here. See comment
         in THD::enter_cond().
       */
-      old_mutex = thd->current_mutex;
-      old_cond = thd->current_cond;
-      thd->current_mutex = &debug_sync_global.ds_mutex;
-      thd->current_cond = &debug_sync_global.ds_cond;
+      old_mutex = thd.current_mutex;
+      old_cond = thd.current_cond;
+      thd.current_mutex = &debug_sync_global.ds_mutex;
+      thd.current_cond = &debug_sync_global.ds_cond;
 
       set_timespec(&abstime, action->timeout);
       DBUG_EXECUTE("debug_sync_exec", {
@@ -1847,7 +1842,7 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
         The facility can become disabled when some thread cannot get
         the required dynamic memory allocated.
       */
-      while (!is_signalled(&wait_for) && !thd->killed &&
+      while (!is_signalled(&wait_for) && !thd.killed &&
              opt_debug_sync_timeout) {
         error = mysql_cond_timedwait(&debug_sync_global.ds_cond,
                                      &debug_sync_global.ds_mutex, &abstime);
@@ -1860,8 +1855,8 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
 
         if (is_timeout(error)) {
           // We should not make the statement fail, even if in strict mode.
-          push_warning(thd, Sql_condition::SL_WARNING, ER_DEBUG_SYNC_TIMEOUT,
-                       ER_THD(thd, ER_DEBUG_SYNC_TIMEOUT));
+          push_warning(&thd, Sql_condition::SL_WARNING, ER_DEBUG_SYNC_TIMEOUT,
+                       ER_THD(&thd, ER_DEBUG_SYNC_TIMEOUT));
           DBUG_EXECUTE_IF("debug_sync_abort_on_timeout", DBUG_ABORT(););
           break;
         }
@@ -1871,9 +1866,9 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
 
       DBUG_EXECUTE(
           "debug_sync_exec",
-          if (thd->killed) DBUG_PRINT("debug_sync_exec",
-                                      ("killed %d from '%s'  at: '%s'",
-                                       thd->killed.load(), sig_wait, dsp_name));
+          if (thd.killed) DBUG_PRINT("debug_sync_exec",
+                                     ("killed %d from '%s'  at: '%s'",
+                                      thd.killed.load(), sig_wait, dsp_name));
           else DBUG_PRINT("debug_sync_exec",
                           ("%s from '%s'  at: '%s'",
                            error ? "timeout" : "resume", sig_wait, dsp_name)););
@@ -1887,10 +1882,10 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
       */
       mysql_mutex_unlock(&debug_sync_global.ds_mutex);
       if (old_mutex) {
-        mysql_mutex_lock(&thd->LOCK_current_cond);
-        thd->current_mutex = old_mutex;
-        thd->current_cond = old_cond;
-        mysql_mutex_unlock(&thd->LOCK_current_cond);
+        mysql_mutex_lock(&thd.LOCK_current_cond);
+        thd.current_mutex = old_mutex;
+        thd.current_cond = old_cond;
+        mysql_mutex_unlock(&thd.LOCK_current_cond);
         debug_sync_thd_proc_info(thd, old_proc_info);
       } else
         debug_sync_thd_proc_info(thd, old_proc_info);
@@ -1904,7 +1899,7 @@ static void debug_sync_execute(THD *thd, st_debug_sync_action *action) {
   /* hit_limit is zero for infinite. Don't decrement unconditionally. */
   if (action->hit_limit) {
     if (!--action->hit_limit) {
-      thd->killed = THD::KILL_QUERY;
+      thd.killed = THD::KILL_QUERY;
       my_error(ER_DEBUG_SYNC_HIT_LIMIT, MYF(0));
     }
     DBUG_PRINT("debug_sync_exec",
@@ -1925,7 +1920,7 @@ void debug_sync(THD *thd, const char *sync_point_name, size_t name_len) {
     return;
   }
 
-  st_debug_sync_control *ds_control = thd->debug_sync_control;
+  auto *const ds_control = thd->debug_sync_control;
   st_debug_sync_action *action;
   DBUG_TRACE;
   assert(thd);
@@ -1942,7 +1937,7 @@ void debug_sync(THD *thd, const char *sync_point_name, size_t name_len) {
                                 sync_point_name, name_len)) &&
       action->activation_count) {
     /* Sync point is active (action exists). */
-    debug_sync_execute(thd, action);
+    debug_sync_execute(*thd, action);
 
     /* Statistics. */
     ds_control->dsp_executed++;
@@ -1976,15 +1971,12 @@ void debug_sync(THD *thd, const char *sync_point_name, size_t name_len) {
     is not recommended to be deployed inside big loops.
 */
 
-bool debug_sync_set_action(THD *thd, const char *action_str, size_t len) {
-  bool rc;
-  char *value;
+bool debug_sync_set_action(THD &thd, const char *action_str, size_t len) {
   DBUG_TRACE;
-  assert(thd);
   assert(action_str);
 
-  value = strmake_root(thd->mem_root, action_str, len);
-  rc = debug_sync_eval_action(thd, value);
+  auto *const value = strmake_root(thd.mem_root, action_str, len);
+  const auto rc = debug_sync_eval_action(thd, value);
   return rc;
 }
 
@@ -2002,7 +1994,8 @@ void conditional_sync_point(const std::string &name, unsigned short timeout) {
     if (timeout) {
       act += " TIMEOUT " + std::to_string(timeout);
     }
-    bool ret = debug_sync_set_action(current_thd, act.c_str(), act.length());
+    const auto ret =
+        debug_sync_set_action(*current_thd, act.c_str(), act.length());
     assert(!ret);
   });
 }

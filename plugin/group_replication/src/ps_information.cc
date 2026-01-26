@@ -223,7 +223,7 @@ bool get_group_member_stats(
     const char act[] =
         "now signal signal.reached_get_group_member_stats "
         "wait_for signal.resume_get_group_member_stats";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   Checkable_rwlock::Guard g(*get_plugin_running_lock(),
@@ -237,7 +237,7 @@ bool get_group_member_stats(
             "acquired "
             "wait_for "
             "signal.resume_get_group_member_stats_plugin_running_lock_acquired";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
   /*

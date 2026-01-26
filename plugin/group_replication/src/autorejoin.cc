@@ -174,7 +174,7 @@ void Autorejoin_thread::execute_rejoin_process() {
     const char act[] =
         "now signal signal.autorejoin_entering_loop wait_for "
         "signal.autorejoin_enter_loop";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   while (!m_abort && num_attempts++ < m_attempts) {
@@ -188,7 +188,7 @@ void Autorejoin_thread::execute_rejoin_process() {
       const char act[] =
           "now signal signal.autorejoin_waiting wait_for "
           "signal.autorejoin_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     // Attempt a single rejoin.

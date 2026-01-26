@@ -5254,7 +5254,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
   }
   DBUG_EXECUTE_IF("wait_for_kill_gtid_state_clear", {
     const char action[] = "now WAIT_FOR kill_gtid_state_clear";
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
   };);
 
   /*
@@ -7782,7 +7782,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
 
   DBUG_EXECUTE_IF("leaving_finish_commit", {
     const char act[] = "now SIGNAL signal_leaving_finish_commit";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   assert(thd->commit_error || !thd->get_transaction()->m_flags.run_hooks);
@@ -7907,7 +7907,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     const char act[] =
         "now signal signal.ordered_commit_waiting wait_for "
         "signal.ordered_commit_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   /*
@@ -8145,7 +8145,7 @@ commit_stage:
   Commit_stage_manager::get_instance().signal_done(final_queue);
   DBUG_EXECUTE_IF("block_leader_after_delete", {
     const char action[] = "now SIGNAL leader_proceed";
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
   };);
 
   /*

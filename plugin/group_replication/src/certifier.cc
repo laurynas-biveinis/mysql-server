@@ -1100,7 +1100,7 @@ bool Certifier::add_item(const char *item, Gtid_set_ref *snapshot_version,
         "signal.group_replication_certifier_after_add_item_reached "
         "wait_for "
         "signal.group_replication_certifier_after_add_item_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   return error;
@@ -1338,7 +1338,7 @@ void Certifier::garbage_collect_internal(Gtid_set *executed_gtid_set,
       const char act[] =
           "now signal "
           "signal.group_replication_certifier_garbage_collection_finished";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 #endif
   }

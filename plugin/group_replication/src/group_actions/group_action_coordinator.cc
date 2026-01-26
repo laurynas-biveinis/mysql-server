@@ -305,7 +305,7 @@ int Group_action_coordinator::coordinate_action_execution(
   DBUG_EXECUTE_IF("group_replication_coordinate_action_execution_start", {
     const char act[] =
         "now signal signal.start_waiting wait_for signal.start_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 #endif
 
@@ -389,7 +389,7 @@ int Group_action_coordinator::coordinate_action_execution(
   DBUG_EXECUTE_IF(
       "group_replication_coordinate_action_execution_after_sent_to_group", {
         const char act[] = "now wait_for signal.action_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 #endif
 
@@ -810,7 +810,7 @@ int Group_action_coordinator::signal_action_terminated() {
     const char act[] =
         "now signal signal.action_stopping wait_for "
         "signal.action_stop_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   Group_action_message *end_message = nullptr;
@@ -887,7 +887,7 @@ int Group_action_coordinator::execute_group_action_handler() {
 
   DBUG_EXECUTE_IF("group_replication_block_group_action", {
     const char act[] = "now wait_for signal.action_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   current_executing_action->action_result =

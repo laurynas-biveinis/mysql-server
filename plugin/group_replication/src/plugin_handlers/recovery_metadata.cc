@@ -120,7 +120,7 @@ enum_gcs_error Recovery_metadata_module::send_recovery_metadata(
       const char act[] =
           "now signal signal.reached_recovery_metadata_send wait_for "
           "signal.send_the_recovery_metadata";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     DBUG_EXECUTE_IF("gr_crash_before_recovery_metadata_send", DBUG_SUICIDE(););
@@ -259,7 +259,7 @@ bool Recovery_metadata_module::delete_recovery_view_metadata_internal(
             "now signal "
             "signal.group_replication_recovery_metadata_module_delete_one_"
             "stored_metadata_reached";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
   return !result;
@@ -275,7 +275,7 @@ void Recovery_metadata_module::delete_all_recovery_view_metadata() {
             "now signal "
             "signal.group_replication_recovery_metadata_module_delete_all_"
             "stored_metadata_reached";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 }
 

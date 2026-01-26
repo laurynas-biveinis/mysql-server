@@ -149,7 +149,7 @@ int Transaction_consistency_info::after_applier_prepare(
             "signal.after_before_message_send_after_applier_prepare_waiting "
             "wait_for "
             "signal.after_before_message_send_after_applier_prepare_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   DBUG_EXECUTE_IF(
@@ -159,7 +159,7 @@ int Transaction_consistency_info::after_applier_prepare(
             "signal.after_supress_message_send_after_applier_prepare_waiting "
             "wait_for "
             "signal.after_supress_message_send_after_applier_prepare_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
         return 0;
       };);
 
@@ -378,7 +378,7 @@ int Transaction_consistency_manager::after_certification(
         "wait_for "
         "signal.group_replication_consistency_manager_after_certification_"
         "continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   m_map_lock->unlock();
@@ -440,7 +440,7 @@ int Transaction_consistency_manager::after_applier_prepare(
     const char act[] =
         "now signal signal.after_applier_prepare_waiting wait_for "
         "signal.after_applier_prepare_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   if (!transaction_prepared_remotely &&

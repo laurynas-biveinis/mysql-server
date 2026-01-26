@@ -1870,7 +1870,7 @@ class Sys_var_debug_sync : public sys_var {
     return false;
   }
   bool session_update(THD *thd, set_var *var) override {
-    return debug_sync_update(thd, var->save_result.string_value.str);
+    return debug_sync_update(*thd, var->save_result.string_value.str);
   }
   bool global_update(THD *, set_var *) override {
     assert(false);
@@ -1886,7 +1886,7 @@ class Sys_var_debug_sync : public sys_var {
   }
   const uchar *session_value_ptr(THD *running_thd, THD *,
                                  std::string_view) override {
-    return debug_sync_value_ptr(running_thd);
+    return debug_sync_value_ptr(*running_thd);
   }
   const uchar *global_value_ptr(THD *, std::string_view) override {
     assert(false);

@@ -165,7 +165,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
   DBUG_EXECUTE_IF("block_applier_updates", {
     const char act[] =
         "now SIGNAL applier_read_blocked WAIT_FOR resume_applier_read";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   DBUG_EXECUTE_IF("force_sql_thread_error", return nullptr;);
 
@@ -427,7 +427,7 @@ bool Rpl_applier_reader::move_to_next_log(bool force) {
       const char dbug_wait[] =
           "now SIGNAL signal.rpl_before_applier_purge_logs WAIT_FOR "
           "signal.rpl_unblock_purge";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_wait)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_wait)));
     });
 
     if (purge_applied_logs()) return true;

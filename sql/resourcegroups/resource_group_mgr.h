@@ -391,7 +391,7 @@ class Resource_group_mgr {
       const char act[] =
           "now "
           "SIGNAL restore_finished";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
     };);
   }
 

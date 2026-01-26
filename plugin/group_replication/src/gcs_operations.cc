@@ -271,7 +271,7 @@ enum enum_gcs_error Gcs_operations::join(
         "signal.reached_group_replication_wait_on_before_gcs_join "
         "wait_for "
         "signal.resume_group_replication_wait_on_before_gcs_join";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   error = gcs_control->join();

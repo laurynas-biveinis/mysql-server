@@ -174,7 +174,7 @@ int group_replication_trans_before_commit(Trans_param *param) {
     const char act[] =
         "now signal signal.group_replication_before_commit_hook_wait_reached "
         "wait_for continue_commit";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   DBUG_EXECUTE_IF("group_replication_pause_on_before_commit_hook", {
@@ -402,7 +402,7 @@ int group_replication_trans_before_commit(Trans_param *param) {
       const char act[] =
           "now signal signal.group_replication_after_add_write_set_reached "
           "wait_for signal.group_replication_after_add_write_set_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     /*
@@ -550,7 +550,7 @@ int group_replication_trans_before_commit(Trans_param *param) {
     const char act[] =
         "now signal signal.group_replication_before_message_broadcast_reached "
         "wait_for waiting";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 #endif
 
@@ -614,7 +614,7 @@ err:
     const char act[] =
         "now SIGNAL signal.group_replication_after_before_commit_hook_reached "
         "WAIT_FOR signal.group_replication_after_before_commit_hook_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   return error;
 }
@@ -698,7 +698,7 @@ int group_replication_trans_begin(Trans_param *param, int &out) {
     const char act[] =
         "now signal signal.group_replication_wait_on_observer_trans_waiting "
         "wait_for signal.group_replication_wait_on_observer_trans_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   std::list<Group_transaction_listener *> *transaction_observers =

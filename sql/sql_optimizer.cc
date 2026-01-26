@@ -9976,7 +9976,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
                   const char act[] =
                       "now wait_for "
                       "signal.prefer_ordering_index_check_continue";
-                  assert(!debug_sync_set_action(current_thd,
+                  assert(!debug_sync_set_action(*current_thd,
                                                 STRING_WITH_LEN(act)));
                 });
 

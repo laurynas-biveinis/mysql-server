@@ -849,7 +849,7 @@ void Slave_worker::slave_worker_ends_group(Log_event *ev, int error) {
 
     DBUG_EXECUTE_IF("replica_worker_ends_group_before_signal_lwm", {
       const char act[] = "now WAIT_FOR worker_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     if (unlikely(error)) {
@@ -1448,7 +1448,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
       if (c_rli->retried_trans == 2) {
         DBUG_SET("-d,error_on_rows_query_event_apply");
         std::string act{"now SIGNAL end_retries_on_rows_query_event_apply"};
-        assert(!debug_sync_set_action(thd, act.data(), act.length()));
+        assert(!debug_sync_set_action(*thd, act.data(), act.length()));
       }
       silent = true;
     };);
@@ -1471,7 +1471,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
             assert(opt_debug_sync_timeout > 0);
             // we can't add the usual assert here because thd->is_error()
             // is true (and that's OK)
-            debug_sync_set_action(thd, STRING_WITH_LEN(act));
+            debug_sync_set_action(*thd, STRING_WITH_LEN(act));
           });
 #endif
       }
@@ -2141,7 +2141,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
           "now SIGNAL signal.rpl_ps_tables_apply_before "
           "WAIT_FOR signal.rpl_ps_tables_apply_finish";
       assert(opt_debug_sync_timeout > 0);
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     };);
     if (ev->get_type_code() == mysql::binlog::event::QUERY_EVENT &&
         ((Query_log_event *)ev)->rollback_injected_by_coord) {
@@ -2159,7 +2159,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
           "now SIGNAL signal.rpl_ps_tables_apply_after_finish "
           "WAIT_FOR signal.rpl_ps_tables_apply_continue";
       assert(opt_debug_sync_timeout > 0);
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     };);
   }
 

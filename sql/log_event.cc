@@ -2762,7 +2762,7 @@ Slave_worker *Log_event::get_slave_worker(Relay_log_info *rli) {
             "now SIGNAL signal.rpl_ps_tables_process_before "
             "WAIT_FOR signal.rpl_ps_tables_process_finish";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
       rli->finished_processing();
       DBUG_EXECUTE_IF("rpl_ps_tables", {
@@ -2770,7 +2770,7 @@ Slave_worker *Log_event::get_slave_worker(Relay_log_info *rli) {
             "now SIGNAL signal.rpl_ps_tables_process_after_finish "
             "WAIT_FOR signal.rpl_ps_tables_process_continue";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
     }
 
@@ -3003,7 +3003,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
               "now SIGNAL signal.rpl_ps_tables_apply_before "
               "WAIT_FOR signal.rpl_ps_tables_apply_finish";
           assert(opt_debug_sync_timeout > 0);
-          assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
         };);
         rli->finished_processing();
         rli->curr_group_seen_begin = false;
@@ -3012,7 +3012,7 @@ int Log_event::apply_event(Relay_log_info *rli) {
               "now SIGNAL signal.rpl_ps_tables_apply_after_finish "
               "WAIT_FOR signal.rpl_ps_tables_apply_continue";
           assert(opt_debug_sync_timeout > 0);
-          assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+          assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
         };);
       }
     }
@@ -5517,7 +5517,7 @@ int Rotate_log_event::do_update_pos(Relay_log_info *rli) {
           "now signal signal.reach_pos_4_rotate_event wait_for "
           "signal.rotate_event_continue";
       assert(
-          !debug_sync_set_action(current_thd, action.c_str(), action.size()));
+          !debug_sync_set_action(*current_thd, action.c_str(), action.size()));
     }
   });
 
@@ -6989,7 +6989,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
           // case. Test scripts should wait on the below signal, if
           // `skip_the_priv_check_in_begin_load` has been set.
     const char act[] = "now SIGNAL skipped_the_priv_check_in_begin_load";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   }
 #endif
 
@@ -8645,7 +8645,7 @@ void Rows_log_event::do_post_row_operations(Relay_log_info const *rli,
         "now SIGNAL signal.rpl_row_apply_progress_updated "
         "WAIT_FOR signal.rpl_row_apply_process_next_row";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
   };);
 #endif /* HAVE_PSI_STAGE_INTERFACE */
 }
@@ -9530,7 +9530,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             "now SIGNAL signal.waiting_on_event_execution "
             "WAIT_FOR signal.can_continue_execution";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       }
     };);
 
@@ -9540,7 +9540,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     DBUG_EXECUTE_IF("rows_log_event_before_open_table", {
       const char action[] =
           "now SIGNAL before_open_table WAIT_FOR go_ahead_sql";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
     };);
     if (open_and_lock_tables(thd, rli->tables_to_lock, 0)) {
       if (thd->is_error()) {
@@ -10250,7 +10250,7 @@ int Rows_log_event::do_update_pos(Relay_log_info *rli) {
         "signal.after_do_update_pos_waiting "
         "wait_for "
         "signal.after_do_update_pos_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
   return error;
@@ -13743,7 +13743,7 @@ Transaction_context_log_event::Transaction_context_log_event(
             "signal.resume_after_set_snapshot_version_on_transaction_context_"
             "log_event";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       };);
 
   common_header->set_is_valid(true);

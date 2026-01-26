@@ -114,7 +114,7 @@ bool Rewriter::load_rule(MYSQL_THD thd, Persisted_rule *diskrule) {
 static void do_debug_sync(MYSQL_THD thd) {
   assert(opt_debug_sync_timeout > 0);
   const char act[] = "now signal parked wait_for go";
-  assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+  assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
 }
 #endif
 

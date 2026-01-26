@@ -255,7 +255,7 @@ void Rpl_transaction_write_set_ctx::del_savepoint(char *name) {
 
   DBUG_EXECUTE_IF("transaction_write_set_savepoint_block_before_release", {
     const char act[] = "now wait_for signal.unblock_release";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   savepoint.erase(identifier);
@@ -272,7 +272,7 @@ void Rpl_transaction_write_set_ctx::rollback_to_savepoint(char *name) {
 
     DBUG_EXECUTE_IF("transaction_write_set_savepoint_block_before_rollback", {
       const char act[] = "now wait_for signal.unblock_rollback";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     position = elem->second;

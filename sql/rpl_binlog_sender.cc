@@ -428,7 +428,7 @@ void Binlog_sender::run() {
           "now "
           "signal dump_thread_reached_wait_point "
           "wait_for continue_dump_thread no_clear_event";
-      assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
     };);
     mysql_bin_log.lock_index();
     if (!mysql_bin_log.is_open()) {
@@ -447,7 +447,7 @@ void Binlog_sender::run() {
     if (unlikely(error)) {
       DBUG_EXECUTE_IF("waiting_for_disable_binlog", {
         const char act[] = "now signal consumed_binlog";
-        assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
       };);
       if (is_index_file_reopened_on_binlog_disable)
         mysql_bin_log.close(LOG_CLOSE_INDEX, true /*need_lock_log=true*/,
@@ -528,7 +528,7 @@ int Binlog_sender::send_binlog(File_reader &reader, my_off_t start_pos) {
 
     DBUG_EXECUTE_IF("wait_after_binlog_EOF", {
       const char act[] = "now wait_for signal.rotate_finished no_clear_event";
-      assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
     };);
   }
   return 1;
@@ -610,7 +610,7 @@ int Binlog_sender::send_events(File_reader &reader, my_off_t end_pos) {
             "now "
             "wait_for signal.continue";
         assert(opt_debug_sync_timeout > 0);
-        assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
       }
     });
 
@@ -1233,7 +1233,7 @@ inline int Binlog_sender::read_event(File_reader &reader, uchar **event_ptr,
 
   DBUG_EXECUTE_IF("dump_thread_before_read_event", {
     const char act[] = "now wait_for signal.continue no_clear_event";
-    assert(!debug_sync_set_action(m_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*m_thd, STRING_WITH_LEN(act)));
   };);
 
   if (reader.read_event_data(event_ptr, event_len)) {

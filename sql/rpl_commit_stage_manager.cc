@@ -532,7 +532,7 @@ void Commit_stage_manager::update_ticket_manager(
     const char act[] =
         "now signal signal.end_of_ticket_waiting wait_for "
         "signal.end_of_ticket_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   this->signal_end_of_ticket();

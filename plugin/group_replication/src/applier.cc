@@ -221,7 +221,7 @@ void Applier_module::set_applier_thread_context() {
 
   DBUG_EXECUTE_IF("group_replication_applier_thread_init_wait", {
     const char act[] = "now wait_for signal.gr_applier_init_signal";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   applier_thd = thd;
@@ -354,7 +354,7 @@ int Applier_module::apply_data_packet(Data_packet *data_packet,
     const char act[] =
         "now signal signal.group_replication_before_apply_data_packet_reached "
         "wait_for continue_apply";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   while ((payload != payload_end) && !error) {
@@ -384,7 +384,7 @@ int Applier_module::apply_data_packet(Data_packet *data_packet,
           "signal.group_replication_apply_data_packet_after_inject_reached "
           "WAIT_FOR "
           "signal.group_replication_apply_data_packet_after_inject_continue";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
     });
 
     delete pevent;
@@ -640,7 +640,7 @@ end:
 
   DBUG_EXECUTE_IF("applier_thd_timeout", {
     const char act[] = "now wait_for signal.applier_continue";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   stage_handler.end_stage();

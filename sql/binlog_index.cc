@@ -974,7 +974,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           DBUG_EXECUTE_IF("wait_in_purge_index_entry", {
             const char action[] =
                 "now SIGNAL in_purge_index_entry WAIT_FOR go_ahead_sql";
-            assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
+            assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
             DBUG_SET("-d,wait_in_purge_index_entry");
           };);
 

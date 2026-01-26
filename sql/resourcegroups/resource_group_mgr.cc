@@ -601,7 +601,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
       const char act[] =
           "now SIGNAL execute_pfs_select "
           "WAIT_FOR signal_to_continue";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
     };);
   }
 

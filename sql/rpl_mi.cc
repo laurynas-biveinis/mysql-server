@@ -275,7 +275,7 @@ void Master_info::request_rotate(THD *thd) {
          transaction to end.
     */
     const char dbug_signal[] = "now SIGNAL signal.rpl_requested_for_a_flush";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_signal)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_signal)));
   });
 
   while (this->rotate_requested.load() && !thd->killed)
@@ -298,7 +298,7 @@ void Master_info::clear_rotate_requests() {
            the deferred flushing of the relay log.
       */
       const char dbug_signal[] = "now SIGNAL signal.rpl_broadcasted_rotate_end";
-      assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(dbug_signal)));
+      assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_signal)));
     });
   }
 }

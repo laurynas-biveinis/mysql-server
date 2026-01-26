@@ -4051,7 +4051,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
   DBUG_EXECUTE_IF("acl_authenticate_begin", {
     const char act[] =
         "now SIGNAL conn2_in_acl_auth WAIT_FOR conn1_reached_kill";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
   server_mpvio_initialize(thd, &mpvio, &charset_adapter);
@@ -4340,7 +4340,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
       DBUG_EXECUTE_IF("before_secure_transport_check", {
         const char act[] = "now SIGNAL kill_now WAIT_FOR killed";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
       /*

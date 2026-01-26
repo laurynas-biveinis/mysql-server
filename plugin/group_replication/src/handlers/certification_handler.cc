@@ -304,7 +304,7 @@ int Certification_handler::set_transaction_context(Pipeline_event *pevent) {
             "wait_for "
             "signal.group_replication_certification_handler_set_transaction_"
             "context_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 
   return error;
@@ -367,7 +367,7 @@ void Certification_handler::reset_transaction_context() {
             "wait_for "
             "signal.group_replication_certification_handler_reset_transaction_"
             "context_continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
 }
 

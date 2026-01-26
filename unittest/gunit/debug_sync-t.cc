@@ -41,7 +41,7 @@
 #include "unittest/gunit/thread_utils.h"
 
 #if defined(ENABLED_DEBUG_SYNC)
-extern uchar *debug_sync_value_ptr(THD *thd);
+extern uchar *debug_sync_value_ptr(THD &thd);
 
 namespace debug_sync_unittest {
 
@@ -89,13 +89,13 @@ class DebugSyncThread : public Thread {
       std::string action_str = sync_point + m_action;
       Mock_error_handler error_handler(m_thd, 0);
 
-      debug_sync_set_action(m_thd, action_str.c_str(), action_str.length());
+      debug_sync_set_action(*m_thd, action_str.c_str(), action_str.length());
       wait_point();
 
       // The above should not generate any warnings.
       EXPECT_EQ(0, error_handler.handle_called());
     } else {
-      debug_sync_set_action(m_thd, m_action.c_str(), m_action.length());
+      debug_sync_set_action(*m_thd, m_action.c_str(), m_action.length());
     }
 
     m_initializer.TearDown();
@@ -151,29 +151,29 @@ TEST_F(DebugSyncTest, DebugSyncValuesTest) {
 
   // Ensure that we have a empty signal list at startup.
   EXPECT_STREQ("ON - signals: ''",
-               reinterpret_cast<char *>(debug_sync_value_ptr(thd)));
+               reinterpret_cast<char *>(debug_sync_value_ptr(*thd)));
 
   // Set up signalling actions and ensure the signals list reflect it.
   action = "now signal x1";
-  debug_sync_set_action(thd, action.c_str(), action.length());
+  debug_sync_set_action(*thd, action.c_str(), action.length());
   EXPECT_STREQ("ON - signals: 'x1'",
-               reinterpret_cast<char *>(debug_sync_value_ptr(thd)));
+               reinterpret_cast<char *>(debug_sync_value_ptr(*thd)));
 
   action = "now signal x2";
-  debug_sync_set_action(thd, action.c_str(), action.length());
+  debug_sync_set_action(*thd, action.c_str(), action.length());
   EXPECT_STREQ("ON - signals: 'x1,x2'",
-               reinterpret_cast<char *>(debug_sync_value_ptr(thd)));
+               reinterpret_cast<char *>(debug_sync_value_ptr(*thd)));
 
   action = "now signal x3";
-  debug_sync_set_action(thd, action.c_str(), action.length());
+  debug_sync_set_action(*thd, action.c_str(), action.length());
   EXPECT_STREQ("ON - signals: 'x1,x2,x3'",
-               reinterpret_cast<char *>(debug_sync_value_ptr(thd)));
+               reinterpret_cast<char *>(debug_sync_value_ptr(*thd)));
 
   // Ensure the signal list is empty after reset.
   action = "reset";
-  debug_sync_set_action(thd, action.c_str(), action.length());
+  debug_sync_set_action(*thd, action.c_str(), action.length());
   EXPECT_STREQ("ON - signals: ''",
-               reinterpret_cast<char *>(debug_sync_value_ptr(thd)));
+               reinterpret_cast<char *>(debug_sync_value_ptr(*thd)));
 
   server_initializer.TearDown();
 }

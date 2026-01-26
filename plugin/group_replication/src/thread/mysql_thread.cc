@@ -199,7 +199,7 @@ void Mysql_thread::dispatcher() {
             "wait_for "
             "signal.group_replication_mysql_thread_dispatcher_before_pop_"
             "continue";
-        assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+        assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       });
     }
 #endif

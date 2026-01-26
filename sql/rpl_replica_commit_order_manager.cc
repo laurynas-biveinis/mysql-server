@@ -505,7 +505,7 @@ void Commit_order_manager::report_deadlock(Slave_worker *worker) {
   worker->report_commit_order_deadlock();
   DBUG_EXECUTE_IF("rpl_fake_cod_deadlock", {
     const char act[] = "now signal reported_deadlock";
-    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
   this->m_workers[worker->id].m_mdl_context->m_wait.set_status(
       MDL_wait::VICTIM);

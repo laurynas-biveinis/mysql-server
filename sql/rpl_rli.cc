@@ -1305,7 +1305,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
     DBUG_EXECUTE_IF("after_deleting_the_rows_query_ev", {
       const char action[] =
           "now SIGNAL deleted_rows_query_ev WAIT_FOR go_ahead";
-      assert(!debug_sync_set_action(info_thd, STRING_WITH_LEN(action)));
+      assert(!debug_sync_set_action(*info_thd, STRING_WITH_LEN(action)));
     };);
   }
   m_table_map.clear_tables();

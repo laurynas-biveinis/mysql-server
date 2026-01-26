@@ -1808,7 +1808,7 @@ int ha_commit_trans(THD *thd, bool all, bool ignore_global_read_lock) {
 
     DBUG_EXECUTE_IF("dbug.enabled_commit", {
       const char act[] = "now signal Reached wait_for signal.commit_continue";
-      assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
+      assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
     };);
     DEBUG_SYNC(thd, "ha_commit_trans_before_acquire_commit_lock");
     if (rw_trans && !ignore_global_read_lock) {
