@@ -656,7 +656,7 @@ class JOIN {
 
     @returns false if success, true if error
   */
-  bool alloc_ref_item_slice(THD *thd_arg, int sliceno);
+  bool alloc_ref_item_slice(THD &thd_arg, int sliceno);
 
   /**
     Overwrite the base slice of ref_items with the slice supplied as argument.
@@ -685,7 +685,7 @@ class JOIN {
   mem_root_deque<Item *> *get_current_fields();
 
   bool optimize_rollup();
-  bool finalize_table_conditions(THD *thd);
+  bool finalize_table_conditions(THD &thd);
   /**
     Release memory and, if possible, the open tables held by this execution
     plan (and nested plans). It's used to release some tables before
@@ -1119,7 +1119,7 @@ Item *substitute_for_best_equal_field(THD &thd, Item *cond,
 bool is_indexed_agg_distinct(JOIN *join,
                              mem_root_deque<Item_field *> *out_args);
 Key_use_array *create_keyuse_for_table(
-    THD *thd, uint keyparts, Item_field **fields,
+    THD &thd, uint keyparts, Item_field **fields,
     const mem_root_deque<Item *> &outer_exprs);
 Item_field *get_best_field(Item_field *item_field, COND_EQUAL *cond_equal);
 Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
@@ -1137,7 +1137,7 @@ uint build_bitmap_for_nested_joins(mem_root_deque<Table_ref *> *join_list,
   Try to put the items in "order_list" first, to allow one to optimize away
   a later ORDER BY.
  */
-ORDER *create_order_from_distinct(THD *thd, Ref_item_array ref_item_array,
+ORDER *create_order_from_distinct(THD &thd, Ref_item_array ref_item_array,
                                   ORDER *order_list,
                                   mem_root_deque<Item *> *fields,
                                   bool skip_aggregates,
@@ -1269,7 +1269,7 @@ bool ref_lookup_subsumes_comparison(THD &thd, Field *field, Item *right_item,
   we don't need to bother with creating the iterators needed by the MySQL
   executor.
  */
-bool IteratorsAreNeeded(const THD *thd, AccessPath *root_path);
+bool IteratorsAreNeeded(const THD &thd, AccessPath *root_path);
 
 /**
   Estimates the number of base table row accesses that will be performed when

@@ -3337,8 +3337,8 @@ bool JOIN::setup_semijoin_materialized_table(JOIN_TAB *tab, uint tableno,
     Key_use objects are required so that create_ref_for_key() can set up
     a proper ref access for this table.
   */
-  Key_use_array *keyuse =
-      create_keyuse_for_table(thd, field_count, sjm_opt->mat_fields,
+  auto *const keyuse =
+      create_keyuse_for_table(*thd, field_count, sjm_opt->mat_fields,
                               emb_sj_nest->nested_join->sj_outer_exprs);
   if (!keyuse) return true;
 
@@ -4554,7 +4554,7 @@ bool JOIN::make_tmp_tables_info() {
       After this slice has been used, overwrite the base slice again with
       the copy in the save slice.
     */
-    if (alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
+    if (alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
 
     copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
     current_ref_item_slice = REF_SLICE_SAVED_BASE;
@@ -4594,7 +4594,7 @@ bool JOIN::make_tmp_tables_info() {
       Allocate a slice of ref items that describe the items to be copied
       from the first temporary table.
     */
-    if (alloc_ref_item_slice(thd, REF_SLICE_TMP1)) return true;
+    if (alloc_ref_item_slice(*thd, REF_SLICE_TMP1)) return true;
 
     // Change sum_fields reference to calculated fields in tmp_table
     if (streaming_aggregation || qep_tab[curr_tmp_table].table()->group ||
@@ -4745,7 +4745,7 @@ bool JOIN::make_tmp_tables_info() {
         Allocate a slice of ref items that describe the items to be copied
         from the second temporary table.
       */
-      if (alloc_ref_item_slice(thd, REF_SLICE_TMP2)) return true;
+      if (alloc_ref_item_slice(*thd, REF_SLICE_TMP2)) return true;
 
       // No sum funcs anymore
       if (change_to_use_tmp_fields(&tmp_fields[REF_SLICE_TMP1], *thd,
@@ -4925,7 +4925,7 @@ bool JOIN::make_tmp_tables_info() {
            After this slice has been used, overwrite the base slice again with
            the copy in the save slice.
            */
-          if (alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
+          if (alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
 
           copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
           current_ref_item_slice = REF_SLICE_SAVED_BASE;
@@ -4957,7 +4957,7 @@ bool JOIN::make_tmp_tables_info() {
                                       "window output buffer"))
           return true;
 
-        if (alloc_ref_item_slice(thd, widx)) return true;
+        if (alloc_ref_item_slice(*thd, widx)) return true;
 
         if (change_to_use_tmp_fields(curr_fields, *thd, ref_items[widx],
                                      &tmp_fields[widx],

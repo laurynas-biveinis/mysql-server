@@ -3306,8 +3306,8 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       mem_root_deque<Item *> *select_list =
           (rollup_state == RollupState::NONE) ? &query_block->fields : fields;
 
-      ORDER *order = create_order_from_distinct(
-          thd, ref_items[qep_tab->ref_item_slice], desired_order, select_list,
+      auto *const order = create_order_from_distinct(
+          *thd, ref_items[qep_tab->ref_item_slice], desired_order, select_list,
           /*skip_aggregates=*/false, &all_order_fields_used);
       if (order == nullptr) {
         // Only const fields.

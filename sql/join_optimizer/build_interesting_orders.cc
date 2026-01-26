@@ -595,8 +595,8 @@ void BuildInterestingOrders(
   // combine e.g. GROUP BY groupings with ORDER BY.
   if (join->select_distinct) {
     bool all_order_fields_used = false;
-    ORDER *order = create_order_from_distinct(
-        thd, Ref_item_array(), /*order=*/nullptr, join->fields,
+    auto *const order = create_order_from_distinct(
+        *thd, Ref_item_array(), /*order=*/nullptr, join->fields,
         /*skip_aggregates=*/false, &all_order_fields_used);
 
     if (order == nullptr) {

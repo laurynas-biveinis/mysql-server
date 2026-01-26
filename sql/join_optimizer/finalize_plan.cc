@@ -363,12 +363,12 @@ bool InitTmpTableSliceRefs(THD *thd, AccessPath *path, JOIN *join) {
   assert(join->ref_items[REF_SLICE_TMP1].is_null());
 
   // Create the tmp table slice from the updated join fields.
-  if (join->alloc_ref_item_slice(thd, REF_SLICE_TMP1)) return true;
+  if (join->alloc_ref_item_slice(*thd, REF_SLICE_TMP1)) return true;
   join->assign_fields_to_slice(REF_SLICE_TMP1);
 
   // Create a slot for backing up a slice, and set that slot as the current
   // slice.
-  if (join->alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
+  if (join->alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
   join->copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
   join->current_ref_item_slice = REF_SLICE_SAVED_BASE;
 
@@ -898,7 +898,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
   // If the query is offloaded to an external executor, we don't need to create
   // the internal temporary tables or filesort objects, or rewrite the Item tree
   // to point into them.
-  if (!IteratorsAreNeeded(thd, root_path)) {
+  if (!IteratorsAreNeeded(*thd, root_path)) {
     return false;
   }
 

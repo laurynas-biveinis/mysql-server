@@ -6947,7 +6947,7 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
   // Let external executors decide for themselves whether they need an
   // intermediate materialization or streaming step. Don't add it to the plan
   // for them.
-  if (!IteratorsAreNeeded(thd, path) || IsMaterializationPath(path)) {
+  if (!IteratorsAreNeeded(*thd, path) || IsMaterializationPath(path)) {
     return path;
   }
 
@@ -9755,7 +9755,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // have to decide for itself whether and how to do the materialization.
   if (query_block->active_options() & OPTION_BUFFER_RESULT &&
       is_topmost_query_block && !IsMaterializationPath(root_path) &&
-      IteratorsAreNeeded(thd, root_path)) {
+      IteratorsAreNeeded(*thd, root_path)) {
     if (TraceStarted(thd)) {
       Trace(thd) << "Adding temporary table for SQL_BUFFER_RESULT.\n";
     }

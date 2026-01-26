@@ -208,11 +208,11 @@ JOIN::JOIN(THD *thd_arg, Query_block *select)
     send_group_parts++;
 }
 
-bool JOIN::alloc_ref_item_slice(THD *thd_arg, int sliceno) {
+bool JOIN::alloc_ref_item_slice(THD &thd_arg, int sliceno) {
   assert(sliceno > 0);
   assert(ref_items[sliceno].is_null());
-  size_t count = ref_items[0].size();
-  Item **slice = thd_arg->mem_root->ArrayAlloc<Item *>(count);
+  const auto count = ref_items[0].size();
+  auto *const slice = thd_arg.mem_root->ArrayAlloc<Item *>(count);
   if (slice == nullptr) return true;
   ref_items[sliceno] = Ref_item_array(slice, count);
   return false;
@@ -1038,7 +1038,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
     // Test if we can use an index instead of sorting
     test_skip_sort();
 
-    if (finalize_table_conditions(thd)) return true;
+    if (finalize_table_conditions(*thd)) return true;
   }
 
   if (make_join_readinfo(this, no_jbuf_after))
@@ -1453,7 +1453,7 @@ int JOIN::replace_index_subquery() {
   if (!found_engine) return 0;
 
   /* Remove redundant predicates and cache constant expressions  */
-  if (finalize_table_conditions(thd)) return -1;
+  if (finalize_table_conditions(*thd)) return -1;
 
   if (alloc_qep(tables)) return -1; /* purecov: inspected */
   unplug_join_tabs();
@@ -1575,11 +1575,10 @@ bool JOIN::optimize_distinct_group_order() {
           &tab->table()->keys_in_use_for_order_by, &order_idx);
       count_field_types(query_block, &tmp_table_param, *fields, false, false);
     }
-    ORDER *o;
     bool all_order_fields_used;
-    if ((o = create_order_from_distinct(
-             thd, ref_items[REF_SLICE_ACTIVE], order.order, fields,
-             /*skip_aggregates=*/true, &all_order_fields_used))) {
+    if (auto *const o = create_order_from_distinct(
+            *thd, ref_items[REF_SLICE_ACTIVE], order.order, fields,
+            /*skip_aggregates=*/true, &all_order_fields_used)) {
       group_list = ORDER_with_src(o, ESC_DISTINCT);
       const bool skip_group =
           skip_sort_order &&
@@ -8562,11 +8561,11 @@ static bool update_ref_and_keys(THD &thd, Key_use_array *keyuse,
   @return Pointer to created keyuse array, or NULL if error
 */
 Key_use_array *create_keyuse_for_table(
-    THD *thd, uint keyparts, Item_field **fields,
+    THD &thd, uint keyparts, Item_field **fields,
     const mem_root_deque<Item *> &outer_exprs) {
-  void *mem = thd->alloc(sizeof(Key_use_array));
+  auto *const mem = thd.alloc(sizeof(Key_use_array));
   if (!mem) return nullptr;
-  Key_use_array *keyuses = new (mem) Key_use_array(thd->mem_root);
+  auto *const keyuses = new (mem) Key_use_array(thd.mem_root);
 
   auto outer_expr_it = outer_exprs.begin();
 
@@ -9287,7 +9286,7 @@ static bool reduce_cond_for_table(THD &thd, Item *cond, table_map null_extended,
         individual tables, so transformation is applied to JOIN_TAB::condition
         and not to the WHERE condition.
 */
-bool JOIN::finalize_table_conditions(THD *thd) {
+bool JOIN::finalize_table_conditions(THD &thd) {
   /*
     Unnecessary to reduce conditions for const tables as they are only
     evaluated once.
@@ -9295,12 +9294,12 @@ bool JOIN::finalize_table_conditions(THD *thd) {
   assert(!plan_is_const());
   ASSERT_BEST_REF_IN_JOIN_ORDER(this);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   const Opt_trace_array trace_tables(trace, "finalizing_table_conditions");
 
   for (uint i = const_tables; i < tables; i++) {
-    Item *condition = best_ref[i]->condition();
+    auto *condition = best_ref[i]->condition();
     if (condition == nullptr) continue;
 
     /*
@@ -9319,7 +9318,7 @@ bool JOIN::finalize_table_conditions(THD *thd) {
     */
     const table_map null_extended =
         query_block->outer_join & ~best_ref[i]->table_ref->map();
-    if (reduce_cond_for_table(*thd, condition, null_extended, &condition)) {
+    if (reduce_cond_for_table(thd, condition, null_extended, &condition)) {
       return true;
     }
     if (condition != nullptr) condition->update_used_tables();
@@ -10815,18 +10814,19 @@ static bool find_field_in_item_list(Field *field, void *data) {
   return part_found;
 }
 
-ORDER *create_order_from_distinct(THD *thd, Ref_item_array ref_item_array,
+ORDER *create_order_from_distinct(THD &thd, Ref_item_array ref_item_array,
                                   ORDER *order_list,
                                   mem_root_deque<Item *> *fields,
                                   bool skip_aggregates,
                                   bool *all_order_by_fields_used) {
-  ORDER *group = nullptr, **prev = &group;
+  ORDER *group = nullptr;
+  auto **prev = &group;
 
   *all_order_by_fields_used = true;
 
-  for (ORDER *order = order_list; order; order = order->next) {
+  for (auto *order = order_list; order; order = order->next) {
     if (order->in_field_list) {
-      ORDER *ord = (ORDER *)thd->memdup((char *)order, sizeof(ORDER));
+      auto *const ord = static_cast<ORDER *>(thd.memdup(order, sizeof(ORDER)));
       if (!ord) return nullptr;
       *prev = ord;
       prev = &ord->next;
@@ -10835,7 +10835,7 @@ ORDER *create_order_from_distinct(THD *thd, Ref_item_array ref_item_array,
       *all_order_by_fields_used = false;
   }
 
-  for (Item *&item : VisibleFields(*fields)) {
+  for (auto *&item : VisibleFields(*fields)) {
     if (!item->const_item() && (!skip_aggregates || !item->has_aggregation()) &&
         item->marker != Item::MARKER_DISTINCT_GROUP) {
       /*
@@ -10846,7 +10846,7 @@ ORDER *create_order_from_distinct(THD *thd, Ref_item_array ref_item_array,
       for (ord_iter = group; ord_iter; ord_iter = ord_iter->next)
         if ((*ord_iter->item)->eq(item)) goto next_item;
 
-      ORDER *ord = (ORDER *)thd->mem_calloc(sizeof(ORDER));
+      auto *const ord = static_cast<ORDER *>(thd.mem_calloc(sizeof(ORDER)));
       if (!ord) return nullptr;
 
       if (ref_item_array.is_null()) {
@@ -11577,8 +11577,8 @@ static bool ReferencesSecondaryEngineBaseTables(AccessPath *path) {
   return found;
 }
 
-bool IteratorsAreNeeded(const THD *thd, AccessPath *root_path) {
-  const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+bool IteratorsAreNeeded(const THD &thd, AccessPath *root_path) {
+  const auto *const secondary_engine = SecondaryEngineHandlerton(&thd);
 
   // Queries running in the primary engine always need iterators.
   if (secondary_engine == nullptr) {

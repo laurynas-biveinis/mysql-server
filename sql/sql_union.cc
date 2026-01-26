@@ -650,7 +650,7 @@ bool Query_expression::finalize(THD *thd) {
 }
 
 bool Query_expression::force_create_iterators(THD *thd) {
-  assert(IteratorsAreNeeded(thd, m_root_access_path));
+  assert(IteratorsAreNeeded(*thd, m_root_access_path));
   if (m_root_iterator == nullptr) {
     return create_iterators(thd);
   }
@@ -660,7 +660,7 @@ bool Query_expression::force_create_iterators(THD *thd) {
 bool Query_expression::create_iterators(THD *thd) {
   assert(m_root_iterator == nullptr);
 
-  if (!IteratorsAreNeeded(thd, m_root_access_path)) {
+  if (!IteratorsAreNeeded(*thd, m_root_access_path)) {
     return false;
   }
 
