@@ -223,8 +223,8 @@ static int binlog_prepare(handlerton *hton, THD *thd, bool all);
   @return 0 if the function is successfully executed, non-zero otherwise
 */
 static int binlog_set_prepared_in_tc(handlerton *hton, THD *thd);
-static void binlog_prepare_row_images(const THD *thd, TABLE *table);
-static bool is_loggable_xa_prepare(THD *thd);
+static void binlog_prepare_row_images(const THD &thd, TABLE *table);
+static bool is_loggable_xa_prepare(THD &thd);
 
 namespace {
 /**
@@ -2513,7 +2513,7 @@ inline enum xa_option_words get_xa_opt(THD *thd) {
            false otherwise.
 */
 
-inline bool is_loggable_xa_prepare(THD *thd) {
+inline bool is_loggable_xa_prepare(THD &thd) {
   /*
     simulate_commit_failure is doing a trick with XID_STATE while
     the ongoing transaction is not XA, and therefore to be errored out,
@@ -2521,14 +2521,14 @@ inline bool is_loggable_xa_prepare(THD *thd) {
     latter fact the function returns @c false.
   */
   DBUG_EXECUTE_IF("simulate_commit_failure", {
-    XID_STATE *xs = thd->get_transaction()->xid_state();
-    assert((thd->is_error() && xs->get_state() == XID_STATE::XA_IDLE) ||
+    XID_STATE *xs = thd.get_transaction()->xid_state();
+    assert((thd.is_error() && xs->get_state() == XID_STATE::XA_IDLE) ||
            xs->get_state() == XID_STATE::XA_NOTR);
   });
 
   return DBUG_EVALUATE_IF(
       "simulate_commit_failure", false,
-      thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
+      thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
 }
 
 static int binlog_prepare(handlerton *, THD *thd, bool all) {
@@ -7115,7 +7115,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
   my_xid xid = trn_ctx->xid_state()->get_xid()->get_my_xid();
   bool stmt_stuff_logged = false;
   bool trx_stuff_logged = false;
-  bool skip_commit = is_loggable_xa_prepare(thd);
+  bool skip_commit = is_loggable_xa_prepare(*thd);
   bool is_atomic_ddl = false;
   auto xs = thd->get_transaction()->xid_state();
   raii::Sentry<> reset_detached_guard{[&]() -> void {
@@ -7210,7 +7210,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     const bool real_trans =
         (all || !trn_ctx->is_active(Transaction_ctx::SESSION));
 
-    bool is_loggable_xa = is_loggable_xa_prepare(thd);
+    bool is_loggable_xa = is_loggable_xa_prepare(*thd);
 
     /*
       Log and finalize transaction cache regarding XA PREPARE/XA COMMIT ONE
@@ -7363,7 +7363,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       Mark the flag m_is_binlogged to true only after we are done
       with checking all the error cases.
     */
-    if (is_loggable_xa_prepare(thd)) {
+    if (is_loggable_xa_prepare(*thd)) {
       thd->get_transaction()->xid_state()->set_binlogged();
       /*
         Inform hook listeners that a XA PREPARE did commit, that
@@ -10265,7 +10265,7 @@ int THD::binlog_update_row(TABLE *table, bool is_trans,
      not needed for binlogging. This is done according to the:
      binlog-row-image option.
    */
-  binlog_prepare_row_images(this, table);
+  binlog_prepare_row_images(*this, table);
 
   Row_data_memory row_data(table, before_record, after_record,
                            variables.binlog_row_value_options);
@@ -10336,7 +10336,7 @@ int THD::binlog_delete_row(TABLE *table, bool is_trans, uchar const *record,
      not needed for binlogging. This is done according to the:
      binlog-row-image option.
    */
-  binlog_prepare_row_images(this, table);
+  binlog_prepare_row_images(*this, table);
 
   /*
      Pack records into format for transfer. We are allocating more
@@ -10367,7 +10367,7 @@ int THD::binlog_delete_row(TABLE *table, bool is_trans, uchar const *record,
   return error;
 }
 
-void binlog_prepare_row_images(const THD *thd, TABLE *table) {
+void binlog_prepare_row_images(const THD &thd, TABLE *table) {
   DBUG_TRACE;
   /**
     Remove from read_set spurious columns. The write_set has been
@@ -10383,7 +10383,7 @@ void binlog_prepare_row_images(const THD *thd, TABLE *table) {
     and the handler involved supports this.
    */
   if (table->s->primary_key < MAX_KEY &&
-      (thd->variables.binlog_row_image < BINLOG_ROW_IMAGE_FULL) &&
+      (thd.variables.binlog_row_image < BINLOG_ROW_IMAGE_FULL) &&
       !ha_check_storage_engine_flag(table->s->db_type(),
                                     HTON_NO_BINLOG_ROW_OPT)) {
     /**
@@ -10394,7 +10394,7 @@ void binlog_prepare_row_images(const THD *thd, TABLE *table) {
     // Verify it's not used
     assert(bitmap_is_clear_all(&table->tmp_set));
 
-    switch (thd->variables.binlog_row_image) {
+    switch (thd.variables.binlog_row_image) {
       case BINLOG_ROW_IMAGE_MINIMAL:
         /* MINIMAL: Mark only PK */
         table->mark_columns_used_by_index_no_reset(table->s->primary_key,
