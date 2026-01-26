@@ -5996,7 +5996,7 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
   bool skipped_commit_pos = true;
 
   lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   Slave_committed_queue *coordinator_gaq = w->c_rli->gaq;
 
   /* For a slave Xid_log_event is COMMIT */
@@ -6077,7 +6077,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
   volatile my_off_t new_group_relay_log_pos;
 
   lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   /*
     Anonymous GTID ownership may be released here if the last
     statement before XID updated a non-transactional table and was
@@ -7001,7 +7001,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
       here as the present method does not call mysql_parse().
     */
     lex_start(thd);
-    mysql_reset_thd_for_next_command(thd);
+    mysql_reset_thd_for_next_command(*thd);
     /* old copy may exist already */
     mysql_file_delete(key_file_log_event_data, fname, MYF(0));
     DBUG_EXECUTE_IF("simulate_file_create_error_Append_block_event",
@@ -7135,7 +7135,7 @@ int Delete_file_log_event::do_apply_event(Relay_log_info const *rli) {
     }
   }
 
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   char *ext = slave_load_file_stem(fname, file_id, server_id, ".data");
   mysql_file_delete(key_file_log_event_data, fname, MYF(MY_WME));
   my_stpcpy(ext, ".info");
@@ -9464,7 +9464,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
       we need to do any changes to that value after this function.
     */
     lex_start(thd);
-    mysql_reset_thd_for_next_command(thd);
+    mysql_reset_thd_for_next_command(*thd);
 
     enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
     if (state == GTID_STATEMENT_EXECUTE) {

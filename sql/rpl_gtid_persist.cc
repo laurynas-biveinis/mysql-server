@@ -112,7 +112,7 @@ THD *Gtid_table_access_context::create_thd() {
     both lex_start() and mysql_reset_thd_for_next_command.
   */
   lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   thd->set_skip_readonly_check();
   return (thd);
 }

@@ -1021,7 +1021,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
 
   DBUG_TRACE;
 
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
 
   /*
     MySQL parser currently assumes that current database is either

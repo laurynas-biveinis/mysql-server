@@ -70,7 +70,7 @@ static Query_block *parse(const Server_initializer *initializer,
   }
 
   lex_start(thd);
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   parse_sql(*thd, &state, nullptr);
 
   thd->lex->set_using_hypergraph_optimizer(

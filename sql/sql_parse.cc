@@ -2285,7 +2285,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         my_error(ER_TOO_LONG_IDENT, MYF(0), table_name.str);
         break;
       }
-      mysql_reset_thd_for_next_command(thd);
+      mysql_reset_thd_for_next_command(*thd);
       lex_start(thd);
       /* Must be before we init the table list. */
       if (lower_case_table_names && !is_infoschema_db(db.str, db.length))
@@ -5183,8 +5183,8 @@ bool my_yyoverflow(short **yyss, MY_SQL_PARSER_STYPE **yyvs, POS **yyls,
 
   @todo Call it after we use THD for queries, not before.
 */
-void mysql_reset_thd_for_next_command(THD *thd) {
-  thd->reset_for_next_command();
+void mysql_reset_thd_for_next_command(THD &thd) {
+  thd.reset_for_next_command();
 }
 
 void THD::reset_for_next_command() {
@@ -5302,7 +5302,7 @@ void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
   statement_id_to_session(*thd);
   DBUG_EXECUTE_IF("parser_debug", turn_parser_debug_on(););
 
-  mysql_reset_thd_for_next_command(thd);
+  mysql_reset_thd_for_next_command(*thd);
   // It is possible that rewritten query may not be empty (in case of
   // multiqueries). So reset it.
   thd->reset_rewritten_query();
@@ -5507,7 +5507,7 @@ bool mysql_test_parse_for_slave(THD *thd) {
   Parser_state parser_state;
   if (parser_state.init(thd, thd->query().str, thd->query().length) == 0) {
     lex_start(thd);
-    mysql_reset_thd_for_next_command(thd);
+    mysql_reset_thd_for_next_command(*thd);
 
     thd->m_digest = nullptr;
     thd->m_statement_psi = nullptr;
