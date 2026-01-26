@@ -95,7 +95,7 @@ static const uint MYSQL_XID_PREFIX_LEN = 8;  // must be a multiple of 8
 static const uint MYSQL_XID_OFFSET = MYSQL_XID_PREFIX_LEN + sizeof(server_id);
 static const uint MYSQL_XID_GTRID_LEN = MYSQL_XID_OFFSET + sizeof(my_xid);
 
-static void attach_native_trx(THD *thd);
+static void attach_native_trx(THD &thd);
 
 my_xid xid_t::get_my_xid() const {
   static_assert(XIDDATASIZE == MYSQL_XIDDATASIZE,
@@ -357,13 +357,13 @@ bool xa_trans_force_rollback(THD *thd) {
   return false;
 }
 
-void cleanup_trans_state(THD *thd) {
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->server_status &=
+void cleanup_trans_state(THD &thd) {
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  xa::Transaction_cache::remove(thd->get_transaction());
+  xa::Transaction_cache::remove(thd.get_transaction());
 }
 
 std::shared_ptr<Transaction_ctx> find_trn_for_recover_and_check_its_state(
@@ -548,12 +548,12 @@ char *XID::xid_to_str(char *buf) const {
 
   @param     thd     Thread context
 */
-static void attach_native_trx(THD *thd) {
+static void attach_native_trx(THD &thd) {
   for (auto &ha_info :
-       thd->get_transaction()->ha_trx_info(Transaction_ctx::SESSION)) {
+       thd.get_transaction()->ha_trx_info(Transaction_ctx::SESSION)) {
     ha_info.reset();
   }
-  thd->rpl_reattach_engine_ha_data();
+  thd.rpl_reattach_engine_ha_data();
 }
 
 bool applier_reset_xa_trans(THD *thd) {
@@ -584,7 +584,7 @@ bool applier_reset_xa_trans(THD *thd) {
      The current engine transactions is detached from THD, and
      previously saved is restored.
   */
-  attach_native_trx(thd);
+  attach_native_trx(*thd);
   trn_ctx->set_ha_trx_info(Transaction_ctx::SESSION, nullptr);
   trn_ctx->set_no_2pc(Transaction_ctx::SESSION, false);
   trn_ctx->cleanup();

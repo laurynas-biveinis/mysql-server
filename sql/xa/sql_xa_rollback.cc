@@ -113,7 +113,7 @@ bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD *thd) const {
     res = true;
   });
 
-  cleanup_trans_state(thd);
+  cleanup_trans_state(*thd);
 
   xid_state->set_state(XID_STATE::XA_NOTR);
   xid_state->unset_binlogged();

@@ -1324,7 +1324,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
 
       xa_trans_force_rollback(thd);
       xid_state->reset();
-      cleanup_trans_state(thd);
+      cleanup_trans_state(*thd);
       if (thd->is_engine_ha_data_detached()) thd->rpl_reattach_engine_ha_data();
     }
     thd->mdl_context.release_transactional_locks();

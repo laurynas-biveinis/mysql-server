@@ -214,7 +214,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
   }
 
   gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !gtid_error);
-  cleanup_trans_state(thd);
+  cleanup_trans_state(*thd);
 
   xid_state->set_state(XID_STATE::XA_NOTR);
   xid_state->unset_binlogged();

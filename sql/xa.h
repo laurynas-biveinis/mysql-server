@@ -588,7 +588,7 @@ bool reattach_native_trx(THD *thd, plugin_ref plugin, void *);
   @param thd    Current thread
 */
 
-void cleanup_trans_state(THD *thd);
+void cleanup_trans_state(THD &thd);
 
 /**
   Find XA transaction in cache by its xid value.

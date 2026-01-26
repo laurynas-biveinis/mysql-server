@@ -144,7 +144,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
     // so thd->transaction.xid structure gets reset
     // by THD::transaction::cleanup().
     xid_state->reset_error();
-    cleanup_trans_state(thd);
+    cleanup_trans_state(*thd);
     xid_state->reset();
     tran->cleanup();
     my_error(ER_XA_RBROLLBACK, MYF(0));
