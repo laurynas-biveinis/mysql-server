@@ -219,7 +219,7 @@ bool Role_activation::activate_role_all() {
 
   m_sctx->clear_active_roles();
   bool ret = false;
-  LEX_USER *current_user = create_default_definer(m_thd);
+  auto *const current_user = create_default_definer(*m_thd);
   std::string authid = create_authid_str_from(current_user);
   Role_index_map::iterator it;
   List_of_granted_roles granted_roles;

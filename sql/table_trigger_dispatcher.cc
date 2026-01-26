@@ -165,7 +165,7 @@ bool Table_trigger_dispatcher::create_trigger(
     */
 
     if (!thd->slave_thread) {
-      if (!(lex->definer = create_default_definer(thd))) return true;
+      if (!(lex->definer = create_default_definer(*thd))) return true;
     } else {
       my_error(ER_TRG_NO_DEFINER, MYF(0), m_subject_table->s->db.str,
                lex->spname->m_name.str);

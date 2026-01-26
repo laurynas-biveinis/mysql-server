@@ -569,7 +569,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     */
     Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-    lex->definer = create_default_definer(thd);
+    lex->definer = create_default_definer(*thd);
 
     if (!lex->definer) goto err;
   }

@@ -81,7 +81,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   // specify an explicit definer and lex->definer may be uninitialized (unlike
   // for SPs).
   {
-    lex->definer = create_default_definer(thd);
+    lex->definer = create_default_definer(*thd);
     /* Error has been already reported. */
     if (lex->definer == nullptr) return true;
   }

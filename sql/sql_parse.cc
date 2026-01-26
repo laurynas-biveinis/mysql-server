@@ -2729,7 +2729,7 @@ bool sp_process_definer(THD &thd) {
   if (!lex->definer) {
     const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    lex->definer = create_default_definer(&thd);
+    lex->definer = create_default_definer(thd);
 
     /* Error has been already reported. */
     if (lex->definer == nullptr) return true;
@@ -6904,12 +6904,11 @@ void get_default_definer(THD &thd, LEX_USER *definer) {
     - On error, return 0.
 */
 
-LEX_USER *create_default_definer(THD *thd) {
-  LEX_USER *definer;
+LEX_USER *create_default_definer(THD &thd) {
+  auto *const definer = static_cast<LEX_USER *>(LEX_USER::alloc(&thd));
+  if (definer == nullptr) return nullptr;
 
-  if (!(definer = (LEX_USER *)LEX_USER::alloc(thd))) return nullptr;
-
-  thd->get_definer(definer);
+  thd.get_definer(definer);
 
   return definer;
 }
@@ -6929,7 +6928,7 @@ LEX_USER *create_default_definer(THD *thd) {
 LEX_USER *get_current_user(THD *thd, LEX_USER *user) {
   if (!user || !user->user.str)  // current_user
   {
-    LEX_USER *default_definer = create_default_definer(thd);
+    LEX_USER *default_definer = create_default_definer(*thd);
     if (default_definer) {
       /*
         Inherit parser semantics from the statement in which the user parameter
