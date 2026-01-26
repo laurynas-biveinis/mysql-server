@@ -4178,7 +4178,7 @@ static bool check_row_equality(THD &thd, Item *left_row, Item_row *right_row,
   it makes the materialized table smaller.
 */
 
-static bool check_equality(THD *thd, Item *item, COND_EQUAL *cond_equal,
+static bool check_equality(THD &thd, Item *item, COND_EQUAL *cond_equal,
                            List<Item> *eq_list, bool *equality) {
   *equality = false;
   assert(item->is_bool_func());
@@ -4186,20 +4186,20 @@ static bool check_equality(THD *thd, Item *item, COND_EQUAL *cond_equal,
   if (item->type() == Item::FUNC_ITEM &&
       (item_func = down_cast<Item_func *>(item))->functype() ==
           Item_func::EQ_FUNC) {
-    Item *left_item = item_func->arguments()[0];
-    Item *right_item = item_func->arguments()[1];
+    auto *const left_item = item_func->arguments()[0];
+    auto *const right_item = item_func->arguments()[1];
 
     if (item->created_by_in2exists() && !left_item->const_item())
       return false;  // See note above
 
     if (left_item->type() == Item::ROW_ITEM &&
         right_item->type() == Item::ROW_ITEM) {
-      thd->lex->current_query_block()->cond_count--;
-      return check_row_equality(*thd, down_cast<Item_row *>(left_item),
+      thd.lex->current_query_block()->cond_count--;
+      return check_row_equality(thd, down_cast<Item_row *>(left_item),
                                 down_cast<Item_row *>(right_item), cond_equal,
                                 eq_list, equality);
     } else
-      return check_simple_equality(*thd, left_item, right_item, item, cond_equal,
+      return check_simple_equality(thd, left_item, right_item, item, cond_equal,
                                    equality);
   }
 
@@ -4304,7 +4304,7 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
           re-execution of any prepared statement/stored procedure.
         */
         bool equality;
-        if (check_equality(thd, item, &cond_equal, &eq_list, &equality))
+        if (check_equality(*thd, item, &cond_equal, &eq_list, &equality))
           return true;
         if (equality) li.remove();
       }
@@ -4369,7 +4369,7 @@ static bool build_equal_items_for_cond(THD *thd, Item *cond, Item **retcond,
       b=c is replaced by =(a,b,c,d).
      */
     bool equality;
-    if (check_equality(thd, cond, &cond_equal, &eq_list, &equality))
+    if (check_equality(*thd, cond, &cond_equal, &eq_list, &equality))
       return true;
     if (equality) {
       int n = cond_equal.current_level.elements + eq_list.elements;
