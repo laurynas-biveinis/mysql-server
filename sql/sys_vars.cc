@@ -6787,7 +6787,7 @@ static bool handle_offline_mode(sys_var *, THD *thd, enum_var_type) {
   if (mysqld_offline_mode()) {
     // Unlock the global system variable lock as kill holds LOCK_thd_data.
     mysql_mutex_unlock(&LOCK_global_system_variables);
-    killall_non_super_threads(thd);
+    killall_non_super_threads(*thd);
     mysql_mutex_lock(&LOCK_global_system_variables);
   }
 

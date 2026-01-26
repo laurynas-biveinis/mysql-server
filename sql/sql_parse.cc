@@ -6665,9 +6665,9 @@ class Kill_non_super_conn : public Do_THD_Impl {
     thd                 Thread class
 */
 
-void killall_non_super_threads(THD *thd) {
-  Kill_non_super_conn kill_non_super_conn(thd);
-  Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
+void killall_non_super_threads(THD &thd) {
+  Kill_non_super_conn kill_non_super_conn(&thd);
+  auto *const thd_manager = Global_THD_manager::get_instance();
   thd_manager->do_for_all_thd(&kill_non_super_conn);
 }
 
