@@ -1223,10 +1223,10 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     To be able to run this from boot, we allocate a temporary THD
   */
   THD thd_object;
-  THD *thd = &thd_object;
+  auto &thd = thd_object;
 
-  thd->thread_stack = pointer_cast<char *>(&thd);
-  thd->store_globals();
+  thd.thread_stack = pointer_cast<char *>(&thd);
+  thd.store_globals();
 
   assert(tz_names.contains("SYSTEM"));
 
@@ -1241,7 +1241,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     without time zone description tables. Now try to load information about
     leap seconds shared by all time zones.
   */
-  thd->set_db(db);
+  thd.set_db(db);
   tz_tables[0].alias = tz_tables[0].table_name = "time_zone_leap_second";
   tz_tables[0].table_name_length = 21;
   tz_tables[0].db = db.str;
@@ -1257,9 +1257,9 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     We need to open only mysql.time_zone_leap_second, but we try to
     open all time zone tables to see if they exist.
   */
-  if (open_trans_system_tables_for_read(thd, tz_tables)) {
+  if (open_trans_system_tables_for_read(&thd, tz_tables)) {
     LogErr(WARNING_LEVEL, ER_TZ_CANT_OPEN_AND_LOCK_TIME_ZONE_TABLE,
-           thd->get_stmt_da()->message_text());
+           thd.get_stmt_da()->message_text());
     /* We will try emulate that everything is ok */
     return_val = false;
     goto end_with_setting_default_tz;
@@ -1314,7 +1314,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
   return_val = false;
 
 end_with_close:
-  close_trans_system_tables(thd);
+  close_trans_system_tables(&thd);
 
 end_with_setting_default_tz:
   /* If we have default time zone try to load it */
@@ -1325,7 +1325,7 @@ end_with_setting_default_tz:
       most of them once more, but this is OK for system tables open
       for READ.
     */
-    global_system_variables.time_zone = my_tz_find(thd, &tmp_tzname2);
+    global_system_variables.time_zone = my_tz_find(&thd, &tmp_tzname2);
     if (global_system_variables.time_zone == nullptr) {
       LogErr(ERROR_LEVEL, ER_TZ_UNKNOWN_OR_ILLEGAL_DEFAULT_TIME_ZONE,
              default_tzname);
