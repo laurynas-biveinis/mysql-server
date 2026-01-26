@@ -456,9 +456,9 @@ bool stmt_causes_implicit_commit(const THD *thd, uint mask) {
   @return true If there was an error while executing the registered actions.
   @return false If all actions executed successfully.
 */
-static bool run_post_replication_filters_actions(THD *thd) {
+static bool run_post_replication_filters_actions(THD &thd) {
   DBUG_TRACE;
-  auto &actions{thd->rpl_thd_ctx.post_filters_actions()};
+  auto &actions{thd.rpl_thd_ctx.post_filters_actions()};
   for (auto &action : actions) {
     if (action()) return true;
   }
@@ -480,16 +480,15 @@ static bool run_post_replication_filters_actions(THD *thd) {
   @return false if the check was successful, meaning no require row format
   validation failure.
 */
-static bool check_and_report_require_row_format_violation(THD *thd) {
+static bool check_and_report_require_row_format_violation(THD &thd) {
   DBUG_TRACE;
-  assert(thd != nullptr);
-  auto perform_check{thd->slave_thread
-                         ? thd->rli_slave->is_row_format_required()
-                         : thd->variables.require_row_format};
+  const auto perform_check{thd.slave_thread
+                               ? thd.rli_slave->is_row_format_required()
+                               : thd.variables.require_row_format};
   if (!perform_check) return false;
 
-  if (is_require_row_format_violation(thd)) {
-    if (thd->slave_thread) thd->is_slave_error = true;
+  if (is_require_row_format_violation(&thd)) {
+    if (thd.slave_thread) thd.is_slave_error = true;
     my_error(ER_CLIENT_QUERY_FAILURE_INVALID_NON_ROW_FORMAT, MYF(0));
     return true;
   }
@@ -3333,8 +3332,8 @@ int mysql_execute_command(THD *thd, bool first_level) {
       return 0;
   }
 
-  if (check_and_report_require_row_format_violation(thd) ||
-      run_post_replication_filters_actions(thd))
+  if (check_and_report_require_row_format_violation(*thd) ||
+      run_post_replication_filters_actions(*thd))
     return -1;
 
   /*
