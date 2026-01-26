@@ -132,7 +132,7 @@ class ORDER_with_src {
 
 class JOIN {
  public:
-  JOIN(THD *thd_arg, Query_block *select);
+  JOIN(THD &thd_arg, Query_block *select);
   JOIN(const JOIN &rhs) = delete;
   JOIN &operator=(const JOIN &rhs) = delete;
 

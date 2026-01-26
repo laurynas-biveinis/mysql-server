@@ -669,7 +669,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           to update
           NOTE: filesort will call table->prepare_for_position()
         */
-        JOIN join(thd, query_block);  // Only for holding examined_rows.
+        JOIN join(*thd, query_block);  // Only for holding examined_rows.
         AccessPath *path = create_table_access_path(
             thd, table, range_scan, /*table_ref=*/nullptr,
             /*position=*/nullptr, /*count_examined_rows=*/true);

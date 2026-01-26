@@ -520,7 +520,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       (void)table->file->ha_extra(HA_EXTRA_QUICK);
 
     unique_ptr_destroy_only<Filesort> fsort;
-    JOIN join(thd, query_block);  // Only for holding examined_rows.
+    JOIN join(*thd, query_block);  // Only for holding examined_rows.
     AccessPath *path;
     if (usable_index == MAX_KEY || range_scan) {
       path =

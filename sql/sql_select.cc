@@ -2127,7 +2127,7 @@ bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
   DBUG_TRACE;
 
   assert(join == nullptr);
-  JOIN *const join_local = new (thd->mem_root) JOIN(thd, this);
+  auto *const join_local = new (thd->mem_root) JOIN(*thd, this);
   if (!join_local) return true; /* purecov: inspected */
 
   /*

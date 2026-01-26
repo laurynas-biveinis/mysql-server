@@ -168,9 +168,9 @@ static bool can_switch_from_ref_to_range(THD &thd, JOIN_TAB *tab,
 
 static bool has_not_null_predicate(Item *cond, Item_field *not_null_item);
 
-JOIN::JOIN(THD *thd_arg, Query_block *select)
+JOIN::JOIN(THD &thd_arg, Query_block *select)
     : query_block(select),
-      thd(thd_arg),
+      thd(&thd_arg),
       // @todo Can this be substituted with select->is_explicitly_grouped()?
       grouped(select->is_explicitly_grouped()),
       // Inner tables may always be considered to be constant:
@@ -179,7 +179,7 @@ JOIN::JOIN(THD *thd_arg, Query_block *select)
       // Needed in case optimizer short-cuts, set properly in
       // make_tmp_tables_info()
       fields(&select->fields),
-      tmp_table_param(thd_arg->mem_root),
+      tmp_table_param(thd_arg.mem_root),
       lock(thd->lock),
       // @todo Can this be substituted with select->is_implicitly_grouped()?
       implicit_grouping(select->is_implicitly_grouped()),
