@@ -5458,16 +5458,16 @@ struct User_level_lock {
   Release all user level locks for this THD.
 */
 
-void mysql_ull_cleanup(THD *thd) {
+void mysql_ull_cleanup(THD &thd) {
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->ull_hash) {
-    User_level_lock *ull = key_and_value.second;
-    thd->mdl_context.release_lock(ull->ticket);
+  for (const auto &key_and_value : thd.ull_hash) {
+    auto *const ull = key_and_value.second;
+    thd.mdl_context.release_lock(ull->ticket);
     my_free(ull);
   }
 
-  thd->ull_hash.clear();
+  thd.ull_hash.clear();
 }
 
 /**
@@ -5476,12 +5476,12 @@ void mysql_ull_cleanup(THD *thd) {
   of transaction.
 */
 
-void mysql_ull_set_explicit_lock_duration(THD *thd) {
+void mysql_ull_set_explicit_lock_duration(THD &thd) {
   DBUG_TRACE;
 
-  for (const auto &key_and_value : thd->ull_hash) {
-    User_level_lock *ull = key_and_value.second;
-    thd->mdl_context.set_lock_duration(ull->ticket, MDL_EXPLICIT);
+  for (const auto &key_and_value : thd.ull_hash) {
+    auto *const ull = key_and_value.second;
+    thd.mdl_context.set_lock_duration(ull->ticket, MDL_EXPLICIT);
   }
 }
 

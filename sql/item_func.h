@@ -2447,8 +2447,8 @@ class Item_func_udf_str : public Item_udf_func {
   bool resolve_type(THD *thd) override;
 };
 
-void mysql_ull_cleanup(THD *thd);
-void mysql_ull_set_explicit_lock_duration(THD *thd);
+void mysql_ull_cleanup(THD &thd);
+void mysql_ull_set_explicit_lock_duration(THD &thd);
 
 class Item_func_get_lock final : public Item_int_func {
   typedef Item_int_func super;

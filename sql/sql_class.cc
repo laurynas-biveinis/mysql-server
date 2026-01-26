@@ -1362,7 +1362,7 @@ void THD::cleanup(void) {
   if (global_read_lock.is_acquired())
     global_read_lock.unlock_global_read_lock(this);
 
-  mysql_ull_cleanup(this);
+  mysql_ull_cleanup(*this);
   /*
     All locking service locks must be released on disconnect.
   */
@@ -2647,7 +2647,7 @@ void THD::leave_locked_tables_mode() {
       and user-level locks.
     */
     if (!handler_tables_hash.empty()) mysql_ha_set_explicit_lock_duration(*this);
-    if (!ull_hash.empty()) mysql_ull_set_explicit_lock_duration(this);
+    if (!ull_hash.empty()) mysql_ull_set_explicit_lock_duration(*this);
   }
   locked_tables_mode = LTM_NONE;
 }
