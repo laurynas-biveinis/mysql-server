@@ -205,7 +205,7 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
   // is no longer reused for an UPDATE statement.
 
   if (select->m_current_table_nest &&
-      check_privileges_for_join(thd, select->m_current_table_nest))
+      check_privileges_for_join(*thd, select->m_current_table_nest))
     return true;
 
   thd->want_privilege = SELECT_ACL;
@@ -214,9 +214,9 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
                                  enum_walk::PREFIX, pointer_cast<uchar *>(thd)))
     return true;
 
-  if (check_privileges_for_list(thd, original_fields, UPDATE_ACL)) return true;
+  if (check_privileges_for_list(*thd, original_fields, UPDATE_ACL)) return true;
 
-  if (check_privileges_for_list(thd, *update_value_list, SELECT_ACL))
+  if (check_privileges_for_list(*thd, *update_value_list, SELECT_ACL))
     return true;
 
   for (ORDER *order = select->order_list.first; order; order = order->next) {

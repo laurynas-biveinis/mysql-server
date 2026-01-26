@@ -6236,7 +6236,7 @@ restart:
    If timer is enabled then resetting the timer in this case.
   */
   if (thd->timer && some_routine_modifies_data) {
-    reset_statement_timer(thd);
+    reset_statement_timer(*thd);
     push_warning(thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
                  ER_THD(thd, ER_NON_RO_SELECT_DISABLE_TIMER));
   }

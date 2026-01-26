@@ -154,8 +154,8 @@ using Global_tables_list = IteratorContainer<Global_tables_iterator>;
 
    @returns true if command uses INFORMATION_SCHEMA system view, false otherwise
 */
-inline bool is_show_cmd_using_system_view(THD *thd) {
-  return sql_command_flags[thd->lex->sql_command] & CF_SHOW_USES_SYSTEM_VIEW;
+inline bool is_show_cmd_using_system_view(const THD &thd) {
+  return sql_command_flags[thd.lex->sql_command] & CF_SHOW_USES_SYSTEM_VIEW;
 }
 
 /**
@@ -167,9 +167,9 @@ inline bool is_show_cmd_using_system_view(THD *thd) {
           applied to this particular statement.
 
 */
-static inline ulong get_max_execution_time(THD *thd) {
-  return (thd->lex->max_execution_time ? thd->lex->max_execution_time
-                                       : thd->variables.max_execution_time);
+static inline ulong get_max_execution_time(const THD &thd) {
+  return (thd.lex->max_execution_time ? thd.lex->max_execution_time
+                                      : thd.variables.max_execution_time);
 }
 
 /**
@@ -181,7 +181,7 @@ static inline ulong get_max_execution_time(THD *thd) {
   @return true  if max statement time is applicable to statement
   @return false otherwise.
 */
-static inline bool is_timer_applicable_to_statement(THD *thd) {
+static inline bool is_timer_applicable_to_statement(const THD &thd) {
   /*
     The following conditions must be met:
       - is SELECT statement.
@@ -191,11 +191,11 @@ static inline bool is_timer_applicable_to_statement(THD *thd) {
       - timer out value of is set
       - SELECT statement is not from any stored programs.
   */
-  return (thd->lex->sql_command == SQLCOM_SELECT &&
-          (have_statement_timeout == SHOW_OPTION_YES) && !thd->slave_thread &&
-          !thd->timer &&
-          (thd->lex->max_execution_time || thd->variables.max_execution_time) &&
-          !thd->sp_runtime_ctx);
+  return (thd.lex->sql_command == SQLCOM_SELECT &&
+          (have_statement_timeout == SHOW_OPTION_YES) && !thd.slave_thread &&
+          !thd.timer &&
+          (thd.lex->max_execution_time || thd.variables.max_execution_time) &&
+          !thd.sp_runtime_ctx);
 }
 
 /**
@@ -206,29 +206,28 @@ static inline bool is_timer_applicable_to_statement(THD *thd) {
   @return true if the timer was armed.
 */
 
-bool set_statement_timer(THD *thd) {
-  const ulong max_execution_time = get_max_execution_time(thd);
+bool set_statement_timer(THD &thd) {
+  const auto max_execution_time = get_max_execution_time(thd);
 
   /**
     whether timer can be set for the statement or not should be checked before
     calling set_statement_timer function.
   */
   assert(is_timer_applicable_to_statement(thd) == true);
-  assert(thd->timer == nullptr);
+  assert(thd.timer == nullptr);
 
-  thd->timer = thd_timer_set(thd, thd->timer_cache, max_execution_time);
-  thd->timer_cache = nullptr;
+  thd.timer = thd_timer_set(&thd, thd.timer_cache, max_execution_time);
+  thd.timer_cache = nullptr;
 
-  if (thd->timer) {
-    thd->status_var.max_execution_time_set++;
-    global_aggregated_stats.get_shard(thd->thread_id())
-        .max_execution_time_set++;
+  if (thd.timer) {
+    thd.status_var.max_execution_time_set++;
+    global_aggregated_stats.get_shard(thd.thread_id()).max_execution_time_set++;
   } else {
-    thd->status_var.max_execution_time_set_failed++;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    thd.status_var.max_execution_time_set_failed++;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .max_execution_time_set_failed++;
   }
-  return thd->timer;
+  return thd.timer;
 }
 
 /**
@@ -237,11 +236,11 @@ bool set_statement_timer(THD *thd) {
   @param  thd   Thread (session) context.
 */
 
-void reset_statement_timer(THD *thd) {
-  assert(thd->timer);
+void reset_statement_timer(THD &thd) {
+  assert(thd.timer);
   /* Cache the timer object if it can be reused. */
-  thd->timer_cache = thd_timer_reset(thd->timer);
-  thd->timer = nullptr;
+  thd.timer_cache = thd_timer_reset(thd.timer);
+  thd.timer = nullptr;
 }
 
 /**
@@ -581,7 +580,7 @@ bool Sql_cmd_dml::prepare(THD *thd) {
     const Prepare_error_tracker tracker(thd);
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
     const Enable_derived_merge_guard derived_merge_guard(
-        thd, is_show_cmd_using_system_view(thd));
+        thd, is_show_cmd_using_system_view(*thd));
 
     if (prepare_inner(thd)) goto err;
     if (needs_explicit_preparation() && result != nullptr) {
@@ -702,8 +701,8 @@ bool Sql_cmd_dml::execute(THD *thd) {
   // If statement is part of SP, it can be both prepared and unprepared.
 
   // If a timer is applicable to statement, then set it.
-  if (is_timer_applicable_to_statement(thd))
-    statement_timer_armed = set_statement_timer(thd);
+  if (is_timer_applicable_to_statement(*thd))
+    statement_timer_armed = set_statement_timer(*thd);
 
   if (is_data_change_stmt()) {
     // Push ignore / strict error handler
@@ -838,7 +837,7 @@ bool Sql_cmd_dml::execute(THD *thd) {
 
   DBUG_EXECUTE_IF("use_attachable_trx", thd->end_attachable_transaction(););
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(thd);
+  if (statement_timer_armed && thd->timer) reset_statement_timer(*thd);
 
   /*
     This sync point is normally right before thd->query_plan is reset, so
@@ -878,7 +877,7 @@ err:
   }
   if (error_handler_active) thd->pop_internal_handler();
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(thd);
+  if (statement_timer_armed && thd->timer) reset_statement_timer(*thd);
 
   /*
     There are situations where we want to know the cost of a query that
@@ -2174,7 +2173,7 @@ bool Query_block::check_column_privileges(THD *thd) {
       return true;
   }
   if (m_current_table_nest &&
-      check_privileges_for_join(thd, m_current_table_nest))
+      check_privileges_for_join(*thd, m_current_table_nest))
     return true;
   if (where_cond() != nullptr &&
       where_cond()->walk(&Item::check_column_privileges, enum_walk::PREFIX,
@@ -2224,14 +2223,14 @@ bool Query_block::check_column_privileges(THD *thd) {
   @returns false if success, true if error (insufficient privileges)
 */
 
-bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables) {
-  thd->want_privilege = SELECT_ACL;
+bool check_privileges_for_join(THD &thd, mem_root_deque<Table_ref *> *tables) {
+  thd.want_privilege = SELECT_ACL;
 
   for (Table_ref *table_ref : *tables) {
     if (table_ref->join_cond() != nullptr &&
         table_ref->join_cond()->walk(&Item::check_column_privileges,
                                      enum_walk::PREFIX,
-                                     pointer_cast<uchar *>(thd)))
+                                     pointer_cast<uchar *>(&thd)))
       return true;
 
     if (table_ref->nested_join != nullptr &&
@@ -2251,12 +2250,12 @@ bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables) {
 
   @returns false if success, true if error (insufficient privileges)
 */
-bool check_privileges_for_list(THD *thd, const mem_root_deque<Item *> &items,
+bool check_privileges_for_list(THD &thd, const mem_root_deque<Item *> &items,
                                Access_bitmask privileges) {
-  thd->want_privilege = privileges;
+  thd.want_privilege = privileges;
   for (Item *item : items) {
     if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
   return false;

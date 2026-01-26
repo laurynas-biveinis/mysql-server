@@ -802,10 +802,10 @@ extern "C" int refpos_order_cmp(const void *arg, const void *a, const void *b);
 constexpr const char *STORE_KEY_CONST_NAME = "const";
 
 /// Check privileges for all columns referenced from join expression
-bool check_privileges_for_join(THD *thd, mem_root_deque<Table_ref *> *tables);
+bool check_privileges_for_join(THD &thd, mem_root_deque<Table_ref *> *tables);
 
 /// Check privileges for all columns referenced from an expression list
-bool check_privileges_for_list(THD *thd, const mem_root_deque<Item *> &items,
+bool check_privileges_for_list(THD &thd, const mem_root_deque<Item *> &items,
                                Access_bitmask privileges);
 
 /** class to copying an field/item to a key struct */
@@ -863,8 +863,8 @@ class store_key_hash_item final : public store_key {
 };
 
 // Statement timeout function(s)
-bool set_statement_timer(THD *thd);
-void reset_statement_timer(THD *thd);
+bool set_statement_timer(THD &thd);
+void reset_statement_timer(THD &thd);
 
 void free_underlaid_joins(Query_block *select);
 

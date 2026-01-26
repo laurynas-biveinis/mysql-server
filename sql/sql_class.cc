@@ -141,13 +141,13 @@ extern PSI_stage_info stage_waiting_for_disk_space;
 
    @param thd   pointer to THD object
 */
-bool fail_on_alloc(THD *thd) {
+bool fail_on_alloc(THD &thd) {
   char alloc_name[512];
-  if (!thd->current_key_name) return false;
-  if (DBUG_EVALUATE_IF(thd->current_key_name, 1, 0)) {
-    thd->conn_mem_alloc_number++;
+  if (!thd.current_key_name) return false;
+  if (DBUG_EVALUATE_IF(thd.current_key_name, 1, 0)) {
+    thd.conn_mem_alloc_number++;
     snprintf(alloc_name, sizeof(alloc_name), "alloc_number%llu",
-             thd->conn_mem_alloc_number);
+             thd.conn_mem_alloc_number);
     if (DBUG_EVALUATE_IF(alloc_name, 1, 0)) return true;
   }
   return false;
@@ -181,7 +181,7 @@ void Thd_mem_cnt::alloc_cnt(size_t size) {
   assert(m_thd->is_killable);
 
 #ifndef NDEBUG
-  if (is_error_mode() && fail_on_alloc(m_thd)) {
+  if (is_error_mode() && fail_on_alloc(*m_thd)) {
     m_thd->is_mem_cnt_error_issued = true;
     generate_error(ER_DA_CONN_LIMIT, m_thd->variables.conn_mem_limit,
                    mem_counter);

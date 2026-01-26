@@ -449,18 +449,18 @@ bool Sql_cmd_insert_base::check_privileges(THD *thd) {
 
   if (check_all_table_privileges(thd)) return (true);
 
-  if (check_privileges_for_list(thd, insert_field_list, INSERT_ACL))
+  if (check_privileges_for_list(*thd, insert_field_list, INSERT_ACL))
     return true;
 
   if (values_need_privilege_check) {
     for (List_item *values : insert_many_values) {
-      if (check_privileges_for_list(thd, *values, SELECT_ACL)) return true;
+      if (check_privileges_for_list(*thd, *values, SELECT_ACL)) return true;
     }
   }
   if (duplicates == DUP_UPDATE) {
-    if (check_privileges_for_list(thd, update_field_list, UPDATE_ACL))
+    if (check_privileges_for_list(*thd, update_field_list, UPDATE_ACL))
       return true;
-    if (check_privileges_for_list(thd, update_value_list, SELECT_ACL))
+    if (check_privileges_for_list(*thd, update_value_list, SELECT_ACL))
       return true;
   }
 
