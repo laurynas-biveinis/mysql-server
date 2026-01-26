@@ -295,16 +295,16 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
 
     if (this->wait_on_graph(worker)) return true;
 
-    THD *worker_thd = worker->info_thd;
-    bool rollback_status = m_rollback_trx.load();
+    auto &worker_thd = *worker->info_thd;
+    const auto rollback_status = m_rollback_trx.load();
 
     DBUG_EXECUTE_IF("rpl_fake_commit_order_deadlock_for_timestamp_100", {
-      if (worker_thd->start_time.tv_sec == 100) {
+      if (worker_thd.start_time.tv_sec == 100) {
         my_error(ER_UNKNOWN_ERROR, MYF(0));
         return true;
       }
 
-      if (worker_thd->start_time.tv_sec == 200 && !rollback_status) {
+      if (worker_thd.start_time.tv_sec == 200 && !rollback_status) {
         my_error(ER_UNKNOWN_ERROR, MYF(0));
         return true;
       }
@@ -316,7 +316,7 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
       finish_one(worker);
 
       DBUG_PRINT("info", ("thd has seen an error signal from old thread"));
-      worker_thd->get_stmt_da()->set_overwrite_status(true);
+      worker_thd.get_stmt_da()->set_overwrite_status(true);
       my_error(ER_REPLICA_WORKER_STOPPED_PREVIOUS_THD_ERROR, MYF(0));
     }
     /*
@@ -328,10 +328,10 @@ bool Commit_order_manager::wait(Slave_worker *worker) {
       group commit. The tx_commit_pending and next_to_commit variables are
       reset before thread enters group commit later.
     */
-    else if (worker_thd->is_current_stmt_binlog_disabled()) {
-      worker_thd->durability_property = HA_IGNORE_DURABILITY;
-      worker_thd->tx_commit_pending = true;
-      worker_thd->next_to_commit = nullptr;
+    else if (worker_thd.is_current_stmt_binlog_disabled()) {
+      worker_thd.durability_property = HA_IGNORE_DURABILITY;
+      worker_thd.tx_commit_pending = true;
+      worker_thd.next_to_commit = nullptr;
     }
 
     return rollback_status;

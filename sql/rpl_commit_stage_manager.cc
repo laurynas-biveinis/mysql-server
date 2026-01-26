@@ -388,8 +388,8 @@ bool Commit_stage_manager::enroll_for(StageID stage, THD *thd,
     if (!m_queue[BINLOG_FLUSH_STAGE].is_empty()) {
       mysql_mutex_unlock(enter_mutex);
 
-      THD *binlog_leader = m_queue[BINLOG_FLUSH_STAGE].get_leader();
-      binlog_leader->tx_commit_pending = false;
+      auto &binlog_leader = *m_queue[BINLOG_FLUSH_STAGE].get_leader();
+      binlog_leader.tx_commit_pending = false;
 
       mysql_cond_signal(&m_stage_cond_leader);
       unlock_queue(stage);

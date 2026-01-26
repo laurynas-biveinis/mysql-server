@@ -81,13 +81,13 @@ const LEX_CSTRING Gtid_table_access_context::DB_NAME = {
 */
 static void init_thd(THD **p_thd) {
   DBUG_TRACE;
-  THD *thd = *p_thd;
-  thd->thread_stack = reinterpret_cast<char *>(p_thd);
-  thd->set_command(COM_DAEMON);
-  thd->security_context()->skip_grants();
-  thd->system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
-  thd->store_globals();
-  thd->set_time();
+  auto &thd = **p_thd;
+  thd.thread_stack = reinterpret_cast<char *>(p_thd);
+  thd.set_command(COM_DAEMON);
+  thd.security_context()->skip_grants();
+  thd.system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
+  thd.store_globals();
+  thd.set_time();
 }
 
 /**
@@ -105,16 +105,16 @@ static void deinit_thd(THD *thd) {
 }
 
 THD *Gtid_table_access_context::create_thd() {
-  THD *thd = System_table_access::create_thd();
-  thd->system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
+  auto &thd = *System_table_access::create_thd();
+  thd.system_thread = SYSTEM_THREAD_COMPRESS_GTID_TABLE;
   /*
     This is equivalent to a new "statement". For that reason, we call
     both lex_start() and mysql_reset_thd_for_next_command.
   */
-  lex_start(thd);
-  mysql_reset_thd_for_next_command(*thd);
-  thd->set_skip_readonly_check();
-  return (thd);
+  lex_start(&thd);
+  mysql_reset_thd_for_next_command(thd);
+  thd.set_skip_readonly_check();
+  return &thd;
 }
 
 void Gtid_table_access_context::drop_thd(THD *thd) {

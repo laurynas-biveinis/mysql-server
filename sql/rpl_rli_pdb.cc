@@ -1122,12 +1122,12 @@ void Slave_worker::do_report(loglevel level, int err_code,
   bool is_group_replication_applier_channel =
       channel_map.is_group_replication_applier_channel_name(
           c_rli->get_channel());
-  THD *thd = info_thd;
+  auto &thd = *info_thd;
 
   gtid_next->to_string(global_tsid_map, buff_gtid, true);
 
-  if (level == ERROR_LEVEL && (!has_temporary_error(thd, err_code) ||
-                               thd->get_transaction()->cannot_safely_rollback(
+  if (level == ERROR_LEVEL && (!has_temporary_error(&thd, err_code) ||
+                               thd.get_transaction()->cannot_safely_rollback(
                                    Transaction_ctx::SESSION))) {
     char coordinator_errmsg[MAX_SLAVE_ERRMSG];
 
@@ -1243,18 +1243,18 @@ static int64 get_sequence_number(Log_event *ev) {
          -1 got killed or an error happened during applying
 */
 int Slave_worker::slave_worker_exec_event(Log_event *ev) {
-  THD *thd = info_thd;
+  auto &thd = *info_thd;
   int ret = 0;
 
   DBUG_TRACE;
 
-  thd->server_id = ev->server_id;
-  thd->unmasked_server_id = ev->common_header->unmasked_server_id;
-  thd->set_time();
-  thd->lex->set_current_query_block(nullptr);
+  thd.server_id = ev->server_id;
+  thd.unmasked_server_id = ev->common_header->unmasked_server_id;
+  thd.set_time();
+  thd.lex->set_current_query_block(nullptr);
   if (!ev->common_header->when.tv_sec)
     ev->common_header->when.tv_sec = static_cast<long>(time(nullptr));
-  ev->thd = thd;  // todo: assert because up to this point, ev->thd == 0
+  ev->thd = &thd;  // todo: assert because up to this point, ev->thd == 0
   ev->worker = this;
 
 #ifndef NDEBUG
@@ -1412,7 +1412,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
                                      const char *start_event_relay_log_name,
                                      my_off_t end_relay_pos,
                                      const char *end_event_relay_log_name) {
-  THD *thd = info_thd;
+  auto &thd = *info_thd;
   bool silent = false;
 
   DBUG_TRACE;
@@ -1423,7 +1423,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
   /* Resets the worker context for next transaction retry, if any */
   auto clean_retry_context = [&cleaned_up, &thd, this]() -> void {
     if (!cleaned_up) {
-      cleanup_context(thd, true);
+      cleanup_context(&thd, true);
       reset_commit_order_deadlock();
       cleaned_up = true;
     }
@@ -1440,7 +1440,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
     bool ret;
     cleaned_up = false;
 
-    std::tie(ret, silent, error) = check_and_report_end_of_retries(thd);
+    std::tie(ret, silent, error) = check_and_report_end_of_retries(&thd);
     DBUG_EXECUTE_IF("error_on_rows_query_event_apply", { ret = false; };);
     if (ret) return true;
 
@@ -1448,7 +1448,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
       if (c_rli->retried_trans == 2) {
         DBUG_SET("-d,error_on_rows_query_event_apply");
         std::string act{"now SIGNAL end_retries_on_rows_query_event_apply"};
-        assert(!debug_sync_set_action(*thd, act.data(), act.length()));
+        assert(!debug_sync_set_action(thd, act.data(), act.length()));
       }
       silent = true;
     };);
@@ -1457,10 +1457,10 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
       trans_retries++;
       if (current_thd->rli_slave->is_processing_trx()) {
         // if the error code is zero, we get the top of the error stack
-        uint transient_error =
-            (error == 0) ? thd->get_stmt_da()->mysql_errno() : error;
+        const auto transient_error =
+            (error == 0) ? thd.get_stmt_da()->mysql_errno() : error;
         current_thd->rli_slave->retried_processing(
-            transient_error, ER_THD_NONCONST(thd, transient_error),
+            transient_error, ER_THD_NONCONST(&thd, transient_error),
             trans_retries);
 #ifndef NDEBUG
         if (trans_retries == 2 || trans_retries == 6)
@@ -1469,9 +1469,9 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
                 "now SIGNAL signal.rpl_ps_tables_worker_retry_pause "
                 "WAIT_FOR signal.rpl_ps_tables_worker_retry_continue";
             assert(opt_debug_sync_timeout > 0);
-            // we can't add the usual assert here because thd->is_error()
+            // we can't add the usual assert here because thd.is_error()
             // is true (and that's OK)
-            debug_sync_set_action(*thd, STRING_WITH_LEN(act));
+            debug_sync_set_action(thd, STRING_WITH_LEN(act));
           });
 #endif
       }
@@ -1615,14 +1615,14 @@ bool Slave_worker::read_and_apply_events(my_off_t start_relay_pos,
 */
 bool append_item_to_jobs(slave_job_item *job_item, Slave_worker *worker,
                          Relay_log_info *rli) {
-  THD *thd = rli->info_thd;
+  auto &thd = *rli->info_thd;
   size_t ret = Slave_jobs_queue::error_result;
-  size_t ev_size = job_item->data->common_header->data_written;
+  const auto ev_size = job_item->data->common_header->data_written;
   ulonglong new_pend_size;
   PSI_stage_info old_stage;
   auto &applier_metrics{rli->get_applier_metrics()};
 
-  assert(thd == current_thd);
+  assert(&thd == current_thd);
 
   mysql_mutex_lock(&rli->pending_jobs_lock);
   new_pend_size = rli->mts_pending_jobs_size + ev_size;
@@ -1652,14 +1652,14 @@ bool append_item_to_jobs(slave_job_item *job_item, Slave_worker *worker,
       auto guard =
           applier_metrics.get_worker_queues_memory_exceeds_max_wait_metric()
               .time_scope();
-      thd->ENTER_COND(&rli->pending_jobs_cond, &rli->pending_jobs_lock,
-                      &stage_replica_waiting_worker_to_free_events, &old_stage);
+      thd.ENTER_COND(&rli->pending_jobs_cond, &rli->pending_jobs_lock,
+                     &stage_replica_waiting_worker_to_free_events, &old_stage);
       mysql_cond_wait(&rli->pending_jobs_cond, &rli->pending_jobs_lock);
       mysql_mutex_unlock(&rli->pending_jobs_lock);
-      thd->EXIT_COND(&old_stage);
+      thd.EXIT_COND(&old_stage);
     }
 
-    if (thd->killed) return true;
+    if (thd.killed) return true;
     if (rli->worker_queue_mem_exceeded_count % 10 == 1) {
       time_t my_now = time(nullptr);
       if ((my_now - rli->mta_coordinator_has_waited_stat) >=
@@ -1719,18 +1719,18 @@ bool append_item_to_jobs(slave_job_item *job_item, Slave_worker *worker,
   mysql_mutex_lock(&worker->jobs_lock);
 
   // possible WQ overfill
-  while (worker->running_status == Slave_worker::RUNNING && !thd->killed &&
+  while (worker->running_status == Slave_worker::RUNNING && !thd.killed &&
          (ret = worker->jobs.en_queue(job_item)) ==
              Slave_jobs_queue::error_result) {
     auto guard =
         applier_metrics.get_worker_queues_full_wait_metric().time_scope();
-    thd->ENTER_COND(&worker->jobs_cond, &worker->jobs_lock,
-                    &stage_replica_waiting_worker_queue, &old_stage);
+    thd.ENTER_COND(&worker->jobs_cond, &worker->jobs_lock,
+                   &stage_replica_waiting_worker_queue, &old_stage);
     worker->jobs.overfill = true;
     worker->jobs.waited_overfill++;
     mysql_cond_wait(&worker->jobs_cond, &worker->jobs_lock);
     mysql_mutex_unlock(&worker->jobs_lock);
-    thd->EXIT_COND(&old_stage);
+    thd.EXIT_COND(&old_stage);
     mysql_mutex_lock(&worker->jobs_lock);
   }
   if (ret != Slave_jobs_queue::error_result) {
@@ -1861,24 +1861,23 @@ static void remove_item_from_jobs(slave_job_item *job_item,
 */
 static struct slave_job_item *pop_jobs_item(Slave_worker *worker,
                                             Slave_job_item *job_item) {
-  THD *thd = worker->info_thd;
+  auto &thd = *worker->info_thd;
 
   mysql_mutex_lock(&worker->jobs_lock);
 
   job_item->data = nullptr;
-  while (!job_item->data && !thd->killed &&
+  while (!job_item->data && !thd.killed &&
          (worker->running_status == Slave_worker::RUNNING ||
           worker->running_status == Slave_worker::STOP)) {
     PSI_stage_info old_stage;
 
     if (set_max_updated_index_on_stop(worker, job_item)) break;
     if (job_item->data == nullptr) {
-      thd->ENTER_COND(&worker->jobs_cond, &worker->jobs_lock,
-                      &stage_replica_waiting_event_from_coordinator,
-                      &old_stage);
+      thd.ENTER_COND(&worker->jobs_cond, &worker->jobs_lock,
+                     &stage_replica_waiting_event_from_coordinator, &old_stage);
       mysql_cond_wait(&worker->jobs_cond, &worker->jobs_lock);
       mysql_mutex_unlock(&worker->jobs_lock);
-      thd->EXIT_COND(&old_stage);
+      thd.EXIT_COND(&old_stage);
       mysql_mutex_lock(&worker->jobs_lock);
     }
   }
@@ -1903,7 +1902,7 @@ static struct slave_job_item *pop_jobs_item(Slave_worker *worker,
   @param worker the worker to be evaluated.
 */
 void report_error_to_coordinator(Slave_worker *worker) {
-  THD *thd = worker->info_thd;
+  auto &thd = *worker->info_thd;
   /*
     It is possible that the worker had failed to apply the event but
     did not reported about the failure using rli->report(). An example
@@ -1911,11 +1910,11 @@ void report_error_to_coordinator(Slave_worker *worker) {
     an unsupported GTID mode (GTID_SET when GTID_MODE = OFF, anonymous
     GTID when GTID_MODE = ON).
   */
-  if (thd->is_error()) {
-    char const *const errmsg = thd->get_stmt_da()->message_text();
-    DBUG_PRINT("info", ("thd->get_stmt_da()->get_mysql_errno()=%d; "
+  if (thd.is_error()) {
+    const auto *const errmsg = thd.get_stmt_da()->message_text();
+    DBUG_PRINT("info", ("thd.get_stmt_da()->get_mysql_errno()=%d; "
                         "worker->last_error.number=%d",
-                        thd->get_stmt_da()->mysql_errno(),
+                        thd.get_stmt_da()->mysql_errno(),
                         worker->last_error().number));
 
     if (worker->last_error().number == 0 &&
@@ -1934,13 +1933,13 @@ void report_error_to_coordinator(Slave_worker *worker) {
           previous transaction in the commit order while the current
           transaction was waiting to be committed.
         */
-        thd->get_stmt_da()->mysql_errno() !=
+        thd.get_stmt_da()->mysql_errno() !=
             ER_REPLICA_WORKER_STOPPED_PREVIOUS_THD_ERROR) {
       /*
         This function is reporting an error which was not reported
         while executing exec_relay_log_event().
       */
-      worker->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(), "%s",
+      worker->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(), "%s",
                      errmsg);
     }
   }
@@ -1961,7 +1960,7 @@ void report_error_to_coordinator(Slave_worker *worker) {
 int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
   struct slave_job_item item = {nullptr, 0, {'\0'}, false};
   struct slave_job_item *job_item = &item;
-  THD *thd = worker->info_thd;
+  auto &thd = *worker->info_thd;
   bool seen_gtid = false;
   bool after_gtid = true;
   bool seen_begin = false;
@@ -1982,7 +1981,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
   start_relay_pos = job_item->relay_pos;
   strcpy(start_event_relay_log_name, job_item->event_relay_log_name);
 
-  PSI_thread *thread = thd_get_psi(thd);
+  auto *const thread = thd_get_psi(&thd);
 
   auto &applier_metrics = rli->get_applier_metrics();
   auto &worker_metrics = worker->get_worker_metrics();
@@ -2002,7 +2001,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
   while (true) {
     Slave_job_group *ptr_g;
 
-    if (unlikely(thd->killed ||
+    if (unlikely(thd.killed ||
                  worker->running_status == Slave_worker::STOP_ACCEPTED)) {
       assert(worker->running_status != Slave_worker::ERROR_LEAVING);
       // de-queueing and decrement counters is in the caller's exit branch
@@ -2017,7 +2016,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
     ev->claim_memory_ownership(/*claim=*/true);
 
     DBUG_PRINT("info", ("W_%lu <- job item: %p data: %p thd: %p", worker->id,
-                        job_item, ev, thd));
+                        job_item, ev, &thd));
     /*
       Associate the freshly read event with worker.
       The binding also remains when the loop breaks at the group end event
@@ -2206,12 +2205,12 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
   return 0;
 err:
   if (error) {
-    Commit_stage_manager::get_instance().finish_session_ticket(thd);
+    Commit_stage_manager::get_instance().finish_session_ticket(&thd);
 
     report_error_to_coordinator(worker);
     DBUG_PRINT("info", ("Worker %lu is exiting: killed %i, error %i, "
                         "running_status %d",
-                        worker->id, thd->killed.load(), thd->is_error(),
+                        worker->id, thd.killed.load(), thd.is_error(),
                         worker->running_status));
     worker->slave_worker_ends_group(ev, error); /* last done sets post exec */
     worker_metrics.reset_transaction_ongoing_progress_size();
