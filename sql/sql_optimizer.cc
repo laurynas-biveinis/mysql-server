@@ -7151,18 +7151,17 @@ static uint get_semi_join_select_list_index(Item_field *item_field) {
    @param field              Field used in comparison
    @param cant_use_index     Indexes that cannot be used for lookup
  */
-static void warn_index_not_applicable(THD *thd, const Field *field,
+static void warn_index_not_applicable(THD &thd, const Field *field,
                                       const Key_map cant_use_index) {
   const Functional_index_error_handler functional_index_error_handler(field,
-                                                                      thd);
+                                                                      &thd);
 
-  if (thd->lex->is_explain() ||
-      thd->variables.option_bits & OPTION_SAFE_UPDATES)
+  if (thd.lex->is_explain() || thd.variables.option_bits & OPTION_SAFE_UPDATES)
     for (uint j = 0; j < field->table->s->keys; j++)
       if (cant_use_index.is_set(j))
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_INDEX_NOT_APPLICABLE,
-                            ER_THD(thd, ER_WARN_INDEX_NOT_APPLICABLE), "ref",
+                            ER_THD(&thd, ER_WARN_INDEX_NOT_APPLICABLE), "ref",
                             field->table->key_info[j].name, field->field_name);
 }
 
@@ -7326,7 +7325,7 @@ static bool add_key_field(THD *thd, Key_field **key_fields, uint and_level,
           (field->cmp_type() == STRING_RESULT &&
            field->match_collation_to_optimize_range() &&
            field->charset() != cond->compare_collation())) {
-        warn_index_not_applicable(stat->join()->thd, field, possible_keys);
+        warn_index_not_applicable(*stat->join()->thd, field, possible_keys);
         return false;
       }
     }
