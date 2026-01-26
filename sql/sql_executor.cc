@@ -526,7 +526,7 @@ bool copy_funcs(Temp_table_param *param, const THD &thd, Copy_func_type type) {
   @param tab        constant table that has been read
 */
 
-static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
+static bool update_const_equal_items(THD &thd, Item *cond, JOIN_TAB *tab) {
   if (!(cond->used_tables() & tab->table_ref->map())) return false;
 
   if (cond->type() == Item::COND_ITEM) {
@@ -536,15 +536,15 @@ static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
   } else if (cond->type() == Item::FUNC_ITEM &&
              down_cast<Item_func *>(cond)->functype() ==
                  Item_func::MULTI_EQ_FUNC) {
-    Item_multi_eq *item_equal = down_cast<Item_multi_eq *>(cond);
+    auto *const item_equal = down_cast<Item_multi_eq *>(cond);
     const bool contained_const = item_equal->const_arg() != nullptr;
-    if (item_equal->update_const(thd)) return true;
+    if (item_equal->update_const(&thd)) return true;
     if (!contained_const && item_equal->const_arg()) {
       /* Update keys for range analysis */
       for (Item_field &item_field : item_equal->get_fields()) {
-        const Field *field = item_field.field;
-        JOIN_TAB *stat = field->table->reginfo.join_tab;
-        Key_map possible_keys = field->key_start;
+        const auto *const field = item_field.field;
+        auto *const stat = field->table->reginfo.join_tab;
+        auto possible_keys = field->key_start;
         possible_keys.intersect(field->table->keys_in_use_for_query);
         stat[0].const_keys.merge(possible_keys);
         stat[0].keys().merge(possible_keys);
@@ -555,7 +555,7 @@ static bool update_const_equal_items(THD *thd, Item *cond, JOIN_TAB *tab) {
           that key part in const_key_parts.
         */
         if (!possible_keys.is_clear_all()) {
-          TABLE *const table = field->table;
+          auto *const table = field->table;
           for (Key_use *use = stat->keyuse();
                use && use->table_ref == item_field.m_table_ref; use++) {
             if (possible_keys.is_set(use->key) &&
@@ -3746,7 +3746,7 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
 
   /* Check appearance of new constant items in Item_multi_eq objects */
   JOIN *const join = tab->join();
-  if (join->where_cond && update_const_equal_items(thd, join->where_cond, tab))
+  if (join->where_cond && update_const_equal_items(*thd, join->where_cond, tab))
     return 1;
   Table_ref *tbl;
   for (tbl = join->query_block->leaf_tables; tbl; tbl = tbl->next_leaf) {
@@ -3755,7 +3755,7 @@ int join_read_const_table(JOIN_TAB *tab, POSITION *pos) {
     do {
       embedded = embedding;
       if (embedded->join_cond_optim() &&
-          update_const_equal_items(thd, embedded->join_cond_optim(), tab))
+          update_const_equal_items(*thd, embedded->join_cond_optim(), tab))
         return 1;
       embedding = embedded->embedding;
     } while (embedding && embedding->nested_join->m_tables.front() == embedded);
