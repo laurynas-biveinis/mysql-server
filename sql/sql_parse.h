@@ -82,7 +82,7 @@ Comp_creator *comp_le_creator(bool invert);
 Comp_creator *comp_lt_creator(bool invert);
 Comp_creator *comp_ne_creator(bool invert);
 
-int prepare_schema_table(THD *thd, LEX *lex, Table_ident *table_ident,
+int prepare_schema_table(THD &thd, LEX *lex, Table_ident *table_ident,
                          enum enum_schema_tables schema_table_idx);
 void get_default_definer(THD &thd, LEX_USER *definer);
 LEX_USER *create_default_definer(THD *thd);
