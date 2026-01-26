@@ -3864,7 +3864,7 @@ Item_field *get_best_field(Item_field *item_field, COND_EQUAL *cond_equal) {
   @returns false if success, true if error
 */
 
-static bool check_simple_equality(THD *thd, Item *left_item, Item *right_item,
+static bool check_simple_equality(THD &thd, Item *left_item, Item *right_item,
                                   Item *item, COND_EQUAL *cond_equal,
                                   bool *simple_equality) {
   *simple_equality = false;
@@ -3939,7 +3939,7 @@ static bool check_simple_equality(THD *thd, Item *left_item, Item *right_item,
         left_item_equal->add(down_cast<Item_field *>(right_item));
       } else {
         /* Merge two multiple equalities forming a new one */
-        if (left_item_equal->merge(thd, right_item_equal)) return true;
+        if (left_item_equal->merge(&thd, right_item_equal)) return true;
         /* Remove the merged multiple equality from the list */
         List_iterator<Item_multi_eq> li(cond_equal->current_level);
         while ((li++) != right_item_equal)
@@ -3984,7 +3984,7 @@ static bool check_simple_equality(THD *thd, Item *left_item, Item *right_item,
 
   // Don't evaluate subqueries if they are disabled during optimization.
   if (!evaluate_during_optimization(const_item,
-                                    thd->lex->current_query_block())) {
+                                    thd.lex->current_query_block())) {
     return false;
   }
   /*
@@ -4064,7 +4064,7 @@ static bool check_simple_equality(THD *thd, Item *left_item, Item *right_item,
       m_always_false = true as a condition cannot have two distinct values at
       the same time.
     */
-    if (multi_eq->add(thd, const_item, field_item)) return true;
+    if (multi_eq->add(&thd, const_item, field_item)) return true;
   } else {
     multi_eq = new Item_multi_eq(const_item, field_item);
     if (multi_eq == nullptr) return true;
@@ -4118,7 +4118,7 @@ static bool check_row_equality(THD *thd, Item *left_row, Item_row *right_row,
         return true;
       if (!is_converted) thd->lex->current_query_block()->cond_count++;
     } else {
-      if (check_simple_equality(thd, left_item, right_item, nullptr, cond_equal,
+      if (check_simple_equality(*thd, left_item, right_item, nullptr, cond_equal,
                                 &is_converted))
         return true;
       thd->lex->current_query_block()->cond_count++;
@@ -4199,7 +4199,7 @@ static bool check_equality(THD *thd, Item *item, COND_EQUAL *cond_equal,
                                 down_cast<Item_row *>(right_item), cond_equal,
                                 eq_list, equality);
     } else
-      return check_simple_equality(thd, left_item, right_item, item, cond_equal,
+      return check_simple_equality(*thd, left_item, right_item, item, cond_equal,
                                    equality);
   }
 
