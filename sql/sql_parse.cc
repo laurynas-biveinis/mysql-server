@@ -1510,12 +1510,12 @@ out:
     @retval true The statement should be denied.
     @retval false The statement isn't updating any relevant tables.
 */
-static bool deny_updates_if_read_only_option(THD *thd, Table_ref *all_tables) {
+static bool deny_updates_if_read_only_option(THD &thd, Table_ref *all_tables) {
   DBUG_TRACE;
 
-  if (!check_readonly(thd, false)) return false;
+  if (!check_readonly(&thd, false)) return false;
 
-  LEX *lex = thd->lex;
+  auto *const lex = thd.lex;
   if (!(sql_command_flags[lex->sql_command] & CF_CHANGES_DATA)) return false;
 
   /* Multi update is an exception and is dealt with later. */
@@ -1537,7 +1537,7 @@ static bool deny_updates_if_read_only_option(THD *thd, Table_ref *all_tables) {
 
   const bool update_real_tables =
       ((create_real_tables || rename_tables ||
-        some_non_temp_table_to_be_updated(thd, all_tables)) &&
+        some_non_temp_table_to_be_updated(&thd, all_tables)) &&
        !(create_temp_tables || drop_temp_tables));
 
   const bool create_or_drop_databases =
@@ -3298,7 +3298,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       When option readonly is set deny operations which change non-temporary
       tables. Except for the replication thread and the 'super' users.
     */
-    if (deny_updates_if_read_only_option(thd, all_tables)) {
+    if (deny_updates_if_read_only_option(*thd, all_tables)) {
       err_readonly(thd);
       return -1;
     }
