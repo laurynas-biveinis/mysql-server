@@ -2223,7 +2223,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
   uint used_key_parts = 0;
   TABLE *const table = tab->table();
   JOIN *const join = tab->join();
-  THD *const thd = join->thd;
+  auto &thd = *join->thd;
   AccessPath *const save_range_scan = tab->range_scan();
   int best_key = -1;
   double best_read_time = 0;
@@ -2343,7 +2343,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
     ref_key_parts = actual_key_parts(&table->key_info[tab->index()]);
   }
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper_1(trace);
   Opt_trace_object trace_skip_sort_order(
       trace, "reconsidering_access_paths_for_index_ordering");
@@ -2409,10 +2409,10 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
               .add_utf8("index", table->key_info[new_ref_key].name);
           AccessPath *range_scan;
           MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                                 thd->variables.range_alloc_block_size);
+                                 thd.variables.range_alloc_block_size);
           const bool no_quick =
               test_quick_select(
-                  thd, thd->mem_root, &temp_mem_root, new_ref_key_map, 0,
+                  &thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
                   0,  // empty table_map
                   join->calc_found_rows
                       ? HA_POS_ERROR
@@ -2473,7 +2473,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
     // 1. "prefer_ordering_index" switch is on or
     // 2. Force index for order/group is specified or
     // 3. Optimizer has chosen to do table scan currently.
-    if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_PREFER_ORDERING_INDEX) ||
+    if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_PREFER_ORDERING_INDEX) ||
         is_force_index || ref_key == -1)
       test_if_cheaper_ordering(tab, &order, table, usable_keys, ref_key_hint,
                                select_limit, &best_key, &best_key_direction,
@@ -2525,10 +2525,10 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
       Key_map keys_to_use;            // Force the creation of quick select
       keys_to_use.set_bit(best_key);  // only best_key.
       MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                             thd->variables.range_alloc_block_size);
+                             thd.variables.range_alloc_block_size);
       AccessPath *range_scan;
       test_quick_select(
-          thd, thd->mem_root, &temp_mem_root, keys_to_use, 0,
+          &thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
           0,  // empty table_map
           join->calc_found_rows ? HA_POS_ERROR
                                 : join->query_expression()->select_limit_cnt,
@@ -2641,7 +2641,7 @@ check_reverse_order:
         Check if it is possible to shift from ref to range. The index chosen
         for 'ref' has changed since the last time this function was called.
       */
-      if (can_switch_from_ref_to_range(*thd, tab, order.order->direction,
+      if (can_switch_from_ref_to_range(thd, tab, order.order->direction,
                                        true)) {
         // Allow the code to fall-through to the next if condition.
         set_up_ref_access_to_key = false;
@@ -9691,8 +9691,8 @@ Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
 
 static bool make_join_query_block(JOIN *join, Item *cond) {
   assert(cond == nullptr || cond->is_bool_func());
-  THD *thd = join->thd;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto &thd = *join->thd;
+  Opt_trace_context *const trace = &thd.opt_trace;
   DBUG_TRACE;
   ASSERT_BEST_REF_IN_JOIN_ORDER(join);
 
@@ -9710,7 +9710,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
       cond->update_used_tables();  // Table number may have changed
     if (join->plan_is_const() &&
         join->query_block->master_query_expression() ==
-            thd->lex->unit)  // The outer-most query block
+            thd.lex->unit)  // The outer-most query block
       join->const_table_map |= RAND_TABLE_BIT;
   }
   /*
@@ -9720,7 +9720,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
   */
   Item *const_cond = nullptr;
   if (cond)
-    const_cond = make_cond_for_table(*thd, cond, join->const_table_map,
+    const_cond = make_cond_for_table(thd, cond, join->const_table_map,
                                      table_map(0), true);
 
   // Add conditions added by add_not_null_conds()
@@ -9729,11 +9729,11 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
       return true;
   }
   DBUG_EXECUTE("where",
-               print_where(thd, const_cond, "constants", QT_ORDINARY););
+               print_where(&thd, const_cond, "constants", QT_ORDINARY););
   if (const_cond != nullptr &&
       evaluate_during_optimization(const_cond, join->query_block)) {
     const bool const_cond_result = const_cond->val_int() != 0;
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     Opt_trace_object trace_const_cond(trace);
     trace_const_cond.add("condition_on_constant_tables", const_cond)
@@ -9785,7 +9785,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
       Item *tmp = nullptr;
 
       if (cond)
-        tmp = make_cond_for_table(*thd, cond, used_tables, current_map, false);
+        tmp = make_cond_for_table(thd, cond, used_tables, current_map, false);
       /* Add conditions added by add_not_null_conds(). */
       if (and_conditions(&tmp, tab->condition())) return true;
 
@@ -9803,7 +9803,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
           tab->type() == JT_REF_OR_NULL || tab->type() == JT_EQ_REF ||
           first_inner != NO_PLAN_IDX) {
         DBUG_EXECUTE("where",
-                     print_where(thd, tmp, tab->table()->alias, QT_ORDINARY););
+                     print_where(&thd, tmp, tab->table()->alias, QT_ORDINARY););
         /*
           If tab is an inner table of an outer join operation,
           add a match guard to the pushed down predicate.
@@ -9824,7 +9824,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
         }
 
         DBUG_EXECUTE("where",
-                     print_where(thd, tmp, tab->table()->alias, QT_ORDINARY););
+                     print_where(&thd, tmp, tab->table()->alias, QT_ORDINARY););
 
         if (tab->range_scan()) {
           if (tab->needed_reg.is_clear_all() && tab->type() != JT_CONST) {
@@ -9967,7 +9967,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
               // 2. An index is forced for order by or
               // 3. Optimizer has chosen to do table scan.
               if (recheck_reason != DONT_RECHECK &&
-                  (thd->optimizer_switch_flag(
+                  (thd.optimizer_switch_flag(
                        OPTIMIZER_SWITCH_PREFER_ORDERING_INDEX) ||
                    tab->table()->force_index_order || tab->type() == JT_ALL)) {
                 DBUG_EXECUTE_IF("prefer_ordering_index_check", {
@@ -10010,10 +10010,10 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
               }
               AccessPath *range_scan;
               MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                                     thd->variables.range_alloc_block_size);
+                                     thd.variables.range_alloc_block_size);
               search_if_impossible =
                   test_quick_select(
-                      thd, thd->mem_root, &temp_mem_root, usable_keys,
+                      &thd, thd.mem_root, &temp_mem_root, usable_keys,
                       used_tables & ~tab->table_ref->map(), 0,
                       join->calc_found_rows
                           ? HA_POS_ERROR
@@ -10041,10 +10041,10 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
               }
               AccessPath *range_scan;
               MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                                     thd->variables.range_alloc_block_size);
+                                     thd.variables.range_alloc_block_size);
               const bool impossible_where =
                   test_quick_select(
-                      thd, thd->mem_root, &temp_mem_root, tab->keys(),
+                      &thd, thd.mem_root, &temp_mem_root, tab->keys(),
                       used_tables & ~tab->table_ref->map(), 0,
                       join->calc_found_rows
                           ? HA_POS_ERROR
