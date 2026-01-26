@@ -140,7 +140,7 @@ static bool find_field_in_order_list(Field *field, void *data);
 static TABLE *get_sort_by_table(ORDER *a, ORDER *b, Table_ref *tables);
 static void trace_table_dependencies(Opt_trace_context *trace,
                                      JOIN_TAB *join_tabs, uint table_count);
-static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
+static bool update_ref_and_keys(THD &thd, Key_use_array *keyuse,
                                 JOIN_TAB *join_tab, uint tables, Item *cond,
                                 table_map normal_tables,
                                 Query_block *query_block,
@@ -5385,7 +5385,7 @@ bool JOIN::make_join_plan() {
 
   // Build the key access information, which is the basis for ref access.
   if (where_cond || query_block->outer_join) {
-    if (update_ref_and_keys(thd, &keyuse_array, join_tab, tables, where_cond,
+    if (update_ref_and_keys(*thd, &keyuse_array, join_tab, tables, where_cond,
                             ~query_block->outer_join, query_block, &sargables))
       return true;
   }
@@ -7192,7 +7192,7 @@ static void warn_index_not_applicable(THD &thd, const Field *field,
   @returns false if success, true if error
 */
 
-static bool add_key_field(THD *thd, Key_field **key_fields, uint and_level,
+static bool add_key_field(THD &thd, Key_field **key_fields, uint and_level,
                           Item_func *cond, Item_field *item_field, bool eq_func,
                           Item **value, uint num_values,
                           table_map usable_tables, SARGABLE_PARAM **sargables) {
@@ -7223,8 +7223,8 @@ static bool add_key_field(THD *thd, Key_field **key_fields, uint and_level,
          cond->functype() == Item_func::SP_TOUCHES_FUNC ||
          cond->functype() == Item_func::SP_CROSSES_FUNC);
 
-  Field *const field = item_field->field;
-  Table_ref *const tl = item_field->m_table_ref;
+  auto *const field = item_field->field;
+  auto *const tl = item_field->m_table_ref;
 
   if (tl->table->reginfo.join_tab == nullptr) {
     /*
@@ -7241,7 +7241,7 @@ static bool add_key_field(THD *thd, Key_field **key_fields, uint and_level,
   if (!tl->derived_keys_ready && tl->uses_materialization() &&
       !tl->table->is_created()) {
     bool allocated;
-    if (tl->update_derived_keys(thd, field, value, num_values, &allocated))
+    if (tl->update_derived_keys(&thd, field, value, num_values, &allocated))
       return true;
     if (!allocated) return false;
   }
@@ -7407,7 +7407,7 @@ static bool add_key_field(THD *thd, Key_field **key_fields, uint and_level,
   @returns false if success, true if error
 */
 
-static bool add_key_equal_fields(THD *thd, Key_field **key_fields,
+static bool add_key_equal_fields(THD &thd, Key_field **key_fields,
                                  uint and_level, Item_func *cond,
                                  Item_field *field_item, bool eq_func,
                                  Item **val, uint num_values,
@@ -7418,7 +7418,7 @@ static bool add_key_equal_fields(THD *thd, Key_field **key_fields,
   if (add_key_field(thd, key_fields, and_level, cond, field_item, eq_func, val,
                     num_values, usable_tables, sargables))
     return true;
-  Item_multi_eq *item_equal = field_item->multi_equality();
+  auto *const item_equal = field_item->multi_equality();
   if (item_equal == nullptr) return false;
   /*
     Add to the set of possible key values every substitution of
@@ -7529,14 +7529,14 @@ static bool is_row_of_local_columns(Item_row *item_row) {
    used for ref access, the key_fields pointer is rolled back. All other
    modifications to the query plan remain.
 */
-bool add_key_fields(THD *thd, JOIN *join, Key_field **key_fields,
+bool add_key_fields(THD &thd, JOIN *join, Key_field **key_fields,
                     uint *and_level, Item *cond, table_map usable_tables,
                     SARGABLE_PARAM **sargables) {
   assert(cond->is_bool_func());
 
   if (cond->type() == Item_func::COND_ITEM) {
     List_iterator_fast<Item> li(*((Item_cond *)cond)->argument_list());
-    Key_field *org_key_fields = *key_fields;
+    auto *const org_key_fields = *key_fields;
 
     if (down_cast<Item_cond *>(cond)->functype() == Item_func::COND_AND_FUNC) {
       Item *item;
@@ -7545,8 +7545,8 @@ bool add_key_fields(THD *thd, JOIN *join, Key_field **key_fields,
                            usable_tables, sargables))
           return true;
       }
-      for (; org_key_fields != *key_fields; org_key_fields++)
-        org_key_fields->level = *and_level;
+      for (auto *kf = org_key_fields; kf != *key_fields; kf++)
+        kf->level = *and_level;
     } else {
       (*and_level)++;
       if (add_key_fields(thd, join, key_fields, and_level, li++, usable_tables,
@@ -7554,7 +7554,7 @@ bool add_key_fields(THD *thd, JOIN *join, Key_field **key_fields,
         return true;
       Item *item;
       while ((item = li++)) {
-        Key_field *start_key_fields = *key_fields;
+        auto *const start_key_fields = *key_fields;
         (*and_level)++;
         if (add_key_fields(thd, join, key_fields, and_level, item,
                            usable_tables, sargables))
@@ -7573,29 +7573,29 @@ bool add_key_fields(THD *thd, JOIN *join, Key_field **key_fields,
   */
   if (cond->type() == Item::FUNC_ITEM &&
       down_cast<Item_func *>(cond)->functype() == Item_func::TRIG_COND_FUNC) {
-    Item *const cond_arg = down_cast<Item_func *>(cond)->arguments()[0];
-    Query_expression *qe = join->query_expression();
+    auto *const cond_arg = down_cast<Item_func *>(cond)->arguments()[0];
+    auto *const qe = join->query_expression();
     if (join->group_list.empty() && join->order.empty() &&
         qe->item != nullptr &&
         qe->item->subquery_type() == Item_subselect::IN_SUBQUERY &&
         !qe->is_set_operation()) {
-      Key_field *save = *key_fields;
+      auto *const save = *key_fields;
       if (add_key_fields(thd, join, key_fields, and_level, cond_arg,
                          usable_tables, sargables))
         return true;
       // Indicate that this ref access candidate is for subquery lookup:
-      for (; save != *key_fields; save++)
-        save->cond_guard = ((Item_func_trig_cond *)cond)->get_trig_var();
+      for (auto *kf = save; kf != *key_fields; kf++)
+        kf->cond_guard = ((Item_func_trig_cond *)cond)->get_trig_var();
     }
     return false;
   }
 
   /* If item is of type 'field op field/constant' add it to key_fields */
   if (cond->type() != Item::FUNC_ITEM) return false;
-  Item_func *const cond_func = down_cast<Item_func *>(cond);
-  auto optimize = cond_func->select_optimize(thd);
+  auto *const cond_func = down_cast<Item_func *>(cond);
+  const auto optimize = cond_func->select_optimize(&thd);
   // Catch errors that might be thrown during select_optimize()
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   switch (optimize) {
     case Item_func::OPTIMIZE_NONE:
       break;
@@ -8067,11 +8067,10 @@ static bool sort_keyuse(const Key_use &a, const Key_use &b) {
     Here we can add 'ref' access candidates for t1 and t2, but not for t3.
 */
 
-static bool add_key_fields_for_nj(THD *thd, JOIN *join,
+static bool add_key_fields_for_nj(THD &thd, JOIN *join,
                                   Table_ref *nested_join_table, Key_field **end,
                                   uint *and_level, SARGABLE_PARAM **sargables) {
-  mem_root_deque<Table_ref *> &join_list =
-      nested_join_table->nested_join->m_tables;
+  auto &join_list = nested_join_table->nested_join->m_tables;
   auto li = join_list.begin();
   auto li_end = join_list.end();
   auto li2 = join_list.begin();
@@ -8382,7 +8381,7 @@ static void add_loose_index_scan_and_skip_scan_keys(JOIN *join,
   @returns false if success, true if error
 */
 
-static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
+static bool update_ref_and_keys(THD &thd, Key_use_array *keyuse,
                                 JOIN_TAB *join_tab, uint tables, Item *cond,
                                 table_map normal_tables,
                                 Query_block *query_block,
@@ -8391,8 +8390,8 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
   uint and_level, i;
   Key_field *key_fields, *end, *field;
   size_t sz;
-  const uint m = max(query_block->max_equal_elems, 1U);
-  JOIN *const join = query_block->join;
+  const auto m = max(query_block->max_equal_elems, 1U);
+  auto *const join = query_block->join;
   /*
     We use the same piece of memory to store both  Key_field
     and SARGABLE_PARAM structure.
@@ -8417,7 +8416,7 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
   sz = max(sizeof(Key_field), sizeof(SARGABLE_PARAM)) *
        (((query_block->cond_count + 1) * 2 + query_block->between_count) * m +
         1);
-  if (!(key_fields = (Key_field *)thd->alloc(sz)))
+  if (!(key_fields = static_cast<Key_field *>(thd.alloc(sz))))
     return true; /* purecov: inspected */
   and_level = 0;
   field = end = key_fields;
@@ -8433,9 +8432,9 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
 
     // The relevant secondary engines don't support antijoin, so don't enable
     // this optimization for them.
-    if (thd->secondary_engine_optimization() !=
+    if (thd.secondary_engine_optimization() !=
         Secondary_engine_optimization::SECONDARY) {
-      for (Key_field *fld = field; fld != end; fld++) {
+      for (auto *fld = field; fld != end; fld++) {
         /* Mark that we can optimize LEFT JOIN */
         if (fld->val->type() == Item::NULL_ITEM &&
             !fld->item_field->field->is_nullable()) {
@@ -8468,7 +8467,7 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
   }
 
   /* Process ON conditions for the nested joins */
-  for (Table_ref *tl : query_block->m_table_nest) {
+  for (auto *const tl : query_block->m_table_nest) {
     if (tl->nested_join &&
         add_key_fields_for_nj(thd, join, tl, &end, &and_level, sargables))
       return true;
@@ -8543,12 +8542,12 @@ static bool update_ref_and_keys(THD *thd, Key_use_array *keyuse,
     keyuse->at(i) = key_end;
     keyuse->chop(i);
   }
-  print_keyuse_array(thd, &thd->opt_trace, keyuse);
+  print_keyuse_array(&thd, &thd.opt_trace, keyuse);
   /*
     Number of functions here call val_x() methods, which might throw an error.
     Catch those errors here.
   */
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
