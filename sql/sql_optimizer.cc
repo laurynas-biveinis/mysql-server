@@ -5642,16 +5642,16 @@ bool JOIN::propagate_dependencies() {
  * @param tr    Table reference to check
  * @return true if safe to mark as const, false otherwise
  */
-static inline bool is_const_optimizable(THD *thd, Table_ref *tr) {
+static inline bool is_const_optimizable(THD &thd, Table_ref *tr) {
   if (!tr->is_view_or_derived()) return true;
 
   // For merged views/derived tables, check EXPLAIN mode + stored programs
   if (!tr->uses_materialization()) {
-    return !(thd->lex->is_explain() && tr->has_stored_program());
+    return !(thd.lex->is_explain() && tr->has_stored_program());
   }
 
   // For materialized derived tables, use the comprehensive check
-  return tr->materializable_is_const(thd);
+  return tr->materializable_is_const(&thd);
 }
 
 /**
@@ -5731,7 +5731,7 @@ bool JOIN::extract_const_tables() {
             (table->file->ha_table_flags() & HA_STATS_RECORDS_IS_EXACT) !=
                 0u &&                       // 2
             !tl->is_fulltext_searched() &&  // 3
-            is_const_optimizable(thd, tl))  // 4
+            is_const_optimizable(*thd, tl))  // 4
           mark_const_table(tab, nullptr);
         break;
     }
@@ -5843,7 +5843,7 @@ bool JOIN::extract_func_dependent_tables() {
             !tl->outer_join_nest() &&                                       // 2
             !(tab->join_cond() != nullptr &&
               tab->join_cond()->cost().IsExpensive()) &&  // 3
-            is_const_optimizable(thd, tl))                // 4
+            is_const_optimizable(*thd, tl))                // 4
         {                                                 // system table
           mark_const_table(tab, nullptr);
           const int status =
@@ -5903,7 +5903,7 @@ bool JOIN::extract_func_dependent_tables() {
               table->is_created() &&                                      // 6
               !(thd->lex->is_explain() &&
                 start_keyuse->val->has_stored_program()) &&  // 7
-              is_const_optimizable(thd, tl)) {               // 8
+              is_const_optimizable(*thd, tl)) {               // 8
             if (table->key_info[key].flags & HA_NOSAME) {
               if (const_ref == eq_part) {  // Found everything for ref.
                 ref_changed = true;
