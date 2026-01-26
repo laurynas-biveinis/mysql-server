@@ -8955,19 +8955,20 @@ bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
   @param one_shot      True if the isolation level should be restored to
                        session default after finishing the transaction.
 */
-bool set_tx_isolation(THD *thd, enum_tx_isolation tx_isolation, bool one_shot) {
-  TX_TRACKER_GET(tst);
+bool set_tx_isolation(THD &thd, enum_tx_isolation tx_isolation, bool one_shot) {
+  auto *tst = static_cast<Transaction_state_tracker *>(
+      thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
 
-  if (thd->variables.session_track_transaction_info <= TX_TRACK_NONE)
+  if (thd.variables.session_track_transaction_info <= TX_TRACK_NONE)
     tst = nullptr;
 
-  thd->tx_isolation = tx_isolation;
+  thd.tx_isolation = tx_isolation;
 
   if (one_shot) {
-    assert(!thd->in_active_multi_stmt_transaction());
-    assert(!thd->in_sub_stmt);
+    assert(!thd.in_active_multi_stmt_transaction());
+    assert(!thd.in_sub_stmt);
     enum enum_tx_isol_level l;
-    switch (thd->tx_isolation) {
+    switch (thd.tx_isolation) {
       case ISO_READ_UNCOMMITTED:
         l = TX_ISOL_UNCOMMITTED;
         break;
@@ -8984,9 +8985,9 @@ bool set_tx_isolation(THD *thd, enum_tx_isolation tx_isolation, bool one_shot) {
         assert(0);
         return true;
     }
-    if (tst) tst->set_isol_level(thd, l);
+    if (tst) tst->set_isol_level(&thd, l);
   } else if (tst) {
-    tst->set_isol_level(thd, TX_ISOL_INHERIT);
+    tst->set_isol_level(&thd, TX_ISOL_INHERIT);
   }
   return false;
 }

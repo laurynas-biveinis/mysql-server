@@ -13499,7 +13499,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
     assert(thd->get_transaction()->is_empty(Transaction_ctx::SESSION));
     assert(!thd->lock);
     DBUG_PRINT("info", ("setting tx_isolation to READ COMMITTED"));
-    set_tx_isolation(thd, ISO_READ_COMMITTED, true /*one_shot*/);
+    set_tx_isolation(*thd, ISO_READ_COMMITTED, true /*one_shot*/);
   }
 
   binlog::BgcTicket bgc_group_ticket(this->commit_group_ticket);

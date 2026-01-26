@@ -5023,7 +5023,7 @@ bool Sys_var_transaction_isolation::session_update(THD *thd, set_var *var) {
     enum_tx_isolation tx_isol;
     tx_isol = (enum_tx_isolation)var->save_result.ulonglong_value;
     const bool one_shot = (var->type == OPT_DEFAULT);
-    return set_tx_isolation(thd, tx_isol, one_shot);
+    return set_tx_isolation(*thd, tx_isol, one_shot);
   }
   return false;
 }
