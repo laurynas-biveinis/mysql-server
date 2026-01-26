@@ -398,7 +398,7 @@ bool load_collation(MEM_ROOT *mem_root, Field *field,
 
 sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name);
 
-void sp_finish_parsing(THD *thd);
+void sp_finish_parsing(THD &thd);
 
 ///////////////////////////////////////////////////////////////////////////
 

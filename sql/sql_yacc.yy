@@ -3775,8 +3775,8 @@ ev_sql_stmt:
           }
           ev_sql_stmt_inner
           {
-            THD *thd= YYTHD;
-            LEX *lex= thd->lex;
+            auto &thd = *YYTHD;
+            auto *const lex = thd.lex;
 
             sp_finish_parsing(thd);
 
@@ -18357,11 +18357,11 @@ trigger_tail:
           }
           sp_proc_stmt                    /* $13 */
           {                               /* $14 */
-            THD *thd= YYTHD;
-            LEX *lex= Lex;
-            sp_head *sp= lex->sphead;
+            auto *const thd = YYTHD;
+            auto *const lex = Lex;
+            auto *const sp = lex->sphead;
 
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*thd);
 
             lex->sql_command= SQLCOM_CREATE_TRIGGER;
 
@@ -18614,8 +18614,7 @@ stored_routine_body:
             }
             sp->code = to_lex_cstring($2);
 
-            THD *thd = YYTHD;
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*YYTHD);
           }
         | sp_proc_stmt
           {
@@ -18624,8 +18623,7 @@ stored_routine_body:
               MYSQL_YYABORT;
             }
 
-            THD *thd = YYTHD;
-            sp_finish_parsing(thd);
+            sp_finish_parsing(*YYTHD);
           }
         ;
 

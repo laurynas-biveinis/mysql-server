@@ -2674,14 +2674,14 @@ sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name) {
 
   @param thd  Thread context.
 */
-void sp_finish_parsing(THD *thd) {
-  sp_head *sp = thd->lex->sphead;
+void sp_finish_parsing(THD &thd) {
+  auto *const sp = thd.lex->sphead;
 
   assert(sp);
 
-  sp->set_body_end(thd);
+  sp->set_body_end(&thd);
 
-  sp->m_parser_data.finish_parsing_sp_body(thd);
+  sp->m_parser_data.finish_parsing_sp_body(&thd);
 }
 
 /**
