@@ -1716,9 +1716,9 @@ static void validate_user_plugin_records() {
   @param [in] thd Handle to THD
 */
 
-void notify_flush_event(THD *thd) {
+void notify_flush_event(THD &thd) {
   mysql_event_tracking_authentication_notify(
-      thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_FLUSH), 0, nullptr,
+      &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_FLUSH), 0, nullptr,
       nullptr, nullptr, false, nullptr, nullptr);
 }
 
@@ -1825,7 +1825,7 @@ bool acl_init(bool dont_read_acl_tables) {
     by zeros at startup.
   */
   return_val |= acl_reload(thd, false, false, nullptr);
-  notify_flush_event(thd);
+  notify_flush_event(*thd);
   /*
     Turn ON the system variable '@@partial_revokes' during server
     start in case there exist at least one restrictions instance.

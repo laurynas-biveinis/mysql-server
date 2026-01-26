@@ -773,7 +773,7 @@ bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db);
 bool check_acl_tables_intact(THD *thd, bool mdl_locked);
 bool check_acl_tables_intact(THD *thd, Table_ref *tables);
-void notify_flush_event(THD *thd);
+void notify_flush_event(THD &thd);
 bool wildcard_db_grant_exists();
 void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str);
