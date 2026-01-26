@@ -48,7 +48,7 @@ namespace {
   @param thd The `THD` session object within which the command is being
              executed.
  */
-void force_rollback(THD *thd);
+void force_rollback(THD &thd);
 }  // namespace
 
 Sql_cmd_xa_commit::Sql_cmd_xa_commit(xid_t *xid_arg,
@@ -265,7 +265,7 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
       }
     }
   } else {
-    ::force_rollback(thd);
+    ::force_rollback(*thd);
     result = TC_LOG::enum_result::RESULT_SUCCESS;
   }
 
@@ -281,14 +281,14 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
 }
 
 namespace {
-void force_rollback(THD *thd) {
-  auto sql_command = thd->lex->sql_command;
-  thd->lex->sql_command = SQLCOM_XA_ROLLBACK;
+void force_rollback(THD &thd) {
+  const auto sql_command = thd.lex->sql_command;
+  thd.lex->sql_command = SQLCOM_XA_ROLLBACK;
   raii::Sentry<> _lex_guard{
-      [&]() -> void { thd->lex->sql_command = sql_command; }};
+      [&]() -> void { thd.lex->sql_command = sql_command; }};
   if (tc_log == nullptr)
-    trx_coordinator::rollback_detached_by_xid(thd);
+    trx_coordinator::rollback_detached_by_xid(&thd);
   else
-    tc_log->rollback(thd, /* all */ true);
+    tc_log->rollback(&thd, /* all */ true);
 }
 }  // namespace
