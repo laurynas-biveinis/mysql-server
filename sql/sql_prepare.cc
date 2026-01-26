@@ -2524,7 +2524,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   error = thd->is_error();
 
   if (!error) {
-    error = parse_sql(thd, &parser_state, nullptr);
+    error = parse_sql(*thd, &parser_state, nullptr);
     /*
      * If parsing fail, we do not print the query text anywhere,
      * because it may contain sensitive information.

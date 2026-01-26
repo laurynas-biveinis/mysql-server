@@ -485,7 +485,7 @@ static sp_head *sp_compile(THD *thd, String *defstr, sql_mode_t sql_mode,
 
   thd->m_digest = nullptr;
   thd->m_statement_psi = nullptr;
-  if (parse_sql(thd, &parser_state, creation_ctx) || thd->lex == nullptr) {
+  if (parse_sql(*thd, &parser_state, creation_ctx) || thd->lex == nullptr) {
     sp = thd->lex->sphead;
     sp_head::destroy(sp);
     sp = nullptr;

@@ -267,7 +267,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
   const Plugin_error_handler error_handler(thd, handle_condition,
                                            condition_handler_state);
 
-  const int parse_status = parse_sql(thd, &parser_state, nullptr);
+  const int parse_status = parse_sql(*thd, &parser_state, nullptr);
 
   /*
     Handled conditions are thrown away at this point - they are supposedly

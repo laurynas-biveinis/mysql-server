@@ -681,7 +681,7 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
 
   // Get a newly created item from parser. Use the view creation
   // context if the item being parsed is part of a view.
-  const bool result = parse_sql(thd, &parser_state, view_creation_ctx);
+  const bool result = parse_sql(*thd, &parser_state, view_creation_ctx);
 
   // If a statement is being re-prepared, then all the parameters
   // that are cloned above need to be synced with the original

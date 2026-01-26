@@ -639,7 +639,7 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
 
   thd->m_digest = nullptr;
   thd->m_statement_psi = nullptr;
-  bool parsing_failed = parse_sql(thd, &parser_state, nullptr);
+  bool parsing_failed = parse_sql(*thd, &parser_state, nullptr);
   thd->m_digest = parent_digest;
   thd->m_statement_psi = parent_locker;
 

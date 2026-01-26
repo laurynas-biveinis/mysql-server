@@ -71,7 +71,7 @@ static Query_block *parse(const Server_initializer *initializer,
 
   lex_start(thd);
   mysql_reset_thd_for_next_command(thd);
-  parse_sql(thd, &state, nullptr);
+  parse_sql(*thd, &state, nullptr);
 
   thd->lex->set_using_hypergraph_optimizer(
       thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));

@@ -3942,7 +3942,7 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
 
   thd->m_digest = nullptr;
   thd->m_statement_psi = nullptr;
-  if (parse_sql(thd, &parser_state, nullptr) ||
+  if (parse_sql(*thd, &parser_state, nullptr) ||
       parser_state.result->fix_parser_data(thd)) {
     thd->free_items();
     thd->m_digest = parent_digest;

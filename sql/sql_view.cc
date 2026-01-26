@@ -1401,7 +1401,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     assert(!parser_state.m_input.m_has_digest);
 
     // Parse the query text of the view
-    result = parse_sql(thd, &parser_state, view_ref->view_creation_ctx);
+    result = parse_sql(*thd, &parser_state, view_ref->view_creation_ctx);
   }
 
   if (thd->parsing_system_view) thd->pop_internal_handler();

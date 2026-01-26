@@ -601,7 +601,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
     }
 
     thd->lex->set_sp_current_parsing_ctx(lex_instr->get_parsing_ctx());
-    parse_sql(thd, &parser_state, nullptr);
+    parse_sql(*thd, &parser_state, nullptr);
 
     if (thd->lex->query_tables != nullptr &&
         open_tables_for_query(thd, thd->lex->query_tables, 0)) {
@@ -1202,7 +1202,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
   thd->lex->set_sp_current_parsing_ctx(lex_instr->get_parsing_ctx());
   /* Required to find local variables */
   thd->lex->sphead = sp_head;
-  parse_sql(thd, &parser_state, nullptr);
+  parse_sql(*thd, &parser_state, nullptr);
   thd->lex->set_sp_current_parsing_ctx(nullptr);
   thd->lex->sphead = nullptr;
   Query_block *query_block_new_lex = thd->lex->current_query_block();

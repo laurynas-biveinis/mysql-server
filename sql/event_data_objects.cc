@@ -1124,7 +1124,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
 
     thd->m_digest = nullptr;
     thd->m_statement_psi = nullptr;
-    if (parse_sql(thd, &parser_state, m_creation_ctx)) {
+    if (parse_sql(*thd, &parser_state, m_creation_ctx)) {
       LogErr(ERROR_LEVEL, ER_EVENT_ERROR_DURING_COMPILATION,
              thd->is_fatal_error() ? "fatal " : "", m_schema_name.str,
              m_event_name.str);

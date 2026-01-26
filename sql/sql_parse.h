@@ -67,7 +67,7 @@ bool stmt_causes_implicit_commit(const THD *thd, uint mask);
 extern void turn_parser_debug_on();
 #endif
 
-bool parse_sql(THD *thd, Parser_state *parser_state,
+bool parse_sql(THD &thd, Parser_state *parser_state,
                Object_creation_ctx *creation_ctx);
 
 void free_items(Item *item);

@@ -512,7 +512,7 @@ bool Trigger::parse(THD *thd, bool is_upgrade) {
       m_connection_cl_name, m_db_cl_name);
   bool parse_error = false;
   if (creation_ctx != nullptr)
-    parse_error = parse_sql(thd, &parser_state, creation_ctx);
+    parse_error = parse_sql(*thd, &parser_state, creation_ctx);
 
   thd->m_digest = digest_saved;
   thd->m_statement_psi = statement_locker_saved;

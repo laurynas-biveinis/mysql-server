@@ -74,7 +74,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
     assert(thd->lex->get_sp_current_parsing_ctx() == nullptr);
   }
 
-  bool error = parse_sql(thd, &parser_state, nullptr) || thd->is_error();
+  bool error = parse_sql(*thd, &parser_state, nullptr) || thd->is_error();
 
   if (error) goto end;
 
