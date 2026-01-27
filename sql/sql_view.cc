@@ -268,9 +268,9 @@ void make_valid_column_names(LEX *lex) {
     true                 can't open table
     false                success
 */
-static bool fill_defined_view_parts(THD *thd, Table_ref *view) {
+static bool fill_defined_view_parts(THD &thd, Table_ref *view) {
   const char *cache_key;
-  size_t cache_key_length = get_table_def_key(view, &cache_key);
+  const auto cache_key_length = get_table_def_key(view, &cache_key);
 
   Table_ref decoy = *view;
   /*
@@ -282,9 +282,9 @@ static bool fill_defined_view_parts(THD *thd, Table_ref *view) {
 
   mysql_mutex_lock(&LOCK_open);
 
-  TABLE_SHARE *share;
-  if (!(share = get_table_share(thd, view->db, view->table_name, cache_key,
-                                cache_key_length, true))) {
+  auto *const share = get_table_share(&thd, view->db, view->table_name,
+                                      cache_key, cache_key_length, true);
+  if (share == nullptr) {
     mysql_mutex_unlock(&LOCK_open);
     return true;
   }
@@ -296,14 +296,14 @@ static bool fill_defined_view_parts(THD *thd, Table_ref *view) {
     return true;
   }
 
-  bool view_open_result = open_and_read_view(thd, share, &decoy);
+  const bool view_open_result = open_and_read_view(&thd, share, &decoy);
 
   release_table_share(share);
   mysql_mutex_unlock(&LOCK_open);
 
   if (view_open_result) return true;
 
-  LEX *lex = thd->lex;
+  auto *const lex = thd.lex;
   if (!lex->definer) {
     view->definer.host = decoy.definer.host;
     view->definer.user = decoy.definer.user;
@@ -516,7 +516,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
   }
 
   if (mode == enum_view_create_mode::VIEW_ALTER) {
-    if (fill_defined_view_parts(thd, view)) {
+    if (fill_defined_view_parts(*thd, view)) {
       res = true;
       goto err;
     }
