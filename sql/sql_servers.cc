@@ -242,7 +242,7 @@ bool servers_init(THD *thd) {
     Revert back to old list if we failed to load new one.
 */
 
-static bool servers_load(THD *thd, TABLE *table) {
+static bool servers_load(THD &thd, TABLE *table) {
   DBUG_TRACE;
 
   if (servers_cache != nullptr) {
@@ -252,7 +252,7 @@ static bool servers_load(THD *thd, TABLE *table) {
   init_sql_alloc(key_memory_servers, &mem, ACL_ALLOC_BLOCK_SIZE);
 
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) return true;
 
@@ -302,7 +302,7 @@ bool servers_reload(THD *thd) {
   }
 
   if ((return_val =
-           servers_load(thd, tables.table))) {  // Error. Revert to old list
+           servers_load(*thd, tables.table))) {  // Error. Revert to old list
     /* blast, for now, we have no servers, discuss later way to preserve */
 
     DBUG_PRINT("error", ("Reverting to old privileges"));
@@ -389,13 +389,12 @@ static bool get_server_from_table_to_cache(TABLE *table) {
   if specified string is NULL, then any table with a connection string.
 */
 
-static bool close_cached_connection_tables(THD *thd,
+static bool close_cached_connection_tables(THD &thd,
                                            const char *connection_string,
                                            size_t connection_length) {
   Table_ref tmp, *tables = nullptr;
   bool result = false;
   DBUG_TRACE;
-  assert(thd);
 
   mysql_mutex_lock(&LOCK_open);
 
@@ -451,11 +450,11 @@ static bool close_cached_connection_tables(THD *thd,
     tmp.table_name = share->table_name.str;
     tmp.next_local = tables;
 
-    tables = new (thd->mem_root) Table_ref(tmp);
+    tables = new (thd.mem_root) Table_ref(tmp);
   }
   mysql_mutex_unlock(&LOCK_open);
 
-  if (tables) result = close_cached_tables(thd, tables, false, LONG_TIMEOUT);
+  if (tables) result = close_cached_tables(&thd, tables, false, LONG_TIMEOUT);
 
   return result;
 }
@@ -800,7 +799,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
   }
 
   /* Perform a reload so we don't have a 'hole' in our mem_root */
-  servers_load(thd, table);
+  servers_load(*thd, table);
 
   // NOTE: servers_load() must be called under acquired THR_LOCK_servers.
   mysql_rwlock_unlock(&THR_LOCK_servers);
@@ -811,7 +810,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
     trans_commit_stmt(thd);
   close_mysql_tables(thd);
 
-  if (close_cached_connection_tables(thd, m_server_options->m_server_name.str,
+  if (close_cached_connection_tables(*thd, m_server_options->m_server_name.str,
                                      m_server_options->m_server_name.length)) {
     push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
@@ -869,7 +868,7 @@ bool Sql_cmd_drop_server::execute(THD *thd) {
     trans_commit_stmt(thd);
   close_mysql_tables(thd);
 
-  if (close_cached_connection_tables(thd, m_server_name.str,
+  if (close_cached_connection_tables(*thd, m_server_name.str,
                                      m_server_name.length)) {
     push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
