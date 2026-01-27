@@ -316,22 +316,22 @@ static inline bool io_slave_killed(THD *thd, Master_info *mi);
 static inline bool monitor_io_replica_killed(THD *thd, Master_info *mi);
 static inline bool is_autocommit_off(THD *thd);
 static void print_replica_skip_errors(void);
-static int safe_connect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                         const std::string &host = std::string(),
                         const uint port = 0);
-static int safe_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                           bool suppress_warnings,
                           const std::string &host = std::string(),
                           const uint port = 0);
 static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi);
 static int get_master_uuid(MYSQL *mysql, Master_info *mi);
 int io_thread_init_commands(MYSQL *mysql, Master_info *mi);
-static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
+static int terminate_slave_thread(THD &thd, mysql_mutex_t *term_lock,
                                   mysql_cond_t *term_cond,
                                   std::atomic<uint> *slave_running,
                                   ulong *stop_wait_timeout, bool need_lock_term,
                                   bool force = false);
-static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info);
+static bool check_io_slave_killed(THD &thd, Master_info *mi, const char *info);
 static int mts_event_coord_cmp(LOG_POS_COORD *id1, LOG_POS_COORD *id2);
 
 static int check_slave_sql_config_conflict(const Relay_log_info *rli);
@@ -1732,7 +1732,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
                "terminate_replica_threads_after_set_abort_replica");
 
     if ((error = terminate_slave_thread(
-             mi->rli->info_thd, sql_lock, &mi->rli->stop_cond,
+             *mi->rli->info_thd, sql_lock, &mi->rli->stop_cond,
              &mi->rli->slave_running, &total_stop_wait_timeout,
              need_lock_term)) &&
         !force_all) {
@@ -1803,7 +1803,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
     }
 
     if ((error = terminate_slave_thread(
-             mi->info_thd, io_lock, &mi->stop_cond, &mi->slave_running,
+             *mi->info_thd, io_lock, &mi->stop_cond, &mi->slave_running,
              &total_stop_wait_timeout, need_lock_term, force_io_stop)) &&
         !force_all) {
       if (error == 1) {
@@ -1901,7 +1901,7 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
           represent any issue therefore no error is reported.
 
  */
-static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
+static int terminate_slave_thread(THD &thd, mysql_mutex_t *term_lock,
                                   mysql_cond_t *term_cond,
                                   std::atomic<uint> *slave_running,
                                   ulong *stop_wait_timeout, bool need_lock_term,
@@ -1924,8 +1924,7 @@ static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
       return ER_REPLICA_CHANNEL_NOT_RUNNING;
     }
   }
-  assert(thd != nullptr);
-  THD_CHECK_SENTRY(thd);
+  THD_CHECK_SENTRY((&thd));
 
   /*
     Is is critical to test if the slave is running. Otherwise, we might
@@ -1936,21 +1935,21 @@ static int terminate_slave_thread(THD *thd, mysql_mutex_t *term_lock,
   {
     DBUG_PRINT("loop", ("killing replica thread"));
 
-    mysql_mutex_lock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
     /*
       Error codes from pthread_kill are:
       EINVAL: invalid signal number (can't happen)
       ESRCH: thread already killed (can happen, should be ignored)
     */
 #ifndef _WIN32
-    int err [[maybe_unused]] = pthread_kill(thd->real_id, SIGALRM);
+    int err [[maybe_unused]] = pthread_kill(thd.real_id, SIGALRM);
     assert(err != EINVAL);
 #endif
     if (force)
-      thd->awake(THD::KILL_CONNECTION);
+      thd.awake(THD::KILL_CONNECTION);
     else
-      thd->awake(THD::NOT_KILLED);
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+      thd.awake(THD::NOT_KILLED);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     DBUG_EXECUTE_IF("block_on_thread_stop_after_awake", {
       rpl_replica_debug_point(DBUG_RPL_R_WAIT_AFTER_AWAKE_ON_THREAD_STOP);
@@ -2498,7 +2497,7 @@ int io_thread_init_commands(MYSQL *mysql, Master_info *mi) {
   sprintf(query, "SET @slave_uuid = '%s', @replica_uuid = '%s'", server_uuid,
           server_uuid);
   if (mysql_real_query(mysql, query, static_cast<ulong>(strlen(query))) &&
-      !check_io_slave_killed(mi->info_thd, mi, nullptr))
+      !check_io_slave_killed(*mi->info_thd, mi, nullptr))
     goto err;
 
   mysql_free_result(mysql_store_result(mysql));
@@ -2757,7 +2756,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     DBUG_EXECUTE_IF("dbug.mta.force_clock_diff_eq_0",
                     mi->clock_diff_with_master = 0;);
     mysql_mutex_unlock(&mi->data_lock);
-  } else if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+  } else if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
     goto slave_killed_err;
   else if (is_network_error(mysql_errno(mysql))) {
     mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -2811,7 +2810,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
       goto err;
     }
   } else if (mysql_errno(mysql) != ER_UNKNOWN_SYSTEM_VARIABLE) {
-    if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+    if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
       goto slave_killed_err;
     else if (is_network_error(mysql_errno(mysql))) {
       mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -2857,7 +2856,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     sprintf(query, query_format, llbuf, llbuf);
 
     if (mysql_real_query(mysql, query, static_cast<ulong>(strlen(query)))) {
-      if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
 
       if (is_network_error(mysql_errno(mysql))) {
@@ -2908,7 +2907,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     if (rc != 0) {
       mi->checksum_alg_before_fd =
           mysql::binlog::event::BINLOG_CHECKSUM_ALG_OFF;
-      if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
 
       if (mysql_errno(mysql) == ER_UNKNOWN_SYSTEM_VARIABLE) {
@@ -2968,7 +2967,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
                    mysql::binlog::event::BINLOG_CHECKSUM_ALG_OFF ||
                mi->checksum_alg_before_fd ==
                    mysql::binlog::event::BINLOG_CHECKSUM_ALG_CRC32);
-      } else if (check_io_slave_killed(mi->info_thd, mi, nullptr))
+      } else if (check_io_slave_killed(*mi->info_thd, mi, nullptr))
         goto slave_killed_err;
       else if (is_network_error(mysql_errno(mysql))) {
         mi->report(WARNING_LEVEL, mysql_errno(mysql),
@@ -3297,7 +3296,7 @@ static int register_slave_on_master(MYSQL *mysql, Master_info *mi,
     uint err{mysql_errno(mysql)};
     if (err == ER_NET_READ_INTERRUPTED) {
       *suppress_warnings = true;  // Suppress reconnect warning
-    } else if (!check_io_slave_killed(mi->info_thd, mi, nullptr)) {
+    } else if (!check_io_slave_killed(*mi->info_thd, mi, nullptr)) {
       std::stringstream ss;
       ss << mysql_error(mysql) << " (Errno: " << err << ")";
       mi->report(ERROR_LEVEL, ER_REPLICA_SOURCE_COM_FAILURE,
@@ -5183,8 +5182,8 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
   return SLAVE_APPLY_EVENT_AND_UPDATE_POS_APPLY_ERROR;
 }
 
-static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info) {
-  if (io_slave_killed(thd, mi)) {
+static bool check_io_slave_killed(THD &thd, Master_info *mi, const char *info) {
+  if (io_slave_killed(&thd, mi)) {
     if (info)
       LogErr(INFORMATION_LEVEL, ER_RPL_IO_THREAD_KILLED, info,
              mi->get_for_channel_str());
@@ -5221,26 +5220,26 @@ static bool check_io_slave_killed(THD *thd, Master_info *mi, const char *info) {
   @retval        1                   There was an error.
 */
 
-static int try_to_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int try_to_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                             uint *retry_count, bool suppress_warnings,
                             const Reconnect_messages &messages) {
   mi->slave_running = MYSQL_SLAVE_RUN_NOT_CONNECT;
-  THD_STAGE_INFO(thd, messages.stage_waiting_to_reconnect);
+  THD_STAGE_INFO(&thd, messages.stage_waiting_to_reconnect);
   DBUG_EXECUTE_IF("hang_in_stage_replica_waiting_to_reconnect", {
-    while (!io_slave_killed(thd, mi)) my_sleep(100000);  // 0.1 second
+    while (!io_slave_killed(&thd, mi)) my_sleep(100000);  // 0.1 second
   });
-  thd->clear_active_vio();
+  thd.clear_active_vio();
   end_server(mysql);
   if ((*retry_count)++) {
     if (*retry_count > mi->retry_count) return 1;  // Don't retry forever
-    slave_sleep(thd, mi->connect_retry, io_slave_killed, mi);
+    slave_sleep(&thd, mi->connect_retry, io_slave_killed, mi);
   }
   if (check_io_slave_killed(thd, mi,
                             messages.error_killed_while_waiting.c_str()))
     return 1;
-  THD_STAGE_INFO(thd, messages.stage_reconnecting);
+  THD_STAGE_INFO(&thd, messages.stage_reconnecting);
   DBUG_EXECUTE_IF("hang_in_stage_replica_reconnecting", {
-    while (!io_slave_killed(thd, mi)) my_sleep(100000);  // 0.1 second
+    while (!io_slave_killed(&thd, mi)) my_sleep(100000);  // 0.1 second
   });
   if (!suppress_warnings) {
     char llbuff[22];
@@ -5255,7 +5254,7 @@ static int try_to_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
                llstr(mi->get_master_log_pos(), llbuff));
 
       mi->report(WARNING_LEVEL, ER_REPLICA_SOURCE_COM_FAILURE,
-                 ER_THD(thd, ER_REPLICA_SOURCE_COM_FAILURE),
+                 ER_THD(&thd, ER_REPLICA_SOURCE_COM_FAILURE),
                  messages.triggering_command.c_str(), buf);
     } else {
       LogErr(INFORMATION_LEVEL, ER_REPLICA_RECONNECT_FAILED,
@@ -5263,7 +5262,7 @@ static int try_to_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
              mi->get_for_channel_str());
     }
   }
-  if (safe_reconnect(thd, mysql, mi, true) || io_slave_killed(thd, mi)) {
+  if (safe_reconnect(thd, mysql, mi, true) || io_slave_killed(&thd, mi)) {
     LogErr(INFORMATION_LEVEL, ER_REPLICA_KILLED_AFTER_RECONNECT);
     return 1;
   }
@@ -5358,7 +5357,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
     THD_STAGE_INFO(thd, stage_connecting_to_source);
 
-    if (safe_connect(thd, mysql, mi)) {
+    if (safe_connect(*thd, mysql, mi)) {
       goto err;
     }
 
@@ -5449,14 +5448,14 @@ extern "C" void *handle_slave_io(void *arg) {
         break;
       case 2: {
         if (check_io_slave_killed(
-                mi->info_thd, mi,
+                *mi->info_thd, mi,
                 "Replica I/O thread killed "
                 "while calling get_master_version_and_clock(...)"))
           goto err;
         suppress_warnings = false;
         /* Try to reconnect because the error was caused by a transient network
          * problem */
-        if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+        if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_registration))
           goto err;
         goto connected;
@@ -5469,11 +5468,11 @@ extern "C" void *handle_slave_io(void *arg) {
     */
     THD_STAGE_INFO(thd, stage_registering_replica_on_source);
     if (register_slave_on_master(mysql, mi, &suppress_warnings)) {
-      if (!check_io_slave_killed(thd, mi,
+      if (!check_io_slave_killed(*thd, mi,
                                  "Replica I/O thread killed "
                                  "while registering replica on source")) {
         LogErr(ERROR_LEVEL, ER_RPL_REPLICA_IO_THREAD_CANT_REGISTER_ON_SOURCE);
-        if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+        if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_registration))
           goto err;
       } else
@@ -5491,10 +5490,10 @@ extern "C" void *handle_slave_io(void *arg) {
                            0)) {
         LogErr(ERROR_LEVEL, ER_RPL_REPLICA_ERROR_REQUESTING_BINLOG_DUMP,
                mi->get_for_channel_str());
-        if (check_io_slave_killed(thd, mi,
+        if (check_io_slave_killed(*thd, mi,
                                   "Replica I/O thread killed while "
                                   "requesting source dump") ||
-            try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+            try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                              reconnect_messages_after_failed_dump))
           goto err;
         goto connected;
@@ -5513,7 +5512,7 @@ extern "C" void *handle_slave_io(void *arg) {
         */
         THD_STAGE_INFO(thd, stage_waiting_for_source_to_send_event);
         event_len = read_event(mysql, &rpl, mi, &suppress_warnings);
-        if (check_io_slave_killed(thd, mi,
+        if (check_io_slave_killed(*thd, mi,
                                   "Replica I/O thread killed while "
                                   "reading event"))
           goto err;
@@ -5543,7 +5542,7 @@ extern "C" void *handle_slave_io(void *arg) {
                          ER_THD(thd, ER_SERVER_OUT_OF_RESOURCES));
               goto err;
           }
-          if (try_to_reconnect(thd, mysql, mi, &retry_count, suppress_warnings,
+          if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
                                reconnect_messages_after_failed_event_read))
             goto err;
           goto connected;
@@ -5776,7 +5775,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
         /* After waiting, recheck that a STOP REPLICA did not happen. */
         if (!check_io_slave_killed(
-                thd, mi,
+                *thd, mi,
                 "Replica I/O thread killed while "
                 "attempting asynchronous connection failover")) {
           /* Reconnect. */
@@ -8244,7 +8243,7 @@ void slave_io_thread_detach_vio() {
   @retval 0   ok.
   @retval 1   not ok.
 */
-static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
+static int connect_to_master_via_namespace(THD &thd, MYSQL *mysql,
                                            Master_info *mi, bool reconnect,
                                            bool suppress_warnings,
                                            const std::string &host,
@@ -8257,21 +8256,21 @@ static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
       ss << mi->network_namespace;
       ss << "'";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR), ss.str().c_str());
+                 ER_THD(&thd, ER_REPLICA_FATAL_ERROR), ss.str().c_str());
       return 1;
     }
 #else
     // Network namespace not supported by the platform. Report error.
     LogErr(ERROR_LEVEL, ER_NETWORK_NAMESPACES_NOT_SUPPORTED);
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
-               ER_THD(thd, ER_NETWORK_NAMESPACES_NOT_SUPPORTED));
+               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(&thd, ER_NETWORK_NAMESPACES_NOT_SUPPORTED));
     return 1;
 #endif
     // Save default value of network namespace
     // Set network namespace before sockets be created
   }
-  int connect_res = connect_to_master(thd, mysql, mi, reconnect,
+  int connect_res = connect_to_master(&thd, mysql, mi, reconnect,
                                       suppress_warnings, host, port);
   // we can get killed during safe_connect
 #ifdef HAVE_SETNS
@@ -8297,7 +8296,7 @@ static int connect_to_master_via_namespace(THD *thd, MYSQL *mysql,
     0   ok
     #   Error
 */
-static int safe_connect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                         const std::string &host, const uint port) {
   DBUG_TRACE;
 
@@ -8525,7 +8524,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
     mi->retry_count times
 */
 
-static int safe_reconnect(THD *thd, MYSQL *mysql, Master_info *mi,
+static int safe_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                           bool suppress_warnings, const std::string &host,
                           const uint port) {
   DBUG_TRACE;
