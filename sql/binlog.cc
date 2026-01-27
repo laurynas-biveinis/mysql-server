@@ -3094,14 +3094,14 @@ static bool binlog_savepoint_rollback_can_release_mdl(handlerton *, THD *thd) {
   return !trans_cannot_safely_rollback(thd);
 }
 
-static bool purge_error_message(THD *thd, int res) {
+static bool purge_error_message(THD &thd, int res) {
   uint errcode;
 
   if ((errcode = purge_log_get_error_code(res)) != 0) {
     my_error(errcode, MYF(0));
     return true;
   }
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
@@ -3232,7 +3232,7 @@ bool stmt_cannot_safely_rollback(const THD *thd) {
 bool purge_source_logs_to_file(THD *thd, const char *to_log) {
   // first run the purge validations
   auto [is_invalid, invalid_error] = check_purge_conditions(mysql_bin_log);
-  if (is_invalid) return purge_error_message(thd, invalid_error);
+  if (is_invalid) return purge_error_message(*thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
   Shared_backup_lock_guard backup_lock{thd};
@@ -3240,9 +3240,9 @@ bool purge_source_logs_to_file(THD *thd, const char *to_log) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
     case Shared_backup_lock_guard::Lock_result::not_locked:
-      return purge_error_message(thd, LOG_INFO_BACKUP_LOCK);
+      return purge_error_message(*thd, LOG_INFO_BACKUP_LOCK);
     case Shared_backup_lock_guard::Lock_result::oom:
-      return purge_error_message(thd, LOG_INFO_MEM);
+      return purge_error_message(*thd, LOG_INFO_MEM);
   }
 
   char search_file_name[FN_REFLEN];
@@ -3255,7 +3255,7 @@ bool purge_source_logs_to_file(THD *thd, const char *to_log) {
       search_file_name, include_to_log, need_index_lock, need_update_threads,
       nullptr, auto_purge);
   ha_binlog_index_purge_wait(thd);
-  return purge_error_message(thd, purge_error);
+  return purge_error_message(*thd, purge_error);
 }
 
 /**
@@ -3273,7 +3273,7 @@ bool purge_source_logs_before_date(THD *thd, time_t purge_time) {
   // first run the purge validations
   const auto [is_invalid, invalid_error] =
       check_purge_conditions(mysql_bin_log);
-  if (is_invalid) return purge_error_message(thd, invalid_error);
+  if (is_invalid) return purge_error_message(*thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
   Shared_backup_lock_guard backup_lock{thd};
@@ -3281,9 +3281,9 @@ bool purge_source_logs_before_date(THD *thd, time_t purge_time) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
     case Shared_backup_lock_guard::Lock_result::not_locked:
-      return purge_error_message(thd, LOG_INFO_BACKUP_LOCK);
+      return purge_error_message(*thd, LOG_INFO_BACKUP_LOCK);
     case Shared_backup_lock_guard::Lock_result::oom:
-      return purge_error_message(thd, LOG_INFO_MEM);
+      return purge_error_message(*thd, LOG_INFO_MEM);
   }
 
   // purge
@@ -3291,7 +3291,7 @@ bool purge_source_logs_before_date(THD *thd, time_t purge_time) {
   auto purge_error =
       mysql_bin_log.purge_logs_before_date(purge_time, auto_purge);
   ha_binlog_index_purge_wait(thd);
-  return purge_error_message(thd, purge_error);
+  return purge_error_message(*thd, purge_error);
 }
 
 /*
@@ -8853,9 +8853,9 @@ static bool has_write_table_with_nondeterministic_default(
 
   @returns true, if we statement is unsafe, otherwise false.
 */
-static bool has_acl_table_read(THD *thd, const Table_ref *tl_list) {
+static bool has_acl_table_read(const THD &thd, const Table_ref *tl_list) {
   for (const Table_ref *tl = tl_list; tl != nullptr; tl = tl->next_global) {
-    if (is_acl_table_in_non_LTM(tl, thd->locked_tables_mode) &&
+    if (is_acl_table_in_non_LTM(tl, thd.locked_tables_mode) &&
         (tl->lock_descriptor().type == TL_READ_DEFAULT ||
          tl->lock_descriptor().type == TL_READ_HIGH_PRIORITY))
       return true;
@@ -9223,7 +9223,7 @@ int THD::decide_logging_format(Table_ref *tables) {
         We skip checking the same under lock tables mode, because we do
         not skip row locks on ACL table in this mode.
       */
-      if (has_acl_table_read(this, tables)) {
+      if (has_acl_table_read(*this, tables)) {
         lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_ACL_TABLE_READ_IN_DML_DDL);
       }
     }
