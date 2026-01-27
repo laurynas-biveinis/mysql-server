@@ -87,7 +87,7 @@ class PT_hint_list;
 extern int my_hint_parser_parse(THD *thd, Hint_scanner *scanner,
                                 PT_hint_list **ret);
 
-static int lex_one_token(Lexer_yystype *yylval, THD *thd);
+static int lex_one_token(Lexer_yystype *yylval, THD &thd);
 
 /**
   LEX_STRING constant for null-string to be used in parser and other places.
@@ -1405,7 +1405,7 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
     return token;
   }
 
-  token = lex_one_token(yylval, thd);
+  token = lex_one_token(yylval, *thd);
   yylloc->cpp.start = lip->get_cpp_tok_start();
   yylloc->raw.start = lip->get_tok_start();
 
@@ -1418,7 +1418,7 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
         to transform the grammar into a LALR(1) grammar,
         which sql_yacc.yy can process.
       */
-      token = lex_one_token(yylval, thd);
+      token = lex_one_token(yylval, *thd);
       switch (token) {
         case ROLLUP_SYM:
           yylloc->cpp.end = lip->get_cpp_ptr();
@@ -1447,14 +1447,14 @@ int my_sql_parser_lex(MY_SQL_PARSER_STYPE *yacc_yylval, POS *yylloc, THD *thd) {
   return token;
 }
 
-static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
+static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
   uchar c = 0;
   bool comment_closed;
   int tokval, result_state;
   uint length;
   enum my_lex_states state;
-  Lex_input_stream *lip = &thd->m_parser_state->m_lip;
-  const CHARSET_INFO *cs = thd->charset();
+  auto *const lip = &thd.m_parser_state->m_lip;
+  const auto *const cs = thd.charset();
   const my_lex_states *state_map = cs->state_maps->main_map;
   const uchar *ident_map = cs->ident_map;
 
@@ -1619,7 +1619,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
                 with a value of the default_collation_for_utf8mb4 system
                 variable:
               */
-              underscore_cs = thd->variables.default_collation_for_utf8mb4;
+              underscore_cs = thd.variables.default_collation_for_utf8mb4;
             }
             yylval->charset = underscore_cs;
             lip->m_underscore_cs = underscore_cs;
@@ -1632,7 +1632,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);  // IDENT or IDENT_QUOTED
@@ -1737,7 +1737,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);
@@ -1777,7 +1777,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (IDENT_QUOTED);
@@ -1867,7 +1867,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         return (tokval);
 
       case MY_LEX_STRING_OR_DELIMITER:
-        if (thd->variables.sql_mode & MODE_ANSI_QUOTES) {
+        if (thd.variables.sql_mode & MODE_ANSI_QUOTES) {
           state = MY_LEX_USER_VARIABLE_DELIMITER;
           break;
         }
@@ -1883,7 +1883,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         lip->body_utf8_append(lip->m_cpp_text_start);
 
         lip->body_utf8_append_literal(
-            thd, &yylval->lex_str,
+            &thd, &yylval->lex_str,
             lip->m_underscore_cs ? lip->m_underscore_cs : cs,
             lip->m_cpp_text_end);
 
@@ -1892,7 +1892,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
         return (TEXT_STRING);
 
       case MY_LEX_COMMENT:  //  Comment
-        thd->m_parser_state->add_comment();
+        thd.m_parser_state->add_comment();
         while ((c = lip->yyGet()) != '\n' && c)
           ;
         lip->yyUnget();        // Safety against eof
@@ -1903,7 +1903,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
           state = MY_LEX_CHAR;  // Probable division
           break;
         }
-        thd->m_parser_state->add_comment();
+        thd.m_parser_state->add_comment();
         /* Reject '/' '*', since we might need to turn off the echo */
         lip->yyUnget();
 
@@ -1945,9 +1945,9 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
                 my_isspace(cs, lip->yyPeekn(6))) {
               version_str[5] = lip->yyPeekn(5);
             } else if (!my_isspace(cs, lip->yyPeekn(5))) {
-              push_warning(thd, Sql_condition::SL_WARNING,
+              push_warning(&thd, Sql_condition::SL_WARNING,
                            ER_WARN_NO_SPACE_VERSION_COMMENT,
-                           ER_THD(thd, ER_WARN_NO_SPACE_VERSION_COMMENT));
+                           ER_THD(&thd, ER_WARN_NO_SPACE_VERSION_COMMENT));
             }
 
             ulong version = strtol(version_str, nullptr, 10);
@@ -2132,7 +2132,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);
@@ -2165,7 +2165,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD *thd) {
             yylval->lex_str.length = text.length;
 
             lip->body_utf8_append(text.str);
-            lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
+            lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
                                           text.str + text.length);
 
             return DOLLAR_QUOTED_STRING_SYM;  // $$ ... $$
@@ -2813,21 +2813,21 @@ void Index_hint::print(const THD *thd, String *str) {
 
 typedef Prealloced_array<Table_ref *, 8> Table_array;
 
-static void print_table_array(const THD *thd, String *str,
+static void print_table_array(const THD &thd, String *str,
                               const Table_array &tables,
                               enum_query_type query_type) {
   assert(!tables.empty());
 
-  Table_array::const_iterator it = tables.begin();
+  auto it = tables.begin();
   bool first = true;
   for (; it != tables.end(); ++it) {
-    Table_ref *curr = *it;
+    auto *const curr = *it;
 
     const bool is_optimized =
         curr->query_block->join && curr->query_block->join->is_optimized();
 
     // the JOIN ON condition
-    Item *const cond =
+    auto *const cond =
         is_optimized ? curr->join_cond_optim() : curr->join_cond();
 
     // Print the join operator which relates this table to the previous one
@@ -2855,22 +2855,22 @@ static void print_table_array(const THD *thd, String *str,
       }
       str->append(op);
     }
-    curr->print(thd, str, query_type);  // Print table
+    curr->print(&thd, str, query_type);  // Print table
     /*
       Print table hint info after the table name. Used only
       for explaining views. There is no functionality, just
       additional info for user.
     */
-    if (thd->lex->is_explain() && curr->opt_hints_table &&
+    if (thd.lex->is_explain() && curr->opt_hints_table &&
         curr->belong_to_view) {
       str->append(STRING_WITH_LEN(" /*+ "));
-      curr->opt_hints_table->print(thd, str, query_type);
+      curr->opt_hints_table->print(&thd, str, query_type);
       str->append(STRING_WITH_LEN("*/ "));
     }
     // Print join condition
     if (cond) {
       str->append(STRING_WITH_LEN(" on("));
-      cond->print(thd, str, query_type);
+      cond->print(&thd, str, query_type);
       str->append(')');
     }
     first = false;
@@ -2886,7 +2886,7 @@ static void print_table_array(const THD *thd, String *str,
   @param query_type    type of the query is being generated
 */
 
-static void print_join(const THD *thd, String *str,
+static void print_join(const THD &thd, String *str,
                        mem_root_deque<Table_ref *> *tables,
                        enum_query_type query_type) {
   /* List is reversed => we should reverse it before using */
@@ -2912,9 +2912,9 @@ static void print_join(const THD *thd, String *str,
   const bool print_const_tables = (query_type & QT_NO_DATA_EXPANSION);
   Table_array tables_to_print(PSI_NOT_INSTRUMENTED);
 
-  for (Table_ref *t : *tables) {
+  for (auto *const t : *tables) {
     // The single table added to fake_query_block has no name;
-    // “from dual” looks slightly better than “from ``”, so drop it.
+    // "from dual" looks slightly better than "from ``", so drop it.
     // (The fake_query_block query is invalid either way.)
     if (t->alias[0] == '\0') continue;
 
@@ -2949,7 +2949,7 @@ void Table_ref::print(const THD *thd, String *str,
                       enum_query_type query_type) const {
   if (nested_join) {
     str->append('(');
-    print_join(thd, str, &nested_join->m_tables, query_type);
+    print_join(*thd, str, &nested_join->m_tables, query_type);
     str->append(')');
   } else {
     const char *cmp_name;  // Name to compare with alias
@@ -3127,7 +3127,7 @@ void Query_block::print_update(const THD *thd, String *str,
     print_limit(thd, str, query_type);
   } else {
     // Multi table update
-    print_join(thd, str, &m_table_nest, query_type);
+    print_join(*thd, str, &m_table_nest, query_type);
     str->append(STRING_WITH_LEN(" set "));
     print_update_list(thd, str, query_type, fields,
                       *sql_cmd_update->update_value_list);
@@ -3162,7 +3162,7 @@ void Query_block::print_delete(const THD *thd, String *str,
     // Multi table delete
     print_table_references(thd, str, parent_lex->query_tables, query_type);
     str->append(STRING_WITH_LEN(" from "));
-    print_join(thd, str, &m_table_nest, query_type);
+    print_join(*thd, str, &m_table_nest, query_type);
     print_where_cond(thd, str, query_type);
   }
 }
@@ -3432,7 +3432,7 @@ void Query_block::print_from_clause(const THD *thd, String *str,
   if (has_tables()) {
     str->append(STRING_WITH_LEN(" from "));
     /* go through join tree */
-    print_join(thd, str, &m_table_nest, query_type);
+    print_join(*thd, str, &m_table_nest, query_type);
   } else if (m_where_cond) {
     /*
       "SELECT 1 FROM DUAL WHERE 2" should not be printed as
