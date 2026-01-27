@@ -8900,20 +8900,20 @@ static bool ComesFromSameMultiEquality(Item *cond1, Item_eq_base *cond2) {
   virtual function calls that we would like to avoid doing every time
   we consider a given join.
  */
-static void CacheCostInfoForJoinConditions(THD *thd,
+static void CacheCostInfoForJoinConditions(THD &thd,
                                            const Query_block *query_block,
                                            JoinHypergraph *graph) {
-  for (JoinPredicate &edge : graph->edges) {
+  for (auto &edge : graph->edges) {
     assert(edge.expr->properties_for_equijoin_conditions.size() ==
            edge.expr->equijoin_conditions.size());
     assert(edge.expr->properties_for_join_conditions.size() ==
            edge.expr->join_conditions.size());
 
-    for (CachedPropertiesForPredicate *properties_it =
+    for (auto *properties_it =
              edge.expr->properties_for_equijoin_conditions.begin();
          Item_eq_base * cond : edge.expr->equijoin_conditions) {
-      CachedPropertiesForPredicate &properties = *properties_it++;
-      properties.contained_subqueries.init(thd->mem_root);
+      auto &properties = *properties_it++;
+      properties.contained_subqueries.init(thd.mem_root);
       FindContainedSubqueries(
           cond, query_block, [&properties](const ContainedSubquery &subquery) {
             properties.contained_subqueries.push_back(subquery);
@@ -8922,10 +8922,10 @@ static void CacheCostInfoForJoinConditions(THD *thd,
       // Cache information about what sargable conditions this join condition
       // would be redundant against, for RedundantThroughSargable().
       // But don't deduplicate against ourselves (in case we're sargable).
-      MutableOverflowBitset redundant(thd->mem_root, graph->predicates.size());
-      for (unsigned sargable_pred_idx = graph->num_where_predicates;
+      MutableOverflowBitset redundant(thd.mem_root, graph->predicates.size());
+      for (auto sargable_pred_idx = graph->num_where_predicates;
            sargable_pred_idx < graph->predicates.size(); ++sargable_pred_idx) {
-        Item *sargable_condition =
+        auto *sargable_condition =
             graph->predicates[sargable_pred_idx].condition;
         if (sargable_condition != cond &&
             ComesFromSameMultiEquality(sargable_condition, cond)) {
@@ -8934,13 +8934,13 @@ static void CacheCostInfoForJoinConditions(THD *thd,
       }
       properties.redundant_against_sargable_predicates = std::move(redundant);
     }
-    for (CachedPropertiesForPredicate *properties_it =
+    for (auto *properties_it =
              edge.expr->properties_for_join_conditions.begin();
          Item * cond : edge.expr->join_conditions) {
-      CachedPropertiesForPredicate &properties = *properties_it++;
-      properties.contained_subqueries.init(thd->mem_root);
+      auto &properties = *properties_it++;
+      properties.contained_subqueries.init(thd.mem_root);
       properties.redundant_against_sargable_predicates =
-          OverflowBitset::EmptySet(thd->mem_root, graph->predicates.size());
+          OverflowBitset::EmptySet(thd.mem_root, graph->predicates.size());
       FindContainedSubqueries(
           cond, query_block, [&properties](const ContainedSubquery &subquery) {
             properties.contained_subqueries.push_back(subquery);
@@ -9238,7 +9238,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   // Now that we have all join conditions, cache some properties
   // that we'd like to use many times.
-  CacheCostInfoForJoinConditions(thd, query_block, &graph);
+  CacheCostInfoForJoinConditions(*thd, query_block, &graph);
 
   // Figure out if any later sort will need row IDs.
   bool need_rowid = false;
