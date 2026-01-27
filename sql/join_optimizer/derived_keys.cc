@@ -58,9 +58,9 @@
      we need this.
    @returns true if there was an error.
 */
-static bool AddKeyField(THD *thd, const Query_block *query_block,
+static bool AddKeyField(THD &thd, const Query_block *query_block,
                         const Item_field *field_item, Item *equal_to) {
-  Table_ref *const table_ref{field_item->m_table_ref};
+  auto *const table_ref{field_item->m_table_ref};
 
   if (table_ref->query_block != query_block ||
       !table_ref->is_view_or_derived() ||
@@ -69,14 +69,14 @@ static bool AddKeyField(THD *thd, const Query_block *query_block,
     return false;
   }
 
-  Field *const field{field_item->field};
+  auto *const field{field_item->field};
 
   assert(std::find(field->table->field,
                    field->table->field + field->table->s->fields,
                    field) != field->table->field + field->table->s->fields);
 
   bool allocated{false};
-  return table_ref->update_derived_keys(thd, field, &equal_to, 1, &allocated);
+  return table_ref->update_derived_keys(&thd, field, &equal_to, 1, &allocated);
 }
 
 /**
@@ -98,7 +98,7 @@ static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
     const Item_field *field_item{down_cast<Item_field *>(eq->arguments()[i])};
 
     Item *other{eq->arguments()[1 - i]};
-    if (AddKeyField(thd, query_block, field_item, other)) {
+    if (AddKeyField(*thd, query_block, field_item, other)) {
       return true;
     }
   }
@@ -123,7 +123,7 @@ static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
     }
 
     if (equal->const_arg() != nullptr) {
-      if (AddKeyField(thd, query_block, &left, equal->const_arg())) {
+      if (AddKeyField(*thd, query_block, &left, equal->const_arg())) {
         return true;
       }
       continue;
@@ -134,7 +134,7 @@ static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
         continue;
       }
 
-      if (AddKeyField(thd, query_block, &left, &right)) {
+      if (AddKeyField(*thd, query_block, &left, &right)) {
         return true;
       }
     }
