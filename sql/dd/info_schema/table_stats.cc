@@ -282,7 +282,7 @@ static bool persist_i_s_index_stats(THD *thd, const String &schema_name_ptr,
   return store_statistics_record(thd, obj.get());
 }
 
-static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
+static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
   /*
     If the statistics table is updated concurrently, there is a chance
     that ANALYZE TABLE may fail with "Duplicate key error" if a record
@@ -290,7 +290,7 @@ static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
     the record and the execution of the insert. This is very rare
     situation. Hence we ignore the error and clear the DA.
    */
-  if (thd->get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
+  if (thd.get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
     /*
       We cannot push a error handler to ignore the error, because the
       store() call would still return 'true' (failure) and we would not
@@ -302,8 +302,8 @@ static bool report_error_except_ignore_dup(THD *thd, const char *object_type) {
       send_analyze_table_errors(), because send_analyze_table_errors() is
       invoked for more then one purpose.
      */
-    thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd.clear_error();
+    thd.get_stmt_da()->reset_condition_info(&thd);
     return false;
   }
 
@@ -338,7 +338,7 @@ bool update_table_stats(THD *thd, Table_ref *table) {
 
   // Store the object
   return thd->dd_client()->store(ts_obj.get()) &&
-         report_error_except_ignore_dup(thd, "table");
+         report_error_except_ignore_dup(*thd, "table");
 }
 
 bool update_index_stats(THD *thd, Table_ref *table) {
@@ -375,7 +375,7 @@ bool update_index_stats(THD *thd, Table_ref *table) {
 
       // Store the object
       if (thd->dd_client()->store(obj.get()) &&
-          report_error_except_ignore_dup(thd, "index")) {
+          report_error_except_ignore_dup(*thd, "index")) {
         return true;
       }
     }  // Key part info
