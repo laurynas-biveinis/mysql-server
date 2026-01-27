@@ -124,10 +124,10 @@
 #define GET_LOCK_UNLOCK 1
 #define GET_LOCK_STORE_LOCKS 2
 
-static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
+static MYSQL_LOCK *get_lock_data(THD &thd, TABLE **table_ptr, size_t count,
                                  uint flags);
-static int lock_external(THD *thd, TABLE **table, uint count);
-static int unlock_external(THD *thd, TABLE **table, uint count);
+static int lock_external(THD &thd, TABLE **table, uint count);
+static int unlock_external(THD &thd, TABLE **table, uint count);
 static void print_lock_error(int error, const char *);
 
 /* Map the return value of thr_lock to an error from errmsg.txt */
@@ -142,7 +142,7 @@ static int thr_lock_errno_to_mysql[] = {0, ER_LOCK_ABORTED,
   @param flags Lock flags
   @return 0 if all the check passed, non zero if a check failed.
 */
-static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
+static int lock_tables_check(THD &thd, TABLE **tables, size_t count,
                              uint flags) {
   uint system_count = 0, i = 0;
   /*
@@ -153,7 +153,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
 
   DBUG_TRACE;
 
-  log_table_write_query = is_log_table_write_query(thd->lex->sql_command);
+  log_table_write_query = is_log_table_write_query(thd.lex->sql_command);
 
   for (i = 0; i < count; i++) {
     TABLE *t = tables[i];
@@ -175,7 +175,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
         since this would be a DOS attack.
       */
       if (t->reginfo.lock_type >= TL_READ_NO_INSERT ||
-          thd->lex->sql_command == SQLCOM_LOCK_TABLES) {
+          thd.lex->sql_command == SQLCOM_LOCK_TABLES) {
         my_error(ER_CANT_LOCK_LOG_TABLE, MYF(0));
         return 1;
       }
@@ -198,7 +198,7 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
       of MDL_SHARED_READ or stronger type).
     */
     assert(t->s->tmp_table ||
-           thd->mdl_context.owns_equal_or_stronger_lock(
+           thd.mdl_context.owns_equal_or_stronger_lock(
                MDL_key::TABLE, t->s->db.str, t->s->table_name.str,
                t->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE ? MDL_SHARED_WRITE
                                                             : MDL_SHARED_READ));
@@ -211,8 +211,8 @@ static int lock_tables_check(THD *thd, TABLE **tables, size_t count,
     if (!(flags & MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY) && !t->s->tmp_table &&
         !is_perfschema_db(t->s->db.str, t->s->db.length)) {
       if (t->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE &&
-          (check_readonly(thd, true) ||
-           check_schema_readonly(thd, t->s->db.str, t->s))) {
+          (check_readonly(&thd, true) ||
+           check_schema_readonly(&thd, t->s->db.str, t->s))) {
         return 1;
       }
     }
@@ -324,9 +324,9 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
 
   DBUG_TRACE;
 
-  if (lock_tables_check(thd, tables, count, flags)) return nullptr;
+  if (lock_tables_check(*thd, tables, count, flags)) return nullptr;
 
-  if (!(sql_lock = get_lock_data(thd, tables, count, GET_LOCK_STORE_LOCKS)))
+  if (!(sql_lock = get_lock_data(*thd, tables, count, GET_LOCK_STORE_LOCKS)))
     return nullptr;
 
   if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
@@ -336,7 +336,7 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
 
   DBUG_PRINT("info", ("thd->proc_info %s", thd->proc_info()));
   if (sql_lock->table_count &&
-      lock_external(thd, sql_lock->table, sql_lock->table_count)) {
+      lock_external(*thd, sql_lock->table, sql_lock->table_count)) {
     /* Clear the lock type of all lock data to avoid reusage. */
     reset_lock_data_and_free(&sql_lock);
     goto end;
@@ -355,7 +355,7 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
 
   if (rc) {
     if (sql_lock->table_count)
-      (void)unlock_external(thd, sql_lock->table, sql_lock->table_count);
+      (void)unlock_external(*thd, sql_lock->table, sql_lock->table_count);
     reset_lock_data_and_free(&sql_lock);
     if (!thd->killed) my_error(rc, MYF(0));
   }
@@ -378,7 +378,7 @@ end:
   return sql_lock;
 }
 
-static int lock_external(THD *thd, TABLE **tables, uint count) {
+static int lock_external(THD &thd, TABLE **tables, uint count) {
   uint i;
   int lock_type, error;
   DBUG_TRACE;
@@ -392,11 +392,11 @@ static int lock_external(THD *thd, TABLE **tables, uint count) {
          (*tables)->reginfo.lock_type <= TL_READ_NO_INSERT))
       lock_type = F_RDLCK;
 
-    if ((error = (*tables)->file->ha_external_lock(thd, lock_type))) {
+    if ((error = (*tables)->file->ha_external_lock(&thd, lock_type))) {
       print_lock_error(error, (*tables)->file->table_type());
       while (--i) {
         tables--;
-        (*tables)->file->ha_external_lock(thd, F_UNLCK);
+        (*tables)->file->ha_external_lock(&thd, F_UNLCK);
         (*tables)->current_lock = F_UNLCK;
       }
       return error;
@@ -413,7 +413,7 @@ void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   if (sql_lock->lock_count)
     thr_multi_unlock(sql_lock->locks, sql_lock->lock_count);
   if (sql_lock->table_count)
-    (void)unlock_external(thd, sql_lock->table, sql_lock->table_count);
+    (void)unlock_external(*thd, sql_lock->table, sql_lock->table_count);
   my_free(sql_lock);
 }
 
@@ -425,7 +425,7 @@ void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
 
 void mysql_unlock_some_tables(THD *thd, TABLE **table, uint count) {
   MYSQL_LOCK *sql_lock;
-  if ((sql_lock = get_lock_data(thd, table, count, GET_LOCK_UNLOCK)))
+  if ((sql_lock = get_lock_data(*thd, table, count, GET_LOCK_UNLOCK)))
     mysql_unlock_tables(thd, sql_lock);
 }
 
@@ -465,7 +465,7 @@ void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   }
   /* Unlock all read locked tables */
   if (i != found) {
-    (void)unlock_external(thd, table, i - found);
+    (void)unlock_external(*thd, table, i - found);
     sql_lock->table_count = found;
   }
   /* Fix the lock positions in TABLE */
@@ -556,7 +556,7 @@ void mysql_lock_abort_for_thread(THD *thd, TABLE *table) {
   MYSQL_LOCK *locked;
   DBUG_TRACE;
 
-  if ((locked = get_lock_data(thd, &table, 1, GET_LOCK_UNLOCK))) {
+  if ((locked = get_lock_data(*thd, &table, 1, GET_LOCK_UNLOCK))) {
     for (uint i = 0; i < locked->lock_count; i++) {
       thr_abort_locks_for_thread(locked->locks[i]->lock,
                                  table->in_use->thread_id());
@@ -609,7 +609,7 @@ MYSQL_LOCK *mysql_lock_merge(MYSQL_LOCK *a, MYSQL_LOCK *b) {
 
 /** Unlock a set of external. */
 
-static int unlock_external(THD *thd, TABLE **table, uint count) {
+static int unlock_external(THD &thd, TABLE **table, uint count) {
   int error, error_code;
   DBUG_TRACE;
 
@@ -617,7 +617,7 @@ static int unlock_external(THD *thd, TABLE **table, uint count) {
   do {
     if ((*table)->current_lock != F_UNLCK) {
       (*table)->current_lock = F_UNLCK;
-      if ((error = (*table)->file->ha_external_lock(thd, F_UNLCK))) {
+      if ((error = (*table)->file->ha_external_lock(&thd, F_UNLCK))) {
         error_code = error;
         print_lock_error(error_code, (*table)->file->table_type());
       }
@@ -638,7 +638,7 @@ static int unlock_external(THD *thd, TABLE **table, uint count) {
            - GET_LOCK_STORE_LOCKS : Store lock info in TABLE
 */
 
-static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
+static MYSQL_LOCK *get_lock_data(THD &thd, TABLE **table_ptr, size_t count,
                                  uint flags) {
   uint i, tables, lock_count;
   MYSQL_LOCK *sql_lock;
@@ -686,7 +686,7 @@ static MYSQL_LOCK *get_lock_data(THD *thd, TABLE **table_ptr, size_t count,
            lock_type != TL_WRITE_CONCURRENT_DEFAULT);
     locks_start = locks;
     locks = table->file->store_lock(
-        thd, locks, (flags & GET_LOCK_UNLOCK) ? TL_IGNORE : lock_type);
+        &thd, locks, (flags & GET_LOCK_UNLOCK) ? TL_IGNORE : lock_type);
     if (flags & GET_LOCK_STORE_LOCKS) {
       table->lock_position = (uint)(to - table_buf);
       table->lock_data_start = (uint)(locks_start - locks_buf);
