@@ -7609,26 +7609,26 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
   *root_candidates = std::move(new_root_candidates);
 }
 
-static AccessPath *CreateTemptableAggregationPath(THD *thd,
+static AccessPath *CreateTemptableAggregationPath(THD &thd,
                                                   const JoinHypergraph &graph,
                                                   Query_block *query_block,
                                                   AccessPath *child_path,
                                                   double *aggregate_rows) {
-  AccessPath *table_path =
-      NewTableScanAccessPath(*thd, /*temp_table=*/nullptr,
+  auto *const table_path =
+      NewTableScanAccessPath(thd, /*temp_table=*/nullptr,
                              /*count_examined_rows=*/false);
-  AccessPath *aggregate_path = NewTemptableAggregateAccessPath(
-      *thd, child_path, query_block->join, /*temp_table_param=*/nullptr,
+  auto *const aggregate_path = NewTemptableAggregateAccessPath(
+      thd, child_path, query_block->join, /*temp_table_param=*/nullptr,
       /*table=*/nullptr, table_path, REF_SLICE_TMP1);
   // Use a possibly cached row count.
   aggregate_path->set_num_output_rows(*aggregate_rows);
   SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-      thd, aggregate_path, &graph};
+      &thd, aggregate_path, &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   secondary_engine_nrows_params.access_path = table_path;
   secondary_engine_nrows_params.extra_sig = &aggregate_path->signature;
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-  EstimateTemptableAggregateCost(thd, aggregate_path, query_block);
+  EstimateTemptableAggregateCost(&thd, aggregate_path, query_block);
   // Cache the row count.
   *aggregate_rows = aggregate_path->num_output_rows();
 
@@ -8221,15 +8221,15 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
   return new_root_candidates;
 }
 
-static AccessPath *ApplyWindow(THD *thd, const JoinHypergraph &graph,
+static AccessPath *ApplyWindow(THD &thd, const JoinHypergraph &graph,
                                AccessPath *root_path, Window *window,
                                JOIN *join, bool need_rowid_for_window) {
-  AccessPath *window_path =
-      NewWindowAccessPath(*thd, root_path, window, /*temp_table_param=*/nullptr,
+  auto *const window_path =
+      NewWindowAccessPath(thd, root_path, window, /*temp_table_param=*/nullptr,
                           /*ref_slice=*/-1, window->needs_buffering());
 
   CopyBasicProperties(*root_path, window_path);
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, window_path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, window_path,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   window_path->set_cost(window_path->cost() +
@@ -8237,7 +8237,7 @@ static AccessPath *ApplyWindow(THD *thd, const JoinHypergraph &graph,
 
   // NOTE: copy_items = false, because the window iterator does the copying
   // itself.
-  return CreateMaterializationOrStreamingPath(thd, graph, join, window_path,
+  return CreateMaterializationOrStreamingPath(&thd, graph, join, window_path,
                                               need_rowid_for_window,
                                               /*copy_items=*/false);
 }
@@ -8425,7 +8425,7 @@ AccessPath *MakeSortPathAndApplyWindows(
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   if (single_window_idx >= 0) {
     root_path =
-        ApplyWindow(thd, graph, root_path, join->m_windows[single_window_idx],
+        ApplyWindow(*thd, graph, root_path, join->m_windows[single_window_idx],
                     join, need_rowid_for_window);
     finished_windows[single_window_idx] = true;
     --(*num_windows_left);
@@ -8436,7 +8436,7 @@ AccessPath *MakeSortPathAndApplyWindows(
     if (!windows_this_iteration[window_idx]) {
       continue;
     }
-    root_path = ApplyWindow(thd, graph, root_path, join->m_windows[window_idx],
+    root_path = ApplyWindow(*thd, graph, root_path, join->m_windows[window_idx],
                             join, need_rowid_for_window);
     finished_windows[window_idx] = true;
     --(*num_windows_left);
@@ -8577,7 +8577,7 @@ static AccessPathArray ApplyWindowFunctions(
           Trace(thd) << std::string(" - window ") << window->printable_name()
                      << " does not need further sorting\n";
         }
-        root_path = ApplyWindow(thd, graph, root_path, window, join,
+        root_path = ApplyWindow(*thd, graph, root_path, window, join,
                                 need_rowid_for_window);
         finished_windows[window_idx] = true;
         --num_windows_left;
@@ -9058,8 +9058,8 @@ bool ApplyAggregation(
              propose_temptable_without_aggregation));
 
     if (propose_temptable_aggregation) {
-      auto path = CreateTemptableAggregationPath(
-          thd, receiver.hypergraph(), query_block, root_path, &aggregate_rows);
+      auto *const path = CreateTemptableAggregationPath(
+          *thd, receiver.hypergraph(), query_block, root_path, &aggregate_rows);
       receiver.ProposeAccessPath(path, receiver.all_nodes(),
                                  &new_root_candidates, /*obsolete_orderings=*/0,
                                  "temp table aggregate");

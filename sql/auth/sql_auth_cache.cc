@@ -1335,12 +1335,13 @@ void clear_and_init_db_cache() { db_cache.clear(); }
   @param [in] entry  Entry to be inserted in db_cache
 */
 
-static void insert_entry_in_db_cache(THD *thd, acl_entry *entry) {
+static void insert_entry_in_db_cache(THD &thd, acl_entry *entry) {
   DBUG_TRACE;
   /* Either have WRITE lock or none at all */
-  assert(assert_acl_cache_write_lock(thd) || !assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_write_lock(&thd) ||
+         !assert_acl_cache_read_lock(&thd));
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
   /*
     In following cases release memory and return
@@ -1445,7 +1446,7 @@ exit:
     entry->length = key_length;
     memcpy((uchar *)entry->key, key, key_length);
     acl_cache_lock.unlock();
-    insert_entry_in_db_cache(thd, entry);
+    insert_entry_in_db_cache(*thd, entry);
   }
   DBUG_PRINT("exit", ("access: 0x%" PRIx32, db_access & host_access));
   return db_access & host_access;
@@ -1736,23 +1737,23 @@ void notify_flush_event(THD &thd) {
     @retval false Success
     @retval true failure
 */
-static bool reload_roles_cache(THD *thd, Table_ref *tablelst) {
+static bool reload_roles_cache(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
   assert(tablelst);
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  const auto old_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   /*
     Attempt to reload the role cache only if the role_edges and
     default_roles tables exist.
   */
   if ((tablelst[0].table) && (tablelst[1].table) &&
-      populate_roles_caches(thd, tablelst)) {
-    thd->variables.sql_mode = old_sql_mode;
+      populate_roles_caches(&thd, tablelst)) {
+    thd.variables.sql_mode = old_sql_mode;
     return true;
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return false;
 }
 
@@ -2408,7 +2409,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
   */
   if ((return_val = acl_load(thd, tables)) ||
       (return_val = reload_roles_cache(
-           thd, (tables + 4)))) {  // Error. Revert to old list
+           *thd, (tables + 4)))) {  // Error. Revert to old list
     DBUG_PRINT("error", ("Reverting to old privileges"));
     acl_free(); /* purecov: inspected */
     acl_users = old_acl_users;

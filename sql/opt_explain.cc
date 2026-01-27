@@ -126,7 +126,7 @@ static const enum_query_type cond_print_flags =
 static const char *plan_not_ready[] = {"Not optimized, outer query is empty",
                                        "Plan isn't ready yet"};
 
-static bool ExplainIterator(THD *ethd, const THD *query_thd,
+static bool ExplainIterator(THD &ethd, const THD &query_thd,
                             Query_expression *unit);
 
 namespace {
@@ -1847,11 +1847,11 @@ bool Explain_table::explain_extra() {
   @return false if success, true if error
 */
 
-static bool explain_no_table(THD *explain_thd, const THD *query_thd,
+static bool explain_no_table(THD &explain_thd, const THD &query_thd,
                              Query_block *query_block, const char *message,
                              enum_parsing_context ctx) {
   DBUG_TRACE;
-  const bool ret = Explain_no_table(explain_thd, query_thd, query_block,
+  const auto ret = Explain_no_table(&explain_thd, &query_thd, query_block,
                                     message, ctx, HA_POS_ERROR)
                        .send();
   return ret;
@@ -1921,7 +1921,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
   if (explain_thd->lex->explain_format->is_iterator_based(explain_thd,
                                                           query_thd)) {
     // These kinds of queries don't have a JOIN with an iterator tree.
-    return ExplainIterator(explain_thd, query_thd, nullptr);
+    return ExplainIterator(*explain_thd, *query_thd, nullptr);
   }
 
   if (query_thd->lex->using_hypergraph_optimizer()) {
@@ -2033,7 +2033,7 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
   const bool other = (query_thd != explain_thd);
 
   if (!join || join->get_plan_state() == JOIN::NO_PLAN)
-    return explain_no_table(explain_thd, query_thd, query_block,
+    return explain_no_table(*explain_thd, *query_thd, query_block,
                             plan_not_ready[other], ctx);
 
   THD::Query_plan const *query_plan = &join->thd->query_plan;
@@ -2048,7 +2048,7 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
 
   switch (join->get_plan_state()) {
     case JOIN::ZERO_RESULT: {
-      ret = explain_no_table(explain_thd, query_thd, query_block,
+      ret = explain_no_table(*explain_thd, *query_thd, query_block,
                              join->zero_result_cause, ctx);
       break;
     }
@@ -2069,7 +2069,7 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
                   .send() ||
               explain_thd->is_error();
       } else
-        ret = explain_no_table(explain_thd, query_thd, query_block,
+        ret = explain_no_table(*explain_thd, *query_thd, query_block,
                                "No tables used", CTX_JOIN);
 
       break;
@@ -2108,47 +2108,48 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
   return ret;
 }
 
-static bool ExplainIterator(THD *ethd, const THD *query_thd,
+static bool ExplainIterator(THD &ethd, const THD &query_thd,
                             Query_expression *unit) {
   Query_result_send *result = nullptr;
-  if (ethd->lex->explain_format->is_explain_into()) {
-    result = new (ethd->mem_root) Query_result_explain_into_var(
-        unit, result, ethd->lex->explain_format->explain_into_variable_name());
+  if (ethd.lex->explain_format->is_explain_into()) {
+    result = new (ethd.mem_root) Query_result_explain_into_var(
+        unit, result, ethd.lex->explain_format->explain_into_variable_name());
   } else {
-    result = new (ethd->mem_root) Query_result_send();
+    result = new (ethd.mem_root) Query_result_send();
   }
   if (result == nullptr) return true;
 
   {
-    mem_root_deque<Item *> field_list(ethd->mem_root);
-    Item *item = new Item_empty_string("EXPLAIN", 78, system_charset_info);
+    mem_root_deque<Item *> field_list(ethd.mem_root);
+    auto *const item =
+        new Item_empty_string("EXPLAIN", 78, system_charset_info);
     field_list.push_back(item);
     if (result->send_result_set_metadata(
-            ethd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+            &ethd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
       return true;
     }
   }
 
   {
-    std::string explain = PrintQueryPlan(ethd, query_thd, unit);
+    const auto explain = PrintQueryPlan(&ethd, &query_thd, unit);
     if (explain.empty()) {
       my_error(ER_INTERNAL_ERROR, MYF(0), "Failed to print query plan");
       return true;
     }
-    mem_root_deque<Item *> field_list(ethd->mem_root);
-    Item *item =
+    mem_root_deque<Item *> field_list(ethd.mem_root);
+    auto *const item =
         new Item_string(explain.data(), explain.size(), system_charset_info);
     field_list.push_back(item);
 
-    if (query_thd->killed) {
-      ethd->raise_warning(ER_QUERY_INTERRUPTED);
+    if (query_thd.killed) {
+      ethd.raise_warning(ER_QUERY_INTERRUPTED);
     }
 
-    if (result->send_data(ethd, field_list)) {
+    if (result->send_data(&ethd, field_list)) {
       return true;
     }
   }
-  return result->send_eof(ethd);
+  return result->send_eof(&ethd);
 }
 
 /**
@@ -2289,7 +2290,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
       push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES,
                    "Query is executed in secondary engine; the actual"
                    " query plan may diverge from the printed one");
-    return ExplainIterator(explain_thd, query_thd, unit);
+    return ExplainIterator(*explain_thd, *query_thd, unit);
   }
 
   // Non-iterator-based formats are not supported with EXPLAIN ANALYZE.

@@ -516,8 +516,8 @@ namespace {
 */
 
 template <typename DDT>
-static handlerton *resolve_hton(THD *thd, const DDT &ddt) {
-  plugin_ref pr = ha_resolve_by_name_raw(thd, lex_cstring_handle(ddt.engine()));
+static handlerton *resolve_hton(THD &thd, const DDT &ddt) {
+  const auto pr = ha_resolve_by_name_raw(&thd, lex_cstring_handle(ddt.engine()));
   if (pr) {
     return plugin_data<handlerton *>(pr);
   }
@@ -605,8 +605,8 @@ using AR = dd::cache::Dictionary_client::Auto_releaser;
 namespace sdi {
 
 bool store(THD *thd, const Table *tp) {
-  const Table &t = ptr_as_cref(tp);
-  handlerton *hton = resolve_hton(thd, t);
+  const auto &t = ptr_as_cref(tp);
+  auto *const hton = resolve_hton(*thd, t);
 
   return with_schema(thd, t.schema_id(), [&](const Schema &s) {
     dd::Sdi_type sdi = serialize(thd, t, s.name());
@@ -625,7 +625,7 @@ bool store(THD *thd, const Table *tp) {
 }
 
 bool store(THD *thd, const Tablespace *ts) {
-  handlerton *hton = resolve_hton(thd, *ts);
+  auto *const hton = resolve_hton(*thd, *ts);
   if (hton->sdi_set == nullptr) {
     return false;  // SDI api not supported
   }
@@ -637,8 +637,8 @@ bool store(THD *thd, const Tablespace *ts) {
 }
 
 bool drop(THD *thd, const Table *tp) {
-  const Table &t = ptr_as_cref(tp);
-  const handlerton &hton = ptr_as_cref(resolve_hton(thd, t));
+  const auto &t = ptr_as_cref(tp);
+  const auto &hton = ptr_as_cref(resolve_hton(*thd, t));
 
   return with_schema(thd, t.schema_id(), [&](const Schema &s) {
     return checked_return(hton.sdi_delete
@@ -648,8 +648,8 @@ bool drop(THD *thd, const Table *tp) {
 }
 
 bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
-  const Table &old_t = ptr_as_cref(old_tp);
-  const Table &new_t = ptr_as_cref(new_tp);
+  const auto &old_t = ptr_as_cref(old_tp);
+  const auto &new_t = ptr_as_cref(new_tp);
 
   if ((old_t.schema_id() == new_t.schema_id() &&
        equal_prefix_chars_name(old_t, new_t, sdi_file::FILENAME_PREFIX_CHARS))
@@ -661,7 +661,7 @@ bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
     return false;
   }
 
-  const handlerton &old_hton = ptr_as_cref(resolve_hton(thd, old_t));
+  const auto &old_hton = ptr_as_cref(resolve_hton(*thd, old_t));
   if (old_hton.sdi_set) {
     return false;
   }
@@ -674,8 +674,8 @@ bool drop_after_update(THD *thd, const Table *old_tp, const Table *new_tp) {
 namespace {
 template <typename DDT>
 bool drop_all_impl(THD *thd, const DDT *tp) {
-  const DDT &t = ptr_as_cref(tp);
-  const handlerton &hton = ptr_as_cref(resolve_hton(thd, t));
+  const auto &t = ptr_as_cref(tp);
+  const auto &hton = ptr_as_cref(resolve_hton(*thd, t));
   assert(hton.sdi_get != nullptr && hton.sdi_delete != nullptr);
 
   return checked_return(sdi_tablespace::drop_all_sdi(thd, hton, t));

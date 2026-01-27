@@ -736,18 +736,18 @@ end:
   @retval false success
 */
 
-static bool handle_password_history_table(THD *thd, Table_ref *tables,
+static bool handle_password_history_table(THD &thd, Table_ref *tables,
                                           bool drop, LEX_USER *user_from,
                                           LEX_USER *user_to,
                                           bool *row_existed) {
-  bool result = false;
-  TABLE *table = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
+  auto result = false;
+  auto *const table = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
   uchar user_key[MAX_KEY_LENGTH];
   uint key_prefix_length;
   int error;
   Field *user_field, *host_field;
 
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
 
   *row_existed = false;
 
@@ -2689,8 +2689,8 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
   }
 
   {
-    bool row_existed;
-    if (handle_password_history_table(thd, tables, drop, user_from, user_to,
+    auto row_existed = false;
+    if (handle_password_history_table(*thd, tables, drop, user_from, user_to,
                                       &row_existed))
       return -1;
     else if (row_existed)
@@ -2714,16 +2714,16 @@ end:
   @retval false      user_name is allowed as an orphaned definer
   @retval true       user_name cannot be used as an orphaned definer
 */
-static bool stop_if_orphaned_definer(THD *thd, const LEX_USER *user_name,
+static bool stop_if_orphaned_definer(THD &thd, const LEX_USER *user_name,
                                      const std::string &object_type) {
   String wrong_user;
-  log_user(thd, &wrong_user, const_cast<LEX_USER *>(user_name), false,
+  log_user(&thd, &wrong_user, const_cast<LEX_USER *>(user_name), false,
            nullptr);  // a specific error is used
-  if (!thd->security_context()
+  if (!thd.security_context()
            ->has_global_grant(STRING_WITH_LEN("ALLOW_NONEXISTENT_DEFINER"))
            .first) {
     std::string operation;
-    switch (thd->lex->sql_command) {
+    switch (thd.lex->sql_command) {
       case SQLCOM_CREATE_USER:
         operation = "CREATE USER";
         break;
@@ -2746,9 +2746,9 @@ static bool stop_if_orphaned_definer(THD *thd, const LEX_USER *user_name,
              wrong_user.c_ptr_safe(), object_type.c_str());
     return true;
   } else {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_USER_REFERENCED_AS_DEFINER,
-                        ER_THD(thd, ER_USER_REFERENCED_AS_DEFINER),
+                        ER_THD(&thd, ER_USER_REFERENCED_AS_DEFINER),
                         wrong_user.c_ptr_safe(), object_type.c_str());
     return false;
   }
@@ -2768,39 +2768,39 @@ static bool stop_if_orphaned_definer(THD *thd, const LEX_USER *user_name,
   @retval false      OK
   @retval true       Error
 */
-static bool check_orphaned_definers(THD *thd, List<LEX_USER> &list) {
+static bool check_orphaned_definers(THD &thd, List<LEX_USER> &list) {
   if (list.is_empty()) {
     assert(0);
     return false;
   }
   LEX_USER *user_name;
   List_iterator<LEX_USER> user_list(list);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // iterate over each user to check if it is referenced in other objects.
   while ((user_name = user_list++) != nullptr) {
-    bool is_definer = false;
+    auto is_definer = false;
 
     // Check events.
-    if (thd->dd_client()->is_user_definer<dd::Event>(*user_name, &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Event>(*user_name, &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "an event")))
       return true;
 
     // Check views.
-    if (thd->dd_client()->is_user_definer<dd::View>(*user_name, &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::View>(*user_name, &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "a view")))
       return true;
 
     // Check stored routines.
-    if (thd->dd_client()->is_user_definer<dd::Routine>(*user_name,
-                                                       &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Routine>(*user_name,
+                                                      &is_definer) ||
         (is_definer &&
          stop_if_orphaned_definer(thd, user_name, "a stored routine")))
       return true;
 
     // Check triggers.
-    if (thd->dd_client()->is_user_definer<dd::Trigger>(*user_name,
-                                                       &is_definer) ||
+    if (thd.dd_client()->is_user_definer<dd::Trigger>(*user_name,
+                                                      &is_definer) ||
         (is_definer && stop_if_orphaned_definer(thd, user_name, "a trigger")))
       return true;
   }
@@ -2838,7 +2838,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
   DBUG_TRACE;
 
   /* check if CREATE user is allowed on this user list or not. */
-  if (check_orphaned_definers(thd, list)) return true;
+  if (check_orphaned_definers(*thd, list)) return true;
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
@@ -3130,7 +3130,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
   });
 
   /* check if DROP user is allowed on this user list or not. */
-  if (check_orphaned_definers(thd, list)) return true;
+  if (check_orphaned_definers(*thd, list)) return true;
 
   /*
     Make sure that none of the authids we're about to drop is used as a
@@ -3315,7 +3315,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
   }
 
   /* check if RENAME user is allowed on this user list or not. */
-  if (check_orphaned_definers(thd, list)) return true;
+  if (check_orphaned_definers(*thd, list)) return true;
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
@@ -3594,7 +3594,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
 
       /* purge the password history if plugin is different */
       if ((what_to_alter.m_what & DIFFERENT_PLUGIN_ATTR) &&
-          handle_password_history_table(thd, tables, true, user_from, nullptr,
+          handle_password_history_table(*thd, tables, true, user_from, nullptr,
                                         &dummy_row_existed)) {
         /* can't delete stuff from password history */
         result = 1;
