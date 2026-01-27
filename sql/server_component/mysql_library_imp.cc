@@ -32,7 +32,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 constexpr auto MYSQL_SUCCESS = 0;
 constexpr auto MYSQL_FAILURE = 1;
 
-static auto acquire_library(THD *thd, std::string_view schema,
+static auto acquire_library(THD &thd, std::string_view schema,
                             std::string_view name) -> const dd::Library * {
   if (schema.empty() || name.empty()) return {};  // Error.
 
@@ -41,12 +41,12 @@ static auto acquire_library(THD *thd, std::string_view schema,
   assert(name.data()[name.length()] == '\0');
 
   auto access_error = check_routine_access(
-      thd, EXECUTE_ACL, schema.data(), name.data(), Acl_type::LIBRARY, true);
+      &thd, EXECUTE_ACL, schema.data(), name.data(), Acl_type::LIBRARY, true);
   if (access_error) return {};
 
   auto result = static_cast<const dd::Library *>(nullptr);
-  if (thd->dd_client()->acquire<dd::Library>(schema.data(), name.data(),
-                                             &result) == MYSQL_FAILURE)
+  if (thd.dd_client()->acquire<dd::Library>(schema.data(), name.data(),
+                                            &result) == MYSQL_FAILURE)
     return {};
   return result;
 }
@@ -84,7 +84,7 @@ class Mysql_library {
     // Get the Library from the data dictionary.
     const auto releaser =
         dd::cache::Dictionary_client::Auto_releaser{thd->dd_client()};
-    const auto library = acquire_library(thd, schema, library_name);
+    const auto library = acquire_library(*thd, schema, library_name);
     if (!library) return;  // The library does not exist.
 
     m_body = library->definition();

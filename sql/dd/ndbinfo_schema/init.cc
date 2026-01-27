@@ -48,16 +48,16 @@
 
 static bool forced_upgrade{false};
 
-static bool create_schema(THD *thd, const char *schema_name) {
+static bool create_schema(THD &thd, const char *schema_name) {
   bool exists = false;
-  if (dd::schema_exists(thd, schema_name, &exists)) return true;
+  if (dd::schema_exists(&thd, schema_name, &exists)) return true;
 
   if (exists) return false;
 
   dd::String_type query("CREATE SCHEMA ");
   query.append(schema_name);
 
-  return dd::execute_query(thd, query);
+  return dd::execute_query(&thd, query);
 }
 
 /* WL#11563
@@ -70,26 +70,26 @@ static bool create_schema(THD *thd, const char *schema_name) {
    (or downgraded), and all existing ndbinfo tables and views should be dropped
    and re-created using the current definitions.
 */
-static bool check_ndbinfo_schema_has_correct_version(THD *thd) {
+static bool check_ndbinfo_schema_has_correct_version(THD &thd) {
   uint version;
 
   dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
-  bool tag_exists = d->get_actual_ndbinfo_schema_version(thd, &version);
+  bool tag_exists = d->get_actual_ndbinfo_schema_version(&thd, &version);
 
   return tag_exists ? (version == MYSQL_VERSION_ID) : false;
 }
 
-static bool drop_object(THD *thd, const Plugin_table &table) {
+static bool drop_object(THD &thd, const Plugin_table &table) {
   dd::String_type drop_sql("DROP ");
   drop_sql.append(table.get_object_type());  // TABLE or VIEW
   drop_sql.append(" IF EXISTS ").append(table.get_qualified_name());
 
-  return dd::execute_query(thd, drop_sql);
+  return dd::execute_query(&thd, drop_sql);
 }
 
-static bool create_object(THD *thd, const Plugin_table &table) {
+static bool create_object(THD &thd, const Plugin_table &table) {
   if (table.get_table_definition()) {
-    if (dd::execute_query(thd, table.get_ddl())) return true;
+    if (dd::execute_query(&thd, table.get_ddl())) return true;
   }
   return false;  // success
 }
@@ -121,7 +121,7 @@ static bool initialize_ndbinfo(THD *thd) {
 
   // If no upgrade is needed, just write the "not upgrading" log message
   if (!forced_upgrade) {
-    if (check_ndbinfo_schema_has_correct_version(thd)) {
+    if (check_ndbinfo_schema_has_correct_version(*thd)) {
       LogErr(INFORMATION_LEVEL, ER_NDBINFO_NOT_UPGRADING_SCHEMA);
       return false;
     }
@@ -141,20 +141,20 @@ static bool initialize_ndbinfo(THD *thd) {
     return true;
 
   // Create the ndbinfo schema
-  if (create_schema(thd, "ndbinfo")) return true;
+  if (create_schema(*thd, "ndbinfo")) return true;
 
   // Drop all known tables & views (current version and previous versions)
   bool failed = false;
   for (const Plugin_table &table : ndbinfo_tables) {
     if (!failed) {
-      failed = drop_object(thd, table);
+      failed = drop_object(*thd, table);
     }
   }
 
   // Create the current set of tables and views
   for (const Plugin_table &table : ndbinfo_tables) {
     if (!failed) {
-      failed = create_object(thd, table);
+      failed = create_object(*thd, table);
     }
   }
 

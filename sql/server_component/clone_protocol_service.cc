@@ -192,9 +192,9 @@ DEFINE_METHOD(int, mysql_clone_validate_charsets,
   @param[out]  utf8_val     parameter value in utf8 string
   @return error code.
 */
-static int get_utf8_config(THD *thd, std::string config_name,
+static int get_utf8_config(THD &thd, std::string config_name,
                            String &utf8_val) {
-  auto f = [thd, &utf8_val](const System_variable_tracker &, sys_var *var) {
+  auto f = [&thd, &utf8_val](const System_variable_tracker &, sys_var *var) {
     char val_buf[1024];
     SHOW_VAR show;
     show.type = SHOW_SYS;
@@ -206,7 +206,7 @@ static int get_utf8_config(THD *thd, std::string config_name,
     const CHARSET_INFO *fromcs;
 
     const char *value =
-        get_one_variable(thd, &show, OPT_GLOBAL, SHOW_SYS, nullptr, &fromcs,
+        get_one_variable(&thd, &show, OPT_GLOBAL, SHOW_SYS, nullptr, &fromcs,
                          val_buf, &val_length);
 
     uint dummy_err;
@@ -217,7 +217,7 @@ static int get_utf8_config(THD *thd, std::string config_name,
 
   const System_variable_tracker sv =
       System_variable_tracker::make_tracker(config_name);
-  if (sv.access_system_variable(thd, f, Suppress_not_found_error::YES)) {
+  if (sv.access_system_variable(&thd, f, Suppress_not_found_error::YES)) {
     my_error(ER_INTERNAL_ERROR, MYF(0),
              "Clone failed to get system configuration parameter.");
     return (ER_INTERNAL_ERROR);
@@ -233,7 +233,7 @@ DEFINE_METHOD(int, mysql_clone_get_configs,
   for (auto &key_val : configs) {
     String utf8_str;
     auto &config_name = key_val.first;
-    err = get_utf8_config(thd, config_name, utf8_str);
+    err = get_utf8_config(*thd, config_name, utf8_str);
 
     if (err != 0) {
       break;
@@ -297,7 +297,7 @@ DEFINE_METHOD(int, mysql_clone_validate_configs,
   for (auto &key_val : configs) {
     String utf8_str;
     auto &config_name = key_val.first;
-    auto config_err = get_utf8_config(thd, config_name, utf8_str);
+    auto config_err = get_utf8_config(*thd, config_name, utf8_str);
     if (config_err != 0) {
       last_error = config_err;
       /* Continue and check for all other errors. */
