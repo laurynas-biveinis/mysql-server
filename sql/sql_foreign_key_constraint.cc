@@ -1570,9 +1570,9 @@ static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
  * @return true        If foreign key check for a table should be skipped.
  * @return false       Otherwise.
  */
-static bool skip_foreign_key_checks(THD *thd, const TABLE *table) {
+static bool skip_foreign_key_checks(const THD &thd, const TABLE *table) {
   // Skip foreign key checks if FOREIGN_KEY_CHECKS variables is set.
-  if (thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return true;
+  if (thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return true;
 
   // Skip foreign key checks for data-dictionary tables.
   if (dd::get_dictionary()->is_dd_schema_name(table->s->db.str)) return true;
@@ -1582,7 +1582,7 @@ static bool skip_foreign_key_checks(THD *thd, const TABLE *table) {
 
 bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
                              enum_fk_dml_type dml_type) {
-  if (skip_foreign_key_checks(thd, table_c)) return false;
+  if (skip_foreign_key_checks(*thd, table_c)) return false;
 
   DBUG_PRINT("fk", ("check_all_parent_fk_ref() on table: %s.%s",
                     table_c->s->db.str, table_c->s->table_name.str));
@@ -1661,7 +1661,7 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
 
 bool check_all_child_fk_ref(THD *thd, const TABLE *table,
                             enum_fk_dml_type dml_type) {
-  if (skip_foreign_key_checks(thd, table)) return false;
+  if (skip_foreign_key_checks(*thd, table)) return false;
 
   return check_all_child_fk_ref(thd, table, dml_type, nullptr);
 }
