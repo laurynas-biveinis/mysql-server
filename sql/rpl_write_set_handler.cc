@@ -727,7 +727,7 @@ static void debug_check_for_write_sets(
   @param[in] hash_list - list of all hashes
 */
 #endif
-static bool generate_hash_pke(const std::string &pke, THD *thd
+static bool generate_hash_pke(const std::string &pke, THD &thd
 #ifndef NDEBUG
                               ,
                               std::vector<std::string> &write_sets,
@@ -736,8 +736,8 @@ static bool generate_hash_pke(const std::string &pke, THD *thd
 ) {
   DBUG_TRACE;
 
-  uint64 hash = MY_XXH64(pke.c_str(), pke.size(), 0);
-  if (thd->get_transaction()->get_transaction_write_set_ctx()->add_write_set(
+  const auto hash = MY_XXH64(pke.c_str(), pke.size(), 0);
+  if (thd.get_transaction()->get_transaction_write_set_ctx()->add_write_set(
           hash))
     return true;
 
@@ -764,7 +764,7 @@ static bool generate_hash_pke(const std::string &pke, THD *thd
 */
 #endif
 
-static bool generate_mv_hash_pke(const std::string &prefix_pke, THD *thd,
+static bool generate_mv_hash_pke(const std::string &prefix_pke, THD &thd,
                                  Field *fld
 #ifndef NDEBUG
                                  ,
@@ -977,7 +977,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
         if (i == table->key_info[key_number].user_defined_key_parts) {
           if (mv_field) {
             mv_field->move_field_offset(ptrdiff);
-            if (generate_mv_hash_pke(pke, thd, mv_field
+            if (generate_mv_hash_pke(pke, *thd, mv_field
 #ifndef NDEBUG
                                      ,
                                      write_sets, hash_list
@@ -986,7 +986,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
               return true;
             mv_field->move_field_offset(-ptrdiff);
           } else {
-            if (generate_hash_pke(pke, thd
+            if (generate_hash_pke(pke, *thd
 #ifndef NDEBUG
                                   ,
                                   write_sets, hash_list
@@ -1121,7 +1121,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
           }
         }
 
-        if (generate_hash_pke(pke, thd
+        if (generate_hash_pke(pke, *thd
 #ifndef NDEBUG
                               ,
                               write_sets, hash_list
