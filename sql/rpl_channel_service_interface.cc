@@ -166,9 +166,9 @@ static THD *create_surrogate_thread() {
   return (thd);
 }
 
-static void delete_surrogate_thread(THD *thd) {
-  thd->release_resources();
-  delete thd;
+static void delete_surrogate_thread(THD &thd) {
+  thd.release_resources();
+  delete &thd;
   current_thd = nullptr;
 }
 
@@ -394,7 +394,7 @@ err:
   channel_map.unlock();
 
   if (thd_created) {
-    delete_surrogate_thread(thd);
+    delete_surrogate_thread(*thd);
   }
 
   delete lex_mi;
@@ -520,7 +520,7 @@ err:
   }
 
   if (thd_created) {
-    delete_surrogate_thread(thd);
+    delete_surrogate_thread(*thd);
   }
 
   return error;
@@ -1434,7 +1434,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
     if (trans_begin(thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
-      if (thd_created) delete_surrogate_thread(thd);
+      if (thd_created) delete_surrogate_thread(*thd);
       return true;
     }
   }
@@ -1458,7 +1458,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
     if (trans_commit(thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
-      if (thd_created) delete_surrogate_thread(thd);
+      if (thd_created) delete_surrogate_thread(*thd);
       return true;
     }
   }
@@ -1466,7 +1466,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
   unlock_slave_threads(mi);
   mi->channel_unlock();
 
-  if (thd_created) delete_surrogate_thread(thd);
+  if (thd_created) delete_surrogate_thread(*thd);
 
   return error;
 }
