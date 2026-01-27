@@ -427,9 +427,9 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
   @return true if the statement held by the THD object is acquiring table write
           locks, false otherwise.
  */
-static bool is_stmt_taking_table_wr_locks(const THD *thd) {
+static bool is_stmt_taking_table_wr_locks(const THD &thd) {
   DBUG_TRACE;
-  Table_ref *tables = thd->lex->query_tables;
+  Table_ref *tables = thd.lex->query_tables;
   for (Table_ref *table = tables; table; table = table->next_global) {
     if (table->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
       return true;
@@ -449,18 +449,18 @@ static bool is_stmt_taking_table_wr_locks(const THD *thd) {
   That means it is guaranteed not to cause any changes in the
   database.
 */
-static bool is_stmt_innocent(const THD *thd) {
-  LEX *lex = thd->lex;
-  enum_sql_command sql_command = lex->sql_command;
-  bool is_show = (sql_command_flags[sql_command] & CF_STATUS_COMMAND) &&
-                 (sql_command != SQLCOM_BINLOG_BASE64_EVENT);
-  bool is_set = (sql_command == SQLCOM_SET_OPTION);
-  bool is_set_role = sql_command == SQLCOM_SET_ROLE;
-  bool is_query_block =
+static bool is_stmt_innocent(const THD &thd) {
+  LEX *lex = thd.lex;
+  const auto sql_command = lex->sql_command;
+  const bool is_show = (sql_command_flags[sql_command] & CF_STATUS_COMMAND) &&
+                       (sql_command != SQLCOM_BINLOG_BASE64_EVENT);
+  const bool is_set = (sql_command == SQLCOM_SET_OPTION);
+  const bool is_set_role = sql_command == SQLCOM_SET_ROLE;
+  const bool is_query_block =
       (sql_command == SQLCOM_SELECT && !is_stmt_taking_table_wr_locks(thd));
-  bool is_do = (sql_command == SQLCOM_DO);
-  bool is_empty = (sql_command == SQLCOM_EMPTY_QUERY);
-  bool is_use = (sql_command == SQLCOM_CHANGE_DB);
+  const bool is_do = (sql_command == SQLCOM_DO);
+  const bool is_empty = (sql_command == SQLCOM_EMPTY_QUERY);
+  const bool is_use = (sql_command == SQLCOM_CHANGE_DB);
   return (is_set || is_set_role || is_query_block || is_do || is_show ||
           is_empty || is_use) &&
          !lex->uses_stored_routines();
@@ -497,9 +497,9 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
 
     @todo: figure out how to handle SQLCOM_XA_*
   */
-  const enum_sql_command sql_command = thd->lex->sql_command;
+  const auto sql_command = thd->lex->sql_command;
   if (sql_command == SQLCOM_COMMIT || sql_command == SQLCOM_BEGIN ||
-      sql_command == SQLCOM_ROLLBACK || is_stmt_innocent(thd))
+      sql_command == SQLCOM_ROLLBACK || is_stmt_innocent(*thd))
     return GTID_STATEMENT_EXECUTE;
 
   /*
@@ -594,7 +594,7 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD *thd) {
     warnings using SHOW WARNINGS, and to test this properly it is
     important to not affect the ownership status.
   */
-  if (!is_stmt_innocent(thd))
+  if (!is_stmt_innocent(*thd))
     if (gtid_reacquire_ownership_if_anonymous(thd))
       // this can happen if gtid_mode is on
       return true;
