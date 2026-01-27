@@ -2058,15 +2058,15 @@ static Table::enum_row_format dd_get_new_row_format(row_type old_format) {
   case my_error is called
   @returns false on success
 */
-static bool engine_supports_provided_srs_id(THD *thd, const dd::Table &table,
+static bool engine_supports_provided_srs_id(THD &thd, const dd::Table &table,
                                             const handler *handler) {
   if (!(handler->ha_table_flags() & HA_SUPPORTS_GEOGRAPHIC_GEOMETRY_COLUMN)) {
-    for (const auto col : table.columns()) {
+    for (const auto *col : table.columns()) {
       if (col->srs_id().has_value() && col->srs_id() != 0) {
-        Srs_fetcher fetcher(thd);
+        Srs_fetcher fetcher(&thd);
         const dd::Spatial_reference_system *srs = nullptr;
         dd::cache::Dictionary_client::Auto_releaser m_releaser(
-            thd->dd_client());
+            thd.dd_client());
         if (fetcher.acquire(col->srs_id().value(), &srs)) {
           // An error has already been flagged.
           return true; /* purecov: deadcode */
@@ -2369,7 +2369,7 @@ static bool fill_dd_table_from_create_info(
     system in an engine that does not support it. The function will call
     my_error in case of any errors.
   */
-  if (engine_supports_provided_srs_id(thd, *tab_obj, file)) return true;
+  if (engine_supports_provided_srs_id(*thd, *tab_obj, file)) return true;
 
   // Add index definitions
   fill_dd_indexes_from_keyinfo(thd, tab_obj, keys, keyinfo, create_fields,
