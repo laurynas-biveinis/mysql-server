@@ -493,7 +493,7 @@ const TABLE_FIELD_DEF Acl_table_intact::mysql_acl_table_defs[] = {
     {MYSQL_DYNAMIC_PRIV_FIELD_COUNT, mysql_dynamic_priv_table_fields},
     {MYSQL_PASSWORD_HISTORY_FIELD_COUNT, mysql_password_history_table_fields}};
 
-static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
+static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
                                                        Table_ref *tables);
 /**
   A helper function to commit statement transaction and close
@@ -828,7 +828,7 @@ void acl_print_ha_error(int handler_error) {
                   processing subsequent user specified in the ACL statement.
     @retval  < 0  Error.
 */
-static int compatibility_replace_db_table(THD *thd, TABLE *table,
+static int compatibility_replace_db_table(THD &thd, TABLE *table,
                                           const char *db, const LEX_USER &combo,
                                           Access_bitmask rights,
                                           bool revoke_grant) {
@@ -838,11 +838,11 @@ static int compatibility_replace_db_table(THD *thd, TABLE *table,
   int error;
   const char what = (revoke_grant) ? 'N' : 'Y';
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   DBUG_TRACE;
 
   assert(initialized);
-  assert(thd->variables.original_server_version < 80300);
+  assert(thd.variables.original_server_version < 80300);
 
   if (table_intact.check(table, ACL_TABLES::TABLE_DB)) return -1;
 
@@ -874,7 +874,7 @@ static int compatibility_replace_db_table(THD *thd, TABLE *table,
         Return 1 as an indication that expected error occurred during
         handling of REVOKE statement for an unknown user.
       */
-      if (report_missing_user_grant_message(thd, true, combo.user.str,
+      if (report_missing_user_grant_message(&thd, true, combo.user.str,
                                             combo.host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         return 1;
@@ -999,7 +999,7 @@ int replace_db_table(THD *thd, TABLE *table, const char *db,
    * major release.
    */
   if (compatibility_mode(thd, 80300))
-    return compatibility_replace_db_table(thd, table, db, combo, rights,
+    return compatibility_replace_db_table(*thd, table, db, combo, rights,
                                           revoke_grant);
 
   DBUG_TRACE;
@@ -2172,7 +2172,7 @@ class acl_tables_setup_for_write_and_acquire_mdl_error_handler
     @retval false OK
     @retval true  Error
 */
-static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
+static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
                                                        Table_ref *tables) {
   /*
     This function is called perform an ACL DDL operation
@@ -2211,8 +2211,8 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
 
   MDL_request_list mdl_requests;
 
-  if (thd->global_read_lock.can_acquire_protection()) return true;
-  MDL_request *global_ix_request = new (thd->mem_root) MDL_request;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
+  MDL_request *global_ix_request = new (thd.mem_root) MDL_request;
   if (global_ix_request == nullptr) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
     return true;
@@ -2222,7 +2222,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
   mdl_requests.push_front(global_ix_request);
 
-  MDL_request *backup_request = new (thd->mem_root) MDL_request;
+  MDL_request *backup_request = new (thd.mem_root) MDL_request;
   if (backup_request == nullptr) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
     return true;
@@ -2233,7 +2233,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
   mdl_requests.push_front(backup_request);
 
   for (int idx = 0; idx < ACL_TABLES::LAST_ENTRY; ++idx) {
-    MDL_request *sro_request = new (thd->mem_root) MDL_request;
+    MDL_request *sro_request = new (thd.mem_root) MDL_request;
     if (sro_request == nullptr) {
       my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
       return true;
@@ -2243,7 +2243,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
                      MDL_TRANSACTION);
     mdl_requests.push_front(sro_request);
 
-    MDL_request *sw_request = new (thd->mem_root) MDL_request;
+    MDL_request *sw_request = new (thd.mem_root) MDL_request;
     if (sw_request == nullptr) {
       my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), sizeof(MDL_request));
       return true;
@@ -2255,7 +2255,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
   }
 
   acl_tables_setup_for_write_and_acquire_mdl_error_handler handler;
-  thd->push_internal_handler(&handler);
+  thd.push_internal_handler(&handler);
   bool mdl_acquire_error = false;
   for (;;) {
     handler.reset_hit_deadlock();
@@ -2294,15 +2294,15 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD *thd,
       of ER_DEADLOCK_ERROR. However, there won't be any error
       set in THD thatnks to custom error handler.
     */
-    mdl_acquire_error = thd->mdl_context.acquire_locks(
-        &mdl_requests, thd->variables.lock_wait_timeout);
+    mdl_acquire_error = thd.mdl_context.acquire_locks(
+        &mdl_requests, thd.variables.lock_wait_timeout);
     /* Retry acquire_locks only if there was a deadlock */
     if (mdl_acquire_error && handler.hit_deadlock())
       continue;
     else
       break;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return mdl_acquire_error;
 }
@@ -2337,7 +2337,7 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
 
   DEBUG_SYNC(thd, "wl14084_acl_ddl_before_mdl_acquisition");
 
-  if (acl_tables_setup_for_write_and_acquire_mdl(thd, tables)) return -1;
+  if (acl_tables_setup_for_write_and_acquire_mdl(*thd, tables)) return -1;
 
   /*
     GRANT and REVOKE are applied the slave in/exclusion rules as they are

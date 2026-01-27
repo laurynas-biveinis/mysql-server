@@ -520,7 +520,7 @@ extern bool initialized;
 User_to_dynamic_privileges_map *g_dynamic_privileges_map = nullptr;
 const char *any_db = "*any*";  // Special symbol for check_access
 
-static bool check_routine_level_acl(THD *thd, const char *db, const char *name,
+static bool check_routine_level_acl(THD &thd, const char *db, const char *name,
                                     Acl_type routine_acl_type);
 void get_granted_roles(Role_vertex_descriptor &v,
                        List_of_granted_roles *granted_roles);
@@ -2129,7 +2129,7 @@ bool has_partial_view_routine_access(THD *thd, const char *db,
       (save_priv & SHOW_PROC_ACLS))
     return true;
 
-  return !check_routine_level_acl(thd, db, routine_name, routine_acl_type);
+  return !check_routine_level_acl(*thd, db, routine_name, routine_acl_type);
 }
 
 /**
@@ -4447,7 +4447,7 @@ err:
    true            error
 */
 
-static bool check_routine_level_acl(THD *thd, const char *db, const char *name,
+static bool check_routine_level_acl(THD &thd, const char *db, const char *name,
                                     Acl_type routine_acl_type) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
          routine_acl_type == Acl_type::FUNCTION ||
@@ -4455,8 +4455,8 @@ static bool check_routine_level_acl(THD *thd, const char *db, const char *name,
   DBUG_TRACE;
   bool no_routine_acl = true;
   GRANT_NAME *grant_proc;
-  Security_context *sctx = thd->security_context();
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Security_context *sctx = thd.security_context();
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return no_routine_acl;
 
   if ((grant_proc = routine_hash_search(sctx->priv_host().str, sctx->ip().str,
@@ -4979,7 +4979,7 @@ void roles_graphml(THD *thd, String *str) {
     @retval  < 0  Engine error.
 */
 
-static int remove_db_access_privileges(THD *thd, TABLE *table,
+static int remove_db_access_privileges(THD &thd, TABLE *table,
                                        const LEX_USER &lex_user) {
   ACL_DB *acl_db;
   int revoked, result = 0;
@@ -4997,7 +4997,7 @@ static int remove_db_access_privileges(THD *thd, TABLE *table,
 
       if (!strcmp(lex_user.user.str, user) &&
           !strcmp(lex_user.host.str, host)) {
-        const int ret = replace_db_table(thd, table, acl_db->db, lex_user,
+        const int ret = replace_db_table(&thd, table, acl_db->db, lex_user,
                                          ~(Access_bitmask)0, true, true);
         if (!ret) {
           /*
@@ -5041,7 +5041,7 @@ static int remove_db_access_privileges(THD *thd, TABLE *table,
     @retval  < 0  Engine error.
 */
 
-static int remove_column_access_privileges(THD *thd, TABLE *tables_priv_table,
+static int remove_column_access_privileges(THD &thd, TABLE *tables_priv_table,
                                            TABLE *columns_priv_table,
                                            const LEX_USER &lex_user) {
   bool revoked = false;
@@ -5072,7 +5072,7 @@ static int remove_column_access_privileges(THD *thd, TABLE *tables_priv_table,
         std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
             deleted_grant_table;
 
-        int ret = replace_table_table(thd, grant_table, &deleted_grant_table,
+        int ret = replace_table_table(&thd, grant_table, &deleted_grant_table,
                                       tables_priv_table, lex_user,
                                       grant_table->db, grant_table->tname,
                                       ~(Access_bitmask)0, 0, true, true);
@@ -5093,7 +5093,7 @@ static int remove_column_access_privileges(THD *thd, TABLE *tables_priv_table,
           }
           List<LEX_COLUMN> columns;
           ret = replace_column_table(
-              thd, grant_table, columns_priv_table, lex_user, columns,
+              &thd, grant_table, columns_priv_table, lex_user, columns,
               grant_table->db, grant_table->tname, ~(Access_bitmask)0, true);
           if (!ret) {
             revoked = true;
@@ -5129,7 +5129,7 @@ static int remove_column_access_privileges(THD *thd, TABLE *tables_priv_table,
     @retval  < 0  Engine error.
 */
 
-static int remove_procedure_access_privileges(THD *thd, TABLE *procs_priv_table,
+static int remove_procedure_access_privileges(THD &thd, TABLE *procs_priv_table,
                                               const LEX_USER &lex_user) {
   /* Remove procedure access */
   int result = 0;
@@ -5157,7 +5157,7 @@ static int remove_procedure_access_privileges(THD *thd, TABLE *procs_priv_table,
         if (!strcmp(lex_user.user.str, user) &&
             !strcmp(lex_user.host.str, host)) {
           const int ret = replace_routine_table(
-              thd, grant_proc, procs_priv_table, lex_user, grant_proc->db,
+              &thd, grant_proc, procs_priv_table, lex_user, grant_proc->db,
               grant_proc->tname, routine_acl_type, ~(Access_bitmask)0, true,
               true);
 
@@ -5285,12 +5285,12 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
 
       int ret1, ret2, ret3;
       if ((ret1 = remove_db_access_privileges(
-               thd, tables[ACL_TABLES::TABLE_DB].table, *lex_user)) < 0 ||
+               *thd, tables[ACL_TABLES::TABLE_DB].table, *lex_user)) < 0 ||
           (ret2 = remove_column_access_privileges(
-               thd, tables[ACL_TABLES::TABLE_TABLES_PRIV].table,
+               *thd, tables[ACL_TABLES::TABLE_TABLES_PRIV].table,
                tables[ACL_TABLES::TABLE_COLUMNS_PRIV].table, *lex_user)) < 0 ||
           (ret3 = remove_procedure_access_privileges(
-               thd, tables[ACL_TABLES::TABLE_PROCS_PRIV].table, *lex_user)) <
+               *thd, tables[ACL_TABLES::TABLE_PROCS_PRIV].table, *lex_user)) <
               0) {
         result = true;  // Something went wrong
         break;

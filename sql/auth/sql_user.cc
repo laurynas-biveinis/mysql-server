@@ -2513,13 +2513,13 @@ static int handle_grant_struct(enum enum_acl_lists struct_no, bool drop,
     @retval < 0  System error (OOM, error from storage engine).
 */
 
-static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
+static int handle_grant_data(THD &thd, Table_ref *tables, bool drop,
                              LEX_USER *user_from, LEX_USER *user_to,
                              bool on_drop_role_priv) {
   int result = 0;
   int found;
   int ret;
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   DBUG_TRACE;
 
   if (drop) {
@@ -2529,19 +2529,19 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
       index 7 := mysql.default_roles
     */
     if (revoke_all_roles_from_user(
-            thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
+            &thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
             tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, user_from)) {
       return -1;
     }
     /* Remove all associated dynamic privileges on a best effort basis */
     Update_dynamic_privilege_table update_table(
-        thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
+        &thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
     result = revoke_all_dynamic_privileges(user_from->user, user_from->host,
                                            update_table);
   }
 
   /* Handle user table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_USER, drop,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_USER, drop,
                                   user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch the in-memory array. */
     return -1;
@@ -2560,7 +2560,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
   }
 
   /* Handle db table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_DB, drop,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_DB, drop,
                                   user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch the in-memory array. */
     return -1;
@@ -2584,7 +2584,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                   DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
   /* Handle stored routines table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_PROCS_PRIV,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_PROCS_PRIV,
                                   drop, user_from, user_to)) < 0) {
     /* Handle of table failed, don't touch in-memory array. */
     DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_routine_table",
@@ -2623,7 +2623,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                   DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
   /* Handle tables table. */
-  if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_TABLES_PRIV,
+  if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_TABLES_PRIV,
                                   drop, user_from, user_to)) < 0) {
     DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_tables_table",
                     DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2640,7 +2640,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
                     DBUG_SET("+d,wl7158_handle_grant_table_1"););
 
     /* Handle columns table. */
-    if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_COLUMNS_PRIV,
+    if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_COLUMNS_PRIV,
                                     drop, user_from, user_to)) < 0) {
       DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_columns_table",
                       DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2670,7 +2670,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
       goto end;
     }
 
-    if ((found = handle_grant_table(thd, tables, ACL_TABLES::TABLE_PROXIES_PRIV,
+    if ((found = handle_grant_table(&thd, tables, ACL_TABLES::TABLE_PROXIES_PRIV,
                                     drop, user_from, user_to)) < 0) {
       DBUG_EXECUTE_IF("mysql_handle_grant_data_fail_on_proxies_priv_table",
                       DBUG_SET("-d,wl7158_handle_grant_table_1"););
@@ -2690,7 +2690,7 @@ static int handle_grant_data(THD *thd, Table_ref *tables, bool drop,
 
   {
     auto row_existed = false;
-    if (handle_password_history_table(*thd, tables, drop, user_from, user_to,
+    if (handle_password_history_table(thd, tables, drop, user_from, user_to,
                                       &row_existed))
       return -1;
     else if (row_existed)
@@ -2903,7 +2903,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
       TABLE *history_tbl = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
       if (history_check_done)
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = nullptr;
-      ret = handle_grant_data(thd, tables, false, user_name, nullptr, false);
+      ret = handle_grant_data(*thd, tables, false, user_name, nullptr, false);
       if (history_check_done)
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = history_tbl;
       if (ret) {
@@ -3197,7 +3197,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
 
       audit_users.insert(tmp_user_name);
 
-      const int ret = handle_grant_data(thd, tables, true, user_name, nullptr,
+      const int ret = handle_grant_data(*thd, tables, true, user_name, nullptr,
                                         on_drop_role_priv);
       if (ret <= 0) {
         if (ret < 0) {
@@ -3374,7 +3374,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         Search all in-memory structures and grant tables
         for a mention of the new user name.
       */
-      int ret = handle_grant_data(thd, tables, false, user_to, nullptr, false);
+      int ret = handle_grant_data(*thd, tables, false, user_to, nullptr, false);
 
       if (ret != 0) {
         if (ret < 0) {
@@ -3389,7 +3389,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         continue;
       }
 
-      ret = handle_grant_data(thd, tables, false, user_from, user_to, false);
+      ret = handle_grant_data(*thd, tables, false, user_from, user_to, false);
 
       if (ret <= 0) {
         if (ret < 0) {
@@ -3590,7 +3590,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         history_tbl = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = nullptr;
       }
-      ret = handle_grant_data(thd, tables, false, user_from, nullptr, false);
+      ret = handle_grant_data(*thd, tables, false, user_from, nullptr, false);
 
       /* purge the password history if plugin is different */
       if ((what_to_alter.m_what & DIFFERENT_PLUGIN_ATTR) &&
