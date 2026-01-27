@@ -815,10 +815,10 @@ int event_class_dispatch(THD *thd, mysql_event_class_t event_class,
   return result;
 }
 
-static const CHARSET_INFO *get_charset_from_thd(THD *thd) {
-  if (thd->rewritten_query().length() > 0)
-    return thd->rewritten_query().charset();
-  return thd->charset();
+static const CHARSET_INFO *get_charset_from_thd(const THD &thd) {
+  if (thd.rewritten_query().length() > 0)
+    return thd.rewritten_query().charset();
+  return thd.charset();
 }
 
 /**
@@ -1316,7 +1316,7 @@ DEFINE_BOOL_METHOD(Event_query_bridge_implementation::notify,
 
     plugin_data.connection_id = data->connection_id;
     plugin_data.query = TO_LEXCSTRING(data->query);
-    plugin_data.query_charset = get_charset_from_thd(&thd);
+    plugin_data.query_charset = get_charset_from_thd(thd);
     plugin_data.sql_command_id = thd.lex->sql_command;
     plugin_data.status = data->status;
 
