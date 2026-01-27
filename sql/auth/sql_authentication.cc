@@ -3903,9 +3903,9 @@ inline void assign_priv_user_host(Security_context *sctx, ACL_USER *user) {
   connections exceeds the limit max_connections the error ER_CON_COUNT_ERROR
   is set in Diagnostics_area.
 */
-static inline bool check_restrictions_for_com_connect_command(THD *thd) {
-  if (thd->is_admin_connection() &&
-      !thd->m_main_security_ctx
+static inline bool check_restrictions_for_com_connect_command(const THD &thd) {
+  if (thd.is_admin_connection() &&
+      !thd.m_main_security_ctx
            .has_global_grant(STRING_WITH_LEN("SERVICE_CONNECTION_ADMIN"))
            .first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -3913,11 +3913,11 @@ static inline bool check_restrictions_for_com_connect_command(THD *thd) {
     return true;
   }
 
-  if (!(thd->m_main_security_ctx.check_access(SUPER_ACL) ||
-        thd->m_main_security_ctx
+  if (!(thd.m_main_security_ctx.check_access(SUPER_ACL) ||
+        thd.m_main_security_ctx
             .has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN"))
             .first ||
-        thd->m_main_security_ctx
+        thd.m_main_security_ctx
             .has_global_grant(STRING_WITH_LEN("SERVICE_CONNECTION_ADMIN"))
             .first)) {
     if (!Connection_handler_manager::get_instance()
@@ -4427,7 +4427,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                         mpvio.db.str));
 
     if (command == COM_CONNECT &&
-        check_restrictions_for_com_connect_command(thd)) {
+        check_restrictions_for_com_connect_command(*thd)) {
       release_user_connection(thd);
       goto end;
     }
