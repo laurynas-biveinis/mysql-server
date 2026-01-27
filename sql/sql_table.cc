@@ -464,34 +464,34 @@ static int copy_data_between_tables(
     List<Create_field> &create, ha_rows *copied, ha_rows *deleted,
     Alter_info::enum_enable_or_disable keys_onoff, Alter_table_ctx *alter_ctx);
 
-static bool prepare_blob_field(THD *thd, Create_field *sql_field,
+static bool prepare_blob_field(THD &thd, Create_field *sql_field,
                                bool convert_character_set);
 static bool check_engine(const char *db_name, const char *table_name,
                          HA_CREATE_INFO *create_info);
 
-static bool prepare_set_field(THD *thd, Create_field *sql_field);
-static bool prepare_enum_field(THD *thd, Create_field *sql_field);
+static bool prepare_set_field(THD &thd, Create_field *sql_field);
+static bool prepare_enum_field(THD &thd, Create_field *sql_field);
 
 static uint blob_length_by_type(enum_field_types type);
 static const Create_field *get_field_by_index(Alter_info *alter_info, uint idx);
 
-static bool generate_check_constraint_name(THD *thd, const char *table_name,
+static bool generate_check_constraint_name(THD &thd, const char *table_name,
                                            uint ordinal_number,
                                            LEX_STRING &name,
                                            bool skip_validation);
 static bool push_check_constraint_mdl_request_to_list(
-    THD *thd, const char *db, const char *cc_name,
+    THD &thd, const char *db, const char *cc_name,
     MDL_request_list &cc_mdl_request_list);
 static bool prepare_check_constraints_for_create_like_table(
-    THD *thd, Table_ref *src_table, Table_ref *table, Alter_info *alter_info);
-static bool prepare_check_constraints_for_alter(THD *thd, const TABLE *table,
+    THD &thd, Table_ref *src_table, Table_ref *table, Alter_info *alter_info);
+static bool prepare_check_constraints_for_alter(THD &thd, const TABLE *table,
                                                 Alter_info *alter_info,
                                                 Alter_table_ctx *alter_tbl_ctx);
 static void set_check_constraints_alter_mode(dd::Table *table,
                                              Alter_info *alter_info);
 static void reset_check_constraints_alter_mode(dd::Table *table);
 static bool adjust_check_constraint_names_for_old_table_version(
-    THD *thd, const char *old_table_db, dd::Table *old_table);
+    THD &thd, const char *old_table_db, dd::Table *old_table);
 static bool is_any_check_constraints_evaluation_required(
     const Alter_info *alter_info);
 
@@ -534,16 +534,16 @@ class Disable_slave_info_update_guard {
   }
 };
 
-static bool trans_intermediate_ddl_commit(THD *thd, bool error) {
+static bool trans_intermediate_ddl_commit(THD &thd, bool error) {
   // Must be used for intermediate (but not final) DDL commits.
-  const Implicit_substatement_state_guard substatement_guard(thd);
+  const Implicit_substatement_state_guard substatement_guard(&thd);
   if (error) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(&thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(&thd);
     return true;
   }
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(&thd) || trans_commit(&thd);
 }
 
 /**
@@ -1139,7 +1139,7 @@ static bool rea_create_base_table(
 
     if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
         !thd->is_plugin_fake_ddl())
-      result = trans_intermediate_ddl_commit(thd, result);
+      result = trans_intermediate_ddl_commit(*thd, result);
 
     if (result) return true;
 
@@ -1188,7 +1188,7 @@ static bool rea_create_base_table(
         if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
           const bool drop_result =
               dd::drop_table(thd, db, table_name, *table_def);
-          (void)trans_intermediate_ddl_commit(thd, drop_result);
+          (void)trans_intermediate_ddl_commit(*thd, drop_result);
         }
 
         return true;
@@ -1215,7 +1215,7 @@ static bool rea_create_base_table(
       */
       const bool result = dd::drop_table(thd, db, table_name, *table_def);
       if (!thd->is_plugin_fake_ddl())
-        (void)trans_intermediate_ddl_commit(thd, result);
+        (void)trans_intermediate_ddl_commit(*thd, result);
     }
     return true;
   }
@@ -1372,7 +1372,7 @@ static bool collect_fk_parents_for_all_fks(
 
   @retval operation outcome, false if no error.
 */
-static bool collect_fk_children(THD *thd, const dd::Table *table_def,
+static bool collect_fk_children(THD &thd, const dd::Table *table_def,
                                 enum_mdl_type lock_type,
                                 MDL_request_list *mdl_requests) {
   for (const dd::Foreign_key_parent *fk : table_def->foreign_key_parents()) {
@@ -1391,7 +1391,7 @@ static bool collect_fk_children(THD *thd, const dd::Table *table_def,
       my_casedn_str(system_charset_info, buff_table);
     }
 
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    MDL_request *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, buff_db, buff_table,
@@ -1399,7 +1399,7 @@ static bool collect_fk_children(THD *thd, const dd::Table *table_def,
 
     mdl_requests->push_front(mdl_request);
 
-    mdl_request = new (thd->mem_root) MDL_request;
+    mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::SCHEMA, buff_db, "",
@@ -1423,7 +1423,7 @@ static bool collect_fk_children(THD *thd, const dd::Table *table_def,
   @retval operation outcome, false if no error.
 */
 
-static bool collect_fk_names(THD *thd, const char *db,
+static bool collect_fk_names(THD &thd, const char *db,
                              const dd::Table *table_def,
                              MDL_request_list *mdl_requests) {
   for (const dd::Foreign_key *fk : table_def->foreign_keys()) {
@@ -1435,7 +1435,7 @@ static bool collect_fk_names(THD *thd, const char *db,
     strmake(fk_name, fk->name().c_str(), NAME_LEN);
     my_casedn_str(system_charset_info, fk_name);
 
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    MDL_request *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db, fk_name,
@@ -1505,10 +1505,10 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD *thd, Table_ref *tables) {
                                        &mdl_requests, nullptr))
       return true;
 
-    if (collect_fk_children(thd, table_def, MDL_EXCLUSIVE, &mdl_requests))
+    if (collect_fk_children(*thd, table_def, MDL_EXCLUSIVE, &mdl_requests))
       return true;
 
-    if (collect_fk_names(thd, table->db, table_def, &mdl_requests)) return true;
+    if (collect_fk_names(*thd, table->db, table_def, &mdl_requests)) return true;
   }
 
   if (!mdl_requests.is_empty() &&
@@ -1936,17 +1936,17 @@ class Drop_tables_ctx {
   quoting and schema part if necessary.
 */
 
-static void append_table_ident(const THD *thd, String *to,
+static void append_table_ident(const THD &thd, String *to,
                                const Table_ref *table, bool force_db) {
   //  Don't write the database name if it is the current one.
-  if (thd->db().str == nullptr || strcmp(table->db, thd->db().str) != 0 ||
+  if (thd.db().str == nullptr || strcmp(table->db, thd.db().str) != 0 ||
       force_db) {
-    append_identifier(thd, to, table->db, table->db_length, system_charset_info,
-                      thd->charset());
+    append_identifier(&thd, to, table->db, table->db_length,
+                      system_charset_info, thd.charset());
     to->append(".");
   }
-  append_identifier(thd, to, table->table_name, table->table_name_length,
-                    system_charset_info, thd->charset());
+  append_identifier(&thd, to, table->table_name, table->table_name_length,
+                    system_charset_info, thd.charset());
 }
 
 /**
@@ -2002,7 +2002,7 @@ class Drop_tables_query_builder {
 
  private:
   void add_table_impl(const Table_ref *table) {
-    append_table_ident(m_thd, &m_built_query, table, m_no_db);
+    append_table_ident(*m_thd, &m_built_query, table, m_no_db);
     m_built_query.append(",");
 
     m_thd->add_to_binlog_accessed_dbs(table->db);
@@ -2053,7 +2053,7 @@ class Drop_tables_query_builder {
   tables to be dropped into groups according to their types.
 */
 
-static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
+static bool rm_table_sort_into_groups(THD &thd, Drop_tables_ctx *drop_ctx,
                                       Table_ref *tables) {
   /*
     Sort tables into groups according to type of handling they require:
@@ -2159,7 +2159,7 @@ static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
       Check THD::killed flag, so we can abort potentially lengthy loop.
       This can be relevant for DROP DATABASE, for example.
     */
-    if (thd->killed) return true;
+    if (thd.killed) return true;
 
     if (table->open_type != OT_BASE_ONLY) {
       /* DROP DATABASE doesn't deal with temporary tables. */
@@ -2182,7 +2182,7 @@ static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
           The fact that this temporary table is used by an outer statement
           should be detected and reported as error earlier.
         */
-        assert(table->table->query_id == thd->query_id);
+        assert(table->table->query_id == thd.query_id);
 
         if (table->table->file->has_transactions()) {
           drop_ctx->tmp_trans_tables.push_back(table);
@@ -2201,10 +2201,10 @@ static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
     assert(query_logger.check_if_log_table(table, true) == QUERY_LOG_NONE);
 
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Abstract_table *abstract_table_def = nullptr;
-    if (thd->dd_client()->acquire(table->db, table->table_name,
-                                  &abstract_table_def)) {
+    if (thd.dd_client()->acquire(table->db, table->table_name,
+                                 &abstract_table_def)) {
       /* Error should have been reported by data-dictionary subsystem. */
       return true;
     }
@@ -2216,7 +2216,7 @@ static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
           dynamic_cast<const dd::Table *>(abstract_table_def);
 
       handlerton *hton{nullptr};
-      if (dd::table_storage_engine(thd, table_def, &hton)) return true;
+      if (dd::table_storage_engine(&thd, table_def, &hton)) return true;
 
       /*
         We don't have SEs which support FKs and don't support atomic DDL.
@@ -2226,7 +2226,7 @@ static bool rm_table_sort_into_groups(THD *thd, Drop_tables_ctx *drop_ctx,
       assert(!(hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) ||
              (hton->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
-      if (hton->flags & HTON_SUPPORTS_ATOMIC_DDL || thd->is_plugin_fake_ddl())
+      if (hton->flags & HTON_SUPPORTS_ATOMIC_DDL || thd.is_plugin_fake_ddl())
         drop_ctx->base_atomic_tables.push_back(table);
       else
         drop_ctx->base_non_atomic_tables.push_back(table);
@@ -2526,20 +2526,20 @@ static bool rm_table_eval_gtid_and_table_groups_state(
   some foreign key constraint by dropping its parent table without
   dropping child at the same time.
 */
-static bool rm_table_check_fks(THD *thd, Drop_tables_ctx *drop_ctx) {
+static bool rm_table_check_fks(THD &thd, Drop_tables_ctx *drop_ctx) {
   /*
     In FOREIGN_KEY_CHECKS=0 mode it is allowed to drop parent without
     dropping child at the same time, so we return early.
     In FOREIGN_KEY_CHECKS=1 mode we need to check if we are about to
     drop parent table without dropping child table.
   */
-  if (thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return false;
+  if (thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) return false;
 
   // Earlier we assert that only SEs supporting atomic DDL support FKs.
   for (Table_ref *table : drop_ctx->base_atomic_tables) {
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Table *table_def = nullptr;
-    if (thd->dd_client()->acquire(table->db, table->table_name, &table_def))
+    if (thd.dd_client()->acquire(table->db, table->table_name, &table_def))
       return true;
     assert(table_def != nullptr);
 
@@ -2688,7 +2688,7 @@ static bool adjust_fk_children_for_parent_drop(
  *
  * @return True if invalid, false otherwise.
  */
-static bool validate_secondary_engine_option(THD *thd,
+static bool validate_secondary_engine_option(THD &thd,
                                              const Alter_info &alter_info,
                                              const HA_CREATE_INFO &create_info,
                                              const TABLE &table) {
@@ -2706,7 +2706,7 @@ static bool validate_secondary_engine_option(THD *thd,
   //  (b) Secondary engine supports DDLs
   if ((alter_info.flags & ~supported_alter_operations ||
        create_info.used_fields & ~supported_table_options) &&
-      !ha_secondary_engine_supports_ddl(thd, table.s->secondary_engine)) {
+      !ha_secondary_engine_supports_ddl(&thd, table.s->secondary_engine)) {
     my_error(ER_SECONDARY_ENGINE_DDL, MYF(0));
     return true;
   }
@@ -2717,7 +2717,7 @@ static bool validate_secondary_engine_option(THD *thd,
     if (my_strcasecmp(system_charset_info, table.s->secondary_engine.str,
                       create_info.secondary_engine.str) == 0) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_SECONDARY_ENGINE_PLUGIN,
+          &thd, Sql_condition::SL_WARNING, ER_SECONDARY_ENGINE_PLUGIN,
           "Table already has the same secondary engine defined.");
     } else {
       my_error(ER_SECONDARY_ENGINE, MYF(0),
@@ -2760,9 +2760,9 @@ static bool validate_secondary_engine_option(THD *thd,
  *
  * @return True if error, false otherwise.
  */
-static bool secondary_engine_load_table(THD *thd, const TABLE &table,
+static bool secondary_engine_load_table(THD &thd, const TABLE &table,
                                         bool *skip_metadata_update) {
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table.s->db.str, table.s->table_name.str,
       MDL_SHARED_NO_WRITE));
   assert(table.s->has_secondary_engine());
@@ -2776,12 +2776,12 @@ static bool secondary_engine_load_table(THD *thd, const TABLE &table,
 
   // The defined secondary engine must be the name of a valid storage engine.
   plugin_ref plugin =
-      ha_resolve_by_name(thd, &table.s->secondary_engine, false);
+      ha_resolve_by_name(&thd, &table.s->secondary_engine, false);
   if ((plugin == nullptr) || !plugin_is_ready(table.s->secondary_engine,
                                               MYSQL_STORAGE_ENGINE_PLUGIN)) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-        ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), table.s->secondary_engine.str);
+        &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
+        ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), table.s->secondary_engine.str);
     return false;
   }
 
@@ -2796,12 +2796,12 @@ static bool secondary_engine_load_table(THD *thd, const TABLE &table,
   // Get handler to the secondary engine into which the table will be loaded.
   const bool is_partitioned = table.s->m_part_info != nullptr;
   unique_ptr_destroy_only<handler> handler(
-      get_new_handler(table.s, is_partitioned, thd->mem_root, hton));
+      get_new_handler(table.s, is_partitioned, thd.mem_root, hton));
 
   DBUG_EXECUTE_IF("before_secondary_engine_load_start", {
     const char action[] =
         "now SIGNAL before_load_start WAIT_FOR metadata_check_done";
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
   });
 
   // Load table from primary into secondary engine and add to change
@@ -2828,23 +2828,23 @@ static bool secondary_engine_load_table(THD *thd, const TABLE &table,
  *
  * @return True if error, false otherwise.
  */
-static bool secondary_engine_unload_table(THD *thd, const char *db_name,
+static bool secondary_engine_unload_table(THD &thd, const char *db_name,
                                           const char *table_name,
                                           const dd::Table &table_def,
                                           bool error_if_not_loaded) {
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, db_name, table_name, MDL_EXCLUSIVE));
 
   // Nothing to unload if table has no secondary engine defined.
   LEX_CSTRING secondary_engine;
   if (!table_def.options().exists("secondary_engine") ||
       table_def.options().get("secondary_engine", &secondary_engine,
-                              thd->mem_root)) {
+                              thd.mem_root)) {
     return false;
   }
 
   const bool is_partitioned = table_def.partition_type() != dd::Table::PT_NONE;
-  return secondary_engine_unload_table_inner(thd, db_name, table_name,
+  return secondary_engine_unload_table_inner(&thd, db_name, table_name,
                                              secondary_engine, is_partitioned,
                                              error_if_not_loaded);
 }
@@ -2980,7 +2980,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
   }
 
   // Drop table from secondary engine.
-  if (secondary_engine_unload_table(thd, table->db, table->table_name,
+  if (secondary_engine_unload_table(*thd, table->db, table->table_name,
                                     *table_def, false))
     return true; /* purecov: inspected */
 
@@ -3223,7 +3223,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
         MYSQL_STORAGE_ENGINE_PLUGIN, table);
   }
 
-  if (!atomic) result = trans_intermediate_ddl_commit(thd, result);
+  if (!atomic) result = trans_intermediate_ddl_commit(*thd, result);
 
   /*
     In DROP DATABASE we can safely skip updating dependent views belonging
@@ -3301,7 +3301,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
 
   *dropped_non_atomic_flag = false;
 
-  if (rm_table_sort_into_groups(thd, &drop_ctx, tables)) return true;
+  if (rm_table_sort_into_groups(*thd, &drop_ctx, tables)) return true;
 
   /*
     Go ahead only when all tables are from transactional engines.
@@ -3339,7 +3339,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
   }
 
   /* Check if we are about to violate any foreign keys. */
-  if (rm_table_check_fks(thd, &drop_ctx)) return true;
+  if (rm_table_check_fks(*thd, &drop_ctx)) return true;
 
   if (drop_ctx.if_exists && drop_ctx.has_any_nonexistent_tables()) {
     for (Table_ref *table : drop_ctx.nonexistent_tables) {
@@ -4043,7 +4043,7 @@ bool quick_rm_table(THD *thd, handlerton *base, const char *db,
   if (!dd::get_dictionary()->is_dd_table_name(db, table_name)) {
     bool result = dd::drop_table(thd, db, table_name, *table_def);
     if (!(flags & NO_DD_COMMIT))
-      result = trans_intermediate_ddl_commit(thd, result);
+      result = trans_intermediate_ddl_commit(*thd, result);
     if (result) {
       assert(thd->is_error() || thd->killed);
       return true;
@@ -4323,13 +4323,13 @@ TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def) {
 
 bool prepare_sp_create_field(THD *thd, Create_field *field_def) {
   if (field_def->sql_type == MYSQL_TYPE_SET) {
-    if (prepare_set_field(thd, field_def)) return true;
+    if (prepare_set_field(*thd, field_def)) return true;
   } else if (field_def->sql_type == MYSQL_TYPE_ENUM) {
-    if (prepare_enum_field(thd, field_def)) return true;
+    if (prepare_enum_field(*thd, field_def)) return true;
   } else if (field_def->sql_type == MYSQL_TYPE_BIT)
     field_def->treat_bit_as_char = true;
 
-  if (prepare_blob_field(thd, field_def, false)) return true;
+  if (prepare_blob_field(*thd, field_def, false)) return true;
 
   return prepare_pack_create_field(thd, field_def, HA_CAN_GEOMETRY);
 }
@@ -4583,7 +4583,7 @@ static inline bool is_json_pk_on_external_table(
           keytype == KEYTYPE_PRIMARY && sql_type == MYSQL_TYPE_JSON);
 }
 
-static bool prepare_set_field(THD *thd, Create_field *sql_field) {
+static bool prepare_set_field(THD &thd, Create_field *sql_field) {
   DBUG_TRACE;
   assert(sql_field->sql_type == MYSQL_TYPE_SET);
 
@@ -4598,7 +4598,7 @@ static bool prepare_set_field(THD *thd, Create_field *sql_field) {
       occupied memory at the same time when we free this
       sql_field -- at the end of execution.
     */
-    sql_field->interval = create_typelib(thd->mem_root, sql_field);
+    sql_field->interval = create_typelib(thd.mem_root, sql_field);
   }
 
   // Comma is an invalid character for SET names
@@ -4652,7 +4652,7 @@ static bool prepare_set_field(THD *thd, Create_field *sql_field) {
   return false;
 }
 
-static bool prepare_enum_field(THD *thd, Create_field *sql_field) {
+static bool prepare_enum_field(THD &thd, Create_field *sql_field) {
   DBUG_TRACE;
   assert(sql_field->sql_type == MYSQL_TYPE_ENUM);
 
@@ -4667,7 +4667,7 @@ static bool prepare_enum_field(THD *thd, Create_field *sql_field) {
       occupied memory at the same time when we free this
       sql_field -- at the end of execution.
     */
-    sql_field->interval = create_typelib(thd->mem_root, sql_field);
+    sql_field->interval = create_typelib(thd.mem_root, sql_field);
   }
 
   if (sql_field->constant_default != nullptr) {
@@ -4758,9 +4758,9 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
   }
 
   if (sql_field->sql_type == MYSQL_TYPE_SET) {
-    if (prepare_set_field(thd, sql_field)) return true;
+    if (prepare_set_field(*thd, sql_field)) return true;
   } else if (sql_field->sql_type == MYSQL_TYPE_ENUM) {
-    if (prepare_enum_field(thd, sql_field)) return true;
+    if (prepare_enum_field(*thd, sql_field)) return true;
   } else if (sql_field->sql_type == MYSQL_TYPE_BIT) {
     if (file->ha_table_flags() & HA_CAN_BIT_FIELD) {
       create_info->null_bits +=
@@ -4772,7 +4772,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
 
   const bool convert_to_character_set =
       (create_info->used_fields & HA_CREATE_USED_CHARSET);
-  if (prepare_blob_field(thd, sql_field, convert_to_character_set)) {
+  if (prepare_blob_field(*thd, sql_field, convert_to_character_set)) {
     return true;
   }
 
@@ -8829,7 +8829,7 @@ static bool set_table_default_charset(THD *thd, HA_CREATE_INFO *create_info,
         In this case the error is given
 */
 
-static bool prepare_blob_field(THD *thd, Create_field *sql_field,
+static bool prepare_blob_field(THD &thd, Create_field *sql_field,
                                bool convert_character_set) {
   DBUG_TRACE;
 
@@ -8841,7 +8841,7 @@ static bool prepare_blob_field(THD *thd, Create_field *sql_field,
     /* Convert long VARCHAR columns to TEXT or BLOB */
     char warn_buff[MYSQL_ERRMSG_SIZE];
 
-    if (sql_field->constant_default || thd->is_strict_mode()) {
+    if (sql_field->constant_default || thd.is_strict_mode()) {
       my_error(ER_TOO_BIG_FIELDLENGTH, MYF(0), sql_field->field_name,
                static_cast<ulong>(MAX_FIELD_VARCHARLENGTH /
                                   sql_field->charset->mbmaxlen));
@@ -8850,11 +8850,11 @@ static bool prepare_blob_field(THD *thd, Create_field *sql_field,
     sql_field->sql_type =
         get_blob_type_from_length(sql_field->max_display_width_in_bytes());
     sql_field->flags |= BLOB_FLAG;
-    snprintf(warn_buff, sizeof(warn_buff), ER_THD(thd, ER_AUTO_CONVERT),
+    snprintf(warn_buff, sizeof(warn_buff), ER_THD(&thd, ER_AUTO_CONVERT),
              sql_field->field_name,
              (sql_field->charset == &my_charset_bin) ? "VARBINARY" : "VARCHAR",
              (sql_field->charset == &my_charset_bin) ? "BLOB" : "TEXT");
-    push_warning(thd, Sql_condition::SL_NOTE, ER_AUTO_CONVERT, warn_buff);
+    push_warning(&thd, Sql_condition::SL_NOTE, ER_AUTO_CONVERT, warn_buff);
   }
 
   /*
@@ -9954,31 +9954,31 @@ static bool validate_table_encryption(THD *thd, HA_CREATE_INFO *create_info) {
   return false;
 }
 
-static void warn_on_deprecated_float_precision(THD *thd,
+static void warn_on_deprecated_float_precision(THD &thd,
                                                const Create_field &sql_field) {
   if (sql_field.decimals != DECIMAL_NOT_SPECIFIED) {
     if (sql_field.sql_type == MYSQL_TYPE_FLOAT ||
         sql_field.sql_type == MYSQL_TYPE_DOUBLE) {
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(&thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                   ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
+                   ER_THD(&thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
     }
   }
 }
 
-static void warn_on_deprecated_float_unsigned(THD *thd,
+static void warn_on_deprecated_float_unsigned(THD &thd,
                                               const Create_field &sql_field) {
   if ((sql_field.flags & UNSIGNED_FLAG) &&
       (sql_field.sql_type == MYSQL_TYPE_FLOAT ||
        sql_field.sql_type == MYSQL_TYPE_DOUBLE ||
        sql_field.sql_type == MYSQL_TYPE_NEWDECIMAL)) {
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                 ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
+                 ER_THD(&thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
   }
 }
 
-static void warn_on_deprecated_zerofill(THD *thd,
+static void warn_on_deprecated_zerofill(THD &thd,
                                         const Create_field &sql_field) {
   // The YEAR data type is implicitly ZEROFILL. Should only warn if it has been
   // declared explicitly as ZEROFILL, but that cannot be determined at this
@@ -9986,9 +9986,9 @@ static void warn_on_deprecated_zerofill(THD *thd,
   if (sql_field.sql_type == MYSQL_TYPE_YEAR) return;
 
   if (sql_field.flags & ZEROFILL_FLAG)
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                 ER_THD(thd, ER_WARN_DEPRECATED_ZEROFILL));
+                 ER_THD(&thd, ER_WARN_DEPRECATED_ZEROFILL));
 }
 
 /**
@@ -10098,9 +10098,9 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
   // pure CREATE TABLE is reported in the parser.
   if (!thd->lex->query_block->field_list_is_empty()) {
     for (const Create_field &sql_field : alter_info->create_list) {
-      warn_on_deprecated_float_precision(thd, sql_field);
-      warn_on_deprecated_float_unsigned(thd, sql_field);
-      warn_on_deprecated_zerofill(thd, sql_field);
+      warn_on_deprecated_float_precision(*thd, sql_field);
+      warn_on_deprecated_float_unsigned(*thd, sql_field);
+      warn_on_deprecated_zerofill(*thd, sql_field);
     }
   }
 
@@ -11666,7 +11666,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
   }
 
   if (!(flags & NO_DD_COMMIT))
-    result = trans_intermediate_ddl_commit(thd, result);
+    result = trans_intermediate_ddl_commit(*thd, result);
 
   if (result) {
     /*
@@ -11776,14 +11776,14 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
   /* reset secondary_load information copied from source table */
   local_create_info.secondary_load = false;
 
-  if (prepare_check_constraints_for_create_like_table(thd, src_table, table,
+  if (prepare_check_constraints_for_create_like_table(*thd, src_table, table,
                                                       &local_alter_info))
     return true;
 
   for (const Create_field &sql_field : local_alter_info.create_list) {
-    warn_on_deprecated_float_precision(thd, sql_field);
-    warn_on_deprecated_float_unsigned(thd, sql_field);
-    warn_on_deprecated_zerofill(thd, sql_field);
+    warn_on_deprecated_float_precision(*thd, sql_field);
+    warn_on_deprecated_float_unsigned(*thd, sql_field);
+    warn_on_deprecated_zerofill(*thd, sql_field);
   }
 
   /*
@@ -12545,7 +12545,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
       return true;
     }
     se_operation_start = std::chrono::steady_clock::now();
-    auto retval = secondary_engine_load_table(thd, *table_list->table,
+    auto retval = secondary_engine_load_table(*thd, *table_list->table,
                                               &skip_metadata_update);
     se_operation_end = std::chrono::steady_clock::now();
     if (retval) return true;
@@ -12574,7 +12574,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
     }
     se_operation_start = std::chrono::steady_clock::now();
     auto retval = secondary_engine_unload_table(
-        thd, table_list->db, table_list->table_name, *table_def, true);
+        *thd, table_list->db, table_list->table_name, *table_def, true);
     se_operation_end = std::chrono::steady_clock::now();
     if (retval) return true;
   }
@@ -14027,7 +14027,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
                             new_hton, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   } else {
-    if (collect_fk_children(thd, old_table_def, MDL_EXCLUSIVE, &mdl_requests))
+    if (collect_fk_children(*thd, old_table_def, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   }
 
@@ -14323,7 +14323,7 @@ static bool remove_secondary_engine(THD *thd, const Table_ref &table,
                                            thd->variables.lock_wait_timeout))
     return true;
 
-  return secondary_engine_unload_table(thd, table.db, table.table_name,
+  return secondary_engine_unload_table(*thd, table.db, table.table_name,
                                        *old_table_def, false);
 }
 
@@ -14953,7 +14953,7 @@ cleanup2:
         (drop_table_def != nullptr)) {
       const bool result = dd::drop_table(thd, alter_ctx->new_db,
                                          alter_ctx->tmp_name, *drop_table_def);
-      (void)trans_intermediate_ddl_commit(thd, result);
+      (void)trans_intermediate_ddl_commit(*thd, result);
     }
   }
 
@@ -16785,7 +16785,7 @@ static bool simple_rename_or_index_change(
 
         // Update the changes
         bool result = thd->dd_client()->update(tab_obj);
-        if (!atomic_ddl) result = trans_intermediate_ddl_commit(thd, result);
+        if (!atomic_ddl) result = trans_intermediate_ddl_commit(*thd, result);
         if (result) error = -1;
       }
     }
@@ -17445,7 +17445,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       return true;
   }
 
-  if (validate_secondary_engine_option(thd, *alter_info, *create_info,
+  if (validate_secondary_engine_option(*thd, *alter_info, *create_info,
                                        *table_list->table))
     return true;
 
@@ -17695,7 +17695,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                                 &mdl_requests))
           return true;
       } else {
-        if (collect_fk_children(thd, old_table_def, MDL_SHARED_UPGRADABLE,
+        if (collect_fk_children(*thd, old_table_def, MDL_SHARED_UPGRADABLE,
                                 &mdl_requests))
           return true;
       }
@@ -17868,7 +17868,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
     table_list->partition_names = &alter_info->partition_names;
     if (secondary_engine_unload_table(
-            thd, table_list->db, table_list->table_name, *table_def, false))
+            *thd, table_list->db, table_list->table_name, *table_def, false))
       return true;
   }
 
@@ -17918,7 +17918,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     return true;
 
   // Prepare check constraints for alter table operation.
-  if (prepare_check_constraints_for_alter(thd, table, alter_info, &alter_ctx))
+  if (prepare_check_constraints_for_alter(*thd, table, alter_info, &alter_ctx))
     return true;
 
   if (mysql_prepare_alter_table(thd, old_table_def, table, create_info,
@@ -18396,7 +18396,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         // Delete temporary table object from data dictionary.
         const bool result = dd::drop_table(thd, alter_ctx.new_db,
                                            alter_ctx.tmp_name, *table_def);
-        (void)trans_intermediate_ddl_commit(thd, result);
+        (void)trans_intermediate_ddl_commit(*thd, result);
       }
 
       is_noop = true;
@@ -18548,7 +18548,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       names).
     */
     if (alter_ctx.is_database_changed()) {
-      if (collect_fk_names(thd, alter_ctx.new_db, table_def, &mdl_requests))
+      if (collect_fk_names(*thd, alter_ctx.new_db, table_def, &mdl_requests))
         goto err_new_table_cleanup;
     } else {
       if (collect_fk_names_for_new_fks(
@@ -18972,7 +18972,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         not done this in the above mysql_rename_table() call.
       */
       (!atomic_replace && (new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
-       trans_intermediate_ddl_commit(thd, false))) {
+       trans_intermediate_ddl_commit(*thd, false))) {
     // Rename failed, delete the temporary table.
     if (!atomic_replace) {
       if (new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) {
@@ -18981,7 +18981,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
           FK changes have failed without cleaning up after themselves,
           we need to do this now.
         */
-        (void)trans_intermediate_ddl_commit(thd, true);
+        (void)trans_intermediate_ddl_commit(*thd, true);
       }
 
       /*
@@ -19049,7 +19049,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       both table version exists. Adjust check constraint names in old table
       version.
     */
-    if (adjust_check_constraint_names_for_old_table_version(thd, alter_ctx.db,
+    if (adjust_check_constraint_names_for_old_table_version(*thd, alter_ctx.db,
                                                             backup_table))
       goto err_with_mdl;
 
@@ -19234,7 +19234,7 @@ err_new_table_cleanup:
           assert(drop_table_def != nullptr);
           const bool result = dd::drop_table(
               thd, alter_ctx.new_db, alter_ctx.tmp_name, *drop_table_def);
-          (void)trans_intermediate_ddl_commit(thd, result);
+          (void)trans_intermediate_ddl_commit(*thd, result);
         }
       } else  // Remove from both DD and SE.
         (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
@@ -19969,14 +19969,14 @@ static bool check_engine(const char *db_name, const char *table_name,
                                         generated check constraint name.
   @param       skip_validation          Skip generated name validation.
 */
-static bool generate_check_constraint_name(THD *thd, const char *table_name,
+static bool generate_check_constraint_name(THD &thd, const char *table_name,
                                            uint ordinal_number,
                                            LEX_STRING &name,
                                            bool skip_validation) {
   // Allocate memory for name.
   const size_t generated_name_len =
       strlen(table_name) + sizeof(dd::CHECK_CONSTRAINT_NAME_SUBSTR) + 11 + 1;
-  name.str = (char *)thd->mem_root->Alloc(generated_name_len);
+  name.str = (char *)thd.mem_root->Alloc(generated_name_len);
   if (name.str == nullptr) return true;  // OOM
 
   // Prepare name for check constraint.
@@ -20009,9 +20009,9 @@ static bool generate_check_constraint_name(THD *thd, const char *table_name,
   @retval           true                     Failure.
 */
 static bool push_check_constraint_mdl_request_to_list(
-    THD *thd, const char *db, const char *cc_name,
+    THD &thd, const char *db, const char *cc_name,
     MDL_request_list &cc_mdl_request_list) {
-  assert(thd != nullptr && db != nullptr && cc_name != nullptr);
+  assert(db != nullptr && cc_name != nullptr);
 
   /*
     Check constraint names are case insensitive. Hence lowercasing names for
@@ -20021,7 +20021,7 @@ static bool push_check_constraint_mdl_request_to_list(
   strmake(lc_cc_name, cc_name, NAME_LEN);
   my_casedn_str(system_charset_info, lc_cc_name);
 
-  MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+  MDL_request *mdl_request = new (thd.mem_root) MDL_request;
   if (mdl_request == nullptr) return true;  // OOM
   MDL_REQUEST_INIT(mdl_request, MDL_key::CHECK_CONSTRAINT, db, lc_cc_name,
                    MDL_EXCLUSIVE, MDL_STATEMENT);
@@ -20050,7 +20050,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
     // If check constraint name is omitted then generate name.
     if (cc_spec->name.length == 0) {
       if (generate_check_constraint_name(
-              thd, table_name, ++cc_max_generated_number, cc_spec->name, false))
+              *thd, table_name, ++cc_max_generated_number, cc_spec->name, false))
         return true;
     }
 
@@ -20059,7 +20059,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
 
     // Create MDL request for the check constraint.
     if (push_check_constraint_mdl_request_to_list(
-            thd, db_name, cc_spec->name.str, cc_mdl_request_list))
+            *thd, db_name, cc_spec->name.str, cc_mdl_request_list))
       return true;
   }
 
@@ -20120,7 +20120,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
   @retval           true                  Failure.
 */
 static bool prepare_check_constraints_for_create_like_table(
-    THD *thd, Table_ref *src_table, Table_ref *target_table,
+    THD &thd, Table_ref *src_table, Table_ref *target_table,
     Alter_info *alter_info) {
   DBUG_TRACE;
   MDL_request_list cc_mdl_request_list;
@@ -20129,7 +20129,7 @@ static bool prepare_check_constraints_for_create_like_table(
   if (src_table->table->table_check_constraint_list != nullptr) {
     for (auto &table_cc : *src_table->table->table_check_constraint_list) {
       Sql_check_constraint_spec *cc_spec =
-          new (thd->mem_root) Sql_check_constraint_spec;
+          new (thd.mem_root) Sql_check_constraint_spec;
       if (cc_spec == nullptr) return true;  // OOM
 
       // For create like table, all the check constraint names are generated to
@@ -20158,11 +20158,11 @@ static bool prepare_check_constraints_for_create_like_table(
     }
   }
 
-  DEBUG_SYNC(thd, "before_acquiring_lock_on_check_constraints");
-  if (thd->mdl_context.acquire_locks(&cc_mdl_request_list,
-                                     thd->variables.lock_wait_timeout))
+  DEBUG_SYNC(&thd, "before_acquiring_lock_on_check_constraints");
+  if (thd.mdl_context.acquire_locks(&cc_mdl_request_list,
+                                    thd.variables.lock_wait_timeout))
     return true;
-  DEBUG_SYNC(thd, "after_acquiring_lock_on_check_constraints");
+  DEBUG_SYNC(&thd, "after_acquiring_lock_on_check_constraints");
 
   return false;
 }
@@ -20186,11 +20186,11 @@ static bool prepare_check_constraints_for_create_like_table(
   @retval           true                     Failure.
 */
 static bool prepare_check_constraints_for_alter(
-    THD *thd, const TABLE *table, Alter_info *alter_info,
+    THD &thd, const TABLE *table, Alter_info *alter_info,
     Alter_table_ctx *alter_tbl_ctx) {
   DBUG_TRACE;
   MDL_request_list cc_mdl_request_list;
-  Sql_check_constraint_spec_list new_check_cons_list(thd->mem_root);
+  Sql_check_constraint_spec_list new_check_cons_list(thd.mem_root);
   uint cc_max_generated_number = 0;
   const uint table_name_len = strlen(alter_tbl_ctx->table_name);
 
@@ -20198,7 +20198,7 @@ static bool prepare_check_constraints_for_alter(
     Do not process check constraint specification list if master is on version
     not supporting check constraints feature.
   */
-  if (is_slave_with_master_without_check_constraints_support(thd)) {
+  if (is_slave_with_master_without_check_constraints_support(&thd)) {
     alter_info->check_constraint_spec_list.clear();
     return false;
   }
@@ -20299,7 +20299,7 @@ static bool prepare_check_constraints_for_alter(
         continue;
 
       Sql_check_constraint_spec *cc_spec =
-          new (thd->mem_root) Sql_check_constraint_spec;
+          new (thd.mem_root) Sql_check_constraint_spec;
       if (cc_spec == nullptr) return true;  // OOM
 
       bool is_generated_name = dd::is_generated_check_constraint_name(
@@ -20332,7 +20332,7 @@ static bool prepare_check_constraints_for_alter(
                                            cc_spec->name, true))
           return true;
       } else {
-        lex_string_strmake(thd->mem_root, &cc_spec->name, table_cc.name().str,
+        lex_string_strmake(thd.mem_root, &cc_spec->name, table_cc.name().str,
                            table_cc.name().length);
         if (cc_spec->name.str == nullptr) return true;  // OOM
       }
@@ -20524,7 +20524,7 @@ static bool prepare_check_constraints_for_alter(
       char temp_name_buf[prefix_len + process_id_len + thread_id_len + id_len +
                          (separator_len * 3) + 1];
       snprintf(temp_name_buf, sizeof(temp_name_buf), "#cc_%lu_%u_%lu",
-               current_pid, thd->thread_id(), id++);
+               current_pid, thd.thread_id(), id++);
 
       // Create MDL request for the temp check constraint name.
       if (push_check_constraint_mdl_request_to_list(
@@ -20534,31 +20534,31 @@ static bool prepare_check_constraints_for_alter(
       cc->is_alter_mode = true;
       cc->alias_name.length = strlen(temp_name_buf);
       cc->alias_name.str =
-          strmake_root(thd->mem_root, temp_name_buf, cc->alias_name.length);
+          strmake_root(thd.mem_root, temp_name_buf, cc->alias_name.length);
     }
   }
 
   // Acquire MDL lock on all the MDL_request prepared in this method.
-  DEBUG_SYNC(thd, "before_acquiring_lock_on_check_constraints");
-  if (thd->mdl_context.acquire_locks(&cc_mdl_request_list,
-                                     thd->variables.lock_wait_timeout))
+  DEBUG_SYNC(&thd, "before_acquiring_lock_on_check_constraints");
+  if (thd.mdl_context.acquire_locks(&cc_mdl_request_list,
+                                    thd.variables.lock_wait_timeout))
     return true;
-  DEBUG_SYNC(thd, "after_acquiring_lock_on_check_constraints");
+  DEBUG_SYNC(&thd, "after_acquiring_lock_on_check_constraints");
 
   /*
     Make sure new check constraint names do not conflict with any existing check
     constraint names before starting expensive ALTER operation.
   */
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(&thd);
   const dd::Schema *new_schema = nullptr;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (mdl_locker.ensure_locked(alter_tbl_ctx->new_db) ||
-      thd->dd_client()->acquire(alter_tbl_ctx->new_db, &new_schema))
+      thd.dd_client()->acquire(alter_tbl_ctx->new_db, &new_schema))
     return true;
   bool exists = false;
   for (auto cc_name : new_cc_names) {
-    if (thd->dd_client()->check_constraint_exists(*new_schema, cc_name,
-                                                  &exists))
+    if (thd.dd_client()->check_constraint_exists(*new_schema, cc_name,
+                                                 &exists))
       return true;
     if (exists) {
       my_error(ER_CHECK_CONSTRAINT_DUP_NAME, MYF(0), cc_name);
@@ -20636,7 +20636,7 @@ static void reset_check_constraints_alter_mode(dd::Table *new_table) {
   @returns false - Success, true - Failure.
 */
 static bool adjust_check_constraint_names_for_old_table_version(
-    THD *thd, const char *old_table_db, dd::Table *old_table) {
+    THD &thd, const char *old_table_db, dd::Table *old_table) {
   MDL_request_list mdl_requests;
   for (dd::Check_constraint *cc : *old_table->check_constraints()) {
     const int prefix_len = 4;  // #cc_
@@ -20657,8 +20657,8 @@ static bool adjust_check_constraint_names_for_old_table_version(
     cc->set_name(temp_cc_name);
   }
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -20759,7 +20759,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
 
   // Push lock requests for the check constraints defined on db.table_name.
   for (auto &cc : table_def->check_constraints()) {
-    if (push_check_constraint_mdl_request_to_list(thd, db, cc->name().c_str(),
+    if (push_check_constraint_mdl_request_to_list(*thd, db, cc->name().c_str(),
                                                   mdl_requests))
       return true;
   }
@@ -20780,7 +20780,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
                           sizeof(dd::CHECK_CONSTRAINT_NAME_SUBSTR) - 1,
                       &end, 10);
       LEX_STRING name;
-      if (generate_check_constraint_name(thd, target_table_name, number, name,
+      if (generate_check_constraint_name(*thd, target_table_name, number, name,
                                          true))
         return true;
       cc_name = name.str;
@@ -20792,7 +20792,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
     */
     if ((is_generated_name ||
          my_strcasecmp(table_alias_charset, db, target_db)) &&
-        push_check_constraint_mdl_request_to_list(thd, target_db, cc_name,
+        push_check_constraint_mdl_request_to_list(*thd, target_db, cc_name,
                                                   mdl_requests))
       return true;
   }
@@ -20844,7 +20844,7 @@ bool lock_check_constraint_names(THD *thd, Table_ref *tables) {
 
     for (auto &cc : table_def->check_constraints()) {
       if (push_check_constraint_mdl_request_to_list(
-              thd, table->db, cc->name().c_str(), mdl_requests))
+              *thd, table->db, cc->name().c_str(), mdl_requests))
         return false;
     }
   }
