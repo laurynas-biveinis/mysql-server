@@ -172,7 +172,7 @@ LEX_CSTRING PARSE_GCOL_KEYWORD = {STRING_WITH_LEN("parse_gcol_expr")};
 static Item_ident *create_view_field(THD *thd, Table_ref *view,
                                      Item **field_ref, const char *name,
                                      Name_resolution_context *context);
-static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
+static void open_table_error(THD &thd, TABLE_SHARE *share, int error,
                              int db_errno);
 
 inline bool is_system_table_name(const char *name, size_t length);
@@ -1207,7 +1207,7 @@ static ulong get_form_pos(File file, uchar *head) {
   @retval non-0  Error number (@sa open_table_def() for details).
 */
 
-static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
+static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
                                FRM_context *frm_context, uint new_frm_ver,
                                uint field_idx, uchar *strpos,
                                uchar *format_section_fields, char **comment_pos,
@@ -1267,7 +1267,7 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
                         1 - field is physically stored
         byte 5-...  = generated column expression (text data)
       */
-      gcol_info = new (thd->mem_root) Value_generator();
+      gcol_info = new (thd.mem_root) Value_generator();
       if ((uint)(*gcol_screen_pos)[0] != 1) return 4;
 
       gcol_info_length = uint2korr(*gcol_screen_pos + 1);
@@ -1333,8 +1333,8 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
     LogErr(ERROR_LEVEL, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
-                        ER_THD(thd, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD),
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
+                        ER_THD(&thd, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
     share->crashed = true;  // Marker for CHECK TABLE
@@ -1344,8 +1344,8 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
     LogErr(ERROR_LEVEL, ER_TABLE_INCOMPATIBLE_YEAR_FIELD,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
-                        ER_THD(thd, ER_TABLE_INCOMPATIBLE_YEAR_FIELD),
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
+                        ER_THD(&thd, ER_TABLE_INCOMPATIBLE_YEAR_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
     share->crashed = true;
@@ -1366,7 +1366,7 @@ static int make_field_from_frm(THD *thd, TABLE_SHARE *share,
   if (unireg == FRM_context::NEXT_NUMBER) auto_flags |= Field::NEXT_NUMBER;
 
   share->field[field_idx] = reg_field = make_field(
-      thd->mem_root, share,
+      thd.mem_root, share,
       share->default_values - 1 + recpos,  // recpos starts from 1.
       (uint32)field_length, *null_pos, *null_bit_pos, field_type, charset,
       geom_type, auto_flags,
@@ -1439,7 +1439,7 @@ static const longlong FRM_VER_TRUE_VARCHAR = (FRM_VER + 4); /* 10 */
   @param  file        File handle
 */
 
-static int open_binary_frm(THD *thd, TABLE_SHARE *share,
+static int open_binary_frm(THD &thd, TABLE_SHARE *share,
                            FRM_context *frm_context, uchar *head, File file) {
   int error, errarg = 0;
   uint new_frm_ver, field_pack_length, new_field_pack_flag;
@@ -1492,7 +1492,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
 
   if (*(head + 61) &&
       !(frm_context->default_part_db_type = ha_checktype(
-            thd, (enum legacy_db_type)(uint) * (head + 61), true, false)))
+            &thd, (enum legacy_db_type)(uint) * (head + 61), true, false)))
     goto err;
   DBUG_PRINT("info", ("default_part_db_type = %u", head[61]));
   legacy_db_type = (enum legacy_db_type)(uint) * (head + 3);
@@ -1504,7 +1504,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
   if (legacy_db_type > DB_TYPE_UNKNOWN &&
       legacy_db_type < DB_TYPE_FIRST_DYNAMIC)
     share->db_plugin = ha_lock_engine(
-        nullptr, ha_checktype(thd, legacy_db_type, false, false));
+        nullptr, ha_checktype(&thd, legacy_db_type, false, false));
   share->db_create_options = db_create_options = uint2korr(head + 30);
   share->db_options_in_use = share->db_create_options;
   share->mysql_version = uint4korr(head + 51);
@@ -1693,7 +1693,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
       name.str = (char *)next_chunk + 2;
       name.length = str_db_type_length;
 
-      plugin_ref tmp_plugin = ha_resolve_by_name(thd, &name, false);
+      plugin_ref tmp_plugin = ha_resolve_by_name(&thd, &name, false);
       if (tmp_plugin != nullptr &&
           !plugin_equals(tmp_plugin, share->db_plugin)) {
         if (legacy_db_type > DB_TYPE_UNKNOWN &&
@@ -1845,10 +1845,10 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
       share->tablespace = nullptr;
       if (tablespace_length) {
         Tablespace_name_error_handler error_handler;
-        thd->push_internal_handler(&error_handler);
+        thd.push_internal_handler(&error_handler);
         const bool name_check_error =
             validate_tablespace_name_length(tablespace);
-        thd->pop_internal_handler();
+        thd.pop_internal_handler();
         if (!name_check_error &&
             !(share->tablespace = strmake_root(&share->mem_root, tablespace,
                                                tablespace_length + 1))) {
@@ -1977,7 +1977,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
   /* Allocate handler */
   if (!(handler_file =
             get_new_handler(share, share->partition_info_str_len != 0,
-                            thd->mem_root, share->db_type())))
+                            thd.mem_root, share->db_type())))
     goto err;
 
   if (handler_file->set_ha_share_ref(&share->ha_share)) goto err;
@@ -2184,7 +2184,7 @@ static int open_binary_frm(THD *thd, TABLE_SHARE *share,
             key_part->length = (uint16)field->key_length();
             LogErr(ERROR_LEVEL, ER_TABLE_WRONG_KEY_DEFINITION,
                    share->table_name.str, share->table_name.str);
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(&thd, Sql_condition::SL_WARNING,
                                 ER_CRASHED_ON_USAGE,
                                 "Found wrong key definition in %s; "
                                 "Please do \"ALTER TABLE `%s` FORCE\" to fix "
@@ -2418,7 +2418,7 @@ static bool validate_value_generator_expr(Item *expr,
   @retval true An error occurred, something was wrong with the function.
   @retval false Ok, generated expression is fixed successfully
  */
-static bool fix_value_generator_fields(THD *thd, TABLE *table,
+static bool fix_value_generator_fields(THD &thd, TABLE *table,
                                        Value_generator *val_generator,
                                        Value_generator_source source,
                                        const char *source_name, Field *field) {
@@ -2435,7 +2435,7 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
   if (source == VGS_GENERATED_COLUMN)
     functional_index_error_handler =
         std::unique_ptr<Functional_index_error_handler>(
-            new Functional_index_error_handler(field, thd));
+            new Functional_index_error_handler(field, &thd));
 
   // Set up a Table_ref object for the table.
   Table_ref tables;
@@ -2448,11 +2448,11 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
   // Set the database name
   tables.db = table->s->db.str;
 
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
   table->get_fields_in_item_tree = true;
 
   // Save the name resolution context and use_only_table_context
-  Name_resolution_context *context = thd->lex->current_context();
+  Name_resolution_context *context = thd.lex->current_context();
   Table_ref *save_table_list = context->table_list;
   Table_ref *save_first_table = context->first_name_resolution_table;
   Table_ref *save_last_table = context->last_name_resolution_table;
@@ -2462,10 +2462,10 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
   Item_ident::Change_context ctx(context);
   val_generator_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
                            (uchar *)&ctx);
-  const bool save_use_only_table_context = thd->lex->use_only_table_context;
-  thd->lex->use_only_table_context = true;
+  const bool save_use_only_table_context = thd.lex->use_only_table_context;
+  thd.lex->use_only_table_context = true;
 
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
   std::string where_str;
   if (source == VGS_GENERATED_COLUMN || source == VGS_DEFAULT_EXPRESSION) {
     if (field->is_field_for_functional_index()) {
@@ -2482,12 +2482,12 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
     where_str.append(source_name);
     where_str.append(STRING_WITH_LEN(" expression"));
   }
-  thd->where = where_str.c_str();
+  thd.where = where_str.c_str();
 
   bool charset_switched = false;
   const CHARSET_INFO *saved_collation_connection = Item::default_charset();
   if (saved_collation_connection != table->s->table_charset) {
-    thd->variables.collation_connection = table->s->table_charset;
+    thd.variables.collation_connection = table->s->table_charset;
     charset_switched = true;
   }
 
@@ -2496,14 +2496,14 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
 
   // Fix the fields for the value generator expression
   Item *new_func = val_generator_expr;
-  const int fix_fields_error = val_generator_expr->fix_fields(thd, &new_func);
+  const int fix_fields_error = val_generator_expr->fix_fields(&thd, &new_func);
 
   // Restore the current connection character set and collation.
   if (charset_switched)
-    thd->variables.collation_connection = saved_collation_connection;
+    thd.variables.collation_connection = saved_collation_connection;
 
   // Restore the original name resolution context
-  thd->lex->use_only_table_context = save_use_only_table_context;
+  thd.lex->use_only_table_context = save_use_only_table_context;
   context->table_list = save_table_list;
   context->first_name_resolution_table = save_first_table;
   context->last_name_resolution_table = save_last_table;
@@ -2530,7 +2530,7 @@ static bool fix_value_generator_fields(THD *thd, TABLE *table,
                ("Field in generated column function not part of table"));
     return true;
   }
-  thd->where = save_where;
+  thd.where = save_where;
 
   // Check whether the expression is valid as a value generator.
   if (validate_value_generator_expr(val_generator_expr, source, source_name,
@@ -2707,7 +2707,7 @@ bool unpack_value_generator(THD &thd, TABLE *table,
   }
 
   // Fix and validate the Item tree
-  if (fix_value_generator_fields(&thd, table, *val_generator, source,
+  if (fix_value_generator_fields(thd, table, *val_generator, source,
                                  source_name, field)) {
     // During CREATE/ALTER TABLE it is ok to receive errors here.
     // It is not ok if it happens during the opening of an frm
@@ -3341,7 +3341,7 @@ err:
     mysql_mutex_unlock(&LOCK_open);
     outparam->histograms = nullptr;
   }
-  if (!error_reported) open_table_error(thd, share, error, my_errno());
+  if (!error_reported) open_table_error(*thd, share, error, my_errno());
   if (outparam->file != nullptr) {
     ::destroy_at(outparam->file);
   }
@@ -3478,7 +3478,7 @@ void free_blob_buffers_and_reset(TABLE *table, uint32 size) {
 
 /* error message when opening a table definition */
 
-static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
+static void open_table_error(THD &thd, TABLE_SHARE *share, int error,
                              int db_errno) {
   int err_no;
   char buff[FN_REFLEN];
@@ -3516,7 +3516,7 @@ static void open_table_error(THD *thd, TABLE_SHARE *share, int error,
 
       if (share->db_type() != nullptr) {
         if ((file = get_new_handler(share, share->m_part_info != nullptr,
-                                    thd->mem_root, share->db_type()))) {
+                                    thd.mem_root, share->db_type()))) {
           if (!file->ht->file_extensions ||
               !(datext = file->ht->file_extensions[0]))
             datext = "";
@@ -4688,13 +4688,13 @@ bool Table_ref::create_field_translation(THD *thd) {
   @returns  false for success, true for error
 */
 
-static bool merge_join_conditions(THD *thd, Table_ref *table, Item **pcond) {
+static bool merge_join_conditions(THD &thd, Table_ref *table, Item **pcond) {
   DBUG_TRACE;
 
   *pcond = nullptr;
   DBUG_PRINT("info", ("alias: %s", table->alias));
   if (table->join_cond()) {
-    if (!(*pcond = table->join_cond()->copy_andor_structure(thd)))
+    if (!(*pcond = table->join_cond()->copy_andor_structure(&thd)))
       return true; /* purecov: inspected */
   }
   if (!table->nested_join) return false;
@@ -4754,7 +4754,7 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   if (!check_option_processed) {
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
     if ((with_check || is_cascaded) &&
-        merge_join_conditions(thd, this, &check_option))
+        merge_join_conditions(*thd, this, &check_option))
       return true; /* purecov: inspected */
 
     for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
@@ -4805,7 +4805,7 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   if (!replace_filter_processed) {
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-    if (merge_join_conditions(thd, this, &replace_filter))
+    if (merge_join_conditions(*thd, this, &replace_filter))
       return true; /* purecov: inspected */
     for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
       if (tbl->replace_filter) {
@@ -6963,7 +6963,7 @@ int Table_ref::fetch_number_of_rows(ha_rows fallback_estimate) {
   @retval false otherwise
 */
 
-static bool add_derived_key(THD *thd, List<Derived_key> &derived_key_list,
+static bool add_derived_key(THD &thd, List<Derived_key> &derived_key_list,
                             Field *field, table_map ref_by_tbl) {
   uint key = 0;
   Derived_key *entry = nullptr;
@@ -6986,11 +6986,11 @@ static bool add_derived_key(THD *thd, List<Derived_key> &derived_key_list,
   /* Add new possible key if nothing is found. */
   if (!entry) {
     key++;
-    entry = new (thd->mem_root) Derived_key();
+    entry = new (thd.mem_root) Derived_key();
     if (!entry) return true;
     entry->referenced_by = ref_by_tbl;
     entry->used_fields.clear_all();
-    if (derived_key_list.push_back(entry, thd->mem_root)) return true;
+    if (derived_key_list.push_back(entry, thd.mem_root)) return true;
   }
   /* Don't create keys longer than REF access can use. */
   if (entry->used_fields.bits_set() < MAX_REF_PARTS) {
@@ -7048,11 +7048,11 @@ bool Table_ref::update_derived_keys(THD *thd, Field *field, Item **values,
     if (!tables || values[i]->real_item()->type() != Item::FIELD_ITEM) continue;
     for (table_map tbl = 1; tables >= tbl; tbl <<= 1) {
       if (!(tables & tbl)) continue;
-      if (add_derived_key(thd, derived_key_list, field, tbl)) return true;
+      if (add_derived_key(*thd, derived_key_list, field, tbl)) return true;
     }
   }
   /* Extend key which includes all referenced fields. */
-  if (add_derived_key(thd, derived_key_list, field, table_map{0})) {
+  if (add_derived_key(*thd, derived_key_list, field, table_map{0})) {
     return true;
   }
 
@@ -8271,7 +8271,7 @@ const histograms::Histogram *TABLE::find_histogram(uint field_index) const {
   @retval  -2     Less severe error, file can safely be ignored (used for
                   ndbinfo tables when ndbinfo storage engine is not enabled)
 */
-static int read_frm_file(THD *thd, TABLE_SHARE *share, FRM_context *frm_context,
+static int read_frm_file(THD &thd, TABLE_SHARE *share, FRM_context *frm_context,
                          const std::string &table,
                          bool is_fix_view_cols_and_deps) {
   File file;
@@ -8383,7 +8383,7 @@ int create_table_share_for_upgrade(THD &thd, const char *path,
   mysql_mutex_init(key_TABLE_SHARE_LOCK_ha_data, &share->LOCK_ha_data,
                    MY_MUTEX_INIT_FAST);
 
-  const auto r = read_frm_file(&thd, share, frm_context, table_name,
+  const auto r = read_frm_file(thd, share, frm_context, table_name,
                                is_fix_view_cols_and_deps);
   if (r != 0) {
     free_table_share(share);
