@@ -282,10 +282,10 @@ static inline bool report_no_referenced_row_error(
  *
  * @return TABLE*             TABLE instance if found, otherwise nullptr.
  */
-static TABLE *find_fk_table_from_open_tables(THD *thd, const char *db_name,
+static TABLE *find_fk_table_from_open_tables(const THD &thd, const char *db_name,
                                              const char *table_name,
                                              const char *fk_name) {
-  for (TABLE *table = thd->open_tables; table; table = table->next) {
+  for (TABLE *table = thd.open_tables; table; table = table->next) {
     if (table->open_for_fk_name == nullptr) continue;
     // Evengthough, FK names are unique to DB, table_name should also be
     // compared because both parent table and child table use the same foreign
@@ -604,8 +604,8 @@ static bool get_foreign_key_table(THD *thd, const char *db_name,
                     db_name, table_name, open_table));
   if (!open_table) {
     // search by fk_name
-    TABLE *fk_tbl =
-        find_fk_table_from_open_tables(thd, db_name, table_name, fk_name);
+    auto *fk_tbl =
+        find_fk_table_from_open_tables(*thd, db_name, table_name, fk_name);
     if (fk_tbl != nullptr && fk_tbl->file->inited == 0) {
       // Table is already opened and scan on table is not yet started.
       if (!is_fk_cascade(fk_tbl, dml_type, fk_name) ||
@@ -1668,7 +1668,7 @@ bool check_all_child_fk_ref(THD *thd, const TABLE *table,
 
 bool is_foreign_key_table_opened(THD *thd, const char *db_name,
                                  const char *table_name, const char *fk_name) {
-  TABLE *fk_table =
-      find_fk_table_from_open_tables(thd, db_name, table_name, fk_name);
+  auto *fk_table =
+      find_fk_table_from_open_tables(*thd, db_name, table_name, fk_name);
   return fk_table != nullptr;
 }
