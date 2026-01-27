@@ -139,9 +139,9 @@ bool SortFileIndirectIterator::DoInit() {
   return false;
 }
 
-static int HandleError(THD *thd, TABLE *table, int error) {
-  if (thd->killed) {
-    thd->send_kill_message();
+static int HandleError(THD &thd, TABLE *table, int error) {
+  if (thd.killed) {
+    thd.send_kill_message();
     return 1;
   }
 
@@ -179,7 +179,7 @@ int SortFileIndirectIterator::DoRead() {
         skip = true;
         break;
       } else if (tmp != 0) {
-        return HandleError(thd(), table, tmp);
+        return HandleError(*thd(), table, tmp);
       }
     }
     if (skip) {
@@ -385,7 +385,7 @@ int SortBufferIndirectIterator::DoRead() {
         skip = true;
         break;
       } else if (tmp != 0) {
-        return HandleError(thd(), table, tmp);
+        return HandleError(*thd(), table, tmp);
       }
     }
     if (skip) {
