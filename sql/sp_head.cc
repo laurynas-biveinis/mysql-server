@@ -1596,16 +1596,16 @@ struct SP_TABLE {
 
   @param thd  Thread context.
 */
-static void reset_start_time_for_sp(THD *thd) {
-  if (thd->in_sub_stmt) return;
+static void reset_start_time_for_sp(THD &thd) {
+  if (thd.in_sub_stmt) return;
 
   /*
     First investigate if there is a cached time stamp
   */
-  if (thd->user_time.tv_sec || thd->user_time.tv_usec)
-    thd->start_time = thd->user_time;
+  if (thd.user_time.tv_sec || thd.user_time.tv_usec)
+    thd.start_time = thd.user_time;
   else
-    my_micro_time_to_timeval(my_micro_time(), &thd->start_time);
+    my_micro_time_to_timeval(my_micro_time(), &thd.start_time);
 }
 
 /**
@@ -2208,7 +2208,7 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       procedure. This is only done for SP since time is suppose to be constant
       during execution of triggers and functions.
     */
-    reset_start_time_for_sp(thd);
+    reset_start_time_for_sp(*thd);
 
     /*
       We have to set thd->stmt_arena before executing the instruction

@@ -434,15 +434,15 @@ bool Query_expression::prepare(THD *thd, Query_result *sel_result,
 /// or not that scan is sorted. When the iterators have been created, we know
 /// that the final decision has been made, so we do it right after the iterators
 /// have been created.
-static bool finalize_full_text_functions(THD *thd,
+static bool finalize_full_text_functions(THD &thd,
                                          Query_expression *query_expression) {
-  assert(thd->lex->using_hypergraph_optimizer());
-  for (Query_expression *qe = query_expression; qe != nullptr;
+  assert(thd.lex->using_hypergraph_optimizer());
+  for (auto *qe = query_expression; qe != nullptr;
        qe = qe->next_query_expression()) {
-    for (Query_block *qb = qe->first_query_block(); qb != nullptr;
+    for (auto *qb = qe->first_query_block(); qb != nullptr;
          qb = qb->next_query_block()) {
       if (qb->has_ft_funcs()) {
-        if (init_ftfuncs(thd, qb)) {
+        if (init_ftfuncs(&thd, qb)) {
           return true;
         }
       }
@@ -672,7 +672,7 @@ bool Query_expression::create_iterators(THD *thd) {
   if (m_root_iterator == nullptr) return true;
 
   if (thd->lex->using_hypergraph_optimizer()) {
-    if (finalize_full_text_functions(thd, this)) {
+    if (finalize_full_text_functions(*thd, this)) {
       return true;
     }
   }

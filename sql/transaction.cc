@@ -664,8 +664,8 @@ bool trans_commit_attachable(THD *thd) {
 }
 
 /* Find a named savepoint in the current transaction. */
-static SAVEPOINT **find_savepoint(THD *thd, LEX_STRING name) {
-  SAVEPOINT **sv = &thd->get_transaction()->m_savepoints;
+static SAVEPOINT **find_savepoint(THD &thd, LEX_STRING name) {
+  SAVEPOINT **sv = &thd.get_transaction()->m_savepoints;
 
   while (*sv) {
     if (my_strnncoll(system_charset_info, (uchar *)name.str, name.length,
@@ -698,7 +698,7 @@ bool trans_savepoint(THD *thd, LEX_STRING name) {
   if (thd->get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  sv = find_savepoint(thd, name);
+  sv = find_savepoint(*thd, name);
 
   if (*sv) /* old savepoint of the same name exists */
   {
@@ -765,7 +765,7 @@ bool trans_savepoint(THD *thd, LEX_STRING name) {
 
 bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
   int res = false;
-  SAVEPOINT *sv = *find_savepoint(thd, name);
+  auto *const sv = *find_savepoint(*thd, name);
   DBUG_TRACE;
 
   if (sv == nullptr) {
@@ -833,7 +833,7 @@ bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
 
 bool trans_release_savepoint(THD *thd, LEX_STRING name) {
   int res = false;
-  SAVEPOINT *sv = *find_savepoint(thd, name);
+  auto *const sv = *find_savepoint(*thd, name);
   DBUG_TRACE;
 
   if (sv == nullptr) {
