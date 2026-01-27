@@ -318,11 +318,11 @@ size_t CountOrderElements(const ORDER *order) {
   return count;
 }
 
-static Ordering::Elements CollectInterestingOrder(THD *thd, const ORDER *order,
+static Ordering::Elements CollectInterestingOrder(THD &thd, const ORDER *order,
                                                   bool unwrap_rollup,
                                                   LogicalOrderings *orderings) {
-  Ordering::Elements elements =
-      Ordering::Elements::Alloc(thd->mem_root, CountOrderElements(order));
+  auto elements =
+      Ordering::Elements::Alloc(thd.mem_root, CountOrderElements(order));
 
   for (int i = 0; order != nullptr; order = order->next, ++i) {
     Item *item = *order->item;
@@ -356,14 +356,14 @@ ORDER *BuildSortAheadOrdering(THD *thd, const LogicalOrderings *orderings,
   return order;
 }
 
-static int AddOrdering(THD *thd, Ordering ordering, bool used_at_end,
+static int AddOrdering(THD &thd, Ordering ordering, bool used_at_end,
                        table_map homogenize_tables,
                        LogicalOrderings *orderings) {
   if (ordering.GetElements().empty()) {
     return 0;
   }
 
-  return orderings->AddOrdering(thd, ordering, /*interesting=*/true,
+  return orderings->AddOrdering(&thd, ordering, /*interesting=*/true,
                                 used_at_end, homogenize_tables);
 }
 
@@ -511,32 +511,30 @@ void BuildInterestingOrders(
 
   // Collect ordering from ORDER BY.
   if (join->order.order != nullptr) {
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, join->order.order,
-                                /*unwrap_rollup=*/false, orderings);
+    auto elements = CollectInterestingOrder(*thd, join->order.order,
+                                            /*unwrap_rollup=*/false, orderings);
 
     *order_by_ordering_idx =
-        AddOrdering(thd, Ordering(elements, Ordering::Kind::kOrder),
+        AddOrdering(*thd, Ordering(elements, Ordering::Kind::kOrder),
                     /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
   }
 
   // Collect grouping from GROUP BY.
   if (!join->group_list.empty()) {
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, join->group_list.order,
-                                /*unwrap_rollup=*/true, orderings);
+    auto elements = CollectInterestingOrder(*thd, join->group_list.order,
+                                            /*unwrap_rollup=*/true, orderings);
 
     if (join->rollup_state == JOIN::RollupState::NONE) {
       CanonicalizeGrouping(&elements);
       *group_by_ordering_idx =
-          AddOrdering(thd, Ordering(elements, Ordering::Kind::kGroup),
+          AddOrdering(*thd, Ordering(elements, Ordering::Kind::kGroup),
                       /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
     } else {
-      for (OrderElement &elem : elements) {
+      for (auto &elem : elements) {
         elem.direction = ORDER_NOT_RELEVANT;
       }
       *group_by_ordering_idx =
-          AddOrdering(thd, Ordering(elements, Ordering::Kind::kRollup),
+          AddOrdering(*thd, Ordering(elements, Ordering::Kind::kRollup),
                       /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
     }
   }
@@ -571,9 +569,8 @@ void BuildInterestingOrders(
       }
     }
 
-    Ordering::Elements elements =
-        CollectInterestingOrder(thd, order,
-                                /*unwrap_rollup=*/false, orderings);
+    auto elements = CollectInterestingOrder(*thd, order,
+                                            /*unwrap_rollup=*/false, orderings);
     Ordering::Kind kind;
     if (window.effective_order_by() == nullptr) {
       CanonicalizeGrouping(&elements);
@@ -582,7 +579,7 @@ void BuildInterestingOrders(
       kind = Ordering::Kind::kOrder;
     }
     window.m_ordering_idx =
-        AddOrdering(thd, Ordering(elements, kind),
+        AddOrdering(*thd, Ordering(elements, kind),
                     /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
   }
 
@@ -594,7 +591,7 @@ void BuildInterestingOrders(
   // dealt with by the more general intesting order framework, which can also
   // combine e.g. GROUP BY groupings with ORDER BY.
   if (join->select_distinct) {
-    bool all_order_fields_used = false;
+    auto all_order_fields_used = false;
     auto *const order = create_order_from_distinct(
         *thd, Ref_item_array(), /*order=*/nullptr, join->fields,
         /*skip_aggregates=*/false, &all_order_fields_used);
@@ -602,13 +599,12 @@ void BuildInterestingOrders(
     if (order == nullptr) {
       *distinct_ordering_idx = 0;  // 0 is the empty ordering.
     } else {
-      Ordering::Elements elements =
-          CollectInterestingOrder(thd, order,
-                                  /*unwrap_rollup=*/false, orderings);
+      auto elements = CollectInterestingOrder(*thd, order,
+                                              /*unwrap_rollup=*/false, orderings);
 
       CanonicalizeGrouping(&elements);
       *distinct_ordering_idx =
-          AddOrdering(thd, Ordering(elements, Ordering::Kind::kGroup),
+          AddOrdering(*thd, Ordering(elements, Ordering::Kind::kGroup),
                       /*used_at_end=*/true, /*homogenize_tables=*/0, orderings);
     }
   }
@@ -659,7 +655,7 @@ void BuildInterestingOrders(
     CanonicalizeGrouping(&elements);
 
     pred.ordering_idx_needed_for_semijoin_rewrite = AddOrdering(
-        thd,
+        *thd,
         Ordering(elements, elements.empty() ? Ordering::Kind::kEmpty
                                             : Ordering::Kind::kGroup),
         /*used_at_end=*/false, /*homogenize_tables=*/inner_tables, orderings);
