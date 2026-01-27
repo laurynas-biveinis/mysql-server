@@ -321,7 +321,7 @@ bool Security_context::user_matches(Security_context *them) {
 
 bool Security_context::check_access(Access_bitmask want_access,
                                     const std::string &db_name /* = "" */,
-                                    bool match_any) {
+                                    bool match_any) const {
   DBUG_TRACE;
   if ((want_access & DB_ACLS) &&
       (is_access_restricted_on_db(want_access, db_name))) {
@@ -715,7 +715,7 @@ bool Security_context::any_table_acl(const LEX_CSTRING &db) {
     @retval "<false, false>" does not have the required privilege
 */
 std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
-                                                         size_t priv_len) {
+                                                         size_t priv_len) const {
   /* server started with --skip-grant-tables */
   if (!initialized || m_is_skip_grants_user) return std::make_pair(true, true);
 
@@ -769,7 +769,7 @@ std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
 */
 std::pair<bool, bool> Security_context::has_global_grant(
     const Auth_id &auth_id, const std::string &privilege,
-    bool cumulative /*= false*/) {
+    bool cumulative /*= false*/) const {
   std::pair<bool, bool> has_privilege{false, false};
   Acl_cache_lock_guard acl_cache_lock(current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
@@ -1225,7 +1225,7 @@ Access_bitmask Security_context::filter_access(
 */
 std::pair<bool, bool> Security_context::fetch_global_grant(
     const ACL_USER &acl_user, const std::string &privilege,
-    bool cumulative /*= false */) {
+    bool cumulative /*= false */) const {
   assert(assert_acl_cache_read_lock(current_thd));
   std::pair<bool, bool> has_privilege{false, false};
   Security_context sctx;

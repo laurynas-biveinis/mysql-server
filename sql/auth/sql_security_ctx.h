@@ -76,10 +76,11 @@ class Security_context {
 
   void assign_user(const char *user_arg, const size_t user_arg_length);
 
-  std::pair<bool, bool> has_global_grant(const char *priv, size_t priv_len);
+  std::pair<bool, bool> has_global_grant(const char *priv,
+                                         size_t priv_len) const;
   std::pair<bool, bool> has_global_grant(const Auth_id &auth_id,
                                          const std::string &privilege,
-                                         bool cumulative = false);
+                                         bool cumulative = false) const;
   bool can_operate_with(const Auth_id &auth_id, const std::string &privilege,
                         bool cumulative = false,
                         bool ignore_if_nonextant = true,
@@ -256,7 +257,7 @@ class Security_context {
     @return True if the security context fulfills the access requirements.
   */
   bool check_access(Access_bitmask want_access, const std::string &db_name = "",
-                    bool match_any = false);
+                    bool match_any = false) const;
 
   /**
    Returns the schema level effective privileges (with applied roles)
@@ -326,7 +327,7 @@ class Security_context {
   void init_restrictions(const Restrictions &restrictions);
   std::pair<bool, bool> fetch_global_grant(const ACL_USER &acl_user,
                                            const std::string &privilege,
-                                           bool cumulative = false);
+                                           bool cumulative = false) const;
   bool has_table_access(Access_bitmask priv, Table_ref *table);
 
  private:
