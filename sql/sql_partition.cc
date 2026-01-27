@@ -564,7 +564,7 @@ static bool set_up_field_array(TABLE *table, bool is_sub_part) {
     This function is called from fix_partition_func
 */
 
-static bool create_full_part_field_array(THD *thd, TABLE *table,
+static bool create_full_part_field_array(THD &thd, TABLE *table,
                                          partition_info *part_info) {
   bool result = false;
   Field **ptr;
@@ -582,7 +582,7 @@ static bool create_full_part_field_array(THD *thd, TABLE *table,
       if (field->is_flag_set(FIELD_IN_PART_FUNC_FLAG)) num_part_fields++;
     }
     size_field_array = (num_part_fields + 1) * sizeof(Field *);
-    field_array = (Field **)sql_calloc(size_field_array);
+    field_array = static_cast<Field **>(sql_calloc(size_field_array));
     if (unlikely(!field_array)) {
       mem_alloc_error(size_field_array);
       result = true;
@@ -605,8 +605,8 @@ static bool create_full_part_field_array(THD *thd, TABLE *table,
     when updating. We need to set all bits in read_set because the row
     may need to be inserted in a different [sub]partition.
   */
-  if (!(bitmap_buf = (my_bitmap_map *)thd->alloc(
-            bitmap_buffer_size(table->s->fields)))) {
+  if (!(bitmap_buf = static_cast<my_bitmap_map *>(
+            thd.alloc(bitmap_buffer_size(table->s->fields))))) {
     mem_alloc_error(bitmap_buffer_size(table->s->fields));
     result = true;
     goto end;
@@ -856,9 +856,9 @@ static int check_signed_flag(partition_info *part_info) {
     stack for resolving of fields from a single table.
 */
 
-static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
-  Query_block *query_block = lex->query_block;
-  Name_resolution_context *context = &query_block->context;
+static bool init_lex_with_single_table(THD &thd, TABLE *table, LEX *lex) {
+  auto *const query_block = lex->query_block;
+  auto *const context = &query_block->context;
   /*
     We will call the parser to create a part_info struct based on the
     partition string stored in the frm file.
@@ -867,13 +867,13 @@ static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
     do this by using add_table_to_list where we add the table that
     we're working with to the Name_resolution_context.
   */
-  thd->lex = lex;
-  auto table_ident = new (thd->mem_root) Table_ident(
-      thd->get_protocol(), table->s->db, table->s->table_name, true);
+  thd.lex = lex;
+  auto *const table_ident = new (thd.mem_root)
+      Table_ident(thd.get_protocol(), table->s->db, table->s->table_name, true);
   if (table_ident == nullptr) return true;
 
-  Table_ref *table_list =
-      query_block->add_table_to_list(thd, table_ident, nullptr, 0);
+  auto *const table_list =
+      query_block->add_table_to_list(&thd, table_ident, nullptr, 0);
   if (table_list == nullptr) return true;
 
   context->resolve_in_table_list_only(table_list);
@@ -899,11 +899,11 @@ static bool init_lex_with_single_table(THD *thd, TABLE *table, LEX *lex) {
     variables temporarily set.
 */
 
-static void end_lex_with_single_table(THD *thd, TABLE *table, LEX *old_lex) {
-  LEX *lex = thd->lex;
+static void end_lex_with_single_table(THD &thd, TABLE *table, LEX *old_lex) {
+  auto *const lex = thd.lex;
   table->get_fields_in_item_tree = false;
   lex_end(lex);
-  thd->lex = old_lex;
+  thd.lex = old_lex;
 }
 
 /*
@@ -952,15 +952,15 @@ static void end_lex_with_single_table(THD *thd, TABLE *table, LEX *old_lex) {
     SEE Bug #21658
 */
 
-static bool fix_fields_part_func(THD *thd, Item *func_expr, TABLE *table,
+static bool fix_fields_part_func(THD &thd, Item *func_expr, TABLE *table,
                                  bool is_sub_part, bool is_create_table_ind) {
-  partition_info *part_info = table->part_info;
+  auto *const part_info = table->part_info;
   bool result = true;
   int error;
-  LEX *old_lex = thd->lex;
+  auto *const old_lex = thd.lex;
   LEX lex;
   Query_expression unit(CTX_NONE);
-  Query_block select(thd->mem_root, nullptr, nullptr);
+  Query_block select(thd.mem_root, nullptr, nullptr);
   lex.new_static_query(&unit, &select);
 
   DBUG_TRACE;
@@ -970,11 +970,11 @@ static bool fix_fields_part_func(THD *thd, Item *func_expr, TABLE *table,
   {
     Item_ident::Change_context ctx(&lex.query_block->context);
     func_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
-                    (uchar *)&ctx);
+                    reinterpret_cast<uchar *>(&ctx));
   }
-  thd->where = "partition function";
+  thd.where = "partition function";
 
-  if (unlikely(func_expr->fix_fields(thd, &func_expr))) {
+  if (unlikely(func_expr->fix_fields(&thd, &func_expr))) {
     DBUG_PRINT("info", ("Field in partition function not part of table"));
     clear_field_flag(table);
     goto end;
@@ -998,9 +998,9 @@ static bool fix_fields_part_func(THD *thd, Item *func_expr, TABLE *table,
       my_error(ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR, MYF(0));
       goto end;
     } else
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(&thd, Sql_condition::SL_WARNING,
                    ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR,
-                   ER_THD(thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
+                   ER_THD(&thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
   }
 
   if ((!is_sub_part) && (error = check_signed_flag(part_info))) goto end;
@@ -1010,7 +1010,7 @@ end:
 #if !defined(NDEBUG)
   Item_ident::Change_context nul_ctx(nullptr);
   func_expr->walk(&Item::change_context_processor, enum_walk::POSTFIX,
-                  (uchar *)&nul_ctx);
+                  reinterpret_cast<uchar *>(&nul_ctx));
 #endif
   return result;
 }
@@ -1526,7 +1526,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       List_iterator<char> it(part_info->subpart_field_list);
       if (unlikely(handle_list_of_fields(it, table, part_info, true))) goto end;
     } else {
-      if (unlikely(fix_fields_part_func(thd, part_info->subpart_expr, table,
+      if (unlikely(fix_fields_part_func(*thd, part_info->subpart_expr, table,
                                         true, is_create_table_ind)))
         goto end;
       if (unlikely(part_info->subpart_expr->result_type() != INT_RESULT)) {
@@ -1548,7 +1548,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       if (unlikely(handle_list_of_fields(it, table, part_info, false)))
         goto end;
     } else {
-      if (unlikely(fix_fields_part_func(thd, part_info->part_expr, table, false,
+      if (unlikely(fix_fields_part_func(*thd, part_info->part_expr, table, false,
                                         is_create_table_ind)))
         goto end;
       if (unlikely(part_info->part_expr->result_type() != INT_RESULT)) {
@@ -1564,7 +1564,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       if (unlikely(handle_list_of_fields(it, table, part_info, false)))
         goto end;
     } else {
-      if (unlikely(fix_fields_part_func(thd, part_info->part_expr, table, false,
+      if (unlikely(fix_fields_part_func(*thd, part_info->part_expr, table, false,
                                         is_create_table_ind)))
         goto end;
     }
@@ -1604,7 +1604,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     goto end;
   }
-  if (unlikely(create_full_part_field_array(thd, table, part_info))) goto end;
+  if (unlikely(create_full_part_field_array(*thd, table, part_info))) goto end;
   if (unlikely(check_primary_key(table))) goto end;
   if (unlikely((!(table->s->db_type()->partition_flags &&
                   (table->s->db_type()->partition_flags() &
@@ -1725,26 +1725,26 @@ static int add_subpartition_by(File fptr) {
   @return false if success, else true.
 */
 
-static bool append_field_list(THD *thd, String *str, List<char> field_list) {
+static bool append_field_list(THD &thd, String *str, List<char> field_list) {
   uint i, num_fields;
 
   List_iterator<char> part_it(field_list);
   num_fields = field_list.elements;
   i = 0;
-  const ulonglong save_options = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const ulonglong save_options = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   while (i < num_fields) {
     const char *field_str = part_it++;
-    append_identifier(thd, str, field_str, strlen(field_str));
+    append_identifier(&thd, str, field_str, strlen(field_str));
     if (i != (num_fields - 1)) {
       if (str->append(',')) {
-        thd->variables.option_bits = save_options;
+        thd.variables.option_bits = save_options;
         return true;
       }
     }
     i++;
   }
-  thd->variables.option_bits = save_options;
+  thd.variables.option_bits = save_options;
   return false;
 }
 
@@ -1754,7 +1754,7 @@ static int add_part_field_list(File fptr, List<char> field_list) {
   String str("", 0, system_charset_info);
 
   err += add_begin_parenthesis(fptr);
-  if (append_field_list(&thd, &str, field_list)) {
+  if (append_field_list(thd, &str, field_list)) {
     err++;
   }
   err += add_string_object(fptr, &str);
@@ -3925,7 +3925,7 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
   Partition_expr_parser_state parser_state;
   if (parser_state.init(thd, part_buf, part_info_len)) goto end;
 
-  if (init_lex_with_single_table(thd, table, &lex)) goto end;
+  if (init_lex_with_single_table(*thd, table, &lex)) goto end;
 
   /*
     All Items created is put into a free list on the THD object. This list
@@ -4036,7 +4036,7 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
 
   result = false;
 end:
-  end_lex_with_single_table(thd, table, old_lex);
+  end_lex_with_single_table(*thd, table, old_lex);
   thd->variables.character_set_client = old_character_set_client;
   return result;
 }
