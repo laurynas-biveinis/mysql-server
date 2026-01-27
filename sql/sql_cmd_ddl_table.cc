@@ -96,10 +96,10 @@ Sql_cmd_ddl_table::Sql_cmd_ddl_table(Alter_info *alter_info)
 
   @returns false if success, true if error
 */
-static bool populate_table(THD *thd, LEX *lex) {
+static bool populate_table(THD &thd, LEX *lex) {
   Query_expression *const unit = lex->unit;
 
-  if (lex->set_var_list.elements && resolve_var_assignments(thd, lex))
+  if (lex->set_var_list.elements && resolve_var_assignments(&thd, lex))
     return true;
 
   lex->set_exec_started();
@@ -108,23 +108,23 @@ static bool populate_table(THD *thd, LEX *lex) {
     Table creation may perform an intermediate commit and must therefore
     be performed before locking the tables in the query expression.
   */
-  if (unit->query_result()->create_table_for_query_block(thd)) return true;
+  if (unit->query_result()->create_table_for_query_block(&thd)) return true;
 
-  if (lock_tables(thd, lex->query_tables, lex->table_count, 0)) return true;
+  if (lock_tables(&thd, lex->query_tables, lex->table_count, 0)) return true;
 
-  if (unit->optimize(thd, nullptr, /*finalize_access_paths=*/true)) return true;
+  if (unit->optimize(&thd, nullptr, /*finalize_access_paths=*/true)) return true;
 
-  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(thd, "ast"); });
+  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(&thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
-  if (optimize_secondary_engine(thd)) return true;
+  if (optimize_secondary_engine(&thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
-  if (unit->create_iterators(thd)) return true;
+  if (unit->create_iterators(&thd)) return true;
 
-  if (unit->execute(thd)) return true;
+  if (unit->execute(&thd)) return true;
 
-  notify_plugins_after_select(*thd, lex->m_sql_cmd);
+  notify_plugins_after_select(thd, lex->m_sql_cmd);
 
   return false;
 }
@@ -436,7 +436,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     else if (thd->is_strict_mode())
       thd->push_internal_handler(&strict_handler);
 
-    res = populate_table(thd, lex);
+    res = populate_table(*thd, lex);
 
     // Count the number of statements offloaded to a secondary storage engine.
     if (using_secondary_storage_engine() && lex->unit->is_executed()) {
