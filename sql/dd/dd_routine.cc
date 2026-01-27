@@ -82,7 +82,7 @@ namespace dd {
   @param[out] sf         dd::Function object.
 */
 
-static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
+static void fill_dd_function_return_type(THD &thd, sp_head *sp, Function *sf) {
   DBUG_TRACE;
 
   Create_field *return_field = &sp->m_return_field_def;
@@ -96,7 +96,7 @@ static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
   TABLE table;
   TABLE_SHARE share;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s->db_low_byte_first = true;
 
   // Reset result data type in utf8
@@ -151,7 +151,7 @@ static void fill_dd_function_return_type(THD *thd, sp_head *sp, Function *sf) {
                        object.
 */
 
-static void fill_parameter_info_from_field(THD *thd, Create_field *field,
+static void fill_parameter_info_from_field(THD &thd, Create_field *field,
                                            dd::Parameter *param) {
   DBUG_TRACE;
 
@@ -163,7 +163,7 @@ static void fill_parameter_info_from_field(THD *thd, Create_field *field,
   TABLE table;
   TABLE_SHARE share;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s->db_low_byte_first = true;
 
   // Reset data type in utf8
@@ -235,7 +235,7 @@ static void fill_parameter_info_from_field(THD *thd, Create_field *field,
   @retval true   ON FAILURE
 */
 
-static bool fill_routine_parameters_info(THD *thd, sp_head *sp,
+static bool fill_routine_parameters_info(THD &thd, sp_head *sp,
                                          Routine *routine) {
   DBUG_TRACE;
 
@@ -372,7 +372,7 @@ static std::string create_options_string(
   @retval true   ON FAILURE
 */
 
-static bool fill_dd_routine_info(THD *thd, const dd::Schema &schema,
+static bool fill_dd_routine_info(THD &thd, const dd::Schema &schema,
                                  sp_head *sp, Routine *routine,
                                  const LEX_USER *definer) {
   DBUG_TRACE;
@@ -452,28 +452,28 @@ static bool fill_dd_routine_info(THD *thd, const dd::Schema &schema,
   routine->set_definer(definer->user.str, definer->host.str);
 
   // Set sql_mode.
-  routine->set_sql_mode(thd->variables.sql_mode);
+  routine->set_sql_mode(thd.variables.sql_mode);
 
   // Set client collation id and connection collation id.
   if (sp->is_sql()) {
-    routine->set_client_collation_id(thd->charset()->number);
+    routine->set_client_collation_id(thd.charset()->number);
     routine->set_connection_collation_id(
-        thd->variables.collation_connection->number);
+        thd.variables.collation_connection->number);
   } else {
     // For non-SQL routines, we will always use utf8mb4
     routine->set_client_collation_id(
-        convert_if_not_utf8mb4(thd->charset())->number);
+        convert_if_not_utf8mb4(thd.charset())->number);
     routine->set_connection_collation_id(
-        convert_if_not_utf8mb4(thd->variables.collation_connection)->number);
+        convert_if_not_utf8mb4(thd.variables.collation_connection)->number);
   }
 
   // Set schema collation id.
   const CHARSET_INFO *db_cs = nullptr;
   if (get_default_db_collation(schema, &db_cs)) {
-    assert(thd->is_error());
+    assert(thd.is_error());
     return true;
   }
-  if (db_cs == nullptr) db_cs = thd->collation();
+  if (db_cs == nullptr) db_cs = thd.collation();
 
   routine->set_schema_collation_id(db_cs->number);
 
@@ -560,10 +560,10 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
     std::unique_ptr<Function> func(schema.create_function(thd));
 
     // Fill stored function return type.
-    fill_dd_function_return_type(thd, sp, func.get());
+    fill_dd_function_return_type(*thd, sp, func.get());
 
     // Fill routine object.
-    if (fill_dd_routine_info(thd, schema, sp, func.get(), definer)) return true;
+    if (fill_dd_routine_info(*thd, schema, sp, func.get(), definer)) return true;
 
     // Store routine metadata in DD table.
     enum_check_fields saved_check_for_truncated_fields =
@@ -575,7 +575,7 @@ bool create_routine(THD *thd, const Schema &schema, sp_head *sp,
     std::unique_ptr<Procedure> proc(schema.create_procedure(thd));
 
     // Fill routine object.
-    if (fill_dd_routine_info(thd, schema, sp, proc.get(), definer)) return true;
+    if (fill_dd_routine_info(*thd, schema, sp, proc.get(), definer)) return true;
 
     // Store routine metadata in DD table.
     enum_check_fields saved_check_for_truncated_fields =
