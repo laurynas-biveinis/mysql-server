@@ -141,7 +141,7 @@ class No_fk_checks_guard {
   ulonglong m_saved_bits;
 };
 
-static bool check_all_child_fk_ref(THD *thd, const TABLE *table,
+static bool check_all_child_fk_ref(THD &thd, const TABLE *table,
                                    enum_fk_dml_type dml_type,
                                    Foreign_key_chain *chain);
 
@@ -156,11 +156,12 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table,
  *
  * @return std::string       Error message.
  */
-static std::string build_fk_error_message(THD *thd, bool check_child_access,
+static std::string build_fk_error_message(THD &thd, bool check_child_access,
                                           bool check_parent_access,
                                           const TABLE *tbl,
                                           TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
-  char quote_char = (thd->variables.sql_mode & MODE_ANSI_QUOTES) ? '"' : '`';
+  const char quote_char =
+      (thd.variables.sql_mode & MODE_ANSI_QUOTES) ? '"' : '`';
   std::ostringstream str_buf;
   str_buf << "";
 
@@ -169,7 +170,7 @@ static std::string build_fk_error_message(THD *thd, bool check_child_access,
                         const LEX_CSTRING &tbl_name) -> bool {
     Table_ref table(db_name.str, db_name.length, tbl_name.str, tbl_name.length,
                     TL_READ);
-    if (check_some_access(thd, TABLE_OP_ACLS, &table) ||
+    if (check_some_access(&thd, TABLE_OP_ACLS, &table) ||
         (table.grant.privilege & TABLE_OP_ACLS) == 0) {
       return true;
     }
@@ -249,8 +250,8 @@ static std::string build_fk_error_message(THD *thd, bool check_child_access,
  * @return true               Propagates error
  */
 static inline bool report_row_referenced_error(
-    THD *thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
-  std::string fk_str = build_fk_error_message(thd, true, false, table_c, fk);
+    THD &thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
+  const auto fk_str = build_fk_error_message(thd, true, false, table_c, fk);
   my_error(ER_ROW_IS_REFERENCED_2, MYF(0), fk_str.c_str());
   return true;
 }
@@ -265,8 +266,8 @@ static inline bool report_row_referenced_error(
  * @return true               Propagates error
  */
 static inline bool report_no_referenced_row_error(
-    THD *thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
-  std::string fk_str = build_fk_error_message(thd, false, true, table_c, fk);
+    THD &thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
+  const auto fk_str = build_fk_error_message(thd, false, true, table_c, fk);
   my_error(ER_NO_REFERENCED_ROW_2, MYF(0), fk_str.c_str());
   return true;
 }
@@ -439,15 +440,16 @@ static bool is_self_fk_value_same(const TABLE *table_c,
  * @return false         On success.
  *
  */
-static bool check_and_acquire_MDL_lock(THD *thd, const char *db_name,
+static bool check_and_acquire_MDL_lock(THD &thd, const char *db_name,
                                        const char *table_name,
                                        enum_mdl_type mdl_type) {
   if (lower_case_table_names == 2) {
-    char *db_copy = strmake_root(thd->mem_root, db_name, strlen(db_name));
+    auto *const db_copy =
+        strmake_root(thd.mem_root, db_name, strlen(db_name));
     if (db_copy == nullptr) return true;  // OOM
 
-    char *tbl_copy =
-        strmake_root(thd->mem_root, table_name, strlen(table_name));
+    auto *const tbl_copy =
+        strmake_root(thd.mem_root, table_name, strlen(table_name));
     if (tbl_copy == nullptr) return true;  // OOM
 
     my_casedn_str(&my_charset_utf8mb3_tolower_ci, db_copy);
@@ -456,8 +458,8 @@ static bool check_and_acquire_MDL_lock(THD *thd, const char *db_name,
     db_name = db_copy;
     table_name = tbl_copy;
   }
-  if (thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db_name,
-                                                   table_name, mdl_type)) {
+  if (thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db_name,
+                                                  table_name, mdl_type)) {
     DBUG_PRINT(
         "fk",
         ("check_and_acquire_MDL_lock(): Lock is already acquired on %s.%s",
@@ -470,14 +472,14 @@ static bool check_and_acquire_MDL_lock(THD *thd, const char *db_name,
                     db_name, table_name));
 
   // MDL Request for table.
-  MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+  auto *const mdl_request = new (thd.mem_root) MDL_request;
   if (mdl_request == nullptr) return true;
   MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, db_name, table_name, mdl_type,
                    MDL_TRANSACTION);
 
   // Acquire MDL lock on table.
-  return (thd->mdl_context.acquire_lock(mdl_request,
-                                        thd->variables.lock_wait_timeout));
+  return thd.mdl_context.acquire_lock(mdl_request,
+                                      thd.variables.lock_wait_timeout);
 }
 
 /**
@@ -489,14 +491,15 @@ static bool check_and_acquire_MDL_lock(THD *thd, const char *db_name,
  *
  * @return TABLE*           TABLE instance on success, nullptr otherwise.
  */
-static TABLE *open_table_for_fk(THD *thd, const char *db_name,
+static TABLE *open_table_for_fk(THD &thd, const char *db_name,
                                 const char *table_name) {
   if (lower_case_table_names == 2) {
-    char *db_copy = strmake_root(thd->mem_root, db_name, strlen(db_name));
+    auto *const db_copy =
+        strmake_root(thd.mem_root, db_name, strlen(db_name));
     if (db_copy == nullptr) return nullptr;  // OOM
 
-    char *tbl_copy =
-        strmake_root(thd->mem_root, table_name, strlen(table_name));
+    auto *const tbl_copy =
+        strmake_root(thd.mem_root, table_name, strlen(table_name));
     if (tbl_copy == nullptr) return nullptr;  // OOM
 
     my_casedn_str(&my_charset_utf8mb3_tolower_ci, db_copy);
@@ -508,15 +511,15 @@ static TABLE *open_table_for_fk(THD *thd, const char *db_name,
 
   // Get table share.
   char tbl_key[MAX_DBKEY_LENGTH];
-  size_t tbl_key_len = create_table_def_key(db_name, table_name, tbl_key);
+  const auto tbl_key_len = create_table_def_key(db_name, table_name, tbl_key);
   mysql_mutex_lock(&LOCK_open);
-  TABLE_SHARE *share =
-      get_table_share(thd, db_name, table_name, tbl_key, tbl_key_len, false);
+  auto *const share =
+      get_table_share(&thd, db_name, table_name, tbl_key, tbl_key_len, false);
   mysql_mutex_unlock(&LOCK_open);
 
   // Open table from share.
-  TABLE *tbl = new (thd->mem_root) TABLE;
-  if (open_table_from_share(thd, share, "",
+  auto *const tbl = new (thd.mem_root) TABLE;
+  if (open_table_from_share(&thd, share, "",
                             (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                    HA_GET_INDEX | HA_TRY_READ_ONLY),
                             EXTRA_RECORD, 0, tbl, false, nullptr))
@@ -591,7 +594,7 @@ static bool is_fk_cascade(TABLE *table, enum_fk_dml_type dml_type,
  * @return     true               On error.
  * @return     false              On success.
  */
-static bool get_foreign_key_table(THD *thd, const char *db_name,
+static bool get_foreign_key_table(THD &thd, const char *db_name,
                                   const char *table_name, const char *fk_name,
                                   enum_fk_dml_type dml_type, bool open_table,
                                   TABLE **table, bool *table_exists,
@@ -599,13 +602,13 @@ static bool get_foreign_key_table(THD *thd, const char *db_name,
   *table_exists = true;
   *is_table_opened = false;
   *table = nullptr;
-  enum_mdl_type mdl_type = MDL_SHARED_READ;
+  auto mdl_type = MDL_SHARED_READ;
   DBUG_PRINT("fk", ("get_foreign_key_table(): table = %s.%s, open_table = %d",
                     db_name, table_name, open_table));
   if (!open_table) {
     // search by fk_name
-    auto *fk_tbl =
-        find_fk_table_from_open_tables(*thd, db_name, table_name, fk_name);
+    auto *const fk_tbl =
+        find_fk_table_from_open_tables(thd, db_name, table_name, fk_name);
     if (fk_tbl != nullptr && fk_tbl->file->inited == 0) {
       // Table is already opened and scan on table is not yet started.
       if (!is_fk_cascade(fk_tbl, dml_type, fk_name) ||
@@ -627,7 +630,7 @@ static bool get_foreign_key_table(THD *thd, const char *db_name,
   }
 
   *table_exists = false;
-  if (dd::table_exists(thd->dd_client(), db_name, table_name, table_exists)) {
+  if (dd::table_exists(thd.dd_client(), db_name, table_name, table_exists)) {
     return true;  // Error is already reported.
   }
   if (*table_exists == false) {
@@ -655,17 +658,17 @@ static bool get_foreign_key_table(THD *thd, const char *db_name,
  * @return false                 On Success.
  * @return true                  On failure.
  */
-static bool set_updated_key_value(THD *thd, TABLE *table_c, int child_key_idx,
+static bool set_updated_key_value(THD &thd, TABLE *table_c, int child_key_idx,
                                   const TABLE *table_p, int parent_key_idx,
                                   TABLE_SHARE_FOREIGN_KEY_INFO *fk) {
-  uint num_key_cols = fk->columns;
-  KEY *key_info_p = &table_p->key_info[parent_key_idx];
-  KEY *key_info_c = &table_c->key_info[child_key_idx];
+  const auto num_key_cols = fk->columns;
+  auto *const key_info_p = &table_p->key_info[parent_key_idx];
+  auto *const key_info_c = &table_c->key_info[child_key_idx];
 
   for (uint k = 0; k < key_info_p->user_defined_key_parts; k++) {
     if (k >= num_key_cols) break;
-    Field *key_field_p = key_info_p->key_part[k].field;
-    Field *key_field_c = key_info_c->key_part[k].field;
+    auto *const key_field_p = key_info_p->key_part[k].field;
+    auto *const key_field_c = key_info_c->key_part[k].field;
     DBUG_PRINT(
         "fk",
         ("set_updated_key_value(): parent table name: %s.%s, parent column "
@@ -690,7 +693,7 @@ static bool set_updated_key_value(THD *thd, TABLE *table_c, int child_key_idx,
       // non-NULL value from the parent.
       key_field_c->set_notnull();
 
-      const size_t length = key_field_c->pack_length();
+      const auto length = key_field_c->pack_length();
       assert(key_field_c->field_ptr() != key_field_p->field_ptr() ||
              length == 0);
       memcpy(key_field_c->field_ptr(), key_field_p->field_ptr(), length);
@@ -721,20 +724,20 @@ static bool set_updated_key_value(THD *thd, TABLE *table_c, int child_key_idx,
       }
 
       // Force padding when copying from char to varchar key fields.
-      auto sql_mode_guard =
-          create_scope_guard([thd, saved_sql_mode = thd->variables.sql_mode]() {
-            thd->variables.sql_mode = saved_sql_mode;
+      auto sql_mode_guard = create_scope_guard(
+          [&thd, saved_sql_mode = thd.variables.sql_mode]() {
+            thd.variables.sql_mode = saved_sql_mode;
           });
       if ((key_field_c->type() == enum_field_types::MYSQL_TYPE_VARCHAR) &&
           (key_field_p->type() == enum_field_types::MYSQL_TYPE_STRING)) {
         // InnoDB FK pads space even for NO_PAD collation
-        thd->variables.sql_mode |= MODE_PAD_CHAR_TO_FULL_LENGTH;
+        thd.variables.sql_mode |= MODE_PAD_CHAR_TO_FULL_LENGTH;
       }
       field_conv_slow(key_field_c, key_field_p);
       // field_conv_slow may set the THD's error state if an invalid conversion
       // is attempted when cascading an update from a parent column to a child
       // that have differing types
-      if (thd->is_error()) {
+      if (thd.is_error()) {
         return true;
       }
 
@@ -828,7 +831,7 @@ bool is_cascade_from_parent_legal(const TABLE *table_p, const KEY *key_info_p,
  * @return false             On success.
  */
 static bool on_delete_on_update_restrict_or_no_action(
-    THD *thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
+    THD &thd, const TABLE *table_c, TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
     enum_fk_dml_type dml_type) {
   DBUG_PRINT("fk", ("on_delete_on_update_restrict_or_no_action():"
                     "child table = %s.%s,  FK name: %s",
@@ -864,7 +867,7 @@ static bool on_delete_on_update_restrict_or_no_action(
  * @return true               On error.
  * @return false              On success.
  */
-static bool on_delete_cascade(THD *thd, TABLE *table_c,
+static bool on_delete_cascade(THD &thd, TABLE *table_c,
                               TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
                               enum_fk_dml_type dml_type, uchar *key_value,
                               int key_len, Foreign_key_chain *chain,
@@ -882,7 +885,7 @@ static bool on_delete_cascade(THD *thd, TABLE *table_c,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(thd);
+        No_fk_checks_guard fk_guard(&thd);
         if ((*error = table_c->file->ha_delete_row(table_c->record[0]))) {
           break;
         }
@@ -890,7 +893,7 @@ static bool on_delete_cascade(THD *thd, TABLE *table_c,
       DBUG_PRINT("fk", ("on_delete_cascade(): child table row deleted."));
 
       if (check_all_child_fk_ref(thd, table_c, dml_type, chain)) {
-        return thd->is_error();
+        return thd.is_error();
       }
     } while (!(*error = table_c->file->ha_index_next_same(table_c->record[0],
                                                           key_value, key_len)));
@@ -929,7 +932,7 @@ static bool on_delete_cascade(THD *thd, TABLE *table_c,
  * @return true               On error.
  * @return false              On success.
  */
-static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
+static bool on_update_cascade(THD &thd, const TABLE *table_p, TABLE *table_c,
                               TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
                               KEY *key_info_p, uint parent_key_idx,
                               KEY *key_info_c, uint child_key_idx,
@@ -964,7 +967,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
     // The set_updated_key_value function needs to read the parent data in
     // order to cascaded it to the child. so allowing read temporarily
     MY_BITMAP saved_read_set;
-    bool saved_read_set_inited =
+    const bool saved_read_set_inited =
         (bitmap_init(&saved_read_set, nullptr, table_p->s->fields) == 0);
     if (saved_read_set_inited) {
       bitmap_copy(&saved_read_set, table_p->read_set);
@@ -1001,7 +1004,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(thd);
+        No_fk_checks_guard fk_guard(&thd);
         if ((*error = table_c->file->ha_update_row(table_c->record[1],
                                                    table_c->record[0]))) {
           break;
@@ -1011,7 +1014,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
                  ("on_update_cascade(): Updated new value to child table %s.%s",
                   table_c->s->db.str, table_c->s->table_name.str));
       if (check_all_child_fk_ref(thd, table_c, dml_type, chain)) {
-        return thd->is_error();
+        return thd.is_error();
       }
     } while (!(*error = table_c->file->ha_index_next_same(table_c->record[0],
                                                           key_value, key_len)));
@@ -1026,7 +1029,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
         char rec_buf[MAX_KEY_LENGTH];
         String rec(rec_buf, sizeof(rec_buf), system_charset_info);
         key_unpack(&rec, const_cast<TABLE *>(table_p), key_info_p);
-        const uint key_nr = table_c->file->get_dup_key(*error);
+        const auto key_nr = table_c->file->get_dup_key(*error);
         assert((int)key_nr >= 0);
         my_error(ER_FOREIGN_DUPLICATE_KEY_WITH_CHILD_INFO, MYF(0),
                  table_p->s->table_name.str, rec.c_ptr_safe(),
@@ -1036,7 +1039,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
         // condition might seem to be a good idea, but in this situation the
         // InnoDB engine produces a ER_ROW_IS_REFERENCED_2 error, so we follow
         // suit here to remain (bug) compatible.
-        thd->clear_error();
+        thd.clear_error();
         report_row_referenced_error(thd, table_c, fk_c);
       }
       *error = 1;
@@ -1064,7 +1067,7 @@ static bool on_update_cascade(THD *thd, const TABLE *table_p, TABLE *table_c,
  * @return true               On error.
  * @return false              On success.
  */
-static bool on_delete_on_update_set_null(THD *thd, const TABLE *table_p,
+static bool on_delete_on_update_set_null(THD &thd, const TABLE *table_p,
                                          TABLE *table_c,
                                          TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
                                          enum_fk_dml_type dml_type,
@@ -1104,7 +1107,7 @@ static bool on_delete_on_update_set_null(THD *thd, const TABLE *table_p,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(thd);
+        No_fk_checks_guard fk_guard(&thd);
         if ((*error = table_c->file->ha_update_row(table_c->record[1],
                                                    table_c->record[0]))) {
           break;
@@ -1116,7 +1119,7 @@ static bool on_delete_on_update_set_null(THD *thd, const TABLE *table_p,
 
       if (check_all_child_fk_ref(thd, table_c, enum_fk_dml_type::FK_UPDATE,
                                  chain)) {
-        return thd->is_error();
+        return thd.is_error();
       }
     } while (!(*error = table_c->file->ha_index_next_same(table_c->record[0],
                                                           key_value, key_len)));
@@ -1147,7 +1150,7 @@ static bool on_delete_on_update_set_null(THD *thd, const TABLE *table_p,
  * @return true            On error.
  * @return false           On success.
  */
-static bool check_child_fk_ref(THD *thd, const TABLE *table_p, TABLE *table_c,
+static bool check_child_fk_ref(THD &thd, const TABLE *table_p, TABLE *table_c,
                                TABLE_SHARE_FOREIGN_KEY_INFO *fk_c,
                                enum_fk_dml_type dml_type,
                                Foreign_key_chain *chain) {
@@ -1161,14 +1164,14 @@ static bool check_child_fk_ref(THD *thd, const TABLE *table_p, TABLE *table_c,
              table_p->s->db.str, table_p->s->table_name.str, table_c->s->db.str,
              table_c->s->table_name.str, fk_c->fk_name.str));
 
-  uint parent_key_idx =
+  const auto parent_key_idx =
       get_key_index(table_p, fk_c->columns, fk_c->referenced_column_names);
-  KEY *key_info_p = table_p->key_info + parent_key_idx;
+  auto *const key_info_p = table_p->key_info + parent_key_idx;
 
-  uint child_key_idx =
+  const auto child_key_idx =
       get_key_index(table_c, fk_c->columns, fk_c->referencing_column_names);
 
-  KEY *key_info_c = table_c->key_info + child_key_idx;
+  auto *const key_info_c = table_c->key_info + child_key_idx;
 
   if (dml_type == enum_fk_dml_type::FK_DELETE) {
     // If any key field of the existing record is null, it cannot have any
@@ -1349,7 +1352,7 @@ static bool check_child_fk_ref(THD *thd, const TABLE *table_p, TABLE *table_c,
  * @return true         On error.
  * @return false        On Success.
  */
-static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
+static bool check_all_child_fk_ref(THD &thd, const TABLE *table_p,
                                    enum_fk_dml_type dml_type,
                                    Foreign_key_chain *chain) {
   DBUG_PRINT("fk", ("check_all_child_fk_ref(): table: %s.%s",
@@ -1373,8 +1376,8 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
     }
   });
 
-  TABLE_SHARE *share_p = table_p->s;
-  for (TABLE_SHARE_FOREIGN_KEY_PARENT_INFO *fk_p = share_p->foreign_key_parent;
+  auto *const share_p = table_p->s;
+  for (auto *fk_p = share_p->foreign_key_parent;
        fk_p < share_p->foreign_key_parent + share_p->foreign_key_parents;
        ++fk_p) {
     bool table_exists = false;
@@ -1408,12 +1411,12 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
       }
     });
 
-    TABLE_SHARE *share_c = table_c->s;
-    for (TABLE_SHARE_FOREIGN_KEY_INFO *fk_c = share_c->foreign_key;
+    auto *const share_c = table_c->s;
+    for (auto *fk_c = share_c->foreign_key;
          fk_c < share_c->foreign_key + share_c->foreign_keys; ++fk_c) {
       if (my_strcasecmp(table_alias_charset, fk_c->fk_name.str,
                         fk_p->fk_name.str) == 0) {
-        int lock_type = F_WRLCK;
+        auto lock_type = F_WRLCK;
         if (is_table_opened) {
           // Take appropriate external lock
           if (((dml_type != enum_fk_dml_type::FK_UPDATE) &&
@@ -1427,7 +1430,7 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
             lock_type = F_RDLCK;
           }
 
-          if (table_c->file->ha_external_lock(thd, lock_type)) {
+          if (table_c->file->ha_external_lock(&thd, lock_type)) {
             return true;
           }
 
@@ -1435,13 +1438,13 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
             table_c->file->ha_extra(HA_EXTRA_ENABLE_LOCKING_RECORD);
           }
         }
-        auto external_lock_guard =
-            create_scope_guard([thd, table_c, &is_table_opened, &lock_type]() {
+        auto external_lock_guard = create_scope_guard(
+            [&thd, table_c, &is_table_opened, &lock_type]() {
               if (is_table_opened) {
                 if (lock_type == F_RDLCK) {
                   table_c->file->ha_extra(HA_EXTRA_RESET_LOCKING_RECORD);
                 }
-                table_c->file->ha_external_lock(thd, F_UNLCK);
+                table_c->file->ha_external_lock(&thd, F_UNLCK);
               }
             });
 
@@ -1466,7 +1469,7 @@ static bool check_all_child_fk_ref(THD *thd, const TABLE *table_p,
  * @return true           Foreign key constraint violated.
  * @return false          Otherwise.
  */
-static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
+static bool check_parent_fk_ref(THD &thd, const TABLE *table_c, TABLE *table_p,
                                 TABLE_SHARE_FOREIGN_KEY_INFO *fk,
                                 enum_fk_dml_type dml_type) {
   assert(dml_type == enum_fk_dml_type::FK_UPDATE ||
@@ -1484,7 +1487,7 @@ static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
   }
 
   int error = 0;
-  uint child_key_idx =
+  const auto child_key_idx =
       get_key_index(table_c, fk->columns, fk->referencing_column_names);
 
   // Generate auto increment value early for INSERT to perform FK check
@@ -1493,16 +1496,16 @@ static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
       !table_c->autoinc_field_has_explicit_non_null_value &&
       dml_type == enum_fk_dml_type::FK_INSERT) {
     if (table_c->file->update_auto_increment()) return true;
-    if (thd->first_successful_insert_id_in_cur_stmt == 0)
-      thd->first_successful_insert_id_in_cur_stmt =
+    if (thd.first_successful_insert_id_in_cur_stmt == 0)
+      thd.first_successful_insert_id_in_cur_stmt =
           table_c->file->insert_id_for_cur_row;
   }
 
-  uint parent_key_idx =
+  const auto parent_key_idx =
       get_key_index(table_p, fk->columns, fk->referenced_column_names);
 
-  KEY *key_info_p = table_p->key_info + parent_key_idx;
-  KEY *key_info_c = table_c->key_info + child_key_idx;
+  auto *const key_info_p = table_p->key_info + parent_key_idx;
+  auto *const key_info_c = table_c->key_info + child_key_idx;
   DBUG_PRINT("fk", ("check_parent_fk_ref(): Parent index: name = %s, index = "
                     "%d, Child index: name = %s, index = %d",
                     key_info_p->name, parent_key_idx, key_info_c->name,
@@ -1514,7 +1517,7 @@ static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
   // prepare key value to search
   uchar key_value[MAX_KEY_LENGTH];
   int key_len = 0;
-  auto copy_result =
+  const auto copy_result =
       key_copy_fk(key_value, sizeof(key_value), table_c->record[0], key_info_c,
                   key_info_p, true, &key_len);
   DBUG_PRINT(
@@ -1528,7 +1531,7 @@ static bool check_parent_fk_ref(THD *thd, const TABLE *table_c, TABLE *table_p,
     return report_no_referenced_row_error(thd, table_c, fk);
   }
 
-  key_part_map key_map = HA_WHOLE_KEY;
+  auto key_map = HA_WHOLE_KEY;
   if (fk->columns != key_info_p->actual_key_parts) {
     // if parent key contains hidden parts or uses partial key
     key_map = make_prev_keypart_map(fk->columns);
@@ -1587,28 +1590,28 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
   DBUG_PRINT("fk", ("check_all_parent_fk_ref() on table: %s.%s",
                     table_c->s->db.str, table_c->s->table_name.str));
 
-  const TABLE_SHARE *share_c = table_c->s;
-  for (TABLE_SHARE_FOREIGN_KEY_INFO *fk = share_c->foreign_key;
+  const auto *const share_c = table_c->s;
+  for (auto *fk = share_c->foreign_key;
        fk < share_c->foreign_key + share_c->foreign_keys; ++fk) {
-    bool self_ref_key =
+    const bool self_ref_key =
         ((my_strcasecmp(table_alias_charset, table_c->s->db.str,
                         fk->referenced_table_db.str) == 0) &&
          (my_strcasecmp(table_alias_charset, table_c->s->table_name.str,
                         fk->referenced_table_name.str) == 0));
 
-    bool is_self_ref_fk_with_same_value =
+    const bool is_self_ref_fk_with_same_value =
         ((dml_type != enum_fk_dml_type::FK_UPDATE) && self_ref_key &&
          is_self_fk_value_same(table_c, fk));
     if (is_self_ref_fk_with_same_value) continue;
 
     // If self referencing key and value is not same. Open new table instance
     // for the parent (self).
-    bool open_table = self_ref_key;
+    const bool open_table = self_ref_key;
 
     bool table_exists = false;
     bool is_table_opened = false;
     TABLE *table_p = nullptr;
-    if (get_foreign_key_table(thd, fk->referenced_table_db.str,
+    if (get_foreign_key_table(*thd, fk->referenced_table_db.str,
                               fk->referenced_table_name.str, fk->fk_name.str,
                               dml_type, open_table, &table_p, &table_exists,
                               &is_table_opened)) {
@@ -1617,12 +1620,12 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
 
     if (!table_exists) {
       // MATCH SIMPLE - If any one of the column is NULL, RIC is satisfied
-      uint key_idx =
+      const auto key_idx =
           get_key_index(table_c, fk->columns, fk->referencing_column_names);
       if (is_any_key_fld_value_null(table_c->record[0],
                                     table_c->key_info + key_idx))
         continue;
-      return report_no_referenced_row_error(thd, table_c, fk);
+      return report_no_referenced_row_error(*thd, table_c, fk);
     }
     assert(table_c != nullptr);
 
@@ -1651,7 +1654,7 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
           }
         });
 
-    if (check_parent_fk_ref(thd, table_c, table_p, fk, dml_type)) {
+    if (check_parent_fk_ref(*thd, table_c, table_p, fk, dml_type)) {
       return true;
     }
   }
@@ -1663,7 +1666,7 @@ bool check_all_child_fk_ref(THD *thd, const TABLE *table,
                             enum_fk_dml_type dml_type) {
   if (skip_foreign_key_checks(*thd, table)) return false;
 
-  return check_all_child_fk_ref(thd, table, dml_type, nullptr);
+  return check_all_child_fk_ref(*thd, table, dml_type, nullptr);
 }
 
 bool is_foreign_key_table_opened(THD *thd, const char *db_name,
