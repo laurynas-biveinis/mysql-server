@@ -286,14 +286,14 @@ bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
   @retval true when fails to store the metadata.
 */
 
-static bool store_plugin_metadata(THD *thd, plugin_ref plugin,
+static bool store_plugin_metadata(THD &thd, plugin_ref plugin,
                                   Update_context *ctx) {
   assert(plugin && ctx);
 
   // Store in DD tables.
-  st_plugin_int *pi = plugin_ref_to_int(plugin);
-  ST_SCHEMA_TABLE *schema_table = plugin_data<ST_SCHEMA_TABLE *>(plugin);
-  return store_in_dd(thd, ctx, schema_table, pi->plugin->version);
+  auto *const pi = plugin_ref_to_int(plugin);
+  auto *const schema_table = plugin_data<ST_SCHEMA_TABLE *>(plugin);
+  return store_in_dd(&thd, ctx, schema_table, pi->plugin->version);
 }
 
 /**
@@ -329,7 +329,7 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
   // Guard for uncommitted tables while updating views column metadata.
   Uncommitted_tables_guard uncommitted_tables(thd);
 
-  return store_plugin_metadata(thd, plugin, ctx) ||
+  return store_plugin_metadata(*thd, plugin, ctx) ||
          update_referencing_views_metadata(
              thd, INFORMATION_SCHEMA_NAME.str,
              (plugin_data<ST_SCHEMA_TABLE *>(plugin))->table_name, false,
@@ -646,11 +646,11 @@ bool update_I_S_metadata(THD *thd) {
   command execution.
 */
 bool store_dynamic_plugin_I_S_metadata(THD *thd, st_plugin_int *plugin_int) {
-  plugin_ref plugin = plugin_int_to_ref(plugin_int);
+  const auto plugin = plugin_int_to_ref(plugin_int);
   Update_context ctx(thd, false);
   assert(plugin_int->plugin->type == MYSQL_INFORMATION_SCHEMA_PLUGIN);
 
-  return store_plugin_metadata(thd, plugin, &ctx);
+  return store_plugin_metadata(*thd, plugin, &ctx);
 }
 
 /*
