@@ -1249,8 +1249,8 @@ bool Srv_session::disassociate() {
 /**
   Callback for inspecting a THD object and modifying the peer_port member
 */
-static void set_client_port_in_thd(THD *thd, uint16_t *input) {
-  thd->peer_port = *input;
+static void set_client_port_in_thd(THD &thd, uint16_t *input) {
+  thd.peer_port = *input;
 }
 
 /**
@@ -1265,7 +1265,7 @@ void Srv_session::set_client_port(uint16_t port) {
   Find_thd_with_id find_thd_with_id(m_thd->thread_id());
   THD_ptr thd_ptr =
       Global_THD_manager::get_instance()->find_thd(&find_thd_with_id);
-  if (thd_ptr) set_client_port_in_thd(thd_ptr.get(), &port);
+  if (thd_ptr) set_client_port_in_thd(*thd_ptr, &port);
 }
 
 /**
