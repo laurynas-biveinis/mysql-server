@@ -233,7 +233,7 @@ inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
 
   @returns false on success, otherwise true.
 */
-static bool persist_i_s_table_stats(THD *thd, const ha_statistics &stats,
+static bool persist_i_s_table_stats(THD &thd, const ha_statistics &stats,
                                     const String &schema_name_ptr,
                                     const String &table_name_ptr,
                                     const ulonglong &checksum) {
@@ -241,12 +241,12 @@ static bool persist_i_s_table_stats(THD *thd, const ha_statistics &stats,
   std::unique_ptr<dd::Table_stat> ts_obj(dd::create_object<dd::Table_stat>());
 
   setup_table_stats_record(
-      thd, ts_obj.get(),
+      &thd, ts_obj.get(),
       dd::String_type(schema_name_ptr.ptr(), schema_name_ptr.length()),
       dd::String_type(table_name_ptr.ptr(), table_name_ptr.length()), stats,
       checksum, true, true);
 
-  return store_statistics_record(thd, ts_obj.get());
+  return store_statistics_record(&thd, ts_obj.get());
 }
 
 /**
@@ -263,7 +263,7 @@ static bool persist_i_s_table_stats(THD *thd, const ha_statistics &stats,
   @returns false on success, otherwise true.
 */
 
-static bool persist_i_s_index_stats(THD *thd, const String &schema_name_ptr,
+static bool persist_i_s_index_stats(THD &thd, const String &schema_name_ptr,
                                     const String &table_name_ptr,
                                     const String &index_name_ptr,
                                     const String &column_name_ptr,
@@ -272,14 +272,14 @@ static bool persist_i_s_index_stats(THD *thd, const String &schema_name_ptr,
   std::unique_ptr<dd::Index_stat> obj(dd::create_object<dd::Index_stat>());
 
   setup_index_stats_record(
-      thd, obj.get(),
+      &thd, obj.get(),
       dd::String_type(schema_name_ptr.ptr(), schema_name_ptr.length()),
       dd::String_type(table_name_ptr.ptr(), table_name_ptr.length()),
       dd::String_type(index_name_ptr.ptr(), index_name_ptr.length()),
       dd::String_type(column_name_ptr.ptr(), column_name_ptr.length()),
       records);
 
-  return store_statistics_record(thd, obj.get());
+  return store_statistics_record(&thd, obj.get());
 }
 
 static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
@@ -619,7 +619,7 @@ ulonglong Table_statistics::read_stat_from_SE(
       */
       if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
                                              nullptr) &&
-          persist_i_s_table_stats(thd, m_stats, schema_name_ptr, table_name_ptr,
+          persist_i_s_table_stats(*thd, m_stats, schema_name_ptr, table_name_ptr,
                                   0)) {
         error = -1;
       } else
@@ -632,7 +632,7 @@ ulonglong Table_statistics::read_stat_from_SE(
     */
     else if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
                                                 nullptr) &&
-             persist_i_s_index_stats(thd, schema_name_ptr, table_name_ptr,
+             persist_i_s_index_stats(*thd, schema_name_ptr, table_name_ptr,
                                      index_name_ptr, column_name_ptr,
                                      return_value)) {
       error = -1;
@@ -860,7 +860,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
       // Update index statistics in the cache.
       if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
                                              partition_name) &&
-          persist_i_s_index_stats(thd, schema_name_ptr, table_name_ptr,
+          persist_i_s_index_stats(*thd, schema_name_ptr, table_name_ptr,
                                   index_name_ptr, column_name_ptr,
                                   (ulonglong)records)) {
         error = -1;
@@ -876,7 +876,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
       // Update table statistics in the cache.
       if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
                                              partition_name) &&
-          persist_i_s_table_stats(thd, m_stats, schema_name_ptr, table_name_ptr,
+          persist_i_s_table_stats(*thd, m_stats, schema_name_ptr, table_name_ptr,
                                   m_checksum)) {
         error = -1;
       }
