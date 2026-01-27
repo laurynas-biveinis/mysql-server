@@ -107,14 +107,14 @@ static SEL_ROOT *sel_add(SEL_ROOT *key1, SEL_ROOT *key2);
    @param key_num    Key number
    @param field      Field in the predicate
  */
-static void warn_index_not_applicable(THD *thd, const RANGE_OPT_PARAM *param,
+static void warn_index_not_applicable(THD &thd, const RANGE_OPT_PARAM *param,
                                       const uint key_num, const Field *field) {
   if (param->using_real_indexes &&
-      (thd->lex->is_explain() ||
-       thd->variables.option_bits & OPTION_SAFE_UPDATES))
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+      (thd.lex->is_explain() ||
+       thd.variables.option_bits & OPTION_SAFE_UPDATES))
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_INDEX_NOT_APPLICABLE,
-                        ER_THD(thd, ER_WARN_INDEX_NOT_APPLICABLE), "range",
+                        ER_THD(&thd, ER_WARN_INDEX_NOT_APPLICABLE), "range",
                         field->table->key_info[param->real_keynr[key_num]].name,
                         field->field_name);
 }
@@ -1116,7 +1116,7 @@ static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
         */
         if (!comparable_in_index(cond_func, key_part->field,
                                  key_part->image_type, type, value)) {
-          warn_index_not_applicable(thd, param, key_part->key, field);
+          warn_index_not_applicable(*thd, param, key_part->key, field);
           return nullptr;
         }
 
@@ -1445,7 +1445,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
   */
   if (!comparable_in_index(cond_func, field, key_part->image_type, type,
                            value)) {
-    warn_index_not_applicable(thd, param, key_part->key, field);
+    warn_index_not_applicable(*thd, param, key_part->key, field);
     goto end;
   }
 
