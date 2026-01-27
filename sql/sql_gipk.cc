@@ -87,15 +87,15 @@ bool is_candidate_table_for_invisible_primary_key_generation(
   @retval  false        On success.
   @retval  true         On failure.
 */
-static bool validate_invisible_primary_key_generation(THD *thd,
+static bool validate_invisible_primary_key_generation(THD &thd,
                                                       Alter_info *alter_info) {
   // CREATE TABLE ... SELECT
-  if (!thd->lex->query_block->field_list_is_empty()) {
+  if (!thd.lex->query_block->field_list_is_empty()) {
     /*
       Mark statement as unsafe so that decide_logging_format() knows that it
       needs to use row format when binlog_format=MIXED
     */
-    thd->lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_WITH_GIPK);
+    thd.lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_WITH_GIPK);
     /*
       Report an error when binlog_format=STATEMENT.
 
@@ -104,7 +104,7 @@ static bool validate_invisible_primary_key_generation(THD *thd,
       auto-increment values generated for the my_row_id column is
       non-deterministic, so replicating this operation is not safe using SBR.
     */
-    if (thd->variables.binlog_format == BINLOG_FORMAT_STMT) {
+    if (thd.variables.binlog_format == BINLOG_FORMAT_STMT) {
       my_error(ER_CREATE_SELECT_WITH_GIPK_DISALLOWED_IN_SBR, MYF(0));
       return true;
     }
@@ -114,7 +114,7 @@ static bool validate_invisible_primary_key_generation(THD *thd,
     Generating invisible PK is *not* supported for the partitioned tables for
     now..
   */
-  if (thd->lex->part_info != nullptr) {
+  if (thd.lex->part_info != nullptr) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "generating invisible primary key for the partitioned tables");
     return true;
@@ -150,16 +150,16 @@ static bool validate_invisible_primary_key_generation(THD *thd,
   @retval          false             On success.
   @retval          true              On failure.
 */
-static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
+static bool generate_invisible_primary_key(THD &thd, Alter_info *alter_info) {
   /*
     Create primary key column "my_row_id bigint unsigned NOT NULL AUTO_INCREMENT
     INVISIBLE" and add it as the first column in the column list.
   */
-  Create_field *cr_field = new (thd->mem_root) Create_field();
+  auto *const cr_field = new (thd.mem_root) Create_field();
   if (cr_field == nullptr) return true;  // OOM
 
   if (cr_field->init(
-          thd, gipk_column_name, MYSQL_TYPE_LONGLONG, nullptr, nullptr,
+          &thd, gipk_column_name, MYSQL_TYPE_LONGLONG, nullptr, nullptr,
           (UNSIGNED_FLAG | NOT_NULL_FLAG | AUTO_INCREMENT_FLAG), nullptr,
           nullptr, &EMPTY_CSTR, nullptr, nullptr, nullptr, false, 0, nullptr,
           nullptr, {}, dd::Column::enum_hidden_type::HT_HIDDEN_USER, false))
@@ -168,13 +168,13 @@ static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
 
   // Create primary key and add it the key list.
   List<Key_part_spec> key_parts;
-  Key_part_spec *key_part_spec = new (thd->mem_root)
+  auto *const key_part_spec = new (thd.mem_root)
       Key_part_spec({gipk_column_name, strlen(gipk_column_name)}, 0, ORDER_ASC);
   if (key_part_spec == nullptr || key_parts.push_back(key_part_spec))
     return true;  // OOM
 
-  Key_spec *key = new (thd->mem_root)
-      Key_spec(thd->mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
+  auto *const key = new (thd.mem_root)
+      Key_spec(thd.mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
                &default_key_create_info, false, true, key_parts);
   if (key == nullptr || alter_info->key_list.push_back(key))
     return true;  // OOM
@@ -184,8 +184,8 @@ static bool generate_invisible_primary_key(THD *thd, Alter_info *alter_info) {
 
 bool validate_and_generate_invisible_primary_key(THD *thd,
                                                  Alter_info *alter_info) {
-  return (validate_invisible_primary_key_generation(thd, alter_info) ||
-          generate_invisible_primary_key(thd, alter_info));
+  return (validate_invisible_primary_key_generation(*thd, alter_info) ||
+          generate_invisible_primary_key(*thd, alter_info));
 }
 
 bool adjust_generated_invisible_primary_key_column_position(
