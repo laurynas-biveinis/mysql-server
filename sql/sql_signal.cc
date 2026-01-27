@@ -204,7 +204,7 @@ static bool assign_fixed_string(MEM_ROOT *mem_root, CHARSET_INFO *dst_cs,
   return truncated;
 }
 
-static int assign_condition_item(MEM_ROOT *mem_root, const char *name, THD *thd,
+static int assign_condition_item(MEM_ROOT *mem_root, const char *name, THD &thd,
                                  Item *set, String *ci) {
   char str_buff[(64 + 1) * 4]; /* Room for a null terminated UTF8 String 64 */
   String str_value(str_buff, sizeof(str_buff), &my_charset_utf8mb3_bin);
@@ -214,7 +214,7 @@ static int assign_condition_item(MEM_ROOT *mem_root, const char *name, THD *thd,
   DBUG_TRACE;
 
   if (set->is_null()) {
-    thd->raise_error_printf(ER_WRONG_VALUE_FOR_VAR, name, "NULL");
+    thd.raise_error_printf(ER_WRONG_VALUE_FOR_VAR, name, "NULL");
     return 1;
   }
 
@@ -222,12 +222,12 @@ static int assign_condition_item(MEM_ROOT *mem_root, const char *name, THD *thd,
   truncated =
       assign_fixed_string(mem_root, &my_charset_utf8mb3_bin, 64, ci, str);
   if (truncated) {
-    if (thd->is_strict_mode()) {
-      thd->raise_error_printf(ER_COND_ITEM_TOO_LONG, name);
+    if (thd.is_strict_mode()) {
+      thd.raise_error_printf(ER_COND_ITEM_TOO_LONG, name);
       return 1;
     }
 
-    thd->raise_warning_printf(WARN_COND_ITEM_TRUNCATED, name);
+    thd.raise_warning_printf(WARN_COND_ITEM_TRUNCATED, name);
   }
 
   return 0;
@@ -285,7 +285,7 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
     if (set != nullptr) {
       member = &(cond->*map[j].m_member);
       name = &CONDITION_ITEM_NAMES[item_enum];
-      if (assign_condition_item(cond->m_mem_root, name->str, thd, set, member))
+      if (assign_condition_item(cond->m_mem_root, name->str, *thd, set, member))
         goto end;
     }
   }
