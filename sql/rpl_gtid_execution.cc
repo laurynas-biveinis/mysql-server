@@ -363,27 +363,27 @@ bool is_already_logged_transaction(const THD *thd) {
 
   @param  thd     The calling thread.
 */
-static inline void skip_statement(THD *thd) {
+static inline void skip_statement(THD &thd) {
   DBUG_TRACE;
 
   DBUG_PRINT("info", ("skipping statement '%s'. "
                       "gtid_next->type=%d sql_command=%d "
                       "thd->thread_id=%u",
-                      thd->query().str, thd->variables.gtid_next.type,
-                      thd->lex->sql_command, thd->thread_id()));
+                      thd.query().str, thd.variables.gtid_next.type,
+                      thd.lex->sql_command, thd.thread_id()));
 
   /*
     Despite the transaction was skipped, there is still the need
     to notify that its session ticket was consumed.
   */
-  Commit_stage_manager::get_instance().finish_session_ticket(thd);
+  Commit_stage_manager::get_instance().finish_session_ticket(&thd);
 
 #ifndef NDEBUG
-  const Gtid_set *executed_gtids = gtid_state->get_executed_gtids();
+  const auto *const executed_gtids = gtid_state->get_executed_gtids();
   global_tsid_lock->rdlock();
-  gtid_state->lock_sidno(thd->variables.gtid_next.gtid.sidno);
-  assert(executed_gtids->contains_gtid(thd->variables.gtid_next.gtid));
-  gtid_state->unlock_sidno(thd->variables.gtid_next.gtid.sidno);
+  gtid_state->lock_sidno(thd.variables.gtid_next.gtid.sidno);
+  assert(executed_gtids->contains_gtid(thd.variables.gtid_next.gtid));
+  gtid_state->unlock_sidno(thd.variables.gtid_next.gtid.sidno);
   global_tsid_lock->unlock();
 #endif
 }
@@ -544,7 +544,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
   const bool skip_transaction = is_already_logged_transaction(thd);
   if (gtid_next_list == nullptr) {
     if (skip_transaction) {
-      skip_statement(thd);
+      skip_statement(*thd);
       return GTID_STATEMENT_SKIP;
     }
     return GTID_STATEMENT_EXECUTE;
@@ -557,7 +557,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
         return GTID_STATEMENT_CANCEL;
       case ASSIGNED_GTID:
         if (skip_transaction) {
-          skip_statement(thd);
+          skip_statement(*thd);
           return GTID_STATEMENT_SKIP;
         }
         [[fallthrough]];
