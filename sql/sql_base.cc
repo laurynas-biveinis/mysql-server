@@ -5781,13 +5781,11 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   @retval true   Failure (e.g. connection was killed)
 */
 
-static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
+static bool open_tables_check_upgradable_mdl(THD &thd, Table_ref *tables_start,
                                              Table_ref *tables_end) {
-  Table_ref *table;
+  assert(thd.locked_tables_mode);
 
-  assert(thd->locked_tables_mode);
-
-  for (table = tables_start; table && table != tables_end;
+  for (auto *table = tables_start; table && table != tables_end;
        table = table->next_global) {
     if (!table->mdl_request.is_ddl_or_lock_tables_lock_request() ||
         is_temporary_table_being_opened(table)) {
@@ -5795,7 +5793,7 @@ static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
     }
 
     if (table->mdl_request.type == MDL_SHARED_READ_ONLY) {
-      if (!thd->mdl_context.owns_equal_or_stronger_lock(
+      if (!thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::TABLE, table->db, table->table_name,
               MDL_SHARED_READ_ONLY)) {
         my_error(ER_TABLE_NOT_LOCKED, MYF(0), table->table_name);
@@ -5820,7 +5818,7 @@ static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
         Note that find_table_for_mdl_upgrade() will report an error if
         no suitable ticket is found.
       */
-      if (!find_table_for_mdl_upgrade(thd, table->db, table->table_name, false))
+      if (!find_table_for_mdl_upgrade(&thd, table->db, table->table_name, false))
         return true;
     }
   }
@@ -5840,19 +5838,18 @@ static bool open_tables_check_upgradable_mdl(THD *thd, Table_ref *tables_start,
   @return  false on success, true on error.
 */
 
-static bool acquire_backup_lock_in_lock_tables_mode(THD *thd,
+static bool acquire_backup_lock_in_lock_tables_mode(THD &thd,
                                                     Table_ref *tables_start,
                                                     Table_ref *tables_end) {
-  Table_ref *table;
-  assert(thd->locked_tables_mode);
+  assert(thd.locked_tables_mode);
 
-  for (table = tables_start; table && table != tables_end;
+  for (auto *table = tables_start; table && table != tables_end;
        table = table->next_global) {
     if (is_temporary_table_being_opened(table)) continue;
 
     if (table->mdl_request.is_ddl_or_lock_tables_lock_request() &&
         table->mdl_request.type != MDL_SHARED_READ_ONLY)
-      return acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout);
+      return acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout);
   }
 
   return false;
@@ -5868,8 +5865,8 @@ static bool acquire_backup_lock_in_lock_tables_mode(THD *thd,
   @return  false on success, true on error.
 */
 
-static bool set_non_locking_read_for_IS_view(THD *thd, Table_ref *tl) {
-  TABLE *tbl = tl->table;
+static bool set_non_locking_read_for_IS_view(THD &thd, Table_ref *tl) {
+  auto *tbl = tl->table;
 
   // Not a system view.
   if (!(tbl && tbl->file && tl->referencing_view &&
@@ -5877,7 +5874,7 @@ static bool set_non_locking_read_for_IS_view(THD *thd, Table_ref *tl) {
     return false;
 
   // Allow I_S system views to be locked by LOCK TABLE command.
-  if (thd->lex->sql_command != SQLCOM_LOCK_TABLES &&
+  if (thd.lex->sql_command != SQLCOM_LOCK_TABLES &&
       tl->lock_descriptor().type >= TL_READ_NO_INSERT) {
     my_error(ER_IS_QUERY_INVALID_CLAUSE, MYF(0), "FOR UPDATE");
     return true;
@@ -5930,9 +5927,9 @@ bool is_acl_table_in_non_LTM(const Table_ref *tl,
   @return  false on success, true on error.
 */
 
-static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
+static bool set_non_locking_read_for_ACL_table(THD &thd, Table_ref *tl,
                                                const bool &issue_warning) {
-  TABLE *tbl = tl->table;
+  auto *tbl = tl->table;
 
   /*
     Request InnoDB to skip SE row locks if:
@@ -5949,7 +5946,7 @@ static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
     filter out all special non-SELECT cases which require locking like
     ALTER TABLE, ACL DDL and so on
    */
-  if (is_acl_table_in_non_LTM(tl, thd->locked_tables_mode) &&
+  if (is_acl_table_in_non_LTM(tl, thd.locked_tables_mode) &&
       (tl->lock_descriptor().type == TL_READ_DEFAULT ||
        tl->lock_descriptor().type == TL_READ_HIGH_PRIORITY)) {
     if (tbl->file->ha_extra(HA_EXTRA_NO_READ_LOCKING)) {
@@ -5969,11 +5966,11 @@ static bool set_non_locking_read_for_ACL_table(THD *thd, Table_ref *tl,
       isolation mode.
       - When ACL table is not used under I_S system view.
      */
-    if ((thd->tx_isolation == ISO_SERIALIZABLE || issue_warning) &&
+    if ((thd.tx_isolation == ISO_SERIALIZABLE || issue_warning) &&
         !(tl->referencing_view && tl->referencing_view->is_system_view))
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(&thd, Sql_condition::SL_WARNING,
                    WARN_UNSUPPORTED_ACL_TABLES_READ,
-                   ER_THD(thd, WARN_UNSUPPORTED_ACL_TABLES_READ));
+                   ER_THD(&thd, WARN_UNSUPPORTED_ACL_TABLES_READ));
   }
 
   return false;
@@ -6072,9 +6069,9 @@ restart:
         Under LOCK TABLES, we can't acquire new locks, so we instead
         need to check if appropriate locks were pre-acquired.
       */
-      Table_ref *end_table = thd->lex->first_not_own_table();
-      if (open_tables_check_upgradable_mdl(thd, *start, end_table) ||
-          acquire_backup_lock_in_lock_tables_mode(thd, *start, end_table)) {
+      auto *end_table = thd->lex->first_not_own_table();
+      if (open_tables_check_upgradable_mdl(*thd, *start, end_table) ||
+          acquire_backup_lock_in_lock_tables_mode(*thd, *start, end_table)) {
         error = true;
         goto err;
       }
@@ -6354,7 +6351,7 @@ restart:
     }
 
     // Setup lock type for DD tables used under I_S view.
-    if (set_non_locking_read_for_IS_view(thd, tables)) {
+    if (set_non_locking_read_for_IS_view(*thd, tables)) {
       error = true;
       goto err;
     }
@@ -6370,7 +6367,7 @@ restart:
     */
     if (!(flags & MYSQL_OPEN_FORCE_SHARED_MDL) &&
         set_non_locking_read_for_ACL_table(
-            thd, tables, issue_warning_on_skipping_row_lock)) {
+            *thd, tables, issue_warning_on_skipping_row_lock)) {
       error = true;
       goto err;
     }
@@ -6627,7 +6624,7 @@ bool Alter_table_prelocking_strategy::handle_view(THD *, Query_tables_list *,
   @retval true  - Error.
 */
 
-static bool check_lock_and_start_stmt(THD *thd,
+static bool check_lock_and_start_stmt(THD &thd,
                                       Query_tables_list *prelocking_ctx,
                                       Table_ref *table_list) {
   int error;
@@ -6653,11 +6650,11 @@ static bool check_lock_and_start_stmt(THD *thd,
     is ignored, as prelocking placeholder will never be set here.
   */
   if (table_list->lock_descriptor().type == TL_WRITE_DEFAULT)
-    lock_type = thd->update_lock_default;
+    lock_type = thd.update_lock_default;
   else if (table_list->lock_descriptor().type == TL_WRITE_CONCURRENT_DEFAULT)
-    lock_type = thd->insert_lock_default;
+    lock_type = thd.insert_lock_default;
   else if (table_list->lock_descriptor().type == TL_READ_DEFAULT)
-    lock_type = read_lock_type_for_table(thd, prelocking_ctx, table_list, true);
+    lock_type = read_lock_type_for_table(&thd, prelocking_ctx, table_list, true);
   else
     lock_type = table_list->lock_descriptor().type;
 
@@ -6666,7 +6663,7 @@ static bool check_lock_and_start_stmt(THD *thd,
     my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_list->alias);
     return true;
   }
-  if ((error = table_list->table->file->start_stmt(thd, lock_type))) {
+  if ((error = table_list->table->file->start_stmt(&thd, lock_type))) {
     table_list->table->file->print_error(error, MYF(0));
     return true;
   }
@@ -6674,13 +6671,12 @@ static bool check_lock_and_start_stmt(THD *thd,
   /*
     Record in transaction state tracking
   */
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
-    enum enum_tx_state s;
-
-    s = tst->calc_trx_state(lock_type,
-                            table_list->table->file->has_transactions());
-    tst->add_trx_state(thd, s);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    auto *tst = static_cast<Transaction_state_tracker *>(
+        thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
+    const auto s = tst->calc_trx_state(
+        lock_type, table_list->table->file->has_transactions());
+    tst->add_trx_state(&thd, s);
   }
 
   return false;
@@ -6820,7 +6816,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
 
     table_list->set_lock({lock_type, THR_DEFAULT});
     if (thd->locked_tables_mode) {
-      if (check_lock_and_start_stmt(thd, thd->lex, table_list)) table = nullptr;
+      if (check_lock_and_start_stmt(*thd, thd->lex, table_list)) table = nullptr;
     } else {
       assert(thd->lock == nullptr);  // You must lock everything at once
       if ((table->reginfo.lock_type = lock_type) != TL_UNLOCK)
@@ -7380,7 +7376,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
            table = table->next_global) {
         if (!table->is_placeholder()) {
           table->table->query_id = thd->query_id;
-          if (check_lock_and_start_stmt(thd, thd->lex, table)) {
+          if (check_lock_and_start_stmt(*thd, thd->lex, table)) {
             mysql_unlock_tables(thd, thd->lock);
             thd->lock = nullptr;
             return true;
@@ -7452,7 +7448,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         }
       }
 
-      if (check_lock_and_start_stmt(thd, thd->lex, table)) {
+      if (check_lock_and_start_stmt(*thd, thd->lex, table)) {
         return true;
       }
     }
@@ -7923,7 +7919,7 @@ bool open_temporary_tables(THD *thd, Table_ref *tl_list) {
            In case of success, check returned ref to see if field was found.
 */
 
-static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
+static bool find_field_in_view(THD &thd, Table_ref *tr, const char *field_name,
                                const char *alias, Item_ident **ref_field) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("view: '%s', field name: '%s', ref %p", tr->alias,
@@ -7941,7 +7937,7 @@ static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
       create_item() may, or may not create a new Item, depending on
       the column reference. See create_view_field() for details.
     */
-    Item_ident *item = field_it.create_item(thd);
+    Item_ident *item = field_it.create_item(&thd);
     if (item == nullptr) return true;
     /*
       item contains the substitution reference item for the field.
@@ -7991,7 +7987,7 @@ static bool find_field_in_view(THD *thd, Table_ref *tr, const char *field_name,
     But it is unclear when, so caller generally has to do the same.
 */
 
-static bool find_field_in_natural_join(THD *thd, Table_ref *tr,
+static bool find_field_in_natural_join(THD &thd, Table_ref *tr,
                                        const char *name, const char *alias,
                                        Find_field_result *result,
                                        Field **base_field,
@@ -8010,7 +8006,7 @@ static bool find_field_in_natural_join(THD *thd, Table_ref *tr,
        curr_nj_col = field_it++) {
     if (!my_strcasecmp(system_charset_info, curr_nj_col->name(), name)) {
       if (nj_col != nullptr) {
-        my_error(ER_NON_UNIQ_ERROR, MYF(0), name, thd->where);
+        my_error(ER_NON_UNIQ_ERROR, MYF(0), name, thd.where);
         return true;
       }
       nj_col = curr_nj_col;
@@ -8019,7 +8015,7 @@ static bool find_field_in_natural_join(THD *thd, Table_ref *tr,
   if (nj_col == nullptr) return false;
 
   if (nj_col->view_field != nullptr) {
-    Item_ident *const item = nj_col->create_item(thd);
+    Item_ident *const item = nj_col->create_item(&thd);
     if (item == nullptr) return true;
     /*
       item contains the substitution reference item for the field.
@@ -8196,7 +8192,7 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
   if (tr->field_translation != nullptr) {
     // The table reference is a view or an information schema table.
     Item_ident *field = nullptr;
-    if (find_field_in_view(thd, tr, field_name, alias, &field)) {
+    if (find_field_in_view(*thd, tr, field_name, alias, &field)) {
       return true;
     }
     if (field != nullptr) {
@@ -8238,7 +8234,7 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
         natural join, thus if the field is not qualified, we will search
         directly the top-most NATURAL/USING join.
       */
-      if (find_field_in_natural_join(thd, tr, field_name, alias, result,
+      if (find_field_in_natural_join(*thd, tr, field_name, alias, result,
                                      base_field, ref_field)) {
         return true;
       }
@@ -8700,10 +8696,10 @@ static bool test_if_string_in_list(const char *find, List<String> *str_list) {
     true   otherwise
 */
 
-static bool set_new_item_local_context(THD *thd, Item_ident *item,
+static bool set_new_item_local_context(THD &thd, Item_ident *item,
                                        Table_ref *table_ref) {
   Name_resolution_context *context =
-      new (thd->mem_root) Name_resolution_context;
+      new (thd.mem_root) Name_resolution_context;
   if (context == nullptr) {
     /* purecov: inspected */
     return true;
@@ -8748,7 +8744,7 @@ static bool set_new_item_local_context(THD *thd, Item_ident *item,
     false  OK
 */
 
-static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
+static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
                                 Table_ref *table_ref_2,
                                 List<String> *using_fields,
                                 uint *found_using_fields) {
@@ -8786,7 +8782,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
              ((using_fields == nullptr) && field->is_hidden_by_user())));
   };
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   *found_using_fields = 0;
 
@@ -8795,7 +8791,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
     const char *field_name_1;
     /* true if field_name_1 is a member of using_fields */
     bool is_using_column_1;
-    if (!(nj_col_1 = it_1.get_or_create_column_ref(thd, leaf_1))) return true;
+    if (!(nj_col_1 = it_1.get_or_create_column_ref(&thd, leaf_1))) return true;
     if (is_non_participant_column(it_1.field())) continue;
 
     field_name_1 = nj_col_1->name();
@@ -8816,7 +8812,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
     for (it_2.set(table_ref_2); !it_2.end_of_fields(); it_2.next()) {
       Natural_join_column *cur_nj_col_2;
       const char *cur_field_name_2;
-      if (!(cur_nj_col_2 = it_2.get_or_create_column_ref(thd, leaf_2)))
+      if (!(cur_nj_col_2 = it_2.get_or_create_column_ref(&thd, leaf_2)))
         return true;
       if (is_non_participant_column(it_2.field())) continue;
 
@@ -8841,7 +8837,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
         DBUG_PRINT("info", ("match c1.is_common=%d", nj_col_1->is_common));
         if (cur_nj_col_2->is_common ||
             (found && (!using_fields || is_using_column_1))) {
-          my_error(ER_NON_UNIQ_ERROR, MYF(0), field_name_1, thd->where);
+          my_error(ER_NON_UNIQ_ERROR, MYF(0), field_name_1, thd.where);
           return true;
         }
         nj_col_2 = cur_nj_col_2;
@@ -8864,9 +8860,9 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
       equi-join condition to the ON clause.
     */
     if (nj_col_2 && (!using_fields || is_using_column_1)) {
-      Item_ident *item_1 = nj_col_1->create_item(thd);
+      Item_ident *item_1 = nj_col_1->create_item(&thd);
       if (item_1 == nullptr) return true;
-      Item_ident *item_2 = nj_col_2->create_item(thd);
+      Item_ident *item_2 = nj_col_2->create_item(&thd);
       if (item_2 == nullptr) return true;
 
       Field *field_1 = nj_col_1->field();
@@ -8971,7 +8967,7 @@ static bool mark_common_columns(THD *thd, Table_ref *table_ref_1,
     false   OK
 */
 
-static bool store_natural_using_join_columns(THD *thd,
+static bool store_natural_using_join_columns(THD &thd,
                                              Table_ref *natural_using_join,
                                              Table_ref *table_ref_1,
                                              Table_ref *table_ref_2,
@@ -8984,11 +8980,11 @@ static bool store_natural_using_join_columns(THD *thd,
 
   assert(!natural_using_join->join_columns);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-  if (!(non_join_columns = new (thd->mem_root) List<Natural_join_column>) ||
+  if (!(non_join_columns = new (thd.mem_root) List<Natural_join_column>) ||
       !(natural_using_join->join_columns =
-            new (thd->mem_root) List<Natural_join_column>))
+            new (thd.mem_root) List<Natural_join_column>))
     return true;
 
   /* Append the columns of the first join operand. */
@@ -9020,7 +9016,7 @@ static bool store_natural_using_join_columns(THD *thd,
         /* If reached the end of fields, and none was found, report error. */
         if (!(common_field = it++)) {
           my_error(ER_BAD_FIELD_ERROR, MYF(0), using_field_name_ptr,
-                   thd->where);
+                   thd.where);
           return true;
         }
         if (!my_strcasecmp(system_charset_info, common_field->name(),
@@ -9078,14 +9074,14 @@ static bool store_natural_using_join_columns(THD *thd,
     false  OK
 */
 
-static bool store_top_level_join_columns(THD *thd, Table_ref *table_ref,
+static bool store_top_level_join_columns(THD &thd, Table_ref *table_ref,
                                          Table_ref *left_neighbor,
                                          Table_ref *right_neighbor) {
   DBUG_TRACE;
 
   assert(!table_ref->nested_join->natural_join_processed);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   /* Call the procedure recursively for each nested table reference. */
   if (table_ref->nested_join && !table_ref->nested_join->m_tables.empty()) {
@@ -9230,7 +9226,7 @@ bool setup_natural_join_row_types(THD *thd,
     */
     if (table_ref->nested_join &&
         !table_ref->nested_join->natural_join_processed) {
-      if (store_top_level_join_columns(thd, table_ref, left_neighbor,
+      if (store_top_level_join_columns(*thd, table_ref, left_neighbor,
                                        right_neighbor))
         return true;
     }
@@ -9947,7 +9943,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
 
   @return Error status.
 */
-static bool check_record(THD *thd, const mem_root_deque<Item *> &fields) {
+static bool check_record(THD &thd, const mem_root_deque<Item *> &fields) {
   for (Item *fld : VisibleFields(fields)) {
     Item_field *field = fld->field_for_view_update();
     if (field &&
@@ -9956,7 +9952,7 @@ static bool check_record(THD *thd, const mem_root_deque<Item *> &fields) {
       return true;
     }
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -9985,17 +9981,17 @@ bool check_record(THD *thd, Field **ptr) {
   @return Error status.
 */
 
-static bool check_inserting_record(THD *thd, Field **ptr) {
+static bool check_inserting_record(THD &thd, Field **ptr) {
   Field *field;
 
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     if (bitmap_is_set(field->table->fields_set_during_insert,
                       field->field_index()) &&
         field->check_constraints(ER_BAD_NULL_ERROR) != TYPE_OK)
       return true;
   }
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -10242,7 +10238,7 @@ bool fill_record_n_invoke_before_triggers(
     }
 
     table->triggers->disable_fields_temporary_nullability();
-    rc = rc || check_inserting_record(thd, table->field);
+    rc = rc || check_inserting_record(*thd, table->field);
     table->triggers->reset_field_nulls();
 
     return rc;
@@ -10251,7 +10247,7 @@ bool fill_record_n_invoke_before_triggers(
                     raise_autoinc_has_expl_non_null_val))
       return true;
     if (fill_function_defaults()) return true;
-    return check_record(thd, fields);
+    return check_record(*thd, fields);
   }
 }
 
@@ -10440,7 +10436,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
 
   if (rc) return true;
 
-  return check_inserting_record(thd, ptr);
+  return check_inserting_record(*thd, ptr);
 }
 
 /**
