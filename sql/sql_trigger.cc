@@ -308,16 +308,16 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
     @retval true  Failure
 */
 
-static bool finalize_trigger_ddl(THD *thd, const char *db_name, TABLE *table,
+static bool finalize_trigger_ddl(THD &thd, const char *db_name, TABLE *table,
                                  const String &stmt_query, bool binlog_stmt,
                                  bool trg_created_or_dropped) {
-  close_all_tables_for_name(thd, table->s, false, nullptr);
+  close_all_tables_for_name(&thd, table->s, false, nullptr);
   /*
     Reopen the table if we were under LOCK TABLES.
     Ignore the return value for now. It's better to
     keep master/slave in consistent state.
   */
-  thd->locked_tables_list.reopen_tables(thd);
+  thd.locked_tables_list.reopen_tables(&thd);
   /*
     Invalidate SP-cache if trigger was created or dropped. This is needed
     because triggers may change list of pre-locking tables.
@@ -326,10 +326,10 @@ static bool finalize_trigger_ddl(THD *thd, const char *db_name, TABLE *table,
 
   if (!binlog_stmt) return false;
 
-  thd->add_to_binlog_accessed_dbs(db_name);
+  thd.add_to_binlog_accessed_dbs(db_name);
 
-  DEBUG_SYNC(thd, "trigger_ddl_stmt_before_write_to_binlog");
-  return write_bin_log(thd, true, stmt_query.ptr(), stmt_query.length(),
+  DEBUG_SYNC(&thd, "trigger_ddl_stmt_before_write_to_binlog");
+  return write_bin_log(&thd, true, stmt_query.ptr(), stmt_query.length(),
                        trg_created_or_dropped);
 }
 
@@ -454,7 +454,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
       thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
       trigger_already_exists);
 
-  result |= finalize_trigger_ddl(thd, m_trigger_table->db, table, stmt_query,
+  result |= finalize_trigger_ddl(*thd, m_trigger_table->db, table, stmt_query,
                                  !result, !(result || trigger_already_exists));
 
   DBUG_EXECUTE_IF("simulate_create_trigger_failure", {
@@ -577,7 +577,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   if (!result)
     result = stmt_query.append(thd->query().str, thd->query().length);
 
-  result |= finalize_trigger_ddl(thd, tables->db, table, stmt_query, !result,
+  result |= finalize_trigger_ddl(*thd, tables->db, table, stmt_query, !result,
                                  !result);
 
   DBUG_EXECUTE_IF("simulate_drop_trigger_failure", {
