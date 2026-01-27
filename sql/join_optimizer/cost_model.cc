@@ -97,9 +97,10 @@ using std::string;
   Note: This aggregation cost is independent of the cost of Temp table
   aggregation, and these two paths do not share any logic or cost constants.
  */
-static double AggregateCost(THD *thd, double output_rows, double input_rows,
-                            int agg_count, int group_by_field_count) {
-  if (!thd->lex->using_hypergraph_optimizer()) {
+static double AggregateCost(const THD &thd, double output_rows,
+                            double input_rows, int agg_count,
+                            int group_by_field_count) {
+  if (!thd.lex->using_hypergraph_optimizer()) {
     return kAggregateOneRowCostOldModel * std::max(0.0, input_rows);
   }
 
@@ -168,7 +169,7 @@ static double MaterializationCost(bool use_old_model, double output_rows,
   @param output_rows Number of rows that the path outputs.
   @returns The cost estimate.
  */
-static double TempTableScanCost(THD *thd, AccessPath *table_path,
+static double TempTableScanCost(THD &thd, AccessPath *table_path,
                                 double output_rows) {
   if (Overlaps(test_flags, TEST_NO_TEMP_TABLES)) {
     // Unit tests don't load any temporary table engines,
@@ -180,11 +181,11 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
   TABLE *temp_table = table_path->table_scan().table;
   if (temp_table == nullptr) {
     // We need a dummy TABLE object to get estimates.
-    handlerton *handlerton = ha_default_temp_handlerton(thd);
+    handlerton *handlerton = ha_default_temp_handlerton(&thd);
     dummy_table.file = handlerton->create(handlerton, /*share=*/nullptr,
-                                          /*partitioned=*/false, thd->mem_root);
+                                          /*partitioned=*/false, thd.mem_root);
     dummy_table.file->set_ha_table(&dummy_table);
-    dummy_table.init_cost_model(thd->cost_model());
+    dummy_table.init_cost_model(thd.cost_model());
     temp_table = &dummy_table;
   }
 
@@ -192,7 +193,7 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
   // TempTable.
   temp_table->file->stats.records = min(output_rows, LLONG_MAX_DOUBLE);
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // From linear regression results, it was found that the cost does not
     // increase with number of temp table fields. Calibration was done with
     // temp table in memory. Needs further calibration for tables spilled to
@@ -212,8 +213,8 @@ static double TempTableScanCost(THD *thd, AccessPath *table_path,
          typically translates to the number of JOIN fields.
   @returns The cost estimate.
  */
-static double StreamCost(THD *thd, double output_rows, int field_count) {
-  if (!thd->lex->using_hypergraph_optimizer()) {
+static double StreamCost(const THD &thd, double output_rows, int field_count) {
+  if (!thd.lex->using_hypergraph_optimizer()) {
     return 0;
   }
 
@@ -963,7 +964,7 @@ void EstimateMaterializeCost(THD *thd, AccessPath *path) {
     table_path->set_init_once_cost(cost_for_cacheable);
 
     table_scan_cost =
-        TempTableScanCost(thd, table_path, path->num_output_rows());
+        TempTableScanCost(*thd, table_path, path->num_output_rows());
     table_path->set_cost(table_path->init_cost() + table_scan_cost);
   } else {
     // The table_path is assumed to have updated cost figures.
@@ -1591,7 +1592,7 @@ void EstimateAggregateCost(THD *thd, AccessPath *path,
 
   path->set_cost(
       std::max(0.0, child->cost()) +
-      AggregateCost(thd, path->num_output_rows(), child->num_output_rows(),
+      AggregateCost(*thd, path->num_output_rows(), child->num_output_rows(),
                     query_block->join->tmp_table_param.sum_func_count,
                     CountOrderElements(query_block->join->group_list.order)));
 
@@ -1660,7 +1661,7 @@ void EstimateStreamCost(THD *thd, AccessPath *path) {
   AccessPath &child = *path->stream().child;
   path->set_num_output_rows(child.num_output_rows());
   path->set_cost(child.cost() +
-                 StreamCost(thd, child.num_output_rows(), numfields));
+                 StreamCost(*thd, child.num_output_rows(), numfields));
   path->set_init_cost(child.init_cost());
   path->set_init_once_cost(0.0);  // Never recoverable across query blocks.
   path->num_output_rows_before_filter = path->num_output_rows();
@@ -1712,8 +1713,9 @@ void EstimateTemptableAggregateCost(THD *thd, AccessPath *path,
         EstimateAggregateRows(thd, child, query_block, /*rollup=*/false));
   }
 
-  double num_output_rows = path->num_output_rows();
-  double table_scan_cost = TempTableScanCost(thd, table_path, num_output_rows);
+  const auto num_output_rows = path->num_output_rows();
+  const auto table_scan_cost =
+      TempTableScanCost(*thd, table_path, num_output_rows);
 
   // Add temp table initialization cost....
   double init_cost = kTempTableCreationCost;
