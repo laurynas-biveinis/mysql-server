@@ -56,7 +56,7 @@
 
   @return true if IO thread was restarted, false otherwise.
 */
-static bool restart_io_thread(THD *thd, const std::string &channel_name,
+static bool restart_io_thread(THD &thd, const std::string &channel_name,
                               bool force_sender_with_highest_weight);
 
 /*
@@ -525,7 +525,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
           !error_host.compare(mi_host) && error_port == mi_port) {
         if (is_monitor_killed(thd, nullptr)) return 1;
 
-        bool restarted = restart_io_thread(thd, channel_name, false);
+        bool restarted = restart_io_thread(*thd, channel_name, false);
 
         if (restarted && conn_member_quorum_lost) {
           LogErr(ERROR_LEVEL, ER_RPL_ASYNC_CHANNEL_STOPPED_QUORUM_LOST,
@@ -577,7 +577,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
   });
   if ((curr_highest_group_weight > curr_conn_weight) ||
       (curr_highest_weight_single_sender > curr_conn_weight)) {
-    restart_io_thread(thd, channel_name, true);
+    restart_io_thread(*thd, channel_name, true);
   }
 
   return 0;
@@ -1093,7 +1093,7 @@ Source_IO_monitor *Source_IO_monitor::get_instance() {
   return rpl_source_io_monitor;
 }
 
-static bool restart_io_thread(THD *thd, const std::string &channel_name,
+static bool restart_io_thread(THD &thd, const std::string &channel_name,
                               bool force_sender_with_highest_weight) {
   if (channel_map.trywrlock()) {
     return false;
@@ -1129,7 +1129,7 @@ static bool restart_io_thread(THD *thd, const std::string &channel_name,
 
   int thread_mask = 0;
   thread_mask |= REPLICA_IO;
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   if (terminate_slave_threads(mi, thread_mask, rpl_stop_replica_timeout,
                               false /*need_lock_term=false*/)) {
@@ -1143,7 +1143,7 @@ static bool restart_io_thread(THD *thd, const std::string &channel_name,
            "starting", channel_name.c_str());
   }
 
-  thd->reset_skip_readonly_check();
+  thd.reset_skip_readonly_check();
   unlock_slave_threads(mi);
   mi->channel_unlock();
   channel_map.unlock();
