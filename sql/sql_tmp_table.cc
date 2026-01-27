@@ -93,7 +93,7 @@
 
 using std::max;
 using std::min;
-static bool alloc_record_buffers(THD *thd, TABLE *table);
+static bool alloc_record_buffers(THD &thd, TABLE *table);
 
 /**
   Lifecycle management of internal temporary tables.
@@ -677,15 +677,15 @@ void get_max_key_and_part_length(uint *max_key_length,
   @param item         Item to name the field after
 */
 
-static const char *create_tmp_table_field_tmp_name(THD *thd, Item *item) {
+static const char *create_tmp_table_field_tmp_name(THD &thd, Item *item) {
   StringBuffer<STRING_BUFFER_USUAL_SIZE> field_name;
-  const ulonglong save_bits = thd->variables.option_bits;
-  thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
+  const ulonglong save_bits = thd.variables.option_bits;
+  thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   item->print(
-      thd, &field_name,
+      &thd, &field_name,
       enum_query_type(QT_NO_DEFAULT_DB | QT_SUBSELECT_AS_ONLY_SELECT_NUMBER));
-  thd->variables.option_bits = save_bits;
-  return thd->mem_strdup(field_name.c_ptr_safe());
+  thd.variables.option_bits = save_bits;
+  return thd.mem_strdup(field_name.c_ptr_safe());
 }
 
 /**
@@ -1139,7 +1139,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           }
           /* InnoDB temp table doesn't allow field with empty_name */
           if (!new_field->field_name)
-            new_field->field_name = create_tmp_table_field_tmp_name(thd, item);
+            new_field->field_name = create_tmp_table_field_tmp_name(*thd, item);
         }
       }
     } else if (store_column) {
@@ -1206,7 +1206,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       reg_field[fieldnr++] = new_field;
       /* InnoDB temp table doesn't allow field with empty_name */
       if (!new_field->field_name) {
-        new_field->field_name = create_tmp_table_field_tmp_name(thd, item);
+        new_field->field_name = create_tmp_table_field_tmp_name(*thd, item);
       }
 
       /*
@@ -1476,7 +1476,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
 
   share->null_fields = null_count + hidden_null_count;
 
-  if (alloc_record_buffers(thd, table)) return nullptr;
+  if (alloc_record_buffers(*thd, table)) return nullptr;
 
   uchar *pos = table->record[0] + share->null_bytes;
   null_count = (share->blob_fields == 0) ? 1 : 0;
@@ -1819,7 +1819,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
   share->null_bytes = null_pack_length;
   share->null_fields = null_count;
 
-  if (alloc_record_buffers(thd, table)) goto err;
+  if (alloc_record_buffers(*thd, table)) goto err;
   setup_tmp_table_column_bitmaps(table, bitmaps);
 
   null_flags = table->record[0];
@@ -2016,7 +2016,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
       table->null_flags = table->record[0];
       memset(table->record[0], 255, null_pack_length);  // Set null fields
     }
-  } else if (alloc_record_buffers(thd, table))
+  } else if (alloc_record_buffers(*thd, table))
     goto error;
 
   setup_tmp_table_column_bitmaps(table, bitmaps);
@@ -2205,8 +2205,8 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   @returns false on success, true on error
 */
 
-static bool alloc_record_buffers(THD *thd, TABLE *table) {
-  TABLE_SHARE *share = table->s;
+static bool alloc_record_buffers(THD &thd, TABLE *table) {
+  TABLE_SHARE *const share = table->s;
   /*
     Same as MI_UNIQUE_HASH_LENGTH,
     allows to exclude "myisam.h" from include files.
@@ -2232,13 +2232,13 @@ static bool alloc_record_buffers(THD *thd, TABLE *table) {
     memset(table->record[0], 255, share->null_bytes);  // Set null fields
   }
 
-  if (thd->variables.tmp_table_size == ~(ulonglong)0)  // No limit
+  if (thd.variables.tmp_table_size == ~(ulonglong)0)  // No limit
     share->max_rows = ~(ha_rows)0;
   else
     share->max_rows = (ha_rows)(((share->db_type() == heap_hton)
-                                     ? min(thd->variables.tmp_table_size,
-                                           thd->variables.max_heap_table_size)
-                                     : thd->variables.tmp_table_size) /
+                                     ? min(thd.variables.tmp_table_size,
+                                           thd.variables.max_heap_table_size)
+                                     : thd.variables.tmp_table_size) /
                                 share->reclength);
   share->max_rows =
       std::max(share->max_rows, ha_rows(1));  // For dummy start options
@@ -2290,8 +2290,8 @@ bool open_tmp_table(TABLE *table) {
   @retval false OK
   @retval true Error
 */
-static bool create_tmp_table_with_fallback(THD *thd, TABLE *table) {
-  TABLE_SHARE *share = table->s;
+static bool create_tmp_table_with_fallback(THD &thd, TABLE *table) {
+  TABLE_SHARE *const share = table->s;
 
   DBUG_TRACE;
 
@@ -2332,7 +2332,7 @@ static bool create_tmp_table_with_fallback(THD *thd, TABLE *table) {
     return true;
   } else {
     if (table->s->db_type() != temptable_hton) {
-      thd->inc_status_created_tmp_disk_tables();
+      thd.inc_status_created_tmp_disk_tables();
     }
     return false;
   }
@@ -2409,9 +2409,9 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     return true;
   }
   if (share->db_type() == temptable_hton) {
-    if (create_tmp_table_with_fallback(thd, table)) return true;
+    if (create_tmp_table_with_fallback(*thd, table)) return true;
   } else if (share->db_type() == innodb_hton) {
-    if (create_tmp_table_with_fallback(thd, table)) return true;
+    if (create_tmp_table_with_fallback(*thd, table)) return true;
     // Make empty record so random data is not written to disk
     empty_record(table);
   }
@@ -2720,7 +2720,7 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
     set_real_row_type(&new_table);
 
     if (!table_on_disk) {
-      if (create_tmp_table_with_fallback(thd, &new_table))
+      if (create_tmp_table_with_fallback(*thd, &new_table))
         goto err_after_alloc; /* purecov: inspected */
 
       table_on_disk = true;

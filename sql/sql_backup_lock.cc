@@ -45,8 +45,8 @@
   @retval true   A user doesn't have the privilege BACKUP_ADMIN
 */
 
-static bool check_backup_admin_privilege(THD *thd) {
-  Security_context *sctx = thd->security_context();
+static bool check_backup_admin_privilege(THD &thd) {
+  auto *const sctx = thd.security_context();
 
   if (!sctx->has_global_grant(STRING_WITH_LEN("BACKUP_ADMIN")).first) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "BACKUP_ADMIN");
@@ -57,7 +57,7 @@ static bool check_backup_admin_privilege(THD *thd) {
 }
 
 bool Sql_cmd_lock_instance::execute(THD *thd) {
-  if (check_backup_admin_privilege(thd) ||
+  if (check_backup_admin_privilege(*thd) ||
       acquire_exclusive_backup_lock(
           thd,
           DBUG_EVALUATE_IF("stop_replica_dont_release_backup_lock", 5,
@@ -70,7 +70,7 @@ bool Sql_cmd_lock_instance::execute(THD *thd) {
 }
 
 bool Sql_cmd_unlock_instance::execute(THD *thd) {
-  if (check_backup_admin_privilege(thd)) return true;
+  if (check_backup_admin_privilege(*thd)) return true;
 
   release_backup_lock(*thd);
 
@@ -132,7 +132,7 @@ Shared_backup_lock_guard::try_acquire_shared_backup_lock(THD *thd,
     @retval true  Failure
 */
 
-static bool acquire_mdl_for_backup(THD *thd, enum_mdl_type mdl_type,
+static bool acquire_mdl_for_backup(THD &thd, enum_mdl_type mdl_type,
                                    enum_mdl_duration mdl_duration,
                                    ulong lock_wait_timeout) {
   MDL_request mdl_request;
@@ -142,7 +142,7 @@ static bool acquire_mdl_for_backup(THD *thd, enum_mdl_type mdl_type,
   MDL_REQUEST_INIT(&mdl_request, MDL_key::BACKUP_LOCK, "", "", mdl_type,
                    mdl_duration);
 
-  return thd->mdl_context.acquire_lock(&mdl_request, lock_wait_timeout);
+  return thd.mdl_context.acquire_lock(&mdl_request, lock_wait_timeout);
 }
 
 /**
@@ -177,12 +177,12 @@ void release_backup_lock(THD &thd) {
 bool acquire_exclusive_backup_lock(THD *thd, ulong lock_wait_timeout,
                                    bool for_trx) {
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
-  return acquire_mdl_for_backup(thd, MDL_SHARED, duration, lock_wait_timeout);
+  return acquire_mdl_for_backup(*thd, MDL_SHARED, duration, lock_wait_timeout);
 }
 
 bool acquire_shared_backup_lock(THD *thd, ulong lock_wait_timeout,
                                 bool for_trx) {
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
-  return acquire_mdl_for_backup(thd, MDL_INTENTION_EXCLUSIVE, duration,
+  return acquire_mdl_for_backup(*thd, MDL_INTENTION_EXCLUSIVE, duration,
                                 lock_wait_timeout);
 }

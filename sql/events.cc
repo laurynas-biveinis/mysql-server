@@ -133,7 +133,7 @@ Event_queue *Events::event_queue;
 Event_scheduler *Events::scheduler;
 ulong Events::opt_event_scheduler = Events::EVENTS_OFF;
 
-static bool load_events_from_db(THD *thd, Event_queue *event_queue);
+static bool load_events_from_db(THD &thd, Event_queue *event_queue);
 
 /*
   Compares 2 LEX strings regarding case.
@@ -291,15 +291,15 @@ int Events::reconstruct_interval_expression(String *buf, interval_type interval,
              0           ok
              1           error
 */
-static int create_query_string(THD *thd, String *buf) {
+static int create_query_string(THD &thd, String *buf) {
   /* Append the "CREATE" part of the query */
   if (buf->append(STRING_WITH_LEN("CREATE "))) return 1;
   /* Append definer */
-  append_definer(thd, buf, thd->lex->definer->user, thd->lex->definer->host);
-  /* Append the left part of thd->query after "DEFINER" part */
+  append_definer(&thd, buf, thd.lex->definer->user, thd.lex->definer->host);
+  /* Append the left part of thd.query after "DEFINER" part */
   if (buf->append(
-          thd->lex->stmt_definition_begin,
-          thd->lex->stmt_definition_end - thd->lex->stmt_definition_begin))
+          thd.lex->stmt_definition_begin,
+          thd.lex->stmt_definition_end - thd.lex->stmt_definition_begin))
     return 1;
 
   return 0;
@@ -309,15 +309,15 @@ static int create_query_string(THD *thd, String *buf) {
   Helper function for checking the state before execution. If the
   statement is not prepared it is resolved.
  */
-static bool check_for_execute(THD *thd, Event_parse_data *epd) {
+static bool check_for_execute(THD &thd, Event_parse_data *epd) {
   // If the statement is not prepared we need to resolve it.
-  if (!thd->lex->m_sql_cmd->is_prepared() && epd->resolve(thd)) {
+  if (!thd.lex->m_sql_cmd->is_prepared() && epd->resolve(&thd)) {
     return true;
   }
 
   // If it is prepared we can limit ourselves to just the checks that needs to
   // be done for every execution.
-  return epd->check_for_execute(thd);
+  return epd->check_for_execute(&thd);
 }
 
 /**
@@ -358,7 +358,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
                   return false;);
 
   // Perform semantic checks outside of Event_db_repository.
-  if (check_for_execute(thd, parse_data)) {
+  if (check_for_execute(*thd, parse_data)) {
     return true;
   }
 
@@ -417,7 +417,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
   {
     assert(thd->query().str && thd->query().length);
     String log_query;
-    if (create_query_string(thd, &log_query)) {
+    if (create_query_string(*thd, &log_query)) {
       LogErr(ERROR_LEVEL, ER_EVENT_ERROR_CREATING_QUERY_TO_WRITE_TO_BINLOG);
       goto err_with_rollback;
     } else {
@@ -497,7 +497,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
 
   DBUG_TRACE;
 
-  if (check_for_execute(thd, parse_data) || parse_data->do_not_create)
+  if (check_for_execute(*thd, parse_data) || parse_data->do_not_create)
     return true;
 
   if (check_access(thd, EVENT_ACL, parse_data->dbname.str, nullptr, nullptr,
@@ -789,22 +789,22 @@ bool Events::drop_schema_events(THD *thd, const dd::Schema &schema) {
   @param[in]    et       Pointer to Event_timed object.
   @param[in]    protocol Pointer to Protocol object.
 */
-static bool send_show_create_event(THD *thd, Event_timed *et,
+static bool send_show_create_event(THD &thd, Event_timed *et,
                                    Protocol *protocol) {
   char show_str_buf[10 * STRING_BUFFER_USUAL_SIZE];
   String show_str(show_str_buf, sizeof(show_str_buf), system_charset_info);
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   LEX_STRING sql_mode;
   const String *tz_name;
 
   DBUG_TRACE;
   show_str.length(0);
 
-  if (et->get_create_event(thd, &show_str)) return true;
+  if (et->get_create_event(&thd, &show_str)) return true;
 
   field_list.push_back(new Item_empty_string("Event", NAME_CHAR_LEN));
 
-  if (sql_mode_string_representation(thd, et->m_sql_mode, &sql_mode))
+  if (sql_mode_string_representation(&thd, et->m_sql_mode, &sql_mode))
     return true;
 
   field_list.push_back(
@@ -826,8 +826,8 @@ static bool send_show_create_event(THD *thd, Event_timed *et,
   field_list.push_back(
       new Item_empty_string("Database Collation", MY_CS_NAME_SIZE));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   protocol->start_row();
@@ -851,7 +851,7 @@ static bool send_show_create_event(THD *thd, Event_timed *et,
 
   if (protocol->end_row()) return true;
 
-  my_eof(*thd);
+  my_eof(thd);
 
   return false;
 }
@@ -905,7 +905,7 @@ bool Events::show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
     flag.
   */
   ret = Event_db_repository::load_named_event(thd, dbname, name, &et);
-  if (!ret) ret = send_show_create_event(thd, &et, thd->get_protocol());
+  if (!ret) ret = send_show_create_event(*thd, &et, thd->get_protocol());
 
   return ret;
 }
@@ -976,7 +976,7 @@ bool Events::init(bool opt_noacl_or_bootstrap) {
     goto end;
   }
 
-  if (event_queue->init_queue() || load_events_from_db(thd, event_queue) ||
+  if (event_queue->init_queue() || load_events_from_db(*thd, event_queue) ||
       (opt_event_scheduler == EVENTS_ON && scheduler->start(&err_no))) {
     LogErr(ERROR_LEVEL, ER_EVENT_SCHEDULER_ERROR_LOADING_FROM_DB);
     res = true; /* fatal error: request unireg_abort */
@@ -1160,15 +1160,15 @@ bool Events::stop() {
    @note Reports the error to the console
 */
 
-static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
+static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p", thd));
+  DBUG_PRINT("enter", ("thd: %p", &thd));
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // Fetch all Schemas
   std::vector<const dd::Schema *> schemas;
-  if (thd->dd_client()->fetch_global_components(&schemas)) return true;
+  if (thd.dd_client()->fetch_global_components(&schemas)) return true;
 
   std::vector<std::pair<const dd::Schema *, const dd::Event *>>
       drop_events_vector;
@@ -1176,7 +1176,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
   for (const dd::Schema *schema_obj : schemas) {
     // Fetch all events in a schema
     std::vector<const dd::Event *> events;
-    if (thd->dd_client()->fetch_schema_components(schema_obj, &events))
+    if (thd.dd_client()->fetch_schema_components(schema_obj, &events))
       return true;
 
     const char *converted_schema_name = schema_obj->name().c_str();
@@ -1196,13 +1196,13 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
         return true;
       }
 
-      if (et->fill_event_info(thd, *ev_obj, converted_schema_name)) {
+      if (et->fill_event_info(&thd, *ev_obj, converted_schema_name)) {
         LogErr(ERROR_LEVEL, ER_EVENT_SCHEDULER_GOT_BAD_DATA_FROM_TABLE);
         return true;
       }
-      bool drop_event = et->m_dropped;  // create_event may free et.
+      const bool drop_event = et->m_dropped;  // create_event may free et.
       bool created = false;
-      if (event_queue->create_event(thd, et.get(), &created)) {
+      if (event_queue->create_event(&thd, et.get(), &created)) {
         /* Out of memory */
         return true;
       }
@@ -1225,7 +1225,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
 
   bool error = false;
   for (auto event_info : drop_events_vector) {
-    if (lock_object_name(thd, MDL_key::EVENT, event_info.first->name().c_str(),
+    if (lock_object_name(&thd, MDL_key::EVENT, event_info.first->name().c_str(),
                          event_info.second->name().c_str())) {
       LogErr(WARNING_LEVEL, ER_EVENT_CANT_GET_LOCK_FOR_DROPPING_EVENT,
              event_info.second->name().c_str(),
@@ -1233,7 +1233,7 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
       continue;
     }
 
-    if (thd->dd_client()->drop(event_info.second)) {
+    if (thd.dd_client()->drop(event_info.second)) {
       error = true;
       LogErr(WARNING_LEVEL, ER_EVENT_UNABLE_TO_DROP_EVENT,
              event_info.second->name().c_str(),
@@ -1242,16 +1242,16 @@ static bool load_events_from_db(THD *thd, Event_queue *event_queue) {
     }
   }
   if (error) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(&thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(&thd);
   } else
-    error = trans_commit_stmt(thd) || trans_commit(thd);
+    error = trans_commit_stmt(&thd) || trans_commit(&thd);
 
   // Note that locks are released here before the Auto_releaser
   // goes out of scope. This is safe since no cached objects were
   // acquired.
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
   return error;
 }
 

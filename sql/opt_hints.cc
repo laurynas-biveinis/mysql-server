@@ -296,14 +296,14 @@ void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
   @param hint_table table name
 */
 
-static void print_join_order_warn(THD *thd, opt_hints_enum type,
+static void print_join_order_warn(THD &thd, opt_hints_enum type,
                                   const Hint_param_table *hint_table) {
   String hint_name_str, hint_type_str;
   hint_type_str.append(opt_hint_info[type].hint_name);
-  append_table_name(thd, &hint_name_str, &hint_table->opt_query_block,
+  append_table_name(&thd, &hint_name_str, &hint_table->opt_query_block,
                     &hint_table->table);
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-                      ER_THD(thd, ER_UNRESOLVED_HINT_NAME),
+  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
+                      ER_THD(&thd, ER_UNRESOLVED_HINT_NAME),
                       hint_name_str.c_ptr_safe(), hint_type_str.c_ptr_safe());
 }
 
@@ -496,7 +496,7 @@ static bool set_join_hint_deps(JOIN *join,
     }
 
     if (!hint_table_found) {
-      print_join_order_warn(join->thd, type, hint_table);
+      print_join_order_warn(*join->thd, type, hint_table);
       return true;
     }
   }
@@ -665,7 +665,7 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
       if (match == nullptr) {
         if (toplevel) {
           // unknown table
-          print_join_order_warn(thd, hint->type(), &hint_table);
+          print_join_order_warn(*thd, hint->type(), &hint_table);
           conflicting_hint = true;
         }
         continue;

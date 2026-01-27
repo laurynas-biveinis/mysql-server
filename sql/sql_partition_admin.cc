@@ -181,21 +181,21 @@ static bool check_exchange_partition(TABLE *table, TABLE *part_table) {
   @param part_elem  Partition element to use for partition specific compare.
   @param part_id    Id of specific partition
 */
-static bool compare_table_with_partition(THD *thd, TABLE *table,
+static bool compare_table_with_partition(THD &thd, TABLE *table,
                                          TABLE *part_table,
                                          partition_element *part_elem,
                                          uint part_id) {
   HA_CREATE_INFO table_create_info, part_create_info;
-  Alter_info part_alter_info(thd->mem_root);
+  Alter_info part_alter_info(thd.mem_root);
   Alter_table_ctx part_alter_ctx;  // Not used
   DBUG_TRACE;
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *part_table_def = nullptr;
   if (!part_table->s->tmp_table) {
-    if (thd->dd_client()->acquire(part_table->s->db.str,
-                                  part_table->s->table_name.str,
-                                  &part_table_def)) {
+    if (thd.dd_client()->acquire(part_table->s->db.str,
+                                 part_table->s->table_name.str,
+                                 &part_table_def)) {
       return true;
     }
     // Should not happen, we know the table exists and can be opened.
@@ -214,7 +214,7 @@ static bool compare_table_with_partition(THD *thd, TABLE *table,
   /* db_type is not set in prepare_alter_table */
   part_create_info.db_type = part_table->part_info->default_engine_type;
 
-  if (mysql_prepare_alter_table(thd, part_table_def, part_table,
+  if (mysql_prepare_alter_table(&thd, part_table_def, part_table,
                                 &part_create_info, &part_alter_info,
                                 &part_alter_ctx)) {
     my_error(ER_TABLES_DIFFERENT_METADATA, MYF(0));
@@ -246,13 +246,13 @@ static bool compare_table_with_partition(THD *thd, TABLE *table,
     ha_myisam compares pointers to verify that DATA/INDEX DIRECTORY is
     the same, so any table using data/index_file_name will fail.
   */
-  if (mysql_compare_tables(thd, table, &part_alter_info, &part_create_info,
+  if (mysql_compare_tables(&thd, table, &part_alter_info, &part_create_info,
                            &metadata_equal)) {
     my_error(ER_TABLES_DIFFERENT_METADATA, MYF(0));
     return true;
   }
 
-  DEBUG_SYNC(thd, "swap_partition_after_compare_tables");
+  DEBUG_SYNC(&thd, "swap_partition_after_compare_tables");
   if (!metadata_equal) {
     my_error(ER_TABLES_DIFFERENT_METADATA, MYF(0));
     return true;
@@ -376,7 +376,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     return true;
   }
 
-  if (compare_table_with_partition(thd, swap_table, part_table, part_elem,
+  if (compare_table_with_partition(*thd, swap_table, part_table, part_elem,
                                    swap_part_id))
     return true;
 

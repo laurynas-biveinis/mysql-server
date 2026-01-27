@@ -100,7 +100,7 @@ static enum_ha_read_modes rkey_to_rnext[] = {
     enum_ha_read_modes::RPREV,      enum_ha_read_modes::RNEXT,
     enum_ha_read_modes::RPREV,      enum_ha_read_modes::RPREV};
 
-static bool mysql_ha_open_table(THD *thd, Table_ref *table);
+static bool mysql_ha_open_table(THD &thd, Table_ref *table);
 
 /**
   Close a HANDLER table.
@@ -210,7 +210,7 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
   if (open_temporary_tables(thd, hash_tables) ||
       check_table_access(thd, SELECT_ACL, hash_tables, false, UINT_MAX,
                          false) ||
-      mysql_ha_open_table(thd, hash_tables))
+      mysql_ha_open_table(*thd, hash_tables))
 
   {
     thd->handler_tables_hash.erase(alias);
@@ -234,27 +234,22 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
   @retval true  - Failure.
 */
 
-static bool mysql_ha_open_table(THD *thd, Table_ref *hash_tables) {
-  TABLE *backup_open_tables;
-  MDL_savepoint mdl_savepoint;
-  uint counter;
-  bool error;
-
+static bool mysql_ha_open_table(THD &thd, Table_ref *hash_tables) {
   DBUG_TRACE;
 
-  assert(!thd->locked_tables_mode);
+  assert(!thd.locked_tables_mode);
 
   /*
     Save and reset the open_tables list so that open_tables() won't
     be able to access (or know about) the previous list. And on return
-    from open_tables(), thd->open_tables will contain only the opened
+    from open_tables(), thd.open_tables will contain only the opened
     table.
 
     See open_table() back-off comments for more details.
   */
-  backup_open_tables = thd->open_tables;
-  thd->set_open_tables(nullptr);
-  mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  TABLE *const backup_open_tables = thd.open_tables;
+  thd.set_open_tables(nullptr);
+  const MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   /*
     'hash_tables->table' must be NULL, unless there is pre-opened
@@ -262,7 +257,8 @@ static bool mysql_ha_open_table(THD *thd, Table_ref *hash_tables) {
   */
   assert(!hash_tables->table || is_temporary_table(hash_tables));
 
-  error = open_tables(thd, &hash_tables, &counter, 0);
+  uint counter;
+  bool error = open_tables(&thd, &hash_tables, &counter, 0);
 
   if (!error &&
       !(hash_tables->table->file->ha_table_flags() & HA_CAN_SQL_HANDLER)) {
@@ -270,10 +266,10 @@ static bool mysql_ha_open_table(THD *thd, Table_ref *hash_tables) {
     error = true;
   }
   if (!error && hash_tables->mdl_request.ticket &&
-      thd->mdl_context.has_lock(mdl_savepoint,
-                                hash_tables->mdl_request.ticket)) {
+      thd.mdl_context.has_lock(mdl_savepoint,
+                               hash_tables->mdl_request.ticket)) {
     /* The ticket returned is within a savepoint. Make a copy.  */
-    error = thd->mdl_context.clone_ticket(&hash_tables->mdl_request);
+    error = thd.mdl_context.clone_ticket(&hash_tables->mdl_request);
     hash_tables->table->mdl_ticket = hash_tables->mdl_request.ticket;
   }
   if (error) {
@@ -282,21 +278,21 @@ static bool mysql_ha_open_table(THD *thd, Table_ref *hash_tables) {
       If called for re-open, no need to rollback either,
       it will be done at statement end.
     */
-    assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-    close_thread_tables(thd);
-    thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
-    thd->set_open_tables(backup_open_tables);
+    assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
+    close_thread_tables(&thd);
+    thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
+    thd.set_open_tables(backup_open_tables);
     hash_tables->table = nullptr;
     /* Safety, cleanup the pointer to satisfy MDL assertions. */
     hash_tables->mdl_request.ticket = nullptr;
     DBUG_PRINT("exit", ("ERROR"));
     return true;
   }
-  thd->set_open_tables(backup_open_tables);
+  thd.set_open_tables(backup_open_tables);
   if (hash_tables->mdl_request.ticket) {
-    thd->mdl_context.set_lock_duration(hash_tables->mdl_request.ticket,
-                                       MDL_EXPLICIT);
-    thd->mdl_context.set_needs_thr_lock_abort(true);
+    thd.mdl_context.set_lock_duration(hash_tables->mdl_request.ticket,
+                                      MDL_EXPLICIT);
+    thd.mdl_context.set_needs_thr_lock_abort(true);
   }
 
   /*
@@ -449,7 +445,7 @@ retry:
       /*
         The handler table has been closed. Re-open it.
       */
-      if (mysql_ha_open_table(thd, hash_tables)) {
+      if (mysql_ha_open_table(*thd, hash_tables)) {
         DBUG_PRINT("exit", ("reopen failed"));
         goto err0;
       }

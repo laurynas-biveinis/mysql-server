@@ -1297,19 +1297,20 @@ static void MarkUnhandledDuplicates(SJ_TMP_TABLE *weedout,
   *unhandled_duplicates |= weedout_range;
 }
 
-static AccessPath *CreateWeedoutOrLimitAccessPath(THD *thd, AccessPath *path,
+static AccessPath *CreateWeedoutOrLimitAccessPath(THD &thd, AccessPath *path,
                                                   SJ_TMP_TABLE *weedout_table) {
   if (weedout_table->is_confluent) {
-    // A “confluent” weedout is one that deduplicates on all the
+    // A "confluent" weedout is one that deduplicates on all the
     // fields. If so, we can drop the complexity of the WeedoutIterator
     // and simply insert a LIMIT 1.
-    return NewLimitOffsetAccessPath(*thd, path,
+    return NewLimitOffsetAccessPath(thd, path,
                                     /*limit=*/1, /*offset=*/0,
                                     /*count_all_rows=*/false,
                                     /*reject_multiple_rows=*/false,
                                     /*send_records_override=*/nullptr);
   } else {
-    AccessPath *weedout_path = NewWeedoutAccessPath(*thd, path, weedout_table);
+    AccessPath *const weedout_path =
+        NewWeedoutAccessPath(thd, path, weedout_table);
     FindTablesToGetRowidFor(weedout_path);
     return weedout_path;
   }
@@ -1354,10 +1355,10 @@ static AccessPath *NewWeedoutAccessPathForTables(
     }
   }
 
-  JOIN *join = qep_tabs[0].join();
-  SJ_TMP_TABLE *sjtbl =
+  JOIN *const join = qep_tabs[0].join();
+  SJ_TMP_TABLE *const sjtbl =
       create_sj_tmp_table(*thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
-  return CreateWeedoutOrLimitAccessPath(thd, path, sjtbl);
+  return CreateWeedoutOrLimitAccessPath(*thd, path, sjtbl);
 }
 
 enum class Substructure { NONE, OUTER_JOIN, SEMIJOIN, WEEDOUT };
@@ -1554,10 +1555,10 @@ static bool IsTableScan(AccessPath *path) {
   return path->type == AccessPath::TABLE_SCAN;
 }
 
-static AccessPath *GetAccessPathForDerivedTable(THD *thd, QEP_TAB *qep_tab,
+static AccessPath *GetAccessPathForDerivedTable(THD &thd, QEP_TAB *qep_tab,
                                                 AccessPath *table_path) {
   return GetAccessPathForDerivedTable(
-      thd, qep_tab->table_ref, qep_tab->table(), qep_tab->rematerialize,
+      &thd, qep_tab->table_ref, qep_tab->table(), qep_tab->rematerialize,
       qep_tab->invalidators, /*need_rowid=*/false, table_path);
 }
 
@@ -1567,7 +1568,7 @@ static AccessPath *GetAccessPathForDerivedTable(THD *thd, QEP_TAB *qep_tab,
    @param path the access path for which we update the cost numbers.
    @param outer_query_block the query block to which 'path' belongs.
 */
-static void RecalculateTablePathCost(THD *thd, AccessPath *path,
+static void RecalculateTablePathCost(THD &thd, AccessPath *path,
                                      const Query_block &outer_query_block) {
   switch (path->type) {
     case AccessPath::FILTER: {
@@ -1576,7 +1577,7 @@ static void RecalculateTablePathCost(THD *thd, AccessPath *path,
       path->set_init_cost(child.init_cost());
 
       const FilterCost filterCost =
-          EstimateFilterCost(thd, path->num_output_rows(),
+          EstimateFilterCost(&thd, path->num_output_rows(),
                              path->filter().condition, &outer_query_block);
 
       path->set_cost(child.cost() +
@@ -1586,7 +1587,7 @@ static void RecalculateTablePathCost(THD *thd, AccessPath *path,
     } break;
 
     case AccessPath::SORT:
-      EstimateSortCost(thd, path);
+      EstimateSortCost(&thd, path);
       break;
 
     case AccessPath::LIMIT_OFFSET:
@@ -1602,11 +1603,11 @@ static void RecalculateTablePathCost(THD *thd, AccessPath *path,
       break;
 
     case AccessPath::STREAM:
-      EstimateStreamCost(thd, path);
+      EstimateStreamCost(&thd, path);
       break;
 
     case AccessPath::MATERIALIZE:
-      EstimateMaterializeCost(thd, path);
+      EstimateMaterializeCost(&thd, path);
       break;
 
     case AccessPath::WINDOW:
@@ -1718,7 +1719,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
     // includes the cost of its descendants.
     for (auto ancestor = ancestor_paths.end() - 1;
          ancestor >= ancestor_paths.begin(); ancestor--) {
-      RecalculateTablePathCost(thd, *ancestor, outer_query_block);
+      RecalculateTablePathCost(*thd, *ancestor, outer_query_block);
     }
   }
 
@@ -1892,7 +1893,7 @@ AccessPath *GetAccessPathForDerivedTable(
   Get the RowIterator used for scanning the given table, with any required
   materialization operations done first.
  */
-static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
+static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
                                       QEP_TAB *qep_tabs) {
   AccessPath *table_path;
   if (qep_tab->materialize_table == QEP_TAB::MATERIALIZE_DERIVED) {
@@ -1901,7 +1902,7 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
   } else if (qep_tab->materialize_table ==
              QEP_TAB::MATERIALIZE_TABLE_FUNCTION) {
     table_path = NewMaterializedTableFunctionAccessPath(
-        *thd, qep_tab->table(), qep_tab->table_ref->table_function,
+        thd, qep_tab->table(), qep_tab->table_ref->table_function,
         qep_tab->access_path());
 
     CopyBasicProperties(*qep_tab->access_path(), table_path);
@@ -1927,7 +1928,7 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
     table_map conditions_depend_on_outer_tables = 0;
     vector<PendingInvalidator> pending_invalidators;
     AccessPath *subtree_path = ConnectJoins(
-        /*upper_first_idx=*/NO_PLAN_IDX, join_start, join_end, qep_tabs, thd,
+        /*upper_first_idx=*/NO_PLAN_IDX, join_start, join_end, qep_tabs, &thd,
         TOP_LEVEL,
         /*pending_conditions=*/nullptr, &pending_invalidators,
         /*pending_join_conditions=*/nullptr, &unhandled_duplicates,
@@ -1938,7 +1939,7 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
     // but were not), handle them now at the end of the virtual join.
     if (unhandled_duplicates != 0) {
       subtree_path = NewWeedoutAccessPathForTables(
-          thd, unhandled_duplicates, qep_tab, qep_tab->join()->primary_tables,
+          &thd, unhandled_duplicates, qep_tab, qep_tab->join()->primary_tables,
           subtree_path);
     }
 
@@ -1960,15 +1961,15 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
         not_null_conditions.push_back(condition);
       }
     }
-    subtree_path = PossiblyAttachFilter(subtree_path, not_null_conditions, thd,
+    subtree_path = PossiblyAttachFilter(subtree_path, not_null_conditions, &thd,
                                         &conditions_depend_on_outer_tables);
 
     const bool copy_items_in_materialize =
         true;  // We never have windowing functions within semijoins.
     table_path = NewMaterializeAccessPath(
-        *thd,
+        thd,
         SingleMaterializeQueryBlock(
-            *thd, subtree_path, qep_tab->join()->query_block->select_number,
+            thd, subtree_path, qep_tab->join()->query_block->select_number,
             qep_tab->join(), copy_items_in_materialize, &sjm->table_param),
         qep_tab->invalidators, qep_tab->table(), qep_tab->access_path(),
         /*cte=*/nullptr,
@@ -1976,9 +1977,9 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
         /*ref_slice=*/-1, qep_tab->rematerialize,
         sjm->table_param.end_write_records,
         /*reject_multiple_rows=*/false);
-    EstimateMaterializeCost(thd, table_path);
+    EstimateMaterializeCost(&thd, table_path);
     table_path = MoveCompositeIteratorsFromTablePath(
-        thd, table_path, *qep_tab->join()->query_block);
+        &thd, table_path, *qep_tab->join()->query_block);
 
 #ifndef NDEBUG
     // Make sure we clear this table out when the join is reset,
@@ -2000,7 +2001,7 @@ static AccessPath *GetTableAccessPath(THD *thd, QEP_TAB *qep_tab,
     if (qep_tab->table_ref->schema_table &&
         qep_tab->table_ref->schema_table->fill_table) {
       table_path = NewMaterializeInformationSchemaTableAccessPath(
-          *thd, table_path, qep_tab->table_ref, qep_tab->condition());
+          thd, table_path, qep_tab->table_ref, qep_tab->condition());
     }
   }
   return table_path;
@@ -2836,7 +2837,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
           unhandled_duplicates, conditions_depend_on_outer_tables);
       AccessPath *child_path = subtree_path;
       subtree_path = CreateWeedoutOrLimitAccessPath(
-          thd, subtree_path, qep_tab->flush_weedout_table);
+          *thd, subtree_path, qep_tab->flush_weedout_table);
 
       // Copy costs (even though it makes no sense for the LIMIT 1 case).
       CopyBasicProperties(*child_path, subtree_path);
@@ -2876,7 +2877,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       continue;
     }
 
-    AccessPath *table_path = GetTableAccessPath(thd, qep_tab, qep_tabs);
+    AccessPath *table_path = GetTableAccessPath(*thd, qep_tab, qep_tabs);
 
     const qep_tab_map right_tables = qep_tab->idx_map();
     qep_tab_map left_tables = 0;
@@ -3551,7 +3552,7 @@ void JOIN::create_access_paths_for_index_subquery() {
       path = NewMaterializedTableFunctionAccessPath(*thd, first_qep_tab->table(),
                                                     tl->table_function, path);
     } else {
-      path = GetAccessPathForDerivedTable(thd, first_qep_tab, path);
+      path = GetAccessPathForDerivedTable(*thd, first_qep_tab, path);
     }
   }
 

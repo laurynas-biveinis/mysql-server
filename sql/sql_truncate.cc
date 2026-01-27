@@ -79,7 +79,7 @@ class Table;
   @return A human-readable string describing the foreign key.
 */
 
-static const char *fk_info_str(const THD *thd,
+static const char *fk_info_str(const THD &thd,
                                const dd::Foreign_key_parent *fk_p) {
   bool res = false;
   char buffer[STRING_BUFFER_USUAL_SIZE * 2];
@@ -100,7 +100,7 @@ static const char *fk_info_str(const THD *thd,
   append_identifier_with_backtick(&str, fk_p->fk_name().c_str(),
                                   fk_p->fk_name().length());
 
-  return res ? nullptr : thd->strmake(str.ptr(), str.length());
+  return res ? nullptr : thd.strmake(str.ptr(), str.length());
 }
 
 /**
@@ -121,7 +121,7 @@ static const char *fk_info_str(const THD *thd,
                  error was emitted.
 */
 
-static bool fk_truncate_illegal_if_parent(THD *thd, Table_ref *table_list,
+static bool fk_truncate_illegal_if_parent(THD &thd, Table_ref *table_list,
                                           dd::Table *table_def) {
   for (const dd::Foreign_key_parent *fk_p : table_def->foreign_key_parents()) {
     if (my_strcasecmp(table_alias_charset, fk_p->child_schema_name().c_str(),
@@ -166,7 +166,7 @@ enum class Truncate_result {
                         do not binlog the statement.
 */
 
-static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
+static Truncate_result handler_truncate_base(THD &thd, Table_ref *table_ref,
                                              dd::Table *table_def) {
   DBUG_TRACE;
   assert(table_def != nullptr);
@@ -189,7 +189,7 @@ static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
     the MDL lock taken above and otherwise there is no way to
     wait for FLUSH TABLES in deadlock-free fashion.
   */
-  uint flags = MYSQL_OPEN_IGNORE_FLUSH;
+  const uint flags = MYSQL_OPEN_IGNORE_FLUSH;
   /*
     Even though we have an MDL lock on the table here, we don't
     pass MYSQL_OPEN_HAS_MDL_LOCK to open_and_lock_tables
@@ -200,7 +200,7 @@ static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
   table_ref->mdl_request.ticket = nullptr;
 
   /* Open the table as it will handle some required preparations. */
-  if (open_and_lock_tables(thd, table_ref, flags))
+  if (open_and_lock_tables(&thd, table_ref, flags))
     return Truncate_result::FAILED_OPEN;
 
   /*
@@ -210,9 +210,9 @@ static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
     internally. If we under LOCK TABLES the caller will re-open tables
     as necessary later.
   */
-  close_all_tables_for_name(thd, table_ref->table->s, false, table_ref->table);
+  close_all_tables_for_name(&thd, table_ref->table->s, false, table_ref->table);
 
-  int error = table_ref->table->file->ha_truncate(table_def);
+  const int error = table_ref->table->file->ha_truncate(table_def);
 
   if (error) {
     table_ref->table->file->print_error(error, MYF(0));
@@ -228,7 +228,7 @@ static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
     else
       return Truncate_result::FAILED_BUT_BINLOG;
   } else if ((table_ref->table->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-    if (thd->dd_client()->update(table_def)) {
+    if (thd.dd_client()->update(table_def)) {
       /* Statement rollback will revert effect of handler::truncate() as well.
        */
       return Truncate_result::FAILED_SKIP_BINLOG;
@@ -258,7 +258,7 @@ static Truncate_result handler_truncate_base(THD *thd, Table_ref *table_ref,
                         binlog the statement.
 */
 
-static Truncate_result handler_truncate_temporary(THD *thd,
+static Truncate_result handler_truncate_temporary(THD &thd,
                                                   Table_ref *table_ref) {
   DBUG_TRACE;
 
@@ -268,10 +268,10 @@ static Truncate_result handler_truncate_temporary(THD *thd,
   */
 
   /* Open the table as it will handle some required preparations. */
-  if (open_and_lock_tables(thd, table_ref, 0))
+  if (open_and_lock_tables(&thd, table_ref, 0))
     return Truncate_result::FAILED_OPEN;
 
-  int error =
+  const int error =
       table_ref->table->file->ha_truncate(table_ref->table->s->tmp_table_def);
 
   if (error) {
@@ -538,7 +538,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     on some other table which references it.
   */
   if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
-    if (fk_truncate_illegal_if_parent(thd, table_ref, table_def)) {
+    if (fk_truncate_illegal_if_parent(*thd, table_ref, table_def)) {
       return;
     }
   }
@@ -581,7 +581,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     EVENT_TRACKING_TABLE_ACCESS_READ audit event is generated when opening
     tables using open_tables function.
   */
-  const Truncate_result tr = handler_truncate_base(thd, table_ref, table_def);
+  const Truncate_result tr = handler_truncate_base(*thd, table_ref, table_def);
   switch (tr) {
       /*
         All effects of a TRUNCATE TABLE operation are committed even if
@@ -725,7 +725,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
     can in fact open several tables if it's a temporary MyISAMMRG
     table.
   */
-  const Truncate_result tr = handler_truncate_temporary(thd, table_ref);
+  const Truncate_result tr = handler_truncate_temporary(*thd, table_ref);
   if (tr != Truncate_result::OK) {
     return;
   }

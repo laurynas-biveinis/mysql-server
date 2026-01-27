@@ -40,12 +40,12 @@
 #include "sql/sql_lex.h"
 #include "sql/sql_parse.h"
 
-static void raise_query_rewritten_note(THD *thd, const char *original_query,
+static void raise_query_rewritten_note(THD &thd, const char *original_query,
                                        const char *rewritten_query) {
-  Sql_condition::enum_severity_level sl = Sql_condition::SL_NOTE;
-  const char *message =
+  constexpr Sql_condition::enum_severity_level sl = Sql_condition::SL_NOTE;
+  const char *const message =
       "Query '%s' rewritten to '%s' by a query rewrite plugin";
-  push_warning_printf(thd, sl, ER_UNKNOWN_ERROR, message, original_query,
+  push_warning_printf(&thd, sl, ER_UNKNOWN_ERROR, message, original_query,
                       rewritten_query);
 }
 
@@ -70,7 +70,7 @@ void invoke_pre_parse_rewrite_plugins(THD *thd) {
     // It is a rewrite fulltext plugin and we need a rewrite we must have
     // generated a new query then.
     assert(rewritten_query.str != nullptr && rewritten_query.length > 0);
-    raise_query_rewritten_note(thd, thd->query().str, rewritten_query.str);
+    raise_query_rewritten_note(*thd, thd->query().str, rewritten_query.str);
     alloc_query(*thd, rewritten_query.str, rewritten_query.length);
     thd->m_parser_state->init(thd, thd->query().str, thd->query().length);
     my_free(const_cast<char *>(rewritten_query.str));
@@ -131,7 +131,7 @@ bool invoke_post_parse_rewrite_plugins(THD *thd, bool is_prepared) {
       thd, AUDIT_EVENT(EVENT_TRACKING_PARSE_POSTPARSE), &flags, nullptr);
 
   if (flags & EVENT_TRACKING_PARSE_REWRITE_QUERY_REWRITTEN) {
-    raise_query_rewritten_note(thd, original_query, thd->query().str);
+    raise_query_rewritten_note(*thd, original_query, thd->query().str);
     thd->lex->safe_to_cache_query = false;
   }
 

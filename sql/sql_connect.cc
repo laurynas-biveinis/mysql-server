@@ -437,27 +437,27 @@ bool thd_init_client_charset(THD *thd, uint cs_number) {
      1  error
 */
 
-static int check_connection(THD *thd) {
+static int check_connection(THD &thd) {
   uint connect_errors = 0;
   int auth_rc;
-  NET *net = thd->get_protocol_classic()->get_net();
+  NET *const net = thd.get_protocol_classic()->get_net();
 #ifndef NDEBUG
   char desc[VIO_DESCRIPTION_SIZE];
   vio_description(net->vio, desc);
   DBUG_PRINT("info", ("New connection received on %s", desc));
 #endif  // NDEBUG
 
-  thd->set_active_vio(net->vio);
+  thd.set_active_vio(net->vio);
 
-  if (!thd->m_main_security_ctx.host().length)  // If TCP/IP connection
+  if (!thd.m_main_security_ctx.host().length)  // If TCP/IP connection
   {
     bool peer_rc;
     char ip[NI_MAXHOST];
     LEX_CSTRING main_sctx_ip;
 
     /* Set the remote (peer) port for this THD. */
-    peer_rc = vio_peer_addr(net->vio, ip, &thd->peer_port, NI_MAXHOST);
-    mysql_thread_set_peer_port(thd->peer_port);
+    peer_rc = vio_peer_addr(net->vio, ip, &thd.peer_port, NI_MAXHOST);
+    mysql_thread_set_peer_port(thd.peer_port);
 
     /*
     ===========================================================================
@@ -521,8 +521,8 @@ static int check_connection(THD *thd) {
       my_error(ER_BAD_HOST_ERROR, MYF(0));
       return 1;
     }
-    thd->m_main_security_ctx.assign_ip(ip, strlen(ip));
-    main_sctx_ip = thd->m_main_security_ctx.ip();
+    thd.m_main_security_ctx.assign_ip(ip, strlen(ip));
+    main_sctx_ip = thd.m_main_security_ctx.ip();
     if (!(main_sctx_ip.length)) {
       /*
         No error accounting per IP in host_cache,
@@ -532,8 +532,8 @@ static int check_connection(THD *thd) {
       connection_errors_internal++;
       return 1; /* The error is set by my_strdup(). */
     }
-    thd->m_main_security_ctx.set_host_or_ip_ptr(main_sctx_ip.str,
-                                                main_sctx_ip.length);
+    thd.m_main_security_ctx.set_host_or_ip_ptr(main_sctx_ip.str,
+                                               main_sctx_ip.length);
     if (!(specialflag & SPECIAL_NO_RESOLVE)) {
       int rc;
       char *host = nullptr;
@@ -563,9 +563,9 @@ static int check_connection(THD *thd) {
         return 1;
       }
 #endif
-      thd->m_main_security_ctx.assign_host(host, host ? strlen(host) : 0);
+      thd.m_main_security_ctx.assign_host(host, host ? strlen(host) : 0);
       DBUG_EXECUTE_IF("vio_peer_addr_fake_hostname1", {
-        thd->m_main_security_ctx.assign_host(
+        thd.m_main_security_ctx.assign_host(
             "host_"
             "1234567890abcdefghij1234567890abcdefghij1234567890abcdefghij123456"
             "7890abcdefghij1234567890abcdefghij1234567890abcdefghij1234567890ab"
@@ -574,7 +574,7 @@ static int check_connection(THD *thd) {
             255);
       });
 
-      main_sctx_host = thd->m_main_security_ctx.host();
+      main_sctx_host = thd.m_main_security_ctx.host();
       if (host && host != my_localhost) {
         my_free(host);
       }
@@ -582,11 +582,11 @@ static int check_connection(THD *thd) {
       /* Cut very long hostnames to avoid possible overflows */
       if (main_sctx_host.length) {
         if (main_sctx_host.str != my_localhost)
-          thd->m_main_security_ctx.set_host_ptr(
+          thd.m_main_security_ctx.set_host_ptr(
               main_sctx_host.str,
               min<size_t>(main_sctx_host.length, HOSTNAME_LENGTH));
-        thd->m_main_security_ctx.set_host_or_ip_ptr(main_sctx_host.str,
-                                                    main_sctx_host.length);
+        thd.m_main_security_ctx.set_host_or_ip_ptr(main_sctx_host.str,
+                                                   main_sctx_host.length);
       }
 
       if (rc == RC_LONG_HOSTNAME) {
@@ -597,37 +597,37 @@ static int check_connection(THD *thd) {
       if (rc == RC_BLOCKED_HOST) {
         /* HOST_CACHE stats updated by ip_to_hostname(). */
         my_error(ER_HOST_IS_BLOCKED, MYF(0),
-                 thd->m_main_security_ctx.host_or_ip().str);
+                 thd.m_main_security_ctx.host_or_ip().str);
         return 1;
       }
     }
     DBUG_PRINT("info",
                ("Host: %s  ip: %s",
-                (thd->m_main_security_ctx.host().length
-                     ? thd->m_main_security_ctx.host().str
+                (thd.m_main_security_ctx.host().length
+                     ? thd.m_main_security_ctx.host().str
                      : "unknown host"),
                 (main_sctx_ip.length ? main_sctx_ip.str : "unknown ip")));
-    if (acl_check_host(thd, thd->m_main_security_ctx.host().str,
+    if (acl_check_host(&thd, thd.m_main_security_ctx.host().str,
                        main_sctx_ip.str)) {
       /* HOST_CACHE stats updated by acl_check_host(). */
       my_error(ER_HOST_NOT_PRIVILEGED, MYF(0),
-               thd->m_main_security_ctx.host_or_ip().str);
+               thd.m_main_security_ctx.host_or_ip().str);
       return 1;
     }
   } else /* Hostname given means that the connection was on a socket */
   {
-    LEX_CSTRING main_sctx_host = thd->m_main_security_ctx.host();
+    const LEX_CSTRING main_sctx_host = thd.m_main_security_ctx.host();
     DBUG_PRINT("info", ("Host: %s", main_sctx_host.str));
-    thd->m_main_security_ctx.set_host_or_ip_ptr(main_sctx_host.str,
-                                                main_sctx_host.length);
-    thd->m_main_security_ctx.set_ip_ptr(STRING_WITH_LEN(""));
+    thd.m_main_security_ctx.set_host_or_ip_ptr(main_sctx_host.str,
+                                               main_sctx_host.length);
+    thd.m_main_security_ctx.set_ip_ptr(STRING_WITH_LEN(""));
     /* Reset sin_addr */
     memset(&net->vio->remote, 0, sizeof(net->vio->remote));
   }
   vio_keepalive(net->vio, true);
 
-  if (thd->get_protocol_classic()->get_output_packet()->alloc(
-          thd->variables.net_buffer_length)) {
+  if (thd.get_protocol_classic()->get_output_packet()->alloc(
+          thd.variables.net_buffer_length)) {
     /*
       Important note:
       net_buffer_length is a SESSION variable,
@@ -644,20 +644,20 @@ static int check_connection(THD *thd) {
   }
 
   if (mysql_event_tracking_connection_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE))) {
+          &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_PRE_AUTHENTICATE))) {
     return 1;
   }
 
-  auth_rc = acl_authenticate(thd, COM_CONNECT);
+  auth_rc = acl_authenticate(&thd, COM_CONNECT);
 
   if (mysql_event_tracking_connection_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT))) {
+          &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT))) {
     return 1;
   }
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   if (auth_rc == 0) {
-    PSI_THREAD_CALL(notify_session_connect)(thd->get_psi());
+    PSI_THREAD_CALL(notify_session_connect)(thd.get_psi());
   }
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
@@ -667,7 +667,7 @@ static int check_connection(THD *thd) {
       after some previous failures.
       Reset the connection error counter.
     */
-    reset_host_connect_errors(thd->m_main_security_ctx.ip().str);
+    reset_host_connect_errors(thd.m_main_security_ctx.ip().str);
   }
 
   /*
@@ -676,7 +676,7 @@ static int check_connection(THD *thd) {
     Advertise it to THD, so SSL status variables
     can be inspected.
   */
-  thd->set_ssl(net->vio);
+  thd.set_ssl(net->vio);
   return auth_rc;
 }
 
@@ -695,19 +695,18 @@ static int check_connection(THD *thd) {
     1    error
 */
 
-static bool login_connection(THD *thd) {
-  int error;
+static bool login_connection(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("info",
-             ("login_connection called by thread %u", thd->thread_id()));
+             ("login_connection called by thread %u", thd.thread_id()));
 
   /* Use "connect_timeout" value during connection phase */
-  Protocol_classic *protocol = thd->get_protocol_classic();
+  auto *const protocol = thd.get_protocol_classic();
   protocol->set_read_timeout(connect_timeout, true);
   protocol->set_write_timeout(connect_timeout);
 
-  error = check_connection(thd);
-  thd->send_statement_status();
+  const int error = check_connection(thd);
+  thd.send_statement_status();
 
   if (error) {  // Wrong permissions
 #ifdef _WIN32
@@ -717,8 +716,8 @@ static bool login_connection(THD *thd) {
     return true;
   }
   /* Connect completed, set read/write timeouts back to default */
-  protocol->set_read_timeout(thd->variables.net_read_timeout);
-  protocol->set_write_timeout(thd->variables.net_write_timeout);
+  protocol->set_read_timeout(thd.variables.net_read_timeout);
+  protocol->set_write_timeout(thd.variables.net_write_timeout);
   return false;
 }
 
@@ -773,11 +772,11 @@ void end_connection(THD *thd) {
   Initialize THD to handle queries
 */
 
-static void prepare_new_connection_state(THD *thd) {
-  NET *net = thd->get_protocol_classic()->get_net();
-  Security_context *sctx = thd->security_context();
+static void prepare_new_connection_state(THD &thd) {
+  NET *const net = thd.get_protocol_classic()->get_net();
+  Security_context *const sctx = thd.security_context();
 
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   if (protocol->has_client_capability(CLIENT_COMPRESS) ||
       protocol->has_client_capability(CLIENT_ZSTD_COMPRESSION_ALGORITHM)) {
     net->compress = true;  // Use compression
@@ -790,34 +789,34 @@ static void prepare_new_connection_state(THD *thd) {
     if (net->extension == nullptr) {
       const LEX_CSTRING sctx_user = sctx->user();
       Host_errors errors;
-      my_error(ER_NEW_ABORTING_CONNECTION, MYF(0), thd->thread_id(),
-               thd->db().str ? thd->db().str : "unconnected",
+      my_error(ER_NEW_ABORTING_CONNECTION, MYF(0), thd.thread_id(),
+               thd.db().str ? thd.db().str : "unconnected",
                sctx_user.str ? sctx_user.str : "unauthenticated",
                sctx->host_or_ip().str,
                "Unable to allocate memory for compression context: Aborting "
                "connection.");
-      thd->server_status &= ~SERVER_STATUS_CLEAR_SET;
-      thd->send_statement_status();
-      thd->killed = THD::KILL_CONNECTION;
+      thd.server_status &= ~SERVER_STATUS_CLEAR_SET;
+      thd.send_statement_status();
+      thd.killed = THD::KILL_CONNECTION;
       errors.m_init_connect = 1;
-      inc_host_errors(thd->m_main_security_ctx.ip().str, &errors);
+      inc_host_errors(thd.m_main_security_ctx.ip().str, &errors);
       return;
     }
   }
 
   // Initializing session system variables.
-  alloc_and_copy_thd_dynamic_variables(thd, true);
+  alloc_and_copy_thd_dynamic_variables(&thd, true);
 
-  thd->set_proc_info(nullptr);
-  thd->set_command(COM_SLEEP);
-  thd->init_query_mem_roots();
+  thd.set_proc_info(nullptr);
+  thd.set_command(COM_SLEEP);
+  thd.init_query_mem_roots();
   const bool is_admin_conn =
       (sctx->check_access(SUPER_ACL) ||
        sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first);
-  thd->m_mem_cnt.set_orig_mode(is_admin_conn ? MEM_CNT_UPDATE_GLOBAL_COUNTER
-                                             : (MEM_CNT_UPDATE_GLOBAL_COUNTER |
-                                                MEM_CNT_GENERATE_ERROR |
-                                                MEM_CNT_GENERATE_LOG_ERROR));
+  thd.m_mem_cnt.set_orig_mode(is_admin_conn ? MEM_CNT_UPDATE_GLOBAL_COUNTER
+                                            : (MEM_CNT_UPDATE_GLOBAL_COUNTER |
+                                               MEM_CNT_GENERATE_ERROR |
+                                               MEM_CNT_GENERATE_LOG_ERROR));
   if (opt_init_connect.length && !is_admin_conn) {
     if (sctx->password_expired()) {
       LogErr(WARNING_LEVEL, ER_CONN_INIT_CONNECT_IGNORED, sctx->priv_user().str,
@@ -830,22 +829,21 @@ static void prepare_new_connection_state(THD *thd) {
       return;
     }
     // Do not print OOM error to error log.
-    thd->m_mem_cnt.set_curr_mode(
+    thd.m_mem_cnt.set_curr_mode(
         (MEM_CNT_UPDATE_GLOBAL_COUNTER | MEM_CNT_GENERATE_ERROR));
-    execute_init_command(*thd, &opt_init_connect, &LOCK_sys_init_connect);
-    thd->m_mem_cnt.set_curr_mode(MEM_CNT_DEFAULT);
-    if (thd->is_error()) {
+    execute_init_command(thd, &opt_init_connect, &LOCK_sys_init_connect);
+    thd.m_mem_cnt.set_curr_mode(MEM_CNT_DEFAULT);
+    if (thd.is_error()) {
       Host_errors errors;
-      ulong packet_length;
       const LEX_CSTRING sctx_user = sctx->user();
-      Diagnostics_area *da = thd->get_stmt_da();
-      const char *user = sctx_user.str ? sctx_user.str : "unauthenticated";
-      const char *what = "init_connect command failed";
+      auto *const da = thd.get_stmt_da();
+      const char *const user = sctx_user.str ? sctx_user.str : "unauthenticated";
+      const char *const what = "init_connect command failed";
 
       LogEvent()
           .prio(WARNING_LEVEL)
           .subsys(LOG_SUBSYSTEM_TAG)
-          .thread_id(thd->thread_id())
+          .thread_id(thd.thread_id())
           .user(sctx_user)
           .host(sctx->host_or_ip())
           .source_file(MY_BASENAME)
@@ -853,52 +851,51 @@ static void prepare_new_connection_state(THD *thd) {
           .sqlstate(da->returned_sqlstate())
           .string_value(LOG_TAG_DIAG, da->message_text())
           .string_value(LOG_TAG_AUX, what)
-          .lookup(ER_SERVER_NEW_ABORTING_CONNECTION, thd->thread_id(),
-                  thd->db().str ? thd->db().str : "unconnected", user,
+          .lookup(ER_SERVER_NEW_ABORTING_CONNECTION, thd.thread_id(),
+                  thd.db().str ? thd.db().str : "unconnected", user,
                   sctx->host_or_ip().str, what, da->mysql_errno(),
                   da->message_text());
 
-      thd->lex->set_current_query_block(nullptr);
-      my_net_set_read_timeout(net, thd->variables.net_wait_timeout);
-      thd->clear_error();
+      thd.lex->set_current_query_block(nullptr);
+      my_net_set_read_timeout(net, thd.variables.net_wait_timeout);
+      thd.clear_error();
       net_new_transaction(net);
-      packet_length = my_net_read(net);
+      const ulong packet_length = my_net_read(net);
       /*
         If my_net_read() failed, my_error() has been already called,
         and the main Diagnostics Area contains an error condition.
       */
       if (packet_length != packet_error)
-        my_error(ER_NEW_ABORTING_CONNECTION, MYF(0), thd->thread_id(),
-                 thd->db().str ? thd->db().str : "unconnected",
+        my_error(ER_NEW_ABORTING_CONNECTION, MYF(0), thd.thread_id(),
+                 thd.db().str ? thd.db().str : "unconnected",
                  sctx_user.str ? sctx_user.str : "unauthenticated",
                  sctx->host_or_ip().str, "init_connect command failed");
 
-      thd->server_status &= ~SERVER_STATUS_CLEAR_SET;
-      thd->send_statement_status();
-      thd->killed = THD::KILL_CONNECTION;
+      thd.server_status &= ~SERVER_STATUS_CLEAR_SET;
+      thd.send_statement_status();
+      thd.killed = THD::KILL_CONNECTION;
       errors.m_init_connect = 1;
-      inc_host_errors(thd->m_main_security_ctx.ip().str, &errors);
-      NET_SERVER *server_extn = static_cast<NET_SERVER *>(net->extension);
+      inc_host_errors(thd.m_main_security_ctx.ip().str, &errors);
+      auto *const server_extn = static_cast<NET_SERVER *>(net->extension);
       if (server_extn != nullptr)
         mysql_compress_context_deinit(&server_extn->compress_ctx);
       return;
     }
 
-    thd->set_proc_info(nullptr);
-    thd->init_query_mem_roots();
+    thd.set_proc_info(nullptr);
+    thd.init_query_mem_roots();
   }
 }
 
 bool thd_prepare_connection(THD *thd) {
   thd->enable_mem_cnt();
 
-  bool rc;
   lex_start(thd);
-  rc = login_connection(thd);
+  const bool rc = login_connection(*thd);
 
   if (rc) return rc;
 
-  prepare_new_connection_state(thd);
+  prepare_new_connection_state(*thd);
   return false;
 }
 

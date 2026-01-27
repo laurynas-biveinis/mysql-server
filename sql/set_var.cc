@@ -1608,9 +1608,8 @@ char *sys_var_persist_only_admin_x509_subject = nullptr;
 
   @sa sys_variables_admin_dn
 */
-static bool can_persist_non_persistent_var(THD *thd, sys_var *var,
+static bool can_persist_non_persistent_var(THD &thd, sys_var *var,
                                            enum_var_type setvar_type) {
-  SSL *ssl = nullptr;
   X509 *cert = nullptr;
   char *ptr = nullptr;
   bool result = false;
@@ -1631,7 +1630,7 @@ static bool can_persist_non_persistent_var(THD *thd, sys_var *var,
       never_persistable_vars->end())
     return false;
 
-  ssl = thd->get_ssl();
+  SSL *const ssl = thd.get_ssl();
   if (!ssl) return false;
 
   cert = SSL_get_peer_certificate(ssl);
@@ -1669,7 +1668,7 @@ int set_var::resolve(THD *thd) {
         return -1;
       }
       if (type == OPT_PERSIST_ONLY && var->is_non_persistent() &&
-          !can_persist_non_persistent_var(thd, var, type)) {
+          !can_persist_non_persistent_var(*thd, var, type)) {
         my_error(ER_INCORRECT_GLOBAL_LOCAL_VAR, MYF(0), var->name.str,
                  "non persistent read only");
         return -1;
@@ -1696,7 +1695,7 @@ int set_var::resolve(THD *thd) {
     /* check if read/write non-persistent variables can be persisted */
     if ((type == OPT_PERSIST || type == OPT_PERSIST_ONLY) &&
         var->is_non_persistent() &&
-        !can_persist_non_persistent_var(thd, var, type)) {
+        !can_persist_non_persistent_var(*thd, var, type)) {
       my_error(ER_INCORRECT_GLOBAL_LOCAL_VAR, MYF(0), var->name.str,
                "non persistent");
       return -1;
@@ -1757,7 +1756,7 @@ int set_var::check(THD *thd) {
         return -1;
       }
       if (type == OPT_PERSIST_ONLY && var->is_non_persistent() &&
-          !can_persist_non_persistent_var(thd, var, type)) {
+          !can_persist_non_persistent_var(*thd, var, type)) {
         my_error(ER_INCORRECT_GLOBAL_LOCAL_VAR, MYF(0), var->name.str,
                  "non persistent read only");
         return -1;

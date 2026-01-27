@@ -288,7 +288,7 @@ Functional_index_error_handler::~Functional_index_error_handler() {
 }
 
 template <typename... Args>
-static bool report_error(THD *thd, int error_code,
+static bool report_error(THD &thd, int error_code,
                          Sql_condition::enum_severity_level level,
                          Args... args) {
   switch (level) {
@@ -297,8 +297,8 @@ static bool report_error(THD *thd, int error_code,
       return true;
     }
     case Sql_condition::SL_WARNING: {
-      push_warning_printf(thd, level, error_code,
-                          ER_THD_NONCONST(thd, error_code), args...);
+      push_warning_printf(&thd, level, error_code,
+                          ER_THD_NONCONST(&thd, error_code), args...);
       return true;
     }
     default: {
@@ -309,7 +309,7 @@ static bool report_error(THD *thd, int error_code,
   return false;
 }
 
-static bool report_error(THD *thd, int error_code,
+static bool report_error(THD &thd, int error_code,
                          Sql_condition::enum_severity_level level) {
   switch (level) {
     case Sql_condition::SL_ERROR: {
@@ -317,7 +317,7 @@ static bool report_error(THD *thd, int error_code,
       return true;
     }
     case Sql_condition::SL_WARNING: {
-      push_warning(thd, level, error_code, ER_THD_NONCONST(thd, error_code));
+      push_warning(&thd, level, error_code, ER_THD_NONCONST(&thd, error_code));
       return true;
     }
     default: {
@@ -374,7 +374,7 @@ bool Functional_index_error_handler::handle_condition(
     }
     case ER_UNSUPPORTED_ACTION_ON_GENERATED_COLUMN: {
       if (m_force_error_code != -1) {
-        return report_error(m_thd, m_force_error_code, *level);
+        return report_error(*m_thd, m_force_error_code, *level);
       }
       return false;
     }
@@ -406,9 +406,9 @@ bool Functional_index_error_handler::handle_condition(
     }
   }
   if (!print_row)
-    report_error(m_thd, res_errno, *level, m_functional_index_name.c_str());
+    report_error(*m_thd, res_errno, *level, m_functional_index_name.c_str());
   else
-    report_error(m_thd, res_errno, *level, m_functional_index_name.c_str(),
+    report_error(*m_thd, res_errno, *level, m_functional_index_name.c_str(),
                  m_thd->get_stmt_da()->current_row_for_condition());
   return true;
 }

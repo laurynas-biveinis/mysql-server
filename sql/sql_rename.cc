@@ -67,7 +67,7 @@ class Schema;
 typedef std::set<handlerton *> post_ddl_htons_t;
 
 static Table_ref *rename_tables(
-    THD *thd, Table_ref *table_list, bool *int_commit_done,
+    THD &thd, Table_ref *table_list, bool *int_commit_done,
     post_ddl_htons_t *post_ddl_htons,
     Foreign_key_parents_invalidator *fk_invalidator);
 
@@ -95,13 +95,13 @@ struct table_list_equal {
   @note Unlike find_table_for_mdl_upgrade() this call can handle views.
 */
 
-static bool check_if_owns_upgradable_mdl(THD *thd, const char *db,
+static bool check_if_owns_upgradable_mdl(THD &thd, const char *db,
                                          const char *table_name) {
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, db, table_name, MDL_SHARED_NO_READ_WRITE))
     return false;  // Success.
 
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, db, table_name, MDL_SHARED_READ_ONLY))
     my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_name);
   else
@@ -270,7 +270,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
 
       auto new_name_it = new_names.find(ren_table);
       if (new_name_it == new_names.end()) {
-        if (check_if_owns_upgradable_mdl(thd, ren_table->db,
+        if (check_if_owns_upgradable_mdl(*thd, ren_table->db,
                                          ren_table->table_name))
           return true;
       } else {
@@ -325,7 +325,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
     An exclusive lock on table names is satisfactory to ensure
     no other thread accesses this table.
   */
-  if ((ren_table = rename_tables(thd, table_list, &int_commit_done,
+  if ((ren_table = rename_tables(*thd, table_list, &int_commit_done,
                                  &post_ddl_htons, &fk_invalidator))) {
     /* Rename didn't succeed;  rename back the tables in reverse order */
     Table_ref *table;
@@ -352,7 +352,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         new default and this engine supports atomic DDL, non-atomic RENAME
         TABLES, which this code deals with, is not the main use case anyway.
       */
-      int_commit_full_revert = !rename_tables(thd, table, &int_commit_done,
+      int_commit_full_revert = !rename_tables(*thd, table, &int_commit_done,
                                               &post_ddl_htons, &fk_invalidator);
 
       /* Revert the table list (for prepared statements) */
@@ -556,7 +556,7 @@ static Table_ref *reverse_table_list(Table_ref *table_list) {
   @return False on success, True if rename failed.
 */
 
-static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
+static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
                       const char *new_table_name, const char *new_table_alias,
                       bool *int_commit_done,
                       std::set<handlerton *> *post_ddl_htons,
@@ -573,15 +573,15 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
   assert(new_alias);
 
   // Fail if the target table already exists
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *from_schema = nullptr;
   const dd::Schema *to_schema = nullptr;
   dd::Abstract_table *from_at = nullptr;
   const dd::Abstract_table *to_table = nullptr;
-  if (thd->dd_client()->acquire(ren_table->db, &from_schema) ||
-      thd->dd_client()->acquire(new_db, &to_schema) ||
-      thd->dd_client()->acquire(new_db, new_alias, &to_table) ||
-      thd->dd_client()->acquire_for_modification(
+  if (thd.dd_client()->acquire(ren_table->db, &from_schema) ||
+      thd.dd_client()->acquire(new_db, &to_schema) ||
+      thd.dd_client()->acquire(new_db, new_alias, &to_table) ||
+      thd.dd_client()->acquire_for_modification(
           ren_table->db, ren_table->table_name, &from_at))
     return true;
 
@@ -612,7 +612,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       handlerton *hton = nullptr;
       dd::Table *from_table = dynamic_cast<dd::Table *>(from_at);
       // If the engine is not found, my_error() has already been called
-      if (dd::table_storage_engine(thd, from_table, &hton)) return true;
+      if (dd::table_storage_engine(&thd, from_table, &hton)) return true;
 
       if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && (hton->post_ddl))
         post_ddl_htons->insert(hton);
@@ -637,8 +637,8 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       // Find if table uses general tablespace and is it encrypted.
       bool is_general_tablespace = false;
       bool is_table_encrypted = false;
-      dd::Encrypt_result new_er =
-          dd::is_tablespace_encrypted(thd, *from_table, &is_general_tablespace);
+      const dd::Encrypt_result new_er =
+          dd::is_tablespace_encrypted(&thd, *from_table, &is_general_tablespace);
       if (new_er.error) {
         return true;
       }
@@ -659,14 +659,14 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       if (from_schema->id() != to_schema->id() &&
           to_schema->default_encryption() != is_table_encrypted) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(thd)) {
+          if (check_table_encryption_admin_access(&thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }
         } else if (to_schema->default_encryption() && !is_table_encrypted) {
-          push_warning(thd, Sql_condition::SL_WARNING,
+          push_warning(&thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                       ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                       ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }
       }
 
@@ -701,10 +701,10 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
           to be tricky since determining orphans can be non-trivial task in
           case of multi-step RENAME TABLES statement.
         */
-        if (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-            thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+        if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+            thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
           MDL_request_list orphans_mdl_requests;
-          if (collect_fk_children(thd, new_db, new_alias, hton, MDL_EXCLUSIVE,
+          if (collect_fk_children(&thd, new_db, new_alias, hton, MDL_EXCLUSIVE,
                                   &orphans_mdl_requests)) {
             // See explanation for clearing foreign key invalidator below.
             fk_invalidator->clear();
@@ -718,7 +718,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
             if (mdl_request->key.mdl_namespace() != MDL_key::TABLE) continue;
 
             if (check_if_owns_upgradable_mdl(thd, mdl_request->key.db_name(),
-                                             mdl_request->key.name())) {
+                                            mdl_request->key.name())) {
               // See explanation for clearing foreign key invalidator below.
               fk_invalidator->clear();
               return true;
@@ -727,7 +727,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
         }
 
         if (collect_and_lock_fk_tables_for_rename_table(
-                thd, ren_table->db, old_alias, from_table, new_db, new_alias,
+                &thd, ren_table->db, old_alias, from_table, new_db, new_alias,
                 hton, fk_invalidator)) {
           /*
             If we are performing RENAME TABLES with intermediate commits
@@ -745,7 +745,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       }
 
       if (lock_check_constraint_names_for_rename(
-              thd, ren_table->db, old_alias, from_table, new_db, new_alias)) {
+              &thd, ren_table->db, old_alias, from_table, new_db, new_alias)) {
         /*
           Preserve the invariant that FK invalidator is empty after each
           step of non-atomic RENAME TABLE.
@@ -762,11 +762,11 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       */
       if ((hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
           adjust_adopted_self_ref_fk_for_simple_rename_table(
-              thd, ren_table->db, old_alias, new_db, new_alias, hton)) {
+              &thd, ren_table->db, old_alias, new_db, new_alias, hton)) {
         if (*int_commit_done) {
-          Implicit_substatement_state_guard substatement_guard(thd);
-          trans_rollback_stmt(thd);
-          trans_rollback(thd);
+          Implicit_substatement_state_guard substatement_guard(&thd);
+          trans_rollback_stmt(&thd);
+          trans_rollback(&thd);
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -792,21 +792,21 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
         If renaming fails, my_error() has already been called
       */
       if (mysql_rename_table(
-              thd, hton, ren_table->db, old_alias, ren_table->db, old_alias,
+              &thd, hton, ren_table->db, old_alias, ren_table->db, old_alias,
               *to_schema, new_db, new_alias,
               ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) ? NO_DD_COMMIT : 0)) ||
           ((hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
-           adjust_fks_for_rename_table(thd, ren_table->db, old_alias, new_db,
+           adjust_fks_for_rename_table(&thd, ren_table->db, old_alias, new_db,
                                        new_alias, hton))) {
         /*
           If RENAME TABLE is non-atomic as whole but we didn't try to commit
           the above changes we need to clean-up them before returning.
         */
         if (*int_commit_done && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-          Implicit_substatement_state_guard substatement_guard(thd);
-          trans_rollback_stmt(thd);
+          Implicit_substatement_state_guard substatement_guard(&thd);
+          trans_rollback_stmt(&thd);
           // Full rollback in case we have THD::transaction_rollback_request.
-          trans_rollback(thd);
+          trans_rollback(&thd);
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -821,9 +821,9 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
         rename and changes to FK we need to do it now.
       */
       if (*int_commit_done && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-        Implicit_substatement_state_guard substatement_guard(thd);
+        Implicit_substatement_state_guard substatement_guard(&thd);
 
-        if (trans_commit_stmt(thd) || trans_commit(thd)) {
+        if (trans_commit_stmt(&thd) || trans_commit(&thd)) {
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -851,7 +851,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
             rename which follows chain of atomic renames which might have
             added pending invalidation requests to invalidator.
         */
-        fk_invalidator->invalidate(thd);
+        fk_invalidator->invalidate(&thd);
       }
 
       break;
@@ -866,23 +866,23 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
       }
 
       /* Rename view in the data-dictionary. */
-      Implicit_substatement_state_guard substatement_guard(thd);
+      Implicit_substatement_state_guard substatement_guard(&thd);
 
       // Set schema id and view name.
       from_at->set_name(new_alias);
 
       // Do the update. Errors will be reported by the dictionary subsystem.
-      if (thd->dd_client()->update(from_at)) {
+      if (thd.dd_client()->update(from_at)) {
         if (*int_commit_done) {
-          trans_rollback_stmt(thd);
+          trans_rollback_stmt(&thd);
           // Full rollback in case we have THD::transaction_rollback_request.
-          trans_rollback(thd);
+          trans_rollback(&thd);
         }
         return true;
       }
 
       if (*int_commit_done) {
-        if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+        if (trans_commit_stmt(&thd) || trans_commit(&thd)) return true;
       }
 
       sp_cache_invalidate();
@@ -893,8 +893,8 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
   }
 
   // Now, we know that rename succeeded, and can log the schema access
-  thd->add_to_binlog_accessed_dbs(ren_table->db);
-  thd->add_to_binlog_accessed_dbs(new_db);
+  thd.add_to_binlog_accessed_dbs(ren_table->db);
+  thd.add_to_binlog_accessed_dbs(new_db);
 
   return false;
 }
@@ -929,7 +929,7 @@ static bool do_rename(THD *thd, Table_ref *ren_table, const char *new_db,
           goes wrong.
 */
 
-static Table_ref *rename_tables(THD *thd, Table_ref *table_list,
+static Table_ref *rename_tables(THD &thd, Table_ref *table_list,
                                 bool *int_commit_done,
                                 post_ddl_htons_t *post_ddl_htons,
                                 Foreign_key_parents_invalidator *fk_invalidator)

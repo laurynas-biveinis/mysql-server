@@ -777,7 +777,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
 
   @returns true on error, false on success
 */
-static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
+static bool set_table_encryption_type(THD &thd, const dd::Tablespace &ts,
                                       dd::Tablespace_table_ref_vec *trefs,
                                       Table_pair_list *tpl,
                                       const LEX_STRING &requested_encryption,
@@ -794,7 +794,7 @@ static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
     return false;
 
   // Retrieve table references that use tablespaces.
-  if (dd::fetch_tablespace_table_refs(thd, ts, trefs)) {
+  if (dd::fetch_tablespace_table_refs(&thd, ts, trefs)) {
     return true;
   }
 
@@ -804,19 +804,19 @@ static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
   // Acquire MDL lock on objects.
   std::vector<dd::String_type> schemaset;
   for (auto &tref : *trefs) {
-    table_mdl_reqs->push_front(dd::mdl_req(thd, tref, MDL_SHARED_UPGRADABLE));
+    table_mdl_reqs->push_front(dd::mdl_req(&thd, tref, MDL_SHARED_UPGRADABLE));
     schemaset.push_back(tref.m_schema_name);
   }
   for (auto &sname : schemaset) {
-    table_mdl_reqs->push_front(dd::mdl_schema_req(thd, sname));
+    table_mdl_reqs->push_front(dd::mdl_schema_req(&thd, sname));
   }
-  if (thd->mdl_context.acquire_locks(table_mdl_reqs,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(table_mdl_reqs,
+                                    thd.variables.lock_wait_timeout)) {
     return true;
   }
 
   // Acquire DD objects to update.
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   for (auto &tref : *trefs) {
     // Acquire table object pair
     auto tblp = get_mod_pair<dd::Table>(&dc, tref.m_schema_name, tref.m_name);
@@ -841,7 +841,7 @@ static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
   }
   if (is_schema_encryption_conflicting) {
     if (opt_table_encryption_privilege_check &&
-        check_table_encryption_admin_access(thd)) {
+        check_table_encryption_admin_access(&thd)) {
       my_error(is_request_to_encrypt ? ER_TABLESPACE_CANNOT_BE_ENCRYPTED
                                      : ER_TABLESPACE_CANNOT_BE_DECRYPTED,
                MYF(0));
@@ -850,9 +850,9 @@ static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
     // We throw warning only when creating a unencrypted table in a schema
     // which has default encryption enabled.
     if (is_request_to_encrypt == false)
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(&thd, Sql_condition::SL_WARNING,
                    WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                   ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                   ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
   }
 
   // Update encryption as 'Y/N' for all tables in this tablespace.
@@ -882,7 +882,7 @@ static bool set_table_encryption_type(THD *thd, const dd::Tablespace &ts,
  */
 
 static bool upgrade_lock_for_tables_in_tablespace(
-    THD *thd, MDL_request_list *table_mdl_reqs) {
+    THD &thd, MDL_request_list *table_mdl_reqs) {
   /*
     The following code gets executed only when there is request to change
     the tablespace ENCRYPTION "and" if there are some tables in the
@@ -891,17 +891,17 @@ static bool upgrade_lock_for_tables_in_tablespace(
   if (table_mdl_reqs->elements() == 0) return false;
 
   // Install KILL QUERY immunizer.
-  const dd::DD_kill_immunizer m_kill_immunizer(thd);
+  const dd::DD_kill_immunizer m_kill_immunizer(&thd);
 
-  DEBUG_SYNC(thd, "upgrade_lock_for_tables_in_tablespace_kill_point");
+  DEBUG_SYNC(&thd, "upgrade_lock_for_tables_in_tablespace_kill_point");
 
   MDL_request_list::Iterator it(*table_mdl_reqs);
   const size_t req_count = table_mdl_reqs->elements();
   for (size_t i = 0; i < req_count; ++i) {
-    MDL_request *r = it++;
+    MDL_request *const r = it++;
     if (r->key.mdl_namespace() == MDL_key::TABLE &&
-        thd->mdl_context.upgrade_shared_lock(r->ticket, MDL_EXCLUSIVE,
-                                             LONG_TIMEOUT))
+        thd.mdl_context.upgrade_shared_lock(r->ticket, MDL_EXCLUSIVE,
+                                            LONG_TIMEOUT))
       return true;
   }
 
@@ -976,7 +976,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     if (hton->flags & HTON_SUPPORTS_TABLE_ENCRYPTION) {
       tsmp.second->options().set("encryption",
                                  dd::make_string_type(m_options->encryption));
-      if (set_table_encryption_type(thd, *tsmp.first, &trefs,
+      if (set_table_encryption_type(*thd, *tsmp.first, &trefs,
                                     &table_object_pairs, m_options->encryption,
                                     &table_mdl_reqs))
         return true;
@@ -1018,7 +1018,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   }
 
   // Upgrade SU to X on table names.
-  if (upgrade_lock_for_tables_in_tablespace(thd, &table_mdl_reqs)) return true;
+  if (upgrade_lock_for_tables_in_tablespace(*thd, &table_mdl_reqs)) return true;
 
   // Wait and remove TABLE object from TDC.
   for (auto &tref : trefs) {
