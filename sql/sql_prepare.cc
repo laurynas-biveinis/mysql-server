@@ -955,37 +955,37 @@ error:
   return true;
 }
 
-static bool send_statement(THD *thd, const Prepared_statement *stmt,
+static bool send_statement(THD &thd, const Prepared_statement *stmt,
                            uint no_columns, Query_result *result,
                            const mem_root_deque<Item *> *types) {
   // Send the statement status(id, no_columns, no_params, error_count);
-  bool rc = thd->get_protocol()->store_ps_status(
+  bool rc = thd.get_protocol()->store_ps_status(
       stmt->id(), no_columns, stmt->m_param_count,
-      thd->get_stmt_da()->current_statement_cond_count());
+      thd.get_stmt_da()->current_statement_cond_count());
   if (!rc && stmt->m_param_count != 0) {
     // Send the list of parameters
-    mem_root_deque<Item *> param_list(thd->mem_root);
+    mem_root_deque<Item *> param_list(thd.mem_root);
     for (Item_param &item : stmt->m_lex->param_list) {
       param_list.push_back(&item);
     }
-    rc |= thd->send_result_metadata(param_list, Protocol::SEND_EOF);
+    rc |= thd.send_result_metadata(param_list, Protocol::SEND_EOF);
     assert(CountVisibleFields(param_list) == stmt->m_param_count);
   }
   if (rc) return true; /* purecov: inspected */
 
   // Send
   if (types && result &&
-      result->send_result_set_metadata(thd, *types, Protocol::SEND_EOF))
+      result->send_result_set_metadata(&thd, *types, Protocol::SEND_EOF))
     return true; /* purecov: inspected */
 
   // Flag that a response has already been sent
-  thd->get_stmt_da()->disable_status();
+  thd.get_stmt_da()->disable_status();
 
   // Flush the result only if previous statements succeeded.
   if (!rc) {
-    thd->get_stmt_da()->set_overwrite_status(true);
-    rc |= thd->get_protocol()->flush();
-    thd->get_stmt_da()->set_overwrite_status(false);
+    thd.get_stmt_da()->set_overwrite_status(true);
+    rc |= thd.get_protocol()->flush();
+    thd.get_stmt_da()->set_overwrite_status(false);
   }
 
   return rc;
@@ -1435,7 +1435,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
     no_columns = result->field_count(*types);
   }
 
-  return send_statement(thd, this, no_columns, result, types);
+  return send_statement(*thd, this, no_columns, result, types);
 }
 
 const char *fieldtype2str(enum enum_field_types type);
@@ -1468,8 +1468,8 @@ void Prepared_statement::trace_parameter_types(THD *thd) {
   This is to avoid using malloc/realloc in the parser.
 */
 
-static bool init_param_array(THD *thd, Prepared_statement *stmt) {
-  LEX *lex = stmt->m_lex;
+static bool init_param_array(THD &thd, Prepared_statement *stmt) {
+  auto *const lex = stmt->m_lex;
   if ((stmt->m_param_count = lex->param_list.elements)) {
     if (stmt->m_param_count > static_cast<uint>(UINT_MAX16)) {
       /* Error code to be defined in 5.0 */
@@ -1479,9 +1479,9 @@ static bool init_param_array(THD *thd, Prepared_statement *stmt) {
 
     Item_param **to;
     List_iterator<Item_param> param_iterator(lex->param_list);
-    /* Use thd->mem_root as it points at statement mem_root */
+    /* Use thd.mem_root as it points at statement mem_root */
     stmt->m_param_array =
-        thd->mem_root->ArrayAlloc<Item_param *>(stmt->m_param_count);
+        thd.mem_root->ArrayAlloc<Item_param *>(stmt->m_param_count);
     if (stmt->m_param_array == nullptr) return true;
     for (to = stmt->m_param_array;
          to < stmt->m_param_array + stmt->m_param_count; ++to) {
@@ -2545,7 +2545,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     error = true;
   }
   if (!error) {
-    error = init_param_array(thd, this);
+    error = init_param_array(*thd, this);
   }
 
   // Bind Sql command object with this prepared statement
