@@ -2946,7 +2946,7 @@ bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
   @retval  True  - error
 */
 
-static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
+static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
                             Table_ref *table, bool atomic,
                             std::set<handlerton *> *post_ddl_htons,
                             Foreign_key_parents_invalidator *fk_invalidator,
@@ -2955,7 +2955,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
   char path[FN_REFLEN + 1];
 
   /* Check that we have an exclusive lock on the table to be dropped. */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_EXCLUSIVE));
 
   /*
@@ -2966,10 +2966,10 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
 
     For atomic tables the exact place of this check should not matter.
   */
-  if (thd->killed) return true;
+  if (thd.killed) return true;
 
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(table->db, table->table_name, &table_def))
+  if (thd.dd_client()->acquire(table->db, table->table_name, &table_def))
     return true;
   assert(table_def != nullptr);
 
@@ -2980,19 +2980,19 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
   }
 
   // Drop table from secondary engine.
-  if (secondary_engine_unload_table(*thd, table->db, table->table_name,
+  if (secondary_engine_unload_table(thd, table->db, table->table_name,
                                     *table_def, false))
     return true; /* purecov: inspected */
 
   handlerton *hton{nullptr};
-  if (dd::table_storage_engine(thd, table_def, &hton)) {
+  if (dd::table_storage_engine(&thd, table_def, &hton)) {
     assert(false);
     return true;
   }
 
   histograms::results_map results;
   bool histogram_error =
-      histograms::drop_all_histograms(thd, *table, *table_def, results);
+      histograms::drop_all_histograms(&thd, *table, *table_def, results);
 
   DBUG_EXECUTE_IF("fail_after_drop_histograms", {
     my_error(ER_UNABLE_TO_DROP_COLUMN_STATISTICS, MYF(0), "dummy_column",
@@ -3005,11 +3005,11 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
       Do a rollback request, so that we avoid commit from being called at a
       later stage.
     */
-    thd->transaction_rollback_request = true;
+    thd.transaction_rollback_request = true;
     return true;
   }
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /*
       Under LOCK TABLES we still have table open at this point.
       Close it and remove all instances from Table/Table Definition
@@ -3019,7 +3019,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
       supporting atomic DDL those removal will be later rolled back
       thanks to some error. Such situations should be fairly rare.
     */
-    close_all_tables_for_name(thd, table->db, table->table_name, true);
+    close_all_tables_for_name(&thd, table->db, table->table_name, true);
 
     /*
       Find out if it is going to be safe to release MDL after dropping
@@ -3072,7 +3072,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
             /* purecov: end */
           }
 
-          if (thd->mdl_context.owns_equal_or_stronger_lock(
+          if (thd.mdl_context.owns_equal_or_stronger_lock(
                   MDL_key::TABLE, buff_db, buff_table,
                   MDL_SHARED_NO_READ_WRITE)) {
             /*
@@ -3089,7 +3089,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
     if (safe_to_release)
       safe_to_release_mdl->push_back(table->mdl_request.ticket);
   } else {
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
+    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
                      false);
   }
 
@@ -3111,13 +3111,13 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
     dummy handler object for calling handler::delete_table() in order to avoid
     gobbling up memory when lots of tables are deleted.
   */
-  MEM_ROOT *save_thd_mem_root = thd->mem_root;
-  thd->mem_root = foreach_table_root;
+  MEM_ROOT *save_thd_mem_root = thd.mem_root;
+  thd.mem_root = foreach_table_root;
 
-  int error = ha_delete_table(thd, hton, path, table->db, table->table_name,
+  int error = ha_delete_table(&thd, hton, path, table->db, table->table_name,
                               table_def, !drop_ctx.drop_database);
 
-  thd->mem_root = save_thd_mem_root;
+  thd.mem_root = save_thd_mem_root;
 
   /*
     Table was present in data-dictionary but is missing in storage engine.
@@ -3133,7 +3133,7 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
   if ((error == ENOENT || error == HA_ERR_NO_SUCH_TABLE) &&
       drop_ctx.if_exists) {
     error = 0;
-    thd->clear_error();
+    thd.clear_error();
   }
 
   if (atomic && hton->post_ddl) post_ddl_htons->insert(hton);
@@ -3171,9 +3171,9 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
     Don't commit the changes if table belongs to SE supporting atomic DDL.
   */
 
-  if (adjust_fk_children_for_parent_drop(thd, table->db, table->table_name,
+  if (adjust_fk_children_for_parent_drop(&thd, table->db, table->table_name,
                                          table_def, hton) ||
-      adjust_fk_parents(thd, table->db, table->table_name, false, nullptr))
+      adjust_fk_parents(&thd, table->db, table->table_name, false, nullptr))
     return true;
 
   for (const dd::Foreign_key *fk : table_def->foreign_keys()) {
@@ -3205,14 +3205,14 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
     fk_invalidator->add(buff_db, buff_table, hton);
   }
 
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(&thd);
   if (mdl_locker.ensure_locked(table->db)) return true;
-  bool result = dd::drop_table(thd, table->db, table->table_name, *table_def);
+  bool result = dd::drop_table(&thd, table->db, table->table_name, *table_def);
 
   if (!result) {
     // Notify plugins if drop was successful.
     plugin_foreach(
-        thd,
+        &thd,
         [](THD *, plugin_ref plugin, void *arg) -> bool {
           handlerton *ht = plugin_data<handlerton *>(plugin);
           if (ht->notify_drop_table != nullptr) {
@@ -3223,14 +3223,14 @@ static bool drop_base_table(THD *thd, const Drop_tables_ctx &drop_ctx,
         MYSQL_STORAGE_ENGINE_PLUGIN, table);
   }
 
-  if (!atomic) result = trans_intermediate_ddl_commit(*thd, result);
+  if (!atomic) result = trans_intermediate_ddl_commit(thd, result);
 
   /*
     In DROP DATABASE we can safely skip updating dependent views belonging
     to the same database if we know that they will be dropped atomically
     with our table.
   */
-  result |= mark_referencing_views_invalid(thd, table,
+  result |= mark_referencing_views_invalid(&thd, table,
                                            (drop_ctx.drop_database && atomic),
                                            !atomic, foreach_table_root);
 
@@ -3397,7 +3397,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       and leave changes to atomic, "transactional" tables around.
     */
     for (Table_ref *table : drop_ctx.base_non_atomic_tables) {
-      if (drop_base_table(thd, drop_ctx, table, false /* non-atomic */, nullptr,
+      if (drop_base_table(*thd, drop_ctx, table, false /* non-atomic */, nullptr,
                           nullptr, safe_to_release_mdl, &foreach_table_root))
         goto err_with_rollback;
 
@@ -3509,7 +3509,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
     });
 
     for (Table_ref *table : drop_ctx.base_atomic_tables) {
-      if (drop_base_table(thd, drop_ctx, table, true /* atomic */,
+      if (drop_base_table(*thd, drop_ctx, table, true /* atomic */,
                           post_ddl_htons, fk_invalidator,
                           &safe_to_release_mdl_atomic, &foreach_table_root)) {
         goto err_with_rollback;
@@ -4129,7 +4129,7 @@ struct sort_keys {
     1             Error
 */
 
-static bool check_duplicates_in_interval(THD *thd, const char *set_or_name,
+static bool check_duplicates_in_interval(THD &thd, const char *set_or_name,
                                          const char *name, TYPELIB *typelib,
                                          const CHARSET_INFO *cs,
                                          uint *dup_val_count) {
@@ -4144,14 +4144,14 @@ static bool check_duplicates_in_interval(THD *thd, const char *set_or_name,
     tmp.count--;
     if (find_type2(&tmp, *cur_value, *cur_length, cs)) {
       const ErrConvString err(*cur_value, *cur_length, cs);
-      if (thd->is_strict_mode()) {
+      if (thd.is_strict_mode()) {
         my_error(ER_DUPLICATED_VALUE_IN_TYPE, MYF(0), name, err.ptr(),
                  set_or_name);
         return true;
       }
-      push_warning_printf(thd, Sql_condition::SL_NOTE,
+      push_warning_printf(&thd, Sql_condition::SL_NOTE,
                           ER_DUPLICATED_VALUE_IN_TYPE,
-                          ER_THD(thd, ER_DUPLICATED_VALUE_IN_TYPE), name,
+                          ER_THD(&thd, ER_DUPLICATED_VALUE_IN_TYPE), name,
                           err.ptr(), set_or_name);
       (*dup_val_count)++;
     }
@@ -4212,7 +4212,7 @@ bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
     case MYSQL_TYPE_ENUM:
       assert(sql_field->auto_flags == Field::NONE ||
              sql_field->auto_flags == Field::GENERATED_FROM_EXPRESSION);
-      if (check_duplicates_in_interval(thd, "ENUM", sql_field->field_name,
+      if (check_duplicates_in_interval(*thd, "ENUM", sql_field->field_name,
                                        sql_field->interval, sql_field->charset,
                                        &dup_val_count))
         return true;
@@ -4224,7 +4224,7 @@ bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
     case MYSQL_TYPE_SET:
       assert(sql_field->auto_flags == Field::NONE ||
              sql_field->auto_flags == Field::GENERATED_FROM_EXPRESSION);
-      if (check_duplicates_in_interval(thd, "SET", sql_field->field_name,
+      if (check_duplicates_in_interval(*thd, "SET", sql_field->field_name,
                                        sql_field->interval, sql_field->charset,
                                        &dup_val_count))
         return true;
@@ -4420,7 +4420,7 @@ void promote_first_timestamp_column(List<Create_field> *column_definitions) {
   @retval false           Ok.
   @retval true            Error.
 */
-static bool check_duplicate_key(THD *thd, const char *error_schema_name,
+static bool check_duplicate_key(THD &thd, const char *error_schema_name,
                                 const char *error_table_name, const KEY *key,
                                 const KEY *key_info, uint key_count,
                                 Alter_info *alter_info) {
@@ -4492,10 +4492,10 @@ static bool check_duplicate_key(THD *thd, const char *error_schema_name,
     // Report a warning if we have two identical keys.
 
     if (all_columns_are_identical) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_DUP_INDEX,
-                          ER_THD(thd, ER_DUP_INDEX), key->name,
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_DUP_INDEX,
+                          ER_THD(&thd, ER_DUP_INDEX), key->name,
                           error_schema_name, error_table_name);
-      if (thd->is_error()) {
+      if (thd.is_error()) {
         // An error was reported.
         return true;
       }
@@ -5044,7 +5044,7 @@ static bool count_keys(const Mem_root_array<Key_spec *> &key_list,
   return false;
 }
 
-static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
+static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
                                List<Create_field> *create_list,
                                const Key_spec *key, const Key_part_spec *column,
                                const size_t column_nr, KEY *key_info,
@@ -5075,7 +5075,7 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
   }
 
   Functional_index_error_handler functional_index_error_handler(
-      sql_field, {key->name.str, key->name.length}, thd);
+      sql_field, {key->name.str, key->name.length}, &thd);
 
   /*
     Virtual generated column checks.
@@ -5237,8 +5237,8 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
       */
       if (key->check_for_duplicate_indexes && !sql_field->m_srid.has_value()) {
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, WARN_USELESS_SPATIAL_INDEX,
-            ER_THD(thd, WARN_USELESS_SPATIAL_INDEX), sql_field->field_name);
+            &thd, Sql_condition::SL_WARNING, WARN_USELESS_SPATIAL_INDEX,
+            ER_THD(&thd, WARN_USELESS_SPATIAL_INDEX), sql_field->field_name);
       }
 
       /*
@@ -5351,8 +5351,8 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
           key_part_length = min(key_part_length, max_field_size);
         if (key->type == KEYTYPE_MULTIPLE) {
           /* not a critical problem */
-          push_warning_printf(thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
-                              ER_THD(thd, ER_TOO_LONG_KEY),
+          push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
+                              ER_THD(&thd, ER_TOO_LONG_KEY),
                               static_cast<int>(key_part_length));
           /* Align key length to multibyte char boundary */
           key_part_length -= key_part_length % sql_field->charset->mbmaxlen;
@@ -5360,10 +5360,10 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
             If SQL_MODE is STRICT, then report error, else report warning
             and continue execution.
           */
-          if (thd->is_error()) return true;
+          if (thd.is_error()) return true;
         } else {
           my_error(ER_TOO_LONG_KEY, MYF(0), key_part_length);
-          if (thd->is_error()) return true;
+          if (thd.is_error()) return true;
         }
       }
     }  // is_blob
@@ -5392,7 +5392,7 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
       auto flags =
           enum_query_type(QT_NO_DB | QT_NO_TABLE | QT_FORCE_INTRODUCERS);
       String out;
-      expression->print(thd, &out, flags);
+      expression->print(&thd, &out, flags);
 
       // Append a NULL-terminator, since Item::print does not necessarily add
       // one.
@@ -5409,8 +5409,8 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
     key_part_length = file->max_key_part_length(create_info);
     if (key->type == KEYTYPE_MULTIPLE) {
       /* not a critical problem */
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
-                          ER_THD(thd, ER_TOO_LONG_KEY),
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
+                          ER_THD(&thd, ER_TOO_LONG_KEY),
                           static_cast<int>(key_part_length));
       /* Align key length to multibyte char boundary */
       key_part_length -= key_part_length % sql_field->charset->mbmaxlen;
@@ -5418,8 +5418,8 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
         If SQL_MODE is STRICT, then report error, else report warning
         and continue execution.
       */
-      if (thd->is_error()) return true;
-    } else if ((thd->lex->alter_info->flags & Alter_info::ALTER_OPTIONS) &&
+      if (thd.is_error()) return true;
+    } else if ((thd.lex->alter_info->flags & Alter_info::ALTER_OPTIONS) &&
                (create_info->used_fields & HA_CREATE_USED_CHARSET)) {
       my_error(ER_COLUMN_CHANGE_SIZE, MYF(0), sql_field->field_name,
                sql_field->field->table->s->table_name.str, key->name.str,
@@ -5429,7 +5429,7 @@ static bool prepare_key_column(THD *thd, HA_CREATE_INFO *create_info,
       if (!is_json_pk_on_external_table(file->ht->flags, key->type,
                                         sql_field->sql_type)) {
         my_error(ER_TOO_LONG_KEY, MYF(0), key_part_length);
-        if (thd->is_error()) return true;
+        if (thd.is_error()) return true;
       }
     }
   }
@@ -6864,7 +6864,7 @@ static bool fill_ha_fk_column_type(Ha_fk_column_type *fk_column_type,
   @retval true if error (error reported), false otherwise.
 */
 
-static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
+static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
                                 Alter_info *alter_info, const char *db,
                                 const char *table_name, bool is_partitioned,
                                 KEY *key_info_buffer, uint key_count,
@@ -6893,7 +6893,7 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
           0;
 
   if (fk_key->ref_columns.empty() &&
-      fk_key->set_ref_columns_for_implicit_pk(thd, is_self_referencing_fk,
+      fk_key->set_ref_columns_for_implicit_pk(&thd, is_self_referencing_fk,
                                               alter_info->key_list))
     return true;
 
@@ -6901,7 +6901,7 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
   // not used and that generated columns are not used with
   // SET NULL and ON UPDATE CASCASE. Since this cannot change once
   // the FK has been made, it is enough to check it for new FKs.
-  if (fk_key->validate(thd, table_name, alter_info->create_list)) return true;
+  if (fk_key->validate(&thd, table_name, alter_info->create_list)) return true;
 
   if (!se_supports_fks) return false;
 
@@ -6919,7 +6919,7 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
       better way requires change of approach which NDB uses to get
       info about added foreign keys.
     */
-    fk_key->name.str = thd->stmt_arena->mem_strdup(fk_info->name);
+    fk_key->name.str = thd.stmt_arena->mem_strdup(fk_info->name);
     fk_key->name.length = strlen(fk_info->name);
 
     // Length of generated name should be checked as well.
@@ -6965,9 +6965,9 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
   fk_info->match_opt = fk_key->match_opt;
 
   fk_info->key_part = reinterpret_cast<LEX_CSTRING *>(
-      thd->mem_calloc(sizeof(LEX_CSTRING) * fk_key->columns.size()));
+      thd.mem_calloc(sizeof(LEX_CSTRING) * fk_key->columns.size()));
   fk_info->fk_key_part = reinterpret_cast<LEX_CSTRING *>(
-      thd->mem_calloc(sizeof(LEX_CSTRING) * fk_key->columns.size()));
+      thd.mem_calloc(sizeof(LEX_CSTRING) * fk_key->columns.size()));
 
   Prealloced_array<Create_field *, 1> referencing_fields(PSI_INSTRUMENT_ME);
 
@@ -7135,7 +7135,7 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
         fk_info->fk_key_part[i].length = std::strlen(field->field_name);
       }
 
-      if (prepare_self_ref_fk_parent_key(thd, create_info->db_type, alter_info,
+      if (prepare_self_ref_fk_parent_key(&thd, create_info->db_type, alter_info,
                                          key_info_buffer, key_count,
                                          supporting_key, nullptr, fk_info))
         return true;
@@ -7147,17 +7147,17 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
       */
       const dd::Table *parent_table_def = nullptr;
 
-      if (thd->dd_client()->acquire(fk_info->ref_db.str, fk_info->ref_table.str,
+      if (thd.dd_client()->acquire(fk_info->ref_db.str, fk_info->ref_table.str,
                                     &parent_table_def))
         return true;
 
       handlerton *parent_hton = nullptr;
       if (parent_table_def != nullptr &&
-          dd::table_storage_engine(thd, parent_table_def, &parent_hton))
+          dd::table_storage_engine(&thd, parent_table_def, &parent_hton))
         return true;
 
       if (parent_table_def == nullptr || create_info->db_type != parent_hton) {
-        if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
+        if (!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
           my_error(ER_FK_CANNOT_OPEN_PARENT, MYF(0), fk_info->ref_table.str);
           return true;
         }
@@ -7236,7 +7236,7 @@ static bool prepare_foreign_key(THD *thd, HA_CREATE_INFO *create_info,
           fk_info->fk_key_part[i].length = (*ref_column)->name().length();
         }
 
-        if (prepare_fk_parent_key(thd, create_info->db_type, parent_table_def,
+        if (prepare_fk_parent_key(&thd, create_info->db_type, parent_table_def,
                                   fk_info))
           return true;
       }
@@ -7736,7 +7736,7 @@ static bool prepare_key(
   key_info->key_length = 0;
   for (size_t column_nr = 0; column_nr < key->columns.size();
        column_nr++, (*key_part_info)++) {
-    if (prepare_key_column(thd, create_info, create_list, key,
+    if (prepare_key_column(*thd, create_info, create_list, key,
                            key->columns[column_nr], column_nr, key_info,
                            *key_part_info, file, auto_increment,
                            &ft_key_charset))
@@ -8557,7 +8557,7 @@ bool mysql_prepare_create_table(
   const KEY **dup_check_key;
   for (dup_check_key = keys_to_check.begin();
        dup_check_key != keys_to_check.end(); dup_check_key++) {
-    if (check_duplicate_key(thd, error_schema_name, error_table_name,
+    if (check_duplicate_key(*thd, error_schema_name, error_table_name,
                             *dup_check_key, *key_info_buffer, *key_count,
                             alter_info))
       return true;
@@ -8633,7 +8633,7 @@ bool mysql_prepare_create_table(
     Key_spec *key = alter_info->key_list[i];
 
     if (key->type == KEYTYPE_FOREIGN) {
-      if (prepare_foreign_key(thd, create_info, alter_info, error_schema_name,
+      if (prepare_foreign_key(*thd, create_info, alter_info, error_schema_name,
                               error_table_name, is_partitioned,
                               *key_info_buffer, *key_count, *fk_key_info_buffer,
                               fk_number, se_supports_fks, find_parent_keys,
@@ -8782,7 +8782,7 @@ bool validate_comment_length(THD *thd, const char *comment_str,
     apply it to the table.
 */
 
-static bool set_table_default_charset(THD *thd, HA_CREATE_INFO *create_info,
+static bool set_table_default_charset(THD &thd, HA_CREATE_INFO *create_info,
                                       const dd::Schema &schema) {
   /*
     If the table character set was not given explicitly,
@@ -8801,7 +8801,7 @@ static bool set_table_default_charset(THD *thd, HA_CREATE_INFO *create_info,
         !(create_info->used_fields & HA_CREATE_USED_DEFAULT_COLLATE) &&
         create_info->default_table_charset == &my_charset_utf8mb4_0900_ai_ci) {
       create_info->default_table_charset =
-          thd->variables.default_collation_for_utf8mb4;
+          thd.variables.default_collation_for_utf8mb4;
 
       // ALTER TABLE ... CONVERT TO CHARACTER SET ...
       if (create_info->used_fields & HA_CREATE_USED_CHARSET) {
@@ -8811,7 +8811,7 @@ static bool set_table_default_charset(THD *thd, HA_CREATE_INFO *create_info,
   }
 
   if (create_info->default_table_charset == nullptr)
-    create_info->default_table_charset = thd->collation();
+    create_info->default_table_charset = thd.collation();
 
   return false;
 }
@@ -9631,7 +9631,7 @@ static bool create_table_impl(
     return true;
   }
 
-  if (set_table_default_charset(thd, create_info, schema)) return true;
+  if (set_table_default_charset(*thd, create_info, schema)) return true;
 
   const char *alias = table_case_name(create_info, table_name);
 
@@ -9914,12 +9914,12 @@ static bool create_table_impl(
 
   @returns true on failure, false on success.
 */
-static bool validate_table_encryption(THD *thd, HA_CREATE_INFO *create_info) {
+static bool validate_table_encryption(THD &thd, HA_CREATE_INFO *create_info) {
   // Study if this table uses general tablespaces and if any one is encrypted.
   bool uses_general_tablespace = false;
   bool uses_encrypted_tablespace = false;
   dd::Encrypt_result result =
-      dd::is_tablespace_encrypted(thd, create_info, &uses_general_tablespace);
+      dd::is_tablespace_encrypted(&thd, create_info, &uses_general_tablespace);
   if (result.error) return true;
 
   if (uses_general_tablespace) {
@@ -10070,7 +10070,7 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
     }
 
     // Stop if it is invalid encryption clause, when using general tablespace.
-    if (validate_table_encryption(thd, create_info)) return true;
+    if (validate_table_encryption(*thd, create_info)) return true;
 
     // Check table encryption privilege
     if (create_info->encrypt_type.str || create_info->tablespace) {
@@ -10201,10 +10201,10 @@ bool collect_fk_children(THD *thd, const char *db, const char *arg_table_name,
   return false;
 }
 
-static bool reload_fk_parents_for_single_table(THD *thd, const char *db,
+static bool reload_fk_parents_for_single_table(THD &thd, const char *db,
                                                const char *name) {
   dd::Table *table = nullptr;
-  if (thd->dd_client()->acquire_for_modification(db, name, &table)) return true;
+  if (thd.dd_client()->acquire_for_modification(db, name, &table)) return true;
 
   // Missing parent is allowed for tables created with F_K_C = 0.
   if (table == nullptr) return false;
@@ -10212,7 +10212,7 @@ static bool reload_fk_parents_for_single_table(THD *thd, const char *db,
   bool before_image_empty = table->foreign_key_parents().empty();
 
   // Read uncommitted from the DD tables to reload the information.
-  if (table->reload_foreign_key_parents(thd)) return true;
+  if (table->reload_foreign_key_parents(&thd)) return true;
 
   bool after_image_empty = table->foreign_key_parents().empty();
 
@@ -10235,7 +10235,7 @@ static bool reload_fk_parents_for_single_table(THD *thd, const char *db,
   */
   if (before_image_empty && after_image_empty) return false;
 
-  return thd->dd_client()->update(table);
+  return thd.dd_client()->update(table);
 }
 
 bool adjust_fk_parents(THD *thd, const char *db, const char *name,
@@ -10245,7 +10245,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
     Can't reload self in case of e.g. DROP. Otherwise, reload the
     foreign key parents info in case we e.g. un-orphaned a child.
   */
-  if (reload_self && reload_fk_parents_for_single_table(thd, db, name))
+  if (reload_self && reload_fk_parents_for_single_table(*thd, db, name))
     return true;
 
   /*
@@ -10261,7 +10261,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
                0 ||
            my_strcasecmp(table_alias_charset, parent.first.second.c_str(),
                          name) != 0) &&
-          reload_fk_parents_for_single_table(thd, parent.first.first.c_str(),
+          reload_fk_parents_for_single_table(*thd, parent.first.first.c_str(),
                                              parent.first.second.c_str()))
         return true;
     }
@@ -10284,7 +10284,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
          my_strcasecmp(table_alias_charset, fk->referenced_table_name().c_str(),
                        name) != 0) &&
         reload_fk_parents_for_single_table(
-            thd, fk->referenced_table_schema_name().c_str(),
+            *thd, fk->referenced_table_schema_name().c_str(),
             fk->referenced_table_name().c_str()))
       return true;
   }
@@ -11297,13 +11297,13 @@ class Rename_table_error_handler : public Internal_error_handler {
 
   @return false on success, true on error
 */
-static bool rename_histograms(THD *thd, const char *old_schema_name,
+static bool rename_histograms(THD &thd, const char *old_schema_name,
                               const char *old_table_name,
                               const char *new_schema_name,
                               const char *new_table_name) {
   histograms::results_map results;
   bool res =
-      histograms::rename_histograms(thd, old_schema_name, old_table_name,
+      histograms::rename_histograms(&thd, old_schema_name, old_table_name,
                                     new_schema_name, new_table_name, results);
 
   DBUG_EXECUTE_IF("fail_after_rename_histograms", {
@@ -11338,7 +11338,7 @@ static bool rename_histograms(THD *thd, const char *old_schema_name,
 
   @return false on success, true on error
 */
-static bool alter_table_drop_histograms(THD *thd, Table_ref *table,
+static bool alter_table_drop_histograms(THD &thd, Table_ref *table,
                                         Alter_info *alter_info,
                                         HA_CREATE_INFO *create_info,
                                         histograms::columns_set &columns,
@@ -11415,10 +11415,10 @@ static bool alter_table_drop_histograms(THD *thd, Table_ref *table,
     histograms::results_map results;
     bool res;
     if (encryption_enabled)
-      res = histograms::drop_all_histograms(thd, *table, *original_table_def,
+      res = histograms::drop_all_histograms(&thd, *table, *original_table_def,
                                             results);
     else
-      res = histograms::drop_histograms(thd, *table, columns, results);
+      res = histograms::drop_histograms(&thd, *table, columns, results);
 
     DBUG_EXECUTE_IF("fail_after_drop_histograms", {
       my_error(ER_UNABLE_TO_DROP_COLUMN_STATISTICS, MYF(0), "dummy_column",
@@ -11662,7 +11662,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     That case is handled in the function mysql_alter_table.
   */
   if (!result && !((flags & FN_TO_IS_TMP) || (flags & FN_FROM_IS_TMP))) {
-    result = rename_histograms(thd, old_db, old_name, new_db, new_name);
+    result = rename_histograms(*thd, old_db, old_name, new_db, new_name);
   }
 
   if (!(flags & NO_DD_COMMIT))
@@ -14626,7 +14626,7 @@ static bool mysql_inplace_alter_table(
 
       This will take care of scenarios when INPLACE alter is used, but not COPY.
     */
-    if (alter_table_drop_histograms(thd, table_list, ha_alter_info->alter_info,
+    if (alter_table_drop_histograms(*thd, table_list, ha_alter_info->alter_info,
                                     ha_alter_info->create_info, columns,
                                     table_def, altered_table_def))
       goto rollback;
@@ -17939,7 +17939,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (!is_alter_geometry_column_valid(alter_info)) return true;
 
-  if (set_table_default_charset(thd, create_info, *schema)) return true;
+  if (set_table_default_charset(*thd, create_info, *schema)) return true;
 
   /*
     Use copy algorithm if:
@@ -18092,7 +18092,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   }
 
   // Stop if we have invalid encryption clause.
-  if (!is_tmp_table && validate_table_encryption(thd, create_info)) return true;
+  if (!is_tmp_table && validate_table_encryption(*thd, create_info)) return true;
 
   /*
     For temporary tables or tables in SEs supporting atomic DDL dd::Table
@@ -19036,7 +19036,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       Do this before the commit for non-transactional tables, because the
       new_dd_table is invalidated on commit.
     */
-    if (alter_table_drop_histograms(thd, table_list, alter_info, create_info,
+    if (alter_table_drop_histograms(*thd, table_list, alter_info, create_info,
                                     columns, backup_table, new_dd_table))
       goto err_with_mdl; /* purecov: deadcode */
 
@@ -19085,7 +19085,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   // If the ALTER command was a rename, rename any existing histograms.
   if (alter_ctx.is_table_renamed() &&
-      rename_histograms(thd, table_list->db, table_list->table_name, new_db,
+      rename_histograms(*thd, table_list->db, table_list->table_name, new_db,
                         new_name)) {
     goto err_with_mdl; /* purecov: deadcode */
   }
