@@ -527,13 +527,13 @@ static udf_func *add_udf(LEX_STRING *name, Item_result ret, char *dl,
    @retval True  - Error.
 */
 
-static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
+static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
                                 bool insert_udf) {
   bool result;
-  bool rollback_transaction = thd->transaction_rollback_request || rollback;
+  bool rollback_transaction = thd.transaction_rollback_request || rollback;
   udf_func *u_f = nullptr;
 
-  assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
+  assert(stmt_causes_implicit_commit(&thd, CF_IMPLICIT_COMMIT_END));
 
   if (!rollback_transaction && insert_udf) {
     udf->name.str = strdup_root(&mem, udf->name.str);
@@ -556,7 +556,7 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
     CREATE/DROP UDF operations must acquire IX Backup Lock in order
     to be mutually exclusive with LOCK INSTANCE FOR BACKUP.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE));
 
   /*
@@ -564,11 +564,11 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
     SE (which is unlikely).
   */
   if (rollback_transaction) {
-    result = trans_rollback_stmt(thd);
-    result = result || trans_rollback_implicit(thd);
+    result = trans_rollback_stmt(&thd);
+    result = result || trans_rollback_implicit(&thd);
   } else {
-    result = trans_commit_stmt(thd);
-    result = result || trans_commit_implicit(thd);
+    result = trans_commit_stmt(&thd);
+    result = result || trans_commit_implicit(&thd);
   }
 
   /*
@@ -581,8 +581,8 @@ static bool udf_end_transaction(THD *thd, bool rollback, udf_func *udf,
       ((insert_udf && result) || (!insert_udf && !result)))
     udf_hash_delete(udf);
 
-  close_thread_tables(thd);
-  thd->mdl_context.release_transactional_locks();
+  close_thread_tables(&thd);
+  thd.mdl_context.release_transactional_locks();
 
   return result || rollback || (insert_udf && u_f == nullptr);
 }
@@ -690,7 +690,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
                           ER_THD(thd, ER_UDF_EXISTS), udf->name.str);
       error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
                              false) != 0);
-      if (error) error = udf_end_transaction(thd, error, nullptr, false);
+      if (error) error = udf_end_transaction(*thd, error, nullptr, false);
 
     } else {
       my_error(ER_UDF_EXISTS, MYF(0), udf->name.str);
@@ -743,7 +743,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
     error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
                            true) != 0);
 
-  error = udf_end_transaction(thd, error, udf, true);
+  error = udf_end_transaction(*thd, error, udf, true);
 
   if (error) {
     char errbuf[MYSYS_STRERROR_SIZE];
@@ -851,7 +851,7 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
     error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
                            true) != 0);
 
-  error = udf_end_transaction(thd, error, udf, false);
+  error = udf_end_transaction(*thd, error, udf, false);
 
   /*
     Close the handle if this was function that was found during boot or
