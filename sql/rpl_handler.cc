@@ -735,19 +735,19 @@ void prepare_table_info(THD *thd, Trans_table_info *&table_info_list,
   @param[in]   thd       the current execution thread
   @param[out]  ctx_info  Trans_context_info in which the result is stored.
  */
-static void prepare_transaction_context(THD *thd,
+static void prepare_transaction_context(THD &thd,
                                         Trans_context_info &ctx_info) {
   // Extracting the session value of SQL binlogging
-  ctx_info.binlog_enabled = thd->variables.sql_log_bin;
+  ctx_info.binlog_enabled = thd.variables.sql_log_bin;
 
   // Extracting the session value of binlog format
-  ctx_info.binlog_format = thd->variables.binlog_format;
+  ctx_info.binlog_format = thd.variables.binlog_format;
 
   // Extracting the global mutable value of binlog checksum
   ctx_info.binlog_checksum_options = binlog_checksum_options;
 
   // Extracting transaction isolation level
-  ctx_info.tx_isolation = thd->tx_isolation;
+  ctx_info.tx_isolation = thd.tx_isolation;
 }
 
 int Trans_delegate::before_dml(THD *thd, int &result) {
@@ -760,7 +760,7 @@ int Trans_delegate::before_dml(THD *thd, int &result) {
   param.thread_id = thd->thread_id();
 
   prepare_table_info(thd, param.tables_info, param.number_of_tables);
-  prepare_transaction_context(thd, param.trans_ctx_info);
+  prepare_transaction_context(*thd, param.trans_ctx_info);
 
   int ret = 0;
   FOREACH_OBSERVER_ERROR_OUT(ret, before_dml, &param, result);
