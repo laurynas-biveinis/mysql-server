@@ -9293,7 +9293,7 @@ static void create_files_array(PT_create_external_files *files,
 
   @return false on success, true, otherwise
 */
-static bool convert_to_engine_attribute(THD *thd, HA_CREATE_INFO *create_info,
+static bool convert_to_engine_attribute(THD &thd, HA_CREATE_INFO *create_info,
                                         String &engine_attr_buffer) {
   if (create_info->file_format != nullptr ||
       create_info->external_files != nullptr ||
@@ -9530,9 +9530,9 @@ static bool convert_to_engine_attribute(THD *thd, HA_CREATE_INFO *create_info,
     }
     // ENGINE_ATTRIBUTE should use system charset
     LEX_STRING engine_attribute;
-    thd->convert_string(&engine_attribute, system_charset_info,
-                        engine_attr_buffer.ptr(), engine_attr_buffer.length(),
-                        thd->charset());
+    thd.convert_string(&engine_attribute, system_charset_info,
+                       engine_attr_buffer.ptr(), engine_attr_buffer.length(),
+                       thd.charset());
     create_info->engine_attribute = to_lex_cstring(engine_attribute);
   }
   return false;
@@ -9865,7 +9865,7 @@ static bool create_table_impl(
     create_info->options |= HA_CREATE_KEEP_FILES;
 
   StringBuffer<STRING_BUFFER_USUAL_SIZE> engine_attr_buffer;
-  if (convert_to_engine_attribute(thd, create_info, engine_attr_buffer)) {
+  if (convert_to_engine_attribute(*thd, create_info, engine_attr_buffer)) {
     return true;
   }
 
@@ -12968,7 +12968,7 @@ static bool has_index_def_changed(Alter_inplace_info *ha_alter_info,
    @retval false success
 */
 
-static bool fill_alter_inplace_info(THD *thd, TABLE *table,
+static bool fill_alter_inplace_info(THD &thd, TABLE *table,
                                     Alter_inplace_info *ha_alter_info) {
   Field **f_ptr, *field;
   List_iterator_fast<Create_field> new_field_it;
@@ -12984,12 +12984,12 @@ static bool fill_alter_inplace_info(THD *thd, TABLE *table,
 
   /* Allocate result buffers. */
   if (!(ha_alter_info->index_drop_buffer =
-            (KEY **)thd->alloc(sizeof(KEY *) * table->s->keys)) ||
+            (KEY **)thd.alloc(sizeof(KEY *) * table->s->keys)) ||
       !(ha_alter_info->index_add_buffer =
-            (uint *)thd->alloc(sizeof(uint) * alter_info->key_list.size())) ||
-      !(ha_alter_info->index_rename_buffer = (KEY_PAIR *)thd->alloc(
+            (uint *)thd.alloc(sizeof(uint) * alter_info->key_list.size())) ||
+      !(ha_alter_info->index_rename_buffer = (KEY_PAIR *)thd.alloc(
             sizeof(KEY_PAIR) * alter_info->alter_rename_key_list.size())) ||
-      !(ha_alter_info->index_altered_visibility_buffer = (KEY_PAIR *)thd->alloc(
+      !(ha_alter_info->index_altered_visibility_buffer = (KEY_PAIR *)thd.alloc(
             sizeof(KEY_PAIR) * alter_info->alter_index_visibility_list.size())))
     return true;
 
@@ -13087,7 +13087,7 @@ static bool fill_alter_inplace_info(THD *thd, TABLE *table,
       switch (field->is_equal(new_field)) {
         case IS_EQUAL_NO:
           DBUG_PRINT("inplace", ("Field %s: IS_EQUAL_NO for '%s'",
-                                 field->field_name, thd->query().str));
+                                 field->field_name, thd.query().str));
           /* New column type is incompatible with old one. */
           if (field->is_virtual_gcol())
             ha_alter_info->handler_flags |=
@@ -13745,7 +13745,7 @@ bool mysql_compare_tables(THD *thd, TABLE *table, Alter_info *alter_info,
    @param thd                Thread handle.
    @param datetime_field     DATE/DATETIME column definition.
 */
-static bool push_zero_date_warning(THD *thd, Create_field *datetime_field) {
+static bool push_zero_date_warning(THD &thd, Create_field *datetime_field) {
   uint f_length = 0;
   enum enum_mysql_timestamp_type t_type = MYSQL_TIMESTAMP_DATE;
 
@@ -13764,7 +13764,7 @@ static bool push_zero_date_warning(THD *thd, Create_field *datetime_field) {
       assert(false);  // Should not get here.
   }
   return make_truncated_value_warning(
-      thd, Sql_condition::SL_WARNING,
+      &thd, Sql_condition::SL_WARNING,
       ErrConvString(my_zero_datetime6, f_length), t_type,
       datetime_field->field_name);
 }
@@ -14213,7 +14213,7 @@ static bool collect_fk_names_for_rename_table(
           false - otherwise.
 */
 
-static bool check_fk_names_before_rename(THD *thd, Table_ref *table_list,
+static bool check_fk_names_before_rename(THD &thd, Table_ref *table_list,
                                          const dd::Table &table_def,
                                          handlerton *hton,
                                          const dd::Schema &new_schema,
@@ -14240,8 +14240,8 @@ static bool check_fk_names_before_rename(THD *thd, Table_ref *table_list,
       }
 
       bool exists;
-      if (thd->dd_client()->check_foreign_key_exists(new_schema, new_fk_name,
-                                                     &exists))
+      if (thd.dd_client()->check_foreign_key_exists(new_schema, new_fk_name,
+                                                    &exists))
         return true;
 
       if (exists) {
@@ -14250,8 +14250,8 @@ static bool check_fk_names_before_rename(THD *thd, Table_ref *table_list,
       }
     } else if (alter_ctx.is_database_changed()) {
       bool exists;
-      if (thd->dd_client()->check_foreign_key_exists(new_schema, fk->name(),
-                                                     &exists))
+      if (thd.dd_client()->check_foreign_key_exists(new_schema, fk->name(),
+                                                    &exists))
         return true;
 
       if (exists) {
@@ -14305,7 +14305,7 @@ static bool table_is_empty(TABLE *table, bool *is_empty) {
  *
  * @return True if error, false otherwise.
  */
-static bool remove_secondary_engine(THD *thd, const Table_ref &table,
+static bool remove_secondary_engine(THD &thd, const Table_ref &table,
                                     const HA_CREATE_INFO &create_info,
                                     const dd::Table *old_table_def) {
   // Nothing to do if no secondary engine defined for the table.
@@ -14318,12 +14318,12 @@ static bool remove_secondary_engine(THD *thd, const Table_ref &table,
 
   if (!is_null) return false;
 
-  if (thd->mdl_context.upgrade_shared_lock(table.table->mdl_ticket,
-                                           MDL_EXCLUSIVE,
-                                           thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.upgrade_shared_lock(table.table->mdl_ticket,
+                                          MDL_EXCLUSIVE,
+                                          thd.variables.lock_wait_timeout))
     return true;
 
-  return secondary_engine_unload_table(*thd, table.db, table.table_name,
+  return secondary_engine_unload_table(thd, table.db, table.table_name,
                                        *old_table_def, false);
 }
 
@@ -14486,7 +14486,7 @@ static bool mysql_inplace_alter_table(
     }
 
     if (alter_ctx->is_table_renamed() &&
-        check_fk_names_before_rename(thd, table_list, *altered_table_def,
+        check_fk_names_before_rename(*thd, table_list, *altered_table_def,
                                      db_type, new_schema, *alter_ctx))
       goto cleanup;
   }
@@ -14530,7 +14530,7 @@ static bool mysql_inplace_alter_table(
           also enabled. Do not check for errors here as we check
           thd->is_error() just below.
         */
-        (void)push_zero_date_warning(thd, alter_ctx->datetime_field);
+        (void)push_zero_date_warning(*thd, alter_ctx->datetime_field);
       }
 
       if (thd->is_error()) goto cleanup;
@@ -16467,7 +16467,7 @@ static fk_column_change_type fk_check_column_changes(
                  with foreign key definitions on the table.
 */
 
-static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
+static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
                                       const dd::Table *table_def,
                                       Alter_info *alter_info) {
   DBUG_TRACE;
@@ -16480,7 +16480,7 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
       To get necessary information about such a foreign key we need to
       acquire dd::Table object describing child table.
     */
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Table *child_table_def;
 
     bool self_ref_fk =
@@ -16492,8 +16492,8 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
     if (self_ref_fk)
       child_table_def = table_def;
     else {
-      if (thd->dd_client()->acquire(fk_p->child_schema_name(),
-                                    fk_p->child_table_name(), &child_table_def))
+      if (thd.dd_client()->acquire(fk_p->child_schema_name(),
+                                   fk_p->child_table_name(), &child_table_def))
         return true;
     }
     assert(child_table_def != nullptr);
@@ -16532,7 +16532,7 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
       auto fk_columns_lambda = [fk](uint i) {
         return fk->elements()[i]->referenced_column_name().c_str();
       };
-      changes = fk_check_column_changes(thd, alter_info, fk->elements().size(),
+      changes = fk_check_column_changes(&thd, alter_info, fk->elements().size(),
                                         fk_columns_lambda, &bad_column_name);
 
       switch (changes) {
@@ -16550,7 +16550,7 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
         case FK_COLUMN_RENAMED:
           my_error(
               ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0), "ALGORITHM=COPY",
-              ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
+              ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
               "ALGORITHM=INPLACE");
           return true;
         case FK_COLUMN_DROPPED:
@@ -16589,7 +16589,7 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
     auto fk_columns_lambda = [fk](uint i) {
       return fk->elements()[i]->column().name().c_str();
     };
-    changes = fk_check_column_changes(thd, alter_info, fk->elements().size(),
+    changes = fk_check_column_changes(&thd, alter_info, fk->elements().size(),
                                       fk_columns_lambda, &bad_column_name);
 
     switch (changes) {
@@ -16603,7 +16603,7 @@ static bool fk_check_copy_alter_table(THD *thd, Table_ref *table_list,
       case FK_COLUMN_RENAMED:
         my_error(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0),
                  "ALGORITHM=COPY",
-                 ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
+                 ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
                  "ALGORITHM=INPLACE");
         return true;
       case FK_COLUMN_DROPPED:
@@ -17059,7 +17059,7 @@ static bool is_alter_geometry_column_valid(Alter_info *alter_info) {
   @retval operation outcome, false if no error.
 */
 
-static bool collect_fk_names_for_dropped_fks(THD *thd, const char *db,
+static bool collect_fk_names_for_dropped_fks(THD &thd, const char *db,
                                              const Alter_info *alter_info,
                                              const dd::Table *table_def,
                                              MDL_request_list *mdl_requests) {
@@ -17076,7 +17076,7 @@ static bool collect_fk_names_for_dropped_fks(THD *thd, const char *db,
           strmake(fk_name, fk->name().c_str(), NAME_LEN);
           my_casedn_str(system_charset_info, fk_name);
 
-          MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+          MDL_request *mdl_request = new (thd.mem_root) MDL_request;
           if (mdl_request == nullptr) return true;
 
           MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db, fk_name,
@@ -17103,7 +17103,7 @@ static bool collect_fk_names_for_dropped_fks(THD *thd, const char *db,
   @retval true on error (my_error is already called)
   @retval false on success
  */
-static bool handle_drop_functional_index(THD *thd, Alter_info *alter_info,
+static bool handle_drop_functional_index(THD &thd, Alter_info *alter_info,
                                          Table_ref *table_list) {
   // Check if we are dropping a functional index. In that case, we need to drop
   // the source column as well.
@@ -17117,7 +17117,7 @@ static bool handle_drop_functional_index(THD *thd, Alter_info *alter_info,
             const KEY_PART_INFO &key_part = key_info.key_part[k];
             if (key_part.field->is_field_for_functional_index()) {
               // Add column to drop list
-              Alter_drop *column_drop = new (thd->mem_root)
+              Alter_drop *column_drop = new (thd.mem_root)
                   Alter_drop(Alter_drop::COLUMN, key_part.field->field_name);
               alter_info->drop_list.push_back(column_drop);
               alter_info->flags |= Alter_info::ALTER_DROP_COLUMN;
@@ -17156,7 +17156,7 @@ static bool handle_drop_functional_index(THD *thd, Alter_info *alter_info,
   @retval true OOM
   @retval false success
 */
-static bool handle_rename_functional_index(THD *thd, Alter_info *alter_info,
+static bool handle_rename_functional_index(THD &thd, Alter_info *alter_info,
                                            Table_ref *table_list) {
   assert(alter_info->flags & Alter_info::ALTER_RENAME_INDEX);
 
@@ -17177,7 +17177,7 @@ static bool handle_rename_functional_index(THD *thd, Alter_info *alter_info,
               Field *field = table_list->table->field[l];
               if (field->field_index() == key_part.field->field_index()) {
                 Create_field *new_create_field =
-                    new (thd->mem_root) Create_field(field, nullptr);
+                    new (thd.mem_root) Create_field(field, nullptr);
                 if (new_create_field == nullptr) {
                   return true; /* purecov: deadcode */
                 }
@@ -17187,7 +17187,7 @@ static bool handle_rename_functional_index(THD *thd, Alter_info *alter_info,
                 new_create_field->field_name =
                     make_functional_index_column_name(
                         alter_rename_key->new_name, k, alter_info->create_list,
-                        thd->mem_root);
+                        thd.mem_root);
 
                 alter_info->create_list.push_back(new_create_field);
                 alter_info->flags |= Alter_info::ALTER_CHANGE_COLUMN;
@@ -17399,14 +17399,14 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   // If we are removing a functional index, add any related hidden generated
   // columns to the drop list as well.
-  if (handle_drop_functional_index(thd, alter_info, table_list)) {
+  if (handle_drop_functional_index(*thd, alter_info, table_list)) {
     return true;
   }
 
   // If we are renaming a functional index, rename any related hidden generated
   // columns as well.
   if (alter_info->flags & Alter_info::ALTER_RENAME_INDEX) {
-    if (handle_rename_functional_index(thd, alter_info, table_list)) {
+    if (handle_rename_functional_index(*thd, alter_info, table_list)) {
       return true; /* purecov: deadcode */
     }
   }
@@ -17714,7 +17714,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       because database in which they will be created depends on ALTER
       TABLE algorithm we are going to choose later.
     */
-    if (collect_fk_names_for_dropped_fks(thd, table_list->db, alter_info,
+    if (collect_fk_names_for_dropped_fks(*thd, table_list->db, alter_info,
                                          old_table_def, &mdl_requests))
       return true;
 
@@ -18187,7 +18187,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       goto err_new_table_cleanup;
   }
 
-  if (remove_secondary_engine(thd, *table_list, *create_info, old_table_def))
+  if (remove_secondary_engine(*thd, *table_list, *create_info, old_table_def))
     goto err_new_table_cleanup;
 
   // If we are changing the tablespace or the table encryption type.
@@ -18337,7 +18337,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     bool use_inplace = true;
 
     /* Fill the Alter_inplace_info structure. */
-    if (fill_alter_inplace_info(thd, table, &ha_alter_info))
+    if (fill_alter_inplace_info(*thd, table, &ha_alter_info))
       goto err_new_table_cleanup;
 
     DBUG_EXECUTE_IF("innodb_index_drop_count_zero", {
@@ -18507,7 +18507,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   /* ALTER TABLE using copy algorithm. */
 
   /* Check if ALTER TABLE is compatible with foreign key definitions. */
-  if (fk_check_copy_alter_table(thd, table_list, old_table_def, alter_info))
+  if (fk_check_copy_alter_table(*thd, table_list, old_table_def, alter_info))
     goto err_new_table_cleanup;
 
   if (!table->s->tmp_table) {
@@ -18633,7 +18633,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       }
 
       if (alter_ctx.is_table_renamed() &&
-          check_fk_names_before_rename(thd, table_list, *table_def, new_db_type,
+          check_fk_names_before_rename(*thd, table_list, *table_def, new_db_type,
                                        *new_schema, alter_ctx))
         goto err_new_table_cleanup;
     }
@@ -19269,7 +19269,7 @@ err_new_table_cleanup:
        Alter_table_ctx::DATETIME_WITHOUT_DEFAULT) &&
       (thd->variables.sql_mode & MODE_NO_ZERO_DATE) &&
       thd->get_stmt_da()->current_row_for_condition()) {
-    (void)push_zero_date_warning(thd, alter_ctx.datetime_field);
+    (void)push_zero_date_warning(*thd, alter_ctx.datetime_field);
   }
   return true;
 
