@@ -97,17 +97,16 @@ static const Query_options options = {
   a parsed tree for this SQL query.
 */
 
-static bool add_expression(const POS &pos, THD *thd,
+static bool add_expression(const POS &pos, THD &thd,
                            PT_select_item_list *item_list,
                            const LEX_CSTRING &field, const LEX_CSTRING &alias) {
   /* Field */
-  PTI_simple_ident_ident *ident;
-  ident = new (thd->mem_root) PTI_simple_ident_ident(pos, field);
+  auto *const ident = new (thd.mem_root) PTI_simple_ident_ident(pos, field);
   if (ident == nullptr) return true;
 
   /* Alias */
-  PTI_expr_with_alias *expr;
-  expr = new (thd->mem_root) PTI_expr_with_alias(pos, ident, pos.cpp, alias);
+  auto *const expr =
+      new (thd.mem_root) PTI_expr_with_alias(pos, ident, pos.cpp, alias);
   if (expr == nullptr) return true;
 
   /* Add to item list */
@@ -132,14 +131,14 @@ bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
   PT_select_item_list *item_list = new (thd->mem_root) PT_select_item_list(pos);
   if (item_list == nullptr) return true;
 
-  if (add_expression(pos, thd, item_list, field_id, alias_id)) return true;
-  if (add_expression(pos, thd, item_list, field_user, alias_user)) return true;
-  if (add_expression(pos, thd, item_list, field_host, alias_host)) return true;
-  if (add_expression(pos, thd, item_list, field_db, alias_db)) return true;
-  if (add_expression(pos, thd, item_list, field_command, alias_command))
+  if (add_expression(pos, *thd, item_list, field_id, alias_id)) return true;
+  if (add_expression(pos, *thd, item_list, field_user, alias_user)) return true;
+  if (add_expression(pos, *thd, item_list, field_host, alias_host)) return true;
+  if (add_expression(pos, *thd, item_list, field_db, alias_db)) return true;
+  if (add_expression(pos, *thd, item_list, field_command, alias_command))
     return true;
-  if (add_expression(pos, thd, item_list, field_time, alias_time)) return true;
-  if (add_expression(pos, thd, item_list, field_state, alias_state))
+  if (add_expression(pos, *thd, item_list, field_time, alias_time)) return true;
+  if (add_expression(pos, *thd, item_list, field_state, alias_state))
     return true;
 
   /* ... INFO ... */
