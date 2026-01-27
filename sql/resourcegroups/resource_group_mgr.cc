@@ -141,20 +141,20 @@ static inline bool persist_resource_group(
   return false;
 }
 
-static bool deserialize_resource_groups(THD *thd) {
+static bool deserialize_resource_groups(THD &thd) {
   DBUG_TRACE;
 
   /*
     Associate flag SYSTEM_THREAD_DD_INITIALIZE with THD context.
     This ensures we need not acquire MDL locks during initialization phase.
   */
-  thd->system_thread = SYSTEM_THREAD_DD_INITIALIZE;
+  thd.system_thread = SYSTEM_THREAD_DD_INITIALIZE;
   std::vector<const dd::Resource_group *> resource_group_vec;
   std::vector<resourcegroups::Resource_group *> resource_group_ptr_vec;
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (thd->dd_client()->fetch_global_components(&resource_group_vec))
+  if (thd.dd_client()->fetch_global_components(&resource_group_vec))
     return true;
 
   bool usr_default_in_dd = false;
@@ -189,8 +189,8 @@ static bool deserialize_resource_groups(THD *thd) {
     if (thr_res_ctrl->validate(resource_group_ptr->type())) {
       resource_group_ptr->set_enabled(false);
       // Update the resource group on-disk.
-      Disable_autocommit_guard autocommit_guard(thd);
-      if (dd::update_resource_group(thd, resource_group_ptr->name().c_str(),
+      Disable_autocommit_guard autocommit_guard(&thd);
+      if (dd::update_resource_group(&thd, resource_group_ptr->name().c_str(),
                                     *resource_group_ptr)) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_UPDATE_RESOURCE_GROUP,
                resource_group_ptr->name().c_str());
@@ -202,11 +202,11 @@ static bool deserialize_resource_groups(THD *thd) {
     }
   }
 
-  if (persist_resource_group(thd, *res_grp_mgr->usr_default_resource_group(),
+  if (persist_resource_group(&thd, *res_grp_mgr->usr_default_resource_group(),
                              usr_default_in_dd))
     return true;
 
-  if (persist_resource_group(thd, *res_grp_mgr->sys_default_resource_group(),
+  if (persist_resource_group(&thd, *res_grp_mgr->sys_default_resource_group(),
                              sys_default_in_dd))
     return true;
 
@@ -305,7 +305,7 @@ bool Resource_group_mgr::post_init() {
   thd->variables.transaction_read_only = false;
   thd->tx_read_only = false;
 
-  bool res = deserialize_resource_groups(thd.get());
+  bool res = deserialize_resource_groups(*thd);
 
   return res;
 }
