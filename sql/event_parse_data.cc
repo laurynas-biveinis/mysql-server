@@ -150,9 +150,9 @@ bool Event_parse_data::check_dates(THD *thd,
 }
 
 /// Resolves an item and checks that it returns a single column.
-static bool ResolveScalarItem(THD *thd, Item **item) {
+static bool ResolveScalarItem(THD &thd, Item **item) {
   if (!(*item)->fixed) {
-    if ((*item)->fix_fields(thd, item)) {
+    if ((*item)->fix_fields(&thd, item)) {
       return true;
     }
   }
@@ -179,7 +179,7 @@ bool Event_parse_data::init_execute_at(THD *thd) {
 
   if (!item_execute_at) return false;
 
-  if (ResolveScalarItem(thd, &item_execute_at)) {
+  if (ResolveScalarItem(*thd, &item_execute_at)) {
     return true;
   }
 
@@ -237,7 +237,7 @@ bool Event_parse_data::init_interval(THD *thd) {
   StringBuffer<MAX_DATETIME_FULL_WIDTH + 1> value;
   Interval interval_tmp;
 
-  if (ResolveScalarItem(thd, &item_expression)) {
+  if (ResolveScalarItem(*thd, &item_expression)) {
     return true;
   }
 
@@ -328,7 +328,7 @@ bool Event_parse_data::init_starts(THD *thd) {
   DBUG_TRACE;
   if (item_starts == nullptr) return false;
 
-  if (ResolveScalarItem(thd, &item_starts)) {
+  if (ResolveScalarItem(*thd, &item_starts)) {
     return true;
   }
 
@@ -375,7 +375,7 @@ bool Event_parse_data::init_ends(THD *thd) {
   DBUG_TRACE;
   if (item_ends == nullptr) return false;
 
-  if (ResolveScalarItem(thd, &item_ends)) {
+  if (ResolveScalarItem(*thd, &item_ends)) {
     return true;
   }
 

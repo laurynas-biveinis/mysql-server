@@ -235,7 +235,7 @@ Uncommitted_tables_guard::~Uncommitted_tables_guard() {
 */
 
 template <typename T>
-static bool prepare_view_tables_list(THD *thd, const char *db,
+static bool prepare_view_tables_list(THD &thd, const char *db,
                                      const char *tbl_or_sf_name,
                                      bool skip_same_db, MEM_ROOT *mem_root,
                                      std::vector<Table_ref *> *views) {
@@ -244,12 +244,12 @@ static bool prepare_view_tables_list(THD *thd, const char *db,
   std::set<dd::Object_id> prepared_view_ids;
 
   // Fetch all views using db.tbl_or_sf_name (Base table/ View/ Stored function)
-  if (thd->dd_client()->fetch_referencing_views_object_id<T>(db, tbl_or_sf_name,
-                                                             &view_ids))
+  if (thd.dd_client()->fetch_referencing_views_object_id<T>(db, tbl_or_sf_name,
+                                                            &view_ids))
     return true;
 
   for (uint idx = 0; idx < view_ids.size(); idx++) {
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     dd::String_type view_name;
     dd::String_type schema_name;
     // Get schema name and view name from the object id of the view.
@@ -257,14 +257,13 @@ static bool prepare_view_tables_list(THD *thd, const char *db,
       std::unique_ptr<dd::View> view;
       // We need to use READ_UNCOMMITTED here as the view could be changed
       // by the same statement (e.g. RENAME TABLE).
-      if (thd->dd_client()->acquire_uncached_uncommitted(view_ids.at(idx),
-                                                         &view))
+      if (thd.dd_client()->acquire_uncached_uncommitted(view_ids.at(idx), &view))
         return true;
       if (!view) continue;
 
       std::unique_ptr<dd::Schema> schema;
-      if (thd->dd_client()->acquire_uncached_uncommitted(view->schema_id(),
-                                                         &schema))
+      if (thd.dd_client()->acquire_uncached_uncommitted(view->schema_id(),
+                                                        &schema))
         return true;
       if (!schema) continue;
       view_name = view->name();
@@ -280,8 +279,8 @@ static bool prepare_view_tables_list(THD *thd, const char *db,
         view belonging to the database being dropped even if we don't
         have any lock on it yet.
       */
-      assert(thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::SCHEMA, db,
-                                                          "", MDL_EXCLUSIVE));
+      assert(thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::SCHEMA, db, "",
+                                                                 MDL_EXCLUSIVE));
       if (my_strcasecmp(table_alias_charset, db, schema_name.c_str()) == 0)
         continue;
     }
@@ -320,7 +319,7 @@ static bool prepare_view_tables_list(THD *thd, const char *db,
       prepared_view_ids.insert(view_ids.at(idx));
 
       // Fetch all views using schema_name.view_name
-      if (thd->dd_client()->fetch_referencing_views_object_id<dd::View_table>(
+      if (thd.dd_client()->fetch_referencing_views_object_id<dd::View_table>(
               schema_name.c_str(), view_name.c_str(), &view_ids))
         return true;
     }
@@ -359,7 +358,7 @@ static bool prepare_view_tables_list(THD *thd, const char *db,
 */
 
 template <typename T>
-static bool mark_all_views_invalid(THD *thd, const char *db,
+static bool mark_all_views_invalid(THD &thd, const char *db,
                                    const char *tbl_or_sf_name,
                                    const std::vector<Table_ref *> *views_list,
                                    bool skip_same_db, bool commit_dd_changes,
@@ -370,20 +369,20 @@ static bool mark_all_views_invalid(THD *thd, const char *db,
   // Acquire lock on all the views.
   MDL_request_list mdl_requests;
   for (auto view : *views_list) {
-    MDL_request *schema_request = new (mem_root) MDL_request;
+    auto *const schema_request = new (mem_root) MDL_request;
     ;
     MDL_REQUEST_INIT(schema_request, MDL_key::SCHEMA, view->db, "",
                      MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
     mdl_requests.push_front(schema_request);
     mdl_requests.push_front(&view->mdl_request);
   }
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   // Check schema read only for all views.
   for (auto view : *views_list) {
-    if (check_schema_readonly(thd, view->db)) return true;
+    if (check_schema_readonly(&thd, view->db)) return true;
   }
 
   /*
@@ -412,7 +411,7 @@ static bool mark_all_views_invalid(THD *thd, const char *db,
 
     // Update Table.options.view_valid as false(invalid).
     if (update_status &&
-        dd::update_view_status(thd, view->get_db_name(), view->get_table_name(),
+        dd::update_view_status(&thd, view->get_db_name(), view->get_table_name(),
                                false, commit_dd_changes))
       return true;
   }
@@ -645,7 +644,7 @@ static bool open_views_and_update_metadata(
   @retval  false  if view metadata update is NOT required.
 */
 
-static bool is_view_metadata_update_needed(THD *thd, const char *db,
+static bool is_view_metadata_update_needed(THD &thd, const char *db,
                                            const char *name) {
   DBUG_TRACE;
 
@@ -653,21 +652,21 @@ static bool is_view_metadata_update_needed(THD *thd, const char *db,
     View metadata update is needed if table is not a temporary or dictionary
     table.
   */
-  auto is_non_dictionary_or_temp_table = [=]() {
-    bool is_tmp_table =
-        (thd->lex->sql_command == SQLCOM_CREATE_TABLE)
-            ? (thd->lex->create_info->options & HA_LEX_CREATE_TMP_TABLE)
-            : (find_temporary_table(thd, db, name) != nullptr);
+  auto is_non_dictionary_or_temp_table = [&]() {
+    const bool is_tmp_table =
+        (thd.lex->sql_command == SQLCOM_CREATE_TABLE)
+            ? (thd.lex->create_info->options & HA_LEX_CREATE_TMP_TABLE)
+            : (find_temporary_table(&thd, db, name) != nullptr);
     return (!is_tmp_table && !dd::get_dictionary()->is_dd_table_name(db, name));
   };
 
   bool retval = false;
-  switch (thd->lex->sql_command) {
+  switch (thd.lex->sql_command) {
     case SQLCOM_CREATE_TABLE:
       retval = is_non_dictionary_or_temp_table();
       break;
     case SQLCOM_ALTER_TABLE: {
-      assert(thd->lex->alter_info);
+      assert(thd.lex->alter_info);
 
       // Alter operations which affects view column metadata.
       const uint alter_operations =
@@ -675,7 +674,7 @@ static bool is_view_metadata_update_needed(THD *thd, const char *db,
            Alter_info::ALTER_CHANGE_COLUMN | Alter_info::ALTER_RENAME |
            Alter_info::ALTER_OPTIONS | Alter_info::ALTER_CHANGE_COLUMN_DEFAULT);
       retval = is_non_dictionary_or_temp_table() &&
-               (thd->lex->alter_info->flags & alter_operations);
+               (thd.lex->alter_info->flags & alter_operations);
       break;
     }
     case SQLCOM_DROP_TABLE:
@@ -720,7 +719,7 @@ static bool is_view_metadata_update_needed(THD *thd, const char *db,
 */
 
 template <typename T>
-static bool update_view_metadata(THD *thd, const char *db,
+static bool update_view_metadata(THD &thd, const char *db,
                                  const char *tbl_or_sf_name,
                                  bool commit_dd_changes,
                                  Uncommitted_tables_guard *uncommitted_tables) {
@@ -728,21 +727,22 @@ static bool update_view_metadata(THD *thd, const char *db,
     // Prepare list of all views referencing the db.table_name.
     std::vector<Table_ref *> views;
     if (prepare_view_tables_list<T>(thd, db, tbl_or_sf_name, false,
-                                    thd->mem_root, &views))
+                                    thd.mem_root, &views))
       return true;
     if (views.empty()) return false;
 
-    bool is_drop_operation = (thd->lex->sql_command == SQLCOM_DROP_TABLE ||
-                              thd->lex->sql_command == SQLCOM_DROP_VIEW ||
-                              thd->lex->sql_command == SQLCOM_DROP_FUNCTION ||
-                              thd->lex->sql_command == SQLCOM_DROP_DB ||
-                              thd->lex->sql_command == SQLCOM_UNINSTALL_PLUGIN);
+    const bool is_drop_operation =
+        (thd.lex->sql_command == SQLCOM_DROP_TABLE ||
+         thd.lex->sql_command == SQLCOM_DROP_VIEW ||
+         thd.lex->sql_command == SQLCOM_DROP_FUNCTION ||
+         thd.lex->sql_command == SQLCOM_DROP_DB ||
+         thd.lex->sql_command == SQLCOM_UNINSTALL_PLUGIN);
 
     // If operation is drop operation then view referencing it becomes invalid.
     // Hence mark all view as invalid.
     if (is_drop_operation)
       return mark_all_views_invalid<T>(thd, db, tbl_or_sf_name, &views, false,
-                                       commit_dd_changes, thd->mem_root);
+                                       commit_dd_changes, thd.mem_root);
 
     /*
        Open views and update views metadata.
@@ -754,7 +754,7 @@ static bool update_view_metadata(THD *thd, const char *db,
        error or crash scenarios. We will consider handling this case atomically
        as part of WL#9446.
     */
-    if (open_views_and_update_metadata(thd, &views, commit_dd_changes,
+    if (open_views_and_update_metadata(&thd, &views, commit_dd_changes,
                                        uncommitted_tables))
       return true;
   }
@@ -763,7 +763,7 @@ static bool update_view_metadata(THD *thd, const char *db,
 }
 
 static bool update_referencing_views_metadata(
-    THD *thd, const char *db, const char *table_name, const char *new_db,
+    THD &thd, const char *db, const char *table_name, const char *new_db,
     const char *new_table_name, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables) {
   DBUG_TRACE;
@@ -771,14 +771,16 @@ static bool update_referencing_views_metadata(
   // Update metadata for view's referencing table.
   if (is_view_metadata_update_needed(thd, db, table_name)) {
     // Prepare list of all views referencing the table.
-    if (update_view_metadata<dd::View_table>(
-            thd, db, table_name, commit_dd_changes, uncommitted_tables))
+    if (update_view_metadata<dd::View_table>(thd, db, table_name,
+                                             commit_dd_changes,
+                                             uncommitted_tables))
       return true;
 
     // Open views and update views metadata.
     if (new_db != nullptr && new_table_name != nullptr &&
-        update_view_metadata<dd::View_table>(
-            thd, new_db, new_table_name, commit_dd_changes, uncommitted_tables))
+        update_view_metadata<dd::View_table>(thd, new_db, new_table_name,
+                                             commit_dd_changes,
+                                             uncommitted_tables))
       return true;
   }
   return false;
@@ -792,7 +794,7 @@ bool update_referencing_views_metadata(
   assert(table != nullptr);
 
   const bool error = update_referencing_views_metadata(
-      thd, table->get_db_name(), table->get_table_name(), new_db,
+      *thd, table->get_db_name(), table->get_table_name(), new_db,
       new_table_name, commit_dd_changes, uncommitted_tables);
   return error;
 }
@@ -811,7 +813,7 @@ bool update_referencing_views_metadata(
   assert(db_name && table_name);
 
   const bool error = update_referencing_views_metadata(
-      thd, db_name, table_name, nullptr, nullptr, commit_dd_changes,
+      *thd, db_name, table_name, nullptr, nullptr, commit_dd_changes,
       uncommitted_tables);
   return error;
 }
@@ -826,8 +828,8 @@ bool update_referencing_views_metadata(THD *thd, const sp_name *spname) {
     the update_view_metadata().
   */
   Uncommitted_tables_guard uncommitted_tables(thd);
-  bool error = update_view_metadata<dd::View_routine>(
-      thd, spname->m_db.str, spname->m_name.str, false, &uncommitted_tables);
+  const bool error = update_view_metadata<dd::View_routine>(
+      *thd, spname->m_db.str, spname->m_name.str, false, &uncommitted_tables);
   return error;
 }
 
@@ -855,7 +857,7 @@ bool update_referencing_views_metadata(THD *thd, const sp_name *spname) {
 */
 
 template <typename T>
-static bool mark_referencing_views_invalid(THD *thd, const char *db,
+static bool mark_referencing_views_invalid(THD &thd, const char *db,
                                            const char *tbl_or_sf_name,
                                            bool skip_same_db,
                                            bool commit_dd_changes,
@@ -867,7 +869,7 @@ static bool mark_referencing_views_invalid(THD *thd, const char *db,
 
   if (views.empty()) return false;
 
-  DEBUG_SYNC(thd, "after_preparing_view_tables_list");
+  DEBUG_SYNC(&thd, "after_preparing_view_tables_list");
 
   return mark_all_views_invalid<T>(thd, db, tbl_or_sf_name, &views,
                                    skip_same_db, commit_dd_changes, mem_root);
@@ -885,7 +887,7 @@ bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
   if (dd::get_dictionary()->is_dd_table_name(db_name, table_name)) return false;
 
   return mark_referencing_views_invalid<dd::View_table>(
-      thd, db_name, table_name, skip_same_db, commit_dd_changes, mem_root);
+      *thd, db_name, table_name, skip_same_db, commit_dd_changes, mem_root);
 }
 
 bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
@@ -896,7 +898,7 @@ bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
     there is no point in using skip-views-in-the-same-db optimization here.
   */
   return mark_referencing_views_invalid<dd::View_routine>(
-      thd, spname->m_db.str, spname->m_name.str, false, false, mem_root);
+      *thd, spname->m_db.str, spname->m_name.str, false, false, mem_root);
 }
 
 std::string push_view_warning_or_error(THD *thd, const char *db,

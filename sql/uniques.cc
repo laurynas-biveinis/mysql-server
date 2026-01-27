@@ -151,7 +151,7 @@ static uint uniq_read_to_buffer(IO_CACHE *fromfile, Merge_chunk *merge_chunk,
   @retval 0      OK
   @retval other  error
 */
-static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
+static int merge_buffers(THD &thd, Uniq_param *param, IO_CACHE *from_file,
                          IO_CACHE *to_file, Sort_buffer sort_buffer,
                          Merge_chunk *last_chunk, Merge_chunk_array chunk_array,
                          int flag [[maybe_unused]]) {
@@ -166,7 +166,7 @@ static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
   Merge_chunk_compare_context *first_cmp_arg;
   DBUG_TRACE;
 
-  thd->inc_status_sort_merge_passes();
+  thd.inc_status_sort_merge_passes();
 
   rec_length = param->rec_length;
 
@@ -243,7 +243,7 @@ static int merge_buffers(THD *thd, Uniq_param *param, IO_CACHE *from_file,
   }
 
   while (queue.size() > 1) {
-    if (thd->killed && !param->not_killable) {
+    if (thd.killed && !param->not_killable) {
       return 1; /* purecov: inspected */
     }
     for (;;) {
@@ -945,14 +945,14 @@ bool Unique::get(TABLE *table) {
   uniq_param.cmp_context.key_compare_arg = tree.custom_arg;
 
   /* Merge the buffers to one file, removing duplicates */
-  if (merge_many_buff(&thd, &uniq_param, Sort_buffer(sort_memory, num_bytes),
+  if (merge_many_buff(thd, &uniq_param, Sort_buffer(sort_memory, num_bytes),
                       Merge_chunk_array(file_ptrs.begin(), file_ptrs.size()),
                       &num_chunks, &file))
     goto err;
   if (flush_io_cache(&file) ||
       reinit_io_cache(&file, READ_CACHE, 0L, false, false))
     goto err;
-  if (merge_buffers(&thd, &uniq_param, &file, outfile,
+  if (merge_buffers(thd, &uniq_param, &file, outfile,
                     Sort_buffer(sort_memory, num_bytes), file_ptr,
                     Merge_chunk_array(file_ptr, num_chunks), 0))
     goto err;

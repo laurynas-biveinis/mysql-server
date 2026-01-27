@@ -1568,7 +1568,7 @@ static void push_numerical_conversion_warning(
   @param length            Length of 'from'
   @param charset_arg       Charset of 'from'
 */
-static void set_decimal_warning(THD *thd, Field_new_decimal *field,
+static void set_decimal_warning(THD &thd, Field_new_decimal *field,
                                 int dec_error, my_decimal *dec_value,
                                 const char *from, size_t length,
                                 const CHARSET_INFO *charset_arg) {
@@ -1583,10 +1583,10 @@ static void set_decimal_warning(THD *thd, Field_new_decimal *field,
       break;
     case E_DEC_BAD_NUM:
       const ErrConvString errmsg(from, length, charset_arg);
-      const Diagnostics_area *da = thd->get_stmt_da();
+      const auto *const da = thd.get_stmt_da();
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
+          &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
+          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
           errmsg.ptr(), field->field_name, da->current_row_for_condition());
       my_decimal_set_zero(dec_value);
   }
@@ -3100,7 +3100,7 @@ type_conversion_status Field_new_decimal::store(
   }
 
   if (err != 0) {
-    set_decimal_warning(&thd, this, err, &decimal_value, from, length,
+    set_decimal_warning(thd, this, err, &decimal_value, from, length,
                         charset_arg);
   }
 #ifndef NDEBUG

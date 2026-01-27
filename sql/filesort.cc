@@ -149,7 +149,7 @@ static ha_rows read_all_rows(
     size_t *longest_addon);
 static int write_keys(Sort_param *param, Filesort_info *fs_info, uint count,
                       IO_CACHE *buffer_file, IO_CACHE *tempfile);
-static int merge_index(THD *thd, Sort_param *param, Sort_buffer sort_buffer,
+static int merge_index(THD &thd, Sort_param *param, Sort_buffer sort_buffer,
                        Merge_chunk_array chunk_array, IO_CACHE *tempfile,
                        IO_CACHE *outfile);
 static bool save_index(Sort_param *param, uint count, Filesort_info *table_sort,
@@ -557,14 +557,14 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
       LogErr(ERROR_LEVEL, ER_SERVER_OUT_OF_SORTMEMORY);
       goto err;
     }
-    if (merge_many_buff(thd, param, merge_buf, fs_info->merge_chunks,
+    if (merge_many_buff(*thd, param, merge_buf, fs_info->merge_chunks,
                         &num_chunks, &tempfile))
       goto err;
     if (flush_io_cache(&tempfile) ||
         reinit_io_cache(&tempfile, READ_CACHE, 0L, false, false))
       goto err;
     if (merge_index(
-            thd, param, merge_buf,
+            *thd, param, merge_buf,
             Merge_chunk_array(fs_info->merge_chunks.begin(), num_chunks),
             &tempfile, outfile))
       goto err;
@@ -1908,7 +1908,7 @@ static int copy_row(IO_CACHE *to_file, IO_CACHE *from_file,
   @returns
     other  error
 */
-static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
+static int merge_buffers(THD &thd, Sort_param *param, IO_CACHE *from_file,
                          IO_CACHE *to_file, Sort_buffer sort_buffer,
                          Merge_chunk *last_chunk, Merge_chunk_array chunk_array,
                          bool include_keys) {
@@ -1918,7 +1918,7 @@ static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
   Merge_chunk *merge_chunk;
   DBUG_TRACE;
 
-  thd->inc_status_sort_merge_passes();
+  thd.inc_status_sort_merge_passes();
 
   const my_off_t to_start_filepos = my_b_tell(to_file);
   strpos = sort_buffer.array();
@@ -1964,7 +1964,7 @@ static int merge_buffers(THD *thd, Sort_param *param, IO_CACHE *from_file,
 
   bool seen_any_records = false;  // Used for deduplication only.
   while (queue.size() > 1) {
-    if (thd->killed) {
+    if (thd.killed) {
       return 1; /* purecov: inspected */
     }
     for (;;) {
@@ -2066,7 +2066,7 @@ end:
 
 /* Do a merge to output-file (save only positions) */
 
-static int merge_index(THD *thd, Sort_param *param, Sort_buffer sort_buffer,
+static int merge_index(THD &thd, Sort_param *param, Sort_buffer sort_buffer,
                        Merge_chunk_array chunk_array, IO_CACHE *tempfile,
                        IO_CACHE *outfile) {
   DBUG_TRACE;

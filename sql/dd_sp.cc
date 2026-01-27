@@ -192,7 +192,7 @@ static Field *make_field(const dd::Parameter &param, TABLE_SHARE *share,
                          object.
 */
 
-static void prepare_type_string_from_dd_param(THD *thd,
+static void prepare_type_string_from_dd_param(THD &thd,
                                               const dd::Parameter *param,
                                               String *type_str) {
   DBUG_TRACE;
@@ -204,29 +204,29 @@ static void prepare_type_string_from_dd_param(THD *thd,
     // Allocate space for interval.
     const size_t interval_parts = param->elements_count();
 
-    interval = static_cast<TYPELIB *>(thd->mem_root->Alloc(sizeof(TYPELIB)));
+    interval = static_cast<TYPELIB *>(thd.mem_root->Alloc(sizeof(TYPELIB)));
     interval->type_names = static_cast<const char **>(
-        thd->mem_root->Alloc((sizeof(char *) * (interval_parts + 1))));
+        thd.mem_root->Alloc((sizeof(char *) * (interval_parts + 1))));
     interval->type_names[interval_parts] = nullptr;
 
-    interval->type_lengths = static_cast<uint *>(
-        thd->mem_root->Alloc(sizeof(uint) * interval_parts));
+    interval->type_lengths =
+        static_cast<uint *>(thd.mem_root->Alloc(sizeof(uint) * interval_parts));
     interval->count = interval_parts;
     interval->name = nullptr;
 
     for (const dd::Parameter_type_element *pe : param->elements()) {
       // Read the enum/set element name
-      dd::String_type element_name = pe->name();
+      const dd::String_type element_name = pe->name();
 
-      uint pos = pe->index() - 1;
+      const uint pos = pe->index() - 1;
       interval->type_lengths[pos] = static_cast<uint>(element_name.length());
       interval->type_names[pos] = strmake_root(
-          thd->mem_root, element_name.c_str(), element_name.length());
+          thd.mem_root, element_name.c_str(), element_name.length());
     }
   }
 
   // Geometry sub type
-  Field::geometry_type geom_type = Field::GEOM_GEOMETRY;
+  auto geom_type = Field::GEOM_GEOMETRY;
   if (param->data_type() == dd::enum_column_types::GEOMETRY) {
     uint32 sub_type = 0;
     param->options().get("geom_type", &sub_type);
@@ -236,7 +236,7 @@ static void prepare_type_string_from_dd_param(THD *thd,
   // Get type in string format.
   TABLE table;
   TABLE_SHARE share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s = &share;
 
   unique_ptr_destroy_only<Field> field(
@@ -277,7 +277,7 @@ void prepare_return_type_string_from_dd_routine(
       String type_str(64);
       type_str.set_charset(system_charset_info);
 
-      prepare_type_string_from_dd_param(thd, param, &type_str);
+      prepare_type_string_from_dd_param(*thd, param, &type_str);
       *return_type_str = type_str.ptr();
     }
   }
@@ -334,7 +334,7 @@ void prepare_params_string_from_dd_routine(THD *thd, const dd::Routine *routine,
     // PARAMETER TYPE
     String type_str(64);
     type_str.set_charset(system_charset_info);
-    prepare_type_string_from_dd_param(thd, param, &type_str);
+    prepare_type_string_from_dd_param(*thd, param, &type_str);
     params_ss << type_str.ptr();
   }
 

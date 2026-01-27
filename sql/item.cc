@@ -2250,12 +2250,12 @@ class Item_aggregate_ref : public Item_ref {
 // Determine if a subquery can be evaluated before any window function in its
 // containing expression and, if it contains a window function, determine
 // whether it contains outer references also.
-static bool subquery_split(THD *thd, Item *item, bool *outer_refs_wf) {
+static bool subquery_split(THD &thd, Item *item, bool *outer_refs_wf) {
   assert(item->type() == Item::SUBQUERY_ITEM);
 
   // This code is only relevant if we are splitting in an expression containing
   // window functions.
-  if (!thd->lex->splitting_window_expression()) return false;
+  if (!thd.lex->splitting_window_expression()) return false;
 
   Item_subselect *subq = down_cast<Item_subselect *>(item);
   switch (subq->subquery_type()) {
@@ -2433,14 +2433,14 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
       return true;
     }
     if (type() == SUBQUERY_ITEM) {
-      (void)subquery_split(thd, this, &outer_refs_wf);  // (3)
+      (void)subquery_split(*thd, this, &outer_refs_wf);  // (3)
     }
   } else if (!const_for_execution() &&                       // (1)
              (type() != REF_ITEM ||                          // (2)
               down_cast<Item_ref *>(this)->ref_type() ==     //
                   Item_ref::VIEW_REF) &&                     //
              (type() != SUBQUERY_ITEM ||                     //
-              subquery_split(thd, this, &outer_refs_wf))) {  // (3)
+              subquery_split(*thd, this, &outer_refs_wf))) {  // (3)
     /*
       (1) Replace non-constant item with a reference so that we can easily
       calculate it (in case of aggregate functions, grouping functions or
@@ -5397,11 +5397,12 @@ bool Item_ref_null_helper::val_datetime(Datetime_val *dt,
   marked anyway.
 */
 
-static void mark_as_dependent(THD *thd, Query_block *last, Query_block *current,
+static void mark_as_dependent(THD &thd, Query_block *last, Query_block *current,
                               Item_ident *resolved_item,
                               Item_ident *mark_item) {
-  const char *db_name = (resolved_item->db_name ? resolved_item->db_name : "");
-  const char *table_name =
+  const char *const db_name =
+      (resolved_item->db_name ? resolved_item->db_name : "");
+  const char *const table_name =
       (resolved_item->table_name ? resolved_item->table_name : "");
   /* store pointer on Query_block from which item is dependent */
   if (mark_item) mark_item->depended_from = last;
@@ -5414,7 +5415,7 @@ static void mark_as_dependent(THD *thd, Query_block *last, Query_block *current,
   assert(resolved_item->context->query_block == current);
 
   current->mark_as_dependent(last, false);
-  if (thd->lex->is_explain()) {
+  if (thd.lex->is_explain()) {
     /*
       For set operations, the number of the first SELECT in the UNION
       is printed as names in ORDER BY are resolved against select list of the
@@ -5427,8 +5428,8 @@ static void mark_as_dependent(THD *thd, Query_block *last, Query_block *current,
                             : last->master_query_expression()
                                   ->first_query_block()
                                   ->select_number;
-    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_WARN_FIELD_RESOLVED,
-                        ER_THD(thd, ER_WARN_FIELD_RESOLVED), db_name,
+    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_WARN_FIELD_RESOLVED,
+                        ER_THD(&thd, ER_WARN_FIELD_RESOLVED), db_name,
                         (db_name[0] ? "." : ""), table_name,
                         (table_name[0] ? "." : ""), resolved_item->field_name,
                         current->select_number, sel_nr);
@@ -5564,13 +5565,13 @@ static Item **find_field_in_group_list(Item *find_item, ORDER *group_list) {
            whether the column was found or not.
 */
 
-static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
+static bool resolve_ref_in_select_and_group(THD &thd, Item_ident *ref,
                                             Query_block *select,
                                             Item ***found) {
   DBUG_TRACE;
   *found = nullptr;
   Item **select_ref = nullptr;
-  ORDER *group_list = select->group_list.first;
+  ORDER *const group_list = select->group_list.first;
   uint counter;
   enum_resolution_type resolution;
 
@@ -5587,7 +5588,7 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
     Search for a column or derived column named as 'ref' in the SELECT
     clause of the current query block.
   */
-  if (find_item_in_list(thd, ref, select->get_fields_list(), &select_ref,
+  if (find_item_in_list(&thd, ref, select->get_fields_list(), &select_ref,
                         &counter, &resolution)) {
     return true; /* Some error occurred. */
   }
@@ -5596,16 +5597,16 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
   }
   /* If this is a non-aggregated field inside HAVING, search in GROUP BY. */
   if (select->having_fix_field && !ref->has_aggregation() && group_list) {
-    Item **group_by_ref = find_field_in_group_list(ref, group_list);
+    Item **const group_by_ref = find_field_in_group_list(ref, group_list);
 
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     /* Check if the fields found in SELECT and GROUP BY are the same field. */
     if (group_by_ref != nullptr && select_ref != nullptr &&
         !((*group_by_ref)->eq(*select_ref))) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
-                          ER_THD(thd, ER_NON_UNIQ_ERROR), ref->full_name(),
-                          thd->where);
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
+                          ER_THD(&thd, ER_NON_UNIQ_ERROR), ref->full_name(),
+                          thd.where);
     }
 
     if (group_by_ref != nullptr) {
@@ -5616,7 +5617,7 @@ static bool resolve_ref_in_select_and_group(THD *thd, Item_ident *ref,
 
   if (select_ref == nullptr) return false;
 
-  if ((*select_ref)->has_wf() && (thd->lex->deny_window_function(select))) {
+  if ((*select_ref)->has_wf() && (thd.lex->deny_window_function(select))) {
     // E.g. SELECT wf() AS x .. grouped-aggregate-function( ..x.. )
     //      SELECT wf() AS x .., (SELECT ... x FROM..)
     my_error(ER_WINDOW_INVALID_WINDOW_FUNC_ALIAS_USE, MYF(0), ref->field_name);
@@ -5810,7 +5811,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
             thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
         set_field(*base_field);
         fixed = true;
-        mark_as_dependent(thd, last_checked_context->query_block,
+        mark_as_dependent(*thd, last_checked_context->query_block,
                           context->query_block, this, *ref_field);
         *complete = true;
         if (*ref_field != nullptr) {
@@ -5852,7 +5853,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
             thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
 
       if ((*ref_field)->used_tables() != 0) {
-        mark_as_dependent(thd, last_checked_context->query_block,
+        mark_as_dependent(*thd, last_checked_context->query_block,
                           context->query_block, this, *ref_field);
       }
       /*
@@ -5866,7 +5867,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     // Search in SELECT and GROUP lists of this outer query block.
     if (select_alias_referencable(place) && table_name == nullptr &&
         outer_context->resolve_in_select_list) {
-      if (resolve_ref_in_select_and_group(thd, this, select, &ref)) {
+      if (resolve_ref_in_select_and_group(*thd, this, select, &ref)) {
         return true; /* Some error occurred (e.g. ambiguous names). */
       }
       if (ref != nullptr) {
@@ -5939,11 +5940,11 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
       return true;
     }
     if (rf->used_tables() != 0)
-      mark_as_dependent(thd, last_checked_context->query_block,
+      mark_as_dependent(*thd, last_checked_context->query_block,
                         context->query_block, this, rf);
     *complete = true;
   } else {
-    mark_as_dependent(thd, last_checked_context->query_block,
+    mark_as_dependent(*thd, last_checked_context->query_block,
                       context->query_block, this, *ref_field);
     if (last_checked_context->query_block->having_fix_field) {
       Item **pitem = last_checked_context->query_block->add_hidden_item(this);
@@ -6175,7 +6176,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
 
           // The found column may be an outer reference
           if (item_field->depended_from)
-            mark_as_dependent(thd, item_field->depended_from,
+            mark_as_dependent(*thd, item_field->depended_from,
                               context->query_block, this, this);
 
           return false;
@@ -8568,7 +8569,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
   if (m_ref_item == nullptr) {
     Query_block *qb = context->query_block;
     assert(qb == thd->lex->current_query_block());
-    if (resolve_ref_in_select_and_group(thd, this, qb, &m_ref_item)) {
+    if (resolve_ref_in_select_and_group(*thd, this, qb, &m_ref_item)) {
       return true;  // Some error occurred (e.g. ambiguous names).
     }
     if (m_ref_item == nullptr &&
@@ -8654,7 +8655,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
         // Search in the SELECT and GROUP lists of this outer query block
         if (select_alias_referencable(place) && table_name == nullptr &&
             outer_context->resolve_in_select_list) {
-          if (resolve_ref_in_select_and_group(thd, this, select, &m_ref_item)) {
+          if (resolve_ref_in_select_and_group(*thd, this, select, &m_ref_item)) {
             return true;  // Some error occurred (e.g. ambiguous names).
           }
           if (m_ref_item != nullptr) {
@@ -8698,7 +8699,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
             assert(ref_field != nullptr);
             cur_query_expression->accumulate_used_tables(
                 ref_field->used_tables());
-            mark_as_dependent(thd, last_checked_context->query_block,
+            mark_as_dependent(*thd, last_checked_context->query_block,
                               context->query_block, this, ref_field);
 
             // View reference found, substitute it for "this" Item and quit:
@@ -8726,7 +8727,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
         if (fld == nullptr) return true;
 
         *reference = fld;
-        mark_as_dependent(thd, last_checked_context->query_block,
+        mark_as_dependent(*thd, last_checked_context->query_block,
                           context->query_block, this, fld);
         /*
           A reference is resolved to a nest level that's outer or the same as
@@ -8748,7 +8749,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       }
       /* Should be checked in resolve_ref_in_select_and_group(). */
       assert(ref_item()->fixed);
-      mark_as_dependent(thd, last_checked_context->query_block,
+      mark_as_dependent(*thd, last_checked_context->query_block,
                         context->query_block, this, this);
       /*
         A reference is resolved to a nest level that's outer or the same as

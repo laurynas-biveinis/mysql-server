@@ -1400,14 +1400,14 @@ end:
   @param thd  THD also containing sql_mode (looks from MODE_NO_DIR_IN_CREATE).
   @param part_elem partition_element to check.
 */
-static void warn_if_dir_in_part_elem(THD *thd, partition_element *part_elem) {
-  if (thd->variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
+static void warn_if_dir_in_part_elem(THD &thd, partition_element *part_elem) {
+  if (thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
     if (part_elem->data_file_name)
-      push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                          ER_THD(&thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (part_elem->index_file_name)
-      push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                          ER_THD(&thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
     part_elem->data_file_name = part_elem->index_file_name = nullptr;
   }
 }
@@ -1533,7 +1533,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
     uint prev_num_subparts_not_set = num_subparts + 1;
     do {
       partition_element *part_elem = part_it++;
-      warn_if_dir_in_part_elem(thd, part_elem);
+      warn_if_dir_in_part_elem(*thd, part_elem);
       if (!is_sub_partitioned()) {
         if (part_elem->engine_type == nullptr) {
           num_parts_not_set++;
@@ -1558,7 +1558,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
         partition_element *sub_elem;
         do {
           sub_elem = sub_it++;
-          warn_if_dir_in_part_elem(thd, sub_elem);
+          warn_if_dir_in_part_elem(*thd, sub_elem);
           Ident_name_check ident_check_status = check_table_name(
               sub_elem->partition_name, strlen(sub_elem->partition_name));
           if (ident_check_status == Ident_name_check::WRONG) {
