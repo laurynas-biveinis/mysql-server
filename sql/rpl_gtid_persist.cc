@@ -96,11 +96,11 @@ static void init_thd(THD **p_thd) {
 
   @param thd Thread requesting to be destroyed
 */
-static void deinit_thd(THD *thd) {
+static void deinit_thd(THD &thd) {
   DBUG_TRACE;
-  thd->release_resources();
-  thd->restore_globals();
-  delete thd;
+  thd.release_resources();
+  thd.restore_globals();
+  delete &thd;
   current_thd = nullptr;
 }
 
@@ -825,7 +825,7 @@ static void *compress_gtid_table(void *p_thd) {
 
     mysql_mutex_unlock(&LOCK_compress_gtid_table);
     thd->reset_skip_readonly_check();
-    deinit_thd(thd);
+    deinit_thd(*thd);
   }
   my_thread_end();
   my_thread_exit(nullptr);
