@@ -116,8 +116,8 @@ inline int64 Logical_clock::set_if_greater(int64 new_val) {
   Admin statements release metadata lock too earlier. It breaks the rule of lock
   based logical clock. This function recognizes the statements.
  */
-static bool is_trx_unsafe_for_parallel_slave(const THD *thd) {
-  switch (thd->lex->sql_command) {
+static bool is_trx_unsafe_for_parallel_slave(const THD &thd) {
+  switch (thd.lex->sql_command) {
     case SQLCOM_ANALYZE:
     case SQLCOM_REPAIR:
     case SQLCOM_OPTIMIZE:
@@ -126,7 +126,7 @@ static bool is_trx_unsafe_for_parallel_slave(const THD *thd) {
     case SQLCOM_DROP_DB:
       return true;
     case SQLCOM_ALTER_TABLE:
-      return thd->lex->alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION;
+      return thd.lex->alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION;
     default:
       return false;
   }
@@ -188,7 +188,7 @@ void Commit_order_trx_dependency_tracker::get_dependency(
         std::max(trn_ctx->last_committed, m_last_blocking_transaction) -
         m_max_committed_transaction.get_offset();
 
-  if (is_trx_unsafe_for_parallel_slave(thd) || parallelization_barrier)
+  if (is_trx_unsafe_for_parallel_slave(*thd) || parallelization_barrier)
     m_last_blocking_transaction = trn_ctx->sequence_number;
 }
 
