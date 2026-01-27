@@ -116,15 +116,15 @@ const char *del_exts[] = {".frm", ".BAK", ".TMD", ".opt",
 static TYPELIB deletable_extentions = {array_elements(del_exts) - 1, "del_exts",
                                        del_exts, nullptr};
 
-static bool find_unknown_and_remove_deletable_files(THD *thd, MY_DIR *dirp,
+static bool find_unknown_and_remove_deletable_files(THD &thd, MY_DIR *dirp,
                                                     const char *path);
 
-static bool find_db_tables(THD *thd, const dd::Schema &schema, const char *db,
+static bool find_db_tables(THD &thd, const dd::Schema &schema, const char *db,
                            Table_ref **tables);
 
-static long mysql_rm_arc_files(THD *thd, MY_DIR *dirp, const char *org_path);
+static long mysql_rm_arc_files(THD &thd, MY_DIR *dirp, const char *org_path);
 static bool rm_dir_w_symlink(const char *org_path, bool send_error);
-static void mysql_change_db_impl(THD *thd, const LEX_CSTRING &new_db_name,
+static void mysql_change_db_impl(THD &thd, const LEX_CSTRING &new_db_name,
                                  Access_bitmask new_db_access,
                                  const CHARSET_INFO *new_db_charset);
 
@@ -175,7 +175,7 @@ bool get_default_db_collation(THD *thd, const char *db_name,
   @return       true if the thread is allowed to ignore read only,
                 otherwise false.
 */
-static bool thread_can_ignore_schema_read_only(THD *thd) {
+static bool thread_can_ignore_schema_read_only(THD &thd) {
   /*
     We ignore read_only for server side execution during initialize,
     restart and upgrade. We also ignore it for init-file execution.
@@ -184,9 +184,8 @@ static bool thread_can_ignore_schema_read_only(THD *thd) {
     slave or if skip_read_only check is enabled for the command, we do not
     enforce the read only check.
   */
-  return (thd->is_bootstrap_system_thread() ||
-          thd->is_server_upgrade_thread() || thd->slave_thread ||
-          thd->is_cmd_skip_readonly());
+  return (thd.is_bootstrap_system_thread() || thd.is_server_upgrade_thread() ||
+          thd.slave_thread || thd.is_cmd_skip_readonly());
 }
 
 /**
@@ -210,7 +209,7 @@ static bool thread_can_ignore_schema_read_only(THD *thd) {
 bool check_schema_readonly(THD *thd, const char *schema_name,
                            TABLE_SHARE *share) {
   // We ignore read_only for certain thread types.
-  if (thread_can_ignore_schema_read_only(thd)) return false;
+  if (thread_can_ignore_schema_read_only(*thd)) return false;
 
   /*
     We must ignore read_only for ALTER SCHEMA to allow turning off
@@ -266,10 +265,10 @@ bool check_schema_readonly(THD *thd, const char *schema_name,
   being dropped.
 */
 
-static bool write_db_cmd_to_binlog(THD *thd, const char *db, bool trx_cache) {
+static bool write_db_cmd_to_binlog(THD &thd, const char *db, bool trx_cache) {
   if (mysql_bin_log.is_open()) {
-    const int errcode = query_error_code(thd, true);
-    Query_log_event qinfo(thd, thd->query().str, thd->query().length, trx_cache,
+    const auto errcode = query_error_code(&thd, true);
+    Query_log_event qinfo(&thd, thd.query().str, thd.query().length, trx_cache,
                           false, /* suppress_use */ true, errcode);
     /*
       Write should use the database being created/altered or dropped
@@ -291,7 +290,7 @@ static bool write_db_cmd_to_binlog(THD *thd, const char *db, bool trx_cache) {
     qinfo.db = db;
     qinfo.db_len = strlen(db);
 
-    thd->add_to_binlog_accessed_dbs(db);
+    thd.add_to_binlog_accessed_dbs(db);
 
     return mysql_bin_log.write_event(&qinfo);
   }
@@ -299,15 +298,15 @@ static bool write_db_cmd_to_binlog(THD *thd, const char *db, bool trx_cache) {
   return false;
 }
 
-static void set_db_default_charset(const THD *thd,
+static void set_db_default_charset(const THD &thd,
                                    HA_CREATE_INFO *create_info) {
   if (create_info->default_table_charset == nullptr) {
-    create_info->default_table_charset = thd->variables.collation_server;
+    create_info->default_table_charset = thd.variables.collation_server;
   } else {
     if (!(create_info->used_fields & HA_CREATE_USED_DEFAULT_COLLATE) &&
         create_info->default_table_charset == &my_charset_utf8mb4_0900_ai_ci)
       create_info->default_table_charset =
-          thd->variables.default_collation_for_utf8mb4;
+          thd.variables.default_collation_for_utf8mb4;
   }
 }
 
@@ -565,7 +564,7 @@ bool mysql_create_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
   */
 
   if (store_in_dd) {
-    set_db_default_charset(thd, create_info);
+    set_db_default_charset(*thd, create_info);
 
     if (dd::create_schema(thd, db, create_info->default_table_charset,
                           encrypt_schema)) {
@@ -594,7 +593,7 @@ bool mysql_create_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     active transaction at this point. In this case we can't use
     binlog's trx cache, which requires transaction with valid XID.
   */
-  if (write_db_cmd_to_binlog(thd, db, store_in_dd)) return true;
+  if (write_db_cmd_to_binlog(*thd, db, store_in_dd)) return true;
 
   /*
     Do commit locally instead of relying on caller in order to be
@@ -658,7 +657,7 @@ bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
   */
   bool schema_read_only = false;
   schema_read_only = schema->read_only();
-  if (!thread_can_ignore_schema_read_only(thd) && schema_read_only) {
+  if (!thread_can_ignore_schema_read_only(*thd) && schema_read_only) {
     if (!(create_info->used_fields & HA_CREATE_USED_READ_ONLY) ||
         ((create_info->used_fields & ~HA_CREATE_USED_READ_ONLY) &&
          create_info->schema_read_only)) {
@@ -674,14 +673,14 @@ bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     to serialize ALTER SCHEMA and any write statements.
   */
   Table_ref *tables = nullptr;
-  if (find_db_tables(thd, *schema, db, &tables) ||
+  if (find_db_tables(*thd, *schema, db, &tables) ||
       lock_table_names(thd, tables, nullptr, thd->variables.lock_wait_timeout,
                        0))
     return true;
 
   // Set new collation ID if submitted in the statement.
   if (create_info->used_fields & HA_CREATE_USED_DEFAULT_CHARSET) {
-    set_db_default_charset(thd, create_info);
+    set_db_default_charset(*thd, create_info);
     schema->set_default_collation_id(
         create_info->default_table_charset->number);
   }
@@ -713,7 +712,7 @@ bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     Binlogging must be switched off while executing ALTER SCHEMA if
     this is not desired.
   */
-  if (write_db_cmd_to_binlog(thd, db, true)) return true;
+  if (write_db_cmd_to_binlog(*thd, db, true)) return true;
 
   /*
     Commit the statement locally instead of relying on caller,
@@ -863,7 +862,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
       We don't have active transaction at this point so we can't use
       binlog's trx cache, which requires transaction with valid XID.
     */
-    if (write_db_cmd_to_binlog(thd, db.str, false)) return true;
+    if (write_db_cmd_to_binlog(*thd, db.str, false)) return true;
 
     if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
 
@@ -879,12 +878,12 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
       push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SCHEMA_DIR_MISSING,
                           ER_THD(thd, ER_SCHEMA_DIR_MISSING), path);
     } else {
-      if (find_unknown_and_remove_deletable_files(thd, schema_dirp, path)) {
+      if (find_unknown_and_remove_deletable_files(*thd, schema_dirp, path)) {
         return true;
       }
     }
 
-    if (find_db_tables(thd, *schema, db.str, &tables)) {
+    if (find_db_tables(*thd, *schema, db.str, &tables)) {
       return true;
     }
 
@@ -962,7 +961,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
       If database exists and there was no error we should
       write statement to binary log and remove DD entry.
     */
-    if (!error) error = write_db_cmd_to_binlog(thd, db.str, true);
+    if (!error) error = write_db_cmd_to_binlog(*thd, db.str, true);
 
     if (!error) error = trans_commit_stmt(thd) || trans_commit(thd);
 
@@ -1083,7 +1082,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
     it to 0.
   */
   if (thd->db().str && !strcmp(thd->db().str, db.str)) {
-    mysql_change_db_impl(thd, NULL_CSTR, 0, thd->variables.collation_server);
+    mysql_change_db_impl(*thd, NULL_CSTR, 0, thd->variables.collation_server);
     /*
       Check if current database tracker is enabled. If so, set the 'changed'
       flag.
@@ -1109,15 +1108,15 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
   be safe to delete.
 */
 
-static bool find_unknown_and_remove_deletable_files(THD *thd, MY_DIR *dirp,
+static bool find_unknown_and_remove_deletable_files(THD &thd, MY_DIR *dirp,
                                                     const char *path) {
   char filePath[FN_REFLEN];
   DBUG_TRACE;
   DBUG_PRINT("enter", ("path: %s", path));
-  TYPELIB *known_extensions = ha_known_exts();
+  auto *const known_extensions = ha_known_exts();
 
-  for (uint idx = 0; idx < dirp->number_off_files && !thd->killed; idx++) {
-    FILEINFO *file = dirp->dir_entry + idx;
+  for (uint idx = 0; idx < dirp->number_off_files && !thd.killed; idx++) {
+    auto *const file = dirp->dir_entry + idx;
     char *extension;
     DBUG_PRINT("info", ("Examining: %s", file->name));
 
@@ -1176,12 +1175,13 @@ found_other_files:
   from the data-dictionary.
 */
 
-static bool find_db_tables(THD *thd, const dd::Schema &schema, const char *db,
+static bool find_db_tables(THD &thd, const dd::Schema &schema, const char *db,
                            Table_ref **tables) {
-  Table_ref *tot_list = nullptr, **tot_list_next_local, **tot_list_next_global;
+  Table_ref *tot_list = nullptr;
   DBUG_TRACE;
 
-  tot_list_next_local = tot_list_next_global = &tot_list;
+  auto **tot_list_next_local = &tot_list;
+  auto **tot_list_next_global = &tot_list;
 
   std::vector<dd::String_type> sch_tables;
   /*
@@ -1190,17 +1190,17 @@ static bool find_db_tables(THD *thd, const dd::Schema &schema, const char *db,
     left-over #sql... tables from crashed non-atomic ALTER TABLEs)
     should be dropped by DROP DATABASE.
   */
-  if (thd->dd_client()->fetch_schema_table_names_not_hidden_by_se(&schema,
-                                                                  &sch_tables))
+  if (thd.dd_client()->fetch_schema_table_names_not_hidden_by_se(&schema,
+                                                                 &sch_tables))
     return true;
 
   for (const dd::String_type &table_name : sch_tables) {
-    Table_ref *table_list = new (thd->mem_root) Table_ref;
+    auto *const table_list = new (thd.mem_root) Table_ref;
     if (table_list == nullptr) return true; /* purecov: inspected */
 
-    table_list->db = thd->mem_strdup(db);
+    table_list->db = thd.mem_strdup(db);
     table_list->db_length = strlen(db);
-    table_list->table_name = thd->mem_strdup(table_name.c_str());
+    table_list->table_name = thd.mem_strdup(table_name.c_str());
     table_list->table_name_length = table_name.length();
 
     table_list->open_type = OT_BASE_ONLY;
@@ -1268,16 +1268,17 @@ static bool rm_dir_w_symlink(const char *org_path, bool send_error) {
     A support of "arc" directories is obsolete, however this
     function should exist to remove existent "arc" directories.
 */
-long mysql_rm_arc_files(THD *thd, MY_DIR *dirp, const char *org_path) {
+static long mysql_rm_arc_files(THD &thd, MY_DIR *dirp, const char *org_path) {
   long deleted = 0;
   ulong found_other_files = 0;
   char filePath[FN_REFLEN];
   DBUG_TRACE;
   DBUG_PRINT("enter", ("path: %s", org_path));
 
-  for (uint idx = 0; idx < dirp->number_off_files && !thd->killed; idx++) {
-    FILEINFO *file = dirp->dir_entry + idx;
-    char *extension, *revision;
+  for (uint idx = 0; idx < dirp->number_off_files && !thd.killed; idx++) {
+    auto *const file = dirp->dir_entry + idx;
+    char *extension;
+    char *revision;
     DBUG_PRINT("info", ("Examining: %s", file->name));
 
     /* skipping . and .. */
@@ -1303,7 +1304,7 @@ long mysql_rm_arc_files(THD *thd, MY_DIR *dirp, const char *org_path) {
     }
     deleted++;
   }
-  if (thd->killed) goto err;
+  if (thd.killed) goto err;
 
   my_dirend(dirp);
 
@@ -1331,7 +1332,7 @@ err:
   @param new_db_charset Character set of the new database.
 */
 
-static void mysql_change_db_impl(THD *thd, const LEX_CSTRING &new_db_name,
+static void mysql_change_db_impl(THD &thd, const LEX_CSTRING &new_db_name,
                                  Access_bitmask new_db_access,
                                  const CHARSET_INFO *new_db_charset) {
   /* 1. Change current database in THD. */
@@ -1342,36 +1343,36 @@ static void mysql_change_db_impl(THD *thd, const LEX_CSTRING &new_db_name,
       sets the new one.
     */
 
-    thd->set_db(NULL_CSTR);
+    thd.set_db(NULL_CSTR);
   } else if (!strcmp(new_db_name.str, INFORMATION_SCHEMA_NAME.str)) {
     /*
       Here we must use THD::set_db(), because we want to copy
       INFORMATION_SCHEMA_NAME constant.
     */
 
-    thd->set_db(INFORMATION_SCHEMA_NAME);
+    thd.set_db(INFORMATION_SCHEMA_NAME);
   } else {
     /*
       Here we already have a copy of database name to be used in THD. So,
       we just call THD::reset_db(). Since THD::reset_db() does not releases
       the previous database name, we should do it explicitly.
     */
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    if (thd->db().str) my_free(const_cast<char *>(thd->db().str));
-    DEBUG_SYNC(thd, "after_freeing_thd_db");
-    thd->reset_db(new_db_name);
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    if (thd.db().str) my_free(const_cast<char *>(thd.db().str));
+    DEBUG_SYNC(&thd, "after_freeing_thd_db");
+    thd.reset_db(new_db_name);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
   }
 
   /* 2. Update security context. */
 
   /* Cache the effective schema level privilege with roles applied */
-  thd->security_context()->cache_current_db_access(new_db_access);
+  thd.security_context()->cache_current_db_access(new_db_access);
 
   /* 3. Update db-charset environment variables. */
 
-  thd->db_charset = new_db_charset;
-  thd->variables.collation_database = new_db_charset;
+  thd.db_charset = new_db_charset;
+  thd.variables.collation_database = new_db_charset;
 }
 
 /**
@@ -1389,15 +1390,15 @@ static void mysql_change_db_impl(THD *thd, const LEX_CSTRING &new_db_name,
                                   "length" is set to 0.
 */
 
-static void backup_current_db_name(THD *thd, LEX_STRING *saved_db_name) {
-  if (!thd->db().str) {
+static void backup_current_db_name(THD &thd, LEX_STRING *saved_db_name) {
+  if (!thd.db().str) {
     /* No current (default) database selected. */
 
     saved_db_name->str = nullptr;
     saved_db_name->length = 0;
   } else {
-    strmake(saved_db_name->str, thd->db().str, saved_db_name->length - 1);
-    saved_db_name->length = thd->db().length;
+    strmake(saved_db_name->str, thd.db().str, saved_db_name->length - 1);
+    saved_db_name->length = thd.db().length;
   }
 }
 
@@ -1513,7 +1514,7 @@ bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
         new_db_name->length == 0.
       */
 
-      mysql_change_db_impl(thd, NULL_CSTR, 0, thd->variables.collation_server);
+      mysql_change_db_impl(*thd, NULL_CSTR, 0, thd->variables.collation_server);
 
       goto done;
     } else {
@@ -1526,7 +1527,7 @@ bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
   if (is_infoschema_db(new_db_name.str, new_db_name.length)) {
     /* Switch the current database to INFORMATION_SCHEMA. */
 
-    mysql_change_db_impl(thd, INFORMATION_SCHEMA_NAME, SELECT_ACL,
+    mysql_change_db_impl(*thd, INFORMATION_SCHEMA_NAME, SELECT_ACL,
                          system_charset_info);
     goto done;
   }
@@ -1558,7 +1559,7 @@ bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
     my_free(new_db_file_name.str);
 
     if (force_switch)
-      mysql_change_db_impl(thd, NULL_CSTR, 0, thd->variables.collation_server);
+      mysql_change_db_impl(*thd, NULL_CSTR, 0, thd->variables.collation_server);
     return true;
   }
   new_db_file_name_cstr.str = new_db_file_name.str;
@@ -1606,7 +1607,7 @@ bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
       my_free(new_db_file_name.str);
 
       /* Change db to NULL. */
-      mysql_change_db_impl(thd, NULL_CSTR, 0, thd->variables.collation_server);
+      mysql_change_db_impl(*thd, NULL_CSTR, 0, thd->variables.collation_server);
 
       /* The operation succeed. */
       goto done;
@@ -1633,7 +1634,7 @@ bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
     NOTE: in mysql_change_db_impl() new_db_file_name is assigned to THD
     attributes and will be freed in THD::~THD().
   */
-  mysql_change_db_impl(thd, new_db_file_name_cstr, db_access, db_default_cl);
+  mysql_change_db_impl(*thd, new_db_file_name_cstr, db_access, db_default_cl);
 
 done:
   /*
@@ -1678,7 +1679,7 @@ bool mysql_opt_change_db(THD *thd, const LEX_CSTRING &new_db_name,
 
   if (!*cur_db_changed) return false;
 
-  backup_current_db_name(thd, saved_db_name);
+  backup_current_db_name(*thd, saved_db_name);
 
   return mysql_change_db(thd, new_db_name, force_switch);
 }
