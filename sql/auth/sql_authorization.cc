@@ -5520,14 +5520,14 @@ end:
   return result;
 }
 
-static bool update_schema_privilege(THD *thd, TABLE *table, char *buff,
+static bool update_schema_privilege(THD &thd, TABLE *table, char *buff,
                                     const char *db, const char *t_name,
                                     const char *column, size_t col_length,
                                     const char *priv, size_t priv_length,
                                     const char *is_grantable) {
   int i = 2;
-  CHARSET_INFO *cs = system_charset_info;
-  assert(assert_acl_cache_read_lock(thd));
+  const auto *cs = system_charset_info;
+  assert(assert_acl_cache_read_lock(&thd));
   restore_record(table, s->default_values);
   table->field[0]->store(buff, strlen(buff), cs);
   table->field[1]->store(STRING_WITH_LEN("def"), cs);
@@ -5536,7 +5536,7 @@ static bool update_schema_privilege(THD *thd, TABLE *table, char *buff,
   if (column) table->field[i++]->store(column, col_length, cs);
   table->field[i++]->store(priv, priv_length, cs);
   table->field[i]->store(is_grantable, strlen(is_grantable), cs);
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(&thd, table);
 }
 
 /*
@@ -5714,7 +5714,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
 
     strxmov(buff, "'", user, "'@'", host, "'", NullS);
     if (!(want_access & ~GRANT_ACL)) {
-      if (update_schema_privilege(thd, table, buff, nullptr, nullptr, nullptr,
+      if (update_schema_privilege(*thd, table, buff, nullptr, nullptr, nullptr,
                                   0, STRING_WITH_LEN("USAGE"), is_grantable)) {
         error = 1;
         goto err;
@@ -5726,7 +5726,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
       for (priv_id = 0, j = SELECT_ACL; j <= GLOBAL_ACLS; priv_id++, j <<= 1) {
         if (test_access & j) {
           if (update_schema_privilege(
-                  thd, table, buff, nullptr, nullptr, nullptr, 0,
+                  *thd, table, buff, nullptr, nullptr, nullptr, 0,
                   global_acls_vector[priv_id].c_str(),
                   global_acls_vector[priv_id].length(), is_grantable)) {
             error = 1;
@@ -5745,7 +5745,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
         is_grantable = "YES";
       else
         is_grantable = "NO";
-      if (update_schema_privilege(thd, table, buff, nullptr, nullptr, nullptr,
+      if (update_schema_privilege(*thd, table, buff, nullptr, nullptr, nullptr,
                                   0, it->second.first.c_str(), str_len,
                                   is_grantable)) {
         error = 1;
@@ -5792,7 +5792,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
       }
       strxmov(buff, "'", user, "'@'", host, "'", NullS);
       if (!(want_access & ~GRANT_ACL)) {
-        if (update_schema_privilege(thd, table, buff, acl_db->db, nullptr,
+        if (update_schema_privilege(*thd, table, buff, acl_db->db, nullptr,
                                     nullptr, 0, STRING_WITH_LEN("USAGE"),
                                     is_grantable)) {
           error = 1;
@@ -5805,7 +5805,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
         for (cnt = 0, j = SELECT_ACL; j <= DB_ACLS; cnt++, j <<= 1)
           if (test_access & j) {
             if (update_schema_privilege(
-                    thd, table, buff, acl_db->db, nullptr, nullptr, 0,
+                    *thd, table, buff, acl_db->db, nullptr, nullptr, 0,
                     global_acls_vector[cnt].c_str(),
                     global_acls_vector[cnt].length(), is_grantable)) {
               error = 1;
@@ -5857,7 +5857,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
 
       strxmov(buff, "'", user, "'@'", host, "'", NullS);
       if (!test_access) {
-        if (update_schema_privilege(thd, table, buff, grant_table->db,
+        if (update_schema_privilege(*thd, table, buff, grant_table->db,
                                     grant_table->tname, nullptr, 0,
                                     STRING_WITH_LEN("USAGE"), is_grantable)) {
           error = 1;
@@ -5869,7 +5869,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
         for (cnt = 0, j = SELECT_ACL; j <= TABLE_ACLS; cnt++, j <<= 1) {
           if (test_access & j) {
             if (update_schema_privilege(
-                    thd, table, buff, grant_table->db, grant_table->tname,
+                    *thd, table, buff, grant_table->db, grant_table->tname,
                     nullptr, 0, global_acls_vector[cnt].c_str(),
                     global_acls_vector[cnt].length(), is_grantable)) {
               error = 1;
@@ -5927,7 +5927,7 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
               GRANT_COLUMN *grant_column = key_and_value_gt.second.get();
               if ((grant_column->rights & j) && (table_access & j)) {
                 if (update_schema_privilege(
-                        thd, table, buff, grant_table->db, grant_table->tname,
+                        *thd, table, buff, grant_table->db, grant_table->tname,
                         grant_column->column.data(),
                         grant_column->column.size(),
                         global_acls_vector[cnt].c_str(),
