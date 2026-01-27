@@ -1535,10 +1535,10 @@ bool Query_logger::slow_log_write(THD *thd, const char *query,
 
    @return true if command should be logged, false otherwise.
 */
-static bool log_command(THD *thd, enum_server_command command) {
+static bool log_command(THD &thd, enum_server_command command) {
   if (what_to_log & (1L << (uint)command)) {
-    Security_context *sctx = thd->security_context();
-    if ((thd->variables.option_bits & OPTION_LOG_OFF) &&
+    auto *const sctx = thd.security_context();
+    if ((thd.variables.option_bits & OPTION_LOG_OFF) &&
         (sctx->check_access(SUPER_ACL) ||
          sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first)) {
       /* No logging */
@@ -1564,7 +1564,7 @@ bool Query_logger::general_log_write(THD *thd, enum_server_command command,
     Is general log enabled?
     Any active handlers?
   */
-  if (!log_command(thd, command) ||
+  if (!log_command(*thd, command) ||
       ((!opt_general_log || !(*general_log_handler_list)) && !telemetry_log)) {
     return false;
   }
@@ -1609,7 +1609,7 @@ bool Query_logger::general_log_print(THD *thd, enum_server_command command,
     Is general log enabled?
     Any active handlers?
   */
-  if (!log_command(thd, command) ||
+  if (!log_command(*thd, command) ||
       ((!opt_general_log || !(*general_log_handler_list)) && !telemetry_log)) {
     /* Send a general log message to the audit API. */
     const std::string &cn = Command_names::str_global(command);

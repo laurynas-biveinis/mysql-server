@@ -513,14 +513,14 @@ void Query_result_to_object_store::cleanup() {
    -1		Error
 */
 
-static File create_file(THD *thd, char *path, sql_exchange *exchange,
+static File create_file(THD &thd, char *path, sql_exchange *exchange,
                         IO_CACHE *cache) {
   File file;
   const uint option = MY_UNPACK_FILENAME | MY_RELATIVE_PATH;
 
   if (!dirname_length(exchange->file_name)) {
     strxnmov(path, FN_REFLEN - 1, mysql_real_data_home,
-             thd->db().str ? thd->db().str : "", NullS);
+             thd.db().str ? thd.db().str : "", NullS);
     (void)fn_format(path, exchange->file_name, path, "", option);
   } else
     (void)fn_format(path, exchange->file_name, mysql_real_data_home, "",
@@ -546,17 +546,17 @@ static File create_file(THD *thd, char *path, sql_exchange *exchange,
 #else
   (void)chmod(path, S_IRUSR | S_IWUSR | S_IRGRP);
 #endif
-  if (init_io_cache(cache, file, thd->variables.select_into_buffer_size,
+  if (init_io_cache(cache, file, thd.variables.select_into_buffer_size,
                     WRITE_CACHE, 0L, true, MYF(MY_WME))) {
     mysql_file_close(file, MYF(0));
     /* Delete file on error, it was just created */
     mysql_file_delete(key_select_to_file, path, MYF(0));
     return -1;
   }
-  if (thd->variables.select_into_disk_sync) {
+  if (thd.variables.select_into_disk_sync) {
     cache->disk_sync = true;
-    if (thd->variables.select_into_disk_sync_delay)
-      cache->disk_sync_delay = thd->variables.select_into_disk_sync_delay;
+    if (thd.variables.select_into_disk_sync_delay)
+      cache->disk_sync_delay = thd.variables.select_into_disk_sync_delay;
   }
   return file;
 }
@@ -649,7 +649,7 @@ bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
 }
 
 bool Query_result_export::start_execution(THD *thd) {
-  if ((file = create_file(thd, path, exchange, &cache)) < 0) return true;
+  if ((file = create_file(*thd, path, exchange, &cache)) < 0) return true;
   return false;
 }
 
@@ -969,7 +969,7 @@ bool Query_result_dump::prepare(THD *, const mem_root_deque<Item *> &,
 }
 
 bool Query_result_dump::start_execution(THD *thd) {
-  if ((file = create_file(thd, path, exchange, &cache)) < 0) return true;
+  if ((file = create_file(*thd, path, exchange, &cache)) < 0) return true;
   return false;
 }
 

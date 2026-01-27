@@ -261,7 +261,7 @@ static void report_engine_cost_warnings(const LEX_CSTRING &se_name,
   @param [in,out] cost_constants cost constant object
 */
 
-static void read_server_cost_constants(THD *thd, TABLE *table,
+static void read_server_cost_constants(THD &thd, TABLE *table,
                                        Cost_model_constants *cost_constants) {
   DBUG_TRACE;
 
@@ -276,7 +276,7 @@ static void read_server_cost_constants(THD *thd, TABLE *table,
 
   // Prepare to read from the table
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator != nullptr) {
     table->use_all_columns();
@@ -324,7 +324,7 @@ static void read_server_cost_constants(THD *thd, TABLE *table,
   @param [in,out] cost_constants cost constant object
 */
 
-static void read_engine_cost_constants(THD *thd, TABLE *table,
+static void read_engine_cost_constants(THD &thd, TABLE *table,
                                        Cost_model_constants *cost_constants) {
   DBUG_TRACE;
 
@@ -341,7 +341,7 @@ static void read_engine_cost_constants(THD *thd, TABLE *table,
 
   // Prepare to read from the table
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator != nullptr) {
     table->use_all_columns();
@@ -379,7 +379,7 @@ static void read_engine_cost_constants(THD *thd, TABLE *table,
         const LEX_CSTRING cost_constant = cost_name.lex_cstring();
         const cost_constant_error err =
             cost_constants->update_engine_cost_constant(
-                thd, engine, device_type, cost_constant, value);
+                &thd, engine, device_type, cost_constant, value);
         if (err != COST_CONSTANT_OK)
           report_engine_cost_warnings(engine, device_type, cost_constant, value,
                                       err);
@@ -427,9 +427,9 @@ static void read_cost_constants(Cost_model_constants *cost_constants) {
     assert(tables[1].table != nullptr);
 
     // Read the server constants table
-    read_server_cost_constants(thd, tables[0].table, cost_constants);
+    read_server_cost_constants(*thd, tables[0].table, cost_constants);
     // Read the storage engine table
-    read_engine_cost_constants(thd, tables[1].table, cost_constants);
+    read_engine_cost_constants(*thd, tables[1].table, cost_constants);
   } else {
     /*
       During --initialize, we will try to reload the cost model at a point
