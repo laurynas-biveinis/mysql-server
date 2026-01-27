@@ -151,25 +151,25 @@ static Component_db_intact table_intact;
     stack.
   @retval false success
 */
-static bool open_component_table(THD *thd, enum thr_lock_type lock_type,
+static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
                                  TABLE **table, Access_bitmask acl_to_check) {
   Table_ref tables("mysql", "component", lock_type);
 
   if (mysql_persistent_dynamic_loader_imp::initialized() && !opt_noacl &&
-      check_one_table_access(thd, acl_to_check, &tables))
+      check_one_table_access(&thd, acl_to_check, &tables))
     return true;
 
   if (!(*table =
-            open_ltable(thd, &tables, lock_type, MYSQL_LOCK_IGNORE_TIMEOUT))) {
+            open_ltable(&thd, &tables, lock_type, MYSQL_LOCK_IGNORE_TIMEOUT))) {
     return true;
   }
 
   *table = tables.table;
   (*table)->use_all_columns();
 
-  if (table_intact.check(thd, *table, &component_table_def)) {
-    trans_rollback_stmt(thd);
-    close_mysql_tables(thd);
+  if (table_intact.check(&thd, *table, &component_table_def)) {
+    trans_rollback_stmt(&thd);
+    close_mysql_tables(&thd);
     return true;
   }
 
@@ -232,7 +232,7 @@ bool mysql_persistent_dynamic_loader_imp::init(void *thdp) {
     mysql_persistent_dynamic_loader_imp::s_group_id = 0;
 
     /* Open component table and scan read all records. */
-    if (open_component_table(thd, TL_READ, &component_table, SELECT_ACL)) {
+    if (open_component_table(*thd, TL_READ, &component_table, SELECT_ACL)) {
       push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
                    ER_THD(thd, ER_COMPONENT_TABLE_INCORRECT));
       mysql_persistent_dynamic_loader_imp::is_initialized = true;
@@ -388,7 +388,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
       close_mysql_tables(thd);
     });
 
-    if (open_component_table(thd, TL_WRITE, &component_table, INSERT_ACL)) {
+    if (open_component_table(*thd, TL_WRITE, &component_table, INSERT_ACL)) {
       my_error(ER_COMPONENT_TABLE_INCORRECT, MYF(0));
       return true;
     }
@@ -486,7 +486,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     MUTEX_LOCK(lock, &component_id_by_urn_mutex);
 
     TABLE *component_table;
-    if (open_component_table(thd, TL_WRITE, &component_table, DELETE_ACL)) {
+    if (open_component_table(*thd, TL_WRITE, &component_table, DELETE_ACL)) {
       my_error(ER_COMPONENT_TABLE_INCORRECT, MYF(0));
       return true;
     }
