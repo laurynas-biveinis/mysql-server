@@ -269,7 +269,7 @@ bool is_suitable_for_primary_key(KEY_PART_INFO *key_part, Field *table_field) {
   independent to other efforts later.
 */
 
-static bool prepare_share(THD *thd, TABLE_SHARE *share,
+static bool prepare_share(THD &thd, TABLE_SHARE *share,
                           const dd::Table *table_def) {
   my_bitmap_map *bitmaps;
   handler *handler_file = nullptr;
@@ -425,7 +425,7 @@ static bool prepare_share(THD *thd, TABLE_SHARE *share,
             key_part->length = (uint16)field->key_length();
             LogErr(ERROR_LEVEL, ER_TABLE_WRONG_KEY_DEFINITION,
                    share->table_name.str, share->table_name.str);
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(&thd, Sql_condition::SL_WARNING,
                                 ER_CRASHED_ON_USAGE,
                                 "Found wrong key definition in %s; "
                                 "Please do \"ALTER TABLE `%s` FORCE\" to fix "
@@ -539,11 +539,11 @@ static bool prepare_share(THD *thd, TABLE_SHARE *share,
 }
 
 /** Fill tablespace name from dd::Tablespace. */
-static bool fill_tablespace_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_tablespace_from_dd(THD &thd, TABLE_SHARE *share,
                                     const dd::Table *tab_obj) {
   DBUG_TRACE;
 
-  return dd::get_tablespace_name<dd::Table>(thd, tab_obj, &share->tablespace,
+  return dd::get_tablespace_name<dd::Table>(&thd, tab_obj, &share->tablespace,
                                             &share->mem_root);
 }
 
@@ -573,9 +573,9 @@ static row_type dd_get_old_row_format(dd::Table::enum_row_format new_format) {
   return ROW_TYPE_FIXED;
 }
 
-static bool set_table_share_db_plugin(THD *thd, TABLE_SHARE *share,
+static bool set_table_share_db_plugin(THD &thd, TABLE_SHARE *share,
                                       LEX_CSTRING engine_name, bool is_table) {
-  plugin_ref tmp_plugin = ha_resolve_by_name_raw(thd, engine_name);
+  auto tmp_plugin = ha_resolve_by_name_raw(&thd, engine_name);
   if (tmp_plugin != nullptr) {
 #ifndef NDEBUG
     auto *hton = plugin_data<handlerton *>(tmp_plugin);
@@ -599,7 +599,7 @@ static bool set_table_share_db_plugin(THD *thd, TABLE_SHARE *share,
 }
 
 /** Fill TABLE_SHARE from dd::Table object */
-static bool fill_share_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_share_from_dd(THD &thd, TABLE_SHARE *share,
                                const dd::Table *tab_obj) {
   const dd::Properties &table_options = tab_obj->options();
 
@@ -728,7 +728,7 @@ static bool fill_share_from_dd(THD *thd, TABLE_SHARE *share,
   table_options.get("key_block_size", &share->key_block_size);
 
   // Prepare the default_value buffer.
-  if (prepare_default_value_buffer_and_table_share(thd, tab_obj, share)) {
+  if (prepare_default_value_buffer_and_table_share(&thd, tab_obj, share)) {
     return true;
   }
 
@@ -930,7 +930,7 @@ static Field *make_field(const dd::Column &col_obj, const CHARSET_INFO *charset,
   object to TABLE_SHARE.
 */
 
-static bool fill_column_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_column_from_dd(THD &thd, TABLE_SHARE *share,
                                 const dd::Column *col_obj, uchar *null_pos,
                                 uint null_bit_pos, uchar *rec_pos,
                                 uint field_nr) {
@@ -970,7 +970,7 @@ static bool fill_column_from_dd(THD *thd, TABLE_SHARE *share,
     my_printf_error(ER_UNKNOWN_COLLATION,
                     "invalid collation id %llu for table %s, column %s", MYF(0),
                     col_obj->collation_id(), share->table_name.str, name);
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
     charset = default_charset_info;
   }
 
@@ -1145,7 +1145,7 @@ static bool fill_column_from_dd(THD *thd, TABLE_SHARE *share,
   from dd::Abstract_table object.
 */
 
-static bool fill_columns_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_columns_from_dd(THD &thd, TABLE_SHARE *share,
                                  const dd::Abstract_table *tab_obj) {
   // Allocate space for fields in TABLE_SHARE.
   const uint fields_size = ((share->fields + 1) * sizeof(Field *));
@@ -1306,7 +1306,7 @@ static void fill_index_elements_from_dd(TABLE_SHARE *share,
   the TABLE_SHARE.
 */
 
-static bool fill_index_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_index_from_dd(THD &thd, TABLE_SHARE *share,
                                const dd::Index *idx_obj, uint key_nr) {
   //
   // Read index details
@@ -1432,7 +1432,7 @@ static bool fill_index_from_dd(THD *thd, TABLE_SHARE *share,
         my_plugin_lock_by_name(nullptr, parser_name, MYSQL_FTPARSER_PLUGIN);
     if (!keyinfo->parser) {
       my_error(ER_PLUGIN_IS_NOT_LOADED, MYF(0), parser_name.str);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
 
     keyinfo->flags |= HA_USES_PARSER;
@@ -1497,7 +1497,7 @@ static bool is_spatial_index_usable(const dd::Index &index) {
   from dd::Table object.
 */
 
-static bool fill_indexes_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_indexes_from_dd(THD &thd, TABLE_SHARE *share,
                                  const dd::Table *tab_obj) {
   share->keys_for_keyread.init(0);
   share->keys_in_use.init();
@@ -1752,7 +1752,7 @@ static bool get_part_column_values(MEM_ROOT *mem_root,
   return false;
 }
 
-static bool setup_partition_from_dd(THD *thd, MEM_ROOT *mem_root,
+static bool setup_partition_from_dd(THD &thd, MEM_ROOT *mem_root,
                                     partition_info *part_info,
                                     partition_element *part_elem,
                                     const dd::Partition *part_obj,
@@ -1771,7 +1771,7 @@ static bool setup_partition_from_dd(THD *thd, MEM_ROOT *mem_root,
 
   // Read tablespace name.
   if (dd::get_tablespace_name<dd::Partition>(
-          thd, part_obj, &part_elem->tablespace_name, mem_root))
+          &thd, part_obj, &part_elem->tablespace_name, mem_root))
     return true;
 
   if (is_subpart) {
@@ -1942,15 +1942,15 @@ static bool set_field_list(MEM_ROOT *mem_root, dd::String_type &str,
   @return false if success, else true.
 */
 
-static bool fill_partitioning_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_partitioning_from_dd(THD &thd, TABLE_SHARE *share,
                                       const dd::Table *tab_obj) {
   if (tab_obj->partition_type() == dd::Table::PT_NONE) return false;
 
   partition_info *part_info;
   part_info = new (&share->mem_root) partition_info;
 
-  handlerton *hton = plugin_data<handlerton *>(
-      ha_resolve_by_name_raw(thd, lex_cstring_handle(tab_obj->engine())));
+  auto *const hton = plugin_data<handlerton *>(
+      ha_resolve_by_name_raw(&thd, lex_cstring_handle(tab_obj->engine())));
   assert(hton && ha_storage_engine_is_enabled(hton));
   part_info->default_engine_type = hton;
   if (!part_info->default_engine_type) return true;
@@ -2166,7 +2166,7 @@ static bool fill_partitioning_from_dd(THD *thd, TABLE_SHARE *share,
 
   // Turn off ANSI_QUOTES and other SQL modes which affect printing of
   // generated partitioning clause.
-  const Sql_mode_parse_guard parse_guard(thd);
+  const Sql_mode_parse_guard parse_guard(&thd);
 
   buf = generate_partition_syntax(part_info, &buf_len, true, true, false,
                                   nullptr);
@@ -2341,14 +2341,14 @@ static bool fill_check_constraints_from_dd(TABLE_SHARE *share,
   Add sharable information about triggers to the TABLE_SHARE
   from a dd::Table object.
 */
-static bool fill_triggers_from_dd(THD *thd, TABLE_SHARE *share,
+static bool fill_triggers_from_dd(THD &thd, TABLE_SHARE *share,
                                   const dd::Table *tab_obj) {
   assert(share->triggers == nullptr);
 
   if (tab_obj->has_trigger()) {
     share->triggers = new (&share->mem_root) List<Trigger>;
     if (share->triggers == nullptr) return true;  // OOM
-    if (dd::load_triggers(thd, &share->mem_root, share->db.str,
+    if (dd::load_triggers(&thd, &share->mem_root, share->db.str,
                           share->table_name.str, *tab_obj, share->triggers))
       return true;  // OOM.
   }
@@ -2364,17 +2364,17 @@ bool open_table_def(THD *thd, TABLE_SHARE *share, const dd::Table &table_def) {
   share->blob_fields = 0;            // HACK
 
   // Fill the TABLE_SHARE with details.
-  bool error = (fill_share_from_dd(thd, share, &table_def) ||
-                fill_columns_from_dd(thd, share, &table_def) ||
-                fill_indexes_from_dd(thd, share, &table_def) ||
-                fill_partitioning_from_dd(thd, share, &table_def) ||
+  auto error = (fill_share_from_dd(*thd, share, &table_def) ||
+                fill_columns_from_dd(*thd, share, &table_def) ||
+                fill_indexes_from_dd(*thd, share, &table_def) ||
+                fill_partitioning_from_dd(*thd, share, &table_def) ||
                 fill_foreign_keys_from_dd(share, &table_def) ||
                 fill_check_constraints_from_dd(share, &table_def) ||
-                fill_triggers_from_dd(thd, share, &table_def));
+                fill_triggers_from_dd(*thd, share, &table_def));
 
   thd->mem_root = old_root;
 
-  if (!error) error = prepare_share(thd, share, &table_def);
+  if (!error) error = prepare_share(*thd, share, &table_def);
 
   if (!error) {
     share->table_category = get_table_category(share->db, share->table_name);
@@ -2398,12 +2398,12 @@ bool open_view_def(THD *thd, TABLE_SHARE *share,
     abstract_table->options().get("materialization_engine", &engine_name,
                                   thd->mem_root);
     share->secondary_engine = engine_name;
-    bool error = set_table_share_db_plugin(thd, share, engine_name, false) ||
+    auto error = set_table_share_db_plugin(*thd, share, engine_name, false) ||
                  prepare_default_value_buffer_and_table_share(
                      thd, abstract_table, share) ||
-                 fill_columns_from_dd(thd, share, abstract_table);
+                 fill_columns_from_dd(*thd, share, abstract_table);
     thd->mem_root = old_root;
-    if (error || prepare_share(thd, share, nullptr)) {
+    if (error || prepare_share(*thd, share, nullptr)) {
       return true;
     }
   }
