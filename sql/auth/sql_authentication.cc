@@ -1609,12 +1609,12 @@ bool auth_plugin_supports_expiration(const char *plugin_name) {
 /**
   a helper function to report cannot proxy error in all the proper places
 */
-static void cannot_proxy_error(THD *thd, const MPVIO_EXT &mpvio,
+static void cannot_proxy_error(THD &thd, const MPVIO_EXT &mpvio,
                                int server_error, int client_error) {
   my_error(client_error, MYF(0), mpvio.auth_info.user_name,
            mpvio.auth_info.host_or_ip, mpvio.auth_info.authenticated_as);
   query_logger.general_log_print(
-      thd, COM_CONNECT, ER_DEFAULT_NONCONST(client_error),
+      &thd, COM_CONNECT, ER_DEFAULT_NONCONST(client_error),
       mpvio.auth_info.user_name, mpvio.auth_info.host_or_ip);
   LogErr(INFORMATION_LEVEL, server_error, mpvio.auth_info.user_name,
          mpvio.auth_info.host_or_ip, mpvio.auth_info.authenticated_as);
@@ -1623,20 +1623,20 @@ static void cannot_proxy_error(THD *thd, const MPVIO_EXT &mpvio,
 /**
   a helper function to report an access denied error in all the proper places
 */
-static void login_failed_error(THD *thd, MPVIO_EXT *mpvio, int passwd_used) {
-  if (thd->is_error()) {
+static void login_failed_error(THD &thd, MPVIO_EXT *mpvio, int passwd_used) {
+  if (thd.is_error()) {
     LogEvent()
         .prio(INFORMATION_LEVEL)
         .errcode(ER_ABORTING_USER_CONNECTION)
         .subsys(LOG_SUBSYSTEM_TAG)
-        .verbatim(thd->get_stmt_da()->message_text());
+        .verbatim(thd.get_stmt_da()->message_text());
   }
 
   else if (passwd_used == 2) {
     my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
              mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip);
     query_logger.general_log_print(
-        thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_NO_PASSWORD_ERROR),
+        &thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_NO_PASSWORD_ERROR),
         mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip);
     /*
       Log access denied messages to the error log when log_error_verbosity = 3
@@ -1648,9 +1648,9 @@ static void login_failed_error(THD *thd, MPVIO_EXT *mpvio, int passwd_used) {
   } else {
     my_error(ER_ACCESS_DENIED_ERROR, MYF(0), mpvio->auth_info.user_name,
              mpvio->auth_info.host_or_ip,
-             passwd_used ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
+             passwd_used ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO));
     query_logger.general_log_print(
-        thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_ERROR),
+        &thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_ERROR),
         mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip,
         passwd_used ? ER_DEFAULT(ER_YES) : ER_DEFAULT(ER_NO));
     /*
@@ -3736,9 +3736,9 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
   return res;
 }
 
-static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
+static void server_mpvio_initialize(THD &thd, MPVIO_EXT *mpvio,
                                     Thd_charset_adapter *charset_adapter) {
-  const LEX_CSTRING sctx_host_or_ip = thd->security_context()->host_or_ip();
+  const LEX_CSTRING sctx_host_or_ip = thd.security_context()->host_or_ip();
 
   memset(mpvio, 0, sizeof(MPVIO_EXT));
   mpvio->read_packet = server_mpvio_read_packet;
@@ -3751,20 +3751,20 @@ static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
   mpvio->auth_info.password_used = PASSWORD_USED_NO;
   mpvio->auth_info.current_auth_factor = 0;
 
-  Vio *vio = thd->get_protocol_classic()->get_vio();
+  Vio *const vio = thd.get_protocol_classic()->get_vio();
   if (vio->ssl_arg)
     mpvio->vio_is_encrypted = 1;
   else
     mpvio->vio_is_encrypted = 0;
   mpvio->status = MPVIO_EXT::FAILURE;
-  mpvio->mem_root = thd->mem_root;
-  mpvio->scramble = thd->scramble;
-  mpvio->rand = &thd->rand;
-  mpvio->thread_id = thd->thread_id();
-  mpvio->server_status = &thd->server_status;
-  mpvio->protocol = thd->get_protocol_classic();
-  mpvio->ip = thd->security_context()->ip().str;
-  mpvio->host = thd->security_context()->host().str;
+  mpvio->mem_root = thd.mem_root;
+  mpvio->scramble = thd.scramble;
+  mpvio->rand = &thd.rand;
+  mpvio->thread_id = thd.thread_id();
+  mpvio->server_status = &thd.server_status;
+  mpvio->protocol = thd.get_protocol_classic();
+  mpvio->ip = thd.security_context()->ip().str;
+  mpvio->host = thd.security_context()->host().str;
   mpvio->charset_adapter = charset_adapter;
   mpvio->restrictions = new (mpvio->mem_root) Restrictions();
 
@@ -3773,17 +3773,17 @@ static void server_mpvio_initialize(THD *thd, MPVIO_EXT *mpvio,
   memset(mpvio->auth_info.multi_factor_auth_info, 0, sizeof(auth_factor_desc));
 }
 
-static void server_mpvio_update_thd(THD *thd, MPVIO_EXT *mpvio) {
-  thd->max_client_packet_length = mpvio->max_client_packet_length;
-  thd->set_protocol_dependent_variables(mpvio->protocol);
-  thd->security_context()->assign_user(
+static void server_mpvio_update_thd(THD &thd, MPVIO_EXT *mpvio) {
+  thd.max_client_packet_length = mpvio->max_client_packet_length;
+  thd.set_protocol_dependent_variables(mpvio->protocol);
+  thd.security_context()->assign_user(
       mpvio->auth_info.user_name,
       (mpvio->auth_info.user_name ? strlen(mpvio->auth_info.user_name) : 0));
   if (mpvio->acl_user) {
-    thd->security_context()->lock_account(mpvio->acl_user->account_locked);
+    thd.security_context()->lock_account(mpvio->acl_user->account_locked);
   }
   if (mpvio->auth_info.user_name) my_free(mpvio->auth_info.user_name);
-  const LEX_CSTRING sctx_user = thd->security_context()->user();
+  const LEX_CSTRING sctx_user = thd.security_context()->user();
   mpvio->auth_info.user_name = const_cast<char *>(sctx_user.str);
   mpvio->auth_info.user_name_length = sctx_user.length;
 }
@@ -4054,7 +4054,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   });
 
-  server_mpvio_initialize(thd, &mpvio, &charset_adapter);
+  server_mpvio_initialize(*thd, &mpvio, &charset_adapter);
   /*
     Clear thd->db as it points to something, that will be freed when
     connection is closed. We don't want to accidentally free a wrong
@@ -4077,8 +4077,8 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
     if (parse_com_change_user_packet(thd, &mpvio,
                                      mpvio.protocol->get_packet_length())) {
-      login_failed_error(thd, &mpvio, mpvio.auth_info.password_used);
-      server_mpvio_update_thd(thd, &mpvio);
+      login_failed_error(*thd, &mpvio, mpvio.auth_info.password_used);
+      server_mpvio_update_thd(*thd, &mpvio);
       goto end;
     }
 
@@ -4115,7 +4115,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     res = do_multi_factor_auth(thd, &mpvio);
   }
 
-  server_mpvio_update_thd(thd, &mpvio);
+  server_mpvio_update_thd(*thd, &mpvio);
 
   check_and_update_password_lock_state(mpvio, thd, res);
 #ifdef HAVE_PSI_THREAD_INTERFACE
@@ -4198,7 +4198,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
                         mpvio.auth_info.authenticated_as, mpvio.db.str, thd,
                         command);
       }
-      login_failed_error(thd, &mpvio, mpvio.auth_info.password_used);
+      login_failed_error(*thd, &mpvio, mpvio.auth_info.password_used);
       goto end;
     }
 
@@ -4235,7 +4235,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
           Host_errors errors;
           errors.m_proxy_user = 1;
           inc_host_errors(mpvio.ip, &errors);
-          cannot_proxy_error(thd, mpvio,
+          cannot_proxy_error(*thd, mpvio,
                              ER_ACCESS_DENIED_NO_PROXY_GRANT_WITH_NAME,
                              ER_ACCESS_DENIED_NO_PROXY_GRANT);
           goto end;
@@ -4256,7 +4256,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
           Host_errors errors;
           errors.m_proxy_user_acl = 1;
           inc_host_errors(mpvio.ip, &errors);
-          cannot_proxy_error(thd, mpvio, ER_ACCESS_DENIED_NO_PROXY_WITH_NAME,
+          cannot_proxy_error(*thd, mpvio, ER_ACCESS_DENIED_NO_PROXY_WITH_NAME,
                              ER_ACCESS_DENIED_NO_PROXY);
           goto end;
         }
@@ -4318,7 +4318,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         Host_errors errors;
         errors.m_ssl = 1;
         inc_host_errors(mpvio.ip, &errors);
-        login_failed_error(thd, &mpvio, thd->password);
+        login_failed_error(*thd, &mpvio, thd->password);
         goto end;
       }
 
@@ -4447,7 +4447,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         Host_errors errors;
         errors.m_default_database = 1;
         inc_host_errors(mpvio.ip, &errors);
-        login_failed_error(thd, &mpvio, mpvio.auth_info.password_used);
+        login_failed_error(*thd, &mpvio, mpvio.auth_info.password_used);
         goto end;
       }
     }
