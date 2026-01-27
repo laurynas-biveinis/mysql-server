@@ -78,7 +78,7 @@ namespace {
   @return true if lock acquisition failed else false.
 */
 
-static bool acquire_exclusive_mdl_for_resource_group(THD *thd,
+static bool acquire_exclusive_mdl_for_resource_group(THD &thd,
                                                      const char *res_grp_name) {
   DBUG_TRACE;
 
@@ -88,8 +88,8 @@ static bool acquire_exclusive_mdl_for_resource_group(THD *thd,
   MDL_request mdl_request;
   MDL_REQUEST_INIT_BY_KEY(&mdl_request, &mdl_key, MDL_EXCLUSIVE,
                           MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -222,7 +222,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
     return true;
 
   // Acquire exclusive lock on the resource group name.
-  if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
+  if (acquire_exclusive_mdl_for_resource_group(*thd, m_name.str)) return true;
 
   auto res_grp_mgr = Resource_group_mgr::instance();
   // Check whether resource group exists in-memory.
@@ -335,7 +335,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
     return true;
 
   // Acquire exclusive lock on the resource group name.
-  if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
+  if (acquire_exclusive_mdl_for_resource_group(*thd, m_name.str)) return true;
 
   auto resource_group = check_and_load_resource_group(thd, m_name);
 
@@ -451,7 +451,7 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
     return true;
 
   // Acquire exclusive lock on the resource group name.
-  if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
+  if (acquire_exclusive_mdl_for_resource_group(*thd, m_name.str)) return true;
 
   auto resource_group = check_and_load_resource_group(thd, m_name);
 
@@ -624,7 +624,7 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD *thd) {
   if (check_resource_group_set_privilege(sctx)) return true;
 
   // Acquire exclusive lock on the resource group name to synchronize with hint.
-  if (acquire_exclusive_mdl_for_resource_group(thd, m_name.str)) return true;
+  if (acquire_exclusive_mdl_for_resource_group(*thd, m_name.str)) return true;
 
   auto resource_group = check_and_load_resource_group(thd, m_name);
   if (resource_group == nullptr) return true;
