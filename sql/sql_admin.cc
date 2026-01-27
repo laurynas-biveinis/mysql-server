@@ -114,31 +114,32 @@ bool Column_name_comparator::operator()(const String *lhs,
   return sortcmp(lhs, rhs, lhs->charset()) < 0;
 }
 
-static int send_check_errmsg(THD *thd, Table_ref *table,
+static int send_check_errmsg(THD &thd, Table_ref *table,
                              const char *operator_name, const char *errmsg)
 
 {
-  Protocol *protocol = thd->get_protocol();
+  Protocol *protocol = thd.get_protocol();
   protocol->start_row();
   protocol->store(table->alias, system_charset_info);
   protocol->store(operator_name, system_charset_info);
   protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
   protocol->store(errmsg, system_charset_info);
-  thd->clear_error();
+  thd.clear_error();
   if (protocol->end_row()) return -1;
   return 1;
 }
 
-static int prepare_for_repair(THD *thd, Table_ref *table_list,
+static int prepare_for_repair(THD &thd, Table_ref *table_list,
                               HA_CHECK_OPT *check_opt) {
   int error = 0;
-  TABLE tmp_table, *table;
+  TABLE tmp_table;
+  TABLE *table;
   TABLE_SHARE *share;
   bool has_mdl_lock = false;
   char from[FN_REFLEN], tmp[FN_REFLEN + 32];
   const char **ext;
   MY_STAT stat_info;
-  Open_table_context ot_ctx(thd,
+  Open_table_context ot_ctx(&thd,
                             (MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_HAS_MDL_LOCK |
                              MYSQL_LOCK_IGNORE_TIMEOUT));
   DBUG_TRACE;
@@ -155,7 +156,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
       acquire the exclusive lock to satisfy MDL asserts and avoid
       deadlocks.
     */
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     /*
       Attempt to do full-blown table open in mysql_admin_table() has failed.
       Let us try to open at least a .FRM for this table.
@@ -163,20 +164,20 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
     MDL_REQUEST_INIT(&table_list->mdl_request, MDL_key::TABLE, table_list->db,
                      table_list->table_name, MDL_EXCLUSIVE, MDL_TRANSACTION);
 
-    if (lock_table_names(thd, table_list, table_list->next_global,
-                         thd->variables.lock_wait_timeout, 0))
+    if (lock_table_names(&thd, table_list, table_list->next_global,
+                         thd.variables.lock_wait_timeout, 0))
       return 0;
     has_mdl_lock = true;
 
     key_length = get_table_def_key(table_list, &key);
 
     mysql_mutex_lock(&LOCK_open);
-    share = get_table_share(thd, table_list->db, table_list->table_name, key,
+    share = get_table_share(&thd, table_list->db, table_list->table_name, key,
                             key_length, false);
     mysql_mutex_unlock(&LOCK_open);
     if (share == nullptr) return 0;  // Can't open frm file
 
-    if (open_table_from_share(thd, share, "", 0, 0, 0, &tmp_table, false,
+    if (open_table_from_share(&thd, share, "", 0, 0, 0, &tmp_table, false,
                               nullptr)) {
       mysql_mutex_lock(&LOCK_open);
       release_table_share(share);
@@ -222,15 +223,15 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
   if (!mysql_file_stat(key_file_misc, from, &stat_info, MYF(0)))
     goto end;  // Can't use USE_FRM flag
 
-  snprintf(tmp, sizeof(tmp), "%s-%lx_%x", from, current_pid, thd->thread_id());
+  snprintf(tmp, sizeof(tmp), "%s-%lx_%x", from, current_pid, thd.thread_id());
 
   if (table_list->table) {
     /*
       Table was successfully open in mysql_admin_table(). Now we need
       to close it, but leave it protected by exclusive metadata lock.
     */
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN)) goto end;
-    close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
+    if (wait_while_table_is_used(&thd, table, HA_EXTRA_FORCE_REOPEN)) goto end;
+    close_all_tables_for_name(&thd, table_list->table->s, false, nullptr);
     table_list->table = nullptr;
   }
   /*
@@ -244,7 +245,7 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
                               "Failed renaming data file");
     goto end;
   }
-  if (dd::recreate_table(thd, table_list->db, table_list->table_name)) {
+  if (dd::recreate_table(&thd, table_list->db, table_list->table_name)) {
     error = send_check_errmsg(thd, table_list, "repair",
                               "Failed generating table from .frm file");
     goto end;
@@ -255,20 +256,20 @@ static int prepare_for_repair(THD *thd, Table_ref *table_list,
     goto end;
   }
 
-  if (thd->locked_tables_list.reopen_tables(thd)) goto end;
+  if (thd.locked_tables_list.reopen_tables(&thd)) goto end;
 
   /*
     Now we should be able to open the partially repaired table
     to finish the repair in the handler later on.
   */
-  if (open_table(thd, table_list, &ot_ctx)) {
+  if (open_table(&thd, table_list, &ot_ctx)) {
     error = send_check_errmsg(thd, table_list, "repair",
                               "Failed to open partially repaired table");
     goto end;
   }
 
 end:
-  thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+  thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
   if (table == &tmp_table) {
     mysql_mutex_lock(&LOCK_open);
     // If we acquired histograms when opening the table we have to release them
@@ -281,7 +282,7 @@ end:
     mysql_mutex_unlock(&LOCK_open);
   }
   /* In case of a temporary table there will be no metadata lock. */
-  if (error && has_mdl_lock) thd->mdl_context.release_transactional_locks();
+  if (error && has_mdl_lock) thd.mdl_context.release_transactional_locks();
 
   return error;
 }
@@ -340,12 +341,12 @@ bool Sql_cmd_analyze_table::drop_histogram(THD *thd, Table_ref *table,
   @retval true An error occurred while sending the result set to the client.
   @retval false The result set was sent to the client.
 */
-static bool send_analyze_table_errors(THD *thd, const char *operator_name,
+static bool send_analyze_table_errors(THD &thd, const char *operator_name,
                                       const char *table_name) {
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   while ((err = it++)) {
     protocol->start_row();
     protocol->store(table_name, system_charset_info);
@@ -356,7 +357,7 @@ static bool send_analyze_table_errors(THD *thd, const char *operator_name,
     protocol->store(err->message_text(), system_charset_info);
     if (protocol->end_row()) return true;
   }
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->reset_condition_info(&thd);
   return false;
 }
 
@@ -387,7 +388,7 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   std::string combined_name(table->db, table->db_length);
   combined_name.append(".");
   combined_name.append(table->table_name, table->table_name_length);
-  if (send_analyze_table_errors(thd, "histogram", combined_name.c_str()))
+  if (send_analyze_table_errors(*thd, "histogram", combined_name.c_str()))
     return true;
 
   Protocol *protocol = thd->get_protocol();
@@ -664,9 +665,9 @@ bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
 
 using Check_result = std::pair<bool, int>;
 template <typename CHECK_FUNC>
-static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
+static Check_result check_for_upgrade(THD &thd, dd::String_type &sname,
                                       dd::String_type &tname, CHECK_FUNC &&cf) {
-  dd::cache::Dictionary_client *dc = thd->dd_client();
+  auto *const dc = thd.dd_client();
 
   const dd::Table *t = nullptr;
   if (dc->acquire(sname, tname, &t)) {
@@ -682,29 +683,29 @@ static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
   }
   DBUG_PRINT("admin",
              ("Table %s (%llu) needs checking", t->name().c_str(), t->id()));
-  int result_code = cf();
+  const auto result_code = cf();
 
   if (result_code != HA_ADMIN_OK && result_code != HA_ADMIN_ALREADY_DONE) {
     DBUG_PRINT("admin", ("result_code: %d", result_code));
     return {false, result_code};
   }
-  Check_result error{true, result_code};
+  const Check_result error{true, result_code};
 
   // Ok we have successfully checked table for upgrade. Record
   // this fact in the DD.
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout)) {
+  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout)) {
     return error;
   }
 
   // Need IX on schema for acquire_for_modification()
-  if (dd::sdi_utils::mdl_lock(thd, MDL_key::SCHEMA, sname, "",
+  if (dd::sdi_utils::mdl_lock(&thd, MDL_key::SCHEMA, sname, "",
                               MDL_INTENTION_EXCLUSIVE)) {
     return error;
   }
 
   // Need X on table so that the last_checked version can be updated
-  if (dd::sdi_utils::mdl_lock(thd, MDL_key::TABLE, sname, tname)) {
+  if (dd::sdi_utils::mdl_lock(&thd, MDL_key::TABLE, sname, tname)) {
     return error;
   }
 
@@ -729,27 +730,27 @@ static Check_result check_for_upgrade(THD *thd, dd::String_type &sname,
   @param[in] table The table to be analyzed.
   @returns true on fatal errors, false otherwise.
  */
-static bool secondary_engine_analyze(THD *thd, Table_ref *table) {
+static bool secondary_engine_analyze(THD &thd, Table_ref *table) {
   const char *op_name = "analyze secondary engine";
   std::string combined_name(table->db, table->db_length);
   combined_name.append(".");
   combined_name.append(table->table_name, table->table_name_length);
 
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
 
   // Reopen table in secondary engine.
-  Open_table_context ot_ctx(thd, MYSQL_OPEN_SECONDARY_ENGINE);
-  TABLE *primary_table = table->table;
+  Open_table_context ot_ctx(&thd, MYSQL_OPEN_SECONDARY_ENGINE);
+  auto *const primary_table = table->table;
   table->table = nullptr;
   // open_table will fail if we are in LOCK TABLES mode.
-  if (thd->locked_tables_mode != LTM_NONE) {
+  if (thd.locked_tables_mode != LTM_NONE) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
-  } else if (!open_table(thd, table, &ot_ctx)) {
+  } else if (!open_table(&thd, table, &ot_ctx)) {
     assert(table->table->s->is_secondary_engine());
     table->table->file->ha_set_primary_handler(primary_table->file);
-    if (table->table->file->ha_external_lock(thd, F_RDLCK) == 0) {
-      int res = table->table->file->ha_analyze(thd, nullptr);
-      table->table->file->ha_external_lock(thd, F_UNLCK);
+    if (table->table->file->ha_external_lock(&thd, F_RDLCK) == 0) {
+      const auto res = table->table->file->ha_analyze(&thd, nullptr);
+      table->table->file->ha_external_lock(&thd, F_UNLCK);
 
       // We ignore that secondary engine has not implemented analyze.
       if (res == HA_ADMIN_NOT_IMPLEMENTED) {
@@ -768,7 +769,7 @@ static bool secondary_engine_analyze(THD *thd, Table_ref *table) {
   }
 
   // If we reach here, there were non-fatal errors.
-  thd->clear_error();  // These errors should not cause statement to fail.
+  thd.clear_error();  // These errors should not cause statement to fail.
   if (send_analyze_table_errors(thd, op_name, combined_name.c_str())) {
     return true;
   }
@@ -792,7 +793,7 @@ static bool mysql_admin_table(
     THD *thd, Table_ref *tables, HA_CHECK_OPT *check_opt,
     const char *operator_name, thr_lock_type lock_type, bool open_for_modify,
     bool repair_table_use_frm, uint extra_open_options,
-    int (*prepare_func)(THD *, Table_ref *, HA_CHECK_OPT *),
+    int (*prepare_func)(THD &, Table_ref *, HA_CHECK_OPT *),
     int (handler::*operator_func)(THD *, HA_CHECK_OPT *), int check_view,
     Alter_info *alter_info, bool need_to_acquire_shared_backup_lock) {
   /*
@@ -1024,7 +1025,7 @@ static bool mysql_admin_table(
 
       if (prepare_func) {
         DBUG_PRINT("admin", ("calling prepare_func"));
-        switch ((*prepare_func)(thd, table, check_opt)) {
+        switch ((*prepare_func)(*thd, table, check_opt)) {
           case 1:  // error, message written to net
             trans_rollback_stmt(thd);
             trans_rollback(thd);
@@ -1208,7 +1209,7 @@ static bool mysql_admin_table(
           dd::String_type tnam =
               dd::make_string_type(table->table->s->table_name);
 
-          Check_result cr = check_for_upgrade(thd, snam, tnam, [&]() {
+          const auto cr = check_for_upgrade(*thd, snam, tnam, [&]() {
             DBUG_PRINT("admin", ("calling operator_func '%s'", operator_name));
             return (table->table->file->*operator_func)(thd, check_opt);
           });
@@ -1268,7 +1269,7 @@ static bool mysql_admin_table(
 
       lex->cleanup_after_one_table_open();
       thd->clear_error();  // these errors shouldn't get client
-      if (send_analyze_table_errors(thd, operator_name, table_name)) goto err;
+      if (send_analyze_table_errors(*thd, operator_name, table_name)) goto err;
       protocol->start_row();
       protocol->store(table_name, system_charset_info);
       protocol->store(operator_name, system_charset_info);
@@ -1642,7 +1643,7 @@ static bool mysql_admin_table(
           table->table->s->has_secondary_engine() &&
           table->table->s->secondary_load &&
           thd->variables.enable_secondary_engine_statistics) {
-        if (secondary_engine_analyze(thd, table)) {
+        if (secondary_engine_analyze(*thd, table)) {
           goto err;
         }
       }
@@ -1766,7 +1767,7 @@ bool Sql_cmd_analyze_table::set_histogram_fields(List<String> *fields) {
 
   @returns True if error, false if success.
 */
-static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
+static bool open_table_and_lock_histograms(THD &thd, Table_ref *table,
                                            histograms::results_map &results) {
   if (table->next_local != nullptr) {
     // Only one table can be specified for ANALYZE TABLE ... UPDATE/DROP
@@ -1780,7 +1781,7 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
     return true;
   }
 
-  if (read_only || thd->tx_read_only) {
+  if (read_only || thd.tx_read_only) {
     // Do not try to update histograms when in read_only mode.
     results.emplace("", histograms::Message::SERVER_READ_ONLY);
     return true;
@@ -1797,7 +1798,7 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
     return true;
   }
 
-  if (open_and_lock_tables(thd, table, 0)) {
+  if (open_and_lock_tables(&thd, table, 0)) {
     return true;
   }
 
@@ -1809,7 +1810,7 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
   }
 
   assert(table->table != nullptr);
-  TABLE *tbl = table->table;
+  auto *const tbl = table->table;
 
   if (tbl->s->encrypt_type.length > 0 &&
       my_strcasecmp(system_charset_info, "n", tbl->s->encrypt_type.str) != 0) {
@@ -1819,19 +1820,19 @@ static bool open_table_and_lock_histograms(THD *thd, Table_ref *table,
 
   MDL_request_list mdl_requests;
   for (size_t i = 0; i < tbl->s->fields; ++i) {
-    const Field *field = tbl->s->field[i];
+    const auto *const field = tbl->s->field[i];
     if (field->is_hidden_by_system()) continue;
     MDL_key mdl_key;
     dd::Column_statistics::create_mdl_key(
         tbl->s->db.str, tbl->s->table_name.str, field->field_name, &mdl_key);
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    auto *const request = new (thd.mem_root) MDL_request;
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_EXCLUSIVE, MDL_STATEMENT);
     mdl_requests.push_front(request);
   }
 
   DBUG_EXECUTE_IF("histogram_fail_during_lock_for_write", { return true; });
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout)) {
     return true;
   }
   return false;
@@ -1868,7 +1869,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
     close_thread_tables(thd);
   });
 
-  if (open_table_and_lock_histograms(thd, table, results)) return true;
+  if (open_table_and_lock_histograms(*thd, table, results)) return true;
   DEBUG_SYNC(thd, "histogram_update_mdl_acquired");
 
   // UPDATE/DROP histograms. Commit on success. Rollback on error.
@@ -1924,7 +1925,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
       table->table != nullptr && table->table->s->has_secondary_engine() &&
       table->table->s->secondary_load &&
       thd->variables.enable_secondary_engine_statistics) {
-    secondary_error = secondary_engine_analyze(thd, table);
+    secondary_error = secondary_engine_analyze(*thd, table);
   }
 
   close_thread_tables(thd);
@@ -2005,20 +2006,20 @@ error:
     true  error
 */
 
-static bool check_optimize_table_access(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
-  Security_context *sctx = thd->security_context();
+static bool check_optimize_table_access(THD &thd) {
+  auto *const first_table = thd.lex->query_block->get_table_list();
+  auto *const sctx = thd.security_context();
 
   /* For OPTIMIZE LOCAL|NO_WRITE_TO_BINLOG TABLE, we check for
      OPTIMIZE_LOCAL_TABLE privilege and for OPTIMIZE TABLE we check
      for SELECT and INSERT */
-  if (thd->lex->no_write_to_binlog) {
+  if (thd.lex->no_write_to_binlog) {
     if (!sctx->has_global_grant(STRING_WITH_LEN("OPTIMIZE_LOCAL_TABLE"))
              .first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "OPTIMIZE_LOCAL_TABLE");
       return true;
     }
-  } else if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table,
+  } else if (check_table_access(&thd, SELECT_ACL | INSERT_ACL, first_table,
                                 false, UINT_MAX, false))
     return true;
 
@@ -2030,7 +2031,7 @@ bool Sql_cmd_optimize_table::execute(THD *thd) {
   bool res = true;
   DBUG_TRACE;
 
-  if (check_optimize_table_access(thd)) goto error; /* purecov: inspected */
+  if (check_optimize_table_access(*thd)) goto error; /* purecov: inspected */
 
   thd->enable_slow_log = opt_log_slow_admin_statements;
   res = (specialflag & SPECIAL_NO_NEW_FUNC)
