@@ -785,13 +785,13 @@ bool log_and_commit_acl_ddl(
   return result;
 }
 
-static void get_grantor(THD *thd, char *grantor) {
-  const char *user = thd->security_context()->user().str;
-  const char *host = thd->security_context()->host_or_ip().str;
+static void get_grantor(THD &thd, char *grantor) {
+  const char *user = thd.security_context()->user().str;
+  const char *host = thd.security_context()->host_or_ip().str;
 
-  if (thd->slave_thread && thd->has_invoker()) {
-    user = thd->get_invoker_user().str;
-    host = thd->get_invoker_host().str;
+  if (thd.slave_thread && thd.has_invoker()) {
+    user = thd.get_invoker_user().str;
+    host = thd.get_invoker_host().str;
   }
   strxmov(grantor, user, "@", host, NullS);
 }
@@ -1168,7 +1168,7 @@ int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
   key_copy(user_key, table->record[0], table->key_info,
            table->key_info->key_length);
 
-  get_grantor(thd, grantor);
+  get_grantor(*thd, grantor);
   error = table->file->ha_index_init(0, true);
   DBUG_EXECUTE_IF("wl7158_replace_proxies_priv_table_1",
                   table->file->ha_index_end();
@@ -1583,7 +1583,7 @@ static int compatibility_replace_table_table(
 
   if (table_intact.check(table, ACL_TABLES::TABLE_TABLES_PRIV)) return -1;
 
-  get_grantor(thd, grantor);
+  get_grantor(*thd, grantor);
   /*
     The following should always succeed as new users are created before
     this function is called!
@@ -1757,7 +1757,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
 
   if (table_intact.check(table, ACL_TABLES::TABLE_TABLES_PRIV)) return -1;
 
-  get_grantor(thd, grantor);
+  get_grantor(*thd, grantor);
   /*
     The following should always succeed as new users are created before
     this function is called!
@@ -1925,7 +1925,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
 
   if (table_intact.check(table, ACL_TABLES::TABLE_PROCS_PRIV)) return -1;
 
-  get_grantor(thd, grantor);
+  get_grantor(*thd, grantor);
   /*
     New users are created before this function is called.
 
