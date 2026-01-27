@@ -110,7 +110,7 @@ struct handle_bootstrap_args {
   bool m_bootstrap_error;
 };
 
-static int process_iterator(THD *thd, Command_iterator *it,
+static int process_iterator(THD &thd, Command_iterator *it,
                             bool enforce_invariants);
 
 static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
@@ -156,7 +156,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
     const Disable_sql_log_bin_guard disable_sql_log_bin(&thd);
 
     Compiled_in_command_iterator comp_iter;
-    rc = process_iterator(&thd, &comp_iter, true);
+    rc = process_iterator(thd, &comp_iter, true);
 
     thd.system_thread = SYSTEM_THREAD_INIT_FILE;
 
@@ -182,7 +182,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
 
     File_command_iterator file_iter(args->m_file_name, args->m_file,
                                     mysql_file_fgets_fn);
-    rc = process_iterator(&thd, &file_iter, false);
+    rc = process_iterator(thd, &file_iter, false);
 
     sysd::notify("STATUS=Execution of SQL Commands from Init-file ",
                  rc ? "unsuccessful" : "successful", "\n");
@@ -194,16 +194,16 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
   return false;
 }
 
-static int process_iterator(THD *thd, Command_iterator *it,
+static int process_iterator(THD &thd, Command_iterator *it,
                             bool enforce_invariants [[maybe_unused]]) {
   std::string query;
   Key_length_error_handler error_handler;
   bool error = false;
 
-  const bool saved_sql_log_bin [[maybe_unused]] = thd->variables.sql_log_bin;
+  const bool saved_sql_log_bin [[maybe_unused]] = thd.variables.sql_log_bin;
   const ulonglong invariant_bits [[maybe_unused]] = OPTION_BIN_LOG;
   const ulonglong saved_option_bits [[maybe_unused]] =
-      thd->variables.option_bits & invariant_bits;
+      thd.variables.option_bits & invariant_bits;
 
   it->begin();
 
@@ -226,16 +226,16 @@ static int process_iterator(THD *thd, Command_iterator *it,
         previous query.
         We must clear the error status to report the bootstrap error.
       */
-      thd->get_stmt_da()->reset_diagnostics_area();
+      thd.get_stmt_da()->reset_diagnostics_area();
 
       it->report_error_details(bootstrap_log_error);
 
-      thd->send_statement_status();
+      thd.send_statement_status();
       error = true;
       break;
     }
 
-    char *query_copy = static_cast<char *>(thd->alloc(query.length() + 1));
+    auto *const query_copy = static_cast<char *>(thd.alloc(query.length() + 1));
     if (query_copy == nullptr) {
       /* purecov: begin inspected */
       error = true;
@@ -244,34 +244,34 @@ static int process_iterator(THD *thd, Command_iterator *it,
     }
     memcpy(query_copy, query.c_str(), query.length());
     query_copy[query.length()] = '\0';
-    thd->set_query(query_copy, query.length());
-    thd->set_query_id(next_query_id());
-    DBUG_PRINT("query", ("%-.4096s", thd->query().str));
+    thd.set_query(query_copy, query.length());
+    thd.set_query_id(next_query_id());
+    DBUG_PRINT("query", ("%-.4096s", thd.query().str));
 #if defined(ENABLED_PROFILING)
-    thd->profiling->start_new_query();
-    thd->profiling->set_query_source(thd->query().str, thd->query().length);
+    thd.profiling->start_new_query();
+    thd.profiling->set_query_source(thd.query().str, thd.query().length);
 #endif
 
-    thd->set_time();
+    thd.set_time();
     Parser_state parser_state;
-    if (parser_state.init(thd, thd->query().str, thd->query().length)) {
+    if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
       /* purecov: begin inspected */
-      thd->send_statement_status();
+      thd.send_statement_status();
       error = true;
       break;
       /* purecov: end */
     }
 
     // Ignore ER_TOO_LONG_KEY for system tables.
-    thd->push_internal_handler(&error_handler);
-    dispatch_sql_command(thd, &parser_state);
-    thd->pop_internal_handler();
+    thd.push_internal_handler(&error_handler);
+    dispatch_sql_command(&thd, &parser_state);
+    thd.pop_internal_handler();
 
-    error = thd->is_error();
-    thd->send_statement_status();
+    error = thd.is_error();
+    thd.send_statement_status();
 
 #if defined(ENABLED_PROFILING)
-    thd->profiling->finish_current_query();
+    thd.profiling->finish_current_query();
 #endif
 
     if (error) {
@@ -282,7 +282,7 @@ static int process_iterator(THD *thd, Command_iterator *it,
       break;
     }
 
-    thd->mem_root->ClearForReuse();
+    thd.mem_root->ClearForReuse();
 
     /*
       Make sure bootstrap statements do not change binlog options.
@@ -290,10 +290,10 @@ static int process_iterator(THD *thd, Command_iterator *it,
     */
     assert(
         !enforce_invariants ||
-        (saved_option_bits == (thd->variables.option_bits & invariant_bits)));
+        (saved_option_bits == (thd.variables.option_bits & invariant_bits)));
 
     assert(!enforce_invariants ||
-           (saved_sql_log_bin == thd->variables.sql_log_bin));
+           (saved_sql_log_bin == thd.variables.sql_log_bin));
   }
 
   it->end();
