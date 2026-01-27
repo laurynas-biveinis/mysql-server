@@ -1243,7 +1243,7 @@ static bool fill_dd_foreign_keys_from_create_fields(
 */
 
 template <typename T>
-static bool fill_dd_tablespace_id_or_name(THD *thd, T *obj, handlerton *hton,
+static bool fill_dd_tablespace_id_or_name(THD &thd, T *obj, handlerton *hton,
                                           const char *tablespace_name,
                                           bool is_temporary_table) {
   DBUG_TRACE;
@@ -1266,8 +1266,8 @@ static bool fill_dd_tablespace_id_or_name(THD *thd, T *obj, handlerton *hton,
        also store the innodb_file_per_table tablespace name here since it
        is not a name of a real tablespace.
   */
-  const char *innodb_prefix = "innodb_file_per_table";
-  dd::Properties *options = &obj->options();
+  const char *const innodb_prefix = "innodb_file_per_table";
+  dd::Properties *const options = &obj->options();
 
   if (hton->alter_tablespace && !is_temporary_table &&
       strncmp(tablespace_name, innodb_prefix, strlen(innodb_prefix)) != 0) {
@@ -1277,13 +1277,13 @@ static bool fill_dd_tablespace_id_or_name(THD *thd, T *obj, handlerton *hton,
       tablespace name is not IX locked. When setting tablespace id
       for dd::Partition, we acquire IX lock here.
     */
-    assert(thd->mdl_context.owns_equal_or_stronger_lock(
+    assert(thd.mdl_context.owns_equal_or_stronger_lock(
         MDL_key::TABLESPACE, "", tablespace_name, MDL_INTENTION_EXCLUSIVE));
 
     // Acquire tablespace.
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Tablespace *ts_obj = nullptr;
-    if (thd->dd_client()->acquire(tablespace_name, &ts_obj)) {
+    if (thd.dd_client()->acquire(tablespace_name, &ts_obj)) {
       // acquire() always fails with a error being reported.
       return true;
     }
@@ -1407,17 +1407,16 @@ static bool add_part_col_vals(partition_info *part_info,
   return false;
 }
 
-static void collect_partition_expr(const THD *thd, List<char> &field_list,
+static void collect_partition_expr(const THD &thd, List<char> &field_list,
                                    String *str) {
   List_iterator<char> part_it(field_list);
-  ulong no_fields = field_list.elements;
+  auto no_fields = field_list.elements;
   const char *field_str;
   str->length(0);
   while ((field_str = part_it++)) {
-    append_identifier(thd, str, field_str, strlen(field_str));
+    append_identifier(&thd, str, field_str, strlen(field_str));
     if (--no_fields != 0) str->append(",");
   }
-  return;
 }
 
 /**
@@ -1434,7 +1433,7 @@ static void collect_partition_expr(const THD *thd, List<char> &field_list,
 */
 
 static bool fill_dd_partition_from_create_info(
-    THD *thd, dd::Table *tab_obj, const HA_CREATE_INFO *create_info,
+    THD &thd, dd::Table *tab_obj, const HA_CREATE_INFO *create_info,
     const List<Create_field> &create_fields, partition_info *part_info) {
   // TODO-PARTITION: move into partitioning service, WL#4827
   // TODO-PARTITION: Change partition_info, partition_element,
@@ -1513,7 +1512,7 @@ static bool fill_dd_partition_from_create_info(
 
       // Turn off ANSI_QUOTES and other SQL modes which affect printing of
       // expressions.
-      Sql_mode_parse_guard parse_guard(thd);
+      Sql_mode_parse_guard parse_guard(&thd);
 
       /*
         Because there are lifetime issues with CREATE TABLE and ALTER TABLE
@@ -1530,7 +1529,7 @@ static bool fill_dd_partition_from_create_info(
       // No point in including schema and table name for identifiers
       // since any columns must be in this table.
       part_info->part_expr->print(
-          thd, &tmp,
+          &thd, &tmp,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
 
       if (saved != nullptr)
@@ -1589,12 +1588,12 @@ static bool fill_dd_partition_from_create_info(
       } else {
         // Turn off ANSI_QUOTES and other SQL modes which affect printing of
         // expressions.
-        Sql_mode_parse_guard parse_guard(thd);
+        Sql_mode_parse_guard parse_guard(&thd);
 
         // No point in including schema and table name for identifiers
         // since any columns must be in this table.
         part_info->subpart_expr->print(
-            thd, &tmp,
+            &thd, &tmp,
             enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
 
         if (tmp.numchars() > PARTITION_EXPR_CHAR_LEN) {
@@ -1627,13 +1626,13 @@ static bool fill_dd_partition_from_create_info(
       String part_desc_res(buff, sizeof(buff), cs);
       String part_desc_str;
 
-      auto have_attr_changed = [thd](bool ci_list_of_fields,
-                                     bool pi_list_of_fields,
-                                     List<char> &ci_field_list,
-                                     List<char> &pi_field_list,
-                                     const char *ci_func_string,
-                                     const char *pi_func_string,
-                                     size_t pi_func_len) {
+      auto have_attr_changed = [&thd](bool ci_list_of_fields,
+                                      bool pi_list_of_fields,
+                                      List<char> &ci_field_list,
+                                      List<char> &pi_field_list,
+                                      const char *ci_func_string,
+                                      const char *pi_func_string,
+                                      size_t pi_func_len) {
         bool retval = false;
         if (pi_list_of_fields) {
           retval =
@@ -1652,15 +1651,15 @@ static bool fill_dd_partition_from_create_info(
           retval =
               (ci_func_string == nullptr)
                   ? true
-                  : [&ci_func_string, &pi_func_string, pi_func_len, thd]() {
-                      auto normalize_name = [thd](std::string_view attr_name) {
+                  : [&ci_func_string, &pi_func_string, pi_func_len, &thd]() {
+                      auto normalize_name = [&thd](std::string_view attr_name) {
                         const std::string_view delim =
-                            (thd->variables.sql_mode & MODE_ANSI_QUOTES) ? "\""
-                                                                         : "`";
-                        size_t first_delim_pos = attr_name.find(delim);
-                        const unsigned end_pos_of_first_delim =
+                            (thd.variables.sql_mode & MODE_ANSI_QUOTES) ? "\""
+                                                                        : "`";
+                        const auto first_delim_pos = attr_name.find(delim);
+                        const auto end_pos_of_first_delim =
                             first_delim_pos + delim.length();
-                        size_t last_delim_pos =
+                        const auto last_delim_pos =
                             attr_name.find(delim, end_pos_of_first_delim);
                         return attr_name.substr(
                             end_pos_of_first_delim,
@@ -2159,7 +2158,7 @@ bool invalid_tablespace_usage(THD *thd, const dd::String_type &schema_name,
 
 /** Fill dd::Table object from mysql_prepare_create_table() output. */
 static bool fill_dd_table_from_create_info(
-    THD *thd, dd::Table *tab_obj, const dd::String_type &table_name,
+    THD &thd, dd::Table *tab_obj, const dd::String_type &table_name,
     const dd::String_type &schema_name, const HA_CREATE_INFO *create_info,
     const List<Create_field> &create_fields, const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -2176,9 +2175,9 @@ static bool fill_dd_table_from_create_info(
   // constructor.
 
   // Storing real storage engine name in tab_obj.
-  handlerton *hton = thd->work_part_info
-                         ? thd->work_part_info->default_engine_type
-                         : create_info->db_type;
+  handlerton *const hton = thd.work_part_info
+                               ? thd.work_part_info->default_engine_type
+                               : create_info->db_type;
   assert(hton && ha_storage_engine_is_enabled(hton));
   tab_obj->set_engine(ha_resolve_storage_engine_name(hton));
 
@@ -2361,7 +2360,7 @@ static bool fill_dd_table_from_create_info(
   //       expensive table rebuilds by ALTER TABLE.
 
   // Add field definitions
-  if (fill_dd_columns_from_create_fields(thd, tab_obj, create_fields, file))
+  if (fill_dd_columns_from_create_fields(&thd, tab_obj, create_fields, file))
     return true;
 
   /*
@@ -2369,14 +2368,14 @@ static bool fill_dd_table_from_create_info(
     system in an engine that does not support it. The function will call
     my_error in case of any errors.
   */
-  if (engine_supports_provided_srs_id(*thd, *tab_obj, file)) return true;
+  if (engine_supports_provided_srs_id(thd, *tab_obj, file)) return true;
 
   // Add index definitions
-  fill_dd_indexes_from_keyinfo(thd, tab_obj, keys, keyinfo, create_fields,
+  fill_dd_indexes_from_keyinfo(&thd, tab_obj, keys, keyinfo, create_fields,
                                file);
 
   // Add check constraints.
-  if (fill_dd_check_constraints(thd, tab_obj, check_cons_spec)) return true;
+  if (fill_dd_check_constraints(&thd, tab_obj, check_cons_spec)) return true;
 
   // Only add foreign key definitions for engines that support it.
   if (ha_check_storage_engine_flag(create_info->db_type,
@@ -2391,7 +2390,7 @@ static bool fill_dd_table_from_create_info(
           create_info->options & HA_LEX_CREATE_TMP_TABLE))
     return true;
 
-  if (invalid_tablespace_usage(thd, schema_name, table_name, create_info))
+  if (invalid_tablespace_usage(&thd, schema_name, table_name, create_info))
     return true;
 
   /*
@@ -2403,7 +2402,7 @@ static bool fill_dd_table_from_create_info(
     show_gipk_in_create_table_and_information_schema=OFF mode.
   */
   if (table_def_has_generated_invisible_primary_key(
-          thd, create_info->db_type, create_fields, keys, keyinfo)) {
+          &thd, create_info->db_type, create_fields, keys, keyinfo)) {
     // Set "gipk" option for the table.
     table_options->set("gipk", true);
 
@@ -2436,7 +2435,7 @@ static bool fill_dd_table_from_create_info(
 
   // Add partition definitions
   if (fill_dd_partition_from_create_info(thd, tab_obj, create_info,
-                                         create_fields, thd->work_part_info))
+                                         create_fields, thd.work_part_info))
     return true;
 
   return false;
@@ -2456,12 +2455,12 @@ static bool fill_dd_table_from_create_info(
 
   @returns true if error, false otherwise.
 */
-static bool get_se_private_data(THD *thd, dd::Table *tab_obj) {
+static bool get_se_private_data(THD &thd, dd::Table *tab_obj) {
   using dd::tables::DD_properties;
   std::unique_ptr<dd::Properties> sys_tbl_props;
   bool exists = false;
   String_type tbl_prop_str;
-  if (dd::tables::DD_properties::instance().get(thd, "SYSTEM_TABLES",
+  if (dd::tables::DD_properties::instance().get(&thd, "SYSTEM_TABLES",
                                                 &sys_tbl_props, &exists) ||
       !exists || sys_tbl_props->get(tab_obj->name(), &tbl_prop_str)) {
     my_error(ER_DD_METADATA_NOT_FOUND, MYF(0), tab_obj->name().c_str());
@@ -2518,14 +2517,14 @@ static bool get_se_private_data(THD *thd, dd::Table *tab_obj) {
 }
 
 static std::unique_ptr<dd::Table> create_dd_system_table(
-    THD *thd, const dd::Schema &system_schema,
+    THD &thd, const dd::Schema &system_schema,
     const dd::String_type &table_name, HA_CREATE_INFO *create_info,
     const List<Create_field> &create_fields, const KEY *keyinfo, uint keys,
     const FOREIGN_KEY *fk_keyinfo, uint fk_keys,
     const Sql_check_constraint_spec_list *check_cons_spec, handler *file,
     const dd::Object_table &dd_table) {
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(system_schema.create_table(thd));
+  std::unique_ptr<dd::Table> tab_obj(system_schema.create_table(&thd));
 
   // Set to be hidden if appropriate.
   tab_obj->set_hidden(dd_table.is_hidden()
@@ -2543,7 +2542,7 @@ static std::unique_ptr<dd::Table> create_dd_system_table(
     from the SE, and store it in the dd_properties table at a later stage.
     Otherwise, get the SE private data from the 'dd_properties' table.
   */
-  const System_tables::Types *table_type =
+  const auto *const table_type =
       System_tables::instance()->find_type(system_schema.name(), table_name);
   if (opt_initialize ||
       (table_type != nullptr && *table_type == System_tables::Types::INERT)) {
@@ -2556,7 +2555,7 @@ static std::unique_ptr<dd::Table> create_dd_system_table(
   }
 
   // Register the se private id with the DDSE.
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  handlerton *const ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->dict_register_dd_table_id == nullptr) return nullptr;
   ddse->dict_register_dd_table_id(tab_obj->se_private_id());
 
@@ -2590,7 +2589,7 @@ std::unique_ptr<dd::Table> create_dd_user_table(
   if (is_server_ps_table_name(sch_obj.name(), table_name))
     performance_schema::set_PS_version_for_table(&tab_obj->options());
 
-  if (fill_dd_table_from_create_info(thd, tab_obj.get(), table_name,
+  if (fill_dd_table_from_create_info(*thd, tab_obj.get(), table_name,
                                      sch_obj.name(), create_info, create_fields,
                                      keyinfo, keys, keys_onoff, fk_keyinfo,
                                      fk_keys, check_cons_spec, file))
@@ -2611,7 +2610,7 @@ std::unique_ptr<dd::Table> create_table(
       dict->get_dd_table(sch_obj.name(), table_name);
 
   return dd_table
-             ? create_dd_system_table(thd, sch_obj, table_name, create_info,
+             ? create_dd_system_table(*thd, sch_obj, table_name, create_info,
                                       create_fields, keyinfo, keys, fk_keyinfo,
                                       fk_keys, check_cons_spec, file, *dd_table)
              : create_dd_user_table(thd, sch_obj, table_name, create_info,
@@ -2630,7 +2629,7 @@ std::unique_ptr<dd::Table> create_tmp_table(
 
   tab_obj->set_is_temporary(true);
 
-  if (fill_dd_table_from_create_info(thd, tab_obj.get(), table_name,
+  if (fill_dd_table_from_create_info(*thd, tab_obj.get(), table_name,
                                      sch_obj.name(), create_info, create_fields,
                                      keyinfo, keys, keys_onoff, nullptr, 0,
                                      check_cons_spec, file))
@@ -2680,7 +2679,7 @@ bool is_generated_foreign_key_name(const char *table_name,
 }
 
 #ifndef NDEBUG
-static bool is_foreign_key_name_locked(THD *thd, const char *db,
+static bool is_foreign_key_name_locked(THD &thd, const char *db,
                                        const char *fk_name) {
   char db_name_buff[NAME_LEN + 1], fk_name_buff[NAME_LEN + 1];
   my_stpcpy(db_name_buff, db);
@@ -2688,7 +2687,7 @@ static bool is_foreign_key_name_locked(THD *thd, const char *db,
     my_casedn_str(system_charset_info, db_name_buff);
   my_stpcpy(fk_name_buff, fk_name);
   my_casedn_str(system_charset_info, fk_name_buff);
-  return thd->mdl_context.owns_equal_or_stronger_lock(
+  return thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::FOREIGN_KEY, db_name_buff, fk_name_buff, MDL_EXCLUSIVE);
 }
 #endif
@@ -2718,7 +2717,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
       if foreign key name is not generated and we are not moving
       table between databases) however it holds.
     */
-    assert(is_foreign_key_name_locked(thd, old_db, fk->name().c_str()));
+    assert(is_foreign_key_name_locked(*thd, old_db, fk->name().c_str()));
 
     if (is_generated_foreign_key_name(old_table_name_norm,
                                       old_table_name_norm_len, hton, *fk)) {
@@ -2736,7 +2735,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
       }
 
       // We should have lock on the new name as well.
-      assert(is_foreign_key_name_locked(thd, new_db, new_name.c_str()));
+      assert(is_foreign_key_name_locked(*thd, new_db, new_name.c_str()));
 
       fk->set_name(new_name);
     }
@@ -2746,7 +2745,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
         If we are moving table between databases we should have lock on
         the foreign key name in new database.
       */
-      assert(is_foreign_key_name_locked(thd, new_db, fk->name().c_str()));
+      assert(is_foreign_key_name_locked(*thd, new_db, fk->name().c_str()));
     }
 #endif
   }
