@@ -189,14 +189,14 @@ class Cmp_splocal_locations {
 
   @retval true in case of out of memory error.
 */
-static bool subst_spvars(THD *thd, sp_instr *instr, LEX_CSTRING query_str) {
+static bool subst_spvars(THD &thd, sp_instr *instr, LEX_CSTRING query_str) {
   // Stack-local array, does not need instrumentation.
   Prealloced_array<Item_splocal *, 16> sp_vars_uses(PSI_NOT_INSTRUMENTED);
 
   /* Find all instances of Item_splocal used in this statement */
   for (Item *item = instr->m_arena.item_list(); item; item = item->next_free) {
     if (item->is_splocal()) {
-      Item_splocal *item_spl = (Item_splocal *)item;
+      auto *const item_spl = static_cast<Item_splocal *>(item);
       if (item_spl->pos_in_query) sp_vars_uses.push_back(item_spl);
     }
   }
@@ -216,7 +216,7 @@ static bool subst_spvars(THD *thd, sp_instr *instr, LEX_CSTRING query_str) {
   const char *cur = query_str.str;
   int prev_pos = 0;
   bool res = false;
-  thd->query_name_consts = 0;
+  thd.query_name_consts = 0;
 
   for (Item_splocal **splocal = sp_vars_uses.begin();
        splocal != sp_vars_uses.end(); splocal++) {
@@ -230,7 +230,7 @@ static bool subst_spvars(THD *thd, sp_instr *instr, LEX_CSTRING query_str) {
     res |= qbuf.append(cur + prev_pos, (*splocal)->pos_in_query - prev_pos);
     prev_pos = (*splocal)->pos_in_query + (*splocal)->len_in_query;
 
-    res |= (*splocal)->fix_fields(thd, (Item **)splocal);
+    res |= (*splocal)->fix_fields(&thd, reinterpret_cast<Item **>(splocal));
     if (res) break;
 
     if ((*splocal)->limit_clause_param) {
@@ -247,7 +247,7 @@ static bool subst_spvars(THD *thd, sp_instr *instr, LEX_CSTRING query_str) {
     if (res) break;
 
     val = (*splocal)->this_item();
-    str_value = sp_get_item_value(thd, val, &str_value_holder);
+    str_value = sp_get_item_value(&thd, val, &str_value_holder);
     if (str_value)
       res |= qbuf.append(*str_value);
     else
@@ -255,19 +255,19 @@ static bool subst_spvars(THD *thd, sp_instr *instr, LEX_CSTRING query_str) {
     res |= qbuf.append(')');
     if (res) break;
 
-    thd->query_name_consts++;
+    thd.query_name_consts++;
   }
   if (res || qbuf.append(cur + prev_pos, query_str.length - prev_pos))
     return true;
 
   char *pbuf;
-  if ((pbuf = static_cast<char *>(thd->alloc(qbuf.length() + 1)))) {
+  if ((pbuf = static_cast<char *>(thd.alloc(qbuf.length() + 1)))) {
     memcpy(pbuf, qbuf.ptr(), qbuf.length());
     pbuf[qbuf.length()] = 0;
   } else
     return true;
 
-  thd->set_query(pbuf, qbuf.length());
+  thd.set_query(pbuf, qbuf.length());
 
   return false;
 }
@@ -1019,7 +1019,7 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
     If we need to do a substitution but can't (OOM), give up.
   */
 
-  if (need_subst && subst_spvars(thd, this, m_query)) return true;
+  if (need_subst && subst_spvars(*thd, this, m_query)) return true;
 
   if (unlikely((thd->variables.option_bits & OPTION_LOG_OFF) == 0))
     query_logger.general_log_write(thd, COM_QUERY, thd->query().str,
@@ -1041,7 +1041,7 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
       unlikely event of subst_spvars() failing (OOM), we'll try to log
       the unmodified statement instead.
     */
-    if (!need_subst) rc = subst_spvars(thd, this, m_query);
+    if (!need_subst) rc = subst_spvars(*thd, this, m_query);
     /*
       We currently do not support --log-slow-extra for this case,
       and therefore pass in a null-pointer instead of a pointer to
