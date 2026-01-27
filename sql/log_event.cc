@@ -235,7 +235,7 @@ TYPELIB binlog_checksum_typelib = {
 #define FMT_G_BUFSIZE(PREC) (3 + (PREC) + 5 + 1)
 
 #if defined(MYSQL_SERVER)
-static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd);
+static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd);
 
 static const char *HA_ERR(int i) {
   /*
@@ -443,7 +443,7 @@ static void inline slave_rows_error_report(enum loglevel level, int ha_error,
   @retval true if the passed db is rewritten.
   @retval false if the passed db is not rewritten.
 */
-static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
+static bool set_thd_db(THD &thd, const char *db, size_t db_len) {
   bool need_increase_counter = false;
   char lcase_db_buf[NAME_LEN + 1];
   LEX_CSTRING new_db;
@@ -456,9 +456,9 @@ static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
     new_db.str = db;
 
   /* This function is called by a slave thread. */
-  assert(thd->rli_slave);
+  assert(thd.rli_slave);
 
-  Rpl_filter *rpl_filter = thd->rli_slave->rpl_filter;
+  auto *const rpl_filter = thd.rli_slave->rpl_filter;
   new_db.str = rpl_filter->get_rewrite_db(new_db.str, &new_db.length);
 
   if (lower_case_table_names) {
@@ -469,7 +469,7 @@ static bool set_thd_db(THD *thd, const char *db, size_t db_len) {
     if (strcmp(db, new_db.str)) need_increase_counter = true;
   }
 
-  thd->set_db(new_db);
+  thd.set_db(new_db);
 
   return need_increase_counter;
 }
@@ -551,9 +551,9 @@ static inline void pretty_print_identifier(IO_CACHE *cache, const char *str,
 
 #if defined(MYSQL_SERVER)
 
-static void clear_all_errors(THD *thd, Relay_log_info *rli) {
-  thd->is_slave_error = false;
-  thd->clear_error();
+static void clear_all_errors(THD &thd, Relay_log_info *rli) {
+  thd.is_slave_error = false;
+  thd.clear_error();
   rli->clear_error();
   if (rli->workers_array_initialized) {
     for (size_t i = 0; i < rli->get_worker_count(); i++) {
@@ -619,13 +619,14 @@ int ignored_error_code(int err_code) {
   mapping is not found, it uses the ER_UNKNOWN_ERROR and prints out a
   warning message.
 */
-static int convert_handler_error(int error, THD *thd, TABLE *table) {
-  uint actual_error = (thd->is_error() ? thd->get_stmt_da()->mysql_errno() : 0);
+static int convert_handler_error(int error, THD &thd, TABLE *table) {
+  auto actual_error =
+      static_cast<uint>(thd.is_error() ? thd.get_stmt_da()->mysql_errno() : 0);
 
   if (actual_error == 0) {
     table->file->print_error(error, MYF(0));
-    actual_error = (thd->is_error() ? thd->get_stmt_da()->mysql_errno()
-                                    : ER_UNKNOWN_ERROR);
+    actual_error = (thd.is_error() ? thd.get_stmt_da()->mysql_errno()
+                                   : ER_UNKNOWN_ERROR);
     if (actual_error == ER_UNKNOWN_ERROR)
       LogErr(WARNING_LEVEL, ER_UNKNOWN_ERROR_DETECTED_IN_SE, error);
   }
@@ -4203,10 +4204,10 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli) {
   handled silently
 */
 
-static bool is_silent_error(THD *thd) {
+static bool is_silent_error(THD &thd) {
   DBUG_TRACE;
   Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+      thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   while ((err = it++)) {
     DBUG_PRINT("info", ("has condition %d %s", err->mysql_errno(),
@@ -4283,7 +4284,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     goto end;
   }
 
-  need_inc_rewrite_db_filter_counter = set_thd_db(thd, db, db_len);
+  need_inc_rewrite_db_filter_counter = set_thd_db(*thd, db, db_len);
 
   /*
     Setting the character set and collation of the current database thd->db.
@@ -4309,7 +4310,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     todo: such cleanup should not be specific to Query event and therefore
           is preferable at a common with other event pre-execution point
   */
-  clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+  clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
   thd->get_stmt_da()->reset_diagnostics_area();
   thd->get_stmt_da()->reset_statement_cond_count();
 
@@ -4322,7 +4323,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     int error;
     char llbuff[22];
     if ((error =
-             rows_event_stmt_cleanup(const_cast<Relay_log_info *>(rli), thd))) {
+             rows_event_stmt_cleanup(const_cast<Relay_log_info *>(rli), *thd))) {
       char buff[MAX_SLAVE_ERRMSG]{0};
       const char *buff_end = buff + sizeof(buff);
       char *slider = buff;
@@ -4703,7 +4704,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
       */
       if (mysql_test_parse_for_slave(thd))
         clear_all_errors(
-            thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
+            *thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
       else {
         rli->report(ERROR_LEVEL, ER_ERROR_ON_SOURCE,
                     ER_THD(thd, ER_ERROR_ON_SOURCE), expected_error,
@@ -4806,7 +4807,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
             "The actual error is %s with ",
             ER_THD_NONCONST(thd, expected_error), expected_error,
             thd->get_stmt_da()->message_text());
-        clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+        clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       }
     }
     /*
@@ -4832,14 +4833,14 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
                       get_type_str(), thd->get_stmt_da()->message_text());
       }
       has_ddl_committed = false;  // The same comments as above.
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       thd->killed = THD::NOT_KILLED;
     }
     /*
       Other cases: mostly we expected no error and get one.
     */
     else if (thd->is_slave_error || thd->is_fatal_error()) {
-      if (!is_silent_error(thd)) {
+      if (!is_silent_error(*thd)) {
         rli->report(ERROR_LEVEL, actual_error,
                     "Error '%s' on query. Default database: '%s'. Query: '%s'",
                     (actual_error ? thd->get_stmt_da()->message_text()
@@ -6946,11 +6947,12 @@ int Append_block_log_event::get_create_or_append() const {
   @return false If either row format is required or no FILE privileges and
   therefore file is not to be created.
 */
-static bool is_load_data_file_allowed(THD *thd, Relay_log_info const *rli) {
-  Applier_security_context_guard security_context{rli, thd};
-  bool has_file_priv_or_equivalent{security_context.skip_priv_checks() ||
-                                   security_context.has_access({FILE_ACL})};
-  auto does_not_require_row_format{!rli->is_row_format_required()};
+static bool is_load_data_file_allowed(THD &thd, Relay_log_info const *rli) {
+  Applier_security_context_guard security_context{rli, &thd};
+  const bool has_file_priv_or_equivalent{
+      security_context.skip_priv_checks() ||
+      security_context.has_access({FILE_ACL})};
+  const auto does_not_require_row_format{!rli->is_row_format_required()};
 
   return does_not_require_row_format && has_file_priv_or_equivalent;
 }
@@ -6981,7 +6983,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
       if the table will be filtered-out or not. So we postpone error
       generation until then, and just silently skip writing the file here.
   */
-  if (!is_load_data_file_allowed(thd, rli)) return 0;
+  if (!is_load_data_file_allowed(*thd, rli)) return 0;
 
 #ifndef NDEBUG
   else {  // Let's ensure that we actually skipped the privilege check since the
@@ -7414,7 +7416,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
       against trying to delete a non-existing file, by checking the conditions
       under which the file was actually created.
     */
-    if (is_load_data_file_allowed(thd, rli))
+    if (is_load_data_file_allowed(*thd, rli))
       mysql_file_delete(key_file_log_event_data, fname, MYF(MY_WME));
   }
 
@@ -8654,7 +8656,7 @@ int Rows_log_event::handle_idempotent_and_ignored_errors(
     Relay_log_info const *rli, int *err) {
   int error = *err;
   if (error) {
-    int actual_error = convert_handler_error(error, thd, m_table);
+    int actual_error = convert_handler_error(error, *thd, m_table);
     bool idempotent_error = (idempotent_error_code(error) &&
                              (rbr_exec_mode == RBR_EXEC_MODE_IDEMPOTENT));
     bool ignored_error =
@@ -8671,7 +8673,7 @@ int Rows_log_event::handle_idempotent_and_ignored_errors(
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
       thd->get_stmt_da()->reset_condition_info(thd);
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       *err = 0;
       if (idempotent_error == 0) return ignored_error;
     }
@@ -9551,7 +9553,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
                         "Error executing row event: '%s'",
                         thd->get_stmt_da()->message_text());
           thd->get_stmt_da()->reset_condition_info(thd);
-          clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+          clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
           error = 0;
           goto end;
         } else {
@@ -9628,7 +9630,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             return ERR_BAD_TABLE_DEF;
           } else {
             thd->get_stmt_da()->reset_condition_info(thd);
-            clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+            clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
             error = 0;
             goto end;
           }
@@ -10054,13 +10056,13 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     }
 
     if ((error = do_after_row_operations(rli, error)) &&
-        ignored_error_code(convert_handler_error(error, thd, table))) {
+        ignored_error_code(convert_handler_error(error, *thd, table))) {
       slave_rows_error_report(
           INFORMATION_LEVEL, error, rli, thd, table, get_type_str(),
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
       thd->get_stmt_da()->reset_condition_info(thd);
-      clear_all_errors(thd, const_cast<Relay_log_info *>(rli));
+      clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       error = 0;
     }
 
@@ -10085,7 +10087,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
 
 end:
   if (get_flags(STMT_END_F)) {
-    if ((error = rows_event_stmt_cleanup(rli, thd))) {
+    if ((error = rows_event_stmt_cleanup(rli, *thd))) {
       if (table)
         slave_rows_error_report(
             ERROR_LEVEL, thd->is_error() ? 0 : error, rli, thd, table,
@@ -10141,7 +10143,7 @@ Log_event::enum_skip_reason Rows_log_event::do_shall_skip(Relay_log_info *rli) {
    @retval  non-zero  Error at the commit.
  */
 
-static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
+static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd) {
   DBUG_TRACE;
   DBUG_EXECUTE_IF("simulate_rows_event_cleanup_failure", {
     char errbuf[MYSQL_ERRMSG_SIZE];
@@ -10167,7 +10169,7 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       (assume the last master's transaction is ignored by the slave because of
       replicate-ignore rules).
     */
-    error = thd->binlog_flush_pending_rows_event(true);
+    error = thd.binlog_flush_pending_rows_event(true);
 
     /*
       If this event is not in a transaction, the call below will, if some
@@ -10180,9 +10182,9 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       If there was a deadlock the transaction should have been rolled back
       already. So there should be no need to rollback the transaction.
     */
-    assert(!thd->transaction_rollback_request);
-    error |= ((error != 0) ? static_cast<int>(trans_rollback_stmt(thd))
-                           : static_cast<int>(trans_commit_stmt(thd)));
+    assert(!thd.transaction_rollback_request);
+    error |= ((error != 0) ? static_cast<int>(trans_rollback_stmt(&thd))
+                           : static_cast<int>(trans_commit_stmt(&thd)));
 
     /*
       Now what if this is not a transactional engine? we still need to
@@ -10202,14 +10204,14 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD *thd) {
       seem related to anything that happens here.
       /Sven
     */
-    thd->reset_current_stmt_binlog_format_row();
+    thd.reset_current_stmt_binlog_format_row();
 
-    const_cast<Relay_log_info *>(rli)->cleanup_context(thd, false);
+    const_cast<Relay_log_info *>(rli)->cleanup_context(&thd, false);
 
     /*
       Clean sql_command value
     */
-    thd->lex->sql_command = SQLCOM_END;
+    thd.lex->sql_command = SQLCOM_END;
   }
   return error;
 }
