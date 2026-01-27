@@ -329,13 +329,13 @@ Table_definition_cache *table_def_cache;
 static TABLE_SHARE *oldest_unused_share, end_of_unused_share;
 static bool table_def_shutdown_in_progress = false;
 
-static bool check_and_update_table_version(THD *thd, Table_ref *tables,
+static bool check_and_update_table_version(THD &thd, Table_ref *tables,
                                            TABLE_SHARE *table_share);
-static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry);
-static bool auto_repair_table(THD *thd, Table_ref *table_list);
-static TABLE *find_temporary_table(THD *thd, const char *table_key,
+static bool open_table_entry_fini(THD &thd, TABLE_SHARE *share, TABLE *entry);
+static bool auto_repair_table(THD &thd, Table_ref *table_list);
+static TABLE *find_temporary_table(THD &thd, const char *table_key,
                                    size_t table_key_length);
-static bool tdc_open_view(THD *thd, Table_ref *table_list,
+static bool tdc_open_view(THD &thd, Table_ref *table_list,
                           const char *cache_key, size_t cache_key_length);
 static bool add_view_place_holder(THD *thd, Table_ref *table_list);
 
@@ -367,11 +367,11 @@ size_t create_table_def_key(const char *db_name, const char *table_name,
                           size MAX_DBKEY_LENGTH)
   @return the length of the key
 */
-static size_t create_table_def_key_tmp(const THD *thd, const char *db_name,
+static size_t create_table_def_key_tmp(const THD &thd, const char *db_name,
                                        const char *table_name, char *key) {
   const size_t key_length = create_table_def_key(db_name, table_name, key);
-  int4store(key + key_length, thd->server_id);
-  int4store(key + key_length + 4, thd->variables.pseudo_thread_id);
+  int4store(key + key_length, thd.server_id);
+  int4store(key + key_length + 4, thd.variables.pseudo_thread_id);
   return key_length + TMP_TABLE_KEY_EXTRA;
 }
 
@@ -613,7 +613,7 @@ class Release_histogram_locks : public MDL_release_locks_visitor {
   @retval true on error
   @retval false on success
 */
-static bool read_histograms(THD *thd, TABLE_SHARE *share,
+static bool read_histograms(THD &thd, TABLE_SHARE *share,
                             const dd::Schema *schema,
                             const dd::Abstract_table *table_def) {
   assert(share->m_histograms != nullptr);
@@ -631,28 +631,28 @@ static bool read_histograms(THD *thd, TABLE_SHARE *share,
     dd::Column_statistics::create_mdl_key(schema->name(), table_def->name(),
                                           column->name(), &mdl_key);
 
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    MDL_request *request = new (thd.mem_root) MDL_request;
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_SHARED_READ, MDL_EXPLICIT);
     mdl_requests.push_front(request);
   }
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true; /* purecov: deadcode */
 
   auto mdl_guard = create_scope_guard([&]() {
     Release_histogram_locks histogram_mdl_releaser;
-    thd->mdl_context.release_locks(&histogram_mdl_releaser);
+    thd.mdl_context.release_locks(&histogram_mdl_releaser);
   });
 
   // Define this AFTER the scope guard releasing locks so that locks are held
   // until the Auto_releaser has run.
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   for (const auto column : table_def->columns()) {
     if (column->is_se_hidden()) continue;
 
     const histograms::Histogram *histogram = nullptr;
-    if (histograms::find_histogram(thd, schema->name().c_str(),
+    if (histograms::find_histogram(&thd, schema->name().c_str(),
                                    table_def->name().c_str(),
                                    column->name().c_str(), &histogram)) {
       // Any error is reported by the dictionary subsystem.
@@ -863,7 +863,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
         (such recursion will not work).
       */
       if (!open_table_err && share->m_histograms != nullptr &&
-          read_histograms(thd, share, sch, abstract_table)) {
+          read_histograms(*thd, share, sch, abstract_table)) {
         open_table_err = true;
       }
     }
@@ -1362,9 +1362,9 @@ err_with_reopen:
           is not reset until the HANDLER is closed.
 */
 
-static void mark_temp_tables_as_free_for_reuse(THD *thd) {
-  for (TABLE *table = thd->temporary_tables; table; table = table->next) {
-    if ((table->query_id == thd->query_id) && !table->open_by_handler) {
+static void mark_temp_tables_as_free_for_reuse(THD &thd) {
+  for (TABLE *table = thd.temporary_tables; table; table = table->next) {
+    if ((table->query_id == thd.query_id) && !table->open_by_handler) {
       mark_tmp_table_for_reuse(table);
       table->cleanup_value_generator_items();
       table->cleanup_partial_update();
@@ -1436,11 +1436,11 @@ void mark_tmp_table_for_reuse(TABLE *table) {
     set to query_id of original query.
 */
 
-static void mark_used_tables_as_free_for_reuse(THD *thd, TABLE *table) {
+static void mark_used_tables_as_free_for_reuse(THD &thd, TABLE *table) {
   for (; table; table = table->next) {
     assert(table->pos_in_locked_tables == nullptr ||
            table->pos_in_locked_tables->table == table);
-    if (table->query_id == thd->query_id) {
+    if (table->query_id == thd.query_id) {
       table->query_id = 0;
       table->file->ha_reset();
     }
@@ -1455,12 +1455,12 @@ static void mark_used_tables_as_free_for_reuse(THD *thd, TABLE *table) {
   @remark It should not ordinarily be called directly.
 */
 
-static void close_open_tables(THD *thd) {
+static void close_open_tables(THD &thd) {
   mysql_mutex_assert_not_owner(&LOCK_open);
 
-  DBUG_PRINT("info", ("thd->open_tables: %p", thd->open_tables));
+  DBUG_PRINT("info", ("thd.open_tables: %p", thd.open_tables));
 
-  while (thd->open_tables) close_thread_table(thd, &thd->open_tables);
+  while (thd.open_tables) close_thread_table(&thd, &thd.open_tables);
 }
 
 /**
@@ -1482,32 +1482,32 @@ static void close_open_tables(THD *thd) {
 
   @pre Must be called with an X MDL lock on the table.
 */
-static void close_all_tables_for_name(THD *thd, const char *key,
+static void close_all_tables_for_name(THD &thd, const char *key,
                                       size_t key_length, const char *db,
                                       const char *table_name,
                                       bool remove_from_locked_tables,
                                       TABLE *skip_table) {
   mysql_mutex_assert_not_owner(&LOCK_open);
-  for (TABLE **prev = &thd->open_tables; *prev;) {
+  for (TABLE **prev = &thd.open_tables; *prev;) {
     TABLE *table = *prev;
 
     if (table->s->table_cache_key.length == key_length &&
         !memcmp(table->s->table_cache_key.str, key, key_length) &&
         table != skip_table) {
-      thd->locked_tables_list.unlink_from_list(thd, table->pos_in_locked_tables,
-                                               remove_from_locked_tables);
+      thd.locked_tables_list.unlink_from_list(&thd, table->pos_in_locked_tables,
+                                              remove_from_locked_tables);
       /*
         Does nothing if the table is not locked.
         This allows one to use this function after a table
         has been unlocked, e.g. in partition management.
       */
-      mysql_lock_remove(thd, thd->lock, table);
+      mysql_lock_remove(&thd, thd.lock, table);
 
       /* Inform handler that table will be dropped after close */
       if (table->db_stat && /* Not true for partitioned tables. */
           skip_table == nullptr)
         table->file->ha_extra(HA_EXTRA_PREPARE_FOR_DROP);
-      close_thread_table(thd, prev);
+      close_thread_table(&thd, prev);
     } else {
       /* Step to next entry in open_tables list. */
       prev = &table->next;
@@ -1515,7 +1515,7 @@ static void close_all_tables_for_name(THD *thd, const char *key,
   }
   if (skip_table == nullptr) {
     /* Remove the table share from the cache. */
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, db, table_name, false);
+    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, db, table_name, false);
   }
 }
 
@@ -1527,7 +1527,7 @@ void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
 
   memcpy(key, share->table_cache_key.str, key_length);
 
-  close_all_tables_for_name(thd, key, key_length,
+  close_all_tables_for_name(*thd, key, key_length,
                             key,                         // db
                             key + share->db.length + 1,  // table_name
                             remove_from_locked_tables, skip_table);
@@ -1538,14 +1538,14 @@ void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
   char key[MAX_DBKEY_LENGTH];
   const size_t key_length = create_table_def_key(db, table_name, key);
 
-  close_all_tables_for_name(thd, key, key_length, db, table_name,
+  close_all_tables_for_name(*thd, key, key_length, db, table_name,
                             remove_from_locked_tables, nullptr);
 }
 
 // Check if we are under LOCK TABLE mode, and not prelocking.
-static inline bool in_LTM(THD *thd) {
-  return (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-          thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES);
+static inline bool in_LTM(THD &thd) {
+  return (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+          thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES);
 }
 
 /**
@@ -1636,7 +1636,7 @@ void close_thread_tables(THD *thd) {
   /*
     Mark all temporary tables used by this statement as free for reuse.
   */
-  mark_temp_tables_as_free_for_reuse(thd);
+  mark_temp_tables_as_free_for_reuse(*thd);
 
   if (thd->locked_tables_mode) {
     /*
@@ -1645,7 +1645,7 @@ void close_thread_tables(THD *thd) {
          view executed in LOCK TABLE mode, then we should close them now.
       2) Close P_S tables opened implicitly under LOCK TABLE mode.
     */
-    if (in_LTM(thd)) {
+    if (in_LTM(*thd)) {
       for (TABLE **prev = &thd->open_tables; *prev;) {
         TABLE *table = *prev;
 
@@ -1685,7 +1685,7 @@ void close_thread_tables(THD *thd) {
     }
 
     /* Ensure we are calling ha_reset() for all used tables */
-    mark_used_tables_as_free_for_reuse(thd, thd->open_tables);
+    mark_used_tables_as_free_for_reuse(*thd, thd->open_tables);
 
     /*
       Mark this statement as one that has "unlocked" its tables.
@@ -1742,15 +1742,15 @@ void close_thread_tables(THD *thd) {
     Closing a MERGE child before the parent would be fatal if the
     other thread tries to abort the MERGE lock in between.
   */
-  if (thd->open_tables) close_open_tables(thd);
+  if (thd->open_tables) close_open_tables(*thd);
 }
 
 /**
   Helper function which returns TABLE to Table Cache or closes if
   table is marked as needing re-open.
 */
-static void release_or_close_table(THD *thd, TABLE *table) {
-  Table_cache *tc = table_cache_manager.get_cache(thd);
+static void release_or_close_table(THD &thd, TABLE *table) {
+  Table_cache *tc = table_cache_manager.get_cache(&thd);
 
   tc->lock();
 
@@ -1761,7 +1761,7 @@ static void release_or_close_table(THD *thd, TABLE *table) {
     intern_close_table(table);
     mysql_mutex_unlock(&LOCK_open);
   } else
-    tc->release_table(thd, table);
+    tc->release_table(&thd, table);
 
   tc->unlock();
 }
@@ -1808,7 +1808,7 @@ void close_thread_table(THD *thd, TABLE **table_ptr) {
   /* Do this *before* entering the LOCK_open critical section. */
   if (table->file != nullptr) table->file->unbind_psi();
 
-  release_or_close_table(thd, table);
+  release_or_close_table(*thd, table);
 }
 
 /* close_temporary_tables' internal, 4 is due to uint4korr definition */
@@ -2317,8 +2317,8 @@ void update_non_unique_table_error(Table_ref *update, const char *operation,
 
 TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name) {
   char key[MAX_DBKEY_LENGTH];
-  const size_t key_length = create_table_def_key_tmp(thd, db, table_name, key);
-  return find_temporary_table(thd, key, key_length);
+  const size_t key_length = create_table_def_key_tmp(*thd, db, table_name, key);
+  return find_temporary_table(*thd, key, key_length);
 }
 
 /**
@@ -2356,9 +2356,9 @@ TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-static TABLE *find_temporary_table(THD *thd, const char *table_key,
+static TABLE *find_temporary_table(THD &thd, const char *table_key,
                                    size_t table_key_length) {
-  for (TABLE *table = thd->temporary_tables; table; table = table->next) {
+  for (TABLE *table = thd.temporary_tables; table; table = table->next) {
     if (table->s->table_cache_key.length == table_key_length &&
         !memcmp(table->s->table_cache_key.str, table_key, table_key_length)) {
       return table;
@@ -2482,7 +2482,7 @@ bool rename_temporary_table(THD *thd, TABLE *table, const char *db,
   if (!(key = (char *)share->mem_root.Alloc(MAX_DBKEY_LENGTH)))
     return true; /* purecov: inspected */
 
-  key_length = create_table_def_key_tmp(thd, db, table_name, key);
+  key_length = create_table_def_key_tmp(*thd, db, table_name, key);
   share->set_table_cache_key(key, key_length);
   /* Also update table name in DD object. Database name is kept reset. */
   share->tmp_table_def->set_name(table_name);
@@ -2541,21 +2541,21 @@ bool wait_while_table_is_used(THD *thd, TABLE *table,
     @retval  false  No error. 'exists' out parameter set accordingly.
 */
 
-static bool check_if_table_exists(THD *thd, Table_ref *table, bool *exists) {
+static bool check_if_table_exists(THD &thd, Table_ref *table, bool *exists) {
   DBUG_TRACE;
 
   *exists = true;
 
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED));
 
-  if (dd::table_exists(thd->dd_client(), table->db, table->table_name, exists))
+  if (dd::table_exists(thd.dd_client(), table->db, table->table_name, exists))
     return true;  // Error is already reported.
 
   if (*exists) goto end;
 
   /* Table doesn't exist. Check if some engine can provide it. */
-  if (ha_check_if_table_exists(thd, table->db, table->table_name, exists)) {
+  if (ha_check_if_table_exists(&thd, table->db, table->table_name, exists)) {
     my_printf_error(ER_OUT_OF_RESOURCES,
                     "Failed to open '%-.64s', error while "
                     "unpacking from engine",
@@ -2639,7 +2639,7 @@ class MDL_deadlock_handler : public Internal_error_handler {
   @retval false No error, but perhaps a lock conflict, check mdl_ticket.
 */
 
-static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
+static bool open_table_get_mdl_lock(THD &thd, Open_table_context *ot_ctx,
                                     Table_ref *table_list, uint flags,
                                     MDL_ticket **mdl_ticket) {
   MDL_request *mdl_request = &table_list->mdl_request;
@@ -2675,7 +2675,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
                                 : MDL_SHARED_HIGH_PRIO,
                             MDL_TRANSACTION);
     mdl_request = &new_mdl_request;
-  } else if (thd->variables.low_priority_updates &&
+  } else if (thd.variables.low_priority_updates &&
              mdl_request->type == MDL_SHARED_WRITE &&
              (table_list->lock_descriptor().type == TL_WRITE_DEFAULT ||
               table_list->lock_descriptor().type ==
@@ -2705,7 +2705,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
       To avoid such situation we skip the trouble-making table if
       there is a conflicting lock.
     */
-    if (thd->mdl_context.try_acquire_lock(mdl_request)) return true;
+    if (thd.mdl_context.try_acquire_lock(mdl_request)) return true;
     if (mdl_request->ticket == nullptr) {
       my_error(ER_WARN_I_S_SKIPPED_TABLE, MYF(0), mdl_request->key.db_name(),
                mdl_request->key.name());
@@ -2750,14 +2750,14 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
     */
     MDL_deadlock_handler mdl_deadlock_handler(ot_ctx);
 
-    thd->push_internal_handler(&mdl_deadlock_handler);
-    thd->mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
+    thd.push_internal_handler(&mdl_deadlock_handler);
+    thd.mdl_context.set_force_dml_deadlock_weight(ot_ctx->can_back_off());
 
     bool result =
-        thd->mdl_context.acquire_lock(mdl_request, ot_ctx->get_timeout());
+        thd.mdl_context.acquire_lock(mdl_request, ot_ctx->get_timeout());
 
-    thd->mdl_context.set_force_dml_deadlock_weight(false);
-    thd->pop_internal_handler();
+    thd.mdl_context.set_force_dml_deadlock_weight(false);
+    thd.pop_internal_handler();
 
     if (result && !ot_ctx->can_recover_from_failed_open()) return true;
   }
@@ -2780,7 +2780,7 @@ static bool open_table_get_mdl_lock(THD *thd, Open_table_context *ot_ctx,
                   in a deadlock or timeout). Reported.
 */
 
-static bool tdc_wait_for_old_version(THD *thd, const char *db,
+static bool tdc_wait_for_old_version(THD &thd, const char *db,
                                      const char *table_name, ulong wait_timeout,
                                      uint deadlock_weight) {
   TABLE_SHARE *share;
@@ -2791,7 +2791,7 @@ static bool tdc_wait_for_old_version(THD *thd, const char *db,
       share->has_old_version()) {
     struct timespec abstime;
     set_timespec(&abstime, wait_timeout);
-    res = share->wait_for_old_version(thd, &abstime, deadlock_weight);
+    res = share->wait_for_old_version(&thd, &abstime, deadlock_weight);
   }
   mysql_mutex_unlock(&LOCK_open);
   return res;
@@ -2956,7 +2956,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
     TODO: move this block into a separate function.
   */
   if (thd->locked_tables_mode && !(flags & MYSQL_OPEN_GET_NEW_TABLE) &&
-      !(in_LTM(thd) &&
+      !(in_LTM(*thd) &&
         (table_list->is_system_view || belongs_to_dd_table(table_list) ||
          belongs_to_p_s(table_list)))) {  // Using table locks
     TABLE *best_table = nullptr;
@@ -3048,7 +3048,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
         if (table_list->open_strategy == Table_ref::OPEN_FOR_CREATE)
           return add_view_place_holder(thd, table_list);
 
-        if (!tdc_open_view(thd, table_list, key, key_length)) {
+        if (!tdc_open_view(*thd, table_list, key, key_length)) {
           assert(table_list->is_view());
           return false;  // VIEW
         }
@@ -3135,7 +3135,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       ot_ctx->set_has_protection_against_grl();
     }
 
-    if (open_table_get_mdl_lock(thd, ot_ctx, table_list, flags, &mdl_ticket) ||
+    if (open_table_get_mdl_lock(*thd, ot_ctx, table_list, flags, &mdl_ticket) ||
         mdl_ticket == nullptr) {
       DEBUG_SYNC(thd, "before_open_table_wait_refresh");
       return true;
@@ -3153,7 +3153,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
       table_list->open_strategy == Table_ref::OPEN_FOR_CREATE) {
     bool exists;
 
-    if (check_if_table_exists(thd, table_list, &exists)) return true;
+    if (check_if_table_exists(*thd, table_list, &exists)) return true;
 
     /*
       If the table does not exist then upgrade the lock to the EXCLUSIVE MDL
@@ -3308,7 +3308,7 @@ retry_share : {
       Validate metadata version: in particular, that a view is opened when
       it is expected, or that a table is opened when it is expected.
     */
-    else if (check_and_update_table_version(thd, table_list, share))
+    else if (check_and_update_table_version(*thd, table_list, share))
       ;
     else if (table_list->open_strategy == Table_ref::OPEN_FOR_CREATE) {
       /*
@@ -3386,7 +3386,7 @@ share_found:
                                  : mdl_ticket->get_deadlock_weight();
 
       wait_result =
-          tdc_wait_for_old_version(thd, table_list->db, table_list->table_name,
+          tdc_wait_for_old_version(*thd, table_list->db, table_list->table_name,
                                    ot_ctx->get_timeout(), deadlock_weight);
 
       thd->pop_internal_handler();
@@ -3477,7 +3477,7 @@ share_found:
       }
     }
 
-    if (open_table_entry_fini(thd, share, table)) {
+    if (open_table_entry_fini(*thd, share, table)) {
       closefrm(table, false);
       ::destroy_at(table);
       my_free(table);
@@ -3569,7 +3569,7 @@ reset:
   table->init(thd, table_list);
 
   /* Request a read lock for implicitly opened P_S tables. */
-  if (in_LTM(thd) && table_list->table->file->get_lock_type() == F_UNLCK &&
+  if (in_LTM(*thd) && table_list->table->file->get_lock_type() == F_UNLCK &&
       belongs_to_p_s(table_list)) {
     table_list->table->file->ha_external_lock(thd, F_RDLCK);
   }
@@ -3738,7 +3738,7 @@ void assign_new_table_id(TABLE_SHARE *share) {
   @retval  false success, version in Table_ref has been updated
 */
 
-static bool check_and_update_table_version(THD *thd, Table_ref *tables,
+static bool check_and_update_table_version(THD &thd, Table_ref *tables,
                                            TABLE_SHARE *table_share) {
   if (!tables->is_table_ref_id_equal(table_share)) {
     /*
@@ -3746,7 +3746,7 @@ static bool check_and_update_table_version(THD *thd, Table_ref *tables,
       previous execution of the prepared statement, and it is
       unacceptable for this SQLCOM.
     */
-    if (ask_to_reprepare(thd)) return true;
+    if (ask_to_reprepare(&thd)) return true;
     /* Always maintain the latest version and type */
     tables->set_table_ref_id(table_share);
   }
@@ -3779,7 +3779,7 @@ static bool check_and_update_table_version(THD *thd, Table_ref *tables,
   @retval  false success, version in Sroutine_hash_entry has been updated
 */
 
-static bool check_and_update_routine_version(THD *thd, Sroutine_hash_entry *rt,
+static bool check_and_update_routine_version(THD &thd, Sroutine_hash_entry *rt,
                                              sp_head *sp) {
   const int64 spc_version = sp_cache_version();
   /* sp is NULL if there is no such routine. */
@@ -3797,7 +3797,7 @@ static bool check_and_update_routine_version(THD *thd, Sroutine_hash_entry *rt,
       previous execution of the prepared statement, and it is
       unacceptable for this SQLCOM.
     */
-    if (ask_to_reprepare(thd)) return true;
+    if (ask_to_reprepare(&thd)) return true;
     /* Always maintain the latest cache version. */
     rt->m_cache_version = version;
   }
@@ -3818,13 +3818,13 @@ static bool check_and_update_routine_version(THD *thd, Sroutine_hash_entry *rt,
    @return false if success, true - otherwise.
 */
 
-static bool tdc_open_view(THD *thd, Table_ref *table_list,
+static bool tdc_open_view(THD &thd, Table_ref *table_list,
                           const char *cache_key, size_t cache_key_length) {
   TABLE_SHARE *share;
 
   mysql_mutex_lock(&LOCK_open);
 
-  if (!(share = get_table_share(thd, table_list->db, table_list->table_name,
+  if (!(share = get_table_share(&thd, table_list->db, table_list->table_name,
                                 cache_key, cache_key_length, true))) {
     mysql_mutex_unlock(&LOCK_open);
     return true;
@@ -3846,14 +3846,14 @@ static bool tdc_open_view(THD *thd, Table_ref *table_list,
   }
 
   if (share->is_view) {
-    const bool view_open_result = open_and_read_view(thd, share, table_list);
+    const bool view_open_result = open_and_read_view(&thd, share, table_list);
 
     release_table_share(share);
     mysql_mutex_unlock(&LOCK_open);
 
     if (view_open_result) return true;
 
-    return parse_view_definition(thd, table_list);
+    return parse_view_definition(&thd, table_list);
   }
 
   my_error(ER_WRONG_OBJECT, MYF(0), share->db.str, share->table_name.str,
@@ -3868,7 +3868,7 @@ static bool tdc_open_view(THD *thd, Table_ref *table_list,
    HEAP table's content was emptied implicitly.
 */
 
-static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
+static bool open_table_entry_fini(THD &thd, TABLE_SHARE *share, TABLE *entry) {
   /*
     If we are here, there was no fatal error (but error may be still
     uninitialized).
@@ -3880,15 +3880,15 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
     is not expected to be invoked when fetching I_S table statistics.
   */
   if (unlikely(entry->file->implicit_emptied) &&
-      (!thd->lex || !thd->lex->m_IS_table_stats.is_reading_stats_by_open())) {
+      (!thd.lex || !thd.lex->m_IS_table_stats.is_reading_stats_by_open())) {
     entry->file->implicit_emptied = false;
     if (mysql_bin_log.is_open()) {
       bool result = false;
       String temp_buf;
       result = temp_buf.append("TRUNCATE TABLE ");
-      append_identifier(thd, &temp_buf, share->db.str, strlen(share->db.str));
+      append_identifier(&thd, &temp_buf, share->db.str, strlen(share->db.str));
       result = temp_buf.append(".");
-      append_identifier(thd, &temp_buf, share->table_name.str,
+      append_identifier(&thd, &temp_buf, share->table_name.str,
                         strlen(share->table_name.str));
       result = temp_buf.append(
           " /* generated by server, implicitly emptying in-memory table */");
@@ -3912,14 +3912,14 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
       new_thd.thread_stack = (char *)&thd;
       new_thd.set_new_thread_id();
       new_thd.store_globals();
-      new_thd.set_db(thd->db());
+      new_thd.set_db(thd.db());
       new_thd.variables.gtid_next.set_automatic();
       Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
       thd_manager->add_thd(&new_thd);
       result = mysql_bin_log.write_stmt_directly(
           &new_thd, temp_buf.c_ptr_safe(), temp_buf.length(), SQLCOM_TRUNCATE);
       new_thd.restore_globals();
-      thd->store_globals();
+      thd.store_globals();
       new_thd.release_resources();
       thd_manager->remove_thd(&new_thd);
       return result;
@@ -3932,7 +3932,7 @@ static bool open_table_entry_fini(THD *thd, TABLE_SHARE *share, TABLE *entry) {
    Auxiliary routine which is used for performing automatic table repair.
 */
 
-static bool auto_repair_table(THD *thd, Table_ref *table_list) {
+static bool auto_repair_table(THD &thd, Table_ref *table_list) {
   const char *cache_key;
   size_t cache_key_length;
   TABLE_SHARE *share;
@@ -3941,11 +3941,11 @@ static bool auto_repair_table(THD *thd, Table_ref *table_list) {
 
   cache_key_length = get_table_def_key(table_list, &cache_key);
 
-  thd->clear_error();
+  thd.clear_error();
 
   mysql_mutex_lock(&LOCK_open);
 
-  if (!(share = get_table_share(thd, table_list->db, table_list->table_name,
+  if (!(share = get_table_share(&thd, table_list->db, table_list->table_name,
                                 cache_key, cache_key_length, true)))
     goto end_unlock;
 
@@ -3961,21 +3961,21 @@ static bool auto_repair_table(THD *thd, Table_ref *table_list) {
   }
   mysql_mutex_unlock(&LOCK_open);
 
-  if (open_table_from_share(thd, share, table_list->alias,
+  if (open_table_from_share(&thd, share, table_list->alias,
                             (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                    HA_GET_INDEX | HA_TRY_READ_ONLY),
                             EXTRA_RECORD, ha_open_options | HA_OPEN_FOR_REPAIR,
                             entry, false, nullptr) ||
       !entry->file ||
-      (entry->file->is_crashed() && entry->file->ha_check_and_repair(thd))) {
+      (entry->file->is_crashed() && entry->file->ha_check_and_repair(&thd))) {
     /* Give right error message */
-    thd->clear_error();
+    thd.clear_error();
     my_error(ER_NOT_KEYFILE, MYF(0), share->table_name.str);
     LogErr(ERROR_LEVEL, ER_FAILED_TO_REPAIR_TABLE, share->db.str,
            share->table_name.str);
     if (entry->file) closefrm(entry, false);
   } else {
-    thd->clear_error();  // Clear error message
+    thd.clear_error();  // Clear error message
     closefrm(entry, false);
     result = false;
   }
@@ -3993,7 +3993,7 @@ static bool auto_repair_table(THD *thd, Table_ref *table_list) {
   table_cache_manager.lock_all_and_tdc();
   release_table_share(share);
   /* Remove the repaired share from the table cache. */
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_list->db,
+  tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table_list->db,
                    table_list->table_name, true);
   table_cache_manager.unlock_all_and_tdc();
   return result;
@@ -4019,11 +4019,11 @@ class Fix_row_type_error_handler : public Internal_error_handler {
   Auxiliary routine for automatically updating row format for the table.
 */
 
-static bool fix_row_type(THD *thd, Table_ref *table_list) {
+static bool fix_row_type(THD &thd, Table_ref *table_list) {
   const char *cache_key;
   const size_t cache_key_length = get_table_def_key(table_list, &cache_key);
 
-  thd->clear_error();
+  thd.clear_error();
 
   TABLE_SHARE *share;
 
@@ -4035,12 +4035,12 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
     MUTEX_LOCK(lock_open_guard, &LOCK_open);
 
     No_such_table_error_handler no_such_table_handler;
-    thd->push_internal_handler(&no_such_table_handler);
+    thd.push_internal_handler(&no_such_table_handler);
 
-    share = get_table_share(thd, table_list->db, table_list->table_name,
+    share = get_table_share(&thd, table_list->db, table_list->table_name,
                             cache_key, cache_key_length, true);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
 
     if (!share) {
       /*
@@ -4069,9 +4069,9 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
   }
 
   int error = 0;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire_for_modification(
+  if (thd.dd_client()->acquire_for_modification(
           share->db.str, share->table_name.str, &table_def))
     error = 1;
 
@@ -4081,36 +4081,36 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
     Silence expected HA_ERR_ROW_FORMAT_CHANGED errors.
   */
   Fix_row_type_error_handler err_handler;
-  thd->push_internal_handler(&err_handler);
+  thd.push_internal_handler(&err_handler);
 
   TABLE tmp_table;
   if (error == 0)
-    error = open_table_from_share(thd, share, table_list->alias,
+    error = open_table_from_share(&thd, share, table_list->alias,
                                   (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                          HA_GET_INDEX | HA_TRY_READ_ONLY),
                                   EXTRA_RECORD, ha_open_options, &tmp_table,
                                   false, table_def);
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   if (error == 8) {
-    const Disable_autocommit_guard autocommit_guard(thd);
+    const Disable_autocommit_guard autocommit_guard(&thd);
     HA_CREATE_INFO create_info;
     create_info.row_type = share->row_type;
     create_info.table_options = share->db_options_in_use;
 
     handler *file = get_new_handler(share, share->m_part_info != nullptr,
-                                    thd->mem_root, share->db_type());
+                                    thd.mem_root, share->db_type());
     if (file != nullptr) {
       const row_type correct_row_type = file->get_real_row_type(&create_info);
-      bool result = dd::fix_row_type(thd, table_def, correct_row_type);
+      bool result = dd::fix_row_type(&thd, table_def, correct_row_type);
       ::destroy_at(file);
 
       if (result) {
-        trans_rollback_stmt(thd);
-        trans_rollback(thd);
+        trans_rollback_stmt(&thd);
+        trans_rollback(&thd);
       } else {
-        result = trans_commit_stmt(thd) || trans_commit(thd);
+        result = trans_commit_stmt(&thd) || trans_commit(&thd);
         if (!result) error = 0;
       }
     }
@@ -4123,7 +4123,7 @@ static bool fix_row_type(THD *thd, Table_ref *table_list) {
     Remove the share from the table cache. So attempt to reopen table
     will construct its new version with correct real_row_type value.
   */
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_list->db,
+  tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table_list->db,
                    table_list->table_name, true);
   table_cache_manager.unlock_all_and_tdc();
   return error != 0;
@@ -4329,7 +4329,7 @@ bool Open_table_context::recover_from_failed_open() {
       tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
                        m_failed_table->table_name, false);
 
-      result = auto_repair_table(m_thd, m_failed_table);
+      result = auto_repair_table(*m_thd, m_failed_table);
       /*
         Rollback to start of the current statement to release exclusive lock
         on table which was discovered but preserve locks from previous
@@ -4361,7 +4361,7 @@ bool Open_table_context::recover_from_failed_open() {
                                      get_timeout(), 0)))
         break;
 
-      result = fix_row_type(m_thd, m_failed_table);
+      result = fix_row_type(*m_thd, m_failed_table);
 
       m_thd->mdl_context.release_transactional_locks();
       break;
@@ -4797,7 +4797,7 @@ static bool open_and_process_routine(
         if (sp_cache_routine(thd, rt, has_prelocking_list, &sp)) return true;
 
         /* Remember the version of the routine in the parse tree. */
-        if (check_and_update_routine_version(thd, rt, sp)) return true;
+        if (check_and_update_routine_version(*thd, rt, sp)) return true;
 
         /* 'sp' is NULL when there is no such routine. */
         if (sp) {
@@ -5052,7 +5052,7 @@ static bool open_and_process_routine(
         }
 
         auto release_table_lambda = [thd](TABLE *tab) {
-          release_or_close_table(thd, tab);
+          release_or_close_table(*thd, tab);
         };
         std::unique_ptr<TABLE, decltype(release_table_lambda)>
             release_table_guard(table, release_table_lambda);
@@ -5179,7 +5179,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
     assert(!tables->is_view());
 
     if (!mysql_schema_table(thd, lex, tables) &&
-        !check_and_update_table_version(thd, tables, tables->table->s)) {
+        !check_and_update_table_version(*thd, tables, tables->table->s)) {
       goto end;
     }
     error = true;
@@ -5358,7 +5358,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
   }
 
   /* Check and update metadata version of a base table. */
-  error = check_and_update_table_version(thd, tables, tables->table->s);
+  error = check_and_update_table_version(*thd, tables, tables->table->s);
   if (error) goto end;
   /*
     After opening a MERGE table add the children to the query list of
@@ -7411,7 +7411,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
             should be adjusted to not to call ha_external_lock in sub-statement
             mode (similar to how code in close_thread_table() behaves).
     */
-    if (in_LTM(thd)) {
+    if (in_LTM(*thd)) {
       for (table = tables; table; table = table->next_global) {
         TABLE *tbl = table->table;
         if (tbl && belongs_to_dd_table(table)) {
@@ -7616,7 +7616,7 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
                        (ulong)thd->variables.pseudo_thread_id));
 
   /* Create the cache_key for temporary tables */
-  key_length = create_table_def_key_tmp(thd, db, table_name, cache_key);
+  key_length = create_table_def_key_tmp(*thd, db, table_name, cache_key);
 
   const size_t alloc_length =
       sizeof(*tmp_table) + sizeof(*share) + strlen(path) + 1 + key_length;
