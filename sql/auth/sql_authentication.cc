@@ -2295,12 +2295,12 @@ ACL_USER *decoy_user(const LEX_CSTRING &username, const LEX_CSTRING &hostname,
    @retval 0    found
    @retval 1    not found
 */
-static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
+static bool find_mpvio_user(THD &thd, MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   DBUG_PRINT("info", ("entry: %s", mpvio->auth_info.user_name));
   assert(mpvio->acl_user == nullptr);
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   Acl_user_ptr_list *list = nullptr;
@@ -2352,7 +2352,7 @@ static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
   if (!(mpvio->protocol->has_client_capability(CLIENT_PLUGIN_AUTH))) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return true;
   }
@@ -2414,7 +2414,7 @@ static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
   return false;
 }
 
-static bool read_client_connect_attrs(THD *thd, char **ptr,
+static bool read_client_connect_attrs(THD &thd, char **ptr,
                                       size_t *max_bytes_available,
                                       MPVIO_EXT *mpvio [[maybe_unused]]) {
   size_t length, length_length;
@@ -2450,8 +2450,8 @@ static bool read_client_connect_attrs(THD *thd, char **ptr,
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   // assign the connection attributes in the current thread
-  thd->m_connection_attributes = std::vector<char>(length);
-  std::copy(*ptr, *ptr + length, thd->m_connection_attributes.begin());
+  thd.m_connection_attributes = std::vector<char>(length);
+  std::copy(*ptr, *ptr + length, thd.m_connection_attributes.begin());
 
   *max_bytes_available -= length;
   *ptr = *ptr + length;
@@ -2459,8 +2459,8 @@ static bool read_client_connect_attrs(THD *thd, char **ptr,
   return false;
 }
 
-static bool acl_check_ssl(THD *thd, const ACL_USER *acl_user) {
-  Vio *vio = thd->get_protocol_classic()->get_vio();
+static bool acl_check_ssl(THD &thd, const ACL_USER *acl_user) {
+  Vio *vio = thd.get_protocol_classic()->get_vio();
   SSL *ssl = (SSL *)vio->ssl_arg;
   X509 *cert;
 
@@ -2640,7 +2640,7 @@ bool sha256_rsa_auth_status() {
   @retval true error
   @retval false success
 */
-static bool parse_com_change_user_packet(THD *thd, MPVIO_EXT *mpvio,
+static bool parse_com_change_user_packet(THD &thd, MPVIO_EXT *mpvio,
                                          size_t packet_length) {
   Protocol_classic *protocol = mpvio->protocol;
   char *user = (char *)protocol->get_net()->read_pos;
@@ -2724,7 +2724,7 @@ static bool parse_com_change_user_packet(THD *thd, MPVIO_EXT *mpvio,
   if (!protocol->has_client_capability(CLIENT_PLUGIN_AUTH)) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return true;
   }
@@ -2961,7 +2961,7 @@ static char *get_41_lenc_string(char **buffer, size_t *max_bytes_available,
 }
 
 /* the packet format is described in send_client_reply_packet() */
-static size_t parse_client_handshake_packet(THD *thd, MPVIO_EXT *mpvio,
+static size_t parse_client_handshake_packet(THD &thd, MPVIO_EXT *mpvio,
                                             uchar **buff, size_t pkt_len) {
   Protocol_classic *protocol = mpvio->protocol;
   char *end;
@@ -3055,7 +3055,7 @@ skip_to_ssl:
       We need to make sure that reference count for
       SSL context is kept till the end of function
     */
-    const bool admin_ctx = thd->is_admin_connection() && g_admin_ssl_configured;
+    const bool admin_ctx = thd.is_admin_connection() && g_admin_ssl_configured;
     Lock_and_access_ssl_acceptor_context context(admin_ctx ? mysql_admin
                                                            : mysql_main);
 
@@ -3272,7 +3272,7 @@ skip_to_ssl:
   if (!(protocol->has_client_capability(CLIENT_PLUGIN_AUTH))) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return packet_error;
   }
@@ -3524,7 +3524,7 @@ static int server_mpvio_read_packet(MYSQL_PLUGIN_VIO *param, uchar **buf) {
     handshake packet
   */
   if (mpvio->packets_read == 1) {
-    pkt_len = parse_client_handshake_packet(current_thd, mpvio, buf, pkt_len);
+    pkt_len = parse_client_handshake_packet(*current_thd, mpvio, buf, pkt_len);
     if (pkt_len == packet_error) [[unlikely]]
       goto err;
   } else
@@ -3551,7 +3551,7 @@ static void server_mpvio_info(MYSQL_PLUGIN_VIO *vio,
 
 }  // extern "C"
 
-static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
+static int do_auth_once(THD &thd, const LEX_CSTRING &auth_plugin_name,
                         MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   int res = CR_OK, old_status = MPVIO_EXT::FAILURE;
@@ -3560,7 +3560,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
       g_cached_authentication_plugins->get_cached_plugin_ref(&auth_plugin_name);
 
   if (!plugin) {
-    if ((plugin = my_plugin_lock_by_name(thd, auth_plugin_name,
+    if ((plugin = my_plugin_lock_by_name(&thd, auth_plugin_name,
                                          MYSQL_AUTHENTICATION_PLUGIN)))
       unlock_plugin = true;
   }
@@ -3572,7 +3572,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
     st_mysql_auth *auth = (st_mysql_auth *)plugin_decl(plugin)->info;
     res = auth->authenticate_user(mpvio, &mpvio->auth_info);
 
-    if (unlock_plugin) plugin_unlock(thd, plugin);
+    if (unlock_plugin) plugin_unlock(&thd, plugin);
   } else {
     /* Server cannot load the required plugin. */
     Host_errors errors;
@@ -3663,7 +3663,7 @@ static int do_auth_once(THD *thd, const LEX_CSTRING &auth_plugin_name,
   @retval 0  success
   @retval 1  error
 */
-static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
+static int do_multi_factor_auth(THD &thd, MPVIO_EXT *mpvio) {
   DBUG_TRACE;
   int res = CR_OK;
   /* user is not configured with Multi factor authentication */
@@ -3685,7 +3685,7 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
       mpvio->auth_info.current_auth_factor = 2;
     /* reset cached_client_reply for 2nd and 3rd factors */
     mpvio->cached_client_reply.pkt = nullptr;
-    plugin_ref plugin = my_plugin_lock_by_name(thd, af->plugin_name(),
+    plugin_ref plugin = my_plugin_lock_by_name(&thd, af->plugin_name(),
                                                MYSQL_AUTHENTICATION_PLUGIN);
     if (plugin) {
       mpvio->plugin = plugin;
@@ -3710,13 +3710,13 @@ static int do_multi_factor_auth(THD *thd, MPVIO_EXT *mpvio) {
           required, and set server in sandbox mode.
         */
         if (af->get_requires_registration())
-          thd->security_context()->set_registration_sandbox_mode(true);
+          thd.security_context()->set_registration_sandbox_mode(true);
         assert(af->get_requires_registration());
-        plugin_unlock(thd, plugin);
+        plugin_unlock(&thd, plugin);
         return CR_OK;
       }
 
-      plugin_unlock(thd, plugin);
+      plugin_unlock(&thd, plugin);
       if (res != CR_OK) {
         mpvio->status = MPVIO_EXT::FAILURE;
         break;
@@ -3797,7 +3797,7 @@ static void server_mpvio_update_thd(THD &thd, MPVIO_EXT *mpvio) {
   @retval 0  password is valid
   @retval 1  password has expired
 */
-static bool check_password_lifetime(THD *thd, const ACL_USER *acl_user) {
+static bool check_password_lifetime(THD &thd, const ACL_USER *acl_user) {
   bool password_time_expired = false;
 
   if (likely(acl_user != nullptr) && !acl_user->password_expired &&
@@ -3808,9 +3808,9 @@ static bool check_password_lifetime(THD *thd, const ACL_USER *acl_user) {
     MYSQL_TIME cur_time, password_change_by;
     Interval interval;
 
-    thd->set_time();
-    thd->variables.time_zone->gmt_sec_to_TIME(
-        &cur_time, static_cast<my_time_t>(thd->query_start_in_secs()));
+    thd.set_time();
+    thd.variables.time_zone->gmt_sec_to_TIME(
+        &cur_time, static_cast<my_time_t>(thd.query_start_in_secs()));
     password_change_by = acl_user->password_last_changed;
     memset(&interval, 0, sizeof(interval));
 
@@ -3821,7 +3821,7 @@ static bool check_password_lifetime(THD *thd, const ACL_USER *acl_user) {
       interval.day = default_password_lifetime;
     }
     if (interval.day) {
-      if (!date_add_interval_with_warn(thd, &password_change_by, INTERVAL_DAY,
+      if (!date_add_interval_with_warn(&thd, &password_change_by, INTERVAL_DAY,
                                        interval))
         password_time_expired =
             my_time_compare(password_change_by, cur_time) >= 0 ? false : true;
@@ -3930,12 +3930,12 @@ static inline bool check_restrictions_for_com_connect_command(const THD &thd) {
   return false;
 }
 
-static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD *thd,
+static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD &thd,
                                                  int &res) {
   if (mpvio.acl_user && initialized &&
       mpvio.acl_user->password_locked_state.is_active()) {
     /* update user lock status and check if the account is locked */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
 
     acl_cache_lock.lock();
     const ACL_USER *acl_user = mpvio.acl_user;
@@ -3945,7 +3945,7 @@ static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD *thd,
     long days_remaining = 0;
     assert(acl_user_ptr != nullptr);
     if (acl_user_ptr && acl_user_ptr->password_locked_state.update(
-                            thd, res == CR_OK, &days_remaining)) {
+                            &thd, res == CR_OK, &days_remaining)) {
       const uint failed_logins =
           acl_user_ptr->password_locked_state.get_failed_login_attempts();
       const int blocked_for_days =
@@ -4075,7 +4075,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
     /* Clear variables that are allocated */
     thd->set_user_connect(nullptr);
 
-    if (parse_com_change_user_packet(thd, &mpvio,
+    if (parse_com_change_user_packet(*thd, &mpvio,
                                      mpvio.protocol->get_packet_length())) {
       login_failed_error(*thd, &mpvio, mpvio.auth_info.password_used);
       server_mpvio_update_thd(*thd, &mpvio);
@@ -4095,7 +4095,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
      the correct plugin.
     */
 
-    res = do_auth_once(thd, auth_plugin_name, &mpvio);
+    res = do_auth_once(*thd, auth_plugin_name, &mpvio);
   }
 
   /*
@@ -4108,16 +4108,16 @@ int acl_authenticate(THD *thd, enum_server_command command) {
            my_strcasecmp(system_charset_info, auth_plugin_name.str,
                          mpvio.acl_user->plugin.str));
     auth_plugin_name = mpvio.acl_user->plugin;
-    res = do_auth_once(thd, auth_plugin_name, &mpvio);
+    res = do_auth_once(*thd, auth_plugin_name, &mpvio);
   }
 
   if (res == CR_OK) {
-    res = do_multi_factor_auth(thd, &mpvio);
+    res = do_multi_factor_auth(*thd, &mpvio);
   }
 
   server_mpvio_update_thd(*thd, &mpvio);
 
-  check_and_update_password_lock_state(mpvio, thd, res);
+  check_and_update_password_lock_state(mpvio, *thd, res);
 #ifdef HAVE_PSI_THREAD_INTERFACE
   PSI_THREAD_CALL(set_connection_type)(thd->get_vio_type());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
@@ -4314,7 +4314,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
         password, as an additional layer, not instead of the password (in
         which case it would've been a plugin too).
       */
-      if (acl_check_ssl(thd, acl_user)) {
+      if (acl_check_ssl(*thd, acl_user)) {
         Host_errors errors;
         errors.m_ssl = 1;
         inc_host_errors(mpvio.ip, &errors);
@@ -4356,7 +4356,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
       }
 
       /* checking password_time_expire for connecting user */
-      password_time_expired = check_password_lifetime(thd, mpvio.acl_user);
+      password_time_expired = check_password_lifetime(*thd, mpvio.acl_user);
 
       if (unlikely(
               mpvio.acl_user &&
