@@ -270,7 +270,7 @@ static Event::enum_interval_field get_enum_interval_field(
                               else false.
 */
 
-static void set_event_attributes(THD *thd, const dd::Schema &schema,
+static void set_event_attributes(THD &thd, const dd::Schema &schema,
                                  Event *event, const String_type &event_name,
                                  const String_type &event_body,
                                  const String_type &event_body_utf8,
@@ -282,7 +282,7 @@ static void set_event_attributes(THD *thd, const dd::Schema &schema,
 
   // Set last altered time.
   event->set_last_altered(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 
   // Set Event on completion and status.
   event->set_on_completion(get_on_completion(event_data->on_completion));
@@ -292,14 +292,14 @@ static void set_event_attributes(THD *thd, const dd::Schema &schema,
 
   // Set Event definition attributes.
   if (event_data->body_changed) {
-    event->set_sql_mode(thd->variables.sql_mode);
+    event->set_sql_mode(thd.variables.sql_mode);
     event->set_definition_utf8(event_body_utf8);
     event->set_definition(event_body);
   }
 
   // Set Event scheduling attributes.
   if (event_data->expression) {
-    const String *tz_name = thd->variables.time_zone->get_name();
+    const String *const tz_name = thd.variables.time_zone->get_name();
     if (!is_update || !event_data->starts_null)
       event->set_time_zone(tz_name->ptr());
 
@@ -321,7 +321,7 @@ static void set_event_attributes(THD *thd, const dd::Schema &schema,
     } else
       event->set_ends_null(true);
   } else if (event_data->execute_at) {
-    const String *tz_name = thd->variables.time_zone->get_name();
+    const String *const tz_name = thd.variables.time_zone->get_name();
     event->set_time_zone(tz_name->ptr());
     event->set_interval_value_null(true);
     event->set_interval_field_null(true);
@@ -336,18 +336,18 @@ static void set_event_attributes(THD *thd, const dd::Schema &schema,
     event->set_comment(String_type(event_data->comment.str));
 
   // Set collation relate attributes.
-  event->set_client_collation_id(thd->variables.character_set_client->number);
+  event->set_client_collation_id(thd.variables.character_set_client->number);
   event->set_connection_collation_id(
-      thd->variables.collation_connection->number);
+      thd.variables.collation_connection->number);
 
   const CHARSET_INFO *db_cl = nullptr;
   if (get_default_db_collation(schema, &db_cl)) {
     DBUG_PRINT("error", ("get_default_db_collation failed."));
     // Obtain collation from thd and proceed.
-    thd->clear_error();
+    thd.clear_error();
   }
 
-  db_cl = db_cl ? db_cl : thd->collation();
+  db_cl = db_cl ? db_cl : thd.collation();
   event->set_schema_collation_id(db_cl->number);
 }
 
@@ -360,7 +360,7 @@ bool create_event(THD *thd, const Schema &schema, const String_type &event_name,
   std::unique_ptr<dd::Event> event(schema.create_event(thd));
 
   // Set Event attributes.
-  set_event_attributes(thd, schema, event.get(), event_name, event_body,
+  set_event_attributes(*thd, schema, event.get(), event_name, event_body,
                        event_body_utf8, definer, event_data, false);
 
   return thd->dd_client()->store(event.get());
@@ -385,7 +385,7 @@ bool update_event(THD *thd, Event *event, const dd::Schema &schema,
 
   // Set the altered event attributes.
   set_event_attributes(
-      thd, (new_schema != nullptr) ? *new_schema : schema, event,
+      *thd, (new_schema != nullptr) ? *new_schema : schema, event,
       new_event_name != "" ? new_event_name : event->name(), new_event_body,
       new_event_body_utf8, definer, event_data, true);
 
