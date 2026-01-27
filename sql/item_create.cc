@@ -1842,7 +1842,7 @@ Item *create_func_cast(THD *thd, const POS &pos, Item *a,
   @param[out] precision  gets set to the precision of the target type
   @return true on error, false on success
 */
-static bool validate_cast_type_and_extract_length(const THD *thd, Item *arg,
+static bool validate_cast_type_and_extract_length(const THD &thd, Item *arg,
                                                   const Cast_type &cast_type,
                                                   bool as_array,
                                                   int64_t *length,
@@ -1854,7 +1854,7 @@ static bool validate_cast_type_and_extract_length(const THD *thd, Item *arg,
 
   if (as_array) {
     // Disallow arrays in stored routines.
-    if (thd->lex->get_sp_current_parsing_ctx()) {
+    if (thd.lex->get_sp_current_parsing_ctx()) {
       my_error(ER_WRONG_USAGE, MYF(0), "CAST( .. AS .. ARRAY)",
                "stored routines");
       return true;
@@ -2078,7 +2078,7 @@ Item *create_func_cast(THD *thd, const POS &pos, Item *arg,
                        const Cast_type &type, bool as_array) {
   int64_t length = 0;
   unsigned precision = 0;
-  if (validate_cast_type_and_extract_length(thd, arg, type, as_array, &length,
+  if (validate_cast_type_and_extract_length(*thd, arg, type, as_array, &length,
                                             &precision))
     return nullptr;
 
@@ -2146,7 +2146,7 @@ Item *create_func_json_value(THD *thd, const POS &pos, Item *arg, Item *path,
                              Item *on_error_default) {
   int64_t length = 0;
   unsigned precision = 0;
-  if (validate_cast_type_and_extract_length(thd, arg, cast_type, false, &length,
+  if (validate_cast_type_and_extract_length(*thd, arg, cast_type, false, &length,
                                             &precision))
     return nullptr;
 
