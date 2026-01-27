@@ -1002,7 +1002,7 @@ static bool send_statement(THD &thd, const Prepared_statement *stmt,
   @returns false if success, true if error
 */
 
-static bool mysql_test_set_fields(THD *thd,
+static bool mysql_test_set_fields(THD &thd,
                                   Prepared_statement *stmt [[maybe_unused]],
                                   Table_ref *tables,
                                   List<set_var_base> *var_list) {
@@ -1012,25 +1012,25 @@ static bool mysql_test_set_fields(THD *thd,
   assert(stmt->m_arena.is_stmt_prepare());
 
   if (tables &&
-      check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+      check_table_access(&thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true; /* purecov: inspected */
 
-  if (open_tables_for_query(thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))
+  if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))
     return true; /* purecov: inspected */
 
-  thd->lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+  thd.lex->set_using_hypergraph_optimizer(
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   while ((var = it++)) {
-    if (var->light_check(thd)) return true; /* purecov: inspected */
+    if (var->light_check(&thd)) return true; /* purecov: inspected */
     var->cleanup();
   }
 
-  thd->lex->unit->set_prepared();
-  thd->lex->save_cmd_properties(thd);
-  thd->lex->cleanup(false);
+  thd.lex->unit->set_prepared();
+  thd.lex->save_cmd_properties(&thd);
+  thd.lex->cleanup(false);
 
   return false;
 }
@@ -1043,17 +1043,17 @@ static bool mysql_test_set_fields(THD *thd,
   @returns false if success, true if error
 */
 
-static bool select_like_stmt_test(THD *thd, Query_result *result,
+static bool select_like_stmt_test(THD &thd, Query_result *result,
                                   ulonglong added_options) {
   DBUG_TRACE;
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
 
   lex->query_block->context.resolve_in_select_list = true;
 
-  if (lex->unit->prepare(thd, result, nullptr, added_options, 0)) {
+  if (lex->unit->prepare(&thd, result, nullptr, added_options, 0)) {
     return true;
   }
-  lex->save_cmd_properties(thd);
+  lex->save_cmd_properties(&thd);
 
   return false;
 }
@@ -1101,7 +1101,7 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
 
     bool link_to_local;
     lex->unlink_first_table(&link_to_local);
-    const bool res = select_like_stmt_test(thd, result, SELECT_NO_UNLOCK);
+    const bool res = select_like_stmt_test(*thd, result, SELECT_NO_UNLOCK);
     lex->link_first_table_back(create_table, link_to_local);
     if (res) return true;
   } else {
@@ -1137,32 +1137,32 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
   @retval true An error occurred.
 */
 
-static bool mysql_test_create_view(THD *thd, Prepared_statement *stmt) {
+static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
   assert(stmt->m_arena.is_stmt_prepare());
 
-  LEX *lex = stmt->m_lex;
-  Query_block *const select = lex->query_block;
+  auto *const lex = stmt->m_lex;
+  auto *const select = lex->query_block;
   bool res = true;
   /* Skip first table, which is the view we are creating */
   bool link_to_local;
-  Table_ref *view = lex->unlink_first_table(&link_to_local);
-  Table_ref *tables = lex->query_tables;
+  auto *const view = lex->unlink_first_table(&link_to_local);
+  auto *const tables = lex->query_tables;
 
-  if (create_view_precheck(thd, tables, view, lex->create_view_mode)) goto err;
+  if (create_view_precheck(&thd, tables, view, lex->create_view_mode)) goto err;
 
   /*
     Since we can't pre-open temporary tables for SQLCOM_CREATE_VIEW,
     (see mysql_create_view) we have to do it here instead.
   */
-  if (open_temporary_tables(thd, tables)) goto err;
+  if (open_temporary_tables(&thd, tables)) goto err;
 
-  if (open_tables_for_query(thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL)) goto err;
+  if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL)) goto err;
 
   lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
 
   {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
     res = select_like_stmt_test(thd, nullptr, 0);
     if (res) goto err;
@@ -1268,12 +1268,12 @@ bool Prepared_statement::prepare_query(THD *thd) {
         my_error(ER_UNSUPPORTED_PS, MYF(0));
         return true;
       }
-      res = mysql_test_create_view(thd, this);
+      res = mysql_test_create_view(*thd, this);
       break;
 
     case SQLCOM_SET_PASSWORD:
     case SQLCOM_SET_OPTION:
-      res = mysql_test_set_fields(thd, this, tables, &m_lex->var_list);
+      res = mysql_test_set_fields(*thd, this, tables, &m_lex->var_list);
       break;
 
       /*
