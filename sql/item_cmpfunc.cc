@@ -102,10 +102,10 @@ using std::min;
 static const enum_walk walk_options =
     enum_walk::PREFIX | enum_walk::POSTFIX | enum_walk::SUBQUERY;
 
-static bool convert_constant_item(THD *, Item_field *, Item **, bool *);
+static bool convert_constant_item(THD &, Item_field *, Item **, bool *);
 static longlong get_year_value(THD *thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null);
-static Item **cache_converted_constant(THD *thd, Item **value,
+static Item **cache_converted_constant(THD &thd, Item **value,
                                        Item **cache_item, Item_result type);
 
 /**
@@ -158,9 +158,9 @@ static Item_result agg_cmp_type(Item **items, uint nitems) {
   return type;
 }
 
-static void write_histogram_to_trace(THD *thd, const Item_func *item,
+static void write_histogram_to_trace(THD &thd, const Item_func *item,
                                      const double selectivity) {
-  Opt_trace_object obj(&thd->opt_trace, "histogram_selectivity");
+  Opt_trace_object obj(&thd.opt_trace, "histogram_selectivity");
   obj.add("condition", item).add("histogram_selectivity", selectivity);
 }
 
@@ -248,7 +248,7 @@ static constexpr double kUndefinedSelectivity{-1.0};
   @return The selectivity if a histogram was found and the arguments
     of item_func allowed use of a histogram. Otherwise, kUndefinedSelectivity.
 */
-static double get_histogram_selectivity(THD *thd, const Field &field,
+static double get_histogram_selectivity(THD &thd, const Field &field,
                                         histograms::enum_operator op,
                                         const Item_func &item_func) {
   const histograms::Histogram *histogram =
@@ -258,7 +258,7 @@ static double get_histogram_selectivity(THD *thd, const Field &field,
     if (!histogram->get_selectivity(item_func.arguments(),
                                     item_func.argument_count(), op,
                                     &selectivity)) {
-      if (unlikely(thd->opt_trace.is_started()))
+      if (unlikely(thd.opt_trace.is_started()))
         write_histogram_to_trace(thd, &item_func, selectivity);
       return selectivity;
     }
@@ -617,13 +617,13 @@ static Item *make_year_constant(Field *field) {
   @returns false if success, true if error
 */
 
-static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
+static bool convert_constant_item(THD &thd, Item_field *field_item, Item **item,
                                   bool *converted) {
   Field *field = field_item->field;
 
   *converted = false;
 
-  if ((*item)->may_evaluate_const(thd) &&
+  if ((*item)->may_evaluate_const(&thd) &&
       /*
         In case of GC it's possible that this func will be called on an
         already converted constant. Don't convert it again.
@@ -631,9 +631,9 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       !((*item)->data_type() == field_item->data_type() &&
         (*item)->basic_const_item())) {
     TABLE *table = field->table;
-    const sql_mode_t orig_sql_mode = thd->variables.sql_mode;
+    const sql_mode_t orig_sql_mode = thd.variables.sql_mode;
     const enum_check_fields orig_check_for_truncated_fields =
-        thd->check_for_truncated_fields;
+        thd.check_for_truncated_fields;
     my_bitmap_map *old_maps[2];
     ulonglong orig_field_val = 0; /* original field value if valid */
 
@@ -644,9 +644,9 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       dbug_tmp_use_all_columns(table, old_maps, table->read_set,
                                table->write_set);
     /* For comparison purposes allow invalid dates like 2000-01-32 */
-    thd->variables.sql_mode =
+    thd.variables.sql_mode =
         (orig_sql_mode & ~MODE_NO_ZERO_DATE) | MODE_INVALID_DATES;
-    thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+    thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
     /*
       Store the value of the field/constant if it references an outer field
@@ -674,7 +674,7 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         See Bug#13580652 YEAR COLUMN CAN BE EQUAL TO 1999.1
       */
       if (field->type() == MYSQL_TYPE_LONGLONG) {
-        field_cmp = stored_field_cmp_to_item(*thd, field, *item);
+        field_cmp = stored_field_cmp_to_item(thd, field, *item);
         DBUG_PRINT("info", ("convert_constant_item %d", field_cmp));
       }
 
@@ -687,7 +687,7 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         if (field->type() == MYSQL_TYPE_TIME) {
           Time_val time;
           if (field->val_time(&time)) {
-            assert(thd->is_error());
+            assert(thd.is_error());
             return true;
           }
           tmp = new Item_time_literal(&time, field->decimals());
@@ -702,8 +702,8 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
         }
         if (tmp == nullptr) return true;
 
-        if (thd->lex->is_exec_started())
-          thd->change_item_tree(item, tmp);
+        if (thd.lex->is_exec_started())
+          thd.change_item_tree(item, tmp);
         else
           *item = tmp;
         *converted = true;  // Item was replaced
@@ -715,8 +715,8 @@ static bool convert_constant_item(THD *thd, Item_field *field_item, Item **item,
       /* orig_field_val must be a valid value that can be restored back. */
       assert(!*converted);
     }
-    thd->variables.sql_mode = orig_sql_mode;
-    thd->check_for_truncated_fields = orig_check_for_truncated_fields;
+    thd.variables.sql_mode = orig_sql_mode;
+    thd.check_for_truncated_fields = orig_check_for_truncated_fields;
     if (table)
       dbug_tmp_restore_column_maps(table->read_set, table->write_set, old_maps);
   }
@@ -732,7 +732,7 @@ bool Item_bool_func2::convert_constant_arg(THD *thd, Item *field, Item **item,
   if (field_item->field->can_be_compared_as_longlong() &&
       !(field_item->is_temporal_with_date() &&
         (*item)->result_type() == STRING_RESULT)) {
-    if (convert_constant_item(thd, field_item, item, converted)) return true;
+    if (convert_constant_item(*thd, field_item, item, converted)) return true;
     if (*converted) {
       if (cmp.set_cmp_func(this, args, args + 1, INT_RESULT)) return true;
       field->cmp_context = (*item)->cmp_context = INT_RESULT;
@@ -1088,11 +1088,11 @@ bool get_mysql_time_from_str(THD &thd, String *str,
   @return
     converted value. 0 on error and on zero-dates -- check 'failure'
 */
-static ulonglong get_date_from_str(THD *thd, String *str,
+static ulonglong get_date_from_str(THD &thd, String *str,
                                    enum_mysql_timestamp_type warn_type,
                                    const char *warn_name, bool *error_arg) {
   MYSQL_TIME l_time;
-  *error_arg = get_mysql_time_from_str(*thd, str, warn_type, warn_name, &l_time);
+  *error_arg = get_mysql_time_from_str(thd, str, warn_type, warn_name, &l_time);
 
   if (*error_arg) return 0;
   return TIME_to_longlong_datetime_packed(l_time);
@@ -1142,7 +1142,7 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
       auto *const str_val = str_arg->val_str(&tmp);
       if (str_arg->null_value) return true;
       bool error;
-      value = get_date_from_str(&thd, str_val, t_type, date_arg->item_name.ptr(),
+      value = get_date_from_str(thd, str_val, t_type, date_arg->item_name.ptr(),
                                 &error);
       if (error) {
         const auto *const typestr = (date_arg_type == MYSQL_TYPE_DATE)
@@ -1379,8 +1379,8 @@ bool Arg_comparator::set_cmp_func(Item_func *owner_arg, Item **left_arg,
   }
 
   auto &thd = *current_thd;
-  left = cache_converted_constant(&thd, left, &left_cache, type);
-  right = cache_converted_constant(&thd, right, &right_cache, type);
+  left = cache_converted_constant(thd, left, &left_cache, type);
+  right = cache_converted_constant(thd, right, &right_cache, type);
   return set_compare_func(owner_arg, type);
 }
 
@@ -1645,10 +1645,10 @@ bool Arg_comparator::try_year_cmp_func(Item_result type) {
   @return cache item or original value.
 */
 
-static Item **cache_converted_constant(THD *thd, Item **value,
+static Item **cache_converted_constant(THD &thd, Item **value,
                                        Item **cache_item, Item_result type) {
   // Don't need cache if doing context analysis only.
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
       (*value)->const_for_execution() && type != (*value)->result_type()) {
     Item_cache *cache = Item_cache::get_cache(*value, type);
     cache->setup(*value);
@@ -1740,7 +1740,7 @@ longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
     const enum_mysql_timestamp_type t_type = f_type == MYSQL_TYPE_DATE
                                                  ? MYSQL_TIMESTAMP_DATE
                                                  : MYSQL_TIMESTAMP_DATETIME;
-    value = (longlong)get_date_from_str(thd, str, t_type,
+    value = (longlong)get_date_from_str(*thd, str, t_type,
                                         warn_item->item_name.ptr(), &error);
     /*
       If str did not contain a valid date according to the current
@@ -2773,14 +2773,14 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
 
     if (!thd->lex->using_hypergraph_optimizer()) {
       return get_histogram_selectivity(
-          thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+          *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
     }
     if (args[0]->const_item() || args[1]->const_item()) {
       // We prefer histograms over indexes if we are comparing a field
       // to a constant value, since histograms will give the frequency of
       // that particular value.
       const double histogram_selectivity = get_histogram_selectivity(
-          thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+          *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
       if (histogram_selectivity != kUndefinedSelectivity)
         return histogram_selectivity;
     }
@@ -2805,7 +2805,7 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
     }
 
     const double histogram_selectivity = get_histogram_selectivity(
-        thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+        *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
 
     return histogram_selectivity == kUndefinedSelectivity
                ? index_selectivity()
@@ -2833,7 +2833,7 @@ longlong Item_func_ne::val_int() {
    @param rows_in_table Number of rows in the table of 'field'.
    @returns Selectivity estimate.
  */
-static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
+static double GetEqualSelectivity(THD &thd, Item_eq_base *equal,
                                   const Item_field &field,
                                   double rows_in_table) {
   assert(equal->argument_count() == 2);
@@ -2845,7 +2845,7 @@ static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
     // The index calculation might be useful for the original optimizer too,
     // but we are loth to change existing plans and therefore restrict
     // it to Hypergraph.
-    if (!thd->lex->using_hypergraph_optimizer()) {
+    if (!thd.lex->using_hypergraph_optimizer()) {
       return get_histogram_selectivity(
           thd, *field.field, histograms::enum_operator::EQUALS_TO, *equal);
     }
@@ -2879,7 +2879,7 @@ static double GetEqualSelectivity(THD *thd, Item_eq_base *equal,
     // 2. Histogram (based on estimate for number of distinct values)
     // 3. Other indexes that contain this field
     const double ndv =
-        secondary_statistics::NumDistinctValues(thd, *field.field);
+        secondary_statistics::NumDistinctValues(&thd, *field.field);
     if (ndv > 0.0) return 1.0 / std::ceil(ndv);
 
     if (histogram_selectivity == kNotComputed) {
@@ -2935,7 +2935,7 @@ float Item_func_equal::get_filtering_effect(THD *thd,
     }
   }
 
-  return GetEqualSelectivity(thd, this, *fld, rows_in_table);
+  return GetEqualSelectivity(*thd, this, *fld, rows_in_table);
 }
 
 float Item_func_comparison::get_filtering_effect(
@@ -2986,7 +2986,7 @@ float Item_func_comparison::get_filtering_effect(
   }();
 
   const double selectivity =
-      get_histogram_selectivity(thd, *fld->field, comp_op, *this);
+      get_histogram_selectivity(*thd, *fld->field, comp_op, *this);
 
   return selectivity == kUndefinedSelectivity
              ? fld->get_cond_filter_default_probability(rows_in_table,
@@ -3387,9 +3387,9 @@ bool Item_func_between::resolve_type(THD *thd) {
         changes the argument
       */
       bool cvt_arg1, cvt_arg2;
-      if (convert_constant_item(thd, field_item, &args[1], &cvt_arg1))
+      if (convert_constant_item(*thd, field_item, &args[1], &cvt_arg1))
         return true;
-      if (convert_constant_item(thd, field_item, &args[2], &cvt_arg2))
+      if (convert_constant_item(*thd, field_item, &args[2], &cvt_arg2))
         return true;
 
       if (args[0]->is_temporal()) {  // special handling of date/time etc.
@@ -3446,7 +3446,7 @@ float Item_func_between::get_filtering_effect(THD *thd,
                : histograms::enum_operator::BETWEEN);
 
   const double selectivity =
-      get_histogram_selectivity(thd, *fld->field, op, *this);
+      get_histogram_selectivity(*thd, *fld->field, op, *this);
 
   if (selectivity == kUndefinedSelectivity) {
     const float filter = fld->get_cond_filter_default_probability(
@@ -5417,7 +5417,7 @@ float Item_func_in::get_filtering_effect(THD *thd, table_map filter_for_table,
                    : histograms::enum_operator::IN_LIST);
 
       const double selectivity =
-          get_histogram_selectivity(thd, *item_field->field, op, *this);
+          get_histogram_selectivity(*thd, *item_field->field, op, *this);
 
       if (selectivity != kUndefinedSelectivity) {
         return selectivity;
@@ -5709,7 +5709,7 @@ bool Item_func_in::resolve_type(THD *thd) {
           bool all_converted = true;
           for (Item **arg = args + 1; arg != arg_end; arg++) {
             bool converted;
-            if (convert_constant_item(thd, field_item, &arg[0], &converted))
+            if (convert_constant_item(*thd, field_item, &arg[0], &converted))
               return true;
             all_converted &= converted;
           }
@@ -6572,7 +6572,7 @@ float Item_func_isnull::get_filtering_effect(THD *thd,
   if (!fld) return COND_FILTER_ALLPASS;
 
   const double histogram_selectivity = get_histogram_selectivity(
-      thd, *fld->field, histograms::enum_operator::IS_NULL, *this);
+      *thd, *fld->field, histograms::enum_operator::IS_NULL, *this);
 
   if (histogram_selectivity != kUndefinedSelectivity) {
     return histogram_selectivity;
@@ -6758,7 +6758,7 @@ float Item_func_isnotnull::get_filtering_effect(
   if (!fld) return COND_FILTER_ALLPASS;
 
   const double selectivity = get_histogram_selectivity(
-      thd, *fld->field, histograms::enum_operator::IS_NOT_NULL, *this);
+      *thd, *fld->field, histograms::enum_operator::IS_NOT_NULL, *this);
 
   return selectivity == kUndefinedSelectivity
              ? 1.0f - fld->get_cond_filter_default_probability(
@@ -7508,7 +7508,7 @@ float Item_multi_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
               if (unlikely(thd->opt_trace.is_started())) {
                 Item_func_eq *eq_func =
                     new (thd->mem_root) Item_func_eq(cur_field, m_const_arg);
-                write_histogram_to_trace(thd, eq_func, selectivity);
+                write_histogram_to_trace(*thd, eq_func, selectivity);
               }
               cur_filter = static_cast<float>(selectivity);
             }
@@ -7952,7 +7952,7 @@ float Item_func_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
 
   if (!fld) return COND_FILTER_ALLPASS;
 
-  return GetEqualSelectivity(thd, this, *fld, rows_in_table);
+  return GetEqualSelectivity(*thd, this, *fld, rows_in_table);
 }
 
 bool Item_func_any_value::aggregate_check_group(uchar *arg) {
@@ -8274,7 +8274,7 @@ static bool append_decimal_value(Item *comparand, bool is_multi_column_key,
 ///   is appended
 ///
 /// @returns true if a SQL NULL value was found
-static bool extract_value_for_hash_join(THD *thd,
+static bool extract_value_for_hash_join(THD &thd,
                                         const HashJoinCondition &join_condition,
                                         const Arg_comparator *comparator,
                                         bool is_left_argument,
@@ -8305,7 +8305,7 @@ static bool extract_value_for_hash_join(THD *thd,
     // function pointers for each side of the argument.
     bool is_null = false;
     longlong value = comparator->extract_value_from_argument(
-        thd, comparand, is_left_argument, &is_null);
+        &thd, comparand, is_left_argument, &is_null);
     if (is_null) {
       return true;
     }
@@ -8326,7 +8326,7 @@ static bool extract_value_for_hash_join(THD *thd,
         return append_string_value(
             comparand, comparator->cmp_collation.collation,
             join_condition.max_character_length(),
-            (thd->variables.sql_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) > 0,
+            (thd.variables.sql_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) > 0,
             is_multi_column_key, join_key_buffer);
       } else {
         return append_hash_for_string_value(
@@ -8372,7 +8372,7 @@ bool Item_eq_base::append_join_key_for_hash_join(
   }
 
   const bool is_null =
-      extract_value_for_hash_join(thd, join_condition, &cmp, is_left_argument,
+      extract_value_for_hash_join(*thd, join_condition, &cmp, is_left_argument,
                                   is_multi_column_key, join_key_buffer);
 
   if (is_null && join_condition.null_equals_null()) {

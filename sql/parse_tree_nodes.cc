@@ -770,17 +770,17 @@ static bool set_trigger_new_row(Parse_context *pc,
 
   @return true if error, false otherwise.
 */
-static bool add_system_variable_assignment(THD *thd, LEX_CSTRING prefix,
+static bool add_system_variable_assignment(THD &thd, LEX_CSTRING prefix,
                                            LEX_CSTRING suffix,
                                            enum enum_var_type var_type,
                                            Item *val) {
   System_variable_tracker var_tracker = System_variable_tracker::make_tracker(
       to_string_view(prefix), to_string_view(suffix));
-  if (var_tracker.access_system_variable(thd)) {
+  if (var_tracker.access_system_variable(&thd)) {
     return true;
   }
 
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   sp_head *sp = lex->sphead;
   sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
 
@@ -818,7 +818,7 @@ static bool add_system_variable_assignment(THD *thd, LEX_CSTRING prefix,
     if (val == nullptr) return true;           // OOM
   }
 
-  set_var *var = new (thd->mem_root) set_var(var_type, var_tracker, val);
+  set_var *var = new (thd.mem_root) set_var(var_type, var_tracker, val);
   if (var == nullptr) return true;
 
   return lex->var_list.push_back(var);
@@ -902,7 +902,7 @@ bool PT_set_variable::do_contextualize(Parse_context *pc) {
        * plugin variables
        * component variables
   */
-  return add_system_variable_assignment(thd, m_opt_prefix, m_name,
+  return add_system_variable_assignment(*thd, m_opt_prefix, m_name,
                                         lex->option_type, m_opt_expr);
 }
 
@@ -3006,22 +3006,22 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
   return false;
 }
 
-static void setup_lex_show_cmd_type(THD *thd, Show_cmd_type show_cmd_type) {
-  thd->lex->verbose = false;
-  thd->lex->m_extended_show = false;
+static void setup_lex_show_cmd_type(THD &thd, Show_cmd_type show_cmd_type) {
+  thd.lex->verbose = false;
+  thd.lex->m_extended_show = false;
 
   switch (show_cmd_type) {
     case Show_cmd_type::STANDARD:
       break;
     case Show_cmd_type::FULL_SHOW:
-      thd->lex->verbose = true;
+      thd.lex->verbose = true;
       break;
     case Show_cmd_type::EXTENDED_SHOW:
-      thd->lex->m_extended_show = true;
+      thd.lex->m_extended_show = true;
       break;
     case Show_cmd_type::EXTENDED_FULL_SHOW:
-      thd->lex->verbose = true;
-      thd->lex->m_extended_show = true;
+      thd.lex->verbose = true;
+      thd.lex->m_extended_show = true;
       break;
   }
 }
@@ -3269,7 +3269,7 @@ Sql_cmd *PT_show_fields::make_cmd(THD *thd) {
   LEX *const lex = thd->lex;
   assert(lex->query_block->db == nullptr);
 
-  setup_lex_show_cmd_type(thd, m_show_cmd_type);
+  setup_lex_show_cmd_type(*thd, m_show_cmd_type);
   lex->current_query_block()->parsing_place = CTX_SELECT_LIST;
   if (make_table_base_cmd(thd, &m_sql_cmd.m_temporary)) return nullptr;
   // WL#6599 opt_describe_column is handled during prepare stage in
@@ -3489,7 +3489,7 @@ Sql_cmd *PT_show_table_status::make_cmd(THD *thd) {
 Sql_cmd *PT_show_tables::make_cmd(THD *thd) {
   LEX *lex = thd->lex;
   lex->sql_command = m_sql_command;
-  setup_lex_show_cmd_type(thd, m_show_cmd_type);
+  setup_lex_show_cmd_type(*thd, m_show_cmd_type);
 
   lex->query_block->db = m_opt_db;
 
@@ -4561,7 +4561,7 @@ bool PT_set_scoped_system_variable::do_contextualize(Parse_context *pc) {
     return true;
   }
 
-  return add_system_variable_assignment(&thd, m_opt_prefix, m_name,
+  return add_system_variable_assignment(thd, m_opt_prefix, m_name,
                                         thd.lex->option_type, m_opt_expr);
 }
 
@@ -4597,7 +4597,7 @@ bool PT_set_system_variable::do_contextualize(Parse_context *pc) {
     return true;
   }
 
-  return add_system_variable_assignment(&thd, m_opt_prefix, m_name, m_scope,
+  return add_system_variable_assignment(thd, m_opt_prefix, m_name, m_scope,
                                         m_opt_expr);
 }
 

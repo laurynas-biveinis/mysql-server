@@ -116,7 +116,7 @@ namespace dd {
 class Table;
 }  // namespace dd
 
-static bool check_view_insertability(THD *thd, Table_ref *view,
+static bool check_view_insertability(THD &thd, Table_ref *view,
                                      const Table_ref *insert_table_ref);
 
 static void prepare_for_positional_update(TABLE *table, Table_ref *tables);
@@ -165,9 +165,9 @@ static bool check_single_table_insert(const mem_root_deque<Item *> &fields,
   Resolved reference to base table is returned in lex->insert_table_leaf.
 */
 
-static bool check_insert_fields(THD *thd, Table_ref *table_list,
+static bool check_insert_fields(THD &thd, Table_ref *table_list,
                                 mem_root_deque<Item *> *fields) {
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
 
 #ifndef NDEBUG
   Table_ref *const saved_insert_table_leaf = lex->insert_table_leaf;
@@ -188,17 +188,17 @@ static bool check_insert_fields(THD *thd, Table_ref *table_list,
 
     Field_iterator_table_ref it;
     it.set(table_list);
-    if (check_grant_all_columns(thd, INSERT_ACL, &it)) return true;
+    if (check_grant_all_columns(&thd, INSERT_ACL, &it)) return true;
 
     for (it.set(table_list); !it.end_of_fields(); it.next()) {
       if (it.field()->is_hidden()) continue;
-      Item *item = it.create_item(thd);
+      Item *item = it.create_item(&thd);
       if (item == nullptr) return true;
       fields->push_back(item);
     }
   } else {
     // INSERT with explicit field list.
-    Query_block *query_block = thd->lex->query_block;
+    Query_block *query_block = thd.lex->query_block;
     Name_resolution_context *context = &query_block->context;
     Name_resolution_context_state ctx_state;
 
@@ -213,7 +213,7 @@ static bool check_insert_fields(THD *thd, Table_ref *table_list,
     context->resolve_in_table_list_only(table_list);
 
     const bool res =
-        setup_fields(thd, /*want_privilege=*/INSERT_ACL,
+        setup_fields(&thd, /*want_privilege=*/INSERT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr, fields,
                      Ref_item_array());
@@ -254,7 +254,7 @@ static bool check_insert_fields(THD *thd, Table_ref *table_list,
   /* Mark all generated columns for write*/
   if (table->vfield) table->mark_generated_columns(false);
 
-  if (check_key_in_view(thd, table_list, lex->insert_table_leaf) ||
+  if (check_key_in_view(&thd, table_list, lex->insert_table_leaf) ||
       (table_list->is_view() &&
        check_view_insertability(thd, table_list, lex->insert_table_leaf))) {
     my_error(ER_NON_INSERTABLE_TABLE, MYF(0), table_list->alias, "INSERT");
@@ -381,7 +381,7 @@ void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table) {
     @retval true    Failure
 */
 
-static bool mysql_prepare_blob_values(THD *thd,
+static bool mysql_prepare_blob_values(THD &thd,
                                       const mem_root_deque<Item *> &fields,
                                       MEM_ROOT *mem_root) {
   DBUG_TRACE;
@@ -406,13 +406,13 @@ static bool mysql_prepare_blob_values(THD *thd,
       blob_update_field_set.insert_unique(down_cast<Field_blob *>(lhs_field));
   }
 
-  // Traverse through thd->lex->insert_update_values_map
+  // Traverse through thd.lex->insert_update_values_map
   // and make copy of BLOB values in RHS_FIELD, if the same field is
   // modified (present in above 'set' prepared).
-  if (thd->lex->has_values_map()) {
+  if (thd.lex->has_values_map()) {
     std::map<Item_field *, Field *>::iterator iter;
-    for (iter = thd->lex->begin_values_map();
-         iter != thd->lex->end_values_map(); ++iter) {
+    for (iter = thd.lex->begin_values_map();
+         iter != thd.lex->end_values_map(); ++iter) {
       // Retrieve the Field_blob pointers from the map.
       // and initialize newly declared variables immediately.
       Field_blob *lhs_field = down_cast<Field_blob *>(iter->first->field);
@@ -857,17 +857,17 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
   @retval true if table is not insertable-into (no error is reported)
 */
 
-static bool check_view_insertability(THD *thd, Table_ref *view,
+static bool check_view_insertability(THD &thd, Table_ref *view,
                                      const Table_ref *insert_table_ref) {
   DBUG_TRACE;
 
   const uint num = view->view_query()->query_block->num_visible_fields();
   TABLE *const table = insert_table_ref->table;
   MY_BITMAP used_fields;
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
 
   const uint used_fields_buff_size = bitmap_buffer_size(table->s->fields);
-  uint32 *const used_fields_buff = (uint32 *)thd->alloc(used_fields_buff_size);
+  uint32 *const used_fields_buff = (uint32 *)thd.alloc(used_fields_buff_size);
   if (!used_fields_buff) return true; /* purecov: inspected */
 
   assert(view->table == nullptr && table != nullptr &&
@@ -878,10 +878,10 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
 
   view->contain_auto_increment = false;
 
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
 
   // No privilege checking is done for these columns
-  const Column_privilege_tracker column_privilege(thd, 0);
+  const Column_privilege_tracker column_privilege(&thd, 0);
 
   /* check simplicity and prepare unique test of view */
   Field_translator *const trans_start = view->field_translation;
@@ -894,7 +894,7 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
       This fix_fields() call is necessary for execution of prepared statements.
       When repeated preparation is eliminated the call can be deleted.
     */
-    if (!trans->item->fixed && trans->item->fix_fields(thd, &trans->item))
+    if (!trans->item->fixed && trans->item->fix_fields(&thd, &trans->item))
       return true; /* purecov: inspected */
 
     // Extract the underlying base table column, if there is one
@@ -912,7 +912,7 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
     */
     trans->item = field;
   }
-  thd->mark_used_columns = save_mark_used_columns;
+  thd.mark_used_columns = save_mark_used_columns;
 
   /* unique test */
   for (Field_translator *trans = trans_start; trans != trans_end; trans++) {
@@ -937,11 +937,11 @@ static bool check_view_insertability(THD *thd, Table_ref *view,
 
   @return false if success, true if error
 */
-static bool fix_join_cond_for_insert(THD *thd, Table_ref *tr) {
+static bool fix_join_cond_for_insert(THD &thd, Table_ref *tr) {
   if (tr->join_cond() && !tr->join_cond()->fixed) {
-    const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
+    const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
 
-    if (tr->join_cond()->fix_fields(thd, nullptr))
+    if (tr->join_cond()->fix_fields(&thd, nullptr))
       return true; /* purecov: inspected */
   }
 
@@ -973,13 +973,13 @@ static void prepare_for_positional_update(TABLE *table, Table_ref *tables) {
   }
 }
 
-static bool allocate_column_bitmap(THD *thd, TABLE *table, MY_BITMAP **bitmap) {
+static bool allocate_column_bitmap(THD &thd, TABLE *table, MY_BITMAP **bitmap) {
   DBUG_TRACE;
   const uint number_bits = table->s->fields;
   MY_BITMAP *the_struct;
   my_bitmap_map *the_bits;
 
-  if (multi_alloc_root(thd->mem_root, &the_struct, sizeof(MY_BITMAP), &the_bits,
+  if (multi_alloc_root(thd.mem_root, &the_struct, sizeof(MY_BITMAP), &the_bits,
                        bitmap_buffer_size(number_bits), nullptr) == nullptr)
     return true;
 
@@ -992,7 +992,7 @@ static bool allocate_column_bitmap(THD *thd, TABLE *table, MY_BITMAP **bitmap) {
 
 bool Sql_cmd_insert_base::get_default_columns(
     THD *thd, TABLE *table, MY_BITMAP **m_function_default_columns) {
-  if (allocate_column_bitmap(thd, table, m_function_default_columns)) {
+  if (allocate_column_bitmap(*thd, table, m_function_default_columns)) {
     return true;
   }
   /*
@@ -1116,7 +1116,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
       when merging the view.
     */
     if (!select->first_execution && table_list->is_merged() &&
-        fix_join_cond_for_insert(thd, table_list))
+        fix_join_cond_for_insert(*thd, table_list))
       return true; /* purecov: inspected */
 
     if (table_list->is_json_duality_view()) {
@@ -1183,7 +1183,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   table_map map = 0;
   uint field_count = 1;
   if (!table_list->is_json_duality_view()) {
-    if (check_insert_fields(thd, table_list, &insert_field_list)) return true;
+    if (check_insert_fields(*thd, table_list, &insert_field_list)) return true;
 
     lex->insert_table_leaf->set_inserted();
     if (duplicates == DUP_REPLACE) lex->insert_table_leaf->set_deleted();
@@ -1644,7 +1644,7 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
   // must be fixed as normal insert fields _before_ the Item_insert_value
   // objects in the VALUES table alias are fixed.
   if (insert_field_list.empty() &&
-      check_insert_fields(thd, thd->lex->query_tables, &values_field_list))
+      check_insert_fields(*thd, thd->lex->query_tables, &values_field_list))
     return true;
 
   Field_translator *field_translation = values_table->field_translation;
@@ -1942,7 +1942,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           "ON DUPLICATE KEY UPDATE" clause.
           See mysql_prepare_blob_values() function for more details.
         */
-        if (mysql_prepare_blob_values(thd, *update->get_changed_columns(),
+        if (mysql_prepare_blob_values(*thd, *update->get_changed_columns(),
                                       &mem_root))
           goto before_trg_err;
         restore_record(table, record[1]);
@@ -2678,7 +2678,7 @@ void Query_result_insert::abort_result_set(THD *thd) {
   @retval 0         Error
 */
 
-static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
+static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
                                       Table_ref *create_table,
                                       Alter_info *alter_info,
                                       const mem_root_deque<Item *> &items,
@@ -2686,16 +2686,16 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
   DBUG_TRACE;
 
   // Check that the specified ENGINE exists and is enabled.
-  if (get_viable_handlerton_for_create(thd, create_table->table_name,
+  if (get_viable_handlerton_for_create(&thd, create_table->table_name,
                                        *create_info) == nullptr) {
     return nullptr;
   }
 
-  if (!thd->variables.explicit_defaults_for_timestamp)
+  if (!thd.variables.explicit_defaults_for_timestamp)
     promote_first_timestamp_column(&alter_info->create_list);
 
   TABLE_SHARE share;
-  init_tmp_table_share(*thd, &share, "", 0, "", "", nullptr);
+  init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
   share.db_create_options = 0;
   share.db_low_byte_first = (create_info->db_type == myisam_hton ||
                              create_info->db_type == heap_hton);
@@ -2706,7 +2706,7 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
 
   /* Add selected items to field list */
   for (Item *item : VisibleFields(items)) {
-    Create_field *create_field = generate_create_field(thd, item, &tmp_table);
+    Create_field *create_field = generate_create_field(&thd, item, &tmp_table);
     if (create_field == nullptr) return nullptr; /* purecov: deadcode */
 
     // Array columns may be returned if show_hidden_columns is enabled. Raise an
@@ -2736,15 +2736,15 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
       are properly locked and there are no orphan child tables for which
       table being created will become parent.
     */
-    assert(thd->locked_tables_mode != LTM_LOCK_TABLES &&
-           thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
+    assert(thd.locked_tables_mode != LTM_LOCK_TABLES &&
+           thd.locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
 
     MDL_request_list mdl_requests;
 
     if (collect_fk_parents_for_new_fks(
-            thd, create_table->db, create_table->table_name, alter_info,
+            &thd, create_table->db, create_table->table_name, alter_info,
             MDL_SHARED_UPGRADABLE, nullptr, &mdl_requests, nullptr) ||
-        collect_fk_names_for_new_fks(thd, create_table->db,
+        collect_fk_names_for_new_fks(&thd, create_table->db,
                                      create_table->table_name, alter_info,
                                      create_info->db_type,
                                      0,  // No pre-existing FKs
@@ -2753,15 +2753,15 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     }
 
     if (!mdl_requests.is_empty() &&
-        thd->mdl_context.acquire_locks(&mdl_requests,
-                                       thd->variables.lock_wait_timeout)) {
+        thd.mdl_context.acquire_locks(&mdl_requests,
+                                      thd.variables.lock_wait_timeout)) {
       return nullptr;
     }
   }
 
   // Prepare check constraints.
   if (prepare_check_constraints_for_create(
-          thd, create_table->db, create_table->table_name, alter_info)) {
+          &thd, create_table->db, create_table->table_name, alter_info)) {
     return nullptr;
   }
 
@@ -2769,14 +2769,14 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
     If mode to generate invisible primary key is active then, generate primary
     key for the table.
   */
-  if (is_generate_invisible_primary_key_mode_active(thd) &&
+  if (is_generate_invisible_primary_key_mode_active(&thd) &&
       is_candidate_table_for_invisible_primary_key_generation(create_info,
                                                               alter_info)) {
-    if (validate_and_generate_invisible_primary_key(thd, alter_info))
+    if (validate_and_generate_invisible_primary_key(&thd, alter_info))
       return nullptr;
   }
 
-  DEBUG_SYNC(thd, "create_table_select_before_create");
+  DEBUG_SYNC(&thd, "create_table_select_before_create");
 
   /*
     Create and lock table.
@@ -2796,33 +2796,33 @@ static TABLE *create_table_from_items(THD *thd, HA_CREATE_INFO *create_info,
   */
   const size_t select_field_count = CountVisibleFields(items);
   if (mysql_create_table_no_lock(
-          thd, create_table->db, create_table->table_name, create_info,
+          &thd, create_table->db, create_table->table_name, create_info,
           alter_info, select_field_count, true, nullptr, post_ddl_ht)) {
     return nullptr;
   }
 
-  DEBUG_SYNC(thd, "create_table_select_before_open");
+  DEBUG_SYNC(&thd, "create_table_select_before_open");
 
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE)) {
-    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
     /*
       Here we open the destination table, on which we already have
       an exclusive metadata lock.
     */
-    if (open_table(thd, create_table, &ot_ctx)) {
+    if (open_table(&thd, create_table, &ot_ctx)) {
       /* Play safe, remove table share for the table from the cache. */
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, create_table->db,
+      tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, create_table->db,
                        create_table->table_name, false);
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-        quick_rm_table(thd, create_info->db_type, create_table->db,
+        quick_rm_table(&thd, create_info->db_type, create_table->db,
                        create_table->table_name, 0);
       }
 
       return nullptr;
     }
   } else {
-    if (open_temporary_table(thd, create_table)) {
+    if (open_temporary_table(&thd, create_table)) {
       /*
         This shouldn't happen as creation of temporary table should make
         it preparable for open. Anyway we can't drop temporary table if
@@ -2871,7 +2871,7 @@ bool Query_result_create::create_table_for_query_block(THD *thd) {
   DEBUG_SYNC(thd, "create_table_select_before_lock");
 
   mem_root_deque<Item *> *select_exprs = unit->get_unit_column_types();
-  table = create_table_from_items(thd, create_info, create_table, alter_info,
+  table = create_table_from_items(*thd, create_info, create_table, alter_info,
                                   *select_exprs, &m_post_ddl_ht);
   if (table == nullptr) return true;  // abort() deletes table
 

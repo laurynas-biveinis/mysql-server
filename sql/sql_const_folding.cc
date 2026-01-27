@@ -135,7 +135,7 @@ enum Range_placement {
 
   @return true on error
 */
-static bool round_fold_or_convert_dec(THD *thd, Item **const_val,
+static bool round_fold_or_convert_dec(THD &thd, Item **const_val,
                                       Range_placement *place, Item_field *f,
                                       my_decimal *d, bool up,
                                       bool *discount_equal) {
@@ -150,10 +150,10 @@ static bool round_fold_or_convert_dec(THD *thd, Item **const_val,
   longlong ni;
   if (!my_decimal2int(0, /* mask: do not generate error in diagnostic area */
                       up ? &b : &a, f->unsigned_flag, &ni)) {
-    Item *ni_item = (f->unsigned_flag ? new (thd->mem_root) Item_uint(ni)
-                                      : new (thd->mem_root) Item_int(ni));
+    Item *ni_item = (f->unsigned_flag ? new (thd.mem_root) Item_uint(ni)
+                                      : new (thd.mem_root) Item_int(ni));
     if (ni_item == nullptr) return true;
-    thd->change_item_tree(const_val, ni_item);
+    thd.change_item_tree(const_val, ni_item);
   } else {
     *place = d->sign() ? RP_OUTSIDE_LOW : RP_OUTSIDE_HIGH;
   }
@@ -175,7 +175,7 @@ static bool round_fold_or_convert_dec(THD *thd, Item **const_val,
 
   @return  true on error
 */
-static bool fold_or_convert_dec(THD *thd, Item **const_val,
+static bool fold_or_convert_dec(THD &thd, Item **const_val,
                                 Range_placement *place, Item_field *f,
                                 my_decimal *d) {
   my_decimal a, b;
@@ -187,10 +187,10 @@ static bool fold_or_convert_dec(THD *thd, Item **const_val,
     if (!my_decimal2int(0 /* mask: want no diagnostics generated */, &a,
                         f->unsigned_flag, &ni)) {
       const auto ni_item =
-          (f->unsigned_flag ? new (thd->mem_root) Item_uint(ni)
-                            : new (thd->mem_root) Item_int(ni));
+          (f->unsigned_flag ? new (thd.mem_root) Item_uint(ni)
+                            : new (thd.mem_root) Item_int(ni));
       if (ni_item == nullptr) return true;
-      thd->change_item_tree(const_val, ni_item);
+      thd.change_item_tree(const_val, ni_item);
       return false;
     }
   }
@@ -224,7 +224,7 @@ static bool fold_or_convert_dec(THD *thd, Item **const_val,
                         with LT.
   @returns   true on error
 */
-static bool analyze_int_field_constant(THD *thd, Item_field *f,
+static bool analyze_int_field_constant(THD &thd, Item_field *f,
                                        Item **const_val, Item_func::Functype ft,
                                        bool left_has_field,
                                        Range_placement *place,
@@ -276,12 +276,12 @@ static bool analyze_int_field_constant(THD *thd, Item_field *f,
         */
         if (v > 0) {
           // underflow on the positive side
-          const String s("0.1", thd->charset());
+          const String s("0.1", thd.charset());
           err = str2my_decimal(E_DEC_FATAL_ERROR, s.ptr(), s.length(),
                                s.charset(), &dec);
           assert(err == 0);
         } else {
-          const String s("-0.1", thd->charset());
+          const String s("-0.1", thd.charset());
           err = str2my_decimal(E_DEC_FATAL_ERROR, s.ptr(), s.length(),
                                s.charset(), &dec);
           assert(err == 0);
@@ -452,7 +452,7 @@ static bool analyze_int_field_constant(THD *thd, Item_field *f,
   @param[out] negative  true if the constant has a (minus) sign
   @returns   true on error
 */
-static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
+static bool analyze_decimal_field_constant(THD &thd, const Item_field *f,
                                            Item **const_val,
                                            Item_func::Functype ft,
                                            Range_placement *place,
@@ -481,7 +481,7 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
     case INT_RESULT: {
       my_decimal tmp;
       const auto *const d = (*const_val)->val_decimal(&tmp);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       assert(d != nullptr);
       assert(decimal_actual_fraction(d) == 0);
       const int actual_intg = decimal_intg(d);
@@ -494,9 +494,9 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
       // inside, but convert const to decimal, similar precision as field
       my_decimal tmp_ext;
       if (decimal_round(d, &tmp_ext, f_frac, FLOOR)) return true;
-      const auto new_dec = new (thd->mem_root) Item_decimal(&tmp_ext);
+      const auto new_dec = new (thd.mem_root) Item_decimal(&tmp_ext);
       if (new_dec == nullptr) return true;
-      thd->change_item_tree(const_val, new_dec);
+      thd.change_item_tree(const_val, new_dec);
 
     } break;
     case REAL_RESULT: {
@@ -527,9 +527,9 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
         assert(err == 0);
 
         widen_fraction(f_frac, &tmp);
-        const auto new_dec = new (thd->mem_root) Item_decimal(&tmp);
+        const auto new_dec = new (thd.mem_root) Item_decimal(&tmp);
         if (new_dec == nullptr) return true;
-        thd->change_item_tree(const_val, new_dec);
+        thd.change_item_tree(const_val, new_dec);
         return false;
       }
       was_string_or_real = true;
@@ -563,9 +563,9 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
           *negative = cpy.sign();
           if (decimal_round(&cpy, &cpy, f_frac, cpy.sign() ? CEILING : FLOOR))
             return true;
-          const auto new_dec = new (thd->mem_root) Item_decimal(&cpy);
+          const auto new_dec = new (thd.mem_root) Item_decimal(&cpy);
           if (new_dec == nullptr) return true;
-          thd->change_item_tree(const_val, new_dec);
+          thd.change_item_tree(const_val, new_dec);
           *place = RP_INSIDE_TRUNCATED;
         } else {
           *place = RP_OUTSIDE_HIGH;  // =, <>, so outside: convention use high
@@ -575,22 +575,22 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
         my_decimal cpy;
         my_decimal2decimal(d, &cpy);
         if (decimal_round(&cpy, &cpy, f_frac, TRUNCATE)) return true;
-        const auto new_dec = new (thd->mem_root) Item_decimal(&cpy);
+        const auto new_dec = new (thd.mem_root) Item_decimal(&cpy);
         if (new_dec == nullptr) return true;
-        thd->change_item_tree(const_val, new_dec);
+        thd.change_item_tree(const_val, new_dec);
       } else if (actual_frac < f_frac) {
         my_decimal cpy;
         my_decimal2decimal(d, &cpy);
         widen_fraction(f_frac, &cpy);
 
-        const auto new_dec = new (thd->mem_root) Item_decimal(&cpy);
+        const auto new_dec = new (thd.mem_root) Item_decimal(&cpy);
         if (new_dec == nullptr) return true;
-        thd->change_item_tree(const_val, new_dec);
+        thd.change_item_tree(const_val, new_dec);
       } else if (was_string_or_real) {
         // Make a decimal constant instead
-        const auto new_dec = new (thd->mem_root) Item_decimal(d);
+        const auto new_dec = new (thd.mem_root) Item_decimal(d);
         if (new_dec == nullptr) return true;
-        thd->change_item_tree(const_val, new_dec);
+        thd.change_item_tree(const_val, new_dec);
       }
     } break;
     default:
@@ -615,7 +615,7 @@ static bool analyze_decimal_field_constant(THD *thd, const Item_field *f,
   @param[out] place     the placement of the const_val relative to
   @returns   true on error
 */
-static bool analyze_real_field_constant(THD *thd, Item_field *f,
+static bool analyze_real_field_constant(THD &thd, Item_field *f,
                                         Item **const_val,
                                         Range_placement *place) {
   switch ((*const_val)->result_type()) {
@@ -673,9 +673,9 @@ static bool analyze_real_field_constant(THD *thd, Item_field *f,
   */
   if (v != orig || (*const_val)->type() != Item::REAL_ITEM) {
     const auto new_const =
-        new (thd->mem_root) Item_float(v, DECIMAL_NOT_SPECIFIED);
+        new (thd.mem_root) Item_float(v, DECIMAL_NOT_SPECIFIED);
     if (new_const == nullptr) return true;
-    thd->change_item_tree(const_val, new_const);
+    thd.change_item_tree(const_val, new_const);
   }
 
   return false;
@@ -695,7 +695,7 @@ static bool analyze_real_field_constant(THD *thd, Item_field *f,
   @param[out] place     the placement of the const_val relative to
   @returns   true on error
 */
-static bool analyze_year_field_constant(THD *thd, Item **const_val,
+static bool analyze_year_field_constant(THD &thd, Item **const_val,
                                         Range_placement *place) {
   if ((*const_val)->data_type() == MYSQL_TYPE_YEAR) {
     /*
@@ -740,15 +740,15 @@ static bool analyze_year_field_constant(THD *thd, Item **const_val,
         *place = RP_INSIDE_YEAR_HOLE;
         // Make sure we have an int constant
         if (ir != INT_RESULT) {
-          const auto i = new (thd->mem_root) Item_int(static_cast<int>(year));
+          const auto i = new (thd.mem_root) Item_int(static_cast<int>(year));
           if (i == nullptr) return true;
-          thd->change_item_tree(const_val, i);
+          thd.change_item_tree(const_val, i);
         }
       } else {
         if (ir != INT_RESULT) {
-          const auto i = new (thd->mem_root) Item_int(static_cast<int>(year));
+          const auto i = new (thd.mem_root) Item_int(static_cast<int>(year));
           if (i == nullptr) return true;
-          thd->change_item_tree(const_val, i);
+          thd.change_item_tree(const_val, i);
         }
       }
     } break;
@@ -775,7 +775,7 @@ static bool analyze_year_field_constant(THD *thd, Item **const_val,
   @returns   true on error
 
 */
-static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
+static bool analyze_timestamp_field_constant(THD &thd, const Item_field *f,
                                              Item **const_val,
                                              Range_placement *place) {
   const auto rtype = (*const_val)->result_type();
@@ -798,7 +798,7 @@ static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
           comparison as strings (e.g. '2018'). Cf. comment on Bug#27692509. Any
           warnings have already been given earlier, so ignore.
         */
-        if (get_mysql_time_from_str_no_warn(*thd, res, &ltime, &status)) {
+        if (get_mysql_time_from_str_no_warn(thd, res, &ltime, &status)) {
           // Could not fold, so leave untouched.
           return false;
         }
@@ -842,7 +842,7 @@ static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
         zeros += ltime.month == 0;
         zeros += ltime.day == 0;
         if (zeros == 0 || zeros == 3) {  // Cf. NO_ZERO_DATE, NO_ZERO_IN_DATE
-          datetime_with_no_zero_in_date_to_timeval(&ltime, *thd->time_zone(),
+          datetime_with_no_zero_in_date_to_timeval(&ltime, *thd.time_zone(),
                                                    &tm, &warnings);
           if ((warnings & MYSQL_TIME_WARN_OUT_OF_RANGE) != 0) {
             /*
@@ -927,15 +927,15 @@ static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
             ltime.second_part = 0;
             *place = RP_INSIDE_TRUNCATED;
           }
-          i = new (thd->mem_root) Item_date_literal(&ltime);
+          i = new (thd.mem_root) Item_date_literal(&ltime);
         } else if (!check_time_zone_convertibility(ltime)) {
           Datetime_val dt;
           *implicit_cast<MYSQL_TIME *>(&dt) = ltime;
-          i = new (thd->mem_root) Item_datetime_literal(
-              &dt, actual_decimals(&ltime), thd->time_zone());
+          i = new (thd.mem_root) Item_datetime_literal(
+              &dt, actual_decimals(&ltime), thd.time_zone());
         }
         if (i == nullptr) return true;
-        thd->change_item_tree(const_val, i);
+        thd.change_item_tree(const_val, i);
       }
     } break;
     case REAL_RESULT:
@@ -956,7 +956,7 @@ static bool analyze_timestamp_field_constant(THD *thd, const Item_field *f,
   Minion of analyze_field_constant for TIME fields. Creates a TIME literal
   of a valid TIME constant.
 */
-static bool analyze_time_field_constant(THD *thd, Item **const_val) {
+static bool analyze_time_field_constant(THD &thd, Item **const_val) {
   if (!((*const_val)->result_type() == INT_RESULT &&
         (*const_val)->data_type() == MYSQL_TYPE_TIME)) {
     // Not a TIME constant. Compare as string or double.
@@ -973,9 +973,9 @@ static bool analyze_time_field_constant(THD *thd, Item **const_val) {
   Time_val time;
   if ((*const_val)->val_time(&time)) return true;
   Item *i =
-      new (thd->mem_root) Item_time_literal(&time, time.actual_decimals());
+      new (thd.mem_root) Item_time_literal(&time, time.actual_decimals());
   if (i == nullptr) return true;
-  thd->change_item_tree(const_val, i);
+  thd.change_item_tree(const_val, i);
   return false;
 }
 
@@ -1000,14 +1000,14 @@ static bool analyze_time_field_constant(THD *thd, Item **const_val) {
   @param[out] negative  true if the constant (decimal) is has a (minus) sign
   @returns   true on error
 */
-static bool analyze_field_constant(THD *thd, Item_field *f, Item **const_val,
+static bool analyze_field_constant(THD &thd, Item_field *f, Item **const_val,
                                    Item_func *func, bool left_has_field,
                                    Range_placement *place, bool *discount_equal,
                                    bool *negative) {
   *place = RP_INSIDE;  // a priori
 
   if ((*const_val)->is_null()) return false;
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   const auto ft = func->functype();
   switch (f->data_type()) {
@@ -1078,7 +1078,7 @@ static bool analyze_field_constant(THD *thd, Item_field *f, Item **const_val,
 
   @returns true on error
 */
-static bool fold_or_simplify(THD *thd, Item *ref_or_field,
+static bool fold_or_simplify(THD &thd, Item *ref_or_field,
                              Item_func::Functype ft, bool always_true,
                              bool manifest_result, Item **retcond,
                              Item::cond_result *cond_value) {
@@ -1089,15 +1089,15 @@ static bool fold_or_simplify(THD *thd, Item *ref_or_field,
   if (always_true) {
     if (ref_or_field->is_nullable()) {
       if (is_top_level) {
-        i = new (thd->mem_root) Item_func_isnotnull(ref_or_field);
+        i = new (thd.mem_root) Item_func_isnotnull(ref_or_field);
       } else {
-        Item *arg0 = new (thd->mem_root) Item_func_isnull(ref_or_field);
+        Item *arg0 = new (thd.mem_root) Item_func_isnull(ref_or_field);
         if (arg0 == nullptr) return true;
-        Item *arg1 = new (thd->mem_root) Item_null();
+        Item *arg1 = new (thd.mem_root) Item_null();
         if (arg1 == nullptr) return true;
-        Item *arg2 = new (thd->mem_root) Item_int(1, 1);
+        Item *arg2 = new (thd.mem_root) Item_int(1, 1);
         if (arg2 == nullptr) return true;
-        i = new (thd->mem_root) Item_func_if(arg0, arg1, arg2);
+        i = new (thd.mem_root) Item_func_if(arg0, arg1, arg2);
       }
     } else {
       if (is_top_level && !manifest_result) {
@@ -1105,7 +1105,7 @@ static bool fold_or_simplify(THD *thd, Item *ref_or_field,
         *retcond = nullptr;
         return false;
       }
-      i = new (thd->mem_root) Item_func_true();
+      i = new (thd.mem_root) Item_func_true();
     }
   } else {
     if (is_top_level && !manifest_result) {
@@ -1115,14 +1115,14 @@ static bool fold_or_simplify(THD *thd, Item *ref_or_field,
     }
 
     if (ref_or_field->is_nullable() && ft != Item_func::EQUAL_FUNC) {
-      i = new (thd->mem_root) Item_func_ne(ref_or_field, ref_or_field);
+      i = new (thd.mem_root) Item_func_ne(ref_or_field, ref_or_field);
     } else {
-      i = new (thd->mem_root) Item_func_false();
+      i = new (thd.mem_root) Item_func_false();
     }
   }
 
-  if (i == nullptr || i->fix_fields(thd, retcond)) return true;
-  thd->change_item_tree(retcond, i);
+  if (i == nullptr || i->fix_fields(&thd, retcond)) return true;
+  thd.change_item_tree(retcond, i);
   *cond_value = Item::COND_OK;
   return false;
 }
@@ -1134,11 +1134,11 @@ static bool fold_or_simplify(THD *thd, Item *ref_or_field,
   @param cond   the function
   @returns true on error
 */
-static bool fold_arguments(THD *thd, Item_func *func) {
+static bool fold_arguments(THD &thd, Item_func *func) {
   for (uint i = 0; i < func->argument_count(); i++) {
     Item::cond_result cv;
     Item **args = func->arguments();
-    if (fold_condition(thd, args[i], args + i, &cv, true)) return true;
+    if (fold_condition(&thd, args[i], args + i, &cv, true)) return true;
   }
   func->update_used_tables();
   return false;
@@ -1151,13 +1151,13 @@ static bool fold_arguments(THD *thd, Item_func *func) {
  @param cond   the condition
  @returns true on error
  */
-static bool fold_arguments(THD *thd, Item_cond *cond) {
+static bool fold_arguments(THD &thd, Item_cond *cond) {
   List_iterator<Item> li(*cond->argument_list());
   Item *item;
 
   while ((item = li++)) {
     Item::cond_result cv;
-    if (fold_condition(thd, item, li.ref(), &cv, true)) return true;
+    if (fold_condition(&thd, item, li.ref(), &cv, true)) return true;
   }
   cond->update_used_tables();
   return false;
@@ -1209,7 +1209,7 @@ static Range_placement map_less_to_greater(Range_placement place) {
   @param[in,out] retcond        the resulting condition
   @returns true on error
 */
-static bool adjust_cmp_op(THD *thd, Item_func *func, bool left_has_field,
+static bool adjust_cmp_op(THD &thd, Item_func *func, bool left_has_field,
                           bool inverse, Item *ref_or_field, Item *c,
                           Item **retcond) {
   if (inverse) {
@@ -1220,18 +1220,18 @@ static bool adjust_cmp_op(THD *thd, Item_func *func, bool left_has_field,
   Item *new_cmp = nullptr;
 
   if (func->functype() == Item_func::LT_FUNC && left_has_field)
-    new_cmp = new (thd->mem_root) Item_func_le(ref_or_field, c);
+    new_cmp = new (thd.mem_root) Item_func_le(ref_or_field, c);
   else if (func->functype() == Item_func::GT_FUNC && !left_has_field)
-    new_cmp = new (thd->mem_root) Item_func_ge(c, ref_or_field);
+    new_cmp = new (thd.mem_root) Item_func_ge(c, ref_or_field);
   else if (func->functype() == Item_func::LE_FUNC && !left_has_field)
-    new_cmp = new (thd->mem_root) Item_func_lt(c, ref_or_field);
+    new_cmp = new (thd.mem_root) Item_func_lt(c, ref_or_field);
   else if (func->functype() == Item_func::GE_FUNC && left_has_field)
-    new_cmp = new (thd->mem_root) Item_func_gt(ref_or_field, c);
+    new_cmp = new (thd.mem_root) Item_func_gt(ref_or_field, c);
   else
     return false;
 
-  if (new_cmp == nullptr || new_cmp->fix_fields(thd, &new_cmp)) return true;
-  thd->change_item_tree(retcond, new_cmp);
+  if (new_cmp == nullptr || new_cmp->fix_fields(&thd, &new_cmp)) return true;
+  thd.change_item_tree(retcond, new_cmp);
   return false;
 }
 
@@ -1249,12 +1249,12 @@ static bool adjust_cmp_op(THD *thd, Item_func *func, bool left_has_field,
                       the resulting condition value
   @returns true on error
 */
-static bool simplify_to_equal(THD *thd, Item *ref_or_field, Item *c,
+static bool simplify_to_equal(THD &thd, Item *ref_or_field, Item *c,
                               Item **retcond, Item::cond_result *cond_value) {
-  Item *eq = new (thd->mem_root) Item_func_eq(ref_or_field, c);
+  Item *eq = new (thd.mem_root) Item_func_eq(ref_or_field, c);
   if (eq == nullptr) return true;
-  if (eq->fix_fields(thd, &eq)) return true;
-  thd->change_item_tree(retcond, eq);
+  if (eq->fix_fields(&thd, &eq)) return true;
+  thd.change_item_tree(retcond, eq);
   *cond_value = Item::COND_OK;
   return false;
 }
@@ -1276,7 +1276,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
 
   if (cond_type == Item::COND_ITEM) {
     const auto and_or = down_cast<Item_cond *>(cond);
-    return fold_arguments(thd, and_or);
+    return fold_arguments(*thd, and_or);
   }
 
   Item_func *const func = down_cast<Item_func *>(cond);
@@ -1285,7 +1285,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
   switch (func_type) {
     case Item_func::ISNOTNULL_FUNC:
       if (func->arguments()[0]->is_nullable()) {
-        return fold_arguments(thd, func);
+        return fold_arguments(*thd, func);
       }
 
       /* The test can be elided. If top level, drop the condition */
@@ -1309,7 +1309,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
       break;
     default:
       /* Not a comparison function, so fold its args instead */
-      return fold_arguments(thd, func);
+      return fold_arguments(*thd, func);
   }
 
   Item **args = nullptr;
@@ -1377,7 +1377,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
       This comparison function doesn't have the simple form required, so
       instead, try to fold inside its arguments
     */
-    return fold_arguments(thd, func);
+    return fold_arguments(*thd, func);
   }
 
   const auto arg0_orig = args[0];
@@ -1393,7 +1393,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
   bool negative = false;  // used for decimal constants only
 
   if (analyze_field_constant(
-          thd, down_cast<Item_field *>(args[!left_has_field]->real_item()), c,
+          *thd, down_cast<Item_field *>(args[!left_has_field]->real_item()), c,
           func, left_has_field, &place, &discount_eq, &negative))
     return true; /* purecov: inspected */
 
@@ -1435,7 +1435,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
         case RP_INSIDE_YEAR_HOLE:
         case RP_ROUNDED_DOWN:
         case RP_ROUNDED_UP:
-          if (fold_or_simplify(thd, ref_or_field, func_type,
+          if (fold_or_simplify(*thd, ref_or_field, func_type,
                                func_type == Item_func::NE_FUNC, manifest_result,
                                retcond, cond_value))
             return true; /* purecov: inspected */
@@ -1469,34 +1469,34 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
             This guarantees the semantics of MySQL that states we evaluate in
             double precision.
           */
-          if (adjust_cmp_op(thd, func, left_has_field, false, ref_or_field, *c,
+          if (adjust_cmp_op(*thd, func, left_has_field, false, ref_or_field, *c,
                             retcond))
             return true; /* purecov: inspected */
 
         } break;
         case RP_ROUNDED_UP: {  // real fields only
-          if (adjust_cmp_op(thd, func, left_has_field, true, ref_or_field, *c,
+          if (adjust_cmp_op(*thd, func, left_has_field, true, ref_or_field, *c,
                             retcond))
             return true; /* purecov: inspected */
         } break;
         case RP_OUTSIDE_HIGH:
-          if (fold_or_simplify(thd, ref_or_field, func_type, left_has_field,
+          if (fold_or_simplify(*thd, ref_or_field, func_type, left_has_field,
                                manifest_result, retcond, cond_value))
             return true; /* purecov: inspected */
           break;
         case RP_OUTSIDE_LOW:
-          if (fold_or_simplify(thd, ref_or_field, func_type, !left_has_field,
+          if (fold_or_simplify(*thd, ref_or_field, func_type, !left_has_field,
                                manifest_result, retcond, cond_value))
             return true; /* purecov: inspected */
           break;
         case RP_ON_MIN:
           if (func_type == Item_func::LT_FUNC && left_has_field) {
-            if (fold_or_simplify(thd, ref_or_field, func_type, false,
+            if (fold_or_simplify(*thd, ref_or_field, func_type, false,
                                  manifest_result, retcond, cond_value))
               return true; /* purecov: inspected */
           } else if (func_type == Item_func::LE_FUNC) {
             if (!left_has_field) {
-              if (fold_or_simplify(thd, ref_or_field, func_type, true,
+              if (fold_or_simplify(*thd, ref_or_field, func_type, true,
                                    manifest_result, retcond, cond_value))
                 return true; /* purecov: inspected */
             } else {
@@ -1504,7 +1504,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
                 E.g. tinyint: f <= -128 (signed), or f <= 0 (unsigned):
                 convert to f = <min>
               */
-              if (simplify_to_equal(thd, ref_or_field, *c, retcond, cond_value))
+              if (simplify_to_equal(*thd, ref_or_field, *c, retcond, cond_value))
                 return true; /* purecov: inspected */
             }
           }  // else no folding
@@ -1514,12 +1514,12 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
           break;
         case RP_ON_MAX:
           if (func_type == Item_func::LT_FUNC && !left_has_field) {
-            if (fold_or_simplify(thd, ref_or_field, func_type, false,
+            if (fold_or_simplify(*thd, ref_or_field, func_type, false,
                                  manifest_result, retcond, cond_value))
               return true; /* purecov: inspected */
           } else if (func_type == Item_func::LE_FUNC) {
             if (left_has_field) {
-              if (fold_or_simplify(thd, ref_or_field, func_type, true,
+              if (fold_or_simplify(*thd, ref_or_field, func_type, true,
                                    manifest_result, retcond, cond_value))
                 return true; /* purecov: inspected */
             } else {
@@ -1527,7 +1527,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
                 E.g. tinyint: 127 <= f (signed), or 255 <= f (unsigned):
                 convert to <max>=f
               */
-              if (simplify_to_equal(thd, *c, ref_or_field, retcond, cond_value))
+              if (simplify_to_equal(*thd, *c, ref_or_field, retcond, cond_value))
                 return true; /* purecov: inspected */
             }
           }  // else don't fold
@@ -1547,7 +1547,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
             is also correct. Any other value of f will not be affected by the
             change, so the substitution is correct.
           */
-          if (adjust_cmp_op(thd, func, left_has_field, negative, ref_or_field,
+          if (adjust_cmp_op(*thd, func, left_has_field, negative, ref_or_field,
                             *c, retcond))
             return true; /* purecov: inspected */
           break;

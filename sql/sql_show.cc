@@ -198,16 +198,16 @@ static const char *grant_names[] = {
 TYPELIB grant_types = {sizeof(grant_names) / sizeof(char **), "grant_types",
                        grant_names, nullptr};
 
-static void store_key_options(THD *thd, String *packet, TABLE *table,
+static void store_key_options(THD &thd, String *packet, TABLE *table,
                               KEY *key_info);
 
-static void get_cs_converted_string_value(THD *thd, String *input_str,
+static void get_cs_converted_string_value(THD &thd, String *input_str,
                                           String *output_str,
                                           const CHARSET_INFO *cs, bool use_hex);
 
 static void append_algorithm(Table_ref *table, String *buff);
 
-static void view_store_create_info(const THD *thd, Table_ref *table,
+static void view_store_create_info(const THD &thd, Table_ref *table,
                                    String *buff);
 
 bool Sql_cmd_show::check_privileges(THD *thd) {
@@ -692,7 +692,7 @@ bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {
   @retval true   Some error occurred (probably thread was killed).
 */
 
-static bool try_acquire_high_prio_shared_mdl_lock(THD *thd, Table_ref *table,
+static bool try_acquire_high_prio_shared_mdl_lock(THD &thd, Table_ref *table,
                                                   bool can_deadlock) {
   bool error;
   MDL_REQUEST_INIT(&table->mdl_request, MDL_key::TABLE, table->db,
@@ -710,10 +710,10 @@ static bool try_acquire_high_prio_shared_mdl_lock(THD *thd, Table_ref *table,
       deadlock detector. To avoid such situation, when there are
       other locked tables, we prefer not to wait on a conflicting lock.
     */
-    error = thd->mdl_context.try_acquire_lock(&table->mdl_request);
+    error = thd.mdl_context.try_acquire_lock(&table->mdl_request);
   } else {
-    error = thd->mdl_context.acquire_lock(&table->mdl_request,
-                                          thd->variables.lock_wait_timeout);
+    error = thd.mdl_context.acquire_lock(&table->mdl_request,
+                                         thd.variables.lock_wait_timeout);
   }
   return error;
 }
@@ -724,7 +724,7 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   bool can_deadlock = thd->mdl_context.has_locks();
   Table_ref *table = thd->lex->query_tables;
   Table_ref *dst_table = table->schema_query_block->get_table_list();
-  if (try_acquire_high_prio_shared_mdl_lock(thd, dst_table, can_deadlock)) {
+  if (try_acquire_high_prio_shared_mdl_lock(*thd, dst_table, can_deadlock)) {
     /*
       Some error occurred (most probably we have been killed while
       waiting for conflicting locks to go away), let the caller to
@@ -1207,7 +1207,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
     buffer.set_charset(table_list->view_creation_ctx->get_client_cs());
   }
   if (table_list->is_view())
-    view_store_create_info(thd, table_list, &buffer);
+    view_store_create_info(*thd, table_list, &buffer);
   else if (store_create_info(thd, table_list, &buffer, nullptr,
                              false /* show_database */,
                              true /* SHOW CREATE TABLE */))
@@ -1618,16 +1618,16 @@ int get_quote_char_for_identifier(const THD *thd, const char *name,
 
 /* Append directory name (if exists) to CREATE INFO */
 
-static void append_directory(THD *thd, String *packet, const char *dir_type,
+static void append_directory(THD &thd, String *packet, const char *dir_type,
                              const char *filename) {
-  if (filename && !(thd->variables.sql_mode & MODE_NO_DIR_IN_CREATE)) {
+  if (filename && !(thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE)) {
     const size_t length = dirname_length(filename);
     packet->append(' ');
     packet->append(dir_type);
     packet->append(STRING_WITH_LEN(" DIRECTORY='"));
 #ifdef _WIN32
     /* Convert \ to / to be able to create table on unix */
-    char *winfilename = (char *)thd->memdup(filename, length);
+    char *winfilename = (char *)thd.memdup(filename, length);
     char *pos, *end;
     for (pos = winfilename, end = pos + length; pos < end; pos++) {
       if (*pos == '\\') *pos = '/';
@@ -1679,7 +1679,7 @@ static bool print_on_update_clause(Field *field, String *val, bool lcase) {
                            Caller should initialize the value to 'false'.
   @return                  true if field has a DEFAULT value, false otherwise.
 */
-static bool print_default_clause(THD *thd, Field *field, String *def_value,
+static bool print_default_clause(THD &thd, Field *field, String *def_value,
                                  bool quoted, bool *as_a_comment) {
   const enum enum_field_types field_type = field->type();
   const bool has_default = (!field->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
@@ -1693,7 +1693,7 @@ static bool print_default_clause(THD *thd, Field *field, String *def_value,
     def_value->append("(");
     char buffer[128];
     String s(buffer, sizeof(buffer), system_charset_info);
-    field->m_default_val_expr->print_expr(thd, &s);
+    field->m_default_val_expr->print_expr(&thd, &s);
     def_value->append(s);
     def_value->append(")");
 
@@ -1721,8 +1721,8 @@ static bool print_default_clause(THD *thd, Field *field, String *def_value,
     // removed when an error is raised  during CREATE TABLE.
     if (field_type == MYSQL_TYPE_JSON) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_BLOB_CANT_HAVE_DEFAULT,
-          ER_THD(thd, ER_BLOB_CANT_HAVE_DEFAULT), field->field_name);
+          &thd, Sql_condition::SL_WARNING, ER_BLOB_CANT_HAVE_DEFAULT,
+          ER_THD(&thd, ER_BLOB_CANT_HAVE_DEFAULT), field->field_name);
       if (as_a_comment != nullptr) *as_a_comment = true;
     }
     char tmp[MAX_FIELD_WIDTH];
@@ -1828,7 +1828,7 @@ static bool print_default_clause(THD *thd, Field *field, String *def_value,
 
   @returns true if ENCRYPTION clause should be printed, else false.
 */
-static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
+static bool should_print_encryption_clause(THD &thd, TABLE_SHARE *share,
                                            bool *print) {
   // Don't print for temporary
   if (share->tmp_table) {
@@ -1837,11 +1837,11 @@ static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
   }
 
   // Find schema encryption default.
-  dd::Schema_MDL_locker mdl_handler(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker mdl_handler(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(share->db.str) ||
-      thd->dd_client()->acquire(share->db.str, &schema))
+      thd.dd_client()->acquire(share->db.str, &schema))
     return true;
   if (schema == nullptr) {
     my_error(ER_BAD_DB_ERROR, MYF(0), share->db.str);
@@ -1866,14 +1866,14 @@ static bool should_print_encryption_clause(THD *thd, TABLE_SHARE *share,
   @param[in,out]  packet      Pointer to a string where CREATE TABLE statement
                               describing the table is being constructed.
 */
-static void print_foreign_key_info(THD *thd, const LEX_CSTRING *db,
+static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
                                    const dd::Table *table_obj, String *packet) {
   if (!table_obj) return;
 
   for (const dd::Foreign_key *fk : table_obj->foreign_keys()) {
     packet->append(STRING_WITH_LEN(",\n  "));
     packet->append(STRING_WITH_LEN("CONSTRAINT "));
-    append_identifier(thd, packet, fk->name().c_str(), fk->name().length());
+    append_identifier(&thd, packet, fk->name().c_str(), fk->name().length());
     packet->append(STRING_WITH_LEN(" FOREIGN KEY ("));
 
     bool first = true;
@@ -1882,7 +1882,7 @@ static void print_foreign_key_info(THD *thd, const LEX_CSTRING *db,
         packet->append(STRING_WITH_LEN(", "));
       else
         first = false;
-      append_identifier(thd, packet, fk_el->column().name().c_str(),
+      append_identifier(&thd, packet, fk_el->column().name().c_str(),
                         fk_el->column().name().length());
     }
 
@@ -1890,11 +1890,11 @@ static void print_foreign_key_info(THD *thd, const LEX_CSTRING *db,
 
     if (my_strcasecmp(table_alias_charset, db->str,
                       fk->referenced_table_schema_name().c_str())) {
-      append_identifier(thd, packet, fk->referenced_table_schema_name().c_str(),
+      append_identifier(&thd, packet, fk->referenced_table_schema_name().c_str(),
                         fk->referenced_table_schema_name().length());
       packet->append('.');
     }
-    append_identifier(thd, packet, fk->referenced_table_name().c_str(),
+    append_identifier(&thd, packet, fk->referenced_table_name().c_str(),
                       fk->referenced_table_name().length());
     packet->append(STRING_WITH_LEN(" ("));
 
@@ -1904,7 +1904,7 @@ static void print_foreign_key_info(THD *thd, const LEX_CSTRING *db,
         packet->append(STRING_WITH_LEN(", "));
       else
         first = false;
-      append_identifier(thd, packet, fk_el->referenced_column_name().c_str(),
+      append_identifier(&thd, packet, fk_el->referenced_column_name().c_str(),
                         fk_el->referenced_column_name().length());
     }
     packet->append(")");
@@ -2205,7 +2205,7 @@ static bool can_use_sql_for_engine_attribute(Json_object *engine_attr_obj) {
 
   @returns true if error, false otherwise.
 */
-static bool generate_sql_from_engine_attribute(THD *thd, String *packet,
+static bool generate_sql_from_engine_attribute(THD &thd, String *packet,
                                                Json_object *engine_attr_obj,
                                                LEX_CSTRING table_name,
                                                bool redact_par) {
@@ -2276,8 +2276,8 @@ static bool generate_sql_from_engine_attribute(THD *thd, String *packet,
           packet->append(STRING_WITH_LEN(" "));
           if (!warning_pushed) {
             push_warning_printf(
-                thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
-                ER_THD(thd, ER_WARN_REDACTED_PRIVILEGES), table_name.str);
+                &thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
+                ER_THD(&thd, ER_WARN_REDACTED_PRIVILEGES), table_name.str);
             warning_pushed = true;
           }
         }
@@ -2578,7 +2578,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     }
 
     bool as_a_comment{false};
-    if (print_default_clause(thd, field, &def_value, true, &as_a_comment)) {
+    if (print_default_clause(*thd, field, &def_value, true, &as_a_comment)) {
       if (as_a_comment) packet->append(STRING_WITH_LEN(" /* "));
       packet->append(STRING_WITH_LEN(" DEFAULT "));
       packet->append(def_value.ptr(), def_value.length(), system_charset_info);
@@ -2740,7 +2740,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
         packet->append(STRING_WITH_LEN(" DESC"));
     }
     packet->append(')');
-    store_key_options(thd, packet, table, key_info);
+    store_key_options(*thd, packet, table, key_info);
     if (key_info->parser) {
       LEX_CSTRING *parser_name = plugin_name(key_info->parser);
       packet->append(STRING_WITH_LEN(" /*!50100 WITH PARSER "));
@@ -2750,7 +2750,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   }
 
   // Append foreign key constraint definitions to the CREATE TABLE statement.
-  print_foreign_key_info(thd, db, table_obj, packet);
+  print_foreign_key_info(*thd, db, table_obj, packet);
 
   /*
     Append check constraints to the CREATE TABLE statement. All check
@@ -2982,7 +2982,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       append_unescaped(packet, share->compress.str, share->compress.length);
     }
     bool print_encryption = false;
-    if (should_print_encryption_clause(thd, share, &print_encryption))
+    if (should_print_encryption_clause(*thd, share, &print_encryption))
       return true;
     if (print_encryption) {
       /*
@@ -3053,7 +3053,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
             parsed_engine_attr->json_type() == enum_json_type::J_OBJECT) {
           engine_attr_obj = down_cast<Json_object *>(parsed_engine_attr.get());
           if (can_use_sql_for_engine_attribute(engine_attr_obj)) {
-            if (generate_sql_from_engine_attribute(thd, packet, engine_attr_obj,
+            if (generate_sql_from_engine_attribute(*thd, packet, engine_attr_obj,
                                                    share->table_name,
                                                    redact_par)) {
               return true;
@@ -3109,8 +3109,8 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
                        share->secondary_engine_attribute.length);
       packet->append(STRING_WITH_LEN(" */"));
     }
-    append_directory(thd, packet, "DATA", create_info.data_file_name);
-    append_directory(thd, packet, "INDEX", create_info.index_file_name);
+    append_directory(*thd, packet, "DATA", create_info.data_file_name);
+    append_directory(*thd, packet, "INDEX", create_info.index_file_name);
   }
   {
     if (table->part_info &&
@@ -3139,9 +3139,9 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   return error;
 }
 
-static void store_key_options(THD *thd, String *packet, TABLE *table,
+static void store_key_options(THD &thd, String *packet, TABLE *table,
                               KEY *key_info) {
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
   char *end, buff[32];
 
   if (!foreign_db_mode) {
@@ -3255,30 +3255,30 @@ void append_definer(const THD *thd, String *buffer,
   buffer->append(' ');
 }
 
-static void view_store_create_info(const THD *thd, Table_ref *table,
+static void view_store_create_info(const THD &thd, Table_ref *table,
                                    String *buff) {
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
 
   // Print compact view name if the view belongs to the current database
   const bool compact_view_name =
-      thd->db().str != nullptr && (!strcmp(thd->db().str, table->db));
+      thd.db().str != nullptr && (!strcmp(thd.db().str, table->db));
 
   buff->append(STRING_WITH_LEN("CREATE "));
   if (!foreign_db_mode) {
-    view_store_options(thd, table, buff);
+    view_store_options(&thd, table, buff);
   }
   if (table->is_json_duality_view()) {
     buff->append("JSON RELATIONAL DUALITY ");
   }
   buff->append(STRING_WITH_LEN("VIEW "));
   if (!compact_view_name) {
-    append_identifier(thd, buff, table->db, table->db_length);
+    append_identifier(&thd, buff, table->db, table->db_length);
     buff->append('.');
   }
-  append_identifier(thd, buff, table->table_name, table->table_name_length);
+  append_identifier(&thd, buff, table->table_name, table->table_name_length);
 
   if (!table->is_json_duality_view())
-    print_derived_column_names(thd, buff, table->derived_column_names());
+    print_derived_column_names(&thd, buff, table->derived_column_names());
 
   buff->append(STRING_WITH_LEN(" AS "));
 
@@ -3290,7 +3290,7 @@ static void view_store_create_info(const THD *thd, Table_ref *table,
     database.
   */
   table->view_query()->unit->print(
-      thd, buff,
+      &thd, buff,
       enum_query_type(QT_TO_ARGUMENT_CHARSET | QT_NO_DEFAULT_DB |
                       QT_HIDE_ROLLUP_FUNCTIONS));
 
@@ -3333,7 +3333,7 @@ class thread_info_compare {
   }
 };
 
-static const char *thread_state_info(THD *invoking_thd, THD *inspected_thd) {
+static const char *thread_state_info(THD &invoking_thd, THD *inspected_thd) {
   DBUG_TRACE;
   if (inspected_thd->get_protocol_rw_status()) {
     if (inspected_thd->get_protocol_rw_status() == 2)
@@ -3342,7 +3342,7 @@ static const char *thread_state_info(THD *invoking_thd, THD *inspected_thd) {
     return "Receiving from client";
   } else {
     MUTEX_LOCK(lock, &inspected_thd->LOCK_current_cond);
-    const char *proc_info = inspected_thd->proc_info_session(invoking_thd);
+    const char *proc_info = inspected_thd->proc_info_session(&invoking_thd);
     if (proc_info) return proc_info;
     if (inspected_thd->current_cond.load()) return "Waiting on cond";
     return nullptr;
@@ -3458,7 +3458,7 @@ class List_process_list : public Do_THD_Impl {
     thd_info->command = (int)inspect_thd->get_command();  // Used for !killed.
 
     /* STATE */
-    thd_info->state_info = thread_state_info(m_client_thd, inspect_thd);
+    thd_info->state_info = thread_state_info(*m_client_thd, inspect_thd);
 
     mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
 
@@ -3728,7 +3728,7 @@ class Fill_process_list : public Do_THD_Impl {
     }
 
     /* STATE */
-    val = thread_state_info(m_client_thd, inspect_thd);
+    val = thread_state_info(*m_client_thd, inspect_thd);
     if (val) {
       table->field[6]->store(val, strlen(val), system_charset_info);
       table->field[6]->set_notnull();
@@ -4649,7 +4649,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
         (const char *)pos, strlen((const char *)pos), cs);
 
     // COLUMN_DEFAULT
-    if (print_default_clause(thd, field, &type, false, nullptr)) {
+    if (print_default_clause(*thd, field, &type, false, nullptr)) {
       table->field[TMP_TABLE_COLUMNS_COLUMN_DEFAULT]->store(type.ptr(),
                                                             type.length(), cs);
       table->field[TMP_TABLE_COLUMNS_COLUMN_DEFAULT]->set_notnull();
@@ -5011,7 +5011,7 @@ bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  get_cs_converted_string_value(thd, input_str, output_str, cs, use_hex);
+  get_cs_converted_string_value(*thd, input_str, output_str, cs, use_hex);
   return false;
 }
 
@@ -5724,14 +5724,14 @@ int finalize_schema_table(st_plugin_int *plugin) {
     @retval false Success.
 */
 
-static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
-  Protocol *p = thd->get_protocol();
+static bool show_create_trigger_impl(THD &thd, Trigger *trigger) {
+  Protocol *p = thd.get_protocol();
 
   // Construct sql_mode string.
 
   LEX_STRING sql_mode_str;
 
-  if (sql_mode_string_representation(thd, trigger->get_sql_mode(),
+  if (sql_mode_string_representation(&thd, trigger->get_sql_mode(),
                                      &sql_mode_str))
     return true;
 
@@ -5749,14 +5749,14 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
 
   if (stmt_fld == nullptr) return true;
 
-  if (trigger->create_full_trigger_definition(thd, &create_trg_str))
+  if (trigger->create_full_trigger_definition(&thd, &create_trg_str))
     return true;
 
   stmt_fld->set_nullable(true);
 
   // Send header.
 
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   fields.push_back(new Item_empty_string("Trigger", NAME_LEN));
   fields.push_back(new Item_empty_string("sql_mode", sql_mode_str.length));
   fields.push_back(stmt_fld);
@@ -5769,8 +5769,8 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
   fields.push_back(
       new Item_temporal(MYSQL_TYPE_TIMESTAMP,
                         Name_string("Created", sizeof("created") - 1), 0, 0));
-  if (thd->send_result_metadata(fields,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(fields,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   // Resolve trigger client character set.
@@ -5810,7 +5810,7 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
 
   if (rc || p->end_row()) return true;
 
-  my_eof(*thd);
+  my_eof(thd);
 
   return false;
 }
@@ -5839,13 +5839,13 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger) {
     - do not update Lex::query_tables in add_table_to_list().
 */
 
-static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
+static Table_ref *get_trigger_table(THD &thd, const sp_name *trg_name) {
   LEX_CSTRING db;
   LEX_STRING tbl_name;
 
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(&thd);
 
-  dd::cache::Dictionary_client *dd_client = thd->dd_client();
+  dd::cache::Dictionary_client *dd_client = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dd_client);
 
   const dd::Schema *sch_obj = nullptr;
@@ -5869,7 +5869,7 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
   }
 
   db = trg_name->m_db;
-  db.str = thd->strmake(db.str, db.length);
+  db.str = thd.strmake(db.str, db.length);
 
   char lc_table_name[NAME_LEN + 1];
   const char *table_name_ptr = table_name.c_str();
@@ -5882,13 +5882,13 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
 
   const size_t table_name_length = strlen(table_name_ptr);
 
-  tbl_name.str = thd->strmake(table_name_ptr, table_name_length);
+  tbl_name.str = thd.strmake(table_name_ptr, table_name_length);
   tbl_name.length = table_name_length;
 
   if (db.str == nullptr || tbl_name.str == nullptr) return nullptr;
 
   /* We need to reset statement table list to be PS/SP friendly. */
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Table_ref(db.str, db.length, tbl_name.str, tbl_name.length, tbl_name.str,
                 TL_IGNORE);
 }
@@ -5905,14 +5905,14 @@ static Table_ref *get_trigger_table(THD *thd, const sp_name *trg_name) {
     @retval false Success.
 */
 
-static bool acquire_mdl_for_table(THD *thd, const char *db_name,
+static bool acquire_mdl_for_table(THD &thd, const char *db_name,
                                   const char *table_name) {
   MDL_request table_request;
   MDL_REQUEST_INIT(&table_request, MDL_key::TABLE, db_name, table_name,
                    MDL_SHARED, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&table_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&table_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -5970,7 +5970,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
                                      trg_name->m_name.str))
     return true;
 
-  Table_ref *lst = get_trigger_table(thd, trg_name);
+  Table_ref *lst = get_trigger_table(*thd, trg_name);
 
   if (!lst) return true;
 
@@ -5981,7 +5981,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
 
   DEBUG_SYNC(thd, "show_create_trigger_before_table_lock");
 
-  if (acquire_mdl_for_table(thd, trg_name->m_db.str, lst->table_name))
+  if (acquire_mdl_for_table(*thd, trg_name->m_db.str, lst->table_name))
     return true;
 
   /*
@@ -6011,7 +6011,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
     goto exit;
   }
 
-  error = show_create_trigger_impl(thd, trigger);
+  error = show_create_trigger_impl(*thd, trigger);
 
   /*
     NOTE: if show_create_trigger_impl() failed, that means we could not
@@ -6063,7 +6063,7 @@ void initialize_information_schema_acl() {
     No return value
 */
 
-static void get_cs_converted_string_value(THD *thd, String *input_str,
+static void get_cs_converted_string_value(THD &thd, String *input_str,
                                           String *output_str,
                                           const CHARSET_INFO *cs,
                                           bool use_hex) {
@@ -6083,7 +6083,7 @@ static void get_cs_converted_string_value(THD *thd, String *input_str,
     uint try_conv_error = 0;
 
     try_val.copy(input_str->ptr(), input_str->length(), cs,
-                 thd->variables.character_set_client, &try_conv_error);
+                 thd.variables.character_set_client, &try_conv_error);
     if (!try_conv_error) {
       String val;
       uint conv_error = 0;

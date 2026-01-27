@@ -161,7 +161,7 @@ using std::min;
 
 static void free_user_var(user_var_entry *entry) { entry->destroy(); }
 
-static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
+static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
                                const Name_string &name,
                                user_var_entry **out_entry);
 
@@ -6106,18 +6106,18 @@ longlong Item_func_sleep::val_int() {
            = NULL: variable does not exist (if cs == NULL), or
                    could not create variable (if cs != NULL)
 */
-static user_var_entry *get_variable(THD *thd, const Name_string &name,
+static user_var_entry *get_variable(THD &thd, const Name_string &name,
                                     const CHARSET_INFO *cs) {
   const std::string key(name.ptr(), name.length());
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_assert_owner(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_assert_owner(&thd.LOCK_thd_data);
 
-  user_var_entry *entry = find_or_nullptr(thd->user_vars, key);
+  user_var_entry *entry = find_or_nullptr(thd.user_vars, key);
   if (entry == nullptr && cs != nullptr) {
-    entry = user_var_entry::create(thd, name, cs);
+    entry = user_var_entry::create(&thd, name, cs);
     if (entry == nullptr) return nullptr;
-    thd->user_vars.emplace(
+    thd.user_vars.emplace(
         key, unique_ptr_with_deleter<user_var_entry>(entry, &free_user_var));
   }
   return entry;
@@ -6148,7 +6148,7 @@ bool Item_func_set_user_var::set_entry(THD *thd, bool create_if_not_exists) {
 
     /* Protects thd->user_vars. */
     mysql_mutex_lock(&thd->LOCK_thd_data);
-    entry = get_variable(thd, name, cs);
+    entry = get_variable(*thd, name, cs);
     mysql_mutex_unlock(&thd->LOCK_thd_data);
 
     if (entry == nullptr) return true;
@@ -6784,7 +6784,7 @@ String *Item_func_get_user_var::val_str(String *str) {
   DBUG_TRACE;
   auto &thd = *current_thd;
   if (var_entry == nullptr &&
-      get_var_with_binlog(&thd, thd.lex->sql_command, name, &var_entry))
+      get_var_with_binlog(thd, thd.lex->sql_command, name, &var_entry))
     return error_str();
   if (var_entry == nullptr) return error_str();  // No such variable
   auto *const res = var_entry->val_str(&null_value, str, decimals);
@@ -6811,7 +6811,7 @@ double Item_func_get_user_var::val_real() {
   assert(fixed);
   THD *thd;
   if (var_entry == nullptr && (thd = current_thd) &&
-      get_var_with_binlog(thd, thd->lex->sql_command, name, &var_entry))
+      get_var_with_binlog(*thd, thd->lex->sql_command, name, &var_entry))
     return 0.0;
   if (var_entry == nullptr) return 0.0;  // No such variable
   return (var_entry->val_real(&null_value));
@@ -6821,7 +6821,7 @@ my_decimal *Item_func_get_user_var::val_decimal(my_decimal *dec) {
   assert(fixed);
   THD *thd;
   if (var_entry == nullptr && (thd = current_thd) &&
-      get_var_with_binlog(thd, thd->lex->sql_command, name, &var_entry))
+      get_var_with_binlog(*thd, thd->lex->sql_command, name, &var_entry))
     return nullptr;
   if (var_entry == nullptr) return nullptr;
   return var_entry->val_decimal(&null_value, dec);
@@ -6831,7 +6831,7 @@ longlong Item_func_get_user_var::val_int() {
   assert(fixed);
   THD *thd;
   if (var_entry == nullptr && (thd = current_thd) &&
-      get_var_with_binlog(thd, thd->lex->sql_command, name, &var_entry))
+      get_var_with_binlog(*thd, thd->lex->sql_command, name, &var_entry))
     return 0LL;
   if (var_entry == nullptr) return 0LL;  // No such variable
   /*
@@ -6850,7 +6850,7 @@ const CHARSET_INFO *Item_func_get_user_var::charset_for_protocol() {
     get_var_with_binlog.
   */
   if (var_entry == nullptr && (thd = current_thd) &&
-      get_var_with_binlog(thd, thd->lex->sql_command, name, &var_entry))
+      get_var_with_binlog(*thd, thd->lex->sql_command, name, &var_entry))
     return &my_charset_bin;
   if (var_entry == nullptr) return &my_charset_bin;  // No such variable
   // @todo WL#6570 Should we return collation of Item node or variable entry?
@@ -6879,16 +6879,16 @@ const CHARSET_INFO *Item_func_get_user_var::charset_for_protocol() {
 
 */
 
-static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
+static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
                                const Name_string &name,
                                user_var_entry **out_entry) {
   Binlog_user_var_event *user_var_event;
   user_var_entry *var_entry;
 
-  /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  /* Protects thd.user_vars. */
+  mysql_mutex_lock(&thd.LOCK_thd_data);
   var_entry = get_variable(thd, name, nullptr);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   *out_entry = var_entry;
 
@@ -6899,7 +6899,7 @@ static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
     cleared before executing sub-statement. So instead we have to look
     at THD::variables::sql_log_bin member.
   */
-  const bool log_on = mysql_bin_log.is_open() && thd->variables.sql_log_bin;
+  const bool log_on = mysql_bin_log.is_open() && thd.variables.sql_log_bin;
 
   /*
     Any reference to user-defined variable which is done from stored
@@ -6907,7 +6907,7 @@ static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
     calling statement. We must log all such variables even if they are
     not involved in table-updating statements.
   */
-  if (!(log_on && (is_update_query(sql_command) || thd->in_sub_stmt))) return 0;
+  if (!(log_on && (is_update_query(sql_command) || thd.in_sub_stmt))) return 0;
 
   if (var_entry == nullptr) {
     /*
@@ -6928,28 +6928,28 @@ static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
     */
 
     List<set_var_base> tmp_var_list;
-    LEX *sav_lex = thd->lex, lex_tmp;
-    thd->lex = &lex_tmp;
-    lex_start(thd);
+    LEX *sav_lex = thd.lex, lex_tmp;
+    thd.lex = &lex_tmp;
+    lex_start(&thd);
     Item *source = new Item_null();
     if (source == nullptr) return 1;
     source->collation.set(Item::default_charset());
-    tmp_var_list.push_back(new (thd->mem_root) set_var_user(
+    tmp_var_list.push_back(new (thd.mem_root) set_var_user(
         new Item_func_set_user_var(name, source)));
     /* Create the variable */
-    if (sql_set_variables(thd, &tmp_var_list, false)) {
-      thd->lex = sav_lex;
+    if (sql_set_variables(&thd, &tmp_var_list, false)) {
+      thd.lex = sav_lex;
       return 1;
     }
-    thd->lex = sav_lex;
-    mysql_mutex_lock(&thd->LOCK_thd_data);
+    thd.lex = sav_lex;
+    mysql_mutex_lock(&thd.LOCK_thd_data);
     var_entry = get_variable(thd, name, nullptr);
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     *out_entry = var_entry;
     if (var_entry == nullptr) return 1;
-  } else if (var_entry->used_query_id() == thd->query_id ||
-             mysql_bin_log.is_query_in_union(thd, var_entry->used_query_id())) {
+  } else if (var_entry->used_query_id() == thd.query_id ||
+             mysql_bin_log.is_query_in_union(&thd, var_entry->used_query_id())) {
     /*
        If this variable was already stored in user_var_events by this query
        (because it's used in more than one place in the query), don't store
@@ -6973,7 +6973,7 @@ static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
   const size_t size =
       ALIGN_SIZE(sizeof(Binlog_user_var_event)) + var_entry->length();
   if (!(user_var_event =
-            (Binlog_user_var_event *)thd->user_var_events_alloc->Alloc(size)))
+            (Binlog_user_var_event *)thd.user_var_events_alloc->Alloc(size)))
     return 1;
 
   user_var_event->value =
@@ -6999,8 +6999,8 @@ static int get_var_with_binlog(THD *thd, enum_sql_command sql_command,
       memcpy(user_var_event->value, var_entry->ptr(), var_entry->length());
   }
   // Mark that this variable has been used by this query
-  var_entry->set_used_query_id(thd->query_id);
-  if (thd->user_var_events.push_back(user_var_event)) return 1;
+  var_entry->set_used_query_id(thd.query_id);
+  if (thd.user_var_events.push_back(user_var_event)) return 1;
 
   return 0;
 }
@@ -7023,7 +7023,7 @@ bool Item_func_get_user_var::resolve_type(THD *thd) {
       thd->lex->locate_var_assignment(name) ? RAND_TABLE_BIT : INNER_TABLE_BIT;
 
   mysql_mutex_lock(&thd->LOCK_thd_data);
-  var_entry = get_variable(thd, name, nullptr);
+  var_entry = get_variable(*thd, name, nullptr);
   mysql_mutex_unlock(&thd->LOCK_thd_data);
 
   if (var_entry != nullptr) {
@@ -7208,7 +7208,7 @@ bool Item_user_var_as_out_param::fix_fields(THD *thd, Item **ref) {
 
   /* Protects thd->user_vars. */
   mysql_mutex_lock(&thd->LOCK_thd_data);
-  entry = get_variable(thd, name, cs);
+  entry = get_variable(*thd, name, cs);
   if (entry != nullptr) entry->set_type(STRING_RESULT);
   mysql_mutex_unlock(&thd->LOCK_thd_data);
 
@@ -8852,7 +8852,7 @@ bool Item_func_version::do_itemize(Parse_context *pc, Item **res) {
   @retval   false         If schema and table are not hidden by NDB.
 */
 
-static inline bool is_hidden_by_ndb(THD *thd, String *schema_name,
+static inline bool is_hidden_by_ndb(THD &thd, String *schema_name,
                                     String *table_name) {
   if (!strncmp(schema_name->ptr(), "ndb", 3)) {
     List<LEX_STRING> list;
@@ -8860,7 +8860,7 @@ static inline bool is_hidden_by_ndb(THD *thd, String *schema_name,
     // Check if schema is of ndb and if it is hidden by it.
     LEX_STRING sch_name = schema_name->lex_string();
     list.push_back(&sch_name);
-    ha_find_files(thd, nullptr, nullptr, nullptr, true, &list);
+    ha_find_files(&thd, nullptr, nullptr, nullptr, true, &list);
     if (list.elements == 0) {
       // Schema is hidden by ndb engine.
       return true;
@@ -8871,7 +8871,7 @@ static inline bool is_hidden_by_ndb(THD *thd, String *schema_name,
       list.clear();
       LEX_STRING tbl_name = table_name->lex_string();
       list.push_back(&tbl_name);
-      ha_find_files(thd, schema_name->ptr(), nullptr, nullptr, false, &list);
+      ha_find_files(&thd, schema_name->ptr(), nullptr, nullptr, false, &list);
       if (list.elements == 0) {
         // Table is hidden by ndb engine.
         return true;
@@ -8912,7 +8912,7 @@ longlong Item_func_can_access_database::val_int() {
 
   // Check if schema is hidden.
   auto &thd = *current_thd;
-  if (is_hidden_by_ndb(&thd, schema_name_ptr, nullptr)) return 0;
+  if (is_hidden_by_ndb(thd, schema_name_ptr, nullptr)) return 0;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return 1;
@@ -8961,7 +8961,7 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
 
   // Check if table is hidden.
   auto &thd = *current_thd;
-  if (is_hidden_by_ndb(&thd, schema_name_ptr, table_name_ptr)) return false;
+  if (is_hidden_by_ndb(thd, schema_name_ptr, table_name_ptr)) return false;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return true;
@@ -9215,7 +9215,7 @@ longlong Item_func_can_access_event::val_int() {
 
   // Check if schema is hidden.
   auto &thd = *current_thd;
-  if (is_hidden_by_ndb(&thd, schema_name_ptr, nullptr)) return 0;
+  if (is_hidden_by_ndb(thd, schema_name_ptr, nullptr)) return 0;
 
   // Skip INFORMATION_SCHEMA database
   if (is_infoschema_db(schema_name_ptr->ptr())) return 1;
@@ -9333,7 +9333,7 @@ longlong Item_func_can_access_column::val_int() {
 
   // Check if table is hidden.
   auto &thd = *current_thd;
-  if (is_hidden_by_ndb(&thd, schema_name_ptr, table_name_ptr)) return 0;
+  if (is_hidden_by_ndb(thd, schema_name_ptr, table_name_ptr)) return 0;
 
   // Read column_name.
   String column_name;
