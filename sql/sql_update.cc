@@ -2179,7 +2179,7 @@ static bool safe_update_on_fly(const QEP_TAB *join_tab,
 }
 
 /// Adds a field for storing row IDs from "table" to "fields".
-static bool AddRowIdAsTempTableField(THD *thd, TABLE *table,
+static bool AddRowIdAsTempTableField(THD &thd, TABLE *table,
                                      mem_root_deque<Item *> *fields) {
   /*
     Signal each table (including tables referenced by WITH CHECK OPTION
@@ -2193,11 +2193,11 @@ static bool AddRowIdAsTempTableField(THD *thd, TABLE *table,
     and InnoDB does not support fixed length string fields bigger
     than 1024 bytes, so use a variable length string field.
   */
-  Field_varstring *field = new (thd->mem_root) Field_varstring(
+  auto *const field = new (thd.mem_root) Field_varstring(
       table->file->ref_length, false, table->alias, table->s, &my_charset_bin);
   if (field == nullptr) return true;
   field->init(table);
-  Item_field *ifield = new (thd->mem_root) Item_field(field);
+  auto *const ifield = new (thd.mem_root) Item_field(field);
   if (ifield == nullptr) return true;
   ifield->set_nullable(false);
   return fields->push_back(ifield);
@@ -2427,9 +2427,9 @@ bool Query_result_update::optimize() {
       OPTION condition.
     */
 
-    if (AddRowIdAsTempTableField(&thd, table, &temp_fields)) return true;
+    if (AddRowIdAsTempTableField(thd, table, &temp_fields)) return true;
     for (TABLE &tbl : unupdated_check_opt_tables) {
-      if (AddRowIdAsTempTableField(&thd, &tbl, &temp_fields)) return true;
+      if (AddRowIdAsTempTableField(thd, &tbl, &temp_fields)) return true;
     }
 
     temp_fields.insert(temp_fields.end(), fields_for_table[cnt]->begin(),
