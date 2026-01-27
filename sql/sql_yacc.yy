@@ -422,11 +422,11 @@ Pos     Instruction
   @param thd thread handler
 */
 
-static void case_stmt_action_case(THD *thd)
+static void case_stmt_action_case(THD &thd)
 {
-  LEX *lex= thd->lex;
-  sp_head *sp= lex->sphead;
-  sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
+  LEX *const lex= thd.lex;
+  sp_head *const sp= lex->sphead;
+  sp_pcontext *const pctx= lex->get_sp_current_parsing_ctx();
 
   sp->m_parser_data.new_cont_backpatch();
 
@@ -436,7 +436,7 @@ static void case_stmt_action_case(THD *thd)
     (Instruction 12 in the example)
   */
 
-  pctx->push_label(thd, EMPTY_CSTR, sp->instructions());
+  pctx->push_label(&thd, EMPTY_CSTR, sp->instructions());
 }
 
 /**
@@ -445,15 +445,15 @@ static void case_stmt_action_case(THD *thd)
   @param lex the parser lex context
 */
 
-static bool case_stmt_action_then(THD *thd, LEX *lex)
+static bool case_stmt_action_then(THD &thd, LEX *lex)
 {
-  sp_head *sp= lex->sphead;
-  sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
+  sp_head *const sp= lex->sphead;
+  sp_pcontext *const pctx= lex->get_sp_current_parsing_ctx();
 
-  sp_instr_jump *i =
-    new (thd->mem_root) sp_instr_jump(sp->instructions(), pctx);
+  auto *const i =
+    new (thd.mem_root) sp_instr_jump(sp->instructions(), pctx);
 
-  if (!i || sp->add_instr(thd, i))
+  if (!i || sp->add_instr(&thd, i))
     return true;
 
   /*
@@ -5327,7 +5327,7 @@ simple_case_stmt:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            case_stmt_action_case(thd);
+            case_stmt_action_case(*thd);
 
             sp->reset_lex(thd); /* For CASE-expr $3 */
           }
@@ -5385,7 +5385,7 @@ simple_case_stmt:
 searched_case_stmt:
           CASE_SYM
           {
-            case_stmt_action_case(YYTHD);
+            case_stmt_action_case(*YYTHD);
           }
           searched_when_clause_list
           else_clause_opt
@@ -5459,7 +5459,7 @@ simple_when_clause:
           THEN_SYM                      /*$5*/
           sp_proc_stmts1                /*$6*/
           {                             /*$7*/
-            if (case_stmt_action_then(YYTHD, Lex))
+            if (case_stmt_action_then(*YYTHD, Lex))
               MYSQL_YYABORT;
           }
         ;
@@ -5513,7 +5513,7 @@ searched_when_clause:
           THEN_SYM                      /*$6*/
           sp_proc_stmts1                /*$7*/
           {                             /*$8*/
-            if (case_stmt_action_then(YYTHD, Lex))
+            if (case_stmt_action_then(*YYTHD, Lex))
               MYSQL_YYABORT;
           }
         ;

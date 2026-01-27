@@ -51,8 +51,8 @@ extern my_thread_handle signal_thread_id;
   @retval true  A user doesn't have the privilege SHUTDOWN_ACL..
 */
 
-static inline bool check_restart_server_admin_privilege(THD *thd) {
-  return !opt_noacl && check_global_access(thd, SHUTDOWN_ACL);
+static inline bool check_restart_server_admin_privilege(THD &thd) {
+  return !opt_noacl && check_global_access(&thd, SHUTDOWN_ACL);
 }
 
 bool is_mysqld_managed() {
@@ -69,7 +69,7 @@ bool is_mysqld_managed() {
 bool Sql_cmd_restart_server::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (check_restart_server_admin_privilege(thd)) return true;
+  if (check_restart_server_admin_privilege(*thd)) return true;
 
   // RESTART shall not be binlogged.
   thd->lex->no_write_to_binlog = true;
