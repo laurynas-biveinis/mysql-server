@@ -932,7 +932,7 @@ static void fill_dd_index_elements_from_key_parts(
 }
 
 //  Check if a given key is candidate to be promoted to primary key.
-static bool is_candidate_primary_key(THD *thd, const KEY *key,
+static bool is_candidate_primary_key(THD &thd, const KEY *key,
                                      const List<Create_field> &create_fields) {
   KEY_PART_INFO *key_part;
   KEY_PART_INFO *key_part_end = key->key_part + key->user_defined_key_parts;
@@ -946,7 +946,7 @@ static bool is_candidate_primary_key(THD *thd, const KEY *key,
   TABLE_SHARE share;
   TABLE table;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
 
   for (key_part = key->key_part; key_part < key_part_end; key_part++) {
     /* Create the Create_field object for this key_part */
@@ -1118,7 +1118,7 @@ static void fill_dd_indexes_from_keyinfo(
       fill_dd_index_elements_from_key_parts() about the same.
     */
     if (primary_key_info == nullptr &&
-        is_candidate_primary_key(thd, key, create_fields)) {
+        is_candidate_primary_key(*thd, key, create_fields)) {
       primary_key_info = key;
     }
 
