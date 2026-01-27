@@ -88,7 +88,7 @@ static bool AddKeyField(THD &thd, const Query_block *query_block,
    @param eq The predicate to search for fields of derived tables.
    @returns true if there was an error.
 */
-static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
+static bool AddKeyFieldsFromEqual(THD &thd, const Query_block *query_block,
                                   const Item_func_eq *eq) {
   for (int i : {0, 1}) {
     if (eq->arguments()[i]->type() != Item::FIELD_ITEM) {
@@ -98,7 +98,7 @@ static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
     const Item_field *field_item{down_cast<Item_field *>(eq->arguments()[i])};
 
     Item *other{eq->arguments()[1 - i]};
-    if (AddKeyField(*thd, query_block, field_item, other)) {
+    if (AddKeyField(thd, query_block, field_item, other)) {
       return true;
     }
   }
@@ -114,7 +114,7 @@ static bool AddKeyFieldsFromEqual(THD *thd, const Query_block *query_block,
    @param equal The predicate to search for fields of derived tables.
    @returns true if there was an error.
 */
-static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
+static bool AddKeyFieldsFromMultiEqual(THD &thd, const Query_block *query_block,
                                        Item_multi_eq *equal) {
   for (const Item_field &left : Item_multi_eq::ConstFieldProxy(equal)) {
     if (left.m_table_ref->query_block != query_block ||
@@ -123,7 +123,7 @@ static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
     }
 
     if (equal->const_arg() != nullptr) {
-      if (AddKeyField(*thd, query_block, &left, equal->const_arg())) {
+      if (AddKeyField(thd, query_block, &left, equal->const_arg())) {
         return true;
       }
       continue;
@@ -134,7 +134,7 @@ static bool AddKeyFieldsFromMultiEqual(THD *thd, const Query_block *query_block,
         continue;
       }
 
-      if (AddKeyField(*thd, query_block, &left, &right)) {
+      if (AddKeyField(thd, query_block, &left, &right)) {
         return true;
       }
     }
@@ -147,11 +147,11 @@ bool MakeDerivedKeys(THD *thd, JOIN *join) {
 
   auto extract_keys{[&](Item *item) {
     if (is_function_of_type(item, Item_func::Functype::EQ_FUNC)) {
-      return AddKeyFieldsFromEqual(thd, join->query_block,
+      return AddKeyFieldsFromEqual(*thd, join->query_block,
                                    down_cast<const Item_func_eq *>(item));
 
     } else if (is_function_of_type(item, Item_func::Functype::MULTI_EQ_FUNC)) {
-      return AddKeyFieldsFromMultiEqual(thd, join->query_block,
+      return AddKeyFieldsFromMultiEqual(*thd, join->query_block,
                                         down_cast<Item_multi_eq *>(item));
     } else {
       return false;

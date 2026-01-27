@@ -209,13 +209,13 @@ struct PART_PRUNE_PARAM {
 };
 
 static bool create_partition_index_description(PART_PRUNE_PARAM *prune_par);
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT *key_tree);
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT::Type type, SEL_ARG *key_tree);
-static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge(THD &thd, PART_PRUNE_PARAM *ppar,
                                        SEL_IMERGE *imerge);
-static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge_list(THD &thd, PART_PRUNE_PARAM *ppar,
                                             List<SEL_IMERGE> &merges);
 static void mark_all_partitions_as_used(partition_info *part_info);
 
@@ -346,7 +346,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
 
     init_all_partitions_iterator(part_info, &prune_param.part_iter);
     if (!tree->keys[0] ||
-        (-1 == (res = find_used_partitions(thd, &prune_param, tree->keys[0]))))
+        (-1 == (res = find_used_partitions(*thd, &prune_param, tree->keys[0]))))
       goto all_used;
   } else {
     if (tree->merges.elements == 1) {
@@ -359,7 +359,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
         conditions that refer to different key parts. For example, we'll get
         here for "partitioning_field=const1 OR subpartitioning_field=const2"
       */
-      if (-1 == (res = find_used_partitions_imerge(thd, &prune_param,
+      if (-1 == (res = find_used_partitions_imerge(*thd, &prune_param,
                                                    tree->merges.head())))
         goto all_used;
     } else {
@@ -370,7 +370,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
         This is produced for complicated WHERE clauses that range analyzer
         can't really analyze properly.
       */
-      if (-1 == (res = find_used_partitions_imerge_list(thd, &prune_param,
+      if (-1 == (res = find_used_partitions_imerge_list(*thd, &prune_param,
                                                         tree->merges)))
         goto all_used;
     }
@@ -525,12 +525,12 @@ static void mark_full_partition_used_with_parts(partition_info *part_info,
     See find_used_partitions()
 */
 
-static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge_list(THD &thd, PART_PRUNE_PARAM *ppar,
                                             List<SEL_IMERGE> &merges) {
   MY_BITMAP all_merges;
   uint bitmap_bytes;
   my_bitmap_map *bitmap_buf;
-  uint n_bits = ppar->part_info->read_partitions.n_bits;
+  const uint n_bits = ppar->part_info->read_partitions.n_bits;
   bitmap_bytes = bitmap_buffer_size(n_bits);
   if (!(bitmap_buf = (my_bitmap_map *)ppar->range_param.temp_mem_root->Alloc(
             bitmap_bytes))) {
@@ -546,7 +546,7 @@ static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
   List_iterator<SEL_IMERGE> it(merges);
   SEL_IMERGE *imerge;
   while ((imerge = it++)) {
-    int res = find_used_partitions_imerge(thd, ppar, imerge);
+    const int res = find_used_partitions_imerge(thd, ppar, imerge);
     if (!res) {
       /* no used partitions on one ANDed imerge => no used partitions at all */
       return 0;
@@ -580,7 +580,7 @@ static int find_used_partitions_imerge_list(THD *thd, PART_PRUNE_PARAM *ppar,
     See find_used_partitions().
 */
 
-static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions_imerge(THD &thd, PART_PRUNE_PARAM *ppar,
                                        SEL_IMERGE *imerge) {
   int res = 0;
   for (SEL_TREE *ptree : imerge->trees) {
@@ -710,16 +710,16 @@ static int find_used_partitions_imerge(THD *thd, PART_PRUNE_PARAM *ppar,
         used) Marking partitions as used is the responsibility of the caller.
 */
 
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT::Type key_tree_type,
                                 SEL_ARG *key_tree) {
   int res, left_res = 0, right_res = 0;
-  int key_tree_part = (int)key_tree->part;
+  const int key_tree_part = static_cast<int>(key_tree->part);
   bool set_full_part_if_bad_ret = false;
   bool ignore_part_fields = ppar->ignore_part_fields;
   bool did_set_ignore_part_fields = false;
 
-  if (check_stack_overrun(*thd, 3 * STACK_MIN_SIZE, nullptr)) return -1;
+  if (check_stack_overrun(thd, 3 * STACK_MIN_SIZE, nullptr)) return -1;
 
   if (key_tree->left != null_element) {
     if (-1 == (left_res = find_used_partitions(thd, ppar, key_tree_type,
@@ -881,7 +881,7 @@ static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
            The only case where we can get "no satisfying subpartitions"
            returned from the above call is when an error has occurred.
         */
-        assert(thd->is_error());
+        assert(thd.is_error());
         return 0;
       }
 
@@ -1030,7 +1030,7 @@ pop_and_go_right:
   return (left_res || right_res || res);
 }
 
-static int find_used_partitions(THD *thd, PART_PRUNE_PARAM *ppar,
+static int find_used_partitions(THD &thd, PART_PRUNE_PARAM *ppar,
                                 SEL_ROOT *key_tree) {
   return find_used_partitions(thd, ppar, key_tree->type, key_tree->root);
 }

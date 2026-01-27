@@ -2310,26 +2310,26 @@ void Dictionary_client::invalidate(const T *object) {
 */
 
 template <typename T>
-static bool is_backup_lock_and_grl_acquired(THD *thd) {
-  return !mysqld_server_started || thd->is_dd_system_thread() ||
-         (thd->mdl_context.owns_equal_or_stronger_lock(
+static bool is_backup_lock_and_grl_acquired(THD &thd) {
+  return !mysqld_server_started || thd.is_dd_system_thread() ||
+         (thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE) &&
-          thd->mdl_context.owns_equal_or_stronger_lock(
+          thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::GLOBAL, "", "", MDL_INTENTION_EXCLUSIVE));
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Charset>(THD *) {
+bool is_backup_lock_and_grl_acquired<Charset>(THD &) {
   return true;
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Collation>(THD *) {
+bool is_backup_lock_and_grl_acquired<Collation>(THD &) {
   return true;
 }
 
 template <>
-bool is_backup_lock_and_grl_acquired<Column_statistics>(THD *) {
+bool is_backup_lock_and_grl_acquired<Column_statistics>(THD &) {
   return true;
 }
 #endif
@@ -2340,7 +2340,7 @@ bool Dictionary_client::drop(const T *object) {
   // Check proper MDL lock.
   assert(MDL_checker::is_write_locked(m_thd, object));
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   if (Storage_adapter::drop(m_thd, object)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
@@ -2380,7 +2380,7 @@ bool Dictionary_client::store(T *object) {
   assert(!element);
 #endif
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
   Timestamp_timezone_guard ts(m_thd);
@@ -2440,7 +2440,7 @@ bool Dictionary_client::update(T *new_object) {
   assert(!element);
 #endif
 
-  assert(is_backup_lock_and_grl_acquired<T>(m_thd));
+  assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
   Timestamp_timezone_guard ts(m_thd);

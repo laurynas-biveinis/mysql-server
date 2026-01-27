@@ -81,15 +81,15 @@ static SEL_TREE null_sel_tree(SEL_TREE::IMPOSSIBLE, &null_root, 0);
 
 static uchar is_null_string[2] = {1, 0};
 
-static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_mm_parts(THD &thd, RANGE_OPT_PARAM *param,
                               table_map prev_tables, table_map read_tables,
                               Item_func *cond_func, Field *field,
                               Item_func::Functype type, Item *value);
-static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
+static SEL_ROOT *get_mm_leaf(THD &thd, RANGE_OPT_PARAM *param, Item *cond_func,
                              Field *field, KEY_PART *key_part,
                              Item_func::Functype type, Item *value,
                              bool *inexact);
-static SEL_TREE *get_full_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_full_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                        table_map prev_tables,
                                        table_map read_tables,
                                        table_map current_table,
@@ -137,7 +137,7 @@ static void warn_index_not_applicable(THD &thd, const RANGE_OPT_PARAM *param,
     #  Pointer to tree built tree
     0  on error
 */
-static SEL_TREE *get_ne_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_ne_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                 table_map prev_tables, table_map read_tables,
                                 bool remove_jump_scans, Item_func *cond_func,
                                 Field *field, Item *lt_value, Item *gt_value) {
@@ -169,14 +169,14 @@ static SEL_TREE *get_ne_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
   @param is_negated If true, the operator is NOT IN, otherwise IN.
 */
 static SEL_TREE *get_func_mm_tree_from_in_predicate(
-    THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+    THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
     table_map read_tables, bool remove_jump_scans, Item *predicand,
     Item_func_in *op, bool is_negated) {
   if (param->has_errors()) return nullptr;
 
   // Populate array as we need to examine its values here
   if (op->m_const_array != nullptr && !op->m_populated) {
-    op->populate_bisection(thd);
+    op->populate_bisection(&thd);
   }
   if (is_negated) {
     // We don't support row constructors (multiple columns on lhs) here.
@@ -226,10 +226,10 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         Create one Item_type constant object. We'll need it as
         get_mm_parts only accepts constant values wrapped in Item_Type
         objects.
-        We create the Item on thd->mem_root which points to
+        We create the Item on thd.mem_root which points to
         per-statement mem_root.
       */
-      Item *value_item = op->m_const_array->create_item(thd->mem_root);
+      Item *value_item = op->m_const_array->create_item(thd.mem_root);
       if (value_item == nullptr) return nullptr;
 
       /* Get a SEL_TREE for "(-inf|NULL) < X < c_0" interval.  */
@@ -249,7 +249,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         return nullptr;
       SEL_TREE *tree2 = nullptr;
       Item *previous_range_value =
-          op->m_const_array->create_item(thd->mem_root);
+          op->m_const_array->create_item(thd.mem_root);
       for (; i < op->m_const_array->m_used_size; i++) {
         // Check if the value stored in the field for the previous range
         // is greater, lesser or equal to the actual value specified in the
@@ -257,8 +257,8 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
         // correctly (as the max value for the previous range will become
         // the min value for the current range).
         op->m_const_array->value_to_item(i - 1, previous_range_value);
-        int cmp_value =
-            stored_field_cmp_to_item(*thd, field, previous_range_value);
+        const int cmp_value =
+            stored_field_cmp_to_item(thd, field, previous_range_value);
         if (op->m_const_array->compare_elems(i, i - 1)) {
           /* Get a SEL_TREE for "-inf < X < c_i" interval */
           op->m_const_array->value_to_item(i, value_item);
@@ -461,7 +461,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
 */
 
 static SEL_TREE *get_func_mm_tree_from_json_overlaps_contains(
-    THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+    THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
     table_map read_tables, bool remove_jump_scans, Item *predicand,
     Item_func *op) {
   if (param->has_errors()) return nullptr;
@@ -550,7 +550,7 @@ static SEL_TREE *get_func_mm_tree_from_json_overlaps_contains(
   @todo Remove the appaling hack that 'value' can be a 1 cast to an Item*.
 */
 
-static SEL_TREE *get_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                   table_map prev_tables, table_map read_tables,
                                   bool remove_jump_scans, Item *predicand,
                                   Item_func *cond_func, Item *value, bool inv) {
@@ -746,7 +746,7 @@ static SEL_TREE *get_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
     Pointer to the tree representing the built conjunction of SEL_TREEs
 */
 
-static SEL_TREE *get_full_func_mm_tree(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_full_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
                                        table_map prev_tables,
                                        table_map read_tables,
                                        table_map current_table,
@@ -917,7 +917,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       if (!arg_left->is_outer_reference() &&
           arg_left->real_item()->type() == Item::FIELD_ITEM) {
         Item_field *field_item = down_cast<Item_field *>(arg_left->real_item());
-        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, nullptr, inv);
       }
@@ -934,7 +934,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
             arg->real_item()->type() == Item::FIELD_ITEM) {
           Item_field *field_item = down_cast<Item_field *>(arg->real_item());
           SEL_TREE *tmp = get_full_func_mm_tree(
-              thd, param, prev_tables, read_tables, current_table,
+              *thd, param, prev_tables, read_tables, current_table,
               remove_jump_scans, field_item, cond_func,
               reinterpret_cast<Item *>(i), inv);
           if (inv) {
@@ -962,7 +962,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       if (predicand->type() != Item::FIELD_ITEM &&
           predicand->type() != Item::ROW_ITEM)
         return nullptr;
-      ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
+      ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
                                     current_table, remove_jump_scans, predicand,
                                     cond_func, nullptr, inv);
       break;
@@ -978,7 +978,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         table_map param_comp = ~(prev_tables | read_tables | current_table);
         if (!((ref_tables | field_item.m_table_ref->map()) & param_comp)) {
           SEL_TREE *tree =
-              get_mm_parts(thd, param, prev_tables, read_tables, item_equal,
+              get_mm_parts(*thd, param, prev_tables, read_tables, item_equal,
                            field, Item_func::EQ_FUNC, value);
           ftree = !ftree ? tree : tree_and(param, ftree, tree);
         }
@@ -997,7 +997,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         Item_field *field_item = down_cast<Item_field *>(arg_left->real_item());
         Item *value =
             cond_func->arg_count > 1 ? cond_func->arguments()[1] : nullptr;
-        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, value, inv);
       }
@@ -1025,7 +1025,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         Item_field *field_item =
             down_cast<Item_field *>(arg_right->real_item());
         Item *value = arg_left;
-        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, value, inv);
       }
@@ -1072,7 +1072,7 @@ static bool is_spatial_operator(Item_func::Functype op_type) {
   }
 }
 
-static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
+static SEL_TREE *get_mm_parts(THD &thd, RANGE_OPT_PARAM *param,
                               table_map prev_tables, table_map read_tables,
                               Item_func *cond_func, Field *field,
                               Item_func::Functype type, Item *value) {
@@ -1116,7 +1116,7 @@ static SEL_TREE *get_mm_parts(THD *thd, RANGE_OPT_PARAM *param,
         */
         if (!comparable_in_index(cond_func, key_part->field,
                                  key_part->image_type, type, value)) {
-          warn_index_not_applicable(*thd, param, key_part->key, field);
+          warn_index_not_applicable(thd, param, key_part->key, field);
           return nullptr;
         }
 
@@ -1391,7 +1391,7 @@ impossible_cond:
   return true;
 }
 
-static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
+static SEL_ROOT *get_mm_leaf(THD &thd, RANGE_OPT_PARAM *param, Item *cond_func,
                              Field *field, KEY_PART *key_part,
                              Item_func::Functype type, Item *value,
                              bool *inexact) {
@@ -1445,7 +1445,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
   */
   if (!comparable_in_index(cond_func, field, key_part->image_type, type,
                            value)) {
-    warn_index_not_applicable(*thd, param, key_part->key, field);
+    warn_index_not_applicable(thd, param, key_part->key, field);
     goto end;
   }
 
@@ -1648,7 +1648,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
         /*
           Set NEAR_MAX to read values lesser than the stored value.
         */
-        const int cmp_value = stored_field_cmp_to_item(*thd, field, value);
+        const int cmp_value = stored_field_cmp_to_item(thd, field, value);
         if ((type == Item_func::LT_FUNC && cmp_value >= 0) ||
             (type == Item_func::LE_FUNC && cmp_value > 0))
           tree->root->max_flag = NEAR_MAX;
@@ -1671,7 +1671,7 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
         /*
           Set NEAR_MIN to read values greater than the stored value.
         */
-        const int cmp_value = stored_field_cmp_to_item(*thd, field, value);
+        const int cmp_value = stored_field_cmp_to_item(thd, field, value);
         if ((type == Item_func::GT_FUNC && cmp_value <= 0) ||
             (type == Item_func::GE_FUNC && cmp_value < 0))
           tree->root->min_flag = NEAR_MIN;
@@ -1719,8 +1719,8 @@ static SEL_ROOT *get_mm_leaf(THD *thd, RANGE_OPT_PARAM *param, Item *cond_func,
 
 end:
   if (impossible_cond_cause != nullptr) {
-    Opt_trace_object wrapper(&thd->opt_trace);
-    Opt_trace_object(&thd->opt_trace, "impossible_condition",
+    Opt_trace_object wrapper(&thd.opt_trace);
+    Opt_trace_object(&thd.opt_trace, "impossible_condition",
                      Opt_trace_context::RANGE_OPTIMIZER)
         .add_alnum("cause", impossible_cond_cause);
   }
