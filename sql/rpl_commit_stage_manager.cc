@@ -165,14 +165,14 @@ void Commit_stage_manager::deinit() {
 }
 
 bool Commit_stage_manager::is_ticket_on_its_turn_and_back_ticket_incremented(
-    THD *thd) const {
-  if (!thd->is_applier_thread()) {
+    THD &thd) const {
+  if (!thd.is_applier_thread()) {
     assert(false);
     return false;
   }
 
   auto &ticket_manager = binlog::Bgc_ticket_manager::instance();
-  auto &ticket_ctx = thd->rpl_thd_ctx.binlog_group_commit_ctx();
+  auto &ticket_ctx = thd.rpl_thd_ctx.binlog_group_commit_ctx();
   binlog::BgcTicket ticket(ticket_ctx.get_session_ticket());
 
   if (ticket == ticket_manager.get_front_ticket() &&
@@ -183,9 +183,9 @@ bool Commit_stage_manager::is_ticket_on_its_turn_and_back_ticket_incremented(
   return false;
 }
 
-void Commit_stage_manager::wait_for_ticket_turn(THD *thd,
+void Commit_stage_manager::wait_for_ticket_turn(THD &thd,
                                                 bool update_ticket_manager) {
-  auto &ticket_ctx = thd->rpl_thd_ctx.binlog_group_commit_ctx();
+  auto &ticket_ctx = thd.rpl_thd_ctx.binlog_group_commit_ctx();
   if (ticket_ctx.has_waited()) return;
 
   auto &ticket_manager = binlog::Bgc_ticket_manager::instance();
@@ -195,24 +195,24 @@ void Commit_stage_manager::wait_for_ticket_turn(THD *thd,
   // Check, first, if the session ticket is already being processed, to avoid
   // acquiring the mutex
   if (ticket != ticket_manager.get_front_ticket() &&
-      ticket > ticket_manager.get_coalesced_ticket() && !thd->killed) {
+      ticket > ticket_manager.get_coalesced_ticket() && !thd.killed) {
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("inside_wait_on_ticket");
     PSI_stage_info old_stage;
     {
       MUTEX_LOCK(guard, &this->m_lock_wait_for_ticket_turn);
-      thd->ENTER_COND(&this->m_cond_wait_for_ticket_turn,
-                      &this->m_lock_wait_for_ticket_turn,
-                      &stage_wait_on_commit_ticket, &old_stage);
+      thd.ENTER_COND(&this->m_cond_wait_for_ticket_turn,
+                     &this->m_lock_wait_for_ticket_turn,
+                     &stage_wait_on_commit_ticket, &old_stage);
       struct timespec abstime;
       while (ticket != ticket_manager.get_front_ticket() &&
-             ticket > ticket_manager.get_coalesced_ticket() && !thd->killed) {
+             ticket > ticket_manager.get_coalesced_ticket() && !thd.killed) {
         // in rare cases View Changes cause ticket changes with no broadcast
         set_timespec(&abstime, 1);
         mysql_cond_timedwait(&this->m_cond_wait_for_ticket_turn,
                              &this->m_lock_wait_for_ticket_turn, &abstime);
       }
     }
-    thd->EXIT_COND(&old_stage);
+    thd.EXIT_COND(&old_stage);
   }
 
 #ifndef NDEBUG
@@ -226,13 +226,13 @@ void Commit_stage_manager::wait_for_ticket_turn(THD *thd,
   }
 }
 
-bool Commit_stage_manager::append_to(StageID stage, THD *thd) {
+bool Commit_stage_manager::append_to(StageID stage, THD &thd) {
   this->wait_for_ticket_turn(thd, false);
   raii::Sentry<> _ticket_guard{
-      [thd, this]() -> void { this->update_session_ticket_state(thd); }};
+      [&thd, this]() -> void { this->update_session_ticket_state(thd); }};
 
   lock_queue(stage);
-  return m_queue[stage].append(thd);
+  return m_queue[stage].append(&thd);
 }
 
 bool Commit_stage_manager::enroll_for(StageID stage, THD *thd,
@@ -245,7 +245,7 @@ bool Commit_stage_manager::enroll_for(StageID stage, THD *thd,
              ("Enqueue 0x%llx to queue for stage %d", (ulonglong)thd, stage));
 
   thd->rpl_thd_ctx.binlog_group_commit_ctx().assign_ticket();
-  bool leader = this->append_to(stage, thd);
+  bool leader = this->append_to(stage, *thd);
 
   /*
    if its FLUSH stage queue (BINLOG_FLUSH_STAGE or COMMIT_ORDER_FLUSH_STAGE)
@@ -513,8 +513,8 @@ void Commit_stage_manager::signal_end_of_ticket(bool force) {
   }
 }
 
-void Commit_stage_manager::update_session_ticket_state(THD *thd) {
-  auto &ticket_ctx = thd->rpl_thd_ctx.binlog_group_commit_ctx();
+void Commit_stage_manager::update_session_ticket_state(THD &thd) {
+  auto &ticket_ctx = thd.rpl_thd_ctx.binlog_group_commit_ctx();
   if (ticket_ctx.has_waited()) return;
   if (ticket_ctx.get_session_ticket() >
       binlog::Bgc_ticket_manager::instance().get_coalesced_ticket())
@@ -538,8 +538,8 @@ void Commit_stage_manager::update_ticket_manager(
   this->signal_end_of_ticket();
 }
 
-void Commit_stage_manager::finish_session_ticket(THD *thd) {
-  auto &ticket_ctx = thd->rpl_thd_ctx.binlog_group_commit_ctx();
+void Commit_stage_manager::finish_session_ticket(THD &thd) {
+  auto &ticket_ctx = thd.rpl_thd_ctx.binlog_group_commit_ctx();
   if (ticket_ctx.get_session_ticket().is_set()) {
     this->wait_for_ticket_turn(thd);
     ticket_ctx.reset();

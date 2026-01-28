@@ -376,7 +376,7 @@ static inline void skip_statement(THD &thd) {
     Despite the transaction was skipped, there is still the need
     to notify that its session ticket was consumed.
   */
-  Commit_stage_manager::get_instance().finish_session_ticket(&thd);
+  Commit_stage_manager::get_instance().finish_session_ticket(thd);
 
 #ifndef NDEBUG
   const auto *const executed_gtids = gtid_state->get_executed_gtids();

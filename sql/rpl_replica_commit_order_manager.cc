@@ -239,7 +239,7 @@ bool Commit_order_manager::wait_on_graph(Slave_worker *worker) {
         */
         if (Commit_stage_manager::get_instance()
                 .is_ticket_on_its_turn_and_back_ticket_incremented(
-                    worker_thd)) {
+                    *worker_thd)) {
           char gtid_buf[Gtid::MAX_TEXT_LENGTH + 1];
           worker_thd->variables.gtid_next.gtid.to_string(global_tsid_map,
                                                          gtid_buf, true);
