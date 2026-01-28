@@ -197,7 +197,7 @@ bool Table_trigger_dispatcher::create_trigger(
 
       /* SUID trigger is only supported (DEFINER is specified by the user). */
       return (Trigger::construct_create_trigger_stmt_with_definer(
-          thd, binlog_create_trigger_stmt, lex->definer->user,
+          *thd, binlog_create_trigger_stmt, lex->definer->user,
           lex->definer->host));
     }
     my_error(ER_TRG_ALREADY_EXISTS, MYF(0));
@@ -235,8 +235,8 @@ bool Table_trigger_dispatcher::create_trigger(
 
   // Create new trigger.
 
-  Trigger *t = Trigger::create_from_parser(thd, m_subject_table,
-                                           binlog_create_trigger_stmt);
+  auto *t = Trigger::create_from_parser(*thd, m_subject_table,
+                                        binlog_create_trigger_stmt);
 
   if (!t) return true;
 
@@ -450,7 +450,7 @@ void Table_trigger_dispatcher::parse_triggers(THD *thd, List<Trigger> *triggers,
 
     if (!t) break;
 
-    const bool fatal_parse_error = t->parse(thd, is_upgrade);
+    const bool fatal_parse_error = t->parse(*thd, is_upgrade);
 
     /*
       There are two kinds of parse errors here:
@@ -551,7 +551,7 @@ bool Table_trigger_dispatcher::process_triggers(
   assert(m_subject_table->pos_in_table_list->trg_event_map &
          static_cast<uint>(1 << static_cast<int>(event)));
 
-  const bool rc = tc->execute_triggers(thd);
+  const bool rc = tc->execute_triggers(*thd);
 
   m_new_field = nullptr;
   m_old_field = nullptr;
@@ -583,7 +583,7 @@ bool Table_trigger_dispatcher::add_tables_and_routines_for_triggers(
       for (int j = 0; j < (int)TRG_ACTION_MAX; ++j) {
         Trigger_chain *tc = table_list->table->triggers->get_triggers(i, j);
 
-        if (tc) tc->add_tables_and_routines(thd, prelocking_ctx, table_list);
+        if (tc) tc->add_tables_and_routines(*thd, prelocking_ctx, table_list);
       }
     }
   }
@@ -661,7 +661,7 @@ void Table_trigger_dispatcher::print_upgrade_warnings(THD *thd) {
       Trigger *t;
 
       while ((t = it++) != nullptr) {
-        t->print_upgrade_warning(thd);
+        t->print_upgrade_warning(*thd);
       }
     }
   }

@@ -356,7 +356,7 @@ uchar *sys_var_pluginvar::do_value_ptr(THD *running_thd, THD *target_thd,
     result = pointer_cast<uchar *>(const_cast<char *>(
         get_type(plugin_var_typelib(), *pointer_cast<ulong *>(result))));
   else if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_SET)
-    result = (uchar *)set_to_string(running_thd, nullptr, *(ulonglong *)result,
+    result = (uchar *)set_to_string(*running_thd, nullptr, *(ulonglong *)result,
                                     plugin_var_typelib()->type_names);
   return result;
 }

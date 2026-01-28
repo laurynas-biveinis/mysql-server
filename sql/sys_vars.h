@@ -1596,17 +1596,17 @@ class Sys_var_flagset : public Sys_var_typelib {
   }
   void saved_value_to_string(THD *thd, set_var *var, char *def_val) override {
     strcpy(def_val,
-           flagset_to_string(thd, nullptr, var->save_result.ulonglong_value,
+           flagset_to_string(*thd, nullptr, var->save_result.ulonglong_value,
                              typelib.type_names));
   }
   const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
                                  std::string_view) override {
-    return (uchar *)flagset_to_string(running_thd, nullptr,
+    return (uchar *)flagset_to_string(*running_thd, nullptr,
                                       session_var(target_thd, ulonglong),
                                       typelib.type_names);
   }
   const uchar *global_value_ptr(THD *thd, std::string_view) override {
-    return (uchar *)flagset_to_string(thd, nullptr, global_var(ulonglong),
+    return (uchar *)flagset_to_string(*thd, nullptr, global_var(ulonglong),
                                       typelib.type_names);
   }
 };
@@ -1693,17 +1693,17 @@ class Sys_var_set : public Sys_var_typelib {
   }
   void saved_value_to_string(THD *thd, set_var *var, char *def_val) override {
     strcpy(def_val,
-           set_to_string(thd, nullptr, var->save_result.ulonglong_value,
+           set_to_string(*thd, nullptr, var->save_result.ulonglong_value,
                          typelib.type_names));
   }
   const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
                                  std::string_view) override {
-    return (uchar *)set_to_string(running_thd, nullptr,
+    return (uchar *)set_to_string(*running_thd, nullptr,
                                   session_var(target_thd, ulonglong),
                                   typelib.type_names);
   }
   const uchar *global_value_ptr(THD *thd, std::string_view) override {
-    return (uchar *)set_to_string(thd, nullptr, global_var(ulonglong),
+    return (uchar *)set_to_string(*thd, nullptr, global_var(ulonglong),
                                   typelib.type_names);
   }
 };

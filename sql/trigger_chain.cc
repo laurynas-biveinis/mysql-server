@@ -137,7 +137,7 @@ bool Trigger_chain::add_trigger(MEM_ROOT *mem_root, Trigger *new_trigger) {
                    the rest of triggers located after the failed one.
 */
 
-bool Trigger_chain::execute_triggers(THD *thd) {
+bool Trigger_chain::execute_triggers(THD &thd) {
   List_iterator_fast<Trigger> it(m_triggers);
   Trigger *t;
 
@@ -157,14 +157,13 @@ bool Trigger_chain::execute_triggers(THD *thd) {
   @param [in]     table_list        Table_ref for the table
 */
 
-void Trigger_chain::add_tables_and_routines(THD *thd,
+void Trigger_chain::add_tables_and_routines(THD &thd,
                                             Query_tables_list *prelocking_ctx,
                                             Table_ref *table_list) {
   List_iterator_fast<Trigger> it(m_triggers);
   Trigger *t;
 
-  while ((t = it++))
-    t->add_tables_and_routines(thd, prelocking_ctx, table_list);
+  while ((t = it++)) t->add_tables_and_routines(thd, prelocking_ctx, table_list);
 }
 
 /**

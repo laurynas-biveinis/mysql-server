@@ -89,7 +89,7 @@ using sql_mode_t = uint64_t;
 */
 class Trigger {
  public:
-  static Trigger *create_from_parser(THD *thd, TABLE *subject_table,
+  static Trigger *create_from_parser(THD &thd, TABLE *subject_table,
                                      String *binlog_create_trigger_stmt);
 
   static Trigger *create_from_dd(
@@ -142,18 +142,18 @@ class Trigger {
       @retval true  Failure
   */
   static bool construct_create_trigger_stmt_with_definer(
-      THD *thd, String *binlog_query, const LEX_CSTRING &def_user,
+      THD &thd, String *binlog_query, const LEX_CSTRING &def_user,
       const LEX_CSTRING &def_host);
 
  public:
-  bool execute(THD *thd);
+  bool execute(THD &thd);
 
-  bool parse(THD *thd, bool is_upgrade);
+  bool parse(THD &thd, bool is_upgrade);
 
-  void add_tables_and_routines(THD *thd, Query_tables_list *prelocking_ctx,
+  void add_tables_and_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                Table_ref *table_list);
 
-  void print_upgrade_warning(THD *thd);
+  void print_upgrade_warning(THD &thd);
 
  public:
   /************************************************************************
@@ -231,7 +231,7 @@ class Trigger {
       @retval false  Success
   */
 
-  bool create_full_trigger_definition(const THD *thd,
+  bool create_full_trigger_definition(const THD &thd,
                                       String *full_trigger_definition) const;
 
  private:

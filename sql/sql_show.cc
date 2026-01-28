@@ -5749,7 +5749,7 @@ static bool show_create_trigger_impl(THD &thd, Trigger *trigger) {
 
   if (stmt_fld == nullptr) return true;
 
-  if (trigger->create_full_trigger_definition(&thd, &create_trg_str))
+  if (trigger->create_full_trigger_definition(thd, &create_trg_str))
     return true;
 
   stmt_fld->set_nullable(true);

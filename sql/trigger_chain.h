@@ -55,9 +55,9 @@ class Trigger_chain {
 
   bool add_trigger(MEM_ROOT *mem_root, Trigger *new_trigger);
 
-  bool execute_triggers(THD *thd);
+  bool execute_triggers(THD &thd);
 
-  void add_tables_and_routines(THD *thd, Query_tables_list *prelocking_ctx,
+  void add_tables_and_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                Table_ref *table_list);
 
   void mark_fields(TABLE *subject_table);

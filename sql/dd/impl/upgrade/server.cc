@@ -1215,8 +1215,8 @@ bool invalid_triggers(THD *thd, const char *schema_name,
   if (dd::load_triggers(thd, thd->mem_root, schema_name, table.name().c_str(),
                         table, &triggers))
     return true;
-  for (::Trigger &t : triggers) {
-    if (t.parse(thd, false) || t.has_parse_error()) {
+  for (auto &t : triggers) {
+    if (t.parse(*thd, false) || t.has_parse_error()) {
       LogEvent()
           .type(LOG_TYPE_ERROR)
           .subsys(LOG_SUBSYSTEM_TAG)

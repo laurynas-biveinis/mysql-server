@@ -4789,12 +4789,12 @@ static const char *sql_mode_names[] = {"REAL_AS_FLOAT",
                                        nullptr};
 export bool sql_mode_string_representation(THD *thd, sql_mode_t sql_mode,
                                            LEX_STRING *ls) {
-  set_to_string(thd, ls, sql_mode, sql_mode_names);
+  set_to_string(*thd, ls, sql_mode, sql_mode_names);
   return ls->str == nullptr;
 }
 export bool sql_mode_quoted_string_representation(THD *thd, sql_mode_t sql_mode,
                                                   LEX_STRING *ls) {
-  set_to_string(thd, ls, sql_mode, sql_mode_names, true);
+  set_to_string(*thd, ls, sql_mode, sql_mode_names, true);
   return ls->str == nullptr;
 }
 /*
