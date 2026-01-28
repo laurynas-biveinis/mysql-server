@@ -470,7 +470,7 @@ int Gtid_table_persistor::save(TABLE *table, const Gtid_set *gtid_set) {
     @retval -1   Error.
 */
 #ifndef NDEBUG
-static int dbug_test_on_compress(THD *thd) {
+static int dbug_test_on_compress(THD &thd) {
   DBUG_TRACE;
   /*
     Sleep a little, so that notified user thread executed the statement
@@ -480,7 +480,7 @@ static int dbug_test_on_compress(THD *thd) {
   DBUG_EXECUTE_IF("fetch_compression_thread_stage_info", {
     const char act[] = "now signal fetch_thread_stage";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
   };);
   /* Sleep a little, so that we can always fetch the correct stage info. */
   DBUG_EXECUTE_IF("fetch_compression_thread_stage_info", sleep(1););
@@ -492,7 +492,7 @@ static int dbug_test_on_compress(THD *thd) {
   DBUG_EXECUTE_IF("simulate_crash_on_compress_gtid_table", {
     const char act[] = "now wait_for notified_thread_complete";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
   };);
   DBUG_EXECUTE_IF("simulate_crash_on_compress_gtid_table", DBUG_SUICIDE(););
 
@@ -541,7 +541,7 @@ int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
   if ((error = compress_first_consecutive_range(table, is_complete))) goto end;
 
 #ifndef NDEBUG
-  error = dbug_test_on_compress(thd);
+  error = dbug_test_on_compress(*thd);
 #endif
 
 end:
