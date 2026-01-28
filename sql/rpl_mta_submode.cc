@@ -269,7 +269,7 @@ int Mts_submode_logical_clock::schedule_next_event(Relay_log_info *rli,
   DBUG_TRACE;
   // We should check if the SQL thread was already killed before we schedule
   // the next transaction
-  if (sql_slave_killed(rli->info_thd, rli)) return 0;
+  if (sql_slave_killed(*rli->info_thd, rli)) return 0;
 
   Slave_job_group *ptr_group =
       rli->gaq->get_job_group(rli->gaq->assigned_group_index);

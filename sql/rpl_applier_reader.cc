@@ -174,7 +174,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
       m_relaylog_file_reader.position() >= m_log_end_pos) {
     applier_metrics.get_work_from_source_wait_metric().increment_counter();
     while (true) {
-      if (sql_slave_killed(m_rli->info_thd, m_rli)) return nullptr;
+      if (sql_slave_killed(*m_rli->info_thd, m_rli)) return nullptr;
 
 #ifndef NDEBUG
       debug_print_next_event_positions();
@@ -234,7 +234,7 @@ Log_event *Rpl_applier_reader::read_next_event() {
       if (m_rli->ign_master_log_name_end[0]) return generate_rotate_event();
 
       stage_controller.enter_stage();
-      if (sql_slave_killed(m_rli->info_thd, m_rli)) return nullptr;
+      if (sql_slave_killed(*m_rli->info_thd, m_rli)) return nullptr;
 
       if (wait_for_new_event()) return nullptr;
     }
