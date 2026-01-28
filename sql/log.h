@@ -574,7 +574,7 @@ class Log_throttle {
   static const ulong LOG_THROTTLE_WINDOW_SIZE = 60000000;
 };
 
-typedef bool (*log_summary_t)(THD *thd, const char *query, size_t query_length,
+typedef bool (*log_summary_t)(THD &thd, const char *query, size_t query_length,
                               bool aggregate, ulonglong lock_usec,
                               ulonglong exec_usec);
 

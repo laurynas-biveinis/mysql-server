@@ -1909,7 +1909,7 @@ void Slow_log_throttle::print_summary(THD *thd, ulong suppressed,
   thd->set_security_context(&aggregate_sctx);
   mysql_mutex_unlock(&thd->LOCK_thd_data);
 
-  (*log_summary)(thd, buf, strlen(buf), true, print_lock_time, print_exec_time);
+  (*log_summary)(*thd, buf, strlen(buf), true, print_lock_time, print_exec_time);
 
   mysql_mutex_lock(&thd->LOCK_thd_data);
   thd->set_security_context(save_sctx);
@@ -2023,11 +2023,11 @@ bool Error_log_throttle::flush() {
   return false;
 }
 
-static bool slow_log_write(THD *thd, /* purecov: inspected */
+static bool slow_log_write(THD &thd, /* purecov: inspected */
                            const char *query, size_t query_length,
                            bool aggregate, ulonglong lock_usec,
                            ulonglong time_usec) {
-  return query_logger.slow_log_write(thd, query, query_length, aggregate,
+  return query_logger.slow_log_write(&thd, query, query_length, aggregate,
                                      lock_usec, time_usec);
 }
 
