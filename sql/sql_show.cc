@@ -668,7 +668,7 @@ bool Sql_cmd_show_replica_status::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {
-  return show_slave_status_cmd(thd);
+  return show_slave_status_cmd(*thd);
 }
 
 /**

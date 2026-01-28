@@ -436,7 +436,7 @@ bool change_master_cmd(THD *thd);
 int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs = false);
 bool reset_slave_cmd(THD *thd);
-bool show_slave_status_cmd(THD *thd);
+bool show_slave_status_cmd(THD &thd);
 bool flush_relay_logs_cmd(THD *thd);
 /**
   Re-encrypt previous relay logs with current master key for all slave channels.
@@ -578,8 +578,8 @@ bool start_slave_thread(PSI_thread_key thread_key, my_start_routine h_func,
                         std::atomic<uint> *slave_running,
                         std::atomic<ulong> *slave_run_id, Master_info *mi);
 
-bool show_slave_status(THD *thd, Master_info *mi);
-bool show_slave_status(THD *thd);
+bool show_slave_status(THD &thd, Master_info *mi);
+bool show_slave_status(THD &thd);
 
 const char *print_slave_db_safe(const char *db);
 

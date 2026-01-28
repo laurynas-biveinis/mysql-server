@@ -3441,12 +3441,12 @@ static void show_slave_status_metadata(mem_root_deque<Item *> *field_list,
     @retval        1     Error
 */
 
-static bool show_slave_status_send_data(THD *thd, Master_info *mi,
+static bool show_slave_status_send_data(THD &thd, Master_info *mi,
                                         char *io_gtid_set_buffer,
                                         char *sql_gtid_set_buffer) {
   DBUG_TRACE;
 
-  Protocol *protocol = thd->get_protocol();
+  auto *const protocol = thd.get_protocol();
   char *slave_sql_running_state = nullptr;
   Rpl_filter *rpl_filter = mi->rli->rpl_filter;
 
@@ -3460,13 +3460,13 @@ static bool show_slave_status_send_data(THD *thd, Master_info *mi,
     them either info_thd_lock or run_lock hold is required.
   */
   mysql_mutex_lock(&mi->info_thd_lock);
-  protocol->store(mi->info_thd ? mi->info_thd->proc_info_session(thd) : "",
+  protocol->store(mi->info_thd ? mi->info_thd->proc_info_session(&thd) : "",
                   &my_charset_bin);
   mysql_mutex_unlock(&mi->info_thd_lock);
 
   mysql_mutex_lock(&mi->rli->info_thd_lock);
   slave_sql_running_state = const_cast<char *>(
-      mi->rli->info_thd ? mi->rli->info_thd->proc_info_session(thd) : "");
+      mi->rli->info_thd ? mi->rli->info_thd->proc_info_session(&thd) : "");
   mysql_mutex_unlock(&mi->rli->info_thd_lock);
 
   mysql_mutex_lock(&mi->data_lock);
@@ -3474,7 +3474,7 @@ static bool show_slave_status_send_data(THD *thd, Master_info *mi,
   mysql_mutex_lock(&mi->err_lock);
   mysql_mutex_lock(&mi->rli->err_lock);
 
-  DEBUG_SYNC(thd, "wait_after_lock_active_mi_and_rli_data_lock_is_acquired");
+  DEBUG_SYNC(&thd, "wait_after_lock_active_mi_and_rli_data_lock_is_acquired");
   protocol->store(mi->host, &my_charset_bin);
   protocol->store(mi->get_user(), &my_charset_bin);
   protocol->store((uint32)mi->port);
@@ -3718,9 +3718,9 @@ static bool show_slave_status_send_data(THD *thd, Master_info *mi,
    @retval          1           Error
 
 */
-bool show_slave_status(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
-  int sql_gtid_set_size = 0, io_gtid_set_size = 0;
+bool show_slave_status(THD &thd) {
+  auto *const protocol = thd.get_protocol();
+  auto sql_gtid_set_size = 0, io_gtid_set_size = 0;
   Master_info *mi = nullptr;
   char *sql_gtid_set_buffer = nullptr;
   char **io_gtid_set_buffer_array;
@@ -3777,7 +3777,7 @@ bool show_slave_status(THD *thd) {
 
       if ((io_gtid_set_size =
                io_gtid_set->to_string(&io_gtid_set_buffer_array[idx])) < 0) {
-        my_eof(*thd);
+        my_eof(thd);
         my_free(sql_gtid_set_buffer);
 
         for (uint i = 0; i < idx - 1; i++) {
@@ -3797,12 +3797,12 @@ bool show_slave_status(THD *thd) {
     idx++;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   show_slave_status_metadata(&field_list, max_io_gtid_set_size,
                              sql_gtid_set_size);
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     goto err;
   }
 
@@ -3825,7 +3825,7 @@ bool show_slave_status(THD *thd) {
 
   ret = false;
 err:
-  my_eof(*thd);
+  my_eof(thd);
   for (uint i = 0; i < num_io_gtid_sets; i++) {
     my_free(io_gtid_set_buffer_array[i]);
   }
@@ -3850,10 +3850,10 @@ err:
   replication. But using performance schema tables is better.
 
 */
-bool show_slave_status(THD *thd, Master_info *mi) {
-  Protocol *protocol = thd->get_protocol();
+bool show_slave_status(THD &thd, Master_info *mi) {
+  auto *const protocol = thd.get_protocol();
   char *sql_gtid_set_buffer = nullptr, *io_gtid_set_buffer = nullptr;
-  int sql_gtid_set_size = 0, io_gtid_set_size = 0;
+  auto sql_gtid_set_size = 0, io_gtid_set_size = 0;
   DBUG_TRACE;
 
   if (mi != nullptr) {
@@ -3868,7 +3868,7 @@ bool show_slave_status(THD *thd, Master_info *mi) {
     mi->rli->get_tsid_lock()->unlock();
 
     if (sql_gtid_set_size < 0 || io_gtid_set_size < 0) {
-      my_eof(*thd);
+      my_eof(thd);
       my_free(sql_gtid_set_buffer);
       my_free(io_gtid_set_buffer);
       return true;
@@ -3877,11 +3877,11 @@ bool show_slave_status(THD *thd, Master_info *mi) {
 
   /* Fill the metadata required for show replica status. */
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   show_slave_status_metadata(&field_list, io_gtid_set_size, sql_gtid_set_size);
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     my_free(sql_gtid_set_buffer);
     my_free(io_gtid_set_buffer);
     return true;
@@ -3898,7 +3898,7 @@ bool show_slave_status(THD *thd, Master_info *mi) {
       return true;
     }
   }
-  my_eof(*thd);
+  my_eof(thd);
   my_free(sql_gtid_set_buffer);
   my_free(io_gtid_set_buffer);
   return false;
@@ -3914,9 +3914,9 @@ bool show_slave_status(THD *thd, Master_info *mi) {
   @retval          false        ok
   @retval          true         not ok
 */
-bool show_slave_status_cmd(THD *thd) {
+bool show_slave_status_cmd(THD &thd) {
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  auto *const lex = thd.lex;
   bool res;
 
   DBUG_TRACE;
