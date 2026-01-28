@@ -1863,40 +1863,40 @@ void clean_user_cache() {
     true   Error
 */
 
-static bool acl_load(THD *thd, Table_ref *tables) {
+static bool acl_load(THD &thd, Table_ref *tables) {
   TABLE *table;
   unique_ptr_destroy_only<RowIterator> iterator;
-  bool return_val = true;
-  const bool check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
+  auto return_val = true;
+  const auto check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
   char tmp_name[NAME_LEN + 1];
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const auto old_sql_mode = thd.variables.sql_mode;
   DBUG_TRACE;
 
   DBUG_EXECUTE_IF(
       "wl_9262_set_max_length_hostname",
-      thd->security_context()->assign_priv_host("oh_my_gosh_this_is_a_long_"
-                                                "hostname_look_at_it_it_has_60"
-                                                "_char",
-                                                60);
-      thd->security_context()->assign_host("oh_my_gosh_this_is_a_long_"
-                                           "hostname_look_at_it_it_has_60"
-                                           "_char",
-                                           60);
-      thd->security_context()->set_host_or_ip_ptr(););
+      thd.security_context()->assign_priv_host("oh_my_gosh_this_is_a_long_"
+                                               "hostname_look_at_it_it_has_60"
+                                               "_char",
+                                               60);
+      thd.security_context()->assign_host("oh_my_gosh_this_is_a_long_"
+                                          "hostname_look_at_it_it_has_60"
+                                          "_char",
+                                          60);
+      thd.security_context()->set_host_or_ip_ptr(););
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   grant_version++; /* Privileges updated */
 
   clear_and_init_db_cache();  // Clear locked hostname cache
   init_acl_memory();          // Allocate the memory blocks in the MEM_ROOT
 
-  if (read_user_table(thd, tables[0].table)) goto end;
+  if (read_user_table(&thd, tables[0].table)) goto end;
 
   /*
     Prepare reading from the mysql.db table
   */
-  iterator = init_table_iterator(thd, table = tables[1].table,
+  iterator = init_table_iterator(&thd, table = tables[1].table,
                                  /*ignore_not_found_rows=*/false,
                                  /*count_examined_rows=*/false);
   if (iterator == nullptr) goto end;
@@ -1953,7 +1953,7 @@ static bool acl_load(THD *thd, Table_ref *tables) {
   acl_proxy_users->clear();
 
   if (tables[2].table) {
-    iterator = init_table_iterator(thd, table = tables[2].table,
+    iterator = init_table_iterator(&thd, table = tables[2].table,
                                    /*ignore_not_found_rows=*/false,
                                    /*count_examined_rows=*/false);
     if (iterator == nullptr) goto end;
@@ -1981,7 +1981,7 @@ static bool acl_load(THD *thd, Table_ref *tables) {
 
   /* Load dynamic privileges */
   if (tables[3].table) {
-    if (populate_dynamic_privilege_caches(thd, &tables[3])) {
+    if (populate_dynamic_privilege_caches(&thd, &tables[3])) {
       return_val = true;
       goto end;
     }
@@ -1992,7 +1992,7 @@ static bool acl_load(THD *thd, Table_ref *tables) {
   return_val = false;
 
 end:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   DBUG_EXECUTE_IF("induce_acl_load_failure", return_val = true;);
   return return_val;
 }
@@ -2407,7 +2407,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
     cache failed. We do this because roles caches maintain the shallow
     copies of the ACL_USER(s).
   */
-  if ((return_val = acl_load(thd, tables)) ||
+  if ((return_val = acl_load(*thd, tables)) ||
       (return_val = reload_roles_cache(
            *thd, (tables + 4)))) {  // Error. Revert to old list
     DBUG_PRINT("error", ("Reverting to old privileges"));
@@ -2646,15 +2646,15 @@ end_unlock:
     @retval true Error
 */
 
-static bool grant_load(THD *thd, Table_ref *tables) {
-  bool return_val = true;
+static bool grant_load(THD &thd, Table_ref *tables) {
+  auto return_val = true;
   int error;
   TABLE *t_table = nullptr, *c_table = nullptr;
-  const bool check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const auto check_no_resolve = specialflag & SPECIAL_NO_RESOLVE;
+  const auto old_sql_mode = thd.variables.sql_mode;
   DBUG_TRACE;
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   column_priv_hash.reset(
       new malloc_unordered_multimap<string,
@@ -2683,9 +2683,9 @@ static bool grant_load(THD *thd, Table_ref *tables) {
     else
       acl_print_ha_error(error);
   } else {
-    const Swap_mem_root_guard guard(thd, &memex);
+    const Swap_mem_root_guard guard(&thd, &memex);
     do {
-      GRANT_TABLE *mem_check = new (thd->mem_root) GRANT_TABLE(t_table);
+      auto *const mem_check = new (thd.mem_root) GRANT_TABLE(t_table);
 
       if (!mem_check) {
         /* This could only happen if we are out memory */
@@ -2731,7 +2731,7 @@ static bool grant_load(THD *thd, Table_ref *tables) {
 end_unlock:
   t_table->file->ha_index_end();
 end_index_init:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   if (!return_val) initialized = true;
   return return_val;
 }
@@ -2850,7 +2850,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
       tables[2].table i.e. procs_priv can be null if we are working with
       pre 4.1 privilege tables
     */
-    if ((return_val = (grant_load(thd, tables) ||
+    if ((return_val = (grant_load(*thd, tables) ||
                        grant_reload_procs_priv(
                            &tables[2])))) {  // Error. Revert to old hash
       DBUG_PRINT("error", ("Reverting to old privileges"));
