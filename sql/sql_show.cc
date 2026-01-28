@@ -3948,14 +3948,14 @@ void free_status_vars() {
     @retval        false      if variable is not found in the list
     @retval        true       if variable is found in the list
 */
-static bool get_recursive_status_var_inner(THD *thd, SHOW_VAR *list,
+static bool get_recursive_status_var_inner(THD &thd, SHOW_VAR *list,
                                            bool is_a_list, const char *name,
                                            char *const value,
                                            enum_var_type var_type,
                                            size_t *length,
                                            const CHARSET_INFO **charset) {
   for (; list->name; list++) {
-    const int res = strcmp(list->name, name);
+    const auto res = strcmp(list->name, name);
     if (res == 0) {
       /*
         if var->type is SHOW_FUNC, call the function.
@@ -3963,11 +3963,11 @@ static bool get_recursive_status_var_inner(THD *thd, SHOW_VAR *list,
        */
       SHOW_VAR tmp;
       for (; list->type == SHOW_FUNC; list = &tmp)
-        ((mysql_show_var_func)(list->value))(thd, &tmp, value);
+        ((mysql_show_var_func)(list->value))(&thd, &tmp, value);
 
-      const char *ret = get_one_variable(
-          thd, list, var_type, list->type,
-          var_type == OPT_SESSION ? &thd->status_var : &global_status_var,
+      const auto *const ret = get_one_variable(
+          &thd, list, var_type, list->type,
+          var_type == OPT_SESSION ? &thd.status_var : &global_status_var,
           charset, value, length);
       if (ret != value && *length != 0) memcpy(value, ret, *length + 1);
       return true;
@@ -4013,7 +4013,7 @@ bool get_recursive_status_var(THD *thd, const char *name, char *const value,
                               const CHARSET_INFO **charset) {
   MUTEX_LOCK(lock, status_vars_inited ? &LOCK_status : nullptr);
   for (SHOW_VAR var : all_status_vars) {
-    if (get_recursive_status_var_inner(thd, &var, false, name, value, var_type,
+    if (get_recursive_status_var_inner(*thd, &var, false, name, value, var_type,
                                        length, charset))
       return true;
   }
