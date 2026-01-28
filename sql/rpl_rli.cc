@@ -1029,7 +1029,7 @@ void Relay_log_info::close_temporary_tables() {
   @retval 1 otherwise error, where errmsg is set to point to the error message.
 */
 
-int Relay_log_info::purge_relay_logs(THD *thd, const char **errmsg,
+int Relay_log_info::purge_relay_logs(THD &thd, const char **errmsg,
                                      bool delete_only) {
   int error = 0;
   const char *ln;
@@ -1149,7 +1149,7 @@ int Relay_log_info::purge_relay_logs(THD *thd, const char **errmsg,
   (const_cast<Gtid_set *>(get_gtid_set()))->clear_set_and_tsid_map();
   get_tsid_lock()->unlock();
 
-  if (relay_log.reset_logs(thd, delete_only)) {
+  if (relay_log.reset_logs(&thd, delete_only)) {
     *errmsg = "Failed during log reset";
     error = 1;
     goto err;
@@ -2700,7 +2700,7 @@ my_off_t Relay_log_info::get_until_log_pos() {
   return 0;
 }
 
-int Relay_log_info::init_until_option(THD *thd,
+int Relay_log_info::init_until_option(THD &thd,
                                       const LEX_SOURCE_INFO *master_param) {
   DBUG_TRACE;
   int ret = 0;
@@ -2763,8 +2763,8 @@ int Relay_log_info::init_until_option(THD *thd,
       until_condition == UNTIL_RELAY_POS) {
     /* Issuing warning then started without --skip-replica-start */
     if (!opt_skip_replica_start)
-      push_warning(thd, Sql_condition::SL_NOTE, ER_MISSING_SKIP_REPLICA,
-                   ER_THD(thd, ER_MISSING_SKIP_REPLICA));
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_MISSING_SKIP_REPLICA,
+                   ER_THD(&thd, ER_MISSING_SKIP_REPLICA));
   }
 
   mysql_mutex_lock(&data_lock);
@@ -3235,14 +3235,14 @@ void Relay_log_info::report_privilege_check_error(
 }
 
 Relay_log_info::enum_priv_checks_status
-Relay_log_info::initialize_security_context(THD *thd) {
+Relay_log_info::initialize_security_context(THD &thd) {
   DBUG_TRACE;
 
   if (this->m_privilege_checks_user_corrupted)
     return enum_priv_checks_status::USER_DATA_CORRUPTED;
 
   if (this->m_privilege_checks_username.length() != 0) {
-    if (acl_getroot(thd, &thd->m_main_security_ctx,
+    if (acl_getroot(&thd, &thd.m_main_security_ctx,
                     this->m_privilege_checks_username.data(),
                     this->m_privilege_checks_hostname.data(), nullptr,
                     nullptr)) {
@@ -3250,7 +3250,7 @@ Relay_log_info::initialize_security_context(THD *thd) {
     }
 
     Roles::Role_activation role_activation{
-        thd, thd->security_context(),
+        &thd, thd.security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
@@ -3259,13 +3259,13 @@ Relay_log_info::initialize_security_context(THD *thd) {
 
     bool has_grant{false};
     std::tie(has_grant, std::ignore) =
-        thd->m_main_security_ctx.has_global_grant(
+        thd.m_main_security_ctx.has_global_grant(
             STRING_WITH_LEN("REPLICATION_APPLIER"));
     if (!has_grant) {
       return enum_priv_checks_status::USER_DOES_NOT_HAVE_PRIVILEGES;
     }
   } else
-    thd->security_context()->skip_grants();
+    thd.security_context()->skip_grants();
 
   return enum_priv_checks_status::SUCCESS;
 }
@@ -3273,7 +3273,7 @@ Relay_log_info::initialize_security_context(THD *thd) {
 Relay_log_info::enum_priv_checks_status
 Relay_log_info::initialize_applier_security_context() {
   DBUG_TRACE;
-  return this->initialize_security_context(this->info_thd);
+  return this->initialize_security_context(*this->info_thd);
 }
 
 bool Relay_log_info::is_row_format_required() const {

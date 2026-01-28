@@ -600,7 +600,7 @@ class Relay_log_info : public Rpl_info {
 
     @return a status code describing the state of the data initialization.
    */
-  enum_priv_checks_status initialize_security_context(THD *thd);
+  enum_priv_checks_status initialize_security_context(THD &thd);
   /**
     Initializes the security context associated with the `PRIVILEGE_CHECKS_USER`
     user that is to be used by the applier thread.
@@ -1120,7 +1120,7 @@ class Relay_log_info : public Rpl_info {
   void cleanup_context(THD &, bool);
   void slave_close_thread_tables(THD &);
   void clear_tables_to_lock();
-  int purge_relay_logs(THD *thd, const char **errmsg, bool delete_only = false);
+  int purge_relay_logs(THD &thd, const char **errmsg, bool delete_only = false);
 
   /*
     Used to defer stopping the SQL thread to give it a chance
@@ -2050,7 +2050,7 @@ class Relay_log_info : public Rpl_info {
      @retval 0      Succeeds to initialize until option object.
      @retval <> 0   A defined error number is return if any error happens.
    */
-  int init_until_option(THD *thd, const LEX_SOURCE_INFO *master_param);
+  int init_until_option(THD &thd, const LEX_SOURCE_INFO *master_param);
 
   /**
     Detaches the engine ha_data from THD. The fact

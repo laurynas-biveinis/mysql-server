@@ -6051,7 +6051,7 @@ static void *handle_slave_worker(void *arg) {
   // No need to report anything, all error handling will be performed in the
   // slave SQL thread.
   if (!rli->check_privilege_checks_user())
-    rli->initialize_security_context(w->info_thd);  // Worker security context
+    rli->initialize_security_context(*w->info_thd);  // Worker security context
                                                     // initialization with
                                                     // `PRIVILEGE_CHECKS_USER`
 
@@ -8888,7 +8888,7 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
             mi->rli->checkpoint_group = opt_mta_checkpoint_group;
         }
 
-        int slave_errno = mi->rli->init_until_option(thd, master_param);
+        int slave_errno = mi->rli->init_until_option(*thd, master_param);
         if (slave_errno) {
           my_error(slave_errno, MYF(0));
           is_error = true;
@@ -9198,7 +9198,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
   ha_reset_slave(thd);
 
   // delete relay logs, clear relay log coordinates
-  if ((error = mi->rli->purge_relay_logs(thd, &errmsg,
+  if ((error = mi->rli->purge_relay_logs(*thd, &errmsg,
                                          reset_all && !is_default_channel))) {
     my_error(ER_RELAY_LOG_FAIL, MYF(0), errmsg);
     error = ER_RELAY_LOG_FAIL;
@@ -10709,7 +10709,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
         are running.
       */
       THD_STAGE_INFO(thd, stage_purging_old_relay_logs);
-      if (mi->rli->purge_relay_logs(thd, &errmsg)) {
+      if (mi->rli->purge_relay_logs(*thd, &errmsg)) {
         error = ER_RELAY_LOG_FAIL;
         my_error(ER_RELAY_LOG_FAIL, MYF(0), errmsg);
         goto err;
