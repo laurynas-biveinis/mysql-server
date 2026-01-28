@@ -337,7 +337,7 @@ static TABLE *find_temporary_table(THD &thd, const char *table_key,
                                    size_t table_key_length);
 static bool tdc_open_view(THD &thd, Table_ref *table_list,
                           const char *cache_key, size_t cache_key_length);
-static bool add_view_place_holder(THD *thd, Table_ref *table_list);
+static bool add_view_place_holder(THD &thd, Table_ref *table_list);
 
 size_t create_table_def_key(const char *db_name, const char *table_name,
                             char *key) {
@@ -503,14 +503,14 @@ void table_def_free(void) {
 
 uint cached_table_definitions(void) { return table_def_cache->size(); }
 
-static TABLE_SHARE *process_found_table_share(THD *thd [[maybe_unused]],
+static TABLE_SHARE *process_found_table_share(THD &thd [[maybe_unused]],
                                               TABLE_SHARE *share,
                                               bool open_view) {
   DBUG_TRACE;
   mysql_mutex_assert_owner(&LOCK_open);
 #if defined(ENABLED_DEBUG_SYNC)
-  if (!thd->is_attachable_ro_transaction_active())
-    DEBUG_SYNC(thd, "get_share_found_share");
+  if (!thd.is_attachable_ro_transaction_active())
+    DEBUG_SYNC(&thd, "get_share_found_share");
 #endif
   /*
      We found an existing table definition. Return it if we didn't get
@@ -764,7 +764,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     }
     share = it->second.get();
     if (!share->m_open_in_progress)
-      return process_found_table_share(thd, share, open_view);
+      return process_found_table_share(*thd, share, open_view);
 
     DEBUG_SYNC(thd, "get_share_before_COND_open_wait");
     mysql_cond_wait(&COND_open, &LOCK_open);
@@ -2807,14 +2807,14 @@ static bool tdc_wait_for_old_version(THD &thd, const char *db,
   @retval  false  view place holder successfully added
 */
 
-bool add_view_place_holder(THD *thd, Table_ref *table_list) {
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
-  LEX *lex_obj = new (thd->mem_root) st_lex_local;
+static bool add_view_place_holder(THD &thd, Table_ref *table_list) {
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  auto *lex_obj = new (thd.mem_root) st_lex_local;
   if (lex_obj == nullptr) return true;
   table_list->set_view_query(lex_obj);
   // Create empty list of view_tables.
   table_list->view_tables =
-      new (thd->mem_root) mem_root_deque<Table_ref *>(thd->mem_root);
+      new (thd.mem_root) mem_root_deque<Table_ref *>(thd.mem_root);
   if (table_list->view_tables == nullptr) return true;
   return false;
 }
@@ -3046,7 +3046,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
           existing view.
         */
         if (table_list->open_strategy == Table_ref::OPEN_FOR_CREATE)
-          return add_view_place_holder(thd, table_list);
+          return add_view_place_holder(*thd, table_list);
 
         if (!tdc_open_view(*thd, table_list, key, key_length)) {
           assert(table_list->is_view());
@@ -3330,7 +3330,7 @@ retry_share : {
         after that. Skip creation of LEX objects if it is already
         present.
       */
-      if (!table_list->is_view()) return add_view_place_holder(thd, table_list);
+      if (!table_list->is_view()) return add_view_place_holder(*thd, table_list);
       return false;
     } else {
       /*
@@ -4557,7 +4557,7 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
                                 required, not changed otherwise.
   @return  false on success, true on error.
 */
-static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
+static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
                               TABLE_SHARE *share, bool is_insert,
                               bool is_update, bool is_delete,
                               Table_ref *belong_to_view,
@@ -4581,24 +4581,25 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
     Therefore we need to normalize/lowercase these names while prelocking
     set key is constructing from them.
   */
-  const bool normalize_db_names = (lower_case_table_names == 2);
-  const Sp_name_normalize_type name_normalize_type =
+  const auto normalize_db_names = (lower_case_table_names == 2);
+  const auto name_normalize_type =
       (lower_case_table_names == 2) ? Sp_name_normalize_type::LOWERCASE_NAME
                                     : Sp_name_normalize_type::LEAVE_AS_IS;
-  bool is_lock_table_cmd = (prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES);
+  const auto is_lock_table_cmd =
+      (prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES);
 
   if (is_insert || (is_update_on_child && is_update)) {
-    for (TABLE_SHARE_FOREIGN_KEY_INFO *fk = share->foreign_key;
+    for (auto *fk = share->foreign_key;
          fk < share->foreign_key + share->foreign_keys; ++fk) {
-      if (!is_sql_fk_checks_enabled(*thd)) {
+      if (!is_sql_fk_checks_enabled(thd)) {
         (void)sp_add_used_routine(
-            prelocking_ctx, thd->stmt_arena,
+            prelocking_ctx, thd.stmt_arena,
             Sroutine_hash_entry::FK_TABLE_ROLE_PARENT_CHECK,
             fk->referenced_table_db.str, fk->referenced_table_db.length,
             fk->referenced_table_name.str, fk->referenced_table_name.length,
             normalize_db_names, name_normalize_type, false, belong_to_view);
       } else {
-        bool is_self_ref_key =
+        const auto is_self_ref_key =
             my_strcasecmp(table_alias_charset, share->db.str,
                           fk->referenced_table_db.str) == 0 &&
             my_strcasecmp(table_alias_charset, share->table_name.str,
@@ -4607,10 +4608,10 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           // In case of self-referencing key, another table handle
           // for the same table will be opened during check_all_XXX_fk_ref()
           // during multi level delete cascade.
-          enum_mdl_type mdl_type = MDL_SHARED_READ;
+          auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
-              thd, &prelocking_ctx->query_tables_last,
+              &thd, &prelocking_ctx->query_tables_last,
               fk->referenced_table_db.str, fk->referenced_table_db.length,
               fk->referenced_table_name.str, fk->referenced_table_name.length,
               fk->fk_name.str, false, 0, TL_READ_WITH_SHARED_LOCKS, mdl_type);
@@ -4622,10 +4623,10 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
   if (ret) return ret;
 
   if (is_update || is_delete) {
-    for (TABLE_SHARE_FOREIGN_KEY_PARENT_INFO *fk_p = share->foreign_key_parent;
+    for (auto *fk_p = share->foreign_key_parent;
          fk_p < share->foreign_key_parent + share->foreign_key_parents;
          ++fk_p) {
-      bool is_self_ref_key =
+      const auto is_self_ref_key =
           my_strcasecmp(table_alias_charset, share->db.str,
                         fk_p->referencing_table_db.str) == 0 &&
           my_strcasecmp(table_alias_charset, share->table_name.str,
@@ -4636,19 +4637,19 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           (is_delete &&
            (fk_p->delete_rule == dd::Foreign_key::RULE_NO_ACTION ||
             fk_p->delete_rule == dd::Foreign_key::RULE_RESTRICT))) {
-        if (!is_sql_fk_checks_enabled(*thd)) {
+        if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_CHECK,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_READ;
+          auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
-              thd, &prelocking_ctx->query_tables_last,
+              &thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, false, 0,
@@ -4664,21 +4665,21 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
           (is_delete &&
            (fk_p->delete_rule == dd::Foreign_key::RULE_SET_NULL ||
             fk_p->delete_rule == dd::Foreign_key::RULE_SET_DEFAULT))) {
-        if (!is_sql_fk_checks_enabled(*thd)) {
+        if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_UPDATE,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_WRITE;
+          auto mdl_type = MDL_SHARED_WRITE;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_NO_READ_WRITE;
-          uint8 dml_action =
+          const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_UPDATE));
           ret = add_fk_tables_to_table_list(
-              thd, &prelocking_ctx->query_tables_last,
+              &thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, true,
@@ -4688,21 +4689,21 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
       }
 
       if (is_delete && fk_p->delete_rule == dd::Foreign_key::RULE_CASCADE) {
-        if (!is_sql_fk_checks_enabled(*thd)) {
+        if (!is_sql_fk_checks_enabled(thd)) {
           (void)sp_add_used_routine(
-              prelocking_ctx, thd->stmt_arena,
+              prelocking_ctx, thd.stmt_arena,
               Sroutine_hash_entry::FK_TABLE_ROLE_CHILD_DELETE,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, normalize_db_names,
               name_normalize_type, false, belong_to_view);
         } else if (!is_self_ref_key) {
-          enum_mdl_type mdl_type = MDL_SHARED_WRITE;
+          auto mdl_type = MDL_SHARED_WRITE;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_NO_READ_WRITE;
-          uint8 dml_action =
+          const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_DELETE));
           ret = add_fk_tables_to_table_list(
-              thd, &prelocking_ctx->query_tables_last,
+              &thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, true,
@@ -4712,7 +4713,7 @@ static bool process_table_fks(THD *thd, Query_tables_list *prelocking_ctx,
       }
     }
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   return ret;
 }
 
@@ -5107,7 +5108,7 @@ static bool open_and_process_routine(
 
           DBUG_PRINT("fk",
                      ("process_table_fks called:%s", share->table_name.str));
-          if (process_table_fks(thd, prelocking_ctx, share, false, is_update,
+          if (process_table_fks(*thd, prelocking_ctx, share, false, is_update,
                                 is_delete, rt->belong_to_view, false,
                                 need_prelocking))
             return true;
@@ -6501,7 +6502,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
 
       DBUG_PRINT("fk", ("DML_prelocking_strategy::handle_table called:%s",
                         table_list->table->s->table_name.str));
-      if (process_table_fks(thd, prelocking_ctx, table_list->table->s,
+      if (process_table_fks(*thd, prelocking_ctx, table_list->table->s,
                             is_insert, is_update, is_delete,
                             table_list->belong_to_view, true, need_prelocking))
         return true;
