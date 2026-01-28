@@ -294,10 +294,10 @@ bool Commit_stage_manager::enroll_for(StageID stage, THD *thd,
 
   /* Notify next transaction in commit order that it can enter the queue. */
   if (stage == BINLOG_FLUSH_STAGE) {
-    Commit_order_manager::finish_one(thd);
+    Commit_order_manager::finish_one(*thd);
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_binlog_leader_wait");
   } else if (stage == COMMIT_ORDER_FLUSH_STAGE) {
-    Commit_order_manager::finish_one(thd);
+    Commit_order_manager::finish_one(*thd);
   }
 
   /*

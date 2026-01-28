@@ -4213,7 +4213,7 @@ bool Open_table_context::request_backoff_action(
       is not possible.
   */
   if ((action_arg == OT_BACKOFF_AND_RETRY || action_arg == OT_FIX_ROW_TYPE) &&
-      (has_commit_order_manager(m_thd) || m_has_locks)) {
+      (has_commit_order_manager(*m_thd) || m_has_locks)) {
     my_error(ER_LOCK_DEADLOCK, MYF(0));
     m_thd->mark_transaction_to_rollback(true);
     return true;

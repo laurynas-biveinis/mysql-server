@@ -212,7 +212,7 @@ int process_xa_prepare(THD *thd) {
         NOTE: the calls to Commit_order_manager::wait/wait_and_finish() will
         be no-op for threads other than replication applier threads.
       */
-      Commit_order_manager::wait_and_finish(thd, error);
+      Commit_order_manager::wait_and_finish(*thd, error);
       gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !error);
     });
 
@@ -221,8 +221,8 @@ int process_xa_prepare(THD *thd) {
       return error = 1;
     }
 
-    if (Commit_order_manager::wait(thd)) {  // Ensure externalization order
-                                            // for applier threads.
+    if (Commit_order_manager::wait(*thd)) {  // Ensure externalization order
+                                             // for applier threads.
       thd->commit_error = THD::CE_NONE;
       return error = 1;
     }

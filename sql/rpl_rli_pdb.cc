@@ -784,7 +784,7 @@ void Slave_worker::slave_worker_ends_group(Log_event *ev, int error) {
       its transaction doesn't binlog anything. It will break innodb group
       commit, but it should rarely happen.
     */
-    Commit_order_manager::wait_and_finish(info_thd, false);
+    Commit_order_manager::wait_and_finish(*info_thd, false);
 
     // first ever group must have relay log name
     assert(last_group_done_index != c_rli->gaq->capacity ||
@@ -819,7 +819,7 @@ void Slave_worker::slave_worker_ends_group(Log_event *ev, int error) {
       mysql_mutex_unlock(&jobs_lock);
 
       // Fatal error happens, it notifies the following transaction to rollback
-      Commit_order_manager::wait_and_finish(info_thd, true);
+      Commit_order_manager::wait_and_finish(*info_thd, true);
 
       // Killing Coordinator to indicate eventual consistency error
       mysql_mutex_lock(&c_rli->info_thd->LOCK_thd_data);

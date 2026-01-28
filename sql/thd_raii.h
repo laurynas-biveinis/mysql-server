@@ -130,7 +130,7 @@ class Implicit_substatement_state_guard {
       ignore and return if SPCO is not active.
     */
     if (mode != enum_implicit_substatement_guard_mode::DISABLE_GTID_AND_SPCO &&
-        !has_commit_order_manager(thd)) {
+        !has_commit_order_manager(*thd)) {
       m_guard_ignored = true;
       return;
     }

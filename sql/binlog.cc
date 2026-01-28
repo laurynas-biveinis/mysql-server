@@ -1813,7 +1813,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
       if (gtid_state->save(*thd) != 0) {
         gtid_state->update_on_rollback(*thd);
         return 1;
-      } else if (!has_commit_order_manager(thd)) {
+      } else if (!has_commit_order_manager(*thd)) {
         /*
           The gtid_state->save implicitly performs the commit, in the following
           stack:
@@ -7921,10 +7921,10 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     Commit_order_manager maintains it own queue and its own order for the
     commit. So Stage#0 doesn't maintain separate StageID.
   */
-  if (Commit_order_manager::wait_for_its_turn_before_flush_stage(thd) ||
+  if (Commit_order_manager::wait_for_its_turn_before_flush_stage(*thd) ||
       ending_trans(thd, all) ||
-      Commit_order_manager::get_rollback_status(thd)) {
-    if (Commit_order_manager::wait(thd)) {
+      Commit_order_manager::get_rollback_status(*thd)) {
+    if (Commit_order_manager::wait(*thd)) {
       return thd->commit_error;
     }
   }

@@ -1643,7 +1643,7 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
     thd->is_operating_substatement_implicitly is enabled.
   */
   if (is_ha_commit_low_invoking_commit_order(thd, all)) {
-    if (!has_commit_order_manager(thd) &&
+    if (!has_commit_order_manager(*thd) &&
         (thd->owned_gtid.sidno > 0 ||
          thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
       need_clear_owned_gtid = true;
@@ -1905,7 +1905,7 @@ end:
     else
       gtid_state->update_on_commit(*thd);
   } else {
-    if (has_commit_order_manager(thd) && error) {
+    if (has_commit_order_manager(*thd) && error) {
       gtid_state->update_on_rollback(*thd);
     }
   }
@@ -1984,14 +1984,14 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
     bool is_applier_wait_enabled = false;
 
     if (is_ha_commit_low_invoking_commit_order(thd, all) ||
-        Commit_order_manager::get_rollback_status(thd)) {
-      if (Commit_order_manager::wait(thd)) {
+        Commit_order_manager::get_rollback_status(*thd)) {
+      if (Commit_order_manager::wait(*thd)) {
         error = 1;
         /*
           Remove applier thread from waiting in Commit Order Queue and
           allow next applier thread to be ordered.
         */
-        Commit_order_manager::wait_and_finish(thd, error);
+        Commit_order_manager::wait_and_finish(*thd, error);
         goto err;
       }
       is_applier_wait_enabled = true;
@@ -2027,7 +2027,7 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
         // Don't schedule next applier thread directly, the error need to be
         // compared against expected result first.
       } else {
-        Commit_order_manager::wait_and_finish(thd, error);
+        Commit_order_manager::wait_and_finish(*thd, error);
       }
     }
   } else if (need_restore_backup_ha_data) {

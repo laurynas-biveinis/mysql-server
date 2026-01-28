@@ -138,11 +138,11 @@ bool Sql_cmd_xa_second_phase::enter_commit_order(THD *thd) {
   auto thd_xs = thd->get_transaction()->xid_state();
 
   if (Commit_order_manager::wait(
-          thd)) {  // Ensure externalization order for applier threads
-                   // (no-op for non-applier threads).
+          *thd)) {  // Ensure externalization order for applier threads
+                    // (no-op for non-applier threads).
 
     Commit_order_manager::wait_and_finish(
-        thd, true);  // Remove from commit order queue and allow for a retry
+        *thd, true);  // Remove from commit order queue and allow for a retry
 
     gtid_state_commit_or_rollback(thd, /* needs_to */ true,
                                   /* do_commit */ false);
@@ -161,8 +161,8 @@ void Sql_cmd_xa_second_phase::assign_xid_to_thd(THD *thd) const {
 
 void Sql_cmd_xa_second_phase::exit_commit_order(THD *thd) const {
   Commit_order_manager::wait_and_finish(
-      thd, this->m_result);  // Remove from the commit order queue (no-op for
-                             // non-applier threads).
+      *thd, this->m_result);  // Remove from the commit order queue (no-op for
+                              // non-applier threads).
 }
 
 void Sql_cmd_xa_second_phase::cleanup_context(THD *thd) const {
