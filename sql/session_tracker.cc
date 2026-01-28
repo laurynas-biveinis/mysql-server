@@ -1699,7 +1699,7 @@ bool Session_gtids_tracker::update(THD *thd) {
   if (m_enabled) {
     // register to listen to gtids context state changes
     thd->rpl_thd_ctx.session_gtids_ctx().register_ctx_change_listener(this,
-                                                                      thd);
+                                                                      *thd);
 
     // instantiate the encoder if needed
     if (m_encoder == nullptr) {

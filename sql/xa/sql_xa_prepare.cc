@@ -177,7 +177,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
   xid_state->set_state(XID_STATE::XA_PREPARED);
   MYSQL_SET_TRANSACTION_XA_STATE(thd->m_transaction_psi,
                                  (int)xid_state->get_state());
-  if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_xa_prepare(thd))
+  if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_xa_prepare(*thd))
     LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
 
   // Use old style prepare unless xa_detach_on_prepare==true

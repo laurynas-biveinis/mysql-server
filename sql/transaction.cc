@@ -247,7 +247,7 @@ bool trans_commit(THD *thd, bool ignore_global_read_lock) {
   res = ha_commit_trans(thd, true, ignore_global_read_lock);
   if (res == false)
     if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            thd))
+            *thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
   /*
     When gtid mode is enabled, a transaction may cause binlog
@@ -343,7 +343,7 @@ bool trans_commit_implicit(THD *thd, bool ignore_global_read_lock) {
 
   if (res == false)
     if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            thd))
+            *thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
   thd->variables.option_bits &= ~OPTION_BEGIN;
   thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
@@ -537,7 +537,7 @@ bool trans_commit_stmt(THD *thd, bool ignore_global_read_lock) {
     res = tc_log->commit(thd, false);
   if (res == false && !thd->in_active_multi_stmt_transaction())
     if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            thd))
+            *thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
   /* In autocommit=1 mode the transaction should be marked as complete in P_S */
   assert(thd->in_active_multi_stmt_transaction() ||

@@ -56,22 +56,22 @@ Session_consistency_gtids_ctx::~Session_consistency_gtids_ctx() {
   }
 }
 
-inline bool Session_consistency_gtids_ctx::shall_collect(const THD *thd) {
+inline bool Session_consistency_gtids_ctx::shall_collect(const THD &thd) {
   return /* Do not track OWN_GTID if session does not own a
             (non-anonymous) GTID. */
-      (thd->owned_gtid.sidno > 0 ||
+      (thd.owned_gtid.sidno > 0 ||
        m_curr_session_track_gtids == SESSION_TRACK_GTIDS_ALL_GTIDS) &&
       /* if there is no listener/tracker, then there is no reason to collect */
       m_listener != nullptr &&
       /* ROLLBACK statements may end up calling trans_commit_stmt */
-      thd->lex->sql_command != SQLCOM_ROLLBACK &&
-      thd->lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT;
+      thd.lex->sql_command != SQLCOM_ROLLBACK &&
+      thd.lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT;
 }
 
 bool Session_consistency_gtids_ctx::notify_after_transaction_commit(
-    const THD *thd) {
+    const THD &thd) {
   DBUG_TRACE;
-  assert(thd);
+
   bool res = false;
 
   if (!shall_collect(thd)) return res;
@@ -95,23 +95,23 @@ bool Session_consistency_gtids_ctx::notify_after_transaction_commit(
 }
 
 bool Session_consistency_gtids_ctx::notify_after_gtid_executed_update(
-    const THD *thd) {
+    const THD &thd) {
   DBUG_TRACE;
-  assert(thd);
+
   bool res = false;
 
   if (!shall_collect(thd)) return res;
 
   if (m_curr_session_track_gtids == SESSION_TRACK_GTIDS_OWN_GTID) {
     assert(global_gtid_mode.get() != Gtid_mode::OFF);
-    assert(thd->owned_gtid.sidno > 0);
-    const Gtid &gtid = thd->owned_gtid;
-    if (gtid.sidno == -1)  // we need to add thd->owned_gtid_set
+    assert(thd.owned_gtid.sidno > 0);
+    const auto &gtid = thd.owned_gtid;
+    if (gtid.sidno == -1)  // we need to add thd.owned_gtid_set
     {
       /* Caller must only call this function if the set was not empty. */
 #ifdef HAVE_GTID_NEXT_LIST
-      assert(!thd->owned_gtid_set.is_empty());
-      res = m_gtid_set->add_gtid_set(&thd->owned_gtid_set) != RETURN_STATUS_OK;
+      assert(!thd.owned_gtid_set.is_empty());
+      res = m_gtid_set->add_gtid_set(&thd.owned_gtid_set) != RETURN_STATUS_OK;
 #else
       assert(0);
 #endif
@@ -125,7 +125,7 @@ bool Session_consistency_gtids_ctx::notify_after_gtid_executed_update(
         to increased contention, we arrange for sidnos on the local
         sid map.
       */
-      rpl_sidno local_set_sidno = m_tsid_map->add_tsid(thd->owned_tsid);
+      const auto local_set_sidno = m_tsid_map->add_tsid(thd.owned_tsid);
 
       assert(!m_gtid_set->contains_gtid(local_set_sidno, gtid.gno));
       res = m_gtid_set->ensure_sidno(local_set_sidno) != RETURN_STATUS_OK;
@@ -138,12 +138,12 @@ bool Session_consistency_gtids_ctx::notify_after_gtid_executed_update(
 }
 
 void Session_consistency_gtids_ctx::
-    update_tracking_activeness_from_session_variable(const THD *thd) {
-  m_curr_session_track_gtids = thd->variables.session_track_gtids;
+    update_tracking_activeness_from_session_variable(const THD &thd) {
+  m_curr_session_track_gtids = thd.variables.session_track_gtids;
 }
 
 bool Session_consistency_gtids_ctx::notify_after_response_packet(
-    const THD *thd) {
+    const THD &thd) {
   int res = false;
   DBUG_TRACE;
 
@@ -159,7 +159,7 @@ bool Session_consistency_gtids_ctx::notify_after_response_packet(
 }
 
 void Session_consistency_gtids_ctx::register_ctx_change_listener(
-    Session_consistency_gtids_ctx::Ctx_change_listener *listener, THD *thd) {
+    Session_consistency_gtids_ctx::Ctx_change_listener *listener, THD &thd) {
   assert(m_listener == nullptr || m_listener == listener);
   if (m_listener == nullptr) {
     assert(m_tsid_map == nullptr && m_gtid_set == nullptr);
@@ -217,9 +217,9 @@ Transaction_compression_ctx::Transaction_compression_ctx(PSI_memory_key key)
                                 m_managed_buffer_memory_resource) {}
 
 Transaction_compression_ctx::Compressor_ptr_t
-Transaction_compression_ctx::get_compressor(THD *thd) {
-  auto ctype = (mysql::binlog::event::compression::type)
-                   thd->variables.binlog_trx_compression_type;
+Transaction_compression_ctx::get_compressor(THD &thd) {
+  const auto ctype = static_cast<mysql::binlog::event::compression::type>(
+      thd.variables.binlog_trx_compression_type);
 
   if (m_compressor == nullptr || (m_compressor->get_type_code() != ctype)) {
     m_compressor = Compressor_ptr_t(

@@ -2469,7 +2469,7 @@ done:
     wait_for_gr_connection_end(thd);
   }
 
-  thd->rpl_thd_ctx.session_gtids_ctx().notify_after_response_packet(thd);
+  thd->rpl_thd_ctx.session_gtids_ctx().notify_after_response_packet(*thd);
 
   const std::string &cn = Command_names::str_global(command);
   if (command != COM_STMT_EXECUTE) {

@@ -3981,7 +3981,7 @@ void set_slave_thread_options(THD *thd) {
   /* Do not track GTIDs for slave threads to avoid performance issues. */
   thd->variables.session_track_gtids = SESSION_TRACK_GTIDS_OFF;
   thd->rpl_thd_ctx.session_gtids_ctx()
-      .update_tracking_activeness_from_session_variable(thd);
+      .update_tracking_activeness_from_session_variable(*thd);
 
   /*
     Set autocommit= 1 when info tables are used and autocommit == 0 to

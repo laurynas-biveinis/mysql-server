@@ -2118,7 +2118,7 @@ class Binlog_cache_compressor {
   /// Set the compression_level for m_compressor
   /// @return true on error, false on success.
   [[nodiscard]] bool setup_compressor() {
-    m_compressor = m_context.get_compressor(&m_thd);
+    m_compressor = m_context.get_compressor(m_thd);
     if (m_compressor == nullptr) {
       DBUG_PRINT("info", ("fallback to uncompressed: compressor==nullptr"));
       return true;

@@ -807,7 +807,7 @@ void Gtid_state ::update_gtids_impl_own_gtid_set(THD &thd [[maybe_unused]],
   }
 
   if (is_commit && !thd.owned_gtid_set.is_empty())
-    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(&thd);
+    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(thd);
 
   thd.variables.gtid_next.set_undefined();
   thd.owned_gtid.dbug_print(nullptr,
@@ -874,7 +874,7 @@ void Gtid_state::update_gtids_impl_own_gtid(THD &thd, bool is_commit) {
     */
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_gtid_externalization");
     executed_gtids._add_gtid(thd.owned_gtid);
-    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(&thd);
+    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(thd);
     if (thd.slave_thread && opt_bin_log && !opt_log_replica_updates) {
       lost_gtids._add_gtid(thd.owned_gtid);
       gtids_only_in_table._add_gtid(thd.owned_gtid);
