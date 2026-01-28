@@ -111,8 +111,8 @@ using std::vector;
 
 typedef qep_row::extra extra;
 
-static bool mysql_explain_query_expression(THD *explain_thd,
-                                           const THD *query_thd,
+static bool mysql_explain_query_expression(THD &explain_thd,
+                                           const THD &query_thd,
                                            Query_expression *unit);
 
 const char *join_type_str[] = {
@@ -689,7 +689,7 @@ bool Explain::explain_subqueries() {
 
     if (is_derived_clone) fmt->entry()->derived_clone_id = derived_clone_id;
 
-    if (mysql_explain_query_expression(explain_thd, query_thd, unit))
+    if (mysql_explain_query_expression(*explain_thd, *query_thd, unit))
       return true;
 
     /*
@@ -2361,7 +2361,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
           ? Explain_secondary_engine(explain_thd, query_thd,
                                      unit->first_query_block())
                 .send()
-          : mysql_explain_query_expression(explain_thd, query_thd, unit);
+          : mysql_explain_query_expression(*explain_thd, *query_thd, unit);
 
   // Skip this if applicable. See print_query_for_explain() comments.
   if (!res && !other && !is_explain_into) {
@@ -2392,17 +2392,17 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
   @return false if success, true if error
 */
 
-bool mysql_explain_query_expression(THD *explain_thd, const THD *query_thd,
+bool mysql_explain_query_expression(THD &explain_thd, const THD &query_thd,
                                     Query_expression *unit) {
   DBUG_TRACE;
-  bool res = false;
+  auto res = false;
   if (unit->is_simple())
-    res = explain_query_specification(explain_thd, query_thd,
+    res = explain_query_specification(&explain_thd, &query_thd,
                                       unit->query_term(), CTX_JOIN);
   else
-    res = unit->explain(explain_thd, query_thd);
-  assert(res || !explain_thd->is_error());
-  res |= explain_thd->is_error();
+    res = unit->explain(&explain_thd, &query_thd);
+  assert(res || !explain_thd.is_error());
+  res |= explain_thd.is_error();
   return res;
 }
 
