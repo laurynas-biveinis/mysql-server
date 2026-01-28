@@ -5143,7 +5143,7 @@ static bool open_and_process_routine(
   @retval  true   Error, reported unless there is a chance to recover from it.
 */
 
-static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
+static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
                                    uint *counter,
                                    Prelocking_strategy *prelocking_strategy,
                                    bool has_prelocking_list,
@@ -5151,7 +5151,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
   bool error = false;
   bool safe_to_ignore_table = false;
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "open_and_process_table");
+  DEBUG_SYNC(&thd, "open_and_process_table");
 
   /*
     Ignore placeholders for unnamed derived tables, as they are fully resolved
@@ -5179,8 +5179,8 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
     */
     assert(!tables->is_view());
 
-    if (!mysql_schema_table(thd, lex, tables) &&
-        !check_and_update_table_version(*thd, tables, tables->table->s)) {
+    if (!mysql_schema_table(&thd, lex, tables) &&
+        !check_and_update_table_version(thd, tables, tables->table->s)) {
       goto end;
     }
     error = true;
@@ -5226,7 +5226,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
       that table.
     */
     No_such_table_error_handler no_such_table_handler;
-    thd->push_internal_handler(&no_such_table_handler);
+    thd.push_internal_handler(&no_such_table_handler);
 
     /*
       We're opening a table from the prelocking list.
@@ -5251,13 +5251,13 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
         The problem is that since those attributes are not set in merge
         children, another round of PREPARE will not help.
     */
-    error = open_temporary_table(thd, tables);
+    error = open_temporary_table(&thd, tables);
 
-    if (!error && !tables->table) error = open_table(thd, tables, ot_ctx);
+    if (!error && !tables->table) error = open_table(&thd, tables, ot_ctx);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     safe_to_ignore_table = no_such_table_handler.safely_trapped_errors();
-  } else if (tables->parent_l && (thd->open_options & HA_OPEN_FOR_REPAIR)) {
+  } else if (tables->parent_l && (thd.open_options & HA_OPEN_FOR_REPAIR)) {
     /*
       Also fail silently for underlying tables of a MERGE table if this
       table is opened for CHECK/REPAIR TABLE statement. This is needed
@@ -5265,12 +5265,12 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
       CHECK/REPAIR TABLE output.
     */
     Repair_mrg_table_error_handler repair_mrg_table_handler;
-    thd->push_internal_handler(&repair_mrg_table_handler);
+    thd.push_internal_handler(&repair_mrg_table_handler);
 
-    error = open_temporary_table(thd, tables);
-    if (!error && !tables->table) error = open_table(thd, tables, ot_ctx);
+    error = open_temporary_table(&thd, tables);
+    if (!error && !tables->table) error = open_table(&thd, tables, ot_ctx);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     safe_to_ignore_table = repair_mrg_table_handler.safely_trapped_errors();
   } else {
     if (tables->parent_l) {
@@ -5279,11 +5279,11 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
         still might need to look for a temporary table if this table
         list element corresponds to underlying table of a merge table.
       */
-      error = open_temporary_table(thd, tables);
+      error = open_temporary_table(&thd, tables);
     }
 
     if (!error && (tables->is_view() || tables->table == nullptr))
-      error = open_table(thd, tables, ot_ctx);
+      error = open_table(&thd, tables, ot_ctx);
   }
 
   if (error) {
@@ -5336,10 +5336,10 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
     tables which are only read, we do below checks only if table is going
     to be changed.
   */
-  if (thd->locked_tables_mode <= LTM_LOCK_TABLES && !has_prelocking_list &&
+  if (thd.locked_tables_mode <= LTM_LOCK_TABLES && !has_prelocking_list &&
       tables->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
     bool need_prelocking = false;
-    Table_ref **save_query_tables_last = lex->query_tables_last;
+    auto **save_query_tables_last = lex->query_tables_last;
     /*
       Extend statement's table list and the prelocking set with
       tables and routines according to the current prelocking
@@ -5350,7 +5350,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
       table list and also add tables required for handling of foreign keys.
     */
     error =
-        prelocking_strategy->handle_table(thd, lex, tables, &need_prelocking);
+        prelocking_strategy->handle_table(&thd, lex, tables, &need_prelocking);
 
     if (need_prelocking && !lex->requires_prelocking())
       lex->mark_as_requiring_prelocking(save_query_tables_last);
@@ -5359,7 +5359,7 @@ static bool open_and_process_table(THD *thd, LEX *lex, Table_ref *const tables,
   }
 
   /* Check and update metadata version of a base table. */
-  error = check_and_update_table_version(*thd, tables, tables->table->s);
+  error = check_and_update_table_version(thd, tables, tables->table->s);
   if (error) goto end;
   /*
     After opening a MERGE table add the children to the query list of
@@ -5384,13 +5384,13 @@ process_view_routines:
     Again we may need cache all routines used by this view and add
     tables used by them to table list.
   */
-  if (tables->is_view() && thd->locked_tables_mode <= LTM_LOCK_TABLES &&
+  if (tables->is_view() && thd.locked_tables_mode <= LTM_LOCK_TABLES &&
       !has_prelocking_list) {
     bool need_prelocking = false;
-    Table_ref **save_query_tables_last = lex->query_tables_last;
+    auto **save_query_tables_last = lex->query_tables_last;
 
     error =
-        prelocking_strategy->handle_view(thd, lex, tables, &need_prelocking);
+        prelocking_strategy->handle_view(&thd, lex, tables, &need_prelocking);
 
     if (need_prelocking && !lex->requires_prelocking())
       lex->mark_as_requiring_prelocking(save_query_tables_last);
@@ -6105,7 +6105,7 @@ restart:
     for (tables = *table_to_open; tables;
          table_to_open = &tables->next_global, tables = tables->next_global) {
       old_table = (*table_to_open)->table;
-      error = open_and_process_table(thd, thd->lex, tables, counter,
+      error = open_and_process_table(*thd, thd->lex, tables, counter,
                                      prelocking_strategy, has_prelocking_list,
                                      &ot_ctx);
 
@@ -6922,19 +6922,19 @@ err:
 
   @return true if an error is raised, false otherwise
 */
-static bool open_secondary_engine_tables(THD *thd, uint flags) {
-  LEX *const lex = thd->lex;
+static bool open_secondary_engine_tables(THD &thd, uint flags) {
+  auto *const lex = thd.lex;
   Sql_cmd *const sql_cmd = lex->m_sql_cmd;
 
   // The previous execution context should have been destroyed.
   assert(lex->secondary_engine_execution_context() == nullptr);
 
   // Save value of forced secondary engine, as it is not sufficiently persistent
-  thd->set_secondary_engine_forced(thd->variables.use_secondary_engine ==
-                                   SECONDARY_ENGINE_FORCED);
+  thd.set_secondary_engine_forced(thd.variables.use_secondary_engine ==
+                                  SECONDARY_ENGINE_FORCED);
 
   // If use of primary engine is requested, set state accordingly
-  if (thd->variables.use_secondary_engine == SECONDARY_ENGINE_OFF) {
+  if (thd.variables.use_secondary_engine == SECONDARY_ENGINE_OFF) {
     // Check if properties of query conflicts with engine mode:
     if (lex->can_execute_only_in_secondary_engine()) {
       my_error(ER_CANNOT_EXECUTE_IN_PRIMARY, MYF(0),
@@ -6942,13 +6942,13 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
       return true;
     }
 
-    thd->set_secondary_engine_optimization(
+    thd.set_secondary_engine_optimization(
         Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
   // Statements without Sql_cmd representations are for primary engine only:
   if (sql_cmd == nullptr) {
-    thd->set_secondary_engine_optimization(
+    thd.set_secondary_engine_optimization(
         Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
@@ -6974,7 +6974,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
         if (tr->is_mv_se_materialized()) {
           const auto mv_engine = tr->get_mv_se_name();
           push_warning_printf(
-              thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
+              &thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
               "Materialized view `%s`.`%s` could not be used. "
               "Query is not running on the view's materialization engine '%s'",
               tr->get_db_name(), tr->get_table_name(), mv_engine.str);
@@ -6988,7 +6988,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     a forced secondary execution.
   */
   if (lex->can_execute_only_in_secondary_engine()) {
-    thd->set_secondary_engine_forced(true);
+    thd.set_secondary_engine_forced(true);
   }
   /*
     If use of a secondary storage engine is requested for this statement,
@@ -6998,14 +6998,14 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     secondary engine, vs those that are forced to secondary engine:
     the latter ones execute in primary engine if they are table-less.
   */
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     if (offload_possible) {
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::SECONDARY);
       mysql_thread_set_secondary_engine(true);
-      mysql_statement_set_secondary_engine(thd->m_statement_psi, true);
+      mysql_statement_set_secondary_engine(thd.m_statement_psi, true);
     } else {
       // Table-less queries cannot be executed in secondary engine
       if (lex->can_execute_only_in_secondary_engine()) {
@@ -7013,25 +7013,25 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
                  lex->get_not_supported_in_primary_reason_str());
         return true;
       }
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     }
   }
   // Cannot reach here with secondary execution mode if offload is impossible:
-  assert(thd->secondary_engine_optimization() !=
+  assert(thd.secondary_engine_optimization() !=
              Secondary_engine_optimization::SECONDARY ||
          offload_possible);
 
   // Only open secondary engine tables if use of a secondary engine
   // has been requested, and access has not been disabled previously.
   if (sql_cmd->secondary_storage_engine_disabled() ||
-      thd->secondary_engine_optimization() !=
+      thd.secondary_engine_optimization() !=
           Secondary_engine_optimization::SECONDARY) {
     // If offload is not possible, set execution to primary only:
-    if (thd->secondary_engine_optimization() ==
+    if (thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
         !offload_possible)
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     return false;
   }
@@ -7040,12 +7040,12 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   // secondary tables. Also disable use of secondary engines for
   // future executions of the statement, since these properties will
   // not change between executions.
-  const LEX_CSTRING *secondary_engine =
-      sql_cmd->eligible_secondary_storage_engine(thd);
-  const plugin_ref secondary_engine_plugin =
+  const auto *const secondary_engine =
+      sql_cmd->eligible_secondary_storage_engine(&thd);
+  const auto secondary_engine_plugin =
       secondary_engine == nullptr
           ? nullptr
-          : ha_resolve_by_name(thd, secondary_engine, false);
+          : ha_resolve_by_name(&thd, secondary_engine, false);
 
   if ((secondary_engine_plugin == nullptr) ||
       !plugin_is_ready(*secondary_engine, MYSQL_STORAGE_ENGINE_PLUGIN)) {
@@ -7059,7 +7059,7 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   // secondary tables. However, do not disable use of secondary
   // storage engines for future executions of the statement, since the
   // environment may change before the next execution.
-  if (!thd->is_secondary_storage_engine_eligible()) return false;
+  if (!thd.is_secondary_storage_engine_eligible()) return false;
 
   auto hton = plugin_data<const handlerton *>(secondary_engine_plugin);
   sql_cmd->use_secondary_storage_engine(hton);
@@ -7067,14 +7067,14 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
   mv_warning_scope.release();
 
   if (hton->prepare_secondary_engine != nullptr &&
-      hton->prepare_secondary_engine(thd, lex)) {
+      hton->prepare_secondary_engine(&thd, lex)) {
     return true;
   }
 
   // Replace the TABLE objects in the Table_ref with secondary tables.
-  Open_table_context ot_ctx(thd, flags | MYSQL_OPEN_SECONDARY_ENGINE);
+  Open_table_context ot_ctx(&thd, flags | MYSQL_OPEN_SECONDARY_ENGINE);
   Open_table_context ot_ctx_no_new_table(
-      thd, flags | MYSQL_OPEN_SECONDARY_ENGINE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
+      &thd, flags | MYSQL_OPEN_SECONDARY_ENGINE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
   Table_ref *tr = lex->query_tables;
   // For INSERT INTO SELECT and CTAS statements, the table to insert into does
   // not have to have a secondary engine. This table is always first in the list
@@ -7104,12 +7104,12 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
           equal_engines(*secondary_engine, mv_engine) &&
           hton->notify_materialized_view_usage != nullptr &&
           hton->notify_materialized_view_usage(
-              thd, tr->get_db_name(), tr->get_table_name(),
+              &thd, tr->get_db_name(), tr->get_table_name(),
               {tr->select_stmt.str, tr->select_stmt.length});
       if (!found_materialized_view) {
-        thd->clear_error();
+        thd.clear_error();
         push_warning_printf(
-            thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
+            &thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
             "Materialized view `%s`.`%s` could not be used. It is "
             "not available in engine '%s'",
             tr->get_db_name(), tr->get_table_name(), mv_engine.str);
@@ -7118,11 +7118,11 @@ static bool open_secondary_engine_tables(THD *thd, uint flags) {
     if (!found_materialized_view && tr->is_placeholder()) {
       continue;
     }
-    TABLE *primary_table = tr->table;
+    auto *const primary_table = tr->table;
     tr->table = nullptr;
-    if (open_table(thd, tr,
+    if (open_table(&thd, tr,
                    found_materialized_view ? &ot_ctx_no_new_table : &ot_ctx)) {
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         /*
           open_table() has not registered any error, implying that we can
           retry the failed open; but it is complicated to do so reliably, so we
@@ -7177,7 +7177,7 @@ bool open_tables_for_query(THD *thd, Table_ref *tables, uint flags) {
                   &prelocking_strategy))
     goto end;
 
-  if (open_secondary_engine_tables(thd, flags)) goto end;
+  if (open_secondary_engine_tables(*thd, flags)) goto end;
 
   if (thd->secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
