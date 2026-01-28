@@ -190,7 +190,7 @@ ulong rpl_read_size;
 MYSQL_BIN_LOG mysql_bin_log(&sync_binlog_period);
 
 static int binlog_init(void *p);
-static int binlog_start_trans_and_stmt(THD *thd, Log_event *start_event);
+static int binlog_start_trans_and_stmt(THD &thd, Log_event *start_event);
 static int binlog_close_connection(handlerton *hton, THD *thd);
 static int binlog_savepoint_set(handlerton *hton, THD *thd, void *sv);
 static int binlog_savepoint_rollback(handlerton *hton, THD *thd, void *sv);
@@ -1262,13 +1262,13 @@ class binlog_cache_mngr {
   binlog_cache_mngr(const binlog_cache_mngr &info);
 };
 
-static binlog_cache_mngr *thd_get_cache_mngr(const THD *thd) {
+static binlog_cache_mngr *thd_get_cache_mngr(const THD &thd) {
   /*
     If opt_bin_log is not set, binlog_hton->slot == -1 and hence
     thd_get_ha_data(thd, hton) segfaults.
   */
   assert(opt_bin_log);
-  return (binlog_cache_mngr *)thd_get_ha_data(thd, binlog_hton);
+  return (binlog_cache_mngr *)thd_get_ha_data(&thd, binlog_hton);
 }
 
 /**
@@ -1333,10 +1333,10 @@ bool binlog_enabled() {
    the variable pointed to by 'pos'
 */
 
-static void binlog_trans_log_savepos(THD *thd, my_off_t *pos) {
+static void binlog_trans_log_savepos(const THD &thd, my_off_t *pos) {
   DBUG_TRACE;
   assert(pos != nullptr);
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
   assert(mysql_bin_log.is_open());
   *pos = cache_mngr->trx_cache.get_byte_position();
   DBUG_PRINT("return", ("position: %lu", (ulong)*pos));
@@ -1497,7 +1497,7 @@ static int binlog_deinit(void *) {
 
 static int binlog_close_connection(handlerton *, THD *thd) {
   DBUG_TRACE;
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
   assert(cache_mngr->is_binlog_empty());
   DBUG_PRINT("debug", ("Set ha_data slot %d to 0x%llx", binlog_hton->slot,
                        (ulonglong) nullptr));
@@ -1876,7 +1876,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
         executed by the client is empty.
       */
       if (thd->binlog_setup_trx_data()) return 1;
-      binlog_cache_data *cache_data = &thd_get_cache_mngr(thd)->trx_cache;
+      binlog_cache_data *cache_data = &thd_get_cache_mngr(*thd)->trx_cache;
 
       // Generate BEGIN event
       Query_log_event qinfo(thd, STRING_WITH_LEN("BEGIN"), true, false, true, 0,
@@ -2577,7 +2577,7 @@ bool MYSQL_BIN_LOG::write_incident_commit(THD *thd,
 
   if (thd->binlog_setup_trx_data()) return true;
 
-  binlog_cache_data *const cache = &thd_get_cache_mngr(thd)->trx_cache;
+  binlog_cache_data *const cache = &thd_get_cache_mngr(*thd)->trx_cache;
 
   // Mark the transaction as having an incident
   cache->set_incident(incident_message);
@@ -2672,7 +2672,7 @@ static int binlog_rollback(handlerton *, THD *thd, bool all) {
 int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
   int error = 0;
   bool stuff_logged = false;
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
   bool is_empty = false;
 
   DBUG_TRACE;
@@ -2698,7 +2698,7 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
 
     if ((error = this->write_xa_to_cache(thd)) != 0) goto end;
 
-    cache_mngr = thd_get_cache_mngr(thd);
+    cache_mngr = thd_get_cache_mngr(*thd);
   } else if (thd->lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT)
     if ((error = trx_coordinator::rollback_in_engines(thd, all))) goto end;
 
@@ -2829,8 +2829,8 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_invoke_before_commit_hook");
     if (RUN_HOOK(
             transaction, before_commit,
-            (thd, all, thd_get_cache_mngr(thd)->get_trx_cache(),
-             thd_get_cache_mngr(thd)->get_stmt_cache(),
+            (thd, all, thd_get_cache_mngr(*thd)->get_trx_cache(),
+             thd_get_cache_mngr(*thd)->get_stmt_cache(),
              max<my_off_t>(max_binlog_cache_size, max_binlog_stmt_cache_size),
              false))) {
       // Reset the thread OK status before changing the outcome.
@@ -2960,7 +2960,7 @@ static int binlog_savepoint_set(handlerton *, THD *thd, void *sv) {
     log.
   */
   if (!(error = mysql_bin_log.write_event(&qinfo)))
-    binlog_trans_log_savepos(thd, (my_off_t *)sv);
+    binlog_trans_log_savepos(*thd, (my_off_t *)sv);
 
   return error;
 }
@@ -2973,7 +2973,7 @@ bool MYSQL_BIN_LOG::is_current_stmt_binlog_enabled_and_caches_empty(
     // thd_get_cache_mngr requires binlog to option to be enabled
     return false;
   }
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
   if (cache_mngr == nullptr) {
     return true;
   }
@@ -2982,7 +2982,7 @@ bool MYSQL_BIN_LOG::is_current_stmt_binlog_enabled_and_caches_empty(
 
 static int binlog_savepoint_rollback(handlerton *, THD *thd, void *sv) {
   DBUG_TRACE;
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
   my_off_t pos = *(my_off_t *)sv;
   assert(pos != ~(my_off_t)0);
 
@@ -3127,7 +3127,7 @@ int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope) {
 bool is_empty_transaction_in_binlog_cache(const THD *thd) {
   DBUG_TRACE;
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
   if (cache_mngr != nullptr && cache_mngr->has_empty_transaction()) {
     return true;
   }
@@ -3144,7 +3144,7 @@ bool is_empty_transaction_in_binlog_cache(const THD *thd) {
     @c true if a transactional table was updated, @c false otherwise.
 */
 bool trans_has_updated_trans_table(const THD *thd) {
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
 
   return (cache_mngr ? !cache_mngr->trx_cache.is_binlog_empty() : 0);
 }
@@ -3202,7 +3202,7 @@ bool ending_single_stmt_trans(THD *thd, const bool all) {
     @c true if cannot be safely rolled back, @c false otherwise.
 */
 bool trans_cannot_safely_rollback(const THD *thd) {
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
 
   return cache_mngr->trx_cache.cannot_rollback();
 }
@@ -6151,7 +6151,7 @@ int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD *thd,
   assert(mysql_bin_log.is_open());
   DBUG_PRINT("enter", ("event: %p", event));
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
 
   assert(cache_mngr);
 
@@ -6242,10 +6242,10 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
     assert(event_info->is_using_trans_cache() ||
            event_info->is_using_stmt_cache());
 
-    if (binlog_start_trans_and_stmt(&thd, event_info)) return error;
+    if (binlog_start_trans_and_stmt(thd, event_info)) return error;
 
     const auto is_trans_cache = event_info->is_using_trans_cache();
-    auto *const cache_mngr = thd_get_cache_mngr(&thd);
+    auto *const cache_mngr = thd_get_cache_mngr(thd);
     binlog_cache_data *const cache_data =
         cache_mngr->get_binlog_cache_data(is_trans_cache);
 
@@ -7131,7 +7131,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     if (this->write_xa_to_cache(thd)) return RESULT_ABORTED;
   }
 
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
   DBUG_PRINT("enter", ("thd: 0x%llx, all: %s, xid: %llu, cache_mngr: 0x%llx",
                        (ulonglong)thd, YESNO(all), (ulonglong)xid,
                        (ulonglong)cache_mngr));
@@ -7308,8 +7308,8 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_invoke_before_commit_hook");
     if (RUN_HOOK(
             transaction, before_commit,
-            (thd, all, thd_get_cache_mngr(thd)->get_trx_cache(),
-             thd_get_cache_mngr(thd)->get_stmt_cache(),
+            (thd, all, thd_get_cache_mngr(*thd)->get_trx_cache(),
+             thd_get_cache_mngr(*thd)->get_stmt_cache(),
              max<my_off_t>(max_binlog_cache_size, max_binlog_stmt_cache_size),
              is_atomic_ddl)) ||
         DBUG_EVALUATE_IF("simulate_failure_in_before_commit_hook", true,
@@ -7318,7 +7318,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
       gtid_state->update_on_rollback(thd);
-      thd_get_cache_mngr(thd)->reset();
+      thd_get_cache_mngr(*thd)->reset();
       // Reset the thread OK status before changing the outcome.
       if (thd->get_stmt_da()->is_ok())
         thd->get_stmt_da()->reset_diagnostics_area();
@@ -7338,7 +7338,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
       gtid_state->update_on_rollback(thd);
-      thd_get_cache_mngr(thd)->reset();
+      thd_get_cache_mngr(*thd)->reset();
       if (thd->get_stmt_da()->is_ok())
         thd->get_stmt_da()->reset_diagnostics_area();
       my_error(ER_TRANSACTION_ROLLBACK_DURING_COMMIT, MYF(0));
@@ -7347,7 +7347,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
 
     if (DBUG_EVALUATE_IF("simulate_xa_commit_log_inconsistency", true, false) ||
         ordered_commit(thd, all, skip_commit)) {
-      thd_get_cache_mngr(thd)->reset();
+      thd_get_cache_mngr(*thd)->reset();
       if (thd->get_stmt_da()->is_ok())
         thd->get_stmt_da()->reset_diagnostics_area();
       return RESULT_INCONSISTENT;
@@ -7397,7 +7397,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
    is assigned to the transaction.
  */
 std::pair<int, my_off_t> MYSQL_BIN_LOG::flush_thread_caches(THD *thd) {
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
+  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
   my_off_t bytes = 0;
   bool wrote_xid = false;
   int error = cache_mngr->flush(thd, &bytes, &wrote_xid);
@@ -7663,7 +7663,7 @@ bool MYSQL_BIN_LOG::change_stage(THD *thd [[maybe_unused]],
   */
   if (!Commit_stage_manager::get_instance().enroll_for(
           stage, queue, leave_mutex, enter_mutex)) {
-    assert(!thd_get_cache_mngr(thd)->dbug_any_finalized());
+    assert(!thd_get_cache_mngr(*thd)->dbug_any_finalized());
     return true;
   }
 
@@ -7743,7 +7743,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
     In that case, clear the caches before doing commit.
   */
   if (unlikely(!is_open())) {
-    binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
+    binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
     if (cache_mngr) cache_mngr->reset();
   }
 
@@ -7789,7 +7789,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
   };);
 
   assert(thd->commit_error || !thd->get_transaction()->m_flags.run_hooks);
-  assert(!thd_get_cache_mngr(thd)->dbug_any_finalized());
+  assert(!thd_get_cache_mngr(*thd)->dbug_any_finalized());
   DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
                         thd->commit_error));
   /*
@@ -8354,7 +8354,7 @@ bool THD::is_binlog_cache_empty(bool is_transactional) const {
   // because binlog_hton has not been completely set up.
   assert(opt_bin_log);
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(this);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*this);
   if (cache_mngr == nullptr) {
     // The cache has not been setup and is thus empty
     return true;
@@ -8374,7 +8374,7 @@ bool THD::is_binlog_cache_empty(bool is_transactional) const {
 
 int THD::binlog_setup_trx_data() {
   DBUG_TRACE;
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(this);
+  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*this);
 
   if (cache_mngr) /* Already set up */ {
     if (Rpl_thd_context::TX_RPL_STAGE_BEGIN ==
@@ -8415,7 +8415,7 @@ bool THD::binlog_configure_trx_cache_size(ulong new_size) {
   // Check expected block size.
   assert((new_size % IO_SIZE) == 0);
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(this);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*this);
   if (cache_mngr == nullptr || !cache_mngr->is_binlog_empty()) {
     // Must exist and be empty
     return true;
@@ -8430,7 +8430,7 @@ bool THD::binlog_configure_trx_cache_size(ulong new_size) {
 /**
 
 */
-static void register_binlog_handler(THD *thd, bool trx) {
+static void register_binlog_handler(THD &thd, bool trx) {
   DBUG_TRACE;
   /*
     If this is the first call to this function while processing a statement,
@@ -8445,7 +8445,7 @@ static void register_binlog_handler(THD *thd, bool trx) {
     back a statement or a transaction. However, notifications do not happen
     if the binary log is set as read/write.
   */
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
+  auto *cache_mngr = thd_get_cache_mngr(thd);
   if (cache_mngr->trx_cache.get_prev_position() == MY_OFF_T_UNDEF) {
     /*
       Set an implicit savepoint in order to be able to truncate a trx-cache.
@@ -8457,13 +8457,13 @@ static void register_binlog_handler(THD *thd, bool trx) {
     /*
       Set callbacks in order to be able to call commit or rollback.
     */
-    if (trx) trans_register_ha(thd, true, binlog_hton, nullptr);
-    trans_register_ha(thd, false, binlog_hton, nullptr);
+    if (trx) trans_register_ha(&thd, true, binlog_hton, nullptr);
+    trans_register_ha(&thd, false, binlog_hton, nullptr);
 
     /*
       Set the binary log as read/write otherwise callbacks are not called.
     */
-    thd->get_ha_data(binlog_hton->slot)->ha_info[0].set_trx_read_write();
+    thd.get_ha_data(binlog_hton->slot)->ha_info[0].set_trx_read_write();
   }
 }
 
@@ -8495,21 +8495,20 @@ static void register_binlog_handler(THD *thd, bool trx) {
   @param start_event The first event requested to be written into the
                      binary log
  */
-static int binlog_start_trans_and_stmt(THD *thd, Log_event *start_event) {
+static int binlog_start_trans_and_stmt(THD &thd, Log_event *start_event) {
   DBUG_TRACE;
 
   /*
     Initialize the cache manager if this was not done yet.
   */
-  if (thd->binlog_setup_trx_data()) return 1;
+  if (thd.binlog_setup_trx_data()) return 1;
 
   /*
     Retrieve the appropriated cache.
   */
-  bool is_transactional = start_event->is_using_trans_cache();
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(thd);
-  binlog_cache_data *cache_data =
-      cache_mngr->get_binlog_cache_data(is_transactional);
+  const auto is_transactional = start_event->is_using_trans_cache();
+  auto *cache_mngr = thd_get_cache_mngr(thd);
+  auto *cache_data = cache_mngr->get_binlog_cache_data(is_transactional);
 
   /*
     If the event is requesting immediate logging, there is no need to go
@@ -8517,7 +8516,7 @@ static int binlog_start_trans_and_stmt(THD *thd, Log_event *start_event) {
   */
   if (start_event->is_using_immediate_logging()) return 0;
 
-  register_binlog_handler(thd, thd->in_multi_stmt_transaction_mode());
+  register_binlog_handler(thd, thd.in_multi_stmt_transaction_mode());
 
   /* Transactional DDL is logged traditionally without BEGIN. */
   if (is_atomic_ddl_event(start_event)) return 0;
@@ -8532,8 +8531,8 @@ static int binlog_start_trans_and_stmt(THD *thd, Log_event *start_event) {
     const char *query = nullptr;
     char buf[XID::ser_buf_size];
     char xa_start[sizeof("XA START") + 1 + sizeof(buf)];
-    XID_STATE *xs = thd->get_transaction()->xid_state();
-    int qlen = sizeof(begin) - 1;
+    auto *xs = thd.get_transaction()->xid_state();
+    auto qlen = sizeof(begin) - 1;
 
     if (is_transactional && xs->has_state(XID_STATE::XA_ACTIVE)) {
       /*
@@ -8548,7 +8547,7 @@ static int binlog_start_trans_and_stmt(THD *thd, Log_event *start_event) {
       query = begin;
     }
 
-    Query_log_event qinfo(thd, query, qlen, is_transactional, false, true, 0,
+    Query_log_event qinfo(&thd, query, qlen, is_transactional, false, true, 0,
                           true);
     if (cache_data->write_event(&qinfo)) return 1;
   }
@@ -8589,9 +8588,9 @@ int THD::binlog_write_table_map(TABLE *table, bool is_transactional,
   Table_map_log_event the_event(this, table, table->s->table_map_id,
                                 is_transactional);
 
-  binlog_start_trans_and_stmt(this, &the_event);
+  binlog_start_trans_and_stmt(*this, &the_event);
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(this);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*this);
 
   binlog_cache_data *cache_data =
       cache_mngr->get_binlog_cache_data(is_transactional);
@@ -8623,7 +8622,7 @@ int THD::binlog_write_table_map(TABLE *table, bool is_transactional,
 Rows_log_event *THD::binlog_get_pending_rows_event(
     bool is_transactional) const {
   Rows_log_event *rows = nullptr;
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(this);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*this);
 
   /*
     This is less than ideal, but here's the story: If there is no cache_mngr,
@@ -9687,20 +9686,19 @@ int THD::decide_logging_format(Table_ref *tables) {
   @retval false Error was generated.
   @retval true No error was generated (possibly a warning was generated).
 */
-static bool handle_gtid_consistency_violation(THD *thd, int error_code,
+static bool handle_gtid_consistency_violation(THD &thd, int error_code,
                                               int log_error_code) {
   DBUG_TRACE;
 
-  enum_gtid_type gtid_next_type = thd->variables.gtid_next.type;
+  const auto gtid_next_type = thd.variables.gtid_next.type;
   global_tsid_lock->rdlock();
-  enum_gtid_consistency_mode gtid_consistency_mode =
-      get_gtid_consistency_mode();
-  auto gtid_mode = global_gtid_mode.get();
+  const auto gtid_consistency_mode = get_gtid_consistency_mode();
+  const auto gtid_mode = global_gtid_mode.get();
 
   DBUG_PRINT("info", ("gtid_next.type=%d gtid_mode=%s "
                       "gtid_consistency_mode=%d error=%d query=%s",
                       gtid_next_type, Gtid_mode::to_string(gtid_mode),
-                      gtid_consistency_mode, error_code, thd->query().str));
+                      gtid_consistency_mode, error_code, thd.query().str));
 
   /*
     GTID violations should generate error if:
@@ -9710,7 +9708,7 @@ static bool handle_gtid_consistency_violation(THD *thd, int error_code,
       commit usinga GTID), or
     - ENFORCE_GTID_CONSISTENCY=ON.
   */
-  if ((thd->variables.gtid_next.is_automatic() &&
+  if ((thd.variables.gtid_next.is_automatic() &&
        gtid_mode >= Gtid_mode::ON_PERMISSIVE) ||
       gtid_next_type == ASSIGNED_GTID ||
       gtid_consistency_mode == GTID_CONSISTENCY_MODE_ON) {
@@ -9732,7 +9730,7 @@ static bool handle_gtid_consistency_violation(THD *thd, int error_code,
       begin_anonymous_gtid_violating_transaction multiple times for the
       same transaction, which would make the counter go out of sync.
     */
-    if (!thd->has_gtid_consistency_violation) {
+    if (!thd.has_gtid_consistency_violation) {
       if (Gtid_specification::is_automatic(gtid_next_type))
         gtid_state->begin_automatic_gtid_violating_transaction();
       else {
@@ -9747,7 +9745,7 @@ static bool handle_gtid_consistency_violation(THD *thd, int error_code,
         consistency or not.  This function must only be called if the
         transaction does not already have a GTID violation.
       */
-      thd->has_gtid_consistency_violation = true;
+      thd.has_gtid_consistency_violation = true;
     }
 
     global_tsid_lock->unlock();
@@ -9758,8 +9756,8 @@ static bool handle_gtid_consistency_violation(THD *thd, int error_code,
       // have adjusted their workloads.
       LogErr(WARNING_LEVEL, log_error_code);
       // Need to print to client so that users can adjust their workload.
-      push_warning(thd, Sql_condition::SL_WARNING, error_code,
-                   ER_THD_NONCONST(thd, error_code));
+      push_warning(&thd, Sql_condition::SL_WARNING, error_code,
+                   ER_THD_NONCONST(&thd, error_code));
     }
     return true;
   }
@@ -9825,7 +9823,7 @@ bool THD::is_ddl_gtid_compatible() {
       GTID.
     */
     return handle_gtid_consistency_violation(
-        this, ER_GTID_UNSAFE_CREATE_SELECT,
+        *this, ER_GTID_UNSAFE_CREATE_SELECT,
         ER_RPL_GTID_UNSAFE_STMT_CREATE_SELECT);
   }
 
@@ -9840,7 +9838,7 @@ bool THD::is_ddl_gtid_compatible() {
       with a GTID even if the transaction or Procedure is rolled back.
     */
     return handle_gtid_consistency_violation(
-        this, ER_CLIENT_GTID_UNSAFE_CREATE_DROP_TEMP_TABLE_IN_TRX_IN_SBR,
+        *this, ER_CLIENT_GTID_UNSAFE_CREATE_DROP_TEMP_TABLE_IN_TRX_IN_SBR,
         ER_SERVER_GTID_UNSAFE_CREATE_DROP_TEMP_TABLE_IN_TRX_IN_SBR);
   }
 
@@ -9890,7 +9888,7 @@ bool THD::is_dml_gtid_compatible(bool some_transactional_table,
         is_current_stmt_binlog_format_row()) &&
       !DBUG_EVALUATE_IF("allow_gtid_unsafe_non_transactional_updates", 1, 0)) {
     return handle_gtid_consistency_violation(
-        this, ER_GTID_UNSAFE_NON_TRANSACTIONAL_TABLE,
+        *this, ER_GTID_UNSAFE_NON_TRANSACTIONAL_TABLE,
         ER_RPL_GTID_UNSAFE_STMT_ON_NON_TRANS_TABLE);
   }
 
