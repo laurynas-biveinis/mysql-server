@@ -314,7 +314,7 @@ static inline bool exceeds_relay_log_limit(Relay_log_info *rli,
                                            std::size_t queued_size);
 static inline bool io_slave_killed(THD *thd, Master_info *mi);
 static inline bool monitor_io_replica_killed(THD *thd, Master_info *mi);
-static inline bool is_autocommit_off(THD *thd);
+static inline bool is_autocommit_off(const THD &thd);
 static void print_replica_skip_errors(void);
 static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                         const std::string &host = std::string(),
@@ -2228,9 +2228,9 @@ void delete_slave_info_objects() {
    @retval true  Success
    @retval false Failure
 */
-static bool is_autocommit_off(THD *thd) {
+static bool is_autocommit_off(const THD &thd) {
   DBUG_TRACE;
-  return (thd && thd->in_multi_stmt_transaction_mode());
+  return thd.in_multi_stmt_transaction_mode();
 }
 
 static bool monitor_io_replica_killed(THD *thd, Master_info *mi) {
@@ -3150,13 +3150,13 @@ static bool wait_for_relay_log_space(Relay_log_info *rli,
 
   @return 0 if everything went fine, 1 otherwise.
 */
-static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
+static int write_rotate_to_master_pos_into_relay_log(THD &thd, Master_info *mi,
                                                      bool force_flush_mi_info) {
-  Relay_log_info *rli = mi->rli;
+  auto *const rli = mi->rli;
   int error = 0;
   DBUG_TRACE;
 
-  assert(thd == mi->info_thd);
+  assert(&thd == mi->info_thd);
   mysql_mutex_assert_owner(rli->relay_log.get_log_lock());
 
   DBUG_PRINT("info", ("writing a Rotate event to the relay log"));
@@ -3180,7 +3180,7 @@ static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
     ev->server_id = 0;  // don't be ignored by slave SQL thread
     if (unlikely(rli->relay_log.write_event(ev, mi) != 0))
       mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                 ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                 ER_THD(&thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                  "failed to write a Rotate event"
                  " to the relay log, SHOW REPLICA STATUS may be"
                  " inaccurate");
@@ -3195,7 +3195,7 @@ static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
   } else {
     error = 1;
     mi->report(ERROR_LEVEL, ER_REPLICA_CREATE_EVENT_FAILURE,
-               ER_THD(thd, ER_REPLICA_CREATE_EVENT_FAILURE),
+               ER_THD(&thd, ER_REPLICA_CREATE_EVENT_FAILURE),
                "Rotate_event (out of memory?),"
                " SHOW REPLICA STATUS may be inaccurate");
   }
@@ -3211,13 +3211,13 @@ static int write_rotate_to_master_pos_into_relay_log(THD *thd, Master_info *mi,
 
   @return 0 if everything went fine, 1 otherwise.
 */
-static int write_ignored_events_info_to_relay_log(THD *thd, Master_info *mi) {
-  Relay_log_info *rli = mi->rli;
-  mysql_mutex_t *end_pos_lock = rli->relay_log.get_binlog_end_pos_lock();
+static int write_ignored_events_info_to_relay_log(THD &thd, Master_info *mi) {
+  auto *const rli = mi->rli;
+  auto *const end_pos_lock = rli->relay_log.get_binlog_end_pos_lock();
   int error = 0;
   DBUG_TRACE;
 
-  assert(thd == mi->info_thd);
+  assert(&thd == mi->info_thd);
   mysql_mutex_lock(rli->relay_log.get_log_lock());
   mysql_mutex_lock(end_pos_lock);
 
@@ -5825,7 +5825,7 @@ extern "C" void *handle_slave_io(void *arg) {
       mi->mysql = nullptr;
       mysql = nullptr;
     }
-    write_ignored_events_info_to_relay_log(thd, mi);
+    write_ignored_events_info_to_relay_log(*thd, mi);
     THD_STAGE_INFO(thd, stage_waiting_for_replica_mutex_on_exit);
     mysql_mutex_lock(&mi->run_lock);
     /*
@@ -6835,7 +6835,7 @@ end:
 
   @return the error code to bubble up in the execution stack.
  */
-static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
+static int report_apply_event_error(const THD &thd, Relay_log_info *rli) {
   DBUG_TRACE;
   longlong slave_errno = 0;
 
@@ -6844,21 +6844,21 @@ static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
     codes and warnings and print this to the error log as to
     allow the user to locate the error
   */
-  uint32 const last_errno = rli->last_error().number;
+  const auto last_errno = rli->last_error().number;
 
-  if (thd->is_error()) {
-    char const *const errmsg = thd->get_stmt_da()->message_text();
+  if (thd.is_error()) {
+    const auto *const errmsg = thd.get_stmt_da()->message_text();
 
-    DBUG_PRINT("info", ("thd->get_stmt_da()->get_mysql_errno()=%d; "
+    DBUG_PRINT("info", ("thd.get_stmt_da()->get_mysql_errno()=%d; "
                         "rli->last_error.number=%d",
-                        thd->get_stmt_da()->mysql_errno(), last_errno));
+                        thd.get_stmt_da()->mysql_errno(), last_errno));
     if (last_errno == 0) {
       /*
         This function is reporting an error which was not reported
         while executing exec_relay_log_event().
       */
-      rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(), "%s", errmsg);
-    } else if (last_errno != thd->get_stmt_da()->mysql_errno()) {
+      rli->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(), "%s", errmsg);
+    } else if (last_errno != thd.get_stmt_da()->mysql_errno()) {
       /*
        * An error was reported while executing exec_relay_log_event()
        * however the error code differs from what is in the thread.
@@ -6866,13 +6866,12 @@ static int report_apply_event_error(THD *thd, Relay_log_info *rli) {
        * what caused the problem.
        */
       LogErr(ERROR_LEVEL, ER_RPL_REPLICA_ADDITIONAL_ERROR_INFO_FROM_DA, errmsg,
-             thd->get_stmt_da()->mysql_errno());
+             thd.get_stmt_da()->mysql_errno());
     }
   }
 
   /* Print any warnings issued */
-  Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+  auto it = thd.get_stmt_da()->sql_conditions();
   const Sql_condition *err;
   /*
     Added controlled slave thread cancel for replication
@@ -7256,7 +7255,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       // report error
       if (main_loop_error == true && !sql_slave_killed(thd, rli))
-        slave_errno = report_apply_event_error(thd, rli);
+        slave_errno = report_apply_event_error(*thd, rli);
     }
 
     /* At this point the SQL thread will not try to work anymore. */
@@ -7505,7 +7504,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
     */
     inc_pos = 0;
   }
-  if (write_rotate_to_master_pos_into_relay_log(mi->info_thd, mi, false
+  if (write_rotate_to_master_pos_into_relay_log(*mi->info_thd, mi, false
                                                 /* force_flush_mi_info */))
     return 0;
   do_flush_mi = false; /* write_rotate_... above flushed master info */
@@ -7903,7 +7902,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       mysql_mutex_unlock(&mi->data_lock);
 
       if (write_rotate_to_master_pos_into_relay_log(
-              mi->info_thd, mi, true /* force_flush_mi_info */))
+              *mi->info_thd, mi, true /* force_flush_mi_info */))
         goto err;
 
       do_flush_mi = false; /* write_rotate_... above flushed master info */
