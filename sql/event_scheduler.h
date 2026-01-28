@@ -51,18 +51,18 @@ class Event_queue;
 class Event_queue_element_for_exec;
 class THD;
 
-void pre_init_event_thread(THD *thd);
+void pre_init_event_thread(THD &thd);
 
-bool post_init_event_thread(THD *thd);
+bool post_init_event_thread(THD &thd);
 
 void deinit_event_thread(THD *thd);
 
 class Event_worker_thread {
  public:
-  void run(THD *thd, Event_queue_element_for_exec *event);
+  void run(THD &thd, Event_queue_element_for_exec *event);
 
  private:
-  void print_warnings(THD *thd, Event_job_data *et);
+  void print_warnings(const THD &thd, Event_job_data *et);
 };
 
 class Event_scheduler {
@@ -80,7 +80,7 @@ class Event_scheduler {
     Need to be public because has to be called from the function
     passed to my_thread_create.
   */
-  bool run(THD *thd);
+  bool run(THD &thd);
 
   /* Information retrieving methods follow */
   bool is_running();

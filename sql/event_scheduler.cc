@@ -102,12 +102,9 @@ struct scheduler_param {
       et   The event itself
 */
 
-void Event_worker_thread::print_warnings(THD *thd, Event_job_data *et) {
-  const Sql_condition *err;
-  enum loglevel ll;
-
+void Event_worker_thread::print_warnings(const THD &thd, Event_job_data *et) {
   DBUG_TRACE;
-  if (thd->get_stmt_da()->cond_count() == 0) return;
+  if (thd.get_stmt_da()->cond_count() == 0) return;
 
   char msg_buf[10 * STRING_BUFFER_USUAL_SIZE];
   char prefix_buf[5 * STRING_BUFFER_USUAL_SIZE];
@@ -124,8 +121,8 @@ void Event_worker_thread::print_warnings(THD *thd, Event_job_data *et) {
                 system_charset_info);
   prefix.append("] ", 2);
 
-  Diagnostics_area::Sql_condition_iterator it =
-      thd->get_stmt_da()->sql_conditions();
+  auto it = thd.get_stmt_da()->sql_conditions();
+  const Sql_condition *err;
   while ((err = it++)) {
     String err_msg(msg_buf, sizeof(msg_buf), system_charset_info);
     /* set it to 0 or we start adding at the end. That's the trick ;) */
@@ -133,6 +130,7 @@ void Event_worker_thread::print_warnings(THD *thd, Event_job_data *et) {
     err_msg.append(prefix);
     err_msg.append(err->message_text(), err->message_octet_length(),
                    system_charset_info);
+    enum loglevel ll;
     switch (err->severity()) {
       case Sql_condition::SL_ERROR:
         ll = ERROR_LEVEL;
@@ -164,14 +162,14 @@ void Event_worker_thread::print_warnings(THD *thd, Event_job_data *et) {
 
 */
 
-bool post_init_event_thread(THD *thd) {
+bool post_init_event_thread(THD &thd) {
   if (my_thread_init()) {
     return true;
   }
-  thd->store_globals();
+  thd.store_globals();
 
-  Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-  thd_manager->add_thd(thd);
+  auto *thd_manager = Global_THD_manager::get_instance();
+  thd_manager->add_thd(&thd);
   thd_manager->inc_thread_running();
   return false;
 }
@@ -210,31 +208,31 @@ void deinit_event_thread(THD *thd) {
     2. thd->net is initted with NULL - no communication.
 */
 
-void pre_init_event_thread(THD *thd) {
+void pre_init_event_thread(THD &thd) {
   DBUG_TRACE;
-  thd->security_context()->set_master_access(0);
-  thd->security_context()->cache_current_db_access(0);
-  thd->security_context()->set_host_or_ip_ptr(my_localhost,
-                                              strlen(my_localhost));
-  thd->get_protocol_classic()->init_net(nullptr);
-  thd->security_context()->set_user_ptr(STRING_WITH_LEN("event_scheduler"));
-  thd->get_protocol_classic()->get_net()->read_timeout = replica_net_timeout;
-  thd->slave_thread = false;
-  thd->variables.option_bits |= OPTION_AUTO_IS_NULL;
-  thd->get_protocol_classic()->set_client_capabilities(CLIENT_MULTI_RESULTS);
+  thd.security_context()->set_master_access(0);
+  thd.security_context()->cache_current_db_access(0);
+  thd.security_context()->set_host_or_ip_ptr(my_localhost,
+                                             strlen(my_localhost));
+  thd.get_protocol_classic()->init_net(nullptr);
+  thd.security_context()->set_user_ptr(STRING_WITH_LEN("event_scheduler"));
+  thd.get_protocol_classic()->get_net()->read_timeout = replica_net_timeout;
+  thd.slave_thread = false;
+  thd.variables.option_bits |= OPTION_AUTO_IS_NULL;
+  thd.get_protocol_classic()->set_client_capabilities(CLIENT_MULTI_RESULTS);
 
-  thd->set_new_thread_id();
+  thd.set_new_thread_id();
 
   /*
     Guarantees that we will see the thread in SHOW PROCESSLIST though its
     vio is NULL.
   */
 
-  thd->set_proc_info("Initialized");
-  thd->set_time();
+  thd.set_proc_info("Initialized");
+  thd.set_time();
 
   /* Do not use user-supplied timeout value for system threads. */
-  thd->variables.lock_wait_timeout = LONG_TIMEOUT;
+  thd.variables.lock_wait_timeout = LONG_TIMEOUT;
 }
 
 /*
@@ -271,7 +269,7 @@ static void *event_scheduler_thread(void *arg) {
   PSI_THREAD_CALL(set_thread_start_time)(thd->query_start_in_secs());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-  res = post_init_event_thread(thd);
+  res = post_init_event_thread(*thd);
 
   {
     DBUG_TRACE;
@@ -279,7 +277,7 @@ static void *event_scheduler_thread(void *arg) {
     thd->claim_memory_ownership(true);
     my_free(arg);
     if (!res)
-      scheduler->run(thd);
+      scheduler->run(*thd);
     else {
       thd->set_proc_info("Clearing");
       thd->get_protocol_classic()->end_net();
@@ -328,7 +326,7 @@ static void *event_worker_thread(void *arg) {
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   Event_worker_thread worker_thread;
-  worker_thread.run(thd, event);
+  worker_thread.run(*thd, event);
 
   my_thread_end();
   return nullptr;  // Can't return anything here
@@ -345,45 +343,44 @@ static void *event_worker_thread(void *arg) {
       event  The Event_queue_element_for_exec object to be processed
 */
 
-void Event_worker_thread::run(THD *thd, Event_queue_element_for_exec *event) {
+void Event_worker_thread::run(THD &thd, Event_queue_element_for_exec *event) {
   /* needs to be first for thread_stack */
   char my_stack;
   Event_job_data job_data;
-  bool res;
 
-  assert(thd->m_digest == nullptr);
+  assert(thd.m_digest == nullptr);
 
-  thd->thread_stack = &my_stack;  // remember where our stack is
-  res = post_init_event_thread(thd);
+  thd.thread_stack = &my_stack;  // remember where our stack is
+  const auto res = post_init_event_thread(thd);
 
   DBUG_TRACE;
-  DBUG_PRINT("info", ("Time is %ld, THD: %p", (long)time(nullptr), thd));
+  DBUG_PRINT("info", ("Time is %ld, THD: %p", (long)time(nullptr), &thd));
 
   if (res) {
     delete event;
-    deinit_event_thread(thd);
+    deinit_event_thread(&thd);
     return;
   }
 
   mysql_thread_set_secondary_engine(false);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-  PSI_thread *thread = thd_get_psi(thd);
+  auto *thread = thd_get_psi(&thd);
   if (thread != nullptr) {
     PSI_THREAD_CALL(detect_telemetry)(thread);
   }
 
   PSI_statement_locker_state state;
-  assert(thd->m_statement_psi == nullptr);
-  thd->m_statement_psi = MYSQL_START_STATEMENT(
+  assert(thd.m_statement_psi == nullptr);
+  thd.m_statement_psi = MYSQL_START_STATEMENT(
       &state, event->get_psi_info()->m_key, event->dbname.str,
-      event->dbname.length, thd->charset(), nullptr);
+      event->dbname.length, thd.charset(), nullptr);
 
   /*
     Events from the scheduler 'spawn' in the server,
     they have no parent session, hence no query attributes.
   */
-  MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+  MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
 #endif
 
   /*
@@ -393,7 +390,7 @@ void Event_worker_thread::run(THD *thd, Event_queue_element_for_exec *event) {
     thd is deleted.
   */
   {
-    dd::Schema_MDL_locker mdl_handler(thd);
+    dd::Schema_MDL_locker mdl_handler(&thd);
     if (mdl_handler.ensure_locked(event->dbname.str)) goto end;
 
     MDL_key mdl_key;
@@ -402,51 +399,47 @@ void Event_worker_thread::run(THD *thd, Event_queue_element_for_exec *event) {
     MDL_request event_mdl_request;
     MDL_REQUEST_INIT_BY_KEY(&event_mdl_request, &mdl_key, MDL_SHARED,
                             MDL_EXPLICIT);
-    if (thd->mdl_context.acquire_lock(&event_mdl_request,
-                                      thd->variables.lock_wait_timeout)) {
+    if (thd.mdl_context.acquire_lock(&event_mdl_request,
+                                     thd.variables.lock_wait_timeout)) {
       DBUG_PRINT("error", ("Got error in getting MDL locks"));
       goto end;
     }
 
-    if ((res = Event_db_repository::load_named_event(thd, event->dbname,
-                                                     event->name, &job_data))) {
+    if (Event_db_repository::load_named_event(&thd, event->dbname, event->name,
+                                              &job_data)) {
       DBUG_PRINT("error", ("Got error from load_named_event"));
-      thd->mdl_context.release_lock(event_mdl_request.ticket);
+      thd.mdl_context.release_lock(event_mdl_request.ticket);
       goto end;
     }
-    thd->mdl_context.release_lock(event_mdl_request.ticket);
+    thd.mdl_context.release_lock(event_mdl_request.ticket);
   }  // End scope so that schema metadata lock is released.
 
-  thd->enable_slow_log = true;
+  thd.enable_slow_log = true;
 
-  res = job_data.execute(thd, event->dropped);
+  job_data.execute(&thd, event->dropped);
 
   print_warnings(thd, &job_data);
 
-  if (res)
-    LogErr(INFORMATION_LEVEL, ER_EVENT_EXECUTION_FAILED, job_data.m_definer.str,
-           job_data.m_schema_name.str, job_data.m_event_name.str);
-
 end:
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-  MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-  thd->m_statement_psi = nullptr;
+  MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+  thd.m_statement_psi = nullptr;
 #endif
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-  thread = thd_get_psi(thd);
+  thread = thd_get_psi(&thd);
   if (thread != nullptr) {
     PSI_THREAD_CALL(abort_telemetry)(thread);
   }
 #endif
 
-  assert(thd->m_digest == nullptr);
+  assert(thd.m_digest == nullptr);
 
   DBUG_PRINT("info",
              ("Done with Event %s.%s", event->dbname.str, event->name.str));
 
   delete event;
-  deinit_event_thread(thd);
+  deinit_event_thread(&thd);
 }
 
 Event_scheduler::Event_scheduler(Event_queue *queue_arg)
@@ -509,7 +502,7 @@ bool Event_scheduler::start(int *err_no) {
     ret = true;
     goto end;
   }
-  pre_init_event_thread(new_thd);
+  pre_init_event_thread(*new_thd);
   new_thd->system_thread = SYSTEM_THREAD_EVENT_SCHEDULER;
   new_thd->set_command(COM_DAEMON);
 
@@ -581,26 +574,25 @@ end:
     true   Error (Serious error)
 */
 
-bool Event_scheduler::run(THD *thd) {
-  bool res = false;
+bool Event_scheduler::run(THD &thd) {
+  auto res = false;
   DBUG_TRACE;
 
-  LogErr(INFORMATION_LEVEL, ER_SCHEDULER_STARTED, thd->thread_id());
+  LogErr(INFORMATION_LEVEL, ER_SCHEDULER_STARTED, thd.thread_id());
   /*
     Recalculate the values in the queue because there could have been stops
     in executions of the scheduler and some times could have passed by.
   */
-  queue->recalculate_activation_times(thd);
+  queue->recalculate_activation_times(&thd);
 
   while (is_running()) {
     Event_queue_element_for_exec *event_name = nullptr;
 
     /* Gets a minimized version */
-    if (queue->get_top_for_execution_if_time(thd, &event_name)) {
+    if (queue->get_top_for_execution_if_time(&thd, &event_name)) {
       /* Report scheduling errors to the error log. */
-      if (thd->get_stmt_da()->cond_count() > 0) {
-        Diagnostics_area::Sql_condition_iterator it =
-            thd->get_stmt_da()->sql_conditions();
+      if (thd.get_stmt_da()->cond_count() > 0) {
+        auto it = thd.get_stmt_da()->sql_conditions();
         const Sql_condition *err;
         while ((err = it++)) {
           if (err->severity() == Sql_condition::SL_ERROR) {
@@ -628,15 +620,15 @@ bool Event_scheduler::run(THD *thd) {
     if (event_name) {
       if ((res = execute_top(event_name))) break;
     } else {
-      assert(thd->killed);
+      assert(thd.killed);
       DBUG_PRINT("info", ("job_data is NULL, the thread was killed"));
     }
     DBUG_PRINT("info", ("state=%s", scheduler_states_names[state].str));
-    thd->mem_root->Clear();
+    thd.mem_root->Clear();
   }
 
   LOCK_DATA();
-  deinit_event_thread(thd);
+  deinit_event_thread(&thd);
   scheduler_thd = nullptr;
   state = INITIALIZED;
   DBUG_PRINT("info", ("Broadcasting COND_state back to the stoppers"));
@@ -665,7 +657,7 @@ bool Event_scheduler::execute_top(Event_queue_element_for_exec *event_name) {
   DBUG_TRACE;
   if (!(new_thd = new THD())) goto error;
 
-  pre_init_event_thread(new_thd);
+  pre_init_event_thread(*new_thd);
   new_thd->system_thread = SYSTEM_THREAD_EVENT_WORKER;
   event_name->thd = new_thd;
   DBUG_PRINT("info", ("Event %s@%s ready for start", event_name->dbname.str,
