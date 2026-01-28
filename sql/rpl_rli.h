@@ -2059,7 +2059,7 @@ class Relay_log_info : public Rpl_info {
     @param  thd a reference to THD
   */
 
-  void detach_engine_ha_data(THD *thd);
+  void detach_engine_ha_data(THD &thd);
 
   /**
     Reattaches the engine ha_data to THD. The fact
@@ -2068,7 +2068,7 @@ class Relay_log_info : public Rpl_info {
     @param  thd a reference to THD
   */
 
-  void reattach_engine_ha_data(THD *thd);
+  void reattach_engine_ha_data(THD &thd);
 
   /**
     Checks whether engine ha data is detached from THD

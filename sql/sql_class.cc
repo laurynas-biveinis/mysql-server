@@ -3081,23 +3081,23 @@ void THD::claim_memory_ownership(bool claim [[maybe_unused]]) {
 }
 
 void THD::rpl_detach_engine_ha_data() {
-  Relay_log_info *rli =
+  auto *rli =
       is_binlog_applier() ? rli_fake : (slave_thread ? rli_slave : nullptr);
 
   assert(!rli_fake || !rli_fake->is_engine_ha_data_detached());
   assert(!rli_slave || !rli_slave->is_engine_ha_data_detached());
 
-  if (rli) rli->detach_engine_ha_data(this);
+  if (rli) rli->detach_engine_ha_data(*this);
 }
 
 void THD::rpl_reattach_engine_ha_data() {
-  Relay_log_info *rli =
+  auto *rli =
       is_binlog_applier() ? rli_fake : (slave_thread ? rli_slave : nullptr);
 
   assert(!rli_fake || rli_fake->is_engine_ha_data_detached());
   assert(!rli_slave || rli_slave->is_engine_ha_data_detached());
 
-  if (rli) rli->reattach_engine_ha_data(this);
+  if (rli) rli->reattach_engine_ha_data(*this);
 }
 
 bool THD::is_engine_ha_data_detached() const {
