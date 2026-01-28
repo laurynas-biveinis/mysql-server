@@ -2202,7 +2202,7 @@ int ha_rollback_trans(THD *thd, bool all) {
   if (is_real_trans &&
       trn_ctx->cannot_safely_rollback(Transaction_ctx::SESSION) &&
       !thd->slave_thread && thd->killed != THD::KILL_CONNECTION)
-    trn_ctx->push_unsafe_rollback_warnings(thd);
+    trn_ctx->push_unsafe_rollback_warnings(*thd);
 
   return error;
 }

@@ -246,7 +246,7 @@ class Transaction_ctx {
     return m_scope_info[scope].m_ha_list != nullptr;
   }
 
-  void push_unsafe_rollback_warnings(THD *thd);
+  void push_unsafe_rollback_warnings(THD &thd);
 
   void merge_unsafe_rollback_flags() {
     /*

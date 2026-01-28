@@ -146,7 +146,7 @@ bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD *thd) {
   this->exit_commit_order(thd);
   // This is normally done in ha_rollback_trans, but since we do not call this
   // for an external rollback we need to do it explicitly here.
-  this->m_detached_trx_context->push_unsafe_rollback_warnings(thd);
+  this->m_detached_trx_context->push_unsafe_rollback_warnings(*thd);
 
   assert(this->m_detached_trx_context != nullptr);
   xa::Transaction_cache::remove(this->m_detached_trx_context.get());
