@@ -128,7 +128,7 @@ static const enum_walk walk_options =
 static bool simplify_const_condition(THD &thd, Item **cond,
                                      bool remove_cond = true,
                                      bool *ret_cond_value = nullptr);
-static Item *create_rollup_switcher(THD *thd, Query_block *query_block,
+static Item *create_rollup_switcher(THD &thd, Query_block *query_block,
                                     Item_sum *item, int send_group_parts);
 static bool fulltext_uses_rollup_column(const Query_block *query_block);
 
@@ -557,7 +557,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
           // split_sum_func2 created a new aggregate function item,
           // so we need to update it for rollup.
           Item *new_item =
-              create_rollup_switcher(thd, this, item_sum, send_group_parts);
+              create_rollup_switcher(*thd, this, item_sum, send_group_parts);
           if (new_item == nullptr) return true;
           *it = new_item;
         }
@@ -5034,7 +5034,7 @@ Item *Query_block::resolve_rollup_item(THD *thd, Item *item) {
   return item;
 }
 
-Item *create_rollup_switcher(THD *thd, Query_block *query_block, Item_sum *item,
+Item *create_rollup_switcher(THD &thd, Query_block *query_block, Item_sum *item,
                              int send_group_parts) {
   assert(!item->m_is_window_function);
   assert(!item->is_rollup_sum_wrapper());
@@ -5042,7 +5042,7 @@ Item *create_rollup_switcher(THD *thd, Query_block *query_block, Item_sum *item,
   List<Item> alternatives;
   alternatives.push_back(item);
   for (int level = 0; level < send_group_parts; ++level) {
-    Item_sum *new_item = down_cast<Item_sum *>(item->copy_or_same(thd));
+    auto *new_item = down_cast<Item_sum *>(item->copy_or_same(&thd));
     if (new_item == nullptr) {
       return nullptr;
     }
@@ -5082,7 +5082,7 @@ bool Query_block::resolve_rollup(THD *thd) {
                               item_sum->aggr_query_block == this)) {
       // This is a top level aggregate, which must be replaced with
       // a different one for each rollup level.
-      new_item = create_rollup_switcher(thd, this, item_sum, send_group_parts);
+      new_item = create_rollup_switcher(*thd, this, item_sum, send_group_parts);
     } else {
       new_item = resolve_rollup_item(thd, item);
     }
