@@ -2477,27 +2477,23 @@ struct st_feature_version {
     Action to perform when according to FormatDescriptor event Master
     is found to be feature-aware while previously it has *not* been.
   */
-  void (*upgrade)(THD *);
+  void (*upgrade)(THD &);
   /*
     Action to perform when according to FormatDescriptor event Master
     is found to be feature-*un*aware while previously it has been.
   */
-  void (*downgrade)(THD *);
+  void (*downgrade)(THD &);
 };
 
-static void wl6292_upgrade_func(THD *thd) {
-  thd->variables.explicit_defaults_for_timestamp = false;
+static void wl6292_upgrade_func(THD &thd) {
+  thd.variables.explicit_defaults_for_timestamp = false;
   if (global_system_variables.explicit_defaults_for_timestamp)
-    thd->variables.explicit_defaults_for_timestamp = true;
-
-  return;
+    thd.variables.explicit_defaults_for_timestamp = true;
 }
 
-static void wl6292_downgrade_func(THD *thd) {
+static void wl6292_downgrade_func(THD &thd) {
   if (global_system_variables.explicit_defaults_for_timestamp)
-    thd->variables.explicit_defaults_for_timestamp = false;
-
-  return;
+    thd.variables.explicit_defaults_for_timestamp = false;
 }
 
 /**
@@ -2660,9 +2656,9 @@ ulong Relay_log_info::adapt_to_master_version_updown(ulong master_version,
                             version_product(s_features[i].version_split)));
 
     if (downgrade && s_features[i].downgrade) {
-      s_features[i].downgrade(thd);
+      s_features[i].downgrade(*thd);
     } else if (s_features[i].upgrade) {
-      s_features[i].upgrade(thd);
+      s_features[i].upgrade(*thd);
     }
   }
 
