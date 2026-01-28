@@ -2236,35 +2236,35 @@ bool plugin_early_load_one(int *argc, char **argv, const char *plugin) {
   return retval;
 }
 
-static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
+static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
                                  const LEX_STRING *dl) {
   TABLE *table;
-  bool error = true;
+  auto error = true;
   int argc;
   char **argv;
   char **argv_copy;
   st_plugin_int *tmp = nullptr;
-  bool store_infoschema_metadata = false;
-  dd::Schema_MDL_locker mdl_handler(thd);
-  Persisted_variables_cache *pv = Persisted_variables_cache::get_instance();
+  auto store_infoschema_metadata = false;
+  dd::Schema_MDL_locker mdl_handler(&thd);
+  auto *pv = Persisted_variables_cache::get_instance();
 
   DBUG_TRACE;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   Table_ref tables("mysql", "plugin", TL_WRITE);
 
   if (!opt_noacl &&
-      check_table_access(thd, INSERT_ACL, &tables, false, 1, false))
+      check_table_access(&thd, INSERT_ACL, &tables, false, 1, false))
     return true;
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout))
     return true;
 
   /* need to open before acquiring LOCK_plugin or it will deadlock */
-  if (!(table = open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT)))
+  if (!(table = open_ltable(&thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT)))
     return true;
 
   /*
@@ -2279,13 +2279,13 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
     my_error(ER_UNSUPPORTED_ENGINE, MYF(0),
              ha_resolve_storage_engine_name(table->file->ht), tables.db,
              tables.table_name);
-    return end_transaction(thd, error);
+    return end_transaction(&thd, error);
   }
 
   // INSTALL PLUGIN operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(thd);
-  if (table_intact.check(thd, table, &mysql_plugin_table_def))
-    return end_transaction(thd, error);
+  System_table_intact table_intact(&thd);
+  if (table_intact.check(&thd, table, &mysql_plugin_table_def))
+    return end_transaction(&thd, error);
 
   /*
     Pre-acquire audit plugins for events that may potentially occur
@@ -2306,7 +2306,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
     This hack should be removed when LOCK_plugin is fixed so it
     protects only what it supposed to protect.
     */
-  mysql_audit_acquire_plugins(thd, MYSQL_AUDIT_GENERAL_CLASS,
+  mysql_audit_acquire_plugins(&thd, MYSQL_AUDIT_GENERAL_CLASS,
                               MYSQL_AUDIT_GENERAL_ALL);
 
   mysql_mutex_lock(&LOCK_plugin_install);
@@ -2342,7 +2342,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       goto err;
     }
     error =
-        plugin_add(thd->mem_root, name, dl, &argc, argv, REPORT_TO_USER, false);
+        plugin_add(thd.mem_root, name, dl, &argc, argv, REPORT_TO_USER, false);
   }
 
   /* LOCK_plugin and LOCK_system_variables_hash already unlocked by plugin_add()
@@ -2357,8 +2357,8 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
 
   error = false;
   if (tmp->state == PLUGIN_IS_DISABLED) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CANT_INITIALIZE_UDF,
-                        ER_THD(thd, ER_CANT_INITIALIZE_UDF), name.str,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CANT_INITIALIZE_UDF,
+                        ER_THD(&thd, ER_CANT_INITIALIZE_UDF), name.str,
                         "Plugin is disabled");
   }
 
@@ -2376,8 +2376,8 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE,
                        INFORMATION_SCHEMA_NAME.str, tmp->name.str,
                        MDL_EXCLUSIVE, MDL_TRANSACTION);
-      if (thd->mdl_context.acquire_lock(&mdl_request,
-                                        thd->variables.lock_wait_timeout))
+      if (thd.mdl_context.acquire_lock(&mdl_request,
+                                       thd.variables.lock_wait_timeout))
         error = true;
     } else
       error = true;
@@ -2394,7 +2394,7 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
     row based mode.
   */
   if (!error) {
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(&thd);
     table->use_all_columns();
     restore_record(table, s->default_values);
     table->field[0]->store(name.str, name.length, system_charset_info);
@@ -2421,9 +2421,9 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
         Store plugin I_S table metadata into DD tables. The
         tables are closed before the function returns.
        */
-      error = error || thd->transaction_rollback_request;
+      error = error || thd.transaction_rollback_request;
       if (!error && store_infoschema_metadata) {
-        error = dd::info_schema::store_dynamic_plugin_I_S_metadata(thd, tmp);
+        error = dd::info_schema::store_dynamic_plugin_I_S_metadata(&thd, tmp);
         if (error) {
           report_error(REPORT_TO_USER, ER_DA_PLUGIN_INSTALL_ERROR, name.str,
                        "error storing metadata");
@@ -2440,9 +2440,9 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
       mysql_rwlock_unlock(&LOCK_system_variables_hash);
 
       if (!error && store_infoschema_metadata) {
-        Uncommitted_tables_guard uncommitted_tables(thd);
+        Uncommitted_tables_guard uncommitted_tables(&thd);
         error = update_referencing_views_metadata(
-            thd, INFORMATION_SCHEMA_NAME.str, tmp->name.str, false,
+            &thd, INFORMATION_SCHEMA_NAME.str, tmp->name.str, false,
             &uncommitted_tables);
         if (error) {
           report_error(REPORT_TO_USER, ER_DA_PLUGIN_INSTALL_ERROR, name.str,
@@ -2463,16 +2463,16 @@ static bool mysql_install_plugin(THD *thd, LEX_CSTRING name,
 err:
   my_free(argv_copy);
   mysql_mutex_unlock(&LOCK_plugin_install);
-  return end_transaction(thd, error);
+  return end_transaction(&thd, error);
 }
 
-static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
+static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   TABLE *table;
   st_plugin_int *plugin;
-  bool error = true;
-  int rc = 0;
-  bool remove_IS_metadata_from_dd = false;
-  const dd::Schema_MDL_locker mdl_handler(thd);
+  auto error = true;
+  auto rc = 0;
+  auto remove_IS_metadata_from_dd = false;
+  const dd::Schema_MDL_locker mdl_handler(&thd);
   dd::String_type orig_plugin_name;
 
   DBUG_TRACE;
@@ -2480,21 +2480,21 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
   Table_ref tables("mysql", 5, "plugin", 6, "plugin", TL_WRITE);
 
   if (!opt_noacl &&
-      check_table_access(thd, DELETE_ACL, &tables, false, 1, false)) {
-    assert(thd->is_error());
+      check_table_access(&thd, DELETE_ACL, &tables, false, 1, false)) {
+    assert(thd.is_error());
     return true;
   }
 
-  if (acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout) ||
+      acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout))
     return true;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   /* need to open before acquiring LOCK_plugin or it will deadlock */
   if (!(table =
-            open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT))) {
-    assert(thd->is_error());
+            open_ltable(&thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT))) {
+    assert(thd.is_error());
     return true;
   }
 
@@ -2510,13 +2510,13 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
     my_error(ER_UNSUPPORTED_ENGINE, MYF(0),
              ha_resolve_storage_engine_name(table->file->ht), tables.db,
              tables.table_name);
-    return end_transaction(thd, error);
+    return end_transaction(&thd, error);
   }
 
   // UNINSTALL PLUGIN operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(thd);
-  if (table_intact.check(thd, table, &mysql_plugin_table_def))
-    return end_transaction(thd, error);
+  System_table_intact table_intact(&thd);
+  if (table_intact.check(&thd, table, &mysql_plugin_table_def))
+    return end_transaction(&thd, error);
 
   mysql_mutex_lock(&LOCK_plugin_install);
   if (!table->key_info) {
@@ -2544,7 +2544,7 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
     This hack should be removed when LOCK_plugin is fixed so it
     protects only what it supposed to protect.
   */
-  mysql_audit_acquire_plugins(thd, MYSQL_AUDIT_GENERAL_CLASS,
+  mysql_audit_acquire_plugins(&thd, MYSQL_AUDIT_GENERAL_CLASS,
                               MYSQL_AUDIT_GENERAL_ALL);
 
   mysql_mutex_lock(&LOCK_plugin);
@@ -2608,8 +2608,8 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
 
   plugin->state = PLUGIN_IS_DELETED;
   if (plugin->ref_count)
-    push_warning(thd, Sql_condition::SL_WARNING, WARN_PLUGIN_BUSY,
-                 ER_THD(thd, WARN_PLUGIN_BUSY));
+    push_warning(&thd, Sql_condition::SL_WARNING, WARN_PLUGIN_BUSY,
+                 ER_THD(&thd, WARN_PLUGIN_BUSY));
   else
     reap_needed = true;
 
@@ -2636,15 +2636,15 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
       of the delete from the plugin table, so that it is not replicated in
       row based mode.
     */
-    assert(!thd->is_error());
-    const Disable_binlog_guard binlog_guard(thd);
+    assert(!thd.is_error());
+    const Disable_binlog_guard binlog_guard(&thd);
     rc = table->file->ha_delete_row(table->record[0]);
     if (rc) {
-      assert(thd->is_error());
+      assert(thd.is_error());
     } else
       error = false;
   } else if (rc != HA_ERR_KEY_NOT_FOUND && rc != HA_ERR_END_OF_FILE) {
-    assert(thd->is_error());
+    assert(thd.is_error());
   } else
     error = false;
 
@@ -2657,17 +2657,17 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
     report_error(REPORT_TO_USER, ER_PLUGIN_UNINSTALL_ERROR, name.str, buf);
   }
 
-  if (!error && !thd->transaction_rollback_request &&
+  if (!error && !thd.transaction_rollback_request &&
       remove_IS_metadata_from_dd) {
     error = dd::info_schema::remove_I_S_view_metadata(
-        thd,
+        &thd,
         dd::String_type(orig_plugin_name.c_str(), orig_plugin_name.length()));
-    assert(!error || thd->is_error());
+    assert(!error || thd.is_error());
 
     if (!error) {
-      Uncommitted_tables_guard uncommitted_tables(thd);
+      Uncommitted_tables_guard uncommitted_tables(&thd);
       error = update_referencing_views_metadata(
-          thd, INFORMATION_SCHEMA_NAME.str, orig_plugin_name.c_str(), false,
+          &thd, INFORMATION_SCHEMA_NAME.str, orig_plugin_name.c_str(), false,
           &uncommitted_tables);
     }
 
@@ -2679,7 +2679,7 @@ static bool mysql_uninstall_plugin(THD *thd, LEX_CSTRING name) {
 
 err:
   mysql_mutex_unlock(&LOCK_plugin_install);
-  return end_transaction(thd, error || thd->transaction_rollback_request);
+  return end_transaction(&thd, error || thd.transaction_rollback_request);
 }
 
 bool plugin_foreach_with_mask(THD *thd, plugin_foreach_func **funcs, int type,
@@ -3521,14 +3521,14 @@ st_plugin_int *plugin_find_by_type(const LEX_CSTRING &plugin, int type) {
 }
 
 bool Sql_cmd_install_plugin::execute(THD *thd) {
-  const bool st = mysql_install_plugin(thd, m_comment, &m_ident);
+  const auto st = mysql_install_plugin(*thd, m_comment, &m_ident);
   if (!st) my_ok(*thd);
   mysql_audit_release(thd);
   return st;
 }
 
 bool Sql_cmd_uninstall_plugin::execute(THD *thd) {
-  const bool st = mysql_uninstall_plugin(thd, m_comment);
+  const auto st = mysql_uninstall_plugin(*thd, m_comment);
   if (!st) my_ok(*thd);
   return st;
 }
