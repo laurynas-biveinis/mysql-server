@@ -41,7 +41,7 @@
 #include "sql/sql_lex.h"    // Query_tables_list
 #include "sql/table.h"      // Table_ref
 
-bool System_table_access::open_table(THD *thd, const LEX_CSTRING dbstr,
+bool System_table_access::open_table(THD &thd, const LEX_CSTRING dbstr,
                                      const LEX_CSTRING tbstr,
                                      uint max_num_field,
                                      enum thr_lock_type lock_type,
@@ -51,7 +51,7 @@ bool System_table_access::open_table(THD *thd, const LEX_CSTRING dbstr,
                     lock_type, table, backup);
 }
 
-bool System_table_access::open_table(THD *thd, std::string dbstr,
+bool System_table_access::open_table(THD &thd, std::string dbstr,
                                      std::string tbstr, uint max_num_field,
                                      enum thr_lock_type lock_type,
                                      TABLE **table,
@@ -69,21 +69,20 @@ bool System_table_access::open_table(THD *thd, std::string dbstr,
     is accessed and updated in the process of opening and locking
     tables.
   */
-  thd->lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
-  thd->reset_n_backup_open_tables_state(backup,
-                                        Open_tables_state::SYSTEM_TABLES);
+  thd.lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
+  thd.reset_n_backup_open_tables_state(backup, Open_tables_state::SYSTEM_TABLES);
 
   Table_ref tables(dbstr.c_str(), dbstr.length(), tbstr.c_str(), tbstr.length(),
                    tbstr.c_str(), lock_type);
 
   tables.open_strategy = Table_ref::OPEN_IF_EXISTS;
 
-  if (!open_n_lock_single_table(thd, &tables, tables.lock_descriptor().type,
+  if (!open_n_lock_single_table(&thd, &tables, tables.lock_descriptor().type,
                                 m_flags)) {
-    close_thread_tables(thd);
-    thd->restore_backup_open_tables_state(backup);
-    thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
-    if (thd->is_operating_gtid_table_implicitly)
+    close_thread_tables(&thd);
+    thd.restore_backup_open_tables_state(backup);
+    thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
+    if (thd.is_operating_gtid_table_implicitly)
       LogErr(WARNING_LEVEL, ER_RPL_GTID_TABLE_CANNOT_OPEN, dbstr.c_str(),
              tbstr.c_str());
     else
@@ -96,50 +95,50 @@ bool System_table_access::open_table(THD *thd, std::string dbstr,
       Safety: this can only happen if someone started the server and then
       altered the table.
     */
-    ha_rollback_trans(thd, false);
-    close_thread_tables(thd);
-    thd->restore_backup_open_tables_state(backup);
-    thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
+    ha_rollback_trans(&thd, false);
+    close_thread_tables(&thd);
+    thd.restore_backup_open_tables_state(backup);
+    thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
     my_error(ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2, MYF(0),
              tables.table->s->db.str, tables.table->s->table_name.str,
              max_num_field, tables.table->s->fields);
     return true;
   }
 
-  thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
+  thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
 
   *table = tables.table;
   tables.table->use_all_columns();
   return false;
 }
 
-bool System_table_access::close_table(THD *thd, TABLE *table,
+bool System_table_access::close_table(THD &thd, TABLE *table,
                                       Open_tables_backup *backup, bool error,
                                       bool need_commit) {
   Query_tables_list query_tables_list_backup;
-  bool res = false;
+  auto res = false;
 
   DBUG_TRACE;
 
   if (table) {
     if (error)
-      res = ha_rollback_trans(thd, false);
+      res = ha_rollback_trans(&thd, false);
     else {
       /*
         To make the commit not to block with global read lock set
         "ignore_global_read_lock" flag to true.
        */
-      res = ha_commit_trans(thd, false, true);
+      res = ha_commit_trans(&thd, false, true);
     }
     if (need_commit) {
       if (error)
-        res = ha_rollback_trans(thd, true) || res;
+        res = ha_rollback_trans(&thd, true) || res;
       else {
         /*
           To make the commit not to block with global read lock set
           "ignore_global_read_lock" flag to true.
          */
-        res = ha_commit_trans(thd, true, true) || res;
+        res = ha_commit_trans(&thd, true, true) || res;
       }
     }
     /*
@@ -147,16 +146,16 @@ bool System_table_access::close_table(THD *thd, TABLE *table,
       backup/reset/restore Query_tables_list part of LEX, which is
       accessed and updated in the process of closing tables.
     */
-    thd->lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
-    close_thread_tables(thd);
-    thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
-    thd->restore_backup_open_tables_state(backup);
+    thd.lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
+    close_thread_tables(&thd);
+    thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
+    thd.restore_backup_open_tables_state(backup);
   }
 
   DBUG_EXECUTE_IF("simulate_flush_commit_error", {
     my_printf_error(ER_ERROR_DURING_FLUSH_LOGS,
-                    ER_THD(thd, ER_ERROR_DURING_FLUSH_LOGS), MYF(ME_FATALERROR),
-                    true);
+                    ER_THD(&thd, ER_ERROR_DURING_FLUSH_LOGS),
+                    MYF(ME_FATALERROR), true);
     LogErr(ERROR_LEVEL, ER_ERROR_DURING_FLUSH_LOG_COMMIT_PHASE, true);
     return true;
   });

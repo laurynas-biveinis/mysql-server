@@ -66,7 +66,7 @@ class System_table_access {
                                           stack
     @retval false success
   */
-  bool open_table(THD *thd, const LEX_CSTRING dbstr, const LEX_CSTRING tbstr,
+  bool open_table(THD &thd, const LEX_CSTRING dbstr, const LEX_CSTRING tbstr,
                   uint max_num_field, enum thr_lock_type lock_type,
                   TABLE **table, Open_tables_backup *backup);
 
@@ -95,7 +95,7 @@ class System_table_access {
                                           stack
     @retval false success
   */
-  bool open_table(THD *thd, std::string dbstr, std::string tbstr,
+  bool open_table(THD &thd, std::string dbstr, std::string tbstr,
                   uint max_num_field, enum thr_lock_type lock_type,
                   TABLE **table, Open_tables_backup *backup);
 
@@ -104,7 +104,7 @@ class System_table_access {
 
     @param[in]  thd  Thread requesting to open the table
   */
-  virtual void before_open(THD *thd) = 0;
+  virtual void before_open(THD &thd) = 0;
   /**
     Commits the changes, unlocks the table and closes it. This method
     needs to be called even if the open_table fails, in order to ensure
@@ -128,7 +128,7 @@ class System_table_access {
     any user transaction and if not finished, there would be pending
     changes.
   */
-  bool close_table(THD *thd, TABLE *table, Open_tables_backup *backup,
+  bool close_table(THD &thd, TABLE *table, Open_tables_backup *backup,
                    bool error, bool need_commit);
   /**
     Creates a new thread in the bootstrap process or in the mysqld startup,

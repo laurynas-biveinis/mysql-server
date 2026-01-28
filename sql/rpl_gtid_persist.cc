@@ -122,7 +122,7 @@ void Gtid_table_access_context::drop_thd(THD *thd) {
   System_table_access::drop_thd(thd);
 }
 
-void Gtid_table_access_context::before_open(THD *) {
+void Gtid_table_access_context::before_open(THD &) {
   DBUG_TRACE;
   /*
     Allow to operate the gtid_executed table
@@ -163,25 +163,23 @@ bool Gtid_table_access_context::init(THD **thd, TABLE **table, bool is_write) {
   }
 
   (*thd)->is_operating_gtid_table_implicitly = true;
-  bool ret = this->open_table(
-      *thd, DB_NAME, TABLE_NAME, Gtid_table_persistor::number_fields,
+  auto ret = this->open_table(
+      **thd, DB_NAME, TABLE_NAME, Gtid_table_persistor::number_fields,
       m_is_write ? TL_WRITE : TL_READ, table, &m_backup);
 
   return ret;
 }
 
-bool Gtid_table_access_context::deinit(THD *thd, TABLE *table, bool error,
+bool Gtid_table_access_context::deinit(THD &thd, TABLE *table, bool error,
                                        bool need_commit) {
   DBUG_TRACE;
-
-  bool err;
 
   /*
     This fails on errors committing the info, or when
     replica_preserve_commit_order is enabled and a previous transaction
     has failed.  In both cases, the error is reported already.
   */
-  err = this->close_table(thd, table, &m_backup, 0 != error, need_commit);
+  auto err = this->close_table(thd, table, &m_backup, 0 != error, need_commit);
 
   /*
     If Gtid is inserted through Attachable_trx_rw its has been done
@@ -190,15 +188,15 @@ bool Gtid_table_access_context::deinit(THD *thd, TABLE *table, bool error,
     as the only vulnerable part there relates to gtid (and is blocked
     from recursive invocation).
   */
-  if (thd->is_attachable_rw_transaction_active())
-    thd->end_attachable_transaction();
+  if (thd.is_attachable_rw_transaction_active())
+    thd.end_attachable_transaction();
 
-  thd->is_operating_gtid_table_implicitly = false;
+  thd.is_operating_gtid_table_implicitly = false;
   /* Re-enable binlog */
   if (m_is_write)
-    thd->variables.option_bits = m_tmp_disable_binlog__save_options;
+    thd.variables.option_bits = m_tmp_disable_binlog__save_options;
   if (this->m_skip_readonly_set) {
-    thd->reset_skip_readonly_check();
+    thd.reset_skip_readonly_check();
     this->m_skip_readonly_set = false;
   }
   if (m_drop_thd_object) this->drop_thd(m_drop_thd_object);
@@ -390,7 +388,7 @@ int Gtid_table_persistor::save(THD *thd, const Gtid *gtid) {
   });
 
 end:
-  if (table_access_ctx.deinit(thd, table, 0 != error, false)) {
+  if (table_access_ctx.deinit(*thd, table, 0 != error, false)) {
     thd->reset_gtid_persisted_by_se();
     error = -1;
   }
@@ -419,7 +417,7 @@ int Gtid_table_persistor::save(const Gtid_set *gtid_set, bool compress) {
   ret = error = save(table, gtid_set);
 
 end:
-  const int deinit_ret = table_access_ctx.deinit(thd, table, 0 != error, true);
+  const auto deinit_ret = table_access_ctx.deinit(*thd, table, 0 != error, true);
 
   if (!ret && deinit_ret) ret = -1;
 
@@ -545,7 +543,7 @@ int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
 #endif
 
 end:
-  table_access_ctx.deinit(thd, table, 0 != error, true);
+  table_access_ctx.deinit(*thd, table, 0 != error, true);
   mysql_mutex_unlock(&LOCK_reset_gtid_table);
 
   return error;
@@ -645,7 +643,7 @@ int Gtid_table_persistor::reset(THD *thd) {
   error = delete_all(table);
 
 end:
-  table_access_ctx.deinit(thd, table, 0 != error, true);
+  table_access_ctx.deinit(*thd, table, 0 != error, true);
   mysql_mutex_unlock(&LOCK_reset_gtid_table);
 
   return error;
@@ -733,7 +731,7 @@ int Gtid_table_persistor::fetch_gtids(Gtid_set *gtid_set) {
   if (err != HA_ERR_END_OF_FILE) ret = -1;
 
 end:
-  table_access_ctx.deinit(thd, table, 0 != ret, true);
+  table_access_ctx.deinit(*thd, table, 0 != ret, true);
 
   return ret;
 }

@@ -127,7 +127,7 @@ int Rpl_info_table::do_init_info(enum_find_method method, uint instance) {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_WRITE,
                          &table, &backup))
     goto end;
@@ -165,7 +165,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  error = access->close_table(thd, table, &backup, error) || error;
+  error = access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
   access->drop_thd(thd);
@@ -194,7 +194,7 @@ int Rpl_info_table::do_flush_info(const bool force) {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_WRITE,
                          &table, &backup))
     goto end;
@@ -265,7 +265,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  error = access->close_table(thd, table, &backup, error) || error;
+  error = access->close_table(*thd, table, &backup, error) || error;
   thd->is_operating_substatement_implicitly = false;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
@@ -293,7 +293,7 @@ int Rpl_info_table::do_clean_info() {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_WRITE,
                          &table, &backup))
     goto end;
@@ -316,7 +316,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  error = access->close_table(thd, table, &backup, error) || error;
+  error = access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
   access->drop_thd(thd);
@@ -361,7 +361,7 @@ int Rpl_info_table::do_reset_info(uint nparam, const char *param_schema,
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (info->access->open_table(thd, to_lex_cstring(info->str_schema),
+  if (info->access->open_table(*thd, to_lex_cstring(info->str_schema),
                                to_lex_cstring(info->str_table),
                                info->get_number_info(), TL_WRITE, &table,
                                &backup)) {
@@ -416,7 +416,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  error = info->access->close_table(thd, table, &backup, error) || error;
+  error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
   info->access->drop_thd(thd);
@@ -438,7 +438,7 @@ enum_return_check Rpl_info_table::do_check_info() {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_READ,
                          &table, &backup)) {
     LogErr(WARNING_LEVEL, ER_RPL_CANT_OPEN_INFO_TABLE, str_schema.str,
@@ -467,7 +467,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  access->close_table(thd, table, &backup,
+  access->close_table(*thd, table, &backup,
                       return_check == ERROR_CHECKING_REPOSITORY);
   thd->variables.sql_mode = saved_mode;
   access->drop_thd(thd);
@@ -488,7 +488,7 @@ enum_return_check Rpl_info_table::do_check_info(uint instance) {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_READ,
                          &table, &backup)) {
     LogErr(WARNING_LEVEL, ER_RPL_CANT_OPEN_INFO_TABLE, str_schema.str,
@@ -522,7 +522,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  access->close_table(thd, table, &backup,
+  access->close_table(*thd, table, &backup,
                       return_check == ERROR_CHECKING_REPOSITORY);
   thd->variables.sql_mode = saved_mode;
   access->drop_thd(thd);
@@ -552,7 +552,7 @@ bool Rpl_info_table::do_count_info(uint nparam, const char *param_schema,
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (info->access->open_table(thd, to_lex_cstring(info->str_schema),
+  if (info->access->open_table(*thd, to_lex_cstring(info->str_schema),
                                to_lex_cstring(info->str_table),
                                info->get_number_info(), TL_READ, &table,
                                &backup)) {
@@ -578,7 +578,7 @@ end:
   /*
     Unlocks and closes the rpl_info table.
   */
-  error = info->access->close_table(thd, table, &backup, error) || error;
+  error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   info->access->drop_thd(thd);
   delete info;
@@ -607,7 +607,7 @@ std::pair<bool, bool> Rpl_info_table::table_in_use(
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (!info->access->open_table(thd, to_lex_cstring(info->str_schema),
+  if (!info->access->open_table(*thd, to_lex_cstring(info->str_schema),
                                 to_lex_cstring(info->str_table),
                                 info->get_number_info(), TL_READ, &table,
                                 &backup)) {
@@ -626,7 +626,7 @@ std::pair<bool, bool> Rpl_info_table::table_in_use(
   */
 
   // Unlocks and closes the rpl_info table.
-  error = info->access->close_table(thd, table, &backup, error) || error;
+  error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   info->access->drop_thd(thd);
   delete info;
@@ -820,7 +820,7 @@ bool Rpl_info_table::do_update_is_transactional() {
   /*
     Opens and locks the rpl_info table before accessing it.
   */
-  if (access->open_table(thd, to_lex_cstring(str_schema),
+  if (access->open_table(*thd, to_lex_cstring(str_schema),
                          to_lex_cstring(str_table), get_number_info(), TL_READ,
                          &table, &backup))
     goto end;
@@ -829,7 +829,7 @@ bool Rpl_info_table::do_update_is_transactional() {
   error = false;
 
 end:
-  error = access->close_table(thd, table, &backup, false) || error;
+  error = access->close_table(*thd, table, &backup, false) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
   access->drop_thd(thd);

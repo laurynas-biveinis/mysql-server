@@ -79,14 +79,14 @@ class Gtid_table_access_context : public System_table_access {
     @retval true  failed
     @retval false success
   */
-  bool deinit(THD *thd, TABLE *table, bool error, bool need_commit);
+  bool deinit(THD &thd, TABLE *table, bool error, bool need_commit);
   /**
     Prepares before opening table.
     - set flags
 
     @param[in]  thd  Thread requesting to open the table
   */
-  void before_open(THD *thd) override;
+  void before_open(THD &thd) override;
   /**
     Creates a new thread in the bootstrap process or in the mysqld startup,
     a thread is created in order to be able to access a table. And reset a
