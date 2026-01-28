@@ -1027,8 +1027,8 @@ static bool mysql_admin_table(
         DBUG_PRINT("admin", ("calling prepare_func"));
         switch ((*prepare_func)(*thd, table, check_opt)) {
           case 1:  // error, message written to net
-            trans_rollback_stmt(thd);
-            trans_rollback(thd);
+            trans_rollback_stmt(*thd);
+            trans_rollback(*thd);
             /* Make sure this table instance is not reused after the operation.
              */
             if (table->table) table->table->invalidate_dict();
@@ -1097,8 +1097,8 @@ static bool mysql_admin_table(
           const Implicit_substatement_state_guard substatement_guard(
               thd, enum_implicit_substatement_guard_mode ::
                        DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
-          trans_commit_stmt(thd, ignore_grl_on_analyze);
-          trans_commit(thd, ignore_grl_on_analyze);
+          trans_commit_stmt(*thd, ignore_grl_on_analyze);
+          trans_commit(*thd, ignore_grl_on_analyze);
         }
         /* Make sure this table instance is not reused after the operation. */
         if (table->table) table->table->invalidate_dict();
@@ -1167,8 +1167,8 @@ static bool mysql_admin_table(
           */
           assert(!table->table->s->tmp_table);
 
-          trans_rollback_stmt(thd);
-          trans_rollback(thd);
+          trans_rollback_stmt(*thd);
+          trans_rollback(*thd);
           /* Make sure this table instance is not reused after the operation. */
           if (table->table) table->table->invalidate_dict();
           close_thread_tables(thd);
@@ -1249,8 +1249,8 @@ static bool mysql_admin_table(
         if (dd::info_schema::update_table_stats(thd, table) ||
             dd::info_schema::update_index_stats(thd, table)) {
           // Play safe, rollback possible changes to the data-dictionary.
-          trans_rollback_stmt(thd);
-          trans_rollback_implicit(thd);
+          trans_rollback_stmt(*thd);
+          trans_rollback_implicit(*thd);
           result_code = HA_ADMIN_STATS_UPD_ERR;
           goto send_result;
         }
@@ -1360,8 +1360,8 @@ static bool mysql_admin_table(
               TABLE, reopen the table and do ha_innobase::analyze() on it. We
               have to end the row, so analyze could return more rows.
             */
-            trans_commit_stmt(thd, ignore_grl_on_analyze);
-            trans_commit(thd, ignore_grl_on_analyze);
+            trans_commit_stmt(*thd, ignore_grl_on_analyze);
+            trans_commit(*thd, ignore_grl_on_analyze);
           }
           close_thread_tables(thd);
           thd->mdl_context.release_transactional_locks();
@@ -1413,8 +1413,8 @@ static bool mysql_admin_table(
             const Implicit_substatement_state_guard substatement_guard(
                 thd, enum_implicit_substatement_guard_mode ::
                          DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
-            trans_commit_stmt(thd, ignore_grl_on_analyze);
-            trans_commit(thd, ignore_grl_on_analyze);
+            trans_commit_stmt(*thd, ignore_grl_on_analyze);
+            trans_commit(*thd, ignore_grl_on_analyze);
           }
           close_thread_tables(thd);
           thd->mdl_context.release_transactional_locks();
@@ -1608,7 +1608,7 @@ static bool mysql_admin_table(
         */
         DBUG_PRINT("admin", ("rollback"));
 
-        if (trans_rollback_stmt(thd) || trans_rollback_implicit(thd)) goto err;
+        if (trans_rollback_stmt(*thd) || trans_rollback_implicit(*thd)) goto err;
       } else {
         enum_implicit_substatement_guard_mode mode =
             enum_implicit_substatement_guard_mode ::
@@ -1630,8 +1630,8 @@ static bool mysql_admin_table(
         */
         const Implicit_substatement_state_guard guard(thd, mode);
 
-        if (trans_commit_stmt(thd, ignore_grl_on_analyze) ||
-            trans_commit_implicit(thd, ignore_grl_on_analyze))
+        if (trans_commit_stmt(*thd, ignore_grl_on_analyze) ||
+            trans_commit_implicit(*thd, ignore_grl_on_analyze))
           goto err;
         DBUG_PRINT("admin", ("commit"));
       }
@@ -1666,8 +1666,8 @@ err:
   DBUG_PRINT("admin", ("err:"));
   if (gtid_rollback_must_be_skipped) thd->skip_gtid_rollback = false;
 
-  trans_rollback_stmt(thd);
-  trans_rollback(thd);
+  trans_rollback_stmt(*thd);
+  trans_rollback(*thd);
 
   if (thd->sp_runtime_ctx) thd->sp_runtime_ctx->end_partial_result_set = true;
 
@@ -1864,8 +1864,8 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
   auto rollback_guard = create_scope_guard([thd]() {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
     close_thread_tables(thd);
   });
 
@@ -1896,7 +1896,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // that the share is re-initialized to ensure that the histograms on the share
   // accurately reflect the dictionary.
   if (histograms::update_share_histograms(thd, table) ||
-      trans_commit_stmt(thd) || trans_commit(thd)) {
+      trans_commit_stmt(*thd) || trans_commit(*thd)) {
     tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
                      false);
     return true;

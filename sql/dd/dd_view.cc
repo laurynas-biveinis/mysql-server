@@ -784,13 +784,13 @@ bool update_view_status(THD *thd, const char *schema_name,
   // Update DD tables.
   if (client->update(new_view)) {
     if (commit_dd_changes) {
-      trans_rollback_stmt(thd);
-      trans_rollback(thd);
+      trans_rollback_stmt(*thd);
+      trans_rollback(*thd);
     }
     return true;
   }
 
-  return commit_dd_changes && (trans_commit_stmt(thd) || trans_commit(thd));
+  return commit_dd_changes && (trans_commit_stmt(*thd) || trans_commit(*thd));
 }
 
 }  // namespace dd

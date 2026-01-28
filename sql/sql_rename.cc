@@ -395,7 +395,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (!error && !int_commit_done) {
-    error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+    error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
 
     if (!error) {
       /*
@@ -407,13 +407,13 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (error) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(thd);
+    trans_rollback(*thd);
   }
 
   for (handlerton *hton : post_ddl_htons) hton->post_ddl(thd);
@@ -765,8 +765,8 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
               &thd, ren_table->db, old_alias, new_db, new_alias, hton)) {
         if (*int_commit_done) {
           Implicit_substatement_state_guard substatement_guard(&thd);
-          trans_rollback_stmt(&thd);
-          trans_rollback(&thd);
+          trans_rollback_stmt(thd);
+          trans_rollback(thd);
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -804,9 +804,9 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
         */
         if (*int_commit_done && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
           Implicit_substatement_state_guard substatement_guard(&thd);
-          trans_rollback_stmt(&thd);
+          trans_rollback_stmt(thd);
           // Full rollback in case we have THD::transaction_rollback_request.
-          trans_rollback(&thd);
+          trans_rollback(thd);
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -823,7 +823,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       if (*int_commit_done && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
         Implicit_substatement_state_guard substatement_guard(&thd);
 
-        if (trans_commit_stmt(&thd) || trans_commit(&thd)) {
+        if (trans_commit_stmt(thd) || trans_commit(thd)) {
           /*
             Preserve the invariant that FK invalidator is empty after each
             step of non-atomic RENAME TABLE.
@@ -874,15 +874,15 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       // Do the update. Errors will be reported by the dictionary subsystem.
       if (thd.dd_client()->update(from_at)) {
         if (*int_commit_done) {
-          trans_rollback_stmt(&thd);
+          trans_rollback_stmt(thd);
           // Full rollback in case we have THD::transaction_rollback_request.
-          trans_rollback(&thd);
+          trans_rollback(thd);
         }
         return true;
       }
 
       if (*int_commit_done) {
-        if (trans_commit_stmt(&thd) || trans_commit(&thd)) return true;
+        if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
       }
 
       sp_cache_invalidate();

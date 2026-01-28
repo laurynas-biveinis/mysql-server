@@ -784,7 +784,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
 
   // Commit changes to the data-dictionary and binary log.
   res = DBUG_EVALUATE_IF("simulate_create_view_failure", true, false) ||
-        trans_commit_stmt(thd) || trans_commit(thd);
+        trans_commit_stmt(*thd) || trans_commit(*thd);
   if (res) goto err_with_rollback;
 
   if (use_existing_view) {
@@ -802,13 +802,13 @@ err_with_rollback:
   DBUG_EXECUTE_IF("simulate_create_view_failure",
                   my_error(ER_UNKNOWN_ERROR, MYF(0)););
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
 err:
   THD_STAGE_INFO(thd, stage_end);
@@ -1931,9 +1931,9 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
     if (thd->dd_client()->acquire(view->db, view->table_name, &at)) {
       DBUG_EXECUTE_IF("fail_while_acquiring_view_obj",
                       DBUG_SET("-d,fail_while_acquiring_dd_object"););
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       // Full rollback in case we have THD::transaction_rollback_request.
-      trans_rollback(thd);
+      trans_rollback(*thd);
       return true;
     }
 
@@ -1978,13 +1978,13 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
     if (thd->dd_client()->drop(at) ||
         update_referencing_views_metadata(thd, view, false,
                                           &uncommitted_tables)) {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(thd);
+      trans_rollback(*thd);
       return true;
     }
 
@@ -1999,17 +1999,17 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
       DBUG_EVALUATE_IF("simulate_drop_view_failure", true, false)) {
     DBUG_EXECUTE_IF("simulate_drop_view_failure",
                     my_error(ER_UNKNOWN_ERROR, MYF(0)););
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(thd);
+    trans_rollback(*thd);
     return true;
   }
 
-  if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+  if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
 
   my_ok(*thd);
   return false;

@@ -70,7 +70,7 @@ bool Sql_cmd_xa_commit::execute(THD *thd) {
         We've just done a commit, reset transaction
         isolation level and access mode to the session default.
     */
-    trans_reset_one_shot_chistics(thd);
+    trans_reset_one_shot_chistics(*thd);
 
     my_ok(*thd);
   }
@@ -218,7 +218,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
 
   xid_state->set_state(XID_STATE::XA_NOTR);
   xid_state->unset_binlogged();
-  trans_track_end_trx(thd);
+  trans_track_end_trx(*thd);
   /* The transaction should be marked as complete in P_S. */
   assert(thd->m_transaction_psi == nullptr || res);
   return res;

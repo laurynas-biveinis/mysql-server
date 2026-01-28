@@ -40,8 +40,7 @@ class Close_connection_all_transactions_that_begin : public Do_THD_Impl {
  public:
   void operator()(THD *thd_to_close) override {
     MUTEX_LOCK(lock, &thd_to_close->LOCK_thd_data);
-    THD *thd = thd_to_close;  // TX_TRACKER_GET has a embedded thd
-    TX_TRACKER_GET(is_transaction_explicit);
+    TX_TRACKER_GET(*thd_to_close, is_transaction_explicit);
     /**
       Super user connection is also disconnected.
       1. If THD killed flag is already set, do not over-ride it because query
@@ -61,8 +60,8 @@ class Close_connection_all_transactions_that_begin : public Do_THD_Impl {
          primary UDF blocks on explicit transactions
     */
     if (thd_to_close->killed == THD::NOT_KILLED &&
-        !thd_to_close->slave_thread && !thd->is_being_disposed() &&
-        !thd->is_error() &&
+        !thd_to_close->slave_thread && !thd_to_close->is_being_disposed() &&
+        !thd_to_close->is_error() &&
         ((thd_to_close->rpl_thd_ctx.get_tx_rpl_delegate_stage_status() >=
               Rpl_thd_context::TX_RPL_STAGE_CACHE_CREATED &&
           thd_to_close->rpl_thd_ctx.get_tx_rpl_delegate_stage_status() <

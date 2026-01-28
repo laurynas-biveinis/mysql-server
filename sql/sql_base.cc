@@ -4107,10 +4107,10 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
       ::destroy_at(file);
 
       if (result) {
-        trans_rollback_stmt(&thd);
-        trans_rollback(&thd);
+        trans_rollback_stmt(thd);
+        trans_rollback(thd);
       } else {
-        result = trans_commit_stmt(&thd) || trans_commit(&thd);
+        result = trans_commit_stmt(thd) || trans_commit(thd);
         if (!result) error = 0;
       }
     }
@@ -5434,7 +5434,7 @@ struct schema_key_equal {
 int run_before_dml_hook(THD *thd) {
   int out_value = 0;
 
-  TX_TRACKER_GET(tst);
+  TX_TRACKER_GET(*thd, tst);
 
   /*
     Track this as DML only if it hasn't already been identified as DDL.
@@ -6830,7 +6830,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
 
 end:
   if (table == nullptr) {
-    if (!thd->in_sub_stmt) trans_rollback_stmt(thd);
+    if (!thd->in_sub_stmt) trans_rollback_stmt(*thd);
     close_thread_tables(thd);
   }
   return table;
@@ -6892,7 +6892,7 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
   return false;
 err:
   // Rollback the statement execution done so far
-  if (!thd->in_sub_stmt) trans_rollback_stmt(thd);
+  if (!thd->in_sub_stmt) trans_rollback_stmt(*thd);
   close_thread_tables(thd);
   /* Don't keep locks for a failed statement. */
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);

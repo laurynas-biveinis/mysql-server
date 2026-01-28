@@ -60,24 +60,24 @@
 /**
   Helper: Tell tracker (if any) that transaction ended.
 */
-void trans_track_end_trx(THD *thd) {
-  TX_TRACKER_GET(tst);
-  tst->end_trx(thd);
+void trans_track_end_trx(THD &thd) {
+  TX_TRACKER_GET(thd, tst);
+  tst->end_trx(&thd);
 }
 
 /**
   Helper: transaction ended, SET TRANSACTION one-shot variables
   revert to session values. Let the transaction state tracker know.
 */
-void trans_reset_one_shot_chistics(THD *thd) {
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
-    tst->set_read_flags(thd, TX_READ_INHERIT);
-    tst->set_isol_level(thd, TX_ISOL_INHERIT);
+void trans_reset_one_shot_chistics(THD &thd) {
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    TX_TRACKER_GET(thd, tst);
+    tst->set_read_flags(&thd, TX_READ_INHERIT);
+    tst->set_isol_level(&thd, TX_ISOL_INHERIT);
   }
 
-  thd->tx_isolation = (enum_tx_isolation)thd->variables.transaction_isolation;
-  thd->tx_read_only = thd->variables.transaction_read_only;
+  thd.tx_isolation = (enum_tx_isolation)thd.variables.transaction_isolation;
+  thd.tx_read_only = thd.variables.transaction_read_only;
 }
 
 /**
@@ -90,21 +90,21 @@ void trans_reset_one_shot_chistics(THD *thd) {
           false otherwise.
 */
 
-bool trans_check_state(THD *thd) {
+bool trans_check_state(THD &thd) {
   DBUG_TRACE;
 
   /*
     Always commit statement transaction before manipulating with
     the normal one.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
 
-  if (unlikely(thd->in_sub_stmt)) {
+  if (unlikely(thd.in_sub_stmt)) {
     my_error(ER_COMMIT_NOT_ALLOWED_IN_SF_OR_TRG, MYF(0));
     return true;
   }
 
-  if (thd->get_transaction()->xid_state()->check_in_xa(true)) return true;
+  if (thd.get_transaction()->xid_state()->check_in_xa(true)) return true;
 
   return false;
 }
@@ -122,29 +122,29 @@ bool trans_check_state(THD *thd) {
   @retval true   Failure
 */
 
-bool trans_begin(THD *thd, uint flags) {
-  bool res = false;
+bool trans_begin(THD &thd, uint flags) {
+  auto res = false;
   DBUG_TRACE;
 
   if (trans_check_state(thd)) return true;
 
-  TX_TRACKER_GET(tst);
+  TX_TRACKER_GET(thd, tst);
 
-  thd->locked_tables_list.unlock_locked_tables(thd);
+  thd.locked_tables_list.unlock_locked_tables(&thd);
 
-  assert(!thd->locked_tables_mode);
+  assert(!thd.locked_tables_mode);
 
-  if (thd->in_multi_stmt_transaction_mode() ||
-      (thd->variables.option_bits & OPTION_TABLE_LOCK)) {
-    thd->variables.option_bits &= ~OPTION_TABLE_LOCK;
-    thd->server_status &=
+  if (thd.in_multi_stmt_transaction_mode() ||
+      (thd.variables.option_bits & OPTION_TABLE_LOCK)) {
+    thd.variables.option_bits &= ~OPTION_TABLE_LOCK;
+    thd.server_status &=
         ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
     DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-    res = ha_commit_trans(thd, true);
+    res = ha_commit_trans(&thd, true);
   }
 
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
 
   if (res) return true;
 
@@ -152,14 +152,14 @@ bool trans_begin(THD *thd, uint flags) {
     Release transactional metadata locks only after the
     transaction has been committed.
   */
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 
   // The RO/RW options are mutually exclusive.
   assert(!((flags & MYSQL_START_TRANS_OPT_READ_ONLY) &&
            (flags & MYSQL_START_TRANS_OPT_READ_WRITE)));
   if (flags & MYSQL_START_TRANS_OPT_READ_ONLY) {
-    thd->tx_read_only = true;
-    if (tst) tst->set_read_flags(thd, TX_READ_ONLY);
+    thd.tx_read_only = true;
+    if (tst) tst->set_read_flags(&thd, TX_READ_ONLY);
   } else if (flags & MYSQL_START_TRANS_OPT_READ_WRITE) {
     /*
       Explicitly starting a RW transaction when the server is in
@@ -167,31 +167,31 @@ bool trans_begin(THD *thd, uint flags) {
       Implicitly starting a RW transaction is allowed for backward
       compatibility.
     */
-    if (check_readonly(thd, true)) return true;
-    thd->tx_read_only = false;
+    if (check_readonly(&thd, true)) return true;
+    thd.tx_read_only = false;
     /*
       This flags that tx_read_only was set explicitly, rather than
       just from the session's default.
     */
-    if (tst) tst->set_read_flags(thd, TX_READ_WRITE);
+    if (tst) tst->set_read_flags(&thd, TX_READ_WRITE);
   }
 
   DBUG_EXECUTE_IF("dbug_set_high_prio_trx", {
-    assert(thd->tx_priority == 0);
-    thd->tx_priority = 1;
+    assert(thd.tx_priority == 0);
+    thd.tx_priority = 1;
   });
 
-  thd->variables.option_bits |= OPTION_BEGIN;
-  thd->server_status |= SERVER_STATUS_IN_TRANS;
-  if (thd->tx_read_only) thd->server_status |= SERVER_STATUS_IN_TRANS_READONLY;
+  thd.variables.option_bits |= OPTION_BEGIN;
+  thd.server_status |= SERVER_STATUS_IN_TRANS;
+  if (thd.tx_read_only) thd.server_status |= SERVER_STATUS_IN_TRANS_READONLY;
   DBUG_PRINT("info", ("setting SERVER_STATUS_IN_TRANS"));
 
-  if (tst) tst->add_trx_state(thd, TX_EXPLICIT);
+  if (tst) tst->add_trx_state(&thd, TX_EXPLICIT);
 
   /* ha_start_consistent_snapshot() relies on OPTION_BEGIN flag set. */
   if (flags & MYSQL_START_TRANS_OPT_WITH_CONS_SNAPSHOT) {
-    if (tst) tst->add_trx_state(thd, TX_WITH_SNAPSHOT);
-    res = ha_start_consistent_snapshot(thd);
+    if (tst) tst->add_trx_state(&thd, TX_WITH_SNAPSHOT);
+    res = ha_start_consistent_snapshot(&thd);
   }
 
   /*
@@ -204,12 +204,12 @@ bool trans_begin(THD *thd, uint flags) {
     BEGIN but do not touch any transactional tables.
   */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi == nullptr) {
-    thd->m_transaction_psi =
-        MYSQL_START_TRANSACTION(&thd->m_transaction_state, nullptr, nullptr,
-                                thd->tx_isolation, thd->tx_read_only, false);
-    DEBUG_SYNC(thd, "after_set_transaction_psi_before_set_transaction_gtid");
-    gtid_set_performance_schema_values(thd);
+  if (thd.m_transaction_psi == nullptr) {
+    thd.m_transaction_psi =
+        MYSQL_START_TRANSACTION(&thd.m_transaction_state, nullptr, nullptr,
+                                thd.tx_isolation, thd.tx_read_only, false);
+    DEBUG_SYNC(&thd, "after_set_transaction_psi_before_set_transaction_gtid");
+    gtid_set_performance_schema_values(&thd);
   }
 #endif
 
@@ -230,24 +230,22 @@ bool trans_begin(THD *thd, uint flags) {
   @retval true   Failure
 */
 
-bool trans_commit(THD *thd, bool ignore_global_read_lock) {
-  int res;
+bool trans_commit(THD &thd, bool ignore_global_read_lock) {
   DBUG_TRACE;
 
   DBUG_EXECUTE_IF(
       "crash_on_transactional_ddl_commit",
-      if (thd->m_transactional_ddl.inited() &&
-          thd->lex->sql_command == SQLCOM_COMMIT) { DBUG_SUICIDE(); });
+      if (thd.m_transactional_ddl.inited() &&
+          thd.lex->sql_command == SQLCOM_COMMIT) { DBUG_SUICIDE(); });
 
   if (trans_check_state(thd)) return true;
 
-  thd->server_status &=
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  res = ha_commit_trans(thd, true, ignore_global_read_lock);
+  auto res = ha_commit_trans(&thd, true, ignore_global_read_lock);
   if (res == false)
-    if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            *thd))
+    if (thd.rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
   /*
     When gtid mode is enabled, a transaction may cause binlog
@@ -262,15 +260,15 @@ bool trans_commit(THD *thd, bool ignore_global_read_lock) {
     we clear the bit unconditionally.  This has no side effects since
     if gtid_mode=off the bit is already cleared.
   */
-  thd->server_status &= ~SERVER_STATUS_IN_TRANS;
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
-  thd->lex->start_transaction_opt = 0;
+  thd.server_status &= ~SERVER_STATUS_IN_TRANS;
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.lex->start_transaction_opt = 0;
 
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
 
-  thd->tx_priority = 0;
+  thd.tx_priority = 0;
 
   trans_track_end_trx(thd);
 
@@ -280,21 +278,21 @@ bool trans_commit(THD *thd, bool ignore_global_read_lock) {
     table statistics during CREATE TABLE ... SELECT, otherwise the
     uncommitted object added by DDL would be removed by I_S query.
   */
-  if (!thd->is_attachable_rw_transaction_active()) {
+  if (!thd.is_attachable_rw_transaction_active()) {
     /*
       If the SE failed to commit the transaction, we must rollback the
       modified dictionary objects to make sure the DD cache, the DD
       tables and the state in the SE stay in sync.
     */
     if (res)
-      thd->dd_client()->rollback_modified_objects();
+      thd.dd_client()->rollback_modified_objects();
     else
-      thd->dd_client()->commit_modified_objects();
+      thd.dd_client()->commit_modified_objects();
   }
 
-  thd->locked_tables_list.adjust_renamed_tablespace_mdls(&thd->mdl_context);
+  thd.locked_tables_list.adjust_renamed_tablespace_mdls(&thd.mdl_context);
 
-  thd->m_transactional_ddl.post_ddl();
+  thd.m_transactional_ddl.post_ddl();
 
   return res;
 }
@@ -316,8 +314,8 @@ bool trans_commit(THD *thd, bool ignore_global_read_lock) {
   @retval true   Failure
 */
 
-bool trans_commit_implicit(THD *thd, bool ignore_global_read_lock) {
-  bool res = false;
+bool trans_commit_implicit(THD &thd, bool ignore_global_read_lock) {
+  auto res = false;
   DBUG_TRACE;
 
   /*
@@ -325,31 +323,30 @@ bool trans_commit_implicit(THD *thd, bool ignore_global_read_lock) {
     by asserting that conditions that are checked in the former function are
     true.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) &&
-         !thd->in_sub_stmt &&
-         !thd->get_transaction()->xid_state()->check_in_xa(false));
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) &&
+         !thd.in_sub_stmt &&
+         !thd.get_transaction()->xid_state()->check_in_xa(false));
 
-  if (thd->in_multi_stmt_transaction_mode() ||
-      (thd->variables.option_bits & OPTION_TABLE_LOCK)) {
+  if (thd.in_multi_stmt_transaction_mode() ||
+      (thd.variables.option_bits & OPTION_TABLE_LOCK)) {
     /* Safety if one did "drop table" on locked tables */
-    if (!thd->locked_tables_mode)
-      thd->variables.option_bits &= ~OPTION_TABLE_LOCK;
-    thd->server_status &=
+    if (!thd.locked_tables_mode)
+      thd.variables.option_bits &= ~OPTION_TABLE_LOCK;
+    thd.server_status &=
         ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
     DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-    res = ha_commit_trans(thd, true, ignore_global_read_lock);
+    res = ha_commit_trans(&thd, true, ignore_global_read_lock);
   } else if (tc_log)
-    res = tc_log->commit(thd, true);
+    res = tc_log->commit(&thd, true);
 
   if (res == false)
-    if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            *thd))
+    if (thd.rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
 
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
 
   /*
     Upon implicit commit, reset the current transaction
@@ -367,19 +364,19 @@ bool trans_commit_implicit(THD *thd, bool ignore_global_read_lock) {
     table statistics during CREATE TABLE ... SELECT, otherwise the
     uncommitted object added by DDL would be removed by I_S query.
   */
-  if (!thd->is_attachable_rw_transaction_active()) {
+  if (!thd.is_attachable_rw_transaction_active()) {
     /*
       If the SE failed to commit the transaction, we must rollback the
       modified dictionary objects to make sure the DD cache, the DD
       tables and the state in the SE stay in sync.
     */
     if (res)
-      thd->dd_client()->rollback_modified_objects();
+      thd.dd_client()->rollback_modified_objects();
     else
-      thd->dd_client()->commit_modified_objects();
+      thd.dd_client()->commit_modified_objects();
   }
 
-  thd->locked_tables_list.adjust_renamed_tablespace_mdls(&thd->mdl_context);
+  thd.locked_tables_list.adjust_renamed_tablespace_mdls(&thd.mdl_context);
   return res;
 }
 
@@ -392,26 +389,25 @@ bool trans_commit_implicit(THD *thd, bool ignore_global_read_lock) {
   @retval true   Failure
 */
 
-bool trans_rollback(THD *thd) {
-  int res;
+bool trans_rollback(THD &thd) {
   DBUG_TRACE;
 
   if (trans_check_state(thd)) return true;
 
-  thd->m_transactional_ddl.rollback();
+  thd.m_transactional_ddl.rollback();
 
-  thd->server_status &=
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  res = ha_rollback_trans(thd, true);
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
-  thd->lex->start_transaction_opt = 0;
+  auto res = ha_rollback_trans(&thd, true);
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  thd.lex->start_transaction_opt = 0;
 
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
 
-  thd->tx_priority = 0;
+  thd.tx_priority = 0;
 
   trans_track_end_trx(thd);
 
@@ -422,12 +418,12 @@ bool trans_rollback(THD *thd) {
     otherwise the uncommitted object added by DDL would be removed by I_S
     query.
   */
-  if (!thd->is_attachable_rw_transaction_active())
-    thd->dd_client()->rollback_modified_objects();
+  if (!thd.is_attachable_rw_transaction_active())
+    thd.dd_client()->rollback_modified_objects();
 
-  thd->locked_tables_list.discard_renamed_tablespace_mdls();
+  thd.locked_tables_list.discard_renamed_tablespace_mdls();
 
-  thd->m_transactional_ddl.post_ddl();
+  thd.m_transactional_ddl.post_ddl();
 
   return res;
 }
@@ -447,8 +443,7 @@ bool trans_rollback(THD *thd) {
         transaction rollback request.
 */
 
-bool trans_rollback_implicit(THD *thd) {
-  int res;
+bool trans_rollback_implicit(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -457,20 +452,20 @@ bool trans_rollback_implicit(THD *thd) {
     Don't perform rollback in the middle of sub-statement, wait till
     its end.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) &&
-         !thd->in_sub_stmt);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) &&
+         !thd.in_sub_stmt);
 
-  thd->server_status &=
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  res = ha_rollback_trans(thd, true);
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
+  auto res = ha_rollback_trans(&thd, true);
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
 
   /* Rollback should clear transaction_rollback_request flag. */
-  assert(!thd->transaction_rollback_request);
+  assert(!thd.transaction_rollback_request);
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
 
   trans_track_end_trx(thd);
 
@@ -481,10 +476,10 @@ bool trans_rollback_implicit(THD *thd) {
     otherwise the uncommitted object added by DDL would be removed by I_S
     query.
   */
-  if (!thd->is_attachable_rw_transaction_active())
-    thd->dd_client()->rollback_modified_objects();
+  if (!thd.is_attachable_rw_transaction_active())
+    thd.dd_client()->rollback_modified_objects();
 
-  thd->locked_tables_list.discard_renamed_tablespace_mdls();
+  thd.locked_tables_list.discard_renamed_tablespace_mdls();
 
   return res;
 }
@@ -510,40 +505,39 @@ bool trans_rollback_implicit(THD *thd) {
   @retval true   Failure
 */
 
-bool trans_commit_stmt(THD *thd, bool ignore_global_read_lock) {
+bool trans_commit_stmt(THD &thd, bool ignore_global_read_lock) {
   DBUG_TRACE;
-  int res = false;
+  auto res = false;
   /*
     We currently don't invoke commit/rollback at end of
     a sub-statement.  In future, we perhaps should take
     a savepoint for each nested statement, and release the
     savepoint when statement has succeeded.
   */
-  assert(!thd->in_sub_stmt);
+  assert(!thd.in_sub_stmt);
 
   /*
     Some code in MYSQL_BIN_LOG::commit and ha_commit_low() is not safe
     for attachable transactions.
   */
-  assert(!thd->is_attachable_ro_transaction_active());
+  assert(!thd.is_attachable_ro_transaction_active());
 
-  thd->get_transaction()->merge_unsafe_rollback_flags();
+  thd.get_transaction()->merge_unsafe_rollback_flags();
 
-  if (thd->get_transaction()->is_active(Transaction_ctx::STMT)) {
-    res = ha_commit_trans(thd, false, ignore_global_read_lock);
-    if (!thd->in_active_multi_stmt_transaction())
+  if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
+    res = ha_commit_trans(&thd, false, ignore_global_read_lock);
+    if (!thd.in_active_multi_stmt_transaction())
       trans_reset_one_shot_chistics(thd);
   } else if (tc_log)
-    res = tc_log->commit(thd, false);
-  if (res == false && !thd->in_active_multi_stmt_transaction())
-    if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(
-            *thd))
+    res = tc_log->commit(&thd, false);
+  if (res == false && !thd.in_active_multi_stmt_transaction())
+    if (thd.rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
   /* In autocommit=1 mode the transaction should be marked as complete in P_S */
-  assert(thd->in_active_multi_stmt_transaction() ||
-         thd->m_transaction_psi == nullptr);
+  assert(thd.in_active_multi_stmt_transaction() ||
+         thd.m_transaction_psi == nullptr);
 
-  thd->get_transaction()->reset(Transaction_ctx::STMT);
+  thd.get_transaction()->reset(Transaction_ctx::STMT);
 
   return res;
 }
@@ -556,7 +550,7 @@ bool trans_commit_stmt(THD *thd, bool ignore_global_read_lock) {
   @retval false  Success
   @retval true   Failure
 */
-bool trans_rollback_stmt(THD *thd) {
+bool trans_rollback_stmt(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -565,24 +559,24 @@ bool trans_rollback_stmt(THD *thd) {
     a savepoint for each nested statement, and release the
     savepoint when statement has succeeded.
   */
-  assert(!thd->in_sub_stmt);
+  assert(!thd.in_sub_stmt);
 
   /*
     Some code in MYSQL_BIN_LOG::rollback and ha_rollback_low() is not safe
     for attachable transactions.
   */
-  assert(!thd->is_attachable_ro_transaction_active());
+  assert(!thd.is_attachable_ro_transaction_active());
 
-  thd->get_transaction()->merge_unsafe_rollback_flags();
+  thd.get_transaction()->merge_unsafe_rollback_flags();
 
-  if (thd->get_transaction()->is_active(Transaction_ctx::STMT)) {
-    ha_rollback_trans(thd, false);
-    if (!thd->in_active_multi_stmt_transaction())
+  if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
+    ha_rollback_trans(&thd, false);
+    if (!thd.in_active_multi_stmt_transaction())
       trans_reset_one_shot_chistics(thd);
   } else if (tc_log)
-    tc_log->rollback(thd, false);
+    tc_log->rollback(&thd, false);
 
-  if (!thd->owned_gtid_is_empty() && !thd->in_active_multi_stmt_transaction()) {
+  if (!thd.owned_gtid_is_empty() && !thd.in_active_multi_stmt_transaction()) {
     /*
       To a failed single statement transaction on auto-commit mode,
       we roll back its owned gtid if it does not modify
@@ -593,11 +587,11 @@ bool trans_rollback_stmt(THD *thd) {
       released its owned gtid in MYSQL_BIN_LOG::rollback(...) right before
       this if binlog is enabled.
     */
-    if (thd->get_transaction()->has_modified_non_trans_table(
+    if (thd.get_transaction()->has_modified_non_trans_table(
             Transaction_ctx::STMT))
-      gtid_state->update_on_commit(*thd);
+      gtid_state->update_on_commit(thd);
     else
-      gtid_state->update_on_rollback(*thd);
+      gtid_state->update_on_rollback(thd);
   }
   /*
     Statement rollback for replicated atomic DDL should call
@@ -610,15 +604,15 @@ bool trans_rollback_stmt(THD *thd) {
     TODO: consider to align the commit case to invoke pre- and post-
     hooks on the same level with the rollback one.
   */
-  if (is_atomic_ddl_commit_on_slave(thd)) thd->rli_slave->post_rollback();
+  if (is_atomic_ddl_commit_on_slave(&thd)) thd.rli_slave->post_rollback();
 
   /* In autocommit=1 mode the transaction should be marked as complete in P_S */
-  assert(thd->in_active_multi_stmt_transaction() ||
-         thd->m_transaction_psi == nullptr ||
+  assert(thd.in_active_multi_stmt_transaction() ||
+         thd.m_transaction_psi == nullptr ||
          /* Todo: BUG#20488921 is in the way. */
          DBUG_EVALUATE_IF("simulate_xa_commit_log_failure", true, false));
 
-  thd->get_transaction()->reset(Transaction_ctx::STMT);
+  thd.get_transaction()->reset(Transaction_ctx::STMT);
 
   return false;
 }
@@ -635,30 +629,30 @@ bool trans_rollback_stmt(THD *thd) {
   @retval False - Success
   @retval True  - Failure
 */
-bool trans_commit_attachable(THD *thd) {
+bool trans_commit_attachable(THD &thd) {
   DBUG_TRACE;
-  int res = 0;
+  auto res = 0;
 
   /* This function only handles attachable transactions. */
-  assert(thd->is_attachable_ro_transaction_active());
+  assert(thd.is_attachable_ro_transaction_active());
 
   /*
     Since the attachable transaction is AUTOCOMMIT we only need to commit
     statement transaction.
   */
-  assert(!thd->get_transaction()->is_active(Transaction_ctx::SESSION));
+  assert(!thd.get_transaction()->is_active(Transaction_ctx::SESSION));
 
   /* Attachable transactions should not do anything unsafe. */
   assert(
-      !thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+      !thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
 
-  if (thd->get_transaction()->is_active(Transaction_ctx::STMT)) {
-    res = ha_commit_attachable(thd);
+  if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
+    res = ha_commit_attachable(&thd);
   }
 
-  assert(thd->m_transaction_psi == nullptr);
+  assert(thd.m_transaction_psi == nullptr);
 
-  thd->get_transaction()->reset(Transaction_ctx::STMT);
+  thd.get_transaction()->reset(Transaction_ctx::STMT);
 
   return res;
 }
@@ -687,34 +681,34 @@ static SAVEPOINT **find_savepoint(THD &thd, LEX_STRING name) {
   @retval true   Failure
 */
 
-bool trans_savepoint(THD *thd, LEX_STRING name) {
+bool trans_savepoint(THD &thd, LEX_STRING name) {
   SAVEPOINT **sv, *newsv;
   DBUG_TRACE;
 
-  if (!(thd->in_multi_stmt_transaction_mode() || thd->in_sub_stmt) ||
+  if (!(thd.in_multi_stmt_transaction_mode() || thd.in_sub_stmt) ||
       !opt_using_transactions)
     return false;
 
-  if (thd->get_transaction()->xid_state()->check_has_uncommitted_xa())
+  if (thd.get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  sv = find_savepoint(*thd, name);
+  sv = find_savepoint(thd, name);
 
   if (*sv) /* old savepoint of the same name exists */
   {
     newsv = *sv;
-    if (ha_release_savepoint(thd, *sv)) {
-      assert(thd->is_error() || thd->is_killed());
+    if (ha_release_savepoint(&thd, *sv)) {
+      assert(thd.is_error() || thd.is_killed());
       return true;
     }
     *sv = (*sv)->prev;
-  } else if ((newsv = (SAVEPOINT *)thd->get_transaction()->allocate_memory(
+  } else if ((newsv = (SAVEPOINT *)thd.get_transaction()->allocate_memory(
                   savepoint_alloc_size)) == nullptr) {
     my_error(ER_OUT_OF_RESOURCES, MYF(0));
     return true;
   }
 
-  newsv->name = thd->get_transaction()->strmake(name.str, name.length);
+  newsv->name = thd.get_transaction()->strmake(name.str, name.length);
   newsv->length = name.length;
 
   /*
@@ -722,10 +716,10 @@ bool trans_savepoint(THD *thd, LEX_STRING name) {
     we'll lose a little bit of memory in transaction mem_root, but it'll
     be free'd when transaction ends anyway
   */
-  if (ha_savepoint(thd, newsv)) return true;
+  if (ha_savepoint(&thd, newsv)) return true;
 
-  newsv->prev = thd->get_transaction()->m_savepoints;
-  thd->get_transaction()->m_savepoints = newsv;
+  newsv->prev = thd.get_transaction()->m_savepoints;
+  thd.get_transaction()->m_savepoints = newsv;
 
   /*
     Remember locks acquired before the savepoint was set.
@@ -736,10 +730,10 @@ bool trans_savepoint(THD *thd, LEX_STRING name) {
     the last locked table. This allows to release some
     locks acquired during LOCK TABLES.
   */
-  newsv->mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  newsv->mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
-  if (thd->is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
-    thd->get_transaction()->get_transaction_write_set_ctx()->add_savepoint(
+  if (thd.is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
+    thd.get_transaction()->get_transaction_write_set_ctx()->add_savepoint(
         name.str);
   }
 
@@ -763,9 +757,9 @@ bool trans_savepoint(THD *thd, LEX_STRING name) {
   @retval true   Failure
 */
 
-bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
-  int res = false;
-  auto *const sv = *find_savepoint(*thd, name);
+bool trans_rollback_to_savepoint(THD &thd, LEX_STRING name) {
+  auto res = false;
+  auto *const sv = *find_savepoint(thd, name);
   DBUG_TRACE;
 
   if (sv == nullptr) {
@@ -773,17 +767,17 @@ bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
     return true;
   }
 
-  if (thd->get_transaction()->xid_state()->check_has_uncommitted_xa())
+  if (thd.get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  if (ha_rollback_to_savepoint(thd, sv))
+  if (ha_rollback_to_savepoint(&thd, sv))
     res = true;
-  else if (thd->get_transaction()->cannot_safely_rollback(
+  else if (thd.get_transaction()->cannot_safely_rollback(
                Transaction_ctx::SESSION) &&
-           !thd->slave_thread)
-    thd->get_transaction()->push_unsafe_rollback_warnings(*thd);
+           !thd.slave_thread)
+    thd.get_transaction()->push_unsafe_rollback_warnings(thd);
 
-  thd->get_transaction()->m_savepoints = sv;
+  thd.get_transaction()->m_savepoints = sv;
 
   /**
     Checking whether it is safe to release metadata locks acquired after
@@ -805,11 +799,11 @@ bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
       into binary log,
   */
 
-  if (!res && ha_rollback_to_savepoint_can_release_mdl(thd))
-    thd->mdl_context.rollback_to_savepoint(sv->mdl_savepoint);
+  if (!res && ha_rollback_to_savepoint_can_release_mdl(&thd))
+    thd.mdl_context.rollback_to_savepoint(sv->mdl_savepoint);
 
-  if (thd->is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
-    thd->get_transaction()
+  if (thd.is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
+    thd.get_transaction()
         ->get_transaction_write_set_ctx()
         ->rollback_to_savepoint(name.str);
   }
@@ -831,9 +825,9 @@ bool trans_rollback_to_savepoint(THD *thd, LEX_STRING name) {
   @retval true   Failure
 */
 
-bool trans_release_savepoint(THD *thd, LEX_STRING name) {
-  int res = false;
-  auto *const sv = *find_savepoint(*thd, name);
+bool trans_release_savepoint(THD &thd, LEX_STRING name) {
+  auto res = false;
+  auto *const sv = *find_savepoint(thd, name);
   DBUG_TRACE;
 
   if (sv == nullptr) {
@@ -841,15 +835,15 @@ bool trans_release_savepoint(THD *thd, LEX_STRING name) {
     return true;
   }
 
-  if (thd->get_transaction()->xid_state()->check_has_uncommitted_xa())
+  if (thd.get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  if (ha_release_savepoint(thd, sv)) res = true;
+  if (ha_release_savepoint(&thd, sv)) res = true;
 
-  thd->get_transaction()->m_savepoints = sv->prev;
+  thd.get_transaction()->m_savepoints = sv->prev;
 
-  if (thd->is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
-    thd->get_transaction()->get_transaction_write_set_ctx()->del_savepoint(
+  if (thd.is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
+    thd.get_transaction()->get_transaction_write_set_ctx()->del_savepoint(
         name.str);
   }
 

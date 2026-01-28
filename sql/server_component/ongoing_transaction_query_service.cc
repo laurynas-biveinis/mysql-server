@@ -191,7 +191,7 @@ class Get_running_transactions : public Do_THD_Impl {
       This works to our advantage in certain corner cases as it
       extends our gaze.
     */
-    TX_TRACKER_GET(tst);
+    TX_TRACKER_GET(*thd, tst);
     int blocked_by_trx_tracker =
         tst->get_trx_state() & (TX_EXPLICIT | TX_STMT_DML | TX_STMT_DDL);
 

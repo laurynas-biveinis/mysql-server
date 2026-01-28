@@ -3229,7 +3229,7 @@ bool Query_result_create::send_eof(THD *thd) {
     */
     if (!table->s->tmp_table) {
       thd->get_stmt_da()->set_overwrite_status(true);
-      error = trans_commit_stmt(thd) || trans_commit_implicit(thd);
+      error = trans_commit_stmt(*thd) || trans_commit_implicit(*thd);
       thd->get_stmt_da()->set_overwrite_status(false);
     }
 
@@ -3311,8 +3311,8 @@ void Query_result_create::drop_open_table(THD *thd) {
         function or trigger. OTOH in such contexts only creation of temporary
         tables is allowed.
       */
-      trans_rollback_stmt(thd);
-      if (thd->transaction_rollback_request) trans_rollback_implicit(thd);
+      trans_rollback_stmt(*thd);
+      if (thd->transaction_rollback_request) trans_rollback_implicit(*thd);
 
       quick_rm_table(thd, table_type, create_table->db,
                      create_table->table_name, 0);
@@ -3366,14 +3366,14 @@ void Query_result_create::abort_result_set(THD *thd) {
   }
 
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE)) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Rollback transaction both to clear THD::transaction_rollback_request
       (if it is set) and to synchronize DD state in cache and on disk (as
       statement rollback doesn't clear DD cache of modified uncommitted
       objects).
     */
-    trans_rollback_implicit(thd);
+    trans_rollback_implicit(*thd);
     if (m_post_ddl_ht) m_post_ddl_ht->post_ddl(thd);
   }
 }

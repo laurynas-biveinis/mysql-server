@@ -66,8 +66,8 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   assert(!m_sdi_patterns.empty());
 
   auto rbgrd = dd::sdi_utils::make_guard(thd, [&](THD *) {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
   });
 
   // Need to keep this alive until after commit/rollback has been done
@@ -202,7 +202,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
       });
 
   my_ok(*thd);
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(*thd) || trans_commit(*thd);
 }
 
 enum_sql_command Sql_cmd_import_table::sql_command_code() const {

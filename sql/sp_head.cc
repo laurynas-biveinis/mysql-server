@@ -3061,7 +3061,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
       }
 
       if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-        TX_TRACKER_GET(tst);
+        TX_TRACKER_GET(*thd, tst);
         tst->add_trx_state_from_thd(thd);
       }
     }
@@ -3075,7 +3075,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
 
     if (!thd->in_sub_stmt) {
       thd->get_stmt_da()->set_overwrite_status(true);
-      thd->is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+      thd->is_error() ? trans_rollback_stmt(*thd) : trans_commit_stmt(*thd);
       thd->get_stmt_da()->set_overwrite_status(false);
     }
 
@@ -3085,7 +3085,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
 
     if (!thd->in_sub_stmt) {
       if (thd->transaction_rollback_request) {
-        trans_rollback_implicit(thd);
+        trans_rollback_implicit(*thd);
         thd->mdl_context.release_transactional_locks();
       } else if (!thd->in_multi_stmt_transaction_mode())
         thd->mdl_context.release_transactional_locks();

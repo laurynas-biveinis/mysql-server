@@ -2632,7 +2632,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   */
   assert(!thd->in_sub_stmt);
   if (thd->transaction_rollback_request) {
-    trans_rollback_implicit(thd);
+    trans_rollback_implicit(*thd);
     thd->mdl_context.release_transactional_locks();
   }
 

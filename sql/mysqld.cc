@@ -2175,13 +2175,13 @@ static bool mysql_component_infrastructure_init() {
 
   if (persistent_dynamic_loader_init(thd.thd)) {
     LogErr(ERROR_LEVEL, ER_COMPONENTS_PERSIST_LOADER_BOOTSTRAP);
-    trans_rollback_stmt(thd.thd);
+    trans_rollback_stmt(*thd.thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd.thd);
+    trans_rollback(*thd.thd);
     sysd::notify("STATUS=Components initialization unsuccessful\n");
     return true;
   }
-  bool ret = trans_commit_stmt(thd.thd) || trans_commit(thd.thd);
+  bool ret = trans_commit_stmt(*thd.thd) || trans_commit(*thd.thd);
   sysd::notify("STATUS=Components initialization ",
                ret ? "unsuccessful" : "successful", "\n");
   return ret;

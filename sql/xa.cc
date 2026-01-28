@@ -604,7 +604,7 @@ bool applier_reset_xa_trans(THD &thd) {
     it needs to be restored to the session default value after having the
     XA transaction prepared.
   */
-  trans_reset_one_shot_chistics(&thd);
+  trans_reset_one_shot_chistics(thd);
 
   return thd.is_error();
 }

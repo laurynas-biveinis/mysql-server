@@ -711,10 +711,10 @@ bool commit_or_rollback_tablespace_change(THD *thd, dd::Tablespace *space,
   }
 
   if (error) {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
   } else {
-    error = trans_commit_stmt(thd) || trans_commit(thd);
+    error = trans_commit_stmt(*thd) || trans_commit(*thd);
   }
 
   if (!error || !release_mdl_on_commit_only) {

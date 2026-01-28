@@ -326,8 +326,8 @@ void reset_xa_connection(THD *thd) {
   trn_ctx->reset_scope(Transaction_ctx::STMT);
 
   thd->mdl_context.release_transactional_locks();
-  trans_reset_one_shot_chistics(thd);
-  trans_track_end_trx(thd);
+  trans_reset_one_shot_chistics(*thd);
+  trans_track_end_trx(*thd);
   // Needed to clear out savepoints, and to clear transaction context memory
   // root.
   trn_ctx->cleanup();

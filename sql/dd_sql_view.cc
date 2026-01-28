@@ -612,11 +612,11 @@ static bool open_views_and_update_metadata(
     if (commit_dd_changes) {
       Implicit_substatement_state_guard substatement_guard(thd);
       if (res) {
-        trans_rollback_stmt(thd);
+        trans_rollback_stmt(*thd);
         // Full rollback in case we have THD::transaction_rollback_request.
-        trans_rollback(thd);
+        trans_rollback(*thd);
       } else
-        res = trans_commit_stmt(thd) || trans_commit(thd);
+        res = trans_commit_stmt(*thd) || trans_commit(*thd);
     }
     if (res) {
       thd->lex = org_lex;

@@ -356,13 +356,13 @@ bool Event_db_repository::update_timing_fields_for_event(
   if (event == nullptr) return true;
 
   if (dd::update_event_time_and_status(&thd, event, last_executed, status)) {
-    trans_rollback_stmt(&thd);
+    trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(&thd);
+    trans_rollback(thd);
     return true;
   }
 
-  return trans_commit_stmt(&thd) || trans_commit(&thd);
+  return trans_commit_stmt(thd) || trans_commit(thd);
 }
 
 /**

@@ -5075,7 +5075,7 @@ bool Sys_var_transaction_read_only::session_update(THD *thd, set_var *var) {
     thd->tx_read_only = var->save_result.ulonglong_value;
 
     if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-      TX_TRACKER_GET(tst);
+      TX_TRACKER_GET(*thd, tst);
 
       if (var->type == OPT_DEFAULT)
         tst->set_read_flags(thd,

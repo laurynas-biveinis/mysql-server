@@ -537,7 +537,7 @@ retry:
       rollback due to deadlock.
     */
     assert(!thd->transaction_rollback_request);
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
     mysql_ha_close_table(*thd, hash_tables);
     goto retry;
@@ -763,7 +763,7 @@ ok:
     Always close statement transaction explicitly,
     so that the engine doesn't have to count locks.
   */
-  trans_commit_stmt(thd);
+  trans_commit_stmt(*thd);
   hash_tables->table->pos_in_table_list = hash_tables;
   mysql_unlock_tables(thd, lock);
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
@@ -773,7 +773,7 @@ ok:
   return false;
 
 err:
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   mysql_unlock_tables(thd, lock);
   table->cleanup_value_generator_items();
 err1:

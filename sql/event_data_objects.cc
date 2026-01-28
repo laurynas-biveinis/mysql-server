@@ -1184,7 +1184,7 @@ end:
         Drop should be executed as a separate transaction.
         Commit any open transaction before executing the drop event.
       */
-      ret = trans_commit_stmt(thd) || trans_commit(thd);
+      ret = trans_commit_stmt(*thd) || trans_commit(*thd);
 
       // Prevent InnoDB from automatically committing the InnoDB transaction
       // after updating the data-dictionary table.

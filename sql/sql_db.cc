@@ -370,8 +370,8 @@ class Create_db_cleanup_handler {
               data resides in innodb)
       */
       if (m_log_ddl) {
-        trans_rollback_stmt(m_thd);
-        trans_rollback(m_thd);
+        trans_rollback_stmt(*m_thd);
+        trans_rollback(*m_thd);
       } else {
         std::ignore = rm_dir_w_symlink(m_path, true);
       }
@@ -599,7 +599,7 @@ bool mysql_create_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     Do commit locally instead of relying on caller in order to be
     able to remove directory in case of failure.
   */
-  if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+  if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
 
   failed = false;
   my_ok(*thd, 1);
@@ -719,7 +719,7 @@ bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create_info) {
     in order to be sure that it is successful, before changing
     options of current database.
   */
-  if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+  if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
 
   /*
     Change collation options if the current database is being
@@ -864,7 +864,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
     */
     if (write_db_cmd_to_binlog(*thd, db.str, false)) return true;
 
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) return true;
 
     /* Fall-through to resetting current database in connection. */
   } else  // Schema found in DD
@@ -963,7 +963,7 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
     */
     if (!error) error = write_db_cmd_to_binlog(*thd, db.str, true);
 
-    if (!error) error = trans_commit_stmt(thd) || trans_commit(thd);
+    if (!error) error = trans_commit_stmt(*thd) || trans_commit(*thd);
 
     /*
       In case of error rollback the transaction in order to revert
@@ -971,14 +971,14 @@ bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists) {
       in SEs supporting atomic DDL, events and routines).
     */
     if (error) {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Play safe to be sure that THD::transaction_rollback_request is
         cleared before work-around code below is run. This also necessary
         to synchronize state of data-dicitionary on disk and in cache (to
         clear cache of uncommitted objects).
       */
-      trans_rollback_implicit(thd);
+      trans_rollback_implicit(*thd);
     }
 
     /*

@@ -509,8 +509,8 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
 void commit_and_close_mysql_tables(THD *thd) {
   /* Transaction rollback request by SE is unlikely. Still we handle it. */
   if (thd->transaction_rollback_request) {
-    trans_rollback_stmt(thd);
-    trans_rollback_implicit(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback_implicit(*thd);
   } else {
 #ifndef NDEBUG
     const bool res =
@@ -521,7 +521,7 @@ void commit_and_close_mysql_tables(THD *thd) {
           to stay around after metadata locks are released by
           close_mysql_tables() we need to do implicit commit here.
         */
-        trans_commit_stmt(thd) || trans_commit_implicit(thd);
+        trans_commit_stmt(*thd) || trans_commit_implicit(*thd);
     assert(res == false);
   }
 
@@ -640,11 +640,11 @@ static bool acl_end_trans_and_close_tables(
       Transaction rollback request by SE is unlikely. Still let us
       handle it and also do ACL reload if it happens.
     */
-    result = trans_rollback_stmt(thd);
-    result |= trans_rollback_implicit(thd);
+    result = trans_rollback_stmt(*thd);
+    result |= trans_rollback_implicit(*thd);
   } else {
-    result = trans_commit_stmt(thd);
-    result |= trans_commit_implicit(thd);
+    result = trans_commit_stmt(*thd);
+    result |= trans_commit_implicit(*thd);
   }
   close_thread_tables(thd);
   if (result || rollback_transaction) {

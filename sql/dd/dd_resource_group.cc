@@ -102,13 +102,13 @@ bool create_resource_group(THD *thd,
 
   // Write changes to dictionary.
   if (thd->dd_client()->store(resource_group.get())) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(*thd);
     return true;
   }
 
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(*thd) || trans_commit(*thd);
 }
 
 bool update_resource_group(THD *thd, const String_type &resource_grp_name,
@@ -133,13 +133,13 @@ bool update_resource_group(THD *thd, const String_type &resource_grp_name,
     return true;  // Error already logged.
 
   if (thd->dd_client()->update(resource_group)) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     // Full rollback we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(*thd);
     return true;
   }
 
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(*thd) || trans_commit(*thd);
 }
 
 bool drop_resource_group(THD *thd, const String_type resource_grp_name) {
@@ -161,12 +161,12 @@ bool drop_resource_group(THD *thd, const String_type resource_grp_name) {
 
   // Drop resource group.
   if (thd->dd_client()->drop(resource_group)) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(*thd);
     return true;
   }
 
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(*thd) || trans_commit(*thd);
 }
 }  // namespace dd

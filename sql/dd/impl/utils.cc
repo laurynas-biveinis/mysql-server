@@ -181,11 +181,11 @@ bool is_string_in_lowercase(const String_type &str, const CHARSET_INFO *cs) {
 bool end_transaction(THD *thd, bool error) {
   if (error) {
     // Rollback the statement before we can rollback the real transaction.
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
-  } else if (trans_commit_stmt(thd) || trans_commit(thd)) {
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
+  } else if (trans_commit_stmt(*thd) || trans_commit(*thd)) {
     error = true;
-    trans_rollback(thd);
+    trans_rollback(*thd);
   }
 
   // Close tables etc. and release MDL locks, regardless of error.

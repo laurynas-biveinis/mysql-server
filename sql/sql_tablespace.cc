@@ -157,9 +157,9 @@ class Rollback_guard {
     if (m_disabled) {
       return;
     }
-    trans_rollback_stmt(m_thd);
+    trans_rollback_stmt(*m_thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(m_thd);
+    trans_rollback(*m_thd);
 
     if (m_hton != nullptr && ddl_is_atomic(m_hton) &&
         m_hton->post_ddl != nullptr) {
@@ -179,7 +179,7 @@ bool complete_stmt(THD *thd, handlerton *hton, DISABLE_ROLLBACK &&dr,
     }
 
   /* Commit the statement and call storage engine's post-DDL hook. */
-  if (trans_commit_stmt(thd) || trans_commit(thd)) {
+  if (trans_commit_stmt(*thd) || trans_commit(*thd)) {
     return true;
   }
 
@@ -387,7 +387,7 @@ bool intermediate_commit_unless_atomic_ddl(THD *thd, handlerton *hton) {
   }
   /* purecov: begin inspected */
   const Implicit_substatement_state_guard substatement_guard{thd};
-  return (trans_commit_stmt(thd) || trans_commit(thd));
+  return (trans_commit_stmt(*thd) || trans_commit(*thd));
   /* purecov: end */
 }
 
@@ -632,8 +632,8 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
       }
 
       const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(thd);
-      (void)trans_commit(thd);
+      (void)trans_commit_stmt(*thd);
+      (void)trans_commit(*thd);
       /* purecov: end */
     }
     return true;
@@ -732,8 +732,8 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
       }
 
       const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(thd);
-      (void)trans_commit(thd);
+      (void)trans_commit_stmt(*thd);
+      (void)trans_commit(*thd);
       /* purecov: end */
     }
     return true;
@@ -1492,8 +1492,8 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
       }
 
       const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(thd);
-      (void)trans_commit(thd);
+      (void)trans_commit_stmt(*thd);
+      (void)trans_commit(*thd);
     }
     return true;
   }  // if (map_errors
@@ -1590,8 +1590,8 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   if (map_errors(ha_error, "ALTER UNDO TABLEPSPACE", &ts_info)) {
     if (!ddl_is_atomic(hton)) {
       const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(thd);
-      (void)trans_commit(thd);
+      (void)trans_commit_stmt(*thd);
+      (void)trans_commit(*thd);
     }
     return true;
   }  // if (map_errors
@@ -1690,8 +1690,8 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
       }
 
       const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(thd);
-      (void)trans_commit(thd);
+      (void)trans_commit_stmt(*thd);
+      (void)trans_commit(*thd);
     }
     return true;
   }  // if (map_errors

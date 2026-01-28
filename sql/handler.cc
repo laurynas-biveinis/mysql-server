@@ -4902,7 +4902,7 @@ void handler::mark_trx_read_write() {
       (thd->lex->sql_command != SQLCOM_END) &&
       (thd->lex->m_sql_cmd != nullptr) &&
       (thd->lex->m_sql_cmd->sql_cmd_type() == SQL_CMD_DDL)) {
-    TX_TRACKER_GET(tst);
+    TX_TRACKER_GET(*thd, tst);
     if (tst) tst->add_trx_state(thd, TX_STMT_DDL);
   }
 }
@@ -5285,7 +5285,7 @@ int ha_enable_transaction(THD *thd, bool on) {
       So, let's commit an open transaction (if any) now.
     */
     if (!(error = ha_commit_trans(thd, false)))
-      error = trans_commit_implicit(thd);
+      error = trans_commit_implicit(*thd);
   }
   return error;
 }

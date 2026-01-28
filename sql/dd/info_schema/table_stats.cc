@@ -147,8 +147,8 @@ bool store_statistics_record(THD *thd, T *object) {
 
   // Store tablespace object in dictionary
   if (thd->dd_client()->store(object)) {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
     /**
       It is ok to ignore ER_DUP_ENTRY, because there is possibility
       that another thread would have updated statistics in high
@@ -166,7 +166,7 @@ bool store_statistics_record(THD *thd, T *object) {
     so we can update statistics tables even if some other thread
     owns GRL, similarly to how ANALYZE TABLE is allowed to do this.
   */
-  return trans_commit_stmt(thd, true) || trans_commit(thd, true);
+  return trans_commit_stmt(*thd, true) || trans_commit(*thd, true);
 }
 
 template bool store_statistics_record(THD *thd, dd::Table_stat *);

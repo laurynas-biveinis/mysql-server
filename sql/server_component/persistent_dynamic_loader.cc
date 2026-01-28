@@ -168,7 +168,7 @@ static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
   (*table)->use_all_columns();
 
   if (table_intact.check(&thd, *table, &component_table_def)) {
-    trans_rollback_stmt(&thd);
+    trans_rollback_stmt(thd);
     close_mysql_tables(&thd);
     return true;
   }
@@ -384,7 +384,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
 
     TABLE *component_table;
     auto guard_close_tables = create_scope_guard([&thd] {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       close_mysql_tables(thd);
     });
 
@@ -444,7 +444,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
 
     guard.release();
     guard_close_tables.release();
-    trans_commit_stmt(thd);
+    trans_commit_stmt(*thd);
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);
@@ -502,7 +502,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     auto guard_close_tables = create_scope_guard([&thd, &copy_urn_map]() {
       /* Restoring back the component_id_by_urn */
       mysql_persistent_dynamic_loader_imp::component_id_by_urn = copy_urn_map;
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       close_mysql_tables(thd);
     });
 
@@ -553,7 +553,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     }
 
     guard_close_tables.release();
-    trans_commit_stmt(thd);
+    trans_commit_stmt(*thd);
     return false;
   } catch (...) {
     mysql_components_handle_std_exception(__func__);

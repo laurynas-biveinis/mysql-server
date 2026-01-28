@@ -2331,7 +2331,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
           in all storage engines including binary log and release all
           locks.
         */
-        trans_rollback_implicit(thd);
+        trans_rollback_implicit(*thd);
         thd->mdl_context.release_transactional_locks();
       }
       thd->cleanup_after_query();
@@ -2828,13 +2828,13 @@ retry:
 err:
   thd.in_lock_tables = false;
 
-  trans_rollback_stmt(&thd);
+  trans_rollback_stmt(thd);
   /*
     Need to end the current transaction, so the storage engine (InnoDB)
     can free its locks if LOCK TABLES locked some tables before finding
     that it can't lock a table in its list
   */
-  trans_rollback(&thd);
+  trans_rollback(thd);
   /* Close tables and release metadata locks. */
   close_thread_tables(&thd);
   assert(!thd.locked_tables_mode);
@@ -3355,10 +3355,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
       In this case we should not release metadata locks as the XA transaction
       will not be rolled back. Therefore we simply return here.
     */
-    if (trans_check_state(thd)) return -1;
+    if (trans_check_state(*thd)) return -1;
 
     /* Commit the normal transaction if one is active. */
-    if (trans_commit_implicit(thd)) return -1;
+    if (trans_commit_implicit(*thd)) return -1;
     /* Release metadata locks acquired in this transaction. */
     thd->mdl_context.release_transactional_locks();
   }
@@ -3388,7 +3388,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
   if (lex->create_info && lex->create_info->m_transactional_ddl &&
       !thd->slave_thread) {
     const Disable_binlog_guard binlog_guard(thd);
-    if (trans_begin(thd, MYSQL_START_TRANS_OPT_READ_WRITE)) return true;
+    if (trans_begin(*thd, MYSQL_START_TRANS_OPT_READ_WRITE)) return true;
   }
 
   /*
@@ -3910,8 +3910,8 @@ int mysql_execute_command(THD *thd, bool first_level) {
           Can we commit safely? If not, return to avoid releasing
           transactional metadata locks.
         */
-        if (trans_check_state(thd)) return -1;
-        res = trans_commit_implicit(thd);
+        if (trans_check_state(*thd)) return -1;
+        res = trans_commit_implicit(*thd);
         thd->locked_tables_list.unlock_locked_tables(thd);
         thd->mdl_context.release_transactional_locks();
         thd->variables.option_bits &= ~(OPTION_TABLE_LOCK);
@@ -3926,9 +3926,9 @@ int mysql_execute_command(THD *thd, bool first_level) {
         Can we commit safely? If not, return to avoid releasing
         transactional metadata locks.
       */
-      if (trans_check_state(thd)) return -1;
+      if (trans_check_state(*thd)) return -1;
       /* We must end the transaction first, regardless of anything */
-      res = trans_commit_implicit(thd);
+      res = trans_commit_implicit(*thd);
       thd->locked_tables_list.unlock_locked_tables(thd);
       /* Release transactional metadata locks. */
       thd->mdl_context.release_transactional_locks();
@@ -4327,7 +4327,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_BEGIN:
-      if (trans_begin(thd, lex->start_transaction_opt)) goto error;
+      if (trans_begin(*thd, lex->start_transaction_opt)) goto error;
       my_ok(*thd);
       break;
     case SQLCOM_COMMIT: {
@@ -4339,15 +4339,15 @@ int mysql_execute_command(THD *thd, bool first_level) {
       const bool tx_release =
           (lex->tx_release == TVL_YES ||
            (thd->variables.completion_type == 2 && lex->tx_release != TVL_NO));
-      if (trans_commit(thd)) goto error;
+      if (trans_commit(*thd)) goto error;
       thd->mdl_context.release_transactional_locks();
       /* Begin transaction with the same isolation level. */
       if (tx_chain) {
-        if (trans_begin(thd)) goto error;
+        if (trans_begin(*thd)) goto error;
       } else {
         /* Reset the isolation level and access mode if no chaining
          * transaction.*/
-        trans_reset_one_shot_chistics(thd);
+        trans_reset_one_shot_chistics(*thd);
       }
       /* Disconnect the current client connection. */
       if (tx_release) thd->killed = THD::KILL_CONNECTION;
@@ -4363,15 +4363,15 @@ int mysql_execute_command(THD *thd, bool first_level) {
       const bool tx_release =
           (lex->tx_release == TVL_YES ||
            (thd->variables.completion_type == 2 && lex->tx_release != TVL_NO));
-      if (trans_rollback(thd)) goto error;
+      if (trans_rollback(*thd)) goto error;
       thd->mdl_context.release_transactional_locks();
       /* Begin transaction with the same isolation level. */
       if (tx_chain) {
-        if (trans_begin(thd)) goto error;
+        if (trans_begin(*thd)) goto error;
       } else {
         /* Reset the isolation level and access mode if no chaining
          * transaction.*/
-        trans_reset_one_shot_chistics(thd);
+        trans_reset_one_shot_chistics(*thd);
       }
       /* Disconnect the current client connection. */
       if (tx_release) thd->killed = THD::KILL_CONNECTION;
@@ -4379,15 +4379,15 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_RELEASE_SAVEPOINT:
-      if (trans_release_savepoint(thd, lex->ident)) goto error;
+      if (trans_release_savepoint(*thd, lex->ident)) goto error;
       my_ok(*thd);
       break;
     case SQLCOM_ROLLBACK_TO_SAVEPOINT:
-      if (trans_rollback_to_savepoint(thd, lex->ident)) goto error;
+      if (trans_rollback_to_savepoint(*thd, lex->ident)) goto error;
       my_ok(*thd);
       break;
     case SQLCOM_SAVEPOINT:
-      if (trans_savepoint(thd, lex->ident)) goto error;
+      if (trans_savepoint(*thd, lex->ident)) goto error;
       my_ok(*thd);
       break;
     case SQLCOM_CREATE_PROCEDURE:
@@ -4955,11 +4955,11 @@ finish:
     /* report error issued during command execution */
     if ((thd->is_error() && !early_error_on_rep_command) ||
         (thd->variables.option_bits & OPTION_MASTER_SQL_ERROR))
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
     else {
       /* If commit fails, we should be able to reset the OK status. */
       thd->get_stmt_da()->set_overwrite_status(true);
-      trans_commit_stmt(thd);
+      trans_commit_stmt(*thd);
       thd->get_stmt_da()->set_overwrite_status(false);
     }
     /*
@@ -5004,7 +5004,7 @@ finish:
       one of storage engines (e.g. due to deadlock). Rollback transaction in
       all storage engines including binary log.
     */
-    trans_rollback_implicit(thd);
+    trans_rollback_implicit(*thd);
     thd->mdl_context.release_transactional_locks();
   } else if (stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END)) {
     /* No transaction control allowed in sub-statements. */
@@ -5012,7 +5012,7 @@ finish:
     /* If commit fails, we should be able to reset the OK status. */
     thd->get_stmt_da()->set_overwrite_status(true);
     /* Commit the normal transaction if one is active. */
-    trans_commit_implicit(thd);
+    trans_commit_implicit(*thd);
     thd->get_stmt_da()->set_overwrite_status(false);
     thd->mdl_context.release_transactional_locks();
   } else if (!thd->in_sub_stmt && !thd->in_multi_stmt_transaction_mode()) {
@@ -5036,7 +5036,7 @@ finish:
   // If the client wishes to have transaction state reported, we add whatever
   // is set on THD to our set here.
   {
-    TX_TRACKER_GET(tst);
+    TX_TRACKER_GET(*thd, tst);
 
     if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
       tst->add_trx_state_from_thd(thd);

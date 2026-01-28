@@ -538,12 +538,12 @@ static bool trans_intermediate_ddl_commit(THD &thd, bool error) {
   // Must be used for intermediate (but not final) DDL commits.
   const Implicit_substatement_state_guard substatement_guard(&thd);
   if (error) {
-    trans_rollback_stmt(&thd);
+    trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(&thd);
+    trans_rollback(thd);
     return true;
   }
-  return trans_commit_stmt(&thd) || trans_commit(&thd);
+  return trans_commit_stmt(thd) || trans_commit(thd);
 }
 
 /**
@@ -3456,7 +3456,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
             In theory, we also can update slave info atomically with binlog/
             GTID changes,
           */
-          if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
+          if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
             goto err_with_rollback;
         } else {
           /*
@@ -3471,7 +3471,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
           assert(drop_ctx.has_no_gtid_many_table_groups());
 
           thd->is_commit_in_middle_of_statement = true;
-          bool error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+          bool error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
           thd->is_commit_in_middle_of_statement = false;
 
           if (error) goto err_with_rollback;
@@ -3630,7 +3630,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
           the commit, we do it in the main query inside sql_load.
         */
         if (thd_sql_command(thd) != SQLCOM_LOAD) {
-          error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+          error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
         }
       } else {
         /*
@@ -3644,7 +3644,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
         assert(drop_ctx.has_no_gtid_many_table_groups());
 
         thd->is_commit_in_middle_of_statement = true;
-        error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+        error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
         thd->is_commit_in_middle_of_statement = false;
       }
 
@@ -3708,7 +3708,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       In theory, we can update slave info atomically with binlog/GTID
       changes here.
     */
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
       goto err_with_rollback;
 
     if (thd->locked_tables_mode)
@@ -3942,21 +3942,21 @@ err_with_rollback:
         GTID. Use guard class to disable this.
       */
       const Implicit_substatement_state_guard substatement_guard(thd);
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(thd);
+      trans_rollback(*thd);
     } else {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(thd);
+      trans_rollback(*thd);
     }
 
     for (handlerton *hton : *post_ddl_htons) hton->post_ddl(thd);
@@ -3992,8 +3992,8 @@ err_with_rollback:
       {
         const Disable_slave_info_update_guard substatement_guard(thd);
 
-        (void)trans_commit_stmt(thd);
-        (void)trans_commit_implicit(thd);
+        (void)trans_commit_stmt(*thd);
+        (void)trans_commit_implicit(*thd);
       }
     }
   }
@@ -11201,18 +11201,18 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       transactional DDL.
     */
     if (!result && !thd->is_plugin_fake_ddl())
-      result = trans_commit_stmt(thd) ||
+      result = trans_commit_stmt(*thd) ||
                (create_info->m_transactional_ddl ? false
-                                                 : trans_commit_implicit(thd));
+                                                 : trans_commit_implicit(*thd));
 
     if (result && !thd->is_plugin_fake_ddl()) {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(thd);
+      trans_rollback(*thd);
     }
 
     /*
@@ -12096,7 +12096,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
      and rollback in the main statement in sql_load. Same goes for post_ddl,
      skip it here. */
     if (!skip_post_ddl_operations) {
-      if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) goto err;
+      if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) goto err;
       if (post_ddl_ht) post_ddl_ht->post_ddl(thd);
     }
   }
@@ -12105,13 +12105,13 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
 err:
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE) &&
       !skip_post_ddl_operations) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(thd);
+    trans_rollback(*thd);
 
     if (post_ddl_ht) post_ddl_ht->post_ddl(thd);
   }
@@ -12325,11 +12325,11 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
 #endif
   }
 
-  if (!error) error = trans_commit_stmt(thd) || trans_commit_implicit(thd);
+  if (!error) error = trans_commit_stmt(*thd) || trans_commit_implicit(*thd);
 
   if (error) {
-    trans_rollback_stmt(thd);
-    trans_rollback_implicit(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback_implicit(*thd);
   }
 
   if (is_non_tmp_table && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
@@ -12468,8 +12468,8 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
   // This scope guard is responsible for rolling back the transaction in case of
   // any errors.
   auto rollback_guard = create_scope_guard([thd, cleanup] {
-    trans_rollback_stmt(thd);
-    trans_rollback_implicit(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback_implicit(*thd);
     cleanup();
   });
 
@@ -12687,7 +12687,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
                                  "Simulated failure during metadata update"),
                         true),
                        false) ||
-      trans_commit_stmt(thd) || trans_commit_implicit(thd)) {
+      trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) {
     if (thd_killed(thd)) {
       LogErr(SYSTEM_LEVEL, ER_SECONDARY_ENGINE_DDL_FAILED, full_tab_name,
              (is_load ? "secondary_load" : "secondary_unload"),
@@ -14720,7 +14720,7 @@ static bool mysql_inplace_alter_table(
       */
       const Implicit_substatement_state_guard substatement_guard(thd);
 
-      if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) goto cleanup2;
+      if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) goto cleanup2;
     }
   }
 
@@ -14857,7 +14857,7 @@ static bool mysql_inplace_alter_table(
       Commit ALTER TABLE. Needs to be done here and not in the callers
       (which do it anyway) to be able notify SE about changed table.
     */
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) goto cleanup2;
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) goto cleanup2;
 
     /* Call SE DDL post-commit hook. */
     if (db_type->post_ddl) db_type->post_ddl(thd);
@@ -14898,13 +14898,13 @@ cleanup:
 
 cleanup2:
 
-  (void)trans_rollback_stmt(thd);
+  (void)trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  (void)trans_rollback(thd);
+  (void)trans_rollback(*thd);
 
   if ((db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && db_type->post_ddl)
     db_type->post_ddl(thd);
@@ -16922,7 +16922,7 @@ static bool simple_rename_or_index_change(
       earlier. We need to do this before releasing/downgrading MDL.
     */
     if (!error && atomic_ddl)
-      error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+      error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
 
     if (!error) fk_invalidator.invalidate(thd);
   }
@@ -16936,8 +16936,8 @@ static bool simple_rename_or_index_change(
       cache and on disk. Also it is  needed in case we have
       THD::transaction_rollback_request.
     */
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
   }
 
   if (atomic_ddl && old_db_type->post_ddl) old_db_type->post_ddl(thd);
@@ -18136,8 +18136,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       require rollback in the caller. Also do full rollback in unlikely
       case we have THD::transaction_rollback_request.
     */
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
     return true;
   }
 
@@ -18721,7 +18721,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         thd, enum_implicit_substatement_guard_mode ::
                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
 
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
       goto err_new_table_cleanup;
   }
 
@@ -18758,14 +18758,14 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         new table version being emptied by statement rollback.
       */
       if (!thd->transaction_rollback_request) {
-        (void)trans_commit_stmt(thd);
-        (void)trans_commit_implicit(thd);
+        (void)trans_commit_stmt(*thd);
+        (void)trans_commit_implicit(*thd);
       }
       return true;
     }
 
     // Do implicit commit for consistency with non-temporary table case/
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) return true;
 
     goto end_temporary;
   }
@@ -18829,7 +18829,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(thd);
 
-    if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
+    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
       goto err_new_table_cleanup;
 
     // Safety, in-memory dd::Table is no longer totally correct.
@@ -18872,8 +18872,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         of table.
       */
       if (thd->transaction_rollback_request) {
-        trans_rollback_stmt(thd);
-        trans_rollback(thd);
+        trans_rollback_stmt(*thd);
+        trans_rollback(*thd);
       }
 
       if (!atomic_replace) {
@@ -19078,7 +19078,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
       /* Prevent intermediate commits to invoke commit order */
       const Implicit_substatement_state_guard substatement_guard(thd);
-      if (!atomic_replace && (trans_commit_stmt(thd) || trans_commit(thd)))
+      if (!atomic_replace && (trans_commit_stmt(*thd) || trans_commit(*thd)))
         goto err_with_mdl;
     }
   }
@@ -19145,7 +19145,7 @@ end_inplace_noop:
   }
 
   // Commit if it was not done before in order to be able to reopen tables.
-  if (atomic_replace && (trans_commit_stmt(thd) || trans_commit_implicit(thd)))
+  if (atomic_replace && (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)))
     goto err_with_mdl;
 
   if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && new_db_type->post_ddl)
@@ -19240,13 +19240,13 @@ err_new_table_cleanup:
         (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
     } else {
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(thd);
+      trans_rollback(*thd);
     }
     if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
         new_db_type->post_ddl)
@@ -19283,13 +19283,13 @@ err_with_mdl:
     if possible.
   */
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
   if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && new_db_type->post_ddl)
     new_db_type->post_ddl(thd);
   if ((old_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && old_db_type->post_ddl)
@@ -19388,8 +19388,8 @@ bool mysql_trans_commit_alter_copy_data(THD *thd) {
     And that InnoDB's internal latches are released, to avoid deadlock
     when waiting on other instances of the table before rename (Bug#54747).
   */
-  if (trans_commit_stmt(thd)) error = true;
-  if (trans_commit_implicit(thd)) error = true;
+  if (trans_commit_stmt(*thd)) error = true;
+  if (trans_commit_implicit(*thd)) error = true;
 
   return error;
 }
@@ -19876,7 +19876,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
           t->file->ha_rnd_end();
         }
       }
-      trans_rollback_stmt(thd);
+      trans_rollback_stmt(*thd);
       close_thread_tables(thd);
     }
 

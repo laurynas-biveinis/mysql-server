@@ -321,7 +321,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
     m_lex->cleanup(true);
     if (thd->in_sub_stmt == 0) {
       thd->get_stmt_da()->set_overwrite_status(true);
-      thd->is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+      thd->is_error() ? trans_rollback_stmt(*thd) : trans_commit_stmt(*thd);
       thd->get_stmt_da()->set_overwrite_status(false);
     }
     thd_proc_info(thd, "closing tables");
@@ -330,7 +330,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
 
     if (thd->in_sub_stmt == 0) {
       if (thd->transaction_rollback_request) {
-        trans_rollback_implicit(thd);
+        trans_rollback_implicit(*thd);
         thd->mdl_context.release_transactional_locks();
       } else if (!thd->in_multi_stmt_transaction_mode()) {
         thd->mdl_context.release_transactional_locks();
@@ -549,7 +549,7 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
       Transaction_ctx::STMT, parent_unsafe_rollback_flags);
 
   if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
+    TX_TRACKER_GET(*thd, tst);
     tst->add_trx_state_from_thd(thd);
   }
 

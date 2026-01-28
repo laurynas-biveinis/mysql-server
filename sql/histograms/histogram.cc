@@ -1825,8 +1825,8 @@ bool auto_update_table_histograms_from_background_thread(
   dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
   auto rollback_guard = create_scope_guard([&]() {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
   });
 
   Background_error_handler error_handler;
@@ -1925,7 +1925,7 @@ bool auto_update_table_histograms_from_background_thread(
   if (update_histograms(thd, &table, &settings, results)) return true;
 
   if (histograms::update_share_histograms(thd, &table) ||
-      trans_commit_stmt(thd) || trans_commit(thd)) {
+      trans_commit_stmt(*thd) || trans_commit(*thd)) {
     // Something went wrong when trying to update the table share with the new
     // histograms or when committing the modifications to the histograms to the
     // dictionary. We rollback any modifications to the histograms and request

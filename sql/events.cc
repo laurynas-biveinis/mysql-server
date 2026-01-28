@@ -435,7 +435,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_create_event_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_with_rollback;
 
   return false;
@@ -449,13 +449,13 @@ err_with_rollback:
     event_queue->drop_event(*thd, parse_data->dbname, parse_data->name);
   }
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return true;
 }
@@ -576,7 +576,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_alter_event_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_with_rollback;
 
   if (new_dbname != nullptr) {
@@ -604,13 +604,13 @@ err_with_rollback:
   DBUG_EXECUTE_IF("simulate_alter_event_failure",
                   my_error(ER_UNKNOWN_ERROR, MYF(0)););
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return true;
 }
@@ -682,7 +682,7 @@ bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_drop_event_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_with_rollback;
 
   if (event_queue) event_queue->drop_event(*thd, dbname, name);
@@ -699,13 +699,13 @@ err_with_rollback:
   DBUG_EXECUTE_IF("simulate_drop_event_failure",
                   my_error(ER_UNKNOWN_ERROR, MYF(0)););
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return true;
 }
@@ -1242,11 +1242,11 @@ static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
     }
   }
   if (error) {
-    trans_rollback_stmt(&thd);
+    trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(&thd);
+    trans_rollback(thd);
   } else
-    error = trans_commit_stmt(&thd) || trans_commit(&thd);
+    error = trans_commit_stmt(thd) || trans_commit(thd);
 
   // Note that locks are released here before the Auto_releaser
   // goes out of scope. This is safe since no cached objects were

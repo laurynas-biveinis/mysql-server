@@ -632,7 +632,7 @@ Table_access_impl::Table_access_impl(THD *thd, size_t count)
 
 Table_access_impl::~Table_access_impl() {
   if (m_in_tx) {
-    trans_rollback_stmt(m_child_thd);
+    trans_rollback_stmt(*m_child_thd);
   }
 
   close_thread_tables(m_child_thd);
@@ -859,7 +859,7 @@ void Table_access_impl::binlog_set(bool binlog) {
 int Table_access_impl::commit() {
   assert(m_in_tx);
   m_in_tx = false;
-  if (trans_commit_stmt(m_child_thd)) {
+  if (trans_commit_stmt(*m_child_thd)) {
     return 1;
   }
   return 0;
@@ -868,7 +868,7 @@ int Table_access_impl::commit() {
 int Table_access_impl::rollback() {
   assert(m_in_tx);
   m_in_tx = false;
-  if (trans_rollback_stmt(m_child_thd)) {
+  if (trans_rollback_stmt(*m_child_thd)) {
     return 1;
   }
   return 0;

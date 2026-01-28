@@ -55,10 +55,9 @@ enum enum_session_tracker {
 
 #define SESSION_TRACKER_END TRACK_TRANSACTION_STATE
 
-#define TX_TRACKER_GET(a)                                            \
-  Transaction_state_tracker *a =                                     \
-      (Transaction_state_tracker *)thd->session_tracker.get_tracker( \
-          TRANSACTION_INFO_TRACKER)
+#define TX_TRACKER_GET(thd, a)                                           \
+  auto *a = static_cast<Transaction_state_tracker *>(                    \
+      (thd).session_tracker.get_tracker(TRANSACTION_INFO_TRACKER))
 
 /**
   State_tracker

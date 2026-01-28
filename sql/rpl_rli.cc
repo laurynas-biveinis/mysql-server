@@ -1289,8 +1289,8 @@ void Relay_log_info::cleanup_context(THD &thd, bool error) {
     "context cleanup" function.
   */
   if (error) {
-    trans_rollback_stmt(&thd);  // if a "statement transaction"
-    trans_rollback(&thd);       // if a "real transaction"
+    trans_rollback_stmt(thd);  // if a "statement transaction"
+    trans_rollback(thd);       // if a "real transaction"
     thd.variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
   }
   if (rows_query_ev) {
@@ -1357,7 +1357,7 @@ void Relay_log_info::cleanup_context(THD &thd, bool error) {
     So, without the "if (error)" below, the isolation level might be reset
     in the middle of a pure row based transaction.
   */
-  if (error) trans_reset_one_shot_chistics(&thd);
+  if (error) trans_reset_one_shot_chistics(thd);
 }
 
 void Relay_log_info::clear_tables_to_lock() {
@@ -1404,7 +1404,7 @@ void Relay_log_info::clear_tables_to_lock() {
 void Relay_log_info::slave_close_thread_tables(THD &thd) {
   thd.get_stmt_da()->set_overwrite_status(true);
   DBUG_TRACE;
-  thd.is_error() ? trans_rollback_stmt(&thd) : trans_commit_stmt(&thd);
+  thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
   thd.get_stmt_da()->set_overwrite_status(false);
 
   close_thread_tables(&thd);
@@ -1421,7 +1421,7 @@ void Relay_log_info::slave_close_thread_tables(THD &thd) {
     automatically release metadata locks of the current statement.
   */
   if (thd.transaction_rollback_request) {
-    trans_rollback_implicit(&thd);
+    trans_rollback_implicit(thd);
     thd.mdl_context.release_transactional_locks();
   } else if (!thd.in_multi_stmt_transaction_mode())
     thd.mdl_context.release_transactional_locks();

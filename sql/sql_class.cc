@@ -549,7 +549,7 @@ THD::Attachable_trx::~Attachable_trx() {
   // (for example, when statement is killed just after tables are locked but
   // before any other operations on the table happes). We try not to rely on
   // it in other places on SQL-layer as well.
-  trans_commit_attachable(m_thd);
+  trans_commit_attachable(*m_thd);
 
   // Close all the tables that are open till now.
 
@@ -1342,7 +1342,7 @@ void THD::cleanup(void) {
     xa::Transaction_cache::detach(trn_ctx);
   } else {
     xs->set_state(XID_STATE::XA_NOTR);
-    trans_rollback(this);
+    trans_rollback(*this);
     xa::Transaction_cache::remove(trn_ctx);
   }
 

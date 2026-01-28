@@ -107,7 +107,7 @@ bool Locked_tables_list::init_locked_tables(THD *thd) {
   }
 
   if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(tst);
+    TX_TRACKER_GET(*thd, tst);
     tst->add_trx_state(thd, TX_LOCKED_TABLES);
   }
 
@@ -149,7 +149,7 @@ void Locked_tables_list::unlock_locked_tables(THD *thd)
     thd->leave_locked_tables_mode();
 
     if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-      TX_TRACKER_GET(tst);
+      TX_TRACKER_GET(*thd, tst);
       tst->clear_trx_state(thd, TX_LOCKED_TABLES);
     }
 

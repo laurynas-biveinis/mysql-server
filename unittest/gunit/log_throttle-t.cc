@@ -35,7 +35,7 @@ using my_testing::Server_initializer;
 int summary_count = 0;
 char last_query[10];
 
-static bool slow_logger(THD *, const char *query, size_t, bool, ulonglong,
+static bool slow_logger(THD &, const char *query, size_t, bool, ulonglong,
                         ulonglong) {
   summary_count++;
   strcpy(last_query, query);

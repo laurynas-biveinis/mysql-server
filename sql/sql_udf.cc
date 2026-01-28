@@ -564,11 +564,11 @@ static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
     SE (which is unlikely).
   */
   if (rollback_transaction) {
-    result = trans_rollback_stmt(&thd);
-    result = result || trans_rollback_implicit(&thd);
+    result = trans_rollback_stmt(thd);
+    result = result || trans_rollback_implicit(thd);
   } else {
-    result = trans_commit_stmt(&thd);
-    result = result || trans_commit_implicit(&thd);
+    result = trans_commit_stmt(thd);
+    result = result || trans_commit_implicit(thd);
   }
 
   /*

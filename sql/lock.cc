@@ -273,7 +273,7 @@ static void reset_lock_data(MYSQL_LOCK *sql_lock) {
 */
 
 static void track_table_access(THD *thd, TABLE **tables, size_t count) {
-  TX_TRACKER_GET(tst);
+  TX_TRACKER_GET(*thd, tst);
   enum enum_tx_state s;
 
   while (count--) {

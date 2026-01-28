@@ -379,16 +379,16 @@ void Sql_cmd_truncate_table::end_transaction(THD *thd, bool binlog_stmt,
   }
 
   if (!m_error)
-    m_error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+    m_error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
 
   if (m_error) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(thd);
+    trans_rollback(*thd);
   }
 }
 

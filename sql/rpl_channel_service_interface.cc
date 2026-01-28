@@ -1431,7 +1431,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
   */
   if (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) {
     assert(!(thd->server_status & SERVER_STATUS_IN_TRANS));
-    if (trans_begin(thd)) {
+    if (trans_begin(*thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
       if (thd_created) delete_surrogate_thread(*thd);
@@ -1455,7 +1455,7 @@ bool channel_change_source_connection_auto_failover(const char *channel,
     transaction is executed after changing SOURCE_CONNECTION_AUTO_FAILOVER.
   */
   if (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) {
-    if (trans_commit(thd)) {
+    if (trans_commit(*thd)) {
       unlock_slave_threads(mi);
       mi->channel_unlock();
       if (thd_created) delete_surrogate_thread(*thd);

@@ -445,10 +445,10 @@ void Event_queue::recalculate_activation_times(THD &thd) {
     }
 
     if (!ret)
-      ret = trans_commit_stmt(&thd) || trans_commit(&thd);
+      ret = trans_commit_stmt(thd) || trans_commit(thd);
     else {
-      trans_rollback_stmt(&thd);
-      trans_rollback(&thd);
+      trans_rollback_stmt(thd);
+      trans_rollback(thd);
     }
   }
   // Release locks taken before drop_event()

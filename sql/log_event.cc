@@ -5953,7 +5953,7 @@ void Xid_log_event::print(FILE *, PRINT_EVENT_INFO *print_event_info) const {
 bool Xid_log_event::do_commit(THD *thd_arg) {
   DBUG_EXECUTE_IF("dbug.reached_commit",
                   { DBUG_SET("+d,dbug.enabled_commit"); });
-  bool error = trans_commit(thd_arg); /* Automatically rolls back on error. */
+  bool error = trans_commit(*thd_arg); /* Automatically rolls back on error. */
   DBUG_EXECUTE_IF("crash_after_apply",
                   sql_print_information("Crashing crash_after_apply.");
                   DBUG_SUICIDE(););
@@ -5974,7 +5974,7 @@ bool Xid_log_event::do_commit(THD *thd_arg) {
     it needs to be restored to the session default value once the current
     transaction has been committed.
   */
-  trans_reset_one_shot_chistics(thd);
+  trans_reset_one_shot_chistics(*thd);
 
   /*
     Increment the global status commit count variable
@@ -10183,8 +10183,8 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd) {
       already. So there should be no need to rollback the transaction.
     */
     assert(!thd.transaction_rollback_request);
-    error |= ((error != 0) ? static_cast<int>(trans_rollback_stmt(&thd))
-                           : static_cast<int>(trans_commit_stmt(&thd)));
+    error |= ((error != 0) ? static_cast<int>(trans_rollback_stmt(thd))
+                           : static_cast<int>(trans_commit_stmt(thd)));
 
     /*
       Now what if this is not a transactional engine? we still need to

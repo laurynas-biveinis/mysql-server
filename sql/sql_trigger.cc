@@ -463,11 +463,11 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
   });
 
   if (result) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(*thd);
   } else {
-    if (!(result = trans_commit_stmt(thd)) && !(result = trans_commit(thd))) {
+    if (!(result = trans_commit_stmt(*thd)) && !(result = trans_commit(*thd))) {
       my_ok(*thd);
     }
   }
@@ -586,10 +586,10 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   });
 
   if (result) {
-    trans_rollback_stmt(thd);
-    trans_rollback(thd);
+    trans_rollback_stmt(*thd);
+    trans_rollback(*thd);
   } else {
-    if (!(result = trans_commit_stmt(thd)) && !(result = trans_commit(thd))) {
+    if (!(result = trans_commit_stmt(*thd)) && !(result = trans_commit(*thd))) {
 #ifdef HAVE_PSI_SP_INTERFACE
       /* Drop statistics for this stored program from performance schema. */
       MYSQL_DROP_SP(to_uint(enum_sp_type::TRIGGER), thd->lex->spname->m_db.str,

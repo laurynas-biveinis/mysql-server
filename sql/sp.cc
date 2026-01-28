@@ -927,7 +927,7 @@ bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_create_routine_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_report_with_rollback;
   sp_cache_invalidate();
 
@@ -938,13 +938,13 @@ err_report_with_rollback:
            sp->m_name.str);
 
 err_with_rollback:
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return true;
 }
@@ -1042,7 +1042,7 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_drop_routine_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_with_rollback;
 
 #ifdef HAVE_PSI_SP_INTERFACE
@@ -1072,13 +1072,13 @@ enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type,
   return SP_OK;
 
 err_with_rollback:
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return SP_DROP_FAILED;
 }
@@ -1227,7 +1227,7 @@ bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
 
   // Commit changes to the data-dictionary and binary log.
   if (DBUG_EVALUATE_IF("simulate_alter_routine_xcommit_failure", true, false) ||
-      trans_commit_stmt(thd) || trans_commit(thd))
+      trans_commit_stmt(*thd) || trans_commit(*thd))
     goto err_report_with_rollback;
   sp_cache_invalidate();
 
@@ -1237,13 +1237,13 @@ err_report_with_rollback:
   my_error(ER_SP_CANT_ALTER, MYF(0), SP_TYPE_STRING(type),
            thd->lex->spname->m_qname.str);
 
-  trans_rollback_stmt(thd);
+  trans_rollback_stmt(*thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(thd);
+  trans_rollback(*thd);
 
   return true;
 }

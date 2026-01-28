@@ -248,9 +248,9 @@ TEST_F(TableCacheBasicDeathTest, ManagerCreateAndDestroy) {
 
   // There should be two different caches in the manager
   Table_cache *cache_1, *cache_2, *cache_3;
-  cache_1 = table_cache_manager.get_cache(get_thd(0));
-  cache_2 = table_cache_manager.get_cache(get_thd(1));
-  cache_3 = table_cache_manager.get_cache(get_thd(2));
+  cache_1 = table_cache_manager.get_cache(*get_thd(0));
+  cache_2 = table_cache_manager.get_cache(*get_thd(1));
+  cache_3 = table_cache_manager.get_cache(*get_thd(2));
   EXPECT_TRUE(cache_1 != cache_2);
   // And not three !
   EXPECT_TRUE(cache_3 == cache_1);
@@ -274,7 +274,7 @@ TEST_F(TableCacheBasicDeathTest, ManagerCreateAndDestroy) {
 */
 void add_used_table(Table_cache *table_cache, THD *thd, TABLE *table) {
   table->s->increment_ref_count();
-  EXPECT_FALSE(table_cache->add_used_table(thd, table));
+  EXPECT_FALSE(table_cache->add_used_table(*thd, table));
 }
 
 /*
@@ -287,7 +287,7 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
   Mock_share share_1("share_1");
   TABLE *table_1 = share_1.create_table(thd);
 
-  Table_cache *table_cache = table_cache_manager.get_cache(thd);
+  Table_cache *table_cache = table_cache_manager.get_cache(*thd);
   table_cache->lock();
   add_used_table(table_cache, thd, table_1);
 
@@ -299,7 +299,7 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
   TABLE *table_2;
   TABLE_SHARE *share_2;
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
@@ -312,9 +312,9 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
 
   // We must be able to release TABLE into table cache and reuse it after
   // this.
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -325,7 +325,7 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
   EXPECT_EQ(0U, table_cache->cached_tables());
 
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
@@ -336,7 +336,7 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
   // Also it should be possible to remove unused TABLE from the cache
   // Add TABLE instance and mark it as unused
   add_used_table(table_cache, thd, table_1);
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   table_cache->remove_table(table_1);
 
@@ -344,7 +344,7 @@ TEST_F(TableCacheSingleCacheTest, CacheAddAndRemove) {
   EXPECT_EQ(0U, table_cache->cached_tables());
 
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
@@ -370,7 +370,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflow) {
   TABLE *table_2 = share_1.create_table(thd);
   TABLE *table_3 = share_2.create_table(thd);
 
-  Table_cache *table_cache = table_cache_manager.get_cache(thd);
+  Table_cache *table_cache = table_cache_manager.get_cache(*thd);
 
   table_cache->lock();
   add_used_table(table_cache, thd, table_1);
@@ -379,8 +379,8 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflow) {
   // There should be two TABLE instances in the cache.
   EXPECT_EQ(2U, table_cache->cached_tables());
 
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   // Still there should be two TABLE instances in the cache.
   EXPECT_EQ(2U, table_cache->cached_tables());
@@ -407,7 +407,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflow) {
   */
   EXPECT_EQ(3U, table_cache->cached_tables());
 
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_2);
 
   // The first table that gets released is expelled.
   EXPECT_EQ(2U, table_cache->cached_tables());
@@ -427,7 +427,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflow) {
 TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
   THD *thd = get_thd(0);
 
-  Table_cache *table_cache = table_cache_manager.get_cache(thd);
+  Table_cache *table_cache = table_cache_manager.get_cache(*thd);
 
   table_cache->lock();
 
@@ -437,7 +437,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
 
   // There should be no TABLE in cache, nor information about share.
   table_1 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_1 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
@@ -448,7 +448,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
   // There should be no unused TABLE in cache, but there should be
   // information about the share.
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
@@ -456,7 +456,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
   // There should be even no information about the share for which
   // TABLE was not added to cache.
   table_2 =
-      table_cache->get_table(thd, share_0.table_cache_key.str,
+      table_cache->get_table(*thd, share_0.table_cache_key.str,
                              share_0.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
@@ -467,24 +467,24 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
   // Still there should be no unused TABLE in cache, but there should
   // be information about the share.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
 
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // After releasing one of TABLE objects it should be possible to get
   // unused TABLE from cache.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
 
   // But only once!
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
@@ -492,27 +492,27 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
   // After releasing of both TABLE objects it should be possible to
   // get two unused TABLE objects from cache (for 'share_1').
   // There should be nothing for 'share_0'.
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   table_3 =
-      table_cache->get_table(thd, share_0.table_cache_key.str,
+      table_cache->get_table(*thd, share_0.table_cache_key.str,
                              share_0.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 != nullptr);
   EXPECT_TRUE(share_2 == &share_1);
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 != nullptr);
   EXPECT_TRUE(share_2 == &share_1);
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
@@ -530,7 +530,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndRelease) {
 TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   THD *thd = get_thd(0);
 
-  Table_cache *table_cache = table_cache_manager.get_cache(thd);
+  Table_cache *table_cache = table_cache_manager.get_cache(*thd);
 
   table_cache->lock();
 
@@ -540,14 +540,14 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
 
   // There should be no TABLE in cache, nor information about share.
   table_1 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_1 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
 
   // There should be no TABLE in cache for update either.
   table_1 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_1 == nullptr);
   EXPECT_TRUE(share_2 == nullptr);
@@ -564,7 +564,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // There should be no unused TABLE in cache, but there should be
   // information about the share.
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
@@ -572,12 +572,12 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // There should be no unused TABLE for update either (but again we
   // should be able to get information about the share).
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_2 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
 
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // Release doesn't increase counter of TABLE objects with fully-loaded
   // triggers.
@@ -587,7 +587,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // unused TABLE from cache for update, even though table triggers
   // are not fully loaded.
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_2 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -606,24 +606,24 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // Number of TABLE objects with fully-loaded triggers is 1 after the load.
   EXPECT_EQ(1U, table_cache->loaded_triggers_tables());
 
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // After the TABLE object with fully loaded triggers is released
   // to the cache it should be possible to get unused TABLE from
   // cache ready for update.
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_2 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_TRUE(table_1->triggers->has_load_been_finalized());
 
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // After releasing the TABLE object again, it should be possible to get
   // the same unused TABLE from cache even for read-only load.
   table_2 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_2 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -643,41 +643,41 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // There should be no unused TABLE for either read-only or update.
   // But we should be able to get information about the share.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == nullptr);
   EXPECT_TRUE(share_2 == &share_1);
 
   // Once this TABLE object without fully loaded triggers is released
   // it becomes usable for both read-only and update operations.
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_2);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_FALSE(table_3->triggers->has_load_been_finalized());
 
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_2);
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_FALSE(table_3->triggers->has_load_been_finalized());
 
   // Pretend that we have aborted update early and didn't load triggers.
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_2);
 
   // Release TABLE object with fully loaded triggers as well.
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // At this point we have two unused TABLE objects one with fully-loaded
   // triggers and one without.
@@ -688,7 +688,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // First, let us check that requests for TABLEs for read-only statements
   // prefer objects without fully-loaded triggers.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
@@ -697,7 +697,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // However, if such object not available TABLE with fully-loaded triggers
   // will do as well.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -705,18 +705,18 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
 
   // Rinse and repeat to demonstrate that this behavior is not dependent
   // on the order in which TABLE objects returned to cache.
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_FALSE(table_3->triggers->has_load_been_finalized());
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, false, &share_2);
   EXPECT_TRUE(table_3 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -724,11 +724,11 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
 
   // Requests for TABLE objects for updating statements should prefer
   // TABLE objects with fully-loaded triggers.
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
@@ -737,7 +737,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // However, if there are no such unused TABLE objects, TABLE without
   // fully-loaded triggers will do.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
@@ -745,18 +745,18 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
 
   // Repeat requests to show that this behavior doesn't depend on
   // the order in which tables were released.
-  table_cache->release_table(thd, table_2);
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_2);
+  table_cache->release_table(*thd, table_1);
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_1);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_TRUE(table_3->triggers->has_load_been_finalized());
 
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
@@ -772,8 +772,8 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // increased.
   EXPECT_EQ(2U, table_cache->loaded_triggers_tables());
 
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   // Releasing objects to the cache doesn't change counter of TABLEs
   // with fully-loaded triggers.
@@ -781,14 +781,14 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
 
   // Both unused TABLEs can be used for updating statements.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_1 || table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_TRUE(table_3->triggers->has_load_been_finalized());
 
   table_4 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_4 == table_1 || table_4 == table_2);
   EXPECT_TRUE(table_4 != table_3);
@@ -798,19 +798,19 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // Number of TABLE objects with fully loaded triggers stays the same.
   EXPECT_EQ(2U, table_cache->loaded_triggers_tables());
 
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
 
   // Also both unused TABLEs can be used for read-only statements.
   table_3 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_3 == table_1 || table_3 == table_2);
   EXPECT_TRUE(share_2 == &share_1);
   EXPECT_TRUE(table_3->triggers->has_load_been_finalized());
 
   table_4 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_2);
   EXPECT_TRUE(table_4 == table_1 || table_4 == table_2);
   EXPECT_TRUE(table_4 != table_3);
@@ -844,7 +844,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   TABLE *table_6, *table_7;
   TABLE_SHARE *share_3;
 
-  Table_cache *table_cache = table_cache_manager.get_cache(thd);
+  Table_cache *table_cache = table_cache_manager.get_cache(*thd);
 
   table_cache->lock();
   add_used_table(table_cache, thd, table_1);
@@ -867,9 +867,9 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   // There should be two TABLE instances with loaded triggers now.
   EXPECT_EQ(2U, table_cache->loaded_triggers_tables());
 
-  table_cache->release_table(thd, table_1);
-  table_cache->release_table(thd, table_2);
-  table_cache->release_table(thd, table_3);
+  table_cache->release_table(*thd, table_1);
+  table_cache->release_table(*thd, table_2);
+  table_cache->release_table(*thd, table_3);
 
   // Still there should be 3 TABLE instances in the cache
   // and 2 TABLE instances with triggers loaded.
@@ -899,7 +899,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Release TABLE to the cache, this causes LRU TABLE with
   // triggers (table_1) expelled.
-  table_cache->release_table(thd, table_4);
+  table_cache->release_table(*thd, table_4);
 
   // Total number of TABLE instances decreases.
   EXPECT_EQ(3U, table_cache->cached_tables());
@@ -911,14 +911,14 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   // got expelled. Acquire two TABLE objects with triggers which should have
   // remained.
   table_6 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_3);
   EXPECT_TRUE(table_6 == table_2);
   EXPECT_TRUE(share_3 == &share_1);
   EXPECT_TRUE(table_6->triggers->has_load_been_finalized());
 
   table_6 =
-      table_cache->get_table(thd, share_2.table_cache_key.str,
+      table_cache->get_table(*thd, share_2.table_cache_key.str,
                              share_2.table_cache_key.length, true, &share_3);
   EXPECT_TRUE(table_6 == table_4);
   EXPECT_TRUE(share_3 == &share_2);
@@ -931,7 +931,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Acquire remaining TABLE object for share_1 and load triggers for it.
   table_6 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_3);
   EXPECT_TRUE(table_6 == table_3);
   EXPECT_TRUE(share_3 == &share_1);
@@ -949,9 +949,9 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   EXPECT_EQ(3U, table_cache->loaded_triggers_tables());
 
   // Release all three TABLEs with triggers.
-  table_cache->release_table(thd, table_4);
-  table_cache->release_table(thd, table_2);
-  table_cache->release_table(thd, table_3);
+  table_cache->release_table(*thd, table_4);
+  table_cache->release_table(*thd, table_2);
+  table_cache->release_table(*thd, table_3);
 
   // The first table that gets released is expelled.
   EXPECT_EQ(2U, table_cache->cached_tables());
@@ -960,14 +960,14 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   // Two remaining TABLE objects (table_2 and table_3) should be still
   // reachable.
   table_6 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_3);
   EXPECT_TRUE(table_6 == table_2 || table_6 == table_3);
   EXPECT_TRUE(share_3 == &share_1);
   EXPECT_TRUE(table_6->triggers->has_load_been_finalized());
 
   table_7 =
-      table_cache->get_table(thd, share_1.table_cache_key.str,
+      table_cache->get_table(*thd, share_1.table_cache_key.str,
                              share_1.table_cache_key.length, true, &share_3);
   EXPECT_TRUE(table_7 == table_2 || table_7 == table_3);
   EXPECT_TRUE(table_7 != table_6);
@@ -1010,7 +1010,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Release TABLE with triggers, it will be expelled immediately (there
   // should not be double free).
-  table_cache->release_table(thd, table_2);
+  table_cache->release_table(*thd, table_2);
 
   // Both total and with triggers counters are decremented.
   EXPECT_EQ(4U, table_cache->cached_tables());
@@ -1025,7 +1025,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   EXPECT_EQ(2U, table_cache->loaded_triggers_tables());
 
   // Release TABLE sans triggers now.
-  table_cache->release_table(thd, table_1);
+  table_cache->release_table(*thd, table_1);
 
   // Only total number of TABLEs gets decremented.
   EXPECT_EQ(4U, table_cache->cached_tables());
@@ -1057,8 +1057,8 @@ TEST_F(TableCacheDoubleCacheTest, ManagerFreeAllUnused) {
   THD *thd_1 = get_thd(0);
   THD *thd_2 = get_thd(1);
 
-  Table_cache *table_cache_1 = table_cache_manager.get_cache(thd_1);
-  Table_cache *table_cache_2 = table_cache_manager.get_cache(thd_2);
+  Table_cache *table_cache_1 = table_cache_manager.get_cache(*thd_1);
+  Table_cache *table_cache_2 = table_cache_manager.get_cache(*thd_2);
 
   // There should be no TABLE instances in all cachea.
   EXPECT_EQ(0U, table_cache_manager.cached_tables());
@@ -1094,7 +1094,7 @@ TEST_F(TableCacheDoubleCacheTest, ManagerFreeAllUnused) {
   EXPECT_EQ(2U, table_cache_2->cached_tables());
   EXPECT_EQ(6U, table_cache_manager.cached_tables());
 
-  table_cache_1->release_table(thd_1, table_1);
+  table_cache_1->release_table(*thd_1, table_1);
 
   table_cache_manager.free_all_unused_tables();
 
@@ -1103,9 +1103,9 @@ TEST_F(TableCacheDoubleCacheTest, ManagerFreeAllUnused) {
   EXPECT_EQ(2U, table_cache_2->cached_tables());
   EXPECT_EQ(5U, table_cache_manager.cached_tables());
 
-  table_cache_1->release_table(thd_1, table_2);
-  table_cache_1->release_table(thd_1, table_3);
-  table_cache_2->release_table(thd_2, table_5);
+  table_cache_1->release_table(*thd_1, table_2);
+  table_cache_1->release_table(*thd_1, table_3);
+  table_cache_2->release_table(*thd_2, table_5);
 
   table_cache_manager.free_all_unused_tables();
 
@@ -1114,7 +1114,7 @@ TEST_F(TableCacheDoubleCacheTest, ManagerFreeAllUnused) {
   EXPECT_EQ(1U, table_cache_2->cached_tables());
   EXPECT_EQ(2U, table_cache_manager.cached_tables());
 
-  table_cache_1->release_table(thd_1, table_4);
+  table_cache_1->release_table(*thd_1, table_4);
 
   table_cache_manager.free_all_unused_tables();
 
@@ -1123,7 +1123,7 @@ TEST_F(TableCacheDoubleCacheTest, ManagerFreeAllUnused) {
   EXPECT_EQ(1U, table_cache_2->cached_tables());
   EXPECT_EQ(1U, table_cache_manager.cached_tables());
 
-  table_cache_2->release_table(thd_2, table_6);
+  table_cache_2->release_table(*thd_2, table_6);
 
   table_cache_manager.free_all_unused_tables();
 
@@ -1143,8 +1143,8 @@ TEST_F(TableCacheDoubleCacheTest, ManagerCachedTables) {
   THD *thd_1 = get_thd(0);
   THD *thd_2 = get_thd(1);
 
-  Table_cache *table_cache_1 = table_cache_manager.get_cache(thd_1);
-  Table_cache *table_cache_2 = table_cache_manager.get_cache(thd_2);
+  Table_cache *table_cache_1 = table_cache_manager.get_cache(*thd_1);
+  Table_cache *table_cache_2 = table_cache_manager.get_cache(*thd_2);
 
   // There should be no TABLE instances in all cachea.
   EXPECT_EQ(0U, table_cache_1->cached_tables());
@@ -1178,8 +1178,8 @@ TEST_F(TableCacheDoubleCacheTest, ManagerCachedTables) {
   EXPECT_EQ(2U, table_cache_2->cached_tables());
   EXPECT_EQ(5U, table_cache_manager.cached_tables());
 
-  table_cache_1->release_table(thd_1, table_1);
-  table_cache_2->release_table(thd_2, table_4);
+  table_cache_1->release_table(*thd_1, table_1);
+  table_cache_2->release_table(*thd_2, table_4);
 
   // There should be the same number of TABLE objects - 3 + 2
   EXPECT_EQ(3U, table_cache_1->cached_tables());
@@ -1238,8 +1238,8 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerLockAndUnlock) {
 
   // In addition to Table_cache_manager method we check this by
   // calling Table_cache methods and asserting state of LOCK_open.
-  Table_cache *cache_1 = table_cache_manager.get_cache(get_thd(0));
-  Table_cache *cache_2 = table_cache_manager.get_cache(get_thd(1));
+  Table_cache *cache_1 = table_cache_manager.get_cache(*get_thd(0));
+  Table_cache *cache_2 = table_cache_manager.get_cache(*get_thd(1));
 
   cache_1->assert_owner();
   cache_2->assert_owner();
@@ -1264,8 +1264,8 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
   THD *thd_1 = get_thd(0);
   THD *thd_2 = get_thd(1);
 
-  Table_cache *table_cache_1 = table_cache_manager.get_cache(thd_1);
-  Table_cache *table_cache_2 = table_cache_manager.get_cache(thd_2);
+  Table_cache *table_cache_1 = table_cache_manager.get_cache(*thd_1);
+  Table_cache *table_cache_2 = table_cache_manager.get_cache(*thd_2);
 
   Mock_share share_1("share_1");
   Mock_share share_2("share_2");
@@ -1282,7 +1282,7 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
   */
   add_used_table(table_cache_1, thd_1, table_1);
   add_used_table(table_cache_1, thd_1, table_2);
-  table_cache_1->release_table(thd_1, table_2);
+  table_cache_1->release_table(*thd_1, table_2);
   add_used_table(table_cache_1, thd_1, table_3);
   add_used_table(table_cache_2, thd_2, table_4);
   add_used_table(table_cache_2, thd_2, table_5);
@@ -1300,16 +1300,16 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
   // are in use.
 #ifndef NDEBUG
   EXPECT_DEATH_IF_SUPPORTED(
-      table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_ALL, &share_1),
+      table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_ALL, &share_1),
       ".*Assertion.*is_empty.*");
 #endif
 
-  table_cache_1->release_table(thd_1, table_1);
-  table_cache_2->release_table(thd_2, table_4);
+  table_cache_1->release_table(*thd_1, table_1);
+  table_cache_2->release_table(*thd_2, table_4);
 
   // After all tables for share_1 marked as unused freeing
   // all tables should succeed.
-  table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_ALL, &share_1);
+  table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_ALL, &share_1);
 
   // After all the tables for share_1 are freed, the reference count
   // should go down to 1. Not to 0, since Mock_share sets it to 1 in
@@ -1328,7 +1328,7 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
 
   add_used_table(table_cache_1, thd_1, table_1);
   add_used_table(table_cache_1, thd_1, table_2);
-  table_cache_1->release_table(thd_1, table_2);
+  table_cache_1->release_table(*thd_1, table_2);
   add_used_table(table_cache_2, thd_2, table_4);
 
   EXPECT_EQ(5U, table_cache_manager.cached_tables());
@@ -1338,15 +1338,15 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
   // has a TABLE object for it in used
 #ifndef NDEBUG
   EXPECT_DEATH_IF_SUPPORTED(
-      table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_NOT_OWN, &share_1),
+      table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_NOT_OWN, &share_1),
       ".*Assertion.*0.*");
 #endif
 
-  table_cache_2->release_table(thd_2, table_4);
+  table_cache_2->release_table(*thd_2, table_4);
 
   // After TABLE owned by thd_2 is marked as unused, the below
   // call should succeed.
-  table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_NOT_OWN, &share_1);
+  table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_NOT_OWN, &share_1);
 
   // We still have 1 TABLE object for share_1 in thd_1 and
   // 2 TABLE objects for share_2.
@@ -1359,21 +1359,21 @@ TEST_F(TableCacheDoubleCacheDeathTest, ManagerFreeTable) {
   table_4 = share_1.create_table(thd_2);
 
   add_used_table(table_cache_1, thd_1, table_2);
-  table_cache_1->release_table(thd_1, table_2);
+  table_cache_1->release_table(*thd_1, table_2);
   add_used_table(table_cache_2, thd_2, table_4);
 
   EXPECT_EQ(5U, table_cache_manager.cached_tables());
 
-  table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_UNUSED, &share_1);
+  table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_UNUSED, &share_1);
 
   // The above call should have been freed only 1 table.
   EXPECT_EQ(4U, table_cache_manager.cached_tables());
 
   // Mark all remaining TABLE objects for share_1 as unused
-  table_cache_1->release_table(thd_1, table_1);
-  table_cache_2->release_table(thd_2, table_4);
+  table_cache_1->release_table(*thd_1, table_1);
+  table_cache_2->release_table(*thd_2, table_4);
 
-  table_cache_manager.free_table(thd_1, TDC_RT_REMOVE_UNUSED, &share_1);
+  table_cache_manager.free_table(*thd_1, TDC_RT_REMOVE_UNUSED, &share_1);
 
   // The above call should free all unused TABLE objects for share_1.
   // Therefore only 2 objects for share_2 should be remaining
@@ -1409,8 +1409,8 @@ TEST_F(TableCacheDoubleCacheTest, Iterator) {
   // Attempt to iterate behind the end should not give anything.
   EXPECT_TRUE(it++ == nullptr);
 
-  Table_cache *table_cache_1 = table_cache_manager.get_cache(thd_1);
-  Table_cache *table_cache_2 = table_cache_manager.get_cache(thd_2);
+  Table_cache *table_cache_1 = table_cache_manager.get_cache(*thd_1);
+  Table_cache *table_cache_2 = table_cache_manager.get_cache(*thd_2);
   TABLE *table_1 = share_1.create_table(thd_1);
   TABLE *table_2 = share_1.create_table(thd_1);
   TABLE *table_3 = share_2.create_table(thd_1);
@@ -1454,7 +1454,7 @@ TEST_F(TableCacheDoubleCacheTest, Iterator) {
   EXPECT_TRUE(it++ == nullptr);
   EXPECT_TRUE(it++ == nullptr);
 
-  table_cache_1->release_table(thd_1, table_1);
+  table_cache_1->release_table(*thd_1, table_1);
 
   // We should be seeing only used TABLE objects, so two tables now
   it.rewind();

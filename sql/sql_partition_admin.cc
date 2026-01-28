@@ -465,13 +465,13 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
       reporting an error.
       Do this before we downgrade metadata locks.
     */
-    (void)trans_rollback_stmt(thd);
+    (void)trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    (void)trans_rollback(thd);
+    (void)trans_rollback(*thd);
     if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)
       hton->post_ddl(thd);
     (void)thd->locked_tables_list.reopen_tables(thd);
@@ -497,13 +497,13 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
           Partition_handler::exchange_partitions() might have done before
           reporting an error. Do this before we downgrade metadata locks.
         */
-        (void)trans_rollback_stmt(thd_arg);
+        (void)trans_rollback_stmt(*thd_arg);
         /*
           Full rollback in case we have THD::transaction_rollback_request
           and to synchronize DD state in cache and on disk (as statement
           rollback doesn't clear DD cache of modified uncommitted objects).
         */
-        (void)trans_rollback(thd_arg);
+        (void)trans_rollback(*thd_arg);
         /*
           Call SE post DDL hook. This handles both rollback and commit cases.
         */
@@ -521,7 +521,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
         return true;
       }
 
-      if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
+      if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) return true;
     } else {
       /*
         Close TABLE instances which were marked as old earlier and reopen
@@ -789,16 +789,16 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     }
   }
 
-  if (!error) error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
+  if (!error) error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
 
   if (error) {
-    trans_rollback_stmt(thd);
+    trans_rollback_stmt(*thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(thd);
+    trans_rollback(*thd);
   }
 
   if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)

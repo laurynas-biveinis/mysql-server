@@ -62,7 +62,7 @@ injector::transaction::transaction(THD *thd, bool calc_writeset_hash)
   */
   m_thd->clear_next_event_pos();
 
-  trans_begin(m_thd);
+  trans_begin(*m_thd);
 }
 
 /**
@@ -91,8 +91,8 @@ int injector::transaction::commit() {
     is committed by committing the statement transaction
     explicitly.
   */
-  trans_commit_stmt(m_thd);
-  if (!trans_commit(m_thd)) {
+  trans_commit_stmt(*m_thd);
+  if (!trans_commit(*m_thd)) {
     close_thread_tables(m_thd);
     m_thd->mdl_context.release_transactional_locks();
   }
@@ -114,8 +114,8 @@ int injector::transaction::commit() {
 
 int injector::transaction::rollback() {
   DBUG_TRACE;
-  trans_rollback_stmt(m_thd);
-  if (!trans_rollback(m_thd)) {
+  trans_rollback_stmt(*m_thd);
+  if (!trans_rollback(*m_thd)) {
     close_thread_tables(m_thd);
     if (!m_thd->locked_tables_mode)
       m_thd->mdl_context.release_transactional_locks();

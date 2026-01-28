@@ -138,8 +138,8 @@ bool Sql_cmd_create_srs::fill_srs(dd::Spatial_reference_system *srs) {
 /// @retval false Success.
 /// @retval true An error occurred.
 static bool rollback(THD &thd) {
-  bool error = trans_rollback_stmt(&thd);
-  error |= trans_rollback(&thd);
+  bool error = trans_rollback_stmt(thd);
+  error |= trans_rollback(thd);
   return error;
 }
 
@@ -159,7 +159,7 @@ static bool commit(THD &thd) {
     /* purecov: end */
   }
 
-  return (trans_commit_stmt(&thd) || trans_commit(&thd));
+  return (trans_commit_stmt(thd) || trans_commit(thd));
 }
 
 bool Sql_cmd_create_srs::execute(THD *thd) {

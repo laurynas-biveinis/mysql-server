@@ -569,11 +569,11 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
     close_thread_tables(thd);
     // End transaction
     if (success) {
-      success = !(trans_commit_stmt(thd) || trans_commit_implicit(thd));
+      success = !(trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
     }
     if (!success) {
-      trans_rollback_stmt(thd);
-      trans_rollback_implicit(thd);
+      trans_rollback_stmt(*thd);
+      trans_rollback_implicit(*thd);
     }
     tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_ref->db,
                      table_ref->table_name, false);
