@@ -1248,7 +1248,7 @@ err_report_with_rollback:
   return true;
 }
 
-bool lock_db_routines(THD *thd, const dd::Schema &schema) {
+bool lock_db_routines(THD &thd, const dd::Schema &schema) {
   DBUG_TRACE;
 
   // Vectors for names of stored functions, procedures and libraries of the
@@ -1256,11 +1256,11 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   std::vector<dd::String_type> func_names, proc_names, library_names;
 
   // Fetch names of stored functions, procedures and libraries of the schema.
-  if (thd->dd_client()->fetch_schema_component_names<dd::Function>(
+  if (thd.dd_client()->fetch_schema_component_names<dd::Function>(
           &schema, &func_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Procedure>(
+      thd.dd_client()->fetch_schema_component_names<dd::Procedure>(
           &schema, &proc_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Library>(
+      thd.dd_client()->fetch_schema_component_names<dd::Library>(
           &schema, &library_names))
     return true;
 
@@ -1268,7 +1268,7 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
     If lower_case_table_names == 2 then schema names should be lower cased for
     proper hash key comparisons.
   */
-  const char *schema_name = schema.name().c_str();
+  const auto *schema_name = schema.name().c_str();
   char schema_name_buf[NAME_LEN + 1];
   if (lower_case_table_names == 2) {
     my_stpcpy(schema_name_buf, schema_name);
@@ -1291,7 +1291,7 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
     for (const dd::String_type &name : names) {
       MDL_key mdl_key;
       dd::Routine::create_mdl_key(type, schema_name_str, name, &mdl_key);
-      MDL_request *mdl_request = new (&mdl_reqs_root) MDL_request;
+      auto *mdl_request = new (&mdl_reqs_root) MDL_request;
       MDL_REQUEST_INIT_BY_KEY(mdl_request, &mdl_key, MDL_EXCLUSIVE,
                               MDL_TRANSACTION);
       mdl_requests.push_front(mdl_request);
@@ -1302,8 +1302,8 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   add_requests_for_names(dd::Routine::RT_PROCEDURE, proc_names);
   add_requests_for_names(dd::Routine::RT_LIBRARY, library_names);
 
-  return thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout);
+  return thd.mdl_context.acquire_locks(&mdl_requests,
+                                       thd.variables.lock_wait_timeout);
 }
 
 /**
@@ -1316,20 +1316,20 @@ bool lock_db_routines(THD *thd, const dd::Schema &schema) {
   @retval  true        Error
 */
 
-bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
+bool sp_drop_db_routines(THD &thd, const dd::Schema &schema) {
   DBUG_TRACE;
 
-  bool is_routine_dropped = false;
+  auto is_routine_dropped = false;
 
   // Vectors for names of stored functions and procedures of the schema.
   std::vector<dd::String_type> func_names, proc_names, libraries_names;
 
   // Fetch names of stored functions and procedures of the schema.
-  if (thd->dd_client()->fetch_schema_component_names<dd::Function>(
+  if (thd.dd_client()->fetch_schema_component_names<dd::Function>(
           &schema, &func_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Procedure>(
+      thd.dd_client()->fetch_schema_component_names<dd::Procedure>(
           &schema, &proc_names) ||
-      thd->dd_client()->fetch_schema_component_names<dd::Library>(
+      thd.dd_client()->fetch_schema_component_names<dd::Library>(
           &schema, &libraries_names))
     return true;
 
@@ -1339,20 +1339,20 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
   auto drop_routines_by_names = [&](enum_sp_type type,
                                     const std::vector<dd::String_type> &names) {
     for (const dd::String_type &name : names) {
-      dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+      dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
       const dd::Routine *routine = nullptr;
 
       if (type == enum_sp_type::FUNCTION) {
-        if (thd->dd_client()->acquire<dd::Function>(schema.name().c_str(),
-                                                    name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Function>(schema.name().c_str(),
+                                                   name.c_str(), &routine))
           return true;
       } else if (type == enum_sp_type::PROCEDURE) {
-        if (thd->dd_client()->acquire<dd::Procedure>(schema.name().c_str(),
-                                                     name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Procedure>(schema.name().c_str(),
+                                                    name.c_str(), &routine))
           return true;
       } else if (type == enum_sp_type::LIBRARY) {
-        if (thd->dd_client()->acquire<dd::Library>(schema.name().c_str(),
-                                                   name.c_str(), &routine))
+        if (thd.dd_client()->acquire<dd::Library>(schema.name().c_str(),
+                                                  name.c_str(), &routine))
           return true;
       } else {
         assert(false);  // Unknown type.
@@ -1364,7 +1364,7 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
         return true;
       });
 
-      if (routine == nullptr || thd->dd_client()->drop(routine)) {
+      if (routine == nullptr || thd.dd_client()->drop(routine)) {
         assert(routine != nullptr);
         my_error(ER_SP_DROP_FAILED, MYF(0), SP_TYPE_STRING(type), name.c_str());
         return true;
@@ -1375,7 +1375,7 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema) {
                         {const_cast<char *>(name.c_str()), name.length()},
                         false);
 
-        if (mark_referencing_views_invalid(thd, &fn_name, &foreach_fn_root))
+        if (mark_referencing_views_invalid(&thd, &fn_name, &foreach_fn_root))
           return true;
 
         foreach_fn_root.ClearForReuse();

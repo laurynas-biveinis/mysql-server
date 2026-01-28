@@ -170,7 +170,7 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
 };
 
 /* Drop all routines in database 'db' */
-bool sp_drop_db_routines(THD *thd, const dd::Schema &schema);
+bool sp_drop_db_routines(THD &thd, const dd::Schema &schema);
 
 /**
    Acquires exclusive metadata lock on all stored routines in the
@@ -182,7 +182,7 @@ bool sp_drop_db_routines(THD *thd, const dd::Schema &schema);
    @retval  false  Success
    @retval  true   Failure
  */
-bool lock_db_routines(THD *thd, const dd::Schema &schema);
+bool lock_db_routines(THD &thd, const dd::Schema &schema);
 
 sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
                          sp_cache **cp, bool cache_only);
