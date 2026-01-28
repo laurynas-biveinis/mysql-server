@@ -152,7 +152,7 @@ bool sp_rcontext::set_return_value(THD *thd, bool standalone,
 
   m_return_value_set = true;
 
-  return sp_eval_expr(thd, standalone, m_return_value_fld, return_value_item);
+  return sp_eval_expr(*thd, standalone, m_return_value_fld, return_value_item);
 }
 
 bool sp_rcontext::push_cursor(sp_instr_cpush *i) {
@@ -409,7 +409,7 @@ bool sp_rcontext::set_variable(THD *thd, bool standalone, Field *field,
     field->set_null();
     return false;
   }
-  return sp_eval_expr(thd, standalone, field, value);
+  return sp_eval_expr(*thd, standalone, field, value);
 }
 
 Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
@@ -428,8 +428,8 @@ Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
 
 bool sp_rcontext::set_case_expr(THD *thd, bool standalone, int case_expr_id,
                                 Item **case_expr_item_ptr) {
-  Item *case_expr_item =
-      sp_prepare_func_item(thd, standalone, case_expr_item_ptr);
+  auto *const case_expr_item =
+      sp_prepare_func_item(*thd, standalone, case_expr_item_ptr);
   if (case_expr_item == nullptr) return true;
 
   if (!m_case_expr_holders[case_expr_id] ||

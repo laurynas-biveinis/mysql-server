@@ -155,7 +155,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   thd->binlog_invoker();
 
   bool sp_already_exists = false;
-  if (sp_create_routine(thd, &sp, thd->lex->definer, m_if_not_exists,
+  if (sp_create_routine(*thd, &sp, thd->lex->definer, m_if_not_exists,
                         sp_already_exists)) {
     return true;
   }
@@ -183,7 +183,7 @@ bool Sql_cmd_alter_library::execute(THD *thd) {
   chistics.comment = to_lex_cstring(m_comment);
 
   /* Conditionally writes to binlog */
-  if (sp_update_routine(thd, enum_sp_type::LIBRARY, m_name, &chistics))
+  if (sp_update_routine(*thd, enum_sp_type::LIBRARY, m_name, &chistics))
     return true;
 
   my_ok(*thd);
@@ -196,8 +196,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
     return true;
   }
 
-  const enum_sp_return_code sp_result =
-      sp_drop_routine(thd, enum_sp_type::LIBRARY, m_name);
+  const auto sp_result = sp_drop_routine(*thd, enum_sp_type::LIBRARY, m_name);
 
   if (remove_automatic_sp_privileges(*thd, enum_sp_type::LIBRARY,
                                      sp_result == SP_DOES_NOT_EXISTS,

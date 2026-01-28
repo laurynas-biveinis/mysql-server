@@ -201,7 +201,7 @@ bool sp_exists_library(THD *thd, sp_name *name);
 
 bool sp_exist_routines(THD *thd, Table_ref *procs, enum_sp_type sp_type);
 
-bool sp_show_create_routine(THD *thd, enum_sp_type type, sp_name *name);
+bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name);
 
 enum_sp_return_code db_load_routine(
     THD *thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
@@ -211,13 +211,13 @@ enum_sp_return_code db_load_routine(
     const char *definer_host, longlong created, longlong modified,
     Stored_program_creation_ctx *creation_ctx);
 
-bool sp_create_routine(THD *thd, sp_head *sp, const LEX_USER *definer,
+bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
                        bool if_not_exists, bool &sp_already_exists);
 
-bool sp_update_routine(THD *thd, enum_sp_type type, sp_name *name,
+bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
                        st_sp_chistics *chistics);
 
-enum_sp_return_code sp_drop_routine(THD *thd, enum_sp_type type, sp_name *name);
+enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type, sp_name *name);
 
 /**
   Structure that represents element in the set of stored routines
@@ -409,12 +409,12 @@ bool sp_check_name(LEX_STRING *ident);
 Table_ref *sp_add_to_query_tables(THD *thd, LEX *lex, const char *db,
                                   const char *name);
 
-Item *sp_prepare_func_item(THD *thd, bool standalone, Item **it_addr);
+Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr);
 
-bool sp_eval_expr(THD *thd, bool standalone, Field *result_field,
+bool sp_eval_expr(THD &thd, bool standalone, Field *result_field,
                   Item **expr_item_ptr);
 
-String *sp_get_item_value(THD *thd, Item *item, String *str);
+String *sp_get_item_value(THD &thd, Item *item, String *str);
 
 ///////////////////////////////////////////////////////////////////////////
 

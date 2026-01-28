@@ -9681,7 +9681,7 @@ bool Item_trigger_field::eq(const Item *item) const {
 }
 
 bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
-  Item *item = sp_prepare_func_item(thd, true, it);
+  auto *const item = sp_prepare_func_item(*thd, true, it);
   if (item == nullptr) return true;
 
   if (!fixed) {

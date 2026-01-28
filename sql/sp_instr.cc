@@ -247,7 +247,7 @@ static bool subst_spvars(THD &thd, sp_instr *instr, LEX_CSTRING query_str) {
     if (res) break;
 
     val = (*splocal)->this_item();
-    str_value = sp_get_item_value(&thd, val, &str_value_holder);
+    str_value = sp_get_item_value(thd, val, &str_value_holder);
     if (str_value)
       res |= qbuf.append(*str_value);
     else
@@ -1279,7 +1279,7 @@ bool sp_instr_jump_if_not::exec_core(THD *thd, uint *nextp) {
   assert(m_expr_item != nullptr);
 
   // LEX of instruction keeps execution state of the expression evaluation
-  Item *item = sp_prepare_func_item(thd, true, &m_expr_item);
+  auto *const item = sp_prepare_func_item(*thd, true, &m_expr_item);
   if (item == nullptr) return true;
 
   *nextp = item->val_bool() ? get_ip() + 1 : m_dest;
@@ -1362,7 +1362,7 @@ bool sp_instr_jump_case_when::exec_core(THD *thd, uint *nextp) {
   assert(m_eq_item != nullptr);
 
   // LEX of instruction keeps execution state of the case expression
-  Item *item = sp_prepare_func_item(thd, true, &m_eq_item);
+  auto *const item = sp_prepare_func_item(*thd, true, &m_eq_item);
   if (item == nullptr) return true;
 
   *nextp = item->val_bool() ? get_ip() + 1 : m_dest;

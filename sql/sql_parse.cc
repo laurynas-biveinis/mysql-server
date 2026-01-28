@@ -4500,7 +4500,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
       bool sp_already_exists = false;
       if (!(res = sp_create_routine(
-                thd, lex->sphead, thd->lex->definer,
+                *thd, lex->sphead, thd->lex->definer,
                 thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
                 sp_already_exists))) {
         if (!sp_already_exists) {
@@ -4534,7 +4534,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         already puts on CREATE FUNCTION.
       */
       /* Conditionally writes to binlog */
-      res = sp_update_routine(thd, sp_type, lex->spname, &lex->sp_chistics);
+      res = sp_update_routine(*thd, sp_type, lex->spname, &lex->sp_chistics);
       if (res || thd->killed) goto error;
 
       my_ok(*thd);
@@ -4589,8 +4589,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         goto error;
 
       /* Conditionally writes to binlog */
-      const enum_sp_return_code sp_result =
-          sp_drop_routine(thd, sp_type, lex->spname);
+      const auto sp_result = sp_drop_routine(*thd, sp_type, lex->spname);
 
       if (remove_automatic_sp_privileges(
               *thd, sp_type, sp_result == SP_DOES_NOT_EXISTS, db, name)) {

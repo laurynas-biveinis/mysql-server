@@ -2851,7 +2851,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
 
       if (arg_no) binlog_buf.append(',');
 
-      str_value = sp_get_item_value(thd, func_runtime_ctx->get_item(arg_no),
+      str_value = sp_get_item_value(*thd, func_runtime_ctx->get_item(arg_no),
                                     &str_value_holder);
 
       if (str_value)
