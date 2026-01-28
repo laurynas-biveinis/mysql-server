@@ -1322,7 +1322,7 @@ void Relay_log_info::cleanup_context(THD &thd, bool error) {
                               xid_state->has_state(XID_STATE::XA_ACTIVE) ||
                                   xid_state->has_state(XID_STATE::XA_IDLE)));
 
-      xa_trans_force_rollback(&thd);
+      xa_trans_force_rollback(thd);
       xid_state->reset();
       cleanup_trans_state(thd);
       if (thd.is_engine_ha_data_detached()) thd.rpl_reattach_engine_ha_data();

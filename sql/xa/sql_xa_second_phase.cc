@@ -38,7 +38,7 @@ bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD *thd) {
   // XID_STATE object used in the TC_LOG/handler execution stack
   auto thd_xs = thd->get_transaction()->xid_state();
   this->m_detached_trx_context =
-      find_trn_for_recover_and_check_its_state(thd, this->m_xid, thd_xs);
+      find_trn_for_recover_and_check_its_state(*thd, this->m_xid, thd_xs);
 
   if (this->m_detached_trx_context == nullptr) return (this->m_result = true);
 
@@ -87,11 +87,11 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     ROLLBACK statement being executed concurrently from parallel session with
     the same xid value.
   */
-  if (find_trn_for_recover_and_check_its_state(thd, this->m_xid, thd_xs) ==
+  if (find_trn_for_recover_and_check_its_state(*thd, this->m_xid, thd_xs) ==
       nullptr)
     return (this->m_result = true);
 
-  if (acquire_mandatory_metadata_locks(thd, this->m_xid)) {
+  if (acquire_mandatory_metadata_locks(*thd, this->m_xid)) {
     /*
       We can't rollback an XA transaction on lock failure due to
       Innodb redo log and bin log update is involved in rollback.

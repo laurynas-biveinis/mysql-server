@@ -107,7 +107,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
        the transaction is waiting to get a lock, this is only reached before the
        XA prepare. So it is correct to rollback here.
     */
-    xa_trans_force_rollback(thd);
+    xa_trans_force_rollback(*thd);
     res = thd->is_error();
   } else if (xid_state->has_state(XID_STATE::XA_IDLE) &&
              m_xa_opt == XA_ONE_PHASE) {

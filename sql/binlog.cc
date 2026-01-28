@@ -2688,7 +2688,7 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
     since this will release locks and allow other transactions to
     start executing.
   */
-  if (is_xa_rollback(thd)) {
+  if (is_xa_rollback(*thd)) {
     auto xs = thd->get_transaction()->xid_state();
 
     assert(all || !xs->is_binlogged() ||
@@ -2744,7 +2744,7 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
       auto xs = thd->get_transaction()->xid_state();
       std::string query{"ROLLBACK"};
 
-      if (is_xa_rollback(thd)) {
+      if (is_xa_rollback(*thd)) {
         /* this block is relevant only for not prepared yet and "local" xa trx
          */
         assert(
@@ -2848,7 +2848,7 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
 
     // Inform hook listeners that a XA ROLLBACK did commit, that
     // is, did log a transaction to the binary log.
-    if (!error && is_xa_rollback(thd))
+    if (!error && is_xa_rollback(*thd))
       (void)RUN_HOOK(transaction, after_commit, (thd, all));
   }
 
@@ -2871,7 +2871,7 @@ end:
   // The caches may be empty if an `XA ROLLBACK` was issued just after `XA
   // END`. In that case, the BCG will not be invoked and we need to
   // rollback in SEs and finalize GTID state.
-  if (!error && !stuff_logged && is_xa_rollback(thd)) {
+  if (!error && !stuff_logged && is_xa_rollback(*thd)) {
     error = trx_coordinator::rollback_in_engines(thd, all);
     if (!error && !thd->is_error()) {
       /*
@@ -7076,7 +7076,7 @@ int MYSQL_BIN_LOG::prepare(THD *thd, bool all) {
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_ha_prepare_low");
   // Invoke `commit` if we're dealing with `XA PREPARE` in order to use BCG
   // to write the event to file.
-  if (!error && all && is_xa_prepare(thd)) return this->commit(thd, true);
+  if (!error && all && is_xa_prepare(*thd)) return this->commit(thd, true);
 
   return error;
 }
@@ -10742,7 +10742,7 @@ void finish_transaction_in_engines(THD *thd, bool all, bool run_after_commit) {
   if (thd->get_transaction()->m_flags.commit_low) {
     if (trx_coordinator::commit_in_engines(thd, all, run_after_commit))
       thd->commit_error = THD::CE_COMMIT_ERROR;
-  } else if (is_xa_rollback(thd)) {
+  } else if (is_xa_rollback(*thd)) {
     if (trx_coordinator::rollback_in_engines(thd, all))
       thd->commit_error = THD::CE_COMMIT_ERROR;
   }

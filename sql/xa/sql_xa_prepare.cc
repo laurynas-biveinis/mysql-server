@@ -103,7 +103,7 @@ bool Sql_cmd_xa_prepare::execute(THD *thd) {
 
   if (!st) {
     if (!thd->is_engine_ha_data_detached() ||
-        !(st = applier_reset_xa_trans(thd)))
+        !(st = applier_reset_xa_trans(*thd)))
       my_ok(*thd);
   }
 

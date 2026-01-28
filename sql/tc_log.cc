@@ -178,7 +178,7 @@ int trx_coordinator::set_prepared_in_tc_in_engines(THD *thd, bool all) {
 }
 
 bool trx_coordinator::should_statement_set_prepared_in_tc(THD *thd) {
-  return is_xa_prepare(thd);
+  return is_xa_prepare(*thd);
 }
 
 namespace {

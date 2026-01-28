@@ -2114,7 +2114,7 @@ int ha_rollback_low(THD *thd, bool all) {
     Sql_cmd_xa_prepare::process_xa_prepare() is handled.
   */
   if (all && thd->transaction_rollback_request && thd->is_error())
-    trn_ctx->xid_state()->set_error(thd);
+    trn_ctx->xid_state()->set_error(*thd);
 
   (void)RUN_HOOK(transaction, after_rollback, (thd, all));
   return error;
@@ -2382,15 +2382,15 @@ int ha_prepare_low(THD *thd, bool all) {
     for (auto const &ha_info : ha_list) {
       if (!ha_info.is_trx_read_write() &&  // Do not call two-phase commit if
                                            // transaction is read-only
-          !thd_holds_xa_transaction(thd))  // but only if is not an XA
-                                           // transaction
+          !thd_holds_xa_transaction(*thd))  // but only if is not an XA
+                                            // transaction
         continue;
 
       auto ht = ha_info.ht();
       const int err = ht->prepare(ht, thd, all);
       if (err) {
         if (!thd_holds_xa_transaction(
-                thd)) {  // If XA PREPARE, let error be handled by caller
+                *thd)) {  // If XA PREPARE, let error be handled by caller
           char errbuf[MYSQL_ERRMSG_SIZE];
           my_error(ER_ERROR_DURING_COMMIT, MYF(0), err,
                    my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
