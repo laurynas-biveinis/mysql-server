@@ -5125,10 +5125,10 @@ ST_SCHEMA_TABLE *get_schema_table(enum enum_schema_tables schema_table_idx) {
   @retval  NULL           Can't create table
 */
 
-static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
-  int field_count = 0;
+static TABLE *create_schema_table(THD &thd, Table_ref *table_list) {
+  auto field_count = 0;
   TABLE *table;
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   ST_SCHEMA_TABLE *schema_table = table_list->schema_table;
   ST_FIELD_INFO *fields_info = schema_table->fields_info;
   CHARSET_INFO *cs = system_charset_info;
@@ -5214,15 +5214,15 @@ static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
     item->set_nullable(fields_info->field_flags & MY_I_S_MAYBE_NULL);
     field_count++;
   }
-  Temp_table_param *tmp_table_param = new (thd->mem_root) Temp_table_param;
+  auto *tmp_table_param = new (thd.mem_root) Temp_table_param;
   if (!tmp_table_param) return nullptr;
 
   tmp_table_param->table_charset = cs;
   tmp_table_param->func_count = field_count;
   tmp_table_param->schema_table = true;
-  Query_block *query_block = thd->lex->current_query_block();
+  auto *query_block = thd.lex->current_query_block();
   if (!(table = create_tmp_table(
-            thd, tmp_table_param, fields, /*group=*/nullptr, false, false,
+            &thd, tmp_table_param, fields, /*group=*/nullptr, false, false,
             query_block->active_options() | TMP_TABLE_ALL_COLUMNS, HA_POS_ERROR,
             table_list->alias)))
     return nullptr;
@@ -5231,8 +5231,8 @@ static TABLE *create_schema_table(THD *thd, Table_ref *table_list) {
   // they are always identical, and always have all bits set. For information
   // schema tables we need to distinguish between read and write, so break the
   // link between them here.
-  my_bitmap_map *bitmaps =
-      (my_bitmap_map *)thd->alloc(bitmap_buffer_size(field_count));
+  auto *bitmaps =
+      static_cast<my_bitmap_map *>(thd.alloc(bitmap_buffer_size(field_count)));
   bitmap_init(&table->def_read_set, bitmaps, field_count);
   table->read_set = &table->def_read_set;
   table->read_set_internal = table->def_read_set;
@@ -5311,7 +5311,7 @@ static int make_tmp_table_columns_format(THD *thd,
 
 bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
   DBUG_TRACE;
-  TABLE *table = create_schema_table(thd, table_list);
+  auto *table = create_schema_table(*thd, table_list);
   if (table == nullptr) return true;
 
   table->s->tmp_table = SYSTEM_TMP_TABLE;
