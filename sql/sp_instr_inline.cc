@@ -825,9 +825,9 @@ bool sp_inline_instr::walk_and_collect_functions_and_variables(
                auto *func_item = down_cast<Item_func *>(sub_item);
                if (func_item->functype() == Item_func::FUNC_SP) {
                  auto *sp_func_item = down_cast<Item_func_sp *>(func_item);
-                 sp_head *sp = sp_func_item->get_sp();
+                 auto *sp = sp_func_item->get_sp();
                  if (sp == nullptr) {
-                   sp = sp_find_routine(thd, enum_sp_type::FUNCTION,
+                   sp = sp_find_routine(*thd, enum_sp_type::FUNCTION,
                                         sp_func_item->get_name(),
                                         &thd->sp_func_cache, true);
                    if (sp == nullptr) {

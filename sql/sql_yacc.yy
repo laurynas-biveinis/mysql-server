@@ -3753,9 +3753,9 @@ ev_sql_stmt:
               MYSQL_YYABORT;
             }
 
-            sp_head *sp= sp_start_parsing(thd,
-                                          enum_sp_type::EVENT,
-                                          get_event_parse_data(lex)->identifier);
+            auto *sp= sp_start_parsing(*thd,
+                                       enum_sp_type::EVENT,
+                                       get_event_parse_data(lex)->identifier);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18330,7 +18330,7 @@ trigger_tail:
               MYSQL_YYABORT;
             }
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::TRIGGER, $3);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::TRIGGER, $3);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18479,7 +18479,7 @@ sf_tail:
             }
 
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::FUNCTION, lex->spname);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::FUNCTION, lex->spname);
 
             if (!sp)
               MYSQL_YYABORT;
@@ -18643,7 +18643,7 @@ sp_tail:
 
             lex->stmt_definition_begin= @1.cpp.start;
 
-            sp_head *sp= sp_start_parsing(thd, enum_sp_type::PROCEDURE, $3);
+            auto *sp= sp_start_parsing(*thd, enum_sp_type::PROCEDURE, $3);
 
             if (!sp)
               MYSQL_YYABORT;

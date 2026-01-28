@@ -1070,7 +1070,7 @@ class sp_head {
   */
   bool merge_table_list(THD *thd, Table_ref *table, LEX *lex_for_tmp_check);
 
-  friend sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type,
+  friend sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type,
                                    sp_name *sp_name);
 
   // Sql_cmd_create_library::execute() creates stand-alone sp_head object

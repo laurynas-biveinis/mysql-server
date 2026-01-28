@@ -1199,7 +1199,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
       auto library_name = sp_name{library.m_db, library.m_name, true};
       if (check_routine_access(&thd, EXECUTE_ACL, library.m_db.str,
                                library.m_name.str, Acl_type::LIBRARY, true) ||
-          sp_exists_library(&thd, &library_name)) {
+          sp_exists_library(thd, &library_name)) {
         // Could't find the library or it lacks the permissions.
         my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "LIBRARY", library.m_name.str);
         return true;
@@ -1732,7 +1732,7 @@ bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name) {
     NULL    in case of error.
 */
 
-sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
+sp_head *sp_find_routine(THD &thd, enum_sp_type type, const sp_name *name,
                          sp_cache **cp, bool cache_only) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name:  %.*s.%.*s  type: %d  cache only %d",
@@ -1740,11 +1740,11 @@ sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
                        static_cast<int>(name->m_name.length), name->m_name.str,
                        static_cast<int>(type), cache_only));
 
-  sp_head *sp = sp_cache_lookup(cp, name);
+  auto *sp = sp_cache_lookup(cp, name);
   if (sp != nullptr) return sp;
 
   if (!cache_only) {
-    if (db_find_routine(*thd, type, name, &sp) == SP_OK) {
+    if (db_find_routine(thd, type, name, &sp) == SP_OK) {
       sp_cache_insert(cp, sp);
       DBUG_PRINT("info", ("added new: %p, level: %lu, flags %x", sp,
                           sp->m_recursion_level, sp->m_flags));
@@ -1767,7 +1767,7 @@ sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
     NULL    in case of error.
 */
 
-sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
+sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
                           sp_cache **cp) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name:  %.*s.%.*s  type: %d ",
@@ -1775,14 +1775,14 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
                        static_cast<int>(name->m_name.length), name->m_name.str,
                        static_cast<int>(type)));
 
-  sp_head *sp = sp_cache_lookup(cp, name);
+  auto *sp = sp_cache_lookup(cp, name);
   if (sp == nullptr) return nullptr;
 
   DBUG_PRINT("info", ("found: %p", sp));
 
-  const ulong depth = type == enum_sp_type::PROCEDURE
-                          ? thd->variables.max_sp_recursion_depth
-                          : 0;
+  const auto depth = type == enum_sp_type::PROCEDURE
+                         ? thd.variables.max_sp_recursion_depth
+                         : 0UL;
 
   if (sp->m_first_free_instance) {
     DBUG_PRINT("info", ("first free: %p  level: %lu  flags %x",
@@ -1791,7 +1791,7 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
                         sp->m_first_free_instance->m_flags));
     assert(!(sp->m_first_free_instance->m_flags & sp_head::IS_INVOKED));
     if (sp->m_first_free_instance->m_recursion_level > depth) {
-      recursion_level_error(*thd, sp);
+      recursion_level_error(thd, sp);
       return nullptr;
     }
     return sp->m_first_free_instance;
@@ -1805,7 +1805,7 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
 
   const auto level = sp->m_last_cached_sp->m_recursion_level + 1;
   if (level > depth) {
-    recursion_level_error(*thd, sp);
+    recursion_level_error(thd, sp);
     return nullptr;
   }
 
@@ -1813,12 +1813,12 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
   String retstr(64);
   retstr.set_charset(sp->get_creation_ctx()->get_client_cs());
   if (type == enum_sp_type::FUNCTION) {
-    sp->returns_type(thd, &retstr);
+    sp->returns_type(&thd, &retstr);
     returns = retstr.ptr();
   }
 
   sp_head *new_sp;
-  if (db_load_routine(thd, type, name->m_db.str, name->m_db.length,
+  if (db_load_routine(&thd, type, name->m_db.str, name->m_db.length,
                       name->m_name.str, name->m_name.length, &new_sp,
                       sp->m_sql_mode, sp->m_params.str, returns, sp->m_body.str,
                       sp->m_chistics, sp->m_definer_user.str,
@@ -1845,16 +1845,16 @@ sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
   @retval false Found.
   @retval true  Not found
 */
-bool sp_exists_library(THD *thd, sp_name *name) {
+bool sp_exists_library(THD &thd, sp_name *name) {
   // Lock routine for read.
-  if (lock_routine_name(*thd, enum_sp_type::LIBRARY, name, MDL_SHARED)) {
+  if (lock_routine_name(thd, enum_sp_type::LIBRARY, name, MDL_SHARED)) {
     return true;
   }
   // Find the library in the data dictionary.
-  auto releaser = dd::cache::Dictionary_client::Auto_releaser{thd->dd_client()};
+  auto releaser = dd::cache::Dictionary_client::Auto_releaser{thd.dd_client()};
   const dd::Library *library = nullptr;
-  if (thd->dd_client()->acquire<dd::Library>(name->m_db.str, name->m_name.str,
-                                             &library)) {
+  if (thd.dd_client()->acquire<dd::Library>(name->m_db.str, name->m_name.str,
+                                            &library)) {
     return true;
   }
   return library == nullptr;
@@ -1872,27 +1872,25 @@ bool sp_exists_library(THD *thd, sp_name *name) {
   @retval true  Not found
 */
 
-bool sp_exist_routines(THD *thd, Table_ref *routines, enum_sp_type sp_type) {
-  Table_ref *routine;
-  bool sp_object_found;
+bool sp_exist_routines(THD &thd, Table_ref *routines, enum_sp_type sp_type) {
   DBUG_TRACE;
 
-  for (routine = routines; routine; routine = routine->next_global) {
-    sp_name *name;
+  for (auto *routine = routines; routine; routine = routine->next_global) {
     LEX_CSTRING lex_db;
     LEX_STRING lex_name;
     lex_db.length = strlen(routine->db);
     lex_name.length = strlen(routine->table_name);
-    lex_db.str = thd->strmake(routine->db, lex_db.length);
-    lex_name.str = thd->strmake(routine->table_name, lex_name.length);
-    name = new (thd->mem_root) sp_name(lex_db, lex_name, true);
-    name->init_qname(thd);
+    lex_db.str = thd.strmake(routine->db, lex_db.length);
+    lex_name.str = thd.strmake(routine->table_name, lex_name.length);
+    auto *const name = new (thd.mem_root) sp_name(lex_db, lex_name, true);
+    name->init_qname(&thd);
 
+    bool sp_object_found;
     if (sp_type == enum_sp_type::PROCEDURE)
-      sp_object_found = sp_find_routine(thd, sp_type, name, &thd->sp_proc_cache,
+      sp_object_found = sp_find_routine(thd, sp_type, name, &thd.sp_proc_cache,
                                         false) != nullptr;
     else if (sp_type == enum_sp_type::FUNCTION)
-      sp_object_found = sp_find_routine(thd, sp_type, name, &thd->sp_func_cache,
+      sp_object_found = sp_find_routine(thd, sp_type, name, &thd.sp_func_cache,
                                         false) != nullptr;
     else if (sp_type == enum_sp_type::LIBRARY) {
       sp_object_found = !sp_exists_library(thd, name);
@@ -1901,7 +1899,7 @@ bool sp_exist_routines(THD *thd, Table_ref *routines, enum_sp_type sp_type) {
       return true;  // Unknown type.
     }
 
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd.get_stmt_da()->reset_condition_info(&thd);
     if (!sp_object_found) {
       my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_TYPE_STRING(sp_type),
                routine->table_name);
@@ -2155,12 +2153,12 @@ void sp_remove_not_own_routines(Query_tables_list *prelocking_ctx) {
 */
 
 void sp_update_stmt_used_routines(
-    THD *thd, Query_tables_list *prelocking_ctx,
+    THD &thd, Query_tables_list *prelocking_ctx,
     malloc_unordered_map<std::string, Sroutine_hash_entry *> *src,
     Table_ref *belong_to_view) {
   for (const auto &key_and_value : *src) {
-    Sroutine_hash_entry *rt = key_and_value.second;
-    (void)sp_add_used_routine(prelocking_ctx, thd->stmt_arena,
+    auto *const rt = key_and_value.second;
+    (void)sp_add_used_routine(prelocking_ctx, thd.stmt_arena,
                               pointer_cast<const uchar *>(rt->m_key),
                               rt->m_key_length, rt->m_db_length, rt->name(),
                               rt->name_length(), belong_to_view, rt->type());
@@ -2181,11 +2179,11 @@ void sp_update_stmt_used_routines(
         'Query_tables_list::sroutines_list' list.
 */
 
-void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
+void sp_update_stmt_used_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                   SQL_I_List<Sroutine_hash_entry> *src,
                                   Table_ref *belong_to_view) {
-  for (Sroutine_hash_entry *rt = src->first; rt; rt = rt->next)
-    (void)sp_add_used_routine(prelocking_ctx, thd->stmt_arena,
+  for (auto *rt = src->first; rt; rt = rt->next)
+    (void)sp_add_used_routine(prelocking_ctx, thd.stmt_arena,
                               pointer_cast<const uchar *>(rt->m_key),
                               rt->m_key_length, rt->m_db_length, rt->name(),
                               rt->name_length(), belong_to_view, rt->type());
@@ -2196,13 +2194,13 @@ void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
   prelocking until 'sp_name' is eradicated as a class.
 */
 
-enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
+enum_sp_return_code sp_cache_routine(THD &thd, Sroutine_hash_entry *rt,
                                      bool lookup_only, sp_head **sp) {
   char qname_buff[NAME_LEN * 2 + 1 + 1];
   const sp_name name(rt, qname_buff);
-  const enum_sp_type type = (rt->type() == Sroutine_hash_entry::FUNCTION)
-                                ? enum_sp_type::FUNCTION
-                                : enum_sp_type::PROCEDURE;
+  const auto type = (rt->type() == Sroutine_hash_entry::FUNCTION)
+                        ? enum_sp_type::FUNCTION
+                        : enum_sp_type::PROCEDURE;
 
 #ifndef NDEBUG
   MDL_key mdl_key;
@@ -2217,8 +2215,8 @@ enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
     in sroutines_list has an MDL lock unless it's a top-level call, or a
     trigger, but triggers can't occur here (see the preceding assert).
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(&mdl_key, MDL_SHARED) ||
-         rt == thd->lex->sroutines_list.first);
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(&mdl_key, MDL_SHARED) ||
+         rt == thd.lex->sroutines_list.first);
 #endif
 
   return sp_cache_routine(thd, type, &name, lookup_only, sp);
@@ -2244,12 +2242,12 @@ enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
   @retval non-SP_OK  Error while loading routine from DD table.
 */
 
-enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
+enum_sp_return_code sp_cache_routine(THD &thd, enum_sp_type type,
                                      const sp_name *name, bool lookup_only,
                                      sp_head **sp) {
-  enum_sp_return_code ret = SP_OK;
-  sp_cache **spc = (type == enum_sp_type::FUNCTION) ? &thd->sp_func_cache
-                                                    : &thd->sp_proc_cache;
+  auto ret = SP_OK;
+  auto **const spc = (type == enum_sp_type::FUNCTION) ? &thd.sp_func_cache
+                                                      : &thd.sp_proc_cache;
 
   DBUG_TRACE;
 
@@ -2264,7 +2262,7 @@ enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
     if (*sp) return SP_OK;
   }
 
-  switch ((ret = db_find_routine(*thd, type, name, sp))) {
+  switch ((ret = db_find_routine(thd, type, name, sp))) {
     case SP_OK:
       sp_cache_insert(spc, *sp);
       break;
@@ -2273,16 +2271,16 @@ enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
       break;
     default:
       /* Query might have been killed, don't set error. */
-      if (thd->killed) break;
+      if (thd.killed) break;
       /*
          If the language component used for parsing the routine doesn't exist
          or doesn't support the routine code anymore then don't set error.
       */
-      if (thd->is_error() &&
-          (thd->get_stmt_da()->mysql_errno() == ER_LANGUAGE_COMPONENT ||
-           thd->get_stmt_da()->mysql_errno() ==
+      if (thd.is_error() &&
+          (thd.get_stmt_da()->mysql_errno() == ER_LANGUAGE_COMPONENT ||
+           thd.get_stmt_da()->mysql_errno() ==
                ER_LANGUAGE_COMPONENT_NOT_AVAILABLE ||
-           thd->get_stmt_da()->mysql_errno() ==
+           thd.get_stmt_da()->mysql_errno() ==
                ER_LANGUAGE_COMPONENT_UNSUPPORTED_LANGUAGE))
         break;
       /*
@@ -2290,13 +2288,13 @@ enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
         with the DD table, or a parse error because the contents
         has been tampered with (in which case we clear that error).
       */
-      if (ret == SP_PARSE_ERROR) thd->clear_error();
+      if (ret == SP_PARSE_ERROR) thd.clear_error();
       /*
         If we cleared the parse error, or when db_find_routine() flagged
         an error with it's return value without calling my_error(), we
         set the generic "mysql.proc table corrupt" error here.
       */
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         /*
           SP allows full NAME_LEN chars thus he have to allocate enough
           size in bytes. Otherwise there is stack overrun could happen
@@ -2617,7 +2615,7 @@ bool is_import_missing(THD &thd, const sp_name_with_alias &import) {
   if (check_routine_access(&thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
                            Acl_type::LIBRARY, true))
     return true;
-  return sp_exists_library(&thd, &import_name);
+  return sp_exists_library(thd, &import_name);
 }
 
 /**
@@ -2636,31 +2634,31 @@ bool is_import_missing(THD &thd, const sp_name_with_alias &import) {
   @return properly initialized sp_head-instance in case of success, or NULL is
   case of out-of-memory error.
 */
-sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name) {
+sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name) {
   // The order is important:
   // 1. new sp_head()
   MEM_ROOT own_root(key_memory_sp_head_main_root, MEM_ROOT_BLOCK_SIZE);
 
-  void *rawmem = own_root.Alloc(sizeof(sp_head));
+  auto *const rawmem = own_root.Alloc(sizeof(sp_head));
   if (!rawmem) return nullptr;
 
-  sp_head *sp = new (rawmem) sp_head(std::move(own_root), sp_type);
+  auto *const sp = new (rawmem) sp_head(std::move(own_root), sp_type);
 
   // 2. start_parsing_sp_body()
 
-  sp->m_parser_data.start_parsing_sp_body(thd, sp);
+  sp->m_parser_data.start_parsing_sp_body(&thd, sp);
 
   // 3. finish initialization.
 
-  sp->m_root_parsing_ctx = new (thd->mem_root) sp_pcontext(thd);
+  sp->m_root_parsing_ctx = new (thd.mem_root) sp_pcontext(&thd);
 
   if (!sp->m_root_parsing_ctx) return nullptr;
 
-  thd->lex->set_sp_current_parsing_ctx(sp->m_root_parsing_ctx);
+  thd.lex->set_sp_current_parsing_ctx(sp->m_root_parsing_ctx);
 
   // 4. set name.
 
-  sp->init_sp_name(thd, sp_name);
+  sp->init_sp_name(&thd, sp_name);
 
   return sp;
 }

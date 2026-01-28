@@ -8370,7 +8370,7 @@ bool Item_func_sp::init_result_field(THD *thd) {
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
       thd, m_name_resolution_ctx->view_error_handler,
       m_name_resolution_ctx->view_error_handler_arg);
-  m_sp = sp_find_routine(thd, enum_sp_type::FUNCTION, m_name,
+  m_sp = sp_find_routine(*thd, enum_sp_type::FUNCTION, m_name,
                          &thd->sp_func_cache, true);
   if (m_sp == nullptr) {
     my_missing_function_error(m_name->m_name, m_name->m_qname.str);
@@ -8507,7 +8507,7 @@ bool Item_func_sp::execute() {
 
   // Bind to an instance of the stored function:
   if (m_sp == nullptr) {
-    m_sp = sp_setup_routine(&thd, enum_sp_type::FUNCTION, m_name,
+    m_sp = sp_setup_routine(thd, enum_sp_type::FUNCTION, m_name,
                             &thd.sp_func_cache);
     if (m_sp == nullptr) return true;
     if (sp_result_field != nullptr) {

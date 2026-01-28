@@ -184,22 +184,22 @@ bool sp_drop_db_routines(THD &thd, const dd::Schema &schema);
  */
 bool lock_db_routines(THD &thd, const dd::Schema &schema);
 
-sp_head *sp_find_routine(THD *thd, enum_sp_type type, const sp_name *name,
+sp_head *sp_find_routine(THD &thd, enum_sp_type type, const sp_name *name,
                          sp_cache **cp, bool cache_only);
 
-sp_head *sp_setup_routine(THD *thd, enum_sp_type type, sp_name *name,
+sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
                           sp_cache **cp);
 
-enum_sp_return_code sp_cache_routine(THD *thd, Sroutine_hash_entry *rt,
+enum_sp_return_code sp_cache_routine(THD &thd, Sroutine_hash_entry *rt,
                                      bool lookup_only, sp_head **sp);
 
-enum_sp_return_code sp_cache_routine(THD *thd, enum_sp_type type,
+enum_sp_return_code sp_cache_routine(THD &thd, enum_sp_type type,
                                      const sp_name *name, bool lookup_only,
                                      sp_head **sp);
 
-bool sp_exists_library(THD *thd, sp_name *name);
+bool sp_exists_library(THD &thd, sp_name *name);
 
-bool sp_exist_routines(THD *thd, Table_ref *procs, enum_sp_type sp_type);
+bool sp_exist_routines(THD &thd, Table_ref *procs, enum_sp_type sp_type);
 
 bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name);
 
@@ -379,10 +379,10 @@ inline bool sp_add_own_used_routine(Query_tables_list *prelocking_ctx,
 
 void sp_remove_not_own_routines(Query_tables_list *prelocking_ctx);
 void sp_update_stmt_used_routines(
-    THD *thd, Query_tables_list *prelocking_ctx,
+    THD &thd, Query_tables_list *prelocking_ctx,
     malloc_unordered_map<std::string, Sroutine_hash_entry *> *src,
     Table_ref *belong_to_view);
-void sp_update_stmt_used_routines(THD *thd, Query_tables_list *prelocking_ctx,
+void sp_update_stmt_used_routines(THD &thd, Query_tables_list *prelocking_ctx,
                                   SQL_I_List<Sroutine_hash_entry> *src,
                                   Table_ref *belong_to_view);
 
@@ -396,7 +396,7 @@ bool load_collation(MEM_ROOT *mem_root, Field *field,
 
 ///////////////////////////////////////////////////////////////////////////
 
-sp_head *sp_start_parsing(THD *thd, enum_sp_type sp_type, sp_name *sp_name);
+sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name);
 
 void sp_finish_parsing(THD &thd);
 

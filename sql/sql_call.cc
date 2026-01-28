@@ -78,14 +78,14 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
     return true;
   }
 
-  sp_head *sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                &thd->sp_proc_cache, true);
+  auto *const sp = sp_find_routine(*thd, enum_sp_type::PROCEDURE, proc_name,
+                                   &thd->sp_proc_cache, true);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;
   }
 
-  sp_pcontext *root_parsing_context = sp->get_root_parsing_context();
+  auto *const root_parsing_context = sp->get_root_parsing_context();
 
   if (proc_args != nullptr) {
     int arg_no = 0;
@@ -115,10 +115,10 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
 bool Sql_cmd_call::prepare_inner(THD *thd) {
   // All required SPs should be in cache so no need to look into DB.
 
-  Query_block *const select = lex->query_block;
+  auto *const select = lex->query_block;
 
-  sp_head *sp = sp_find_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                &thd->sp_proc_cache, true);
+  auto *const sp = sp_find_routine(*thd, enum_sp_type::PROCEDURE, proc_name,
+                                   &thd->sp_proc_cache, true);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;
@@ -183,8 +183,8 @@ bool Sql_cmd_call::prepare_inner(THD *thd) {
 bool Sql_cmd_call::execute_inner(THD *thd) {
   // All required SPs should be in cache so no need to look into DB.
 
-  sp_head *sp = sp_setup_routine(thd, enum_sp_type::PROCEDURE, proc_name,
-                                 &thd->sp_proc_cache);
+  auto *const sp = sp_setup_routine(*thd, enum_sp_type::PROCEDURE, proc_name,
+                                    &thd->sp_proc_cache);
   if (sp == nullptr) {
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "PROCEDURE", proc_name->m_qname.str);
     return true;

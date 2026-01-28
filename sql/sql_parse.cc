@@ -4480,7 +4480,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             break;
           }
           auto lib_name = sp_name{import.m_db, import.m_name, true};
-          if (sp_exists_library(thd, &lib_name)) {
+          if (sp_exists_library(*thd, &lib_name)) {
             my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "LIBRARY",
                      import.m_name.str);
             import_error = true;

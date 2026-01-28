@@ -632,11 +632,11 @@ bool Sql_cmd_show_routine_code::check_privileges(THD *) {
 
 bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
 #ifndef NDEBUG
-  const enum_sp_type sp_type = m_sql_command == SQLCOM_SHOW_PROC_CODE
-                                   ? enum_sp_type::PROCEDURE
-                                   : enum_sp_type::FUNCTION;
+  const auto sp_type = m_sql_command == SQLCOM_SHOW_PROC_CODE
+                           ? enum_sp_type::PROCEDURE
+                           : enum_sp_type::FUNCTION;
   sp_head *sp;
-  if (sp_cache_routine(thd, sp_type, m_routine_name, false, &sp)) {
+  if (sp_cache_routine(*thd, sp_type, m_routine_name, false, &sp)) {
     return true;
   }
   if (sp == nullptr || sp->show_routine_code(thd)) {

@@ -2972,7 +2972,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
   }
 
   if (!revoke_grant) {
-    if (sp_exist_routines(thd, table_list,
+    if (sp_exist_routines(*thd, table_list,
                           acl_type_to_enum_sp_type(routine_acl_type)))
       return true;
   }

@@ -4795,7 +4795,7 @@ static bool open_and_process_routine(
         DEBUG_SYNC(thd, "after_shared_lock_pname");
 
         /* Ensures the routine is up-to-date and cached, if exists. */
-        if (sp_cache_routine(thd, rt, has_prelocking_list, &sp)) return true;
+        if (sp_cache_routine(*thd, rt, has_prelocking_list, &sp)) return true;
 
         /* Remember the version of the routine in the parse tree. */
         if (check_and_update_routine_version(*thd, rt, sp)) return true;
@@ -4815,7 +4815,7 @@ static bool open_and_process_routine(
           Validating routine version is unnecessary, since CALL
           does not affect the prepared statement prelocked list.
         */
-        if (sp_cache_routine(thd, rt, false, &sp)) return true;
+        if (sp_cache_routine(*thd, rt, false, &sp)) return true;
       }
     } break;
     case Sroutine_hash_entry::TRIGGER:
@@ -6422,7 +6422,7 @@ bool DML_prelocking_strategy::handle_routine(THD *thd,
   if (rt != prelocking_ctx->sroutines_list.first ||
       rt->type() != Sroutine_hash_entry::PROCEDURE) {
     *need_prelocking = true;
-    sp_update_stmt_used_routines(thd, prelocking_ctx, &sp->m_sroutines,
+    sp_update_stmt_used_routines(*thd, prelocking_ctx, &sp->m_sroutines,
                                  rt->belong_to_view);
     sp->add_used_tables_to_table_list(thd, &prelocking_ctx->query_tables_last,
                                       prelocking_ctx->sql_command,
@@ -6531,7 +6531,7 @@ bool DML_prelocking_strategy::handle_view(THD *thd,
   if (table_list->view_query()->uses_stored_routines()) {
     *need_prelocking = true;
 
-    sp_update_stmt_used_routines(thd, prelocking_ctx,
+    sp_update_stmt_used_routines(*thd, prelocking_ctx,
                                  &table_list->view_query()->sroutines_list,
                                  table_list->top_table());
   }
