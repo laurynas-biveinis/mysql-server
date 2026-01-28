@@ -1052,7 +1052,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
    */
-  int wait_for_gtid_set(THD *thd, const char *gtid, double timeout,
+  int wait_for_gtid_set(THD &thd, const char *gtid, double timeout,
                         bool update_THD_status = true);
   /**
     Wait for a GTID set to be executed.
@@ -1066,7 +1066,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
   */
-  int wait_for_gtid_set(THD *thd, String *gtid, double timeout,
+  int wait_for_gtid_set(THD &thd, String *gtid, double timeout,
                         bool update_THD_status = true);
   /**
     Wait for a GTID set to be executed.
@@ -1080,7 +1080,7 @@ class Relay_log_info : public Rpl_info {
     @retval -1 There was a timeout waiting for the set
     @retval -2 There was an issue while waiting.
   */
-  int wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set, double timeout,
+  int wait_for_gtid_set(THD &thd, const Gtid_set *wait_gtid_set, double timeout,
                         bool update_THD_status = true);
 
   void close_temporary_tables();

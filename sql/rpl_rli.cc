@@ -766,7 +766,7 @@ err:
   return error ? error : event_count;
 }
 
-int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
+int Relay_log_info::wait_for_gtid_set(THD &thd, const char *gtid,
                                       double timeout, bool update_THD_status) {
   DBUG_TRACE;
 
@@ -774,7 +774,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
 
   Gtid_set wait_gtid_set(global_tsid_map);
   global_tsid_lock->rdlock();
-  enum_return_status ret = wait_gtid_set.add_gtid_text(gtid);
+  auto ret = wait_gtid_set.add_gtid_text(gtid);
   global_tsid_lock->unlock();
 
   if (ret != RETURN_STATUS_OK) {
@@ -785,7 +785,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const char *gtid,
   return wait_for_gtid_set(thd, &wait_gtid_set, timeout, update_THD_status);
 }
 
-int Relay_log_info::wait_for_gtid_set(THD *thd, String *gtid, double timeout,
+int Relay_log_info::wait_for_gtid_set(THD &thd, String *gtid, double timeout,
                                       bool update_THD_status) {
   DBUG_TRACE;
   return wait_for_gtid_set(thd, gtid->c_ptr_safe(), timeout, update_THD_status);
@@ -798,7 +798,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, String *gtid, double timeout,
 
   /Alfranio
 */
-int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
+int Relay_log_info::wait_for_gtid_set(THD &thd, const Gtid_set *wait_gtid_set,
                                       double timeout, bool update_THD_status) {
   int event_count = 0;
   ulong init_abort_pos_wait;
@@ -809,15 +809,15 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
 
   if (!inited) return -2;
 
-  DEBUG_SYNC(thd, "begin_wait_for_gtid_set");
+  DEBUG_SYNC(&thd, "begin_wait_for_gtid_set");
 
   set_timespec_nsec(&abstime, static_cast<ulonglong>(timeout * 1000000000ULL));
 
   mysql_mutex_lock(&data_lock);
   if (update_THD_status)
-    thd->ENTER_COND(&data_cond, &data_lock,
-                    &stage_waiting_for_the_replica_thread_to_advance_position,
-                    &old_stage);
+    thd.ENTER_COND(&data_cond, &data_lock,
+                   &stage_waiting_for_the_replica_thread_to_advance_position,
+                   &old_stage);
   /*
      This function will abort when it notices that some CHANGE REPLICATION
      SOURCE or RESET BINARY LOGS AND GTIDS has changed the master info. To catch
@@ -833,7 +833,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
   init_abort_pos_wait = abort_pos_wait;
 
   /* The "compare and wait" main loop */
-  while (!thd->killed && init_abort_pos_wait == abort_pos_wait &&
+  while (!thd.killed && init_abort_pos_wait == abort_pos_wait &&
          slave_running) {
     DBUG_PRINT("info", ("init_abort_pos_wait: %ld  abort_pos_wait: %ld",
                         init_abort_pos_wait, abort_pos_wait.load()));
@@ -844,8 +844,8 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
            wait_gtid_set->get_tsid_map() == global_tsid_map);
 
     global_tsid_lock->wrlock();
-    const Gtid_set *executed_gtids = gtid_state->get_executed_gtids();
-    const Owned_gtids *owned_gtids = gtid_state->get_owned_gtids();
+    const auto *executed_gtids = gtid_state->get_executed_gtids();
+    const auto *owned_gtids = gtid_state->get_owned_gtids();
 
 #ifndef NDEBUG
     char *wait_gtid_set_buf;
@@ -877,7 +877,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
       We are going to mysql_cond_(timed)wait(); if the SQL thread stops it
       will wake us up.
     */
-    thd_wait_begin(thd, THD_WAIT_BINLOG);
+    thd_wait_begin(&thd, THD_WAIT_BINLOG);
     if (timeout > 0) {
       /*
         Note that mysql_cond_timedwait checks for the timeout
@@ -893,7 +893,7 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
       error = mysql_cond_timedwait(&data_cond, &data_lock, &abstime);
     } else
       mysql_cond_wait(&data_cond, &data_lock);
-    thd_wait_end(thd);
+    thd_wait_end(&thd);
     DBUG_PRINT("info", ("Got signal of source update or timed out"));
     if (is_timeout(error)) {
 #ifndef NDEBUG
@@ -913,13 +913,13 @@ int Relay_log_info::wait_for_gtid_set(THD *thd, const Gtid_set *wait_gtid_set,
 
   mysql_mutex_unlock(&data_lock);
 
-  if (update_THD_status) thd->EXIT_COND(&old_stage);
+  if (update_THD_status) thd.EXIT_COND(&old_stage);
   DBUG_PRINT("exit",
              ("killed: %d  abort: %d  replica_running: %d "
               "improper_arguments: %d  timed_out: %d",
-              thd->killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
+              thd.killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
               (int)slave_running, (int)(error == -2), (int)(error == -1)));
-  if (thd->killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
+  if (thd.killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
     error = -2;
   }
   return error ? error : event_count;

@@ -915,7 +915,7 @@ int channel_wait_until_apply_queue_applied(const char *channel,
   mi->rli->get_gtid_set()->to_string(&retrieved_gtid_set_buf);
   mi->rli->get_tsid_lock()->unlock();
 
-  int error = mi->rli->wait_for_gtid_set(current_thd, retrieved_gtid_set_buf,
+  int error = mi->rli->wait_for_gtid_set(*current_thd, retrieved_gtid_set_buf,
                                          timeout, false);
   my_free(retrieved_gtid_set_buf);
   mi->dec_reference();
@@ -945,7 +945,7 @@ int channel_wait_until_transactions_applied(const char *channel,
   mi->inc_reference();
   channel_map.unlock();
 
-  int error = mi->rli->wait_for_gtid_set(current_thd, gtid_set, timeout,
+  int error = mi->rli->wait_for_gtid_set(*current_thd, gtid_set, timeout,
                                          update_THD_status);
   mi->dec_reference();
 
