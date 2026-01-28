@@ -166,14 +166,14 @@ void Event_queue::deinit_queue() {
   @retval false success
 */
 
-bool Event_queue::create_event(THD *thd, Event_queue_element *new_element,
+bool Event_queue::create_event(THD &thd, Event_queue_element *new_element,
                                bool *created) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p et=%s.%s", thd, new_element->m_schema_name.str,
+  DBUG_PRINT("enter", ("thd: %p et=%s.%s", &thd, new_element->m_schema_name.str,
                        new_element->m_event_name.str));
 
   /* Will do nothing if the event is disabled */
-  new_element->compute_next_execution_time(thd);
+  new_element->compute_next_execution_time(&thd);
   if (new_element->m_status != Event_parse_data::ENABLED) {
     *created = false;
     return false;
@@ -183,7 +183,7 @@ bool Event_queue::create_event(THD *thd, Event_queue_element *new_element,
 
   LOCK_QUEUE_DATA();
   *created = (queue.push(new_element) == false);
-  dbug_dump_queue(thd->query_start_in_secs());
+  dbug_dump_queue(thd.query_start_in_secs());
   mysql_cond_broadcast(&COND_queue_state);
   UNLOCK_QUEUE_DATA();
 
@@ -202,10 +202,10 @@ bool Event_queue::create_event(THD *thd, Event_queue_element *new_element,
       new_name   New name, in case of RENAME TO, otherwise NULL
 */
 
-void Event_queue::update_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
+void Event_queue::update_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
                                Event_queue_element *new_element) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p  et=[%s.%s]", thd, dbname.str, name.str));
+  DBUG_PRINT("enter", ("thd: %p  et=[%s.%s]", &thd, dbname.str, name.str));
 
   if ((new_element->m_status == Event_parse_data::DISABLED) ||
       (new_element->m_status == Event_parse_data::REPLICA_SIDE_DISABLED)) {
@@ -217,7 +217,7 @@ void Event_queue::update_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
     delete new_element;
     new_element = nullptr;
   } else
-    new_element->compute_next_execution_time(thd);
+    new_element->compute_next_execution_time(&thd);
 
   LOCK_QUEUE_DATA();
   find_n_remove_event(dbname, name);
@@ -229,7 +229,7 @@ void Event_queue::update_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
     mysql_cond_broadcast(&COND_queue_state);
   }
 
-  dbug_dump_queue(thd->query_start_in_secs());
+  dbug_dump_queue(thd.query_start_in_secs());
   UNLOCK_QUEUE_DATA();
 }
 
@@ -243,13 +243,13 @@ void Event_queue::update_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
       name    Name of the event to drop
 */
 
-void Event_queue::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
+void Event_queue::drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p  db :%s  name: %s", thd, dbname.str, name.str));
+  DBUG_PRINT("enter", ("thd: %p  db :%s  name: %s", &thd, dbname.str, name.str));
 
   LOCK_QUEUE_DATA();
   find_n_remove_event(dbname, name);
-  dbug_dump_queue(thd->query_start_in_secs());
+  dbug_dump_queue(thd.query_start_in_secs());
   UNLOCK_QUEUE_DATA();
 
   /*
@@ -373,14 +373,14 @@ void Event_queue::find_n_remove_event(LEX_CSTRING db, LEX_CSTRING name) {
       thd  Thread
 */
 
-void Event_queue::recalculate_activation_times(THD *thd) {
+void Event_queue::recalculate_activation_times(THD &thd) {
   DBUG_TRACE;
 
   LOCK_QUEUE_DATA();
   DBUG_PRINT("info", ("%u loaded events to be recalculated",
                       static_cast<unsigned>(queue.size())));
   for (size_t i = 0; i < queue.size(); i++) {
-    queue[i]->compute_next_execution_time(thd);
+    queue[i]->compute_next_execution_time(&thd);
   }
   queue.build_heap();
 
@@ -388,7 +388,7 @@ void Event_queue::recalculate_activation_times(THD *thd) {
     Prevent InnoDB from automatically committing the InnoDB transaction after
     updating the data-dictionary table.
   */
-  const Disable_autocommit_guard autocommit_guard(thd);
+  const Disable_autocommit_guard autocommit_guard(&thd);
 
   /*
     The disabled elements are moved to the end during the `fix`.
@@ -397,8 +397,8 @@ void Event_queue::recalculate_activation_times(THD *thd) {
     have removed all. The queue has been ordered in a way the disabled
     events are at the end.
   */
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  const Implicit_substatement_state_guard substatement_guard(thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  const Implicit_substatement_state_guard substatement_guard(&thd);
   std::vector<std::unique_ptr<Event_queue_element>> events_to_drop;
   for (size_t i = queue.size(); i > 0; i--) {
     Event_queue_element *element = queue[i - 1];
@@ -422,21 +422,21 @@ void Event_queue::recalculate_activation_times(THD *thd) {
     bool ret;
     bool event_exists;
 
-    if (lock_object_name(thd, MDL_key::EVENT, element->m_schema_name.str,
+    if (lock_object_name(&thd, MDL_key::EVENT, element->m_schema_name.str,
                          element->m_event_name.str)) {
       continue;
     }
-    if (!(ret = Event_db_repository::drop_event(thd, element->m_schema_name,
+    if (!(ret = Event_db_repository::drop_event(&thd, element->m_schema_name,
                                                 element->m_event_name, false,
                                                 &event_exists))) {
       String sp_sql;
-      if ((ret = construct_drop_event_sql(thd, &sp_sql, element->m_schema_name,
+      if ((ret = construct_drop_event_sql(&thd, &sp_sql, element->m_schema_name,
                                           element->m_event_name))) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_CONSTRUCT_DROP_EVENT_QUERY);
       } else {
         // Write drop event to bin log.
-        thd->add_to_binlog_accessed_dbs(element->m_schema_name.str);
-        if ((ret = write_bin_log(thd, true, sp_sql.c_ptr_safe(),
+        thd.add_to_binlog_accessed_dbs(element->m_schema_name.str);
+        if ((ret = write_bin_log(&thd, true, sp_sql.c_ptr_safe(),
                                  sp_sql.length(), event_exists))) {
           LogErr(WARNING_LEVEL, ER_FAILED_TO_BINLOG_DROP_EVENT,
                  element->m_schema_name.str, element->m_event_name.str);
@@ -445,14 +445,14 @@ void Event_queue::recalculate_activation_times(THD *thd) {
     }
 
     if (!ret)
-      ret = trans_commit_stmt(thd) || trans_commit(thd);
+      ret = trans_commit_stmt(&thd) || trans_commit(&thd);
     else {
-      trans_rollback_stmt(thd);
-      trans_rollback(thd);
+      trans_rollback_stmt(&thd);
+      trans_rollback(&thd);
     }
   }
   // Release locks taken before drop_event()
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 
   /*
     XXX: The events are dropped only from memory and not from disk
@@ -529,7 +529,7 @@ void Event_queue::dbug_dump_queue(time_t now [[maybe_unused]]) {
 */
 
 bool Event_queue::get_top_for_execution_if_time(
-    THD *thd, Event_queue_element_for_exec **event_name) {
+    THD &thd, Event_queue_element_for_exec **event_name) {
   bool ret = false;
   *event_name = nullptr;
   my_time_t last_executed = 0;
@@ -541,8 +541,8 @@ bool Event_queue::get_top_for_execution_if_time(
     Event_queue_element *top = nullptr;
 
     /* Break loop if thd has been killed */
-    if (thd->killed) {
-      DBUG_PRINT("info", ("thd->killed=%d", thd->killed.load()));
+    if (thd.killed) {
+      DBUG_PRINT("info", ("thd.killed=%d", thd.killed.load()));
       goto end;
     }
 
@@ -551,7 +551,7 @@ bool Event_queue::get_top_for_execution_if_time(
       next_activation_at = 0;
 
       /* Release any held audit resources before waiting */
-      mysql_audit_release(thd);
+      mysql_audit_release(&thd);
 
       /* Wait on condition until signaled. Release LOCK_queue while waiting. */
       cond_wait(thd, nullptr, &stage_waiting_on_empty_queue, __func__, __FILE__,
@@ -562,19 +562,19 @@ bool Event_queue::get_top_for_execution_if_time(
 
     top = queue.top();
 
-    thd->set_time(); /* Get current time */
+    thd.set_time(); /* Get current time */
 
     next_activation_at = top->m_execute_at;
-    if (next_activation_at > thd->query_start_in_secs()) {
+    if (next_activation_at > thd.query_start_in_secs()) {
       /*
         Not yet time for top event, wait on condition with
         time or until signaled. Release LOCK_queue while waiting.
       */
       struct timespec top_time;
-      set_timespec(&top_time, next_activation_at - thd->query_start_in_secs());
+      set_timespec(&top_time, next_activation_at - thd.query_start_in_secs());
 
       /* Release any held audit resources before waiting */
-      mysql_audit_release(thd);
+      mysql_audit_release(&thd);
 
       cond_wait(thd, &top_time, &stage_waiting_for_next_activation, __func__,
                 __FILE__, __LINE__);
@@ -588,8 +588,8 @@ bool Event_queue::get_top_for_execution_if_time(
     }
 
     DBUG_PRINT("info", ("Ready for execution"));
-    top->mark_last_executed(thd);
-    if (top->compute_next_execution_time(thd))
+    top->mark_last_executed(&thd);
+    if (top->compute_next_execution_time(&thd))
       top->m_status = Event_parse_data::DISABLED;
     DBUG_PRINT("info",
                ("event %s status is %d", top->m_event_name.str, top->m_status));
@@ -618,7 +618,7 @@ bool Event_queue::get_top_for_execution_if_time(
     } else
       queue.update_top();
 
-    dbug_dump_queue(thd->query_start_in_secs());
+    dbug_dump_queue(thd.query_start_in_secs());
     break;
   }
 end:
@@ -631,15 +631,15 @@ end:
                         (*event_name)->name.str));
 
     // Acquire exclusive MDL lock on the event and it's parent schema.
-    if (lock_object_name(thd, MDL_key::EVENT, (*event_name)->dbname.str,
+    if (lock_object_name(&thd, MDL_key::EVENT, (*event_name)->dbname.str,
                          (*event_name)->name.str))
       return true;
 
     (void)Event_db_repository::update_timing_fields_for_event(
-        thd, (*event_name)->dbname, (*event_name)->name, last_executed,
+        &thd, (*event_name)->dbname, (*event_name)->name, last_executed,
         (ulonglong)status);
 
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
   }
 
   return ret;
@@ -695,14 +695,14 @@ void Event_queue::unlock_data(const char *func, uint line) {
 
   SYNOPSIS
     Event_queue::cond_wait()
-      thd     Thread (Could be NULL during shutdown procedure)
-      msg     Message for thd->proc_info
+      thd     Thread
+      msg     Message for thd.proc_info
       abstime If not null then call mysql_cond_timedwait()
       func    Which function is requesting cond_wait
       line    On which line cond_wait is requested
 */
 
-void Event_queue::cond_wait(THD *thd, struct timespec *abstime,
+void Event_queue::cond_wait(THD &thd, struct timespec *abstime,
                             const PSI_stage_info *stage, const char *src_func,
                             const char *src_file, uint src_line) {
   DBUG_TRACE;
@@ -711,10 +711,10 @@ void Event_queue::cond_wait(THD *thd, struct timespec *abstime,
   mutex_queue_data_locked = false;
   mutex_last_unlocked_in_func = src_func;
 
-  thd->enter_cond(&COND_queue_state, &LOCK_event_queue, stage, nullptr,
-                  src_func, src_file, src_line);
+  thd.enter_cond(&COND_queue_state, &LOCK_event_queue, stage, nullptr, src_func,
+                 src_file, src_line);
 
-  if (!thd->killed) {
+  if (!thd.killed) {
     if (!abstime)
       mysql_cond_wait(&COND_queue_state, &LOCK_event_queue);
     else
@@ -731,7 +731,7 @@ void Event_queue::cond_wait(THD *thd, struct timespec *abstime,
     Not the best thing to do but we need to obey cond_wait()
   */
   unlock_data(src_func, src_line);
-  thd->exit_cond(nullptr, src_func, src_file, src_line);
+  thd.exit_cond(nullptr, src_func, src_file, src_line);
   lock_data(src_func, src_line);
 }
 

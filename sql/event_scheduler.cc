@@ -583,13 +583,13 @@ bool Event_scheduler::run(THD &thd) {
     Recalculate the values in the queue because there could have been stops
     in executions of the scheduler and some times could have passed by.
   */
-  queue->recalculate_activation_times(&thd);
+  queue->recalculate_activation_times(thd);
 
   while (is_running()) {
     Event_queue_element_for_exec *event_name = nullptr;
 
     /* Gets a minimized version */
-    if (queue->get_top_for_execution_if_time(&thd, &event_name)) {
+    if (queue->get_top_for_execution_if_time(thd, &event_name)) {
       /* Report scheduling errors to the error log. */
       if (thd.get_stmt_da()->cond_count() > 0) {
         auto it = thd.get_stmt_da()->sql_conditions();

@@ -403,7 +403,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
       goto err_with_rollback;
 
     // Add new event queue element in the events queue.
-    if (event_queue && event_queue->create_event(thd, new_element.get(),
+    if (event_queue && event_queue->create_event(*thd, new_element.get(),
                                                  &event_added_to_event_queue)) {
       my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR), 0);
       goto err_with_rollback;
@@ -446,7 +446,7 @@ err_with_rollback:
 
   if (event_added_to_event_queue) {
     // Event element is dellocated by the drop_event() method.
-    event_queue->drop_event(thd, parse_data->dbname, parse_data->name);
+    event_queue->drop_event(*thd, parse_data->dbname, parse_data->name);
   }
 
   trans_rollback_stmt(thd);
@@ -593,7 +593,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
             If not, and the element is ON COMPLETION NOT PRESERVE, delete
             it right away.
     */
-    event_queue->update_event(thd, parse_data->dbname, parse_data->name,
+    event_queue->update_event(*thd, parse_data->dbname, parse_data->name,
                               new_element.get());
     new_element.release();
   }
@@ -685,7 +685,7 @@ bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
       trans_commit_stmt(thd) || trans_commit(thd))
     goto err_with_rollback;
 
-  if (event_queue) event_queue->drop_event(thd, dbname, name);
+  if (event_queue) event_queue->drop_event(*thd, dbname, name);
 
 #ifdef HAVE_PSI_SP_INTERFACE
   /* Drop statistics for this stored program from performance schema. */
@@ -1202,7 +1202,7 @@ static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
       }
       const bool drop_event = et->m_dropped;  // create_event may free et.
       bool created = false;
-      if (event_queue->create_event(&thd, et.get(), &created)) {
+      if (event_queue->create_event(thd, et.get(), &created)) {
         /* Out of memory */
         return true;
       }
