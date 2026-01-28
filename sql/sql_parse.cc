@@ -5098,7 +5098,7 @@ finish:
   } else if (!gtid_consistency_violation_state &&    // if the consistency state
              thd->has_gtid_consistency_violation) {  // was set by the failing
                                                      // statement
-    gtid_state->end_gtid_violating_transaction(thd);  // just roll it back
+    gtid_state->end_gtid_violating_transaction(*thd);  // just roll it back
     DEBUG_SYNC(thd, "restore_previous_state_after_statement_failed");
   }
 

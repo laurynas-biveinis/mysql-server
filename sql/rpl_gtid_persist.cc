@@ -811,7 +811,7 @@ static void *compress_gtid_table(void *p_thd) {
 
       THD_STAGE_INFO(thd, stage_compressing_gtid_table);
       /* Compressing the gtid_executed table. */
-      if (gtid_state->compress(thd)) {
+      if (gtid_state->compress(*thd)) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_COMPRESS_GTID_EXECUTED_TABLE);
         /* Clear the error for going to wait for next compression signal. */
         thd->clear_error();

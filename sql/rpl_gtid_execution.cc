@@ -147,7 +147,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
 
         // GTID not owned by anyone: acquire ownership
         if (!gtid_state->is_owned(spec.gtid)) {
-          if (gtid_state->acquire_ownership(thd, spec.gtid)) goto err;
+          if (gtid_state->acquire_ownership(*thd, spec.gtid)) goto err;
           thd->variables.gtid_next = spec;
           assert(thd->owned_gtid.sidno >= 1);
           assert(thd->owned_gtid.gno >= 1);
@@ -158,7 +158,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
         else {
           // The call below releases the read lock on global_tsid_lock and
           // the mutex lock on SIDNO.
-          gtid_state->wait_for_gtid(thd, spec.gtid);
+          gtid_state->wait_for_gtid(*thd, spec.gtid);
 
           // global_tsid_lock and mutex are now released
           lock_count = 0;
@@ -191,7 +191,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
       lock_count = 2;
       new_spec.gtid.gno = gtid_state->get_automatic_gno(new_spec.gtid.sidno);
       if (new_spec.gtid.gno == -1) goto err;
-      if (gtid_state->acquire_ownership(thd, new_spec.gtid)) goto err;
+      if (gtid_state->acquire_ownership(*thd, new_spec.gtid)) goto err;
       new_spec.type = ASSIGNED_GTID;
       thd->variables.gtid_next = new_spec;
       break;
@@ -269,7 +269,7 @@ int gtid_acquire_ownership_multiple(THD *thd) {
 
     // wait. this call releases the read lock on global_tsid_lock and
     // the mutex lock on SIDNO
-    gtid_state->wait_for_gtid(thd, g);
+    gtid_state->wait_for_gtid(*thd, g);
 
     // global_tsid_lock and mutex are now released
 
@@ -302,7 +302,7 @@ int gtid_acquire_ownership_multiple(THD *thd) {
   Gtid g = git.get();
   do {
     if (!gtid_state->is_executed(g)) {
-      if (gtid_state->acquire_ownership(thd, g) != RETURN_STATUS_OK) {
+      if (gtid_state->acquire_ownership(*thd, g) != RETURN_STATUS_OK) {
         /// @todo release ownership on error
         ret = 1;
         break;

@@ -572,7 +572,7 @@ bool wait_for_gtid_set_committed(const char *gtid_set_text, double timeout,
 
   gtid_state->begin_gtid_wait();
   const auto result = gtid_state->wait_for_gtid_set(
-      &thd, &wait_for_gtid_set, timeout, update_thd_status);
+      thd, &wait_for_gtid_set, timeout, update_thd_status);
   gtid_state->end_gtid_wait();
 
   global_tsid_lock->unlock();

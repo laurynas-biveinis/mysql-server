@@ -325,7 +325,7 @@ bool Until_after_gtids::wait_for_gtid_set() {
   bool status = false;
 
   global_tsid_lock->rdlock();
-  while (gtid_state->wait_for_gtid_set(current_thd, &m_gtids,
+  while (gtid_state->wait_for_gtid_set(*current_thd, &m_gtids,
                                        worker_wait_timeout)) {
     global_tsid_lock->unlock();
     /*

@@ -118,8 +118,8 @@ longlong Item_wait_for_executed_gtid_set::val_int() {
     return error_int();
   }
 
-  const bool result =
-      gtid_state->wait_for_gtid_set(&thd, &wait_for_gtid_set, timeout);
+  const auto result =
+      gtid_state->wait_for_gtid_set(thd, &wait_for_gtid_set, timeout);
 
   null_value = false;
   return result;

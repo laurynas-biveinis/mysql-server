@@ -382,7 +382,7 @@ void Commit_order_manager::flush_engine_and_signal_threads(
   reset_server_status(first);
 
   /* add to @@global.gtid_executed */
-  gtid_state->update_commit_group(first);
+  gtid_state->update_commit_group(*first);
 
   mysql_mutex_unlock(mysql_bin_log.get_commit_lock());
 

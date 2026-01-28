@@ -1585,7 +1585,7 @@ bool MYSQL_BIN_LOG::assign_automatic_gtids_to_flush_group(THD *first_seen) {
       global_tsid_lock->rdlock();
       is_global_tsid_locked = true;
     }
-    auto sidno = gtid_state->specify_transaction_sidno(head, locked_sidno_set);
+    auto sidno = gtid_state->specify_transaction_sidno(*head, locked_sidno_set);
     head->get_transaction()->get_rpl_transaction_ctx()->set_sidno(sidno);
   }
   locked_sidno_set.lock();
@@ -1598,7 +1598,7 @@ bool MYSQL_BIN_LOG::assign_automatic_gtids_to_flush_group(THD *first_seen) {
                                       ->get_rpl_transaction_ctx()
                                       ->get_gtid_components();
 
-      if (gtid_state->generate_automatic_gtid(head, ctx_sidno, ctx_gno) !=
+      if (gtid_state->generate_automatic_gtid(*head, ctx_sidno, ctx_gno) !=
           RETURN_STATUS_OK) {
         head->commit_error = THD::CE_FLUSH_GNO_EXHAUSTED_ERROR;
         error = true;
@@ -1810,8 +1810,8 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
         (This only happens for DDL, since DML will save the GTID into
         table and release ownership inside ha_commit_trans.)
       */
-      if (gtid_state->save(thd) != 0) {
-        gtid_state->update_on_rollback(thd);
+      if (gtid_state->save(*thd) != 0) {
+        gtid_state->update_on_rollback(*thd);
         return 1;
       } else if (!has_commit_order_manager(thd)) {
         /*
@@ -1862,7 +1862,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
           Therefore, it is necessary to call update_on_commit only in case we
           are not using replica-preserve-commit-order here.
         */
-        gtid_state->update_on_commit(thd);
+        gtid_state->update_on_commit(*thd);
       }
     } else {
       /*
@@ -1902,11 +1902,11 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
              thd->has_gtid_consistency_violation)
 
   {
-    gtid_state->update_on_commit(thd);
+    gtid_state->update_on_commit(*thd);
   } else if (thd->variables.gtid_next.type == ASSIGNED_GTID &&
              thd->owned_gtid_is_empty()) {
     assert(thd->has_gtid_consistency_violation == false);
-    gtid_state->update_on_commit(thd);
+    gtid_state->update_on_commit(*thd);
   }
 
   return 0;
@@ -2878,13 +2878,13 @@ end:
         XA-rollback ignores the gtid_state, if the transaciton
         is empty.
       */
-      if (is_empty && !thd->slave_thread) gtid_state->update_on_rollback(thd);
+      if (is_empty && !thd->slave_thread) gtid_state->update_on_rollback(*thd);
       /*
         XA-rollback commits the new gtid_state, if transaction
         is not empty.
       */
       else {
-        gtid_state->update_on_commit(thd);
+        gtid_state->update_on_commit(*thd);
         /*
           Inform hook listeners that a XA ROLLBACK did commit, that
           is, did log a transaction to the binary log.
@@ -2898,7 +2898,7 @@ end:
     implicitly, so the same should happen to its GTID.
   */
   if (!thd->in_active_multi_stmt_transaction())
-    gtid_state->update_on_rollback(thd);
+    gtid_state->update_on_rollback(*thd);
 
   /*
     TODO: some errors are overwritten, which may cause problem,
@@ -5262,7 +5262,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
     in the purge_relay_logs()
   */
   if (!is_relay_log) {
-    if (gtid_state->clear(thd)) {
+    if (gtid_state->clear(*thd)) {
       error = true;
     }
     /*
@@ -7317,7 +7317,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       if (!(thd->lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
       thd_get_cache_mngr(*thd)->reset();
       // Reset the thread OK status before changing the outcome.
       if (thd->get_stmt_da()->is_ok())
@@ -7337,7 +7337,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       if (!(thd->lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
       thd_get_cache_mngr(*thd)->reset();
       if (thd->get_stmt_da()->is_ok())
         thd->get_stmt_da()->reset_diagnostics_area();
@@ -7595,7 +7595,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
     gtid_executed table is kept updated even though transactions fail to be
     logged. That's required by slave auto positioning.
   */
-  gtid_state->update_commit_group(first);
+  gtid_state->update_commit_group(*first);
 
   for (THD *head = first; head; head = head->next_to_commit) {
     Thd_backup_and_restore switch_thd(thd, head);
@@ -7764,9 +7764,9 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
   // the thd still has the ownership of a GTID and we must handle it.
   if (!thd->owned_gtid_is_empty()) {
     if (thd->commit_error == THD::CE_NONE) {
-      gtid_state->update_on_commit(thd);
+      gtid_state->update_on_commit(*thd);
     } else
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
   }
 
   // If not yet done, mark transaction as prepared in TC, if applicable and
@@ -9256,7 +9256,7 @@ int THD::decide_logging_format(Table_ref *tables) {
       if (table->table->no_replicate) {
         if (!warned_gtid_executed_table) {
           warned_gtid_executed_table =
-              gtid_state->warn_or_err_on_modify_gtid_table(this, table);
+              gtid_state->warn_or_err_on_modify_gtid_table(*this, table);
           /*
             Do not allow users to modify the gtid_executed table
             explicitly by a XA transaction.
@@ -9656,7 +9656,7 @@ int THD::decide_logging_format(Table_ref *tables) {
 
     for (Table_ref *table = tables; table; table = table->next_global) {
       if (!table->is_placeholder() && table->table->no_replicate &&
-          gtid_state->warn_or_err_on_modify_gtid_table(this, table))
+          gtid_state->warn_or_err_on_modify_gtid_table(*this, table))
         break;
     }
   }

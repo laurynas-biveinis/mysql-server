@@ -2849,7 +2849,7 @@ void Relay_log_info::post_commit(bool on_rollback) {
   auto &thd = *info_thd;
 
   if (on_rollback) {
-    if (thd.owned_gtid_is_empty()) gtid_state->update_on_rollback(&thd);
+    if (thd.owned_gtid_is_empty()) gtid_state->update_on_rollback(thd);
   } else {
     /*
       New executed coordinates prepared in pre_commit() are

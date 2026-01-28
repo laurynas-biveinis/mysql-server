@@ -595,9 +595,9 @@ bool trans_rollback_stmt(THD *thd) {
     */
     if (thd->get_transaction()->has_modified_non_trans_table(
             Transaction_ctx::STMT))
-      gtid_state->update_on_commit(thd);
+      gtid_state->update_on_commit(*thd);
     else
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
   }
   /*
     Statement rollback for replicated atomic DDL should call

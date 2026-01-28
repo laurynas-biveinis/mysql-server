@@ -2917,7 +2917,7 @@ class Gtid_state {
     @retval 0  Success
     @retval -1 Error
   */
-  int clear(THD *thd);
+  int clear(THD &thd);
   /**
     Returns true if the given GTID is logged.
 
@@ -2952,7 +2952,7 @@ class Gtid_state {
     @param gtid The Gtid to acquire ownership of.
     @return RETURN_STATUS_OK or RETURN_STATUS_REPORTED_ERROR.
   */
-  enum_return_status acquire_ownership(THD *thd, const Gtid &gtid);
+  enum_return_status acquire_ownership(THD &thd, const Gtid &gtid);
   /**
     This function updates both the THD and the Gtid_state to reflect that
     the transaction set of transactions has ended, and it does this for the
@@ -2972,7 +2972,7 @@ class Gtid_state {
     @param first_thd The first thread of the group commit that needs GTIDs to
                      be updated.
   */
-  void update_commit_group(THD *first_thd);
+  void update_commit_group(THD &first_thd);
   /**
     Remove the GTID owned by thread from owned GTIDs, stating that
     thd->owned_gtid was committed.
@@ -2983,7 +2983,7 @@ class Gtid_state {
 
     @param thd Thread for which owned gtids are updated.
   */
-  void update_on_commit(THD *thd);
+  void update_on_commit(THD &thd);
   /**
     Update the state after the given thread has rollbacked.
 
@@ -2996,7 +2996,7 @@ class Gtid_state {
 
     @param thd Thread for which owned gtids are updated.
   */
-  void update_on_rollback(THD *thd);
+  void update_on_rollback(THD &thd);
 
   /**
     Acquire anonymous ownership.
@@ -3128,7 +3128,7 @@ class Gtid_state {
     return;
   }
 
-  void end_gtid_violating_transaction(THD *thd);
+  void end_gtid_violating_transaction(THD &thd);
 
   /**
     Return the number of ongoing GTID-violating transactions having
@@ -3243,7 +3243,7 @@ class Gtid_state {
     @return RETURN_STATUS_OK or RETURN_STATUS_ERROR. Error can happen
     in case of out of memory or if the range of GNOs was exhausted.
   */
-  enum_return_status generate_automatic_gtid(THD *thd,
+  enum_return_status generate_automatic_gtid(THD &thd,
                                              rpl_sidno specified_sidno = 0,
                                              rpl_gno specified_gno = 0);
 
@@ -3256,7 +3256,7 @@ class Gtid_state {
   /// Afterwards, sidno_set must be locked by the caller. This operation must
   /// be performed before the call to generate_automatic_gtid
   /// @returns sidno specified for thd transaction
-  rpl_sidno specify_transaction_sidno(THD *thd,
+  rpl_sidno specify_transaction_sidno(THD &thd,
                                       Gtid_state::Locked_sidno_set &sidno_set);
 
   /// Locks a mutex for the given SIDNO.
@@ -3291,14 +3291,14 @@ class Gtid_state {
     @retval true Failure: either timeout or thread was killed.  If
     thread was killed, the error has been generated.
   */
-  bool wait_for_sidno(THD *thd, rpl_sidno sidno, struct timespec *abstime,
+  bool wait_for_sidno(THD &thd, rpl_sidno sidno, struct timespec *abstime,
                       bool update_thd_status = true);
   /**
     This is only a shorthand for wait_for_sidno, which contains
     additional debug printouts and assertions for the case when the
     caller waits for one specific GTID.
   */
-  bool wait_for_gtid(THD *thd, const Gtid &gtid,
+  bool wait_for_gtid(THD &thd, const Gtid &gtid,
                      struct timespec *abstime = nullptr);
   /**
     Wait until the given Gtid_set is included in @@GLOBAL.GTID_EXECUTED.
@@ -3314,7 +3314,7 @@ class Gtid_state {
     @retval true Failure: either timeout or thread was killed.  If
     thread was killed, the error has been generated.
    */
-  bool wait_for_gtid_set(THD *thd, Gtid_set *gtid_set, double timeout,
+  bool wait_for_gtid_set(THD &thd, Gtid_set *gtid_set, double timeout,
                          bool update_thd_status = true);
 #endif  // ifdef MYSQL_SERVER
   /**
@@ -3479,7 +3479,7 @@ class Gtid_state {
     @retval
         -1   Error
   */
-  int save(THD *thd);
+  int save(THD &thd);
   /**
     Insert the gtid set into table.
 
@@ -3528,7 +3528,7 @@ class Gtid_state {
     @retval
       -1   Error
   */
-  int compress(THD *thd);
+  int compress(THD &thd);
 #ifdef MYSQL_SERVER
   /**
     Push a warning to client if user is modifying the gtid_executed
@@ -3542,7 +3542,7 @@ class Gtid_state {
     @retval 1 Push a warning to client.
     @retval 2 Push an error to client.
   */
-  int warn_or_err_on_modify_gtid_table(THD *thd, Table_ref *table);
+  int warn_or_err_on_modify_gtid_table(THD &thd, Table_ref *table);
 #endif
 
  private:
@@ -3564,15 +3564,15 @@ class Gtid_state {
     @param[in] thd Thread for which owned gtids are updated.
     @param[in] is_commit If true, the update is for a commit (not a rollback).
   */
-  void update_gtids_impl(THD *thd, bool is_commit);
+  void update_gtids_impl(THD &thd, bool is_commit);
 #ifdef HAVE_GTID_NEXT_LIST
   /// Lock all SIDNOs owned by the given THD.
-  void lock_owned_sidnos(const THD *thd);
+  void lock_owned_sidnos(const THD &thd);
 #endif
   /// Unlock all SIDNOs owned by the given THD.
-  void unlock_owned_sidnos(const THD *thd);
+  void unlock_owned_sidnos(const THD &thd);
   /// Broadcast the condition for all SIDNOs owned by the given THD.
-  void broadcast_owned_sidnos(const THD *thd);
+  void broadcast_owned_sidnos(const THD &thd);
   /// Read-write lock that protects updates to the number of TSIDs.
   mutable Checkable_rwlock *tsid_lock;
   /// The Tsid_map used by this Gtid_state.
@@ -3638,7 +3638,7 @@ class Gtid_state {
 
     @retval true The transaction should skip the rollback, false otherwise.
   */
-  bool update_gtids_impl_check_skip_gtid_rollback(THD *thd);
+  bool update_gtids_impl_check_skip_gtid_rollback(THD &thd);
   /**
     This is a sub task of update_gtids_impl responsible only to handle
     the case of a thread that owns nothing and does not violate GTID
@@ -3653,7 +3653,7 @@ class Gtid_state {
     @retval true The transaction can be skipped because it owns nothing and
                  does not violate GTID consistency, false otherwise.
   */
-  bool update_gtids_impl_do_nothing(THD *thd);
+  bool update_gtids_impl_do_nothing(THD &thd);
   /**
     This is a sub task of update_gtids_impl responsible only to evaluate
     if the thread is committing in the middle of a statement by checking
@@ -3699,7 +3699,7 @@ class Gtid_state {
     @param[in] thd - Thread to be evaluated.
     @return The value of thread's is_commit_in_middle_of_statement flag.
   */
-  bool update_gtids_impl_begin(THD *thd);
+  bool update_gtids_impl_begin(THD &thd);
   /**
     Handle the case that the thread own a set of GTIDs.
 
@@ -3716,7 +3716,7 @@ class Gtid_state {
     @param[in] thd - Thread for which owned GTID set should be updated.
     @param[in] is_commit - If the thread is being updated by a commit.
   */
-  void update_gtids_impl_own_gtid_set(THD *thd, bool is_commit);
+  void update_gtids_impl_own_gtid_set(THD &thd, bool is_commit);
   /**
     Lock a given sidno of a transaction being updated.
 
@@ -3741,7 +3741,7 @@ class Gtid_state {
                      of the commit group in the case of a commit group
                      update.
   */
-  void update_gtids_impl_lock_sidnos(THD *thd);
+  void update_gtids_impl_lock_sidnos(THD &thd);
   /**
     Handle the case that the thread own a single non-anonymous GTID.
 
@@ -3759,7 +3759,7 @@ class Gtid_state {
     @param[in] thd - Thread to be updated that owns single non-anonymous GTID.
     @param[in] is_commit - If the thread is being updated by a commit.
   */
-  void update_gtids_impl_own_gtid(THD *thd, bool is_commit);
+  void update_gtids_impl_own_gtid(THD &thd, bool is_commit);
   /**
     Unlock a given sidno after broadcasting its changes.
 
@@ -3797,7 +3797,7 @@ class Gtid_state {
                               Gtid_state::update_gtids_impl_anonymous_gtid
                               detects more content on the transaction cache.
   */
-  void update_gtids_impl_own_anonymous(THD *thd, bool *more_trx);
+  void update_gtids_impl_own_anonymous(THD &thd, bool *more_trx);
   /**
     Handle the case that the thread owns nothing.
 
@@ -3820,7 +3820,7 @@ class Gtid_state {
 
     @param[in] thd - Thread to be updated that owns anonymous GTID.
   */
-  void update_gtids_impl_own_nothing(THD *thd);
+  void update_gtids_impl_own_nothing(THD &thd);
   /**
     Handle the final part of update_gtids_impl.
 
@@ -3834,7 +3834,7 @@ class Gtid_state {
                           changed for transactions owning anonymous GTID at
                           Gtid_state::update_gtids_impl_own_anonymous.
   */
-  void update_gtids_impl_end(THD *thd, bool more_trx);
+  void update_gtids_impl_end(THD &thd, bool more_trx);
   /**
     This array is used by Gtid_state_update_gtids_impl* functions.
 
@@ -4331,9 +4331,9 @@ inline void gtid_state_commit_or_rollback(THD *thd, bool needs_to,
                                           bool do_commit) {
   if (needs_to) {
     if (do_commit)
-      gtid_state->update_on_commit(thd);
+      gtid_state->update_on_commit(*thd);
     else
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
   }
 }
 

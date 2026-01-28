@@ -13416,7 +13416,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
                   "thread with auto-positioning protocol.");
       const_cast<Relay_log_info *>(rli)->cleanup_context(thd, true);
     }
-    gtid_state->update_on_rollback(thd);
+    gtid_state->update_on_rollback(*thd);
   }
 
   if (this->is_tagged()) {

@@ -1883,7 +1883,7 @@ bool close_temporary_tables(THD *thd) {
     with this server's UUID. Therefore we set gtid_next to
     AUTOMATIC_GTID.
   */
-  gtid_state->update_on_rollback(thd);
+  gtid_state->update_on_rollback(*thd);
   thd->variables.gtid_next.set_automatic();
 
   /*

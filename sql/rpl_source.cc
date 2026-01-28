@@ -1223,7 +1223,7 @@ bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
     ret = mysql_bin_log.reset_logs(thd);
   } else {
     global_tsid_lock->wrlock();
-    ret = (gtid_state->clear(thd) != 0);
+    ret = (gtid_state->clear(*thd) != 0);
     global_tsid_lock->unlock();
   }
 

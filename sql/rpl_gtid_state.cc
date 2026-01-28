@@ -55,9 +55,9 @@ PSI_memory_key key_memory_Gtid_state_group_commit_sidno;
 
 using Tsid = mysql::gtid::Tsid;
 
-int Gtid_state::clear(THD *thd) {
+int Gtid_state::clear(THD &thd) {
   DBUG_TRACE;
-  int ret = 0;
+  auto ret = 0;
   // the wrlock implies that no other thread can hold any of the mutexes
   tsid_lock->assert_some_wrlock();
   lost_gtids.clear();
@@ -65,49 +65,49 @@ int Gtid_state::clear(THD *thd) {
   gtids_only_in_table.clear();
   previous_gtids_logged.clear();
   /* Reset gtid_executed table. */
-  if ((ret = gtid_table_persistor->reset(thd)) == 1) {
+  if ((ret = gtid_table_persistor->reset(&thd)) == 1) {
     /*
       Gtid table is not ready to be used, so failed to
       open it. Ignore the error.
     */
-    thd->clear_error();
+    thd.clear_error();
     ret = 0;
   }
   next_free_gno_map.clear();
   return ret;
 }
 
-enum_return_status Gtid_state::acquire_ownership(THD *thd, const Gtid &gtid) {
+enum_return_status Gtid_state::acquire_ownership(THD &thd, const Gtid &gtid) {
   DBUG_TRACE;
   // caller must take both global_tsid_lock and lock on the SIDNO.
   global_tsid_lock->assert_some_lock();
   gtid_state->assert_sidno_lock_owner(gtid.sidno);
   assert(!executed_gtids.contains_gtid(gtid));
   DBUG_PRINT("info", ("gtid=%d:%" PRId64, gtid.sidno, gtid.gno));
-  assert(thd->owned_gtid.sidno == 0);
-  if (owned_gtids.add_gtid_owner(gtid, thd->thread_id()) != RETURN_STATUS_OK)
+  assert(thd.owned_gtid.sidno == 0);
+  if (owned_gtids.add_gtid_owner(gtid, thd.thread_id()) != RETURN_STATUS_OK)
     goto err;
-  if (thd->get_gtid_next_list() != nullptr) {
+  if (thd.get_gtid_next_list() != nullptr) {
 #ifdef HAVE_GTID_NEXT_LIST
-    thd->owned_gtid_set._add_gtid(gtid);
-    thd->owned_gtid.sidno = THD::OWNED_SIDNO_GTID_SET;
-    thd->owned_sid.clear();
+    thd.owned_gtid_set._add_gtid(gtid);
+    thd.owned_gtid.sidno = THD::OWNED_SIDNO_GTID_SET;
+    thd.owned_sid.clear();
 #else
     assert(0);
 #endif
   } else {
-    thd->owned_gtid = gtid;
-    thd->owned_gtid.dbug_print(nullptr, "set owned_gtid in acquire_ownership");
-    thd->owned_tsid = tsid_map->sidno_to_tsid(gtid.sidno);
-    thd->rpl_thd_ctx.last_used_gtid_tracker_ctx().set_last_used_gtid(
-        gtid, thd->owned_tsid);
+    thd.owned_gtid = gtid;
+    thd.owned_gtid.dbug_print(nullptr, "set owned_gtid in acquire_ownership");
+    thd.owned_tsid = tsid_map->sidno_to_tsid(gtid.sidno);
+    thd.rpl_thd_ctx.last_used_gtid_tracker_ctx().set_last_used_gtid(
+        gtid, thd.owned_tsid);
   }
   RETURN_OK;
 err:
-  if (thd->get_gtid_next_list() != nullptr) {
+  if (thd.get_gtid_next_list() != nullptr) {
 #ifdef HAVE_GTID_NEXT_LIST
-    Gtid_set::Gtid_iterator git(&thd->owned_gtid_set);
-    Gtid g = git.get();
+    Gtid_set::Gtid_iterator git(&thd.owned_gtid_set);
+    auto g = git.get();
     while (g.sidno != 0) {
       owned_gtids.remove_gtid(g);
       g = git.get();
@@ -116,83 +116,83 @@ err:
     assert(0);
 #endif
   }
-  thd->clear_owned_gtids();
-  thd->owned_gtid.dbug_print(nullptr,
-                             "set owned_gtid (clear) in acquire_ownership");
+  thd.clear_owned_gtids();
+  thd.owned_gtid.dbug_print(nullptr,
+                            "set owned_gtid (clear) in acquire_ownership");
   RETURN_REPORTED_ERROR;
 }
 
 #ifdef HAVE_GTID_NEXT_LIST
-void Gtid_state::lock_owned_sidnos(const THD *thd) {
-  if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET)
-    lock_sidnos(&thd->owned_gtid_set);
-  else if (thd->owned_gtid.sidno > 0)
-    lock_sidno(thd->owned_gtid.sidno);
+void Gtid_state::lock_owned_sidnos(const THD &thd) {
+  if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET)
+    lock_sidnos(&thd.owned_gtid_set);
+  else if (thd.owned_gtid.sidno > 0)
+    lock_sidno(thd.owned_gtid.sidno);
 }
 #endif
 
-void Gtid_state::unlock_owned_sidnos(const THD *thd) {
-  if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
+void Gtid_state::unlock_owned_sidnos(const THD &thd) {
+  if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
 #ifdef HAVE_GTID_NEXT_LIST
-    unlock_sidnos(&thd->owned_gtid_set);
+    unlock_sidnos(&thd.owned_gtid_set);
 #else
     assert(0);
 #endif
-  } else if (thd->owned_gtid.sidno > 0) {
-    unlock_sidno(thd->owned_gtid.sidno);
+  } else if (thd.owned_gtid.sidno > 0) {
+    unlock_sidno(thd.owned_gtid.sidno);
   }
 }
 
-void Gtid_state::broadcast_owned_sidnos(const THD *thd) {
-  if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
+void Gtid_state::broadcast_owned_sidnos(const THD &thd) {
+  if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
 #ifdef HAVE_GTID_NEXT_LIST
-    broadcast_sidnos(&thd->owned_gtid_set);
+    broadcast_sidnos(&thd.owned_gtid_set);
 #else
     assert(0);
 #endif
-  } else if (thd->owned_gtid.sidno > 0) {
-    broadcast_sidno(thd->owned_gtid.sidno);
+  } else if (thd.owned_gtid.sidno > 0) {
+    broadcast_sidno(thd.owned_gtid.sidno);
   }
 }
 
-void Gtid_state::update_commit_group(THD *first_thd) {
+void Gtid_state::update_commit_group(THD &first_thd) {
   DBUG_TRACE;
 
-  bool gtid_threshold_breach = false;
+  auto gtid_threshold_breach = false;
   /*
     We are going to loop in all sessions of the group commit in order to avoid
     being taking and releasing the global_tsid_lock and sidno_lock for each
     session.
   */
-  DEBUG_SYNC(first_thd, "update_gtid_state_before_global_tsid_lock");
+  DEBUG_SYNC(&first_thd, "update_gtid_state_before_global_tsid_lock");
   global_tsid_lock->rdlock();
-  DEBUG_SYNC(first_thd, "update_gtid_state_after_global_tsid_lock");
+  DEBUG_SYNC(&first_thd, "update_gtid_state_after_global_tsid_lock");
 
   update_gtids_impl_lock_sidnos(first_thd);
 
-  for (THD *thd = first_thd; thd != nullptr; thd = thd->next_to_commit) {
-    bool is_commit = (thd->commit_error != THD::CE_COMMIT_ERROR);
+  for (auto *thd = &first_thd; thd != nullptr; thd = thd->next_to_commit) {
+    const auto is_commit = (thd->commit_error != THD::CE_COMMIT_ERROR);
 
-    if (update_gtids_impl_do_nothing(thd) ||
-        (!is_commit && update_gtids_impl_check_skip_gtid_rollback(thd)))
+    if (update_gtids_impl_do_nothing(*thd) ||
+        (!is_commit && update_gtids_impl_check_skip_gtid_rollback(*thd)))
       continue;
 
-    bool more_trx_with_same_gtid_next = update_gtids_impl_begin(thd);
+    auto more_trx_with_same_gtid_next = update_gtids_impl_begin(*thd);
 
     if (!gtid_threshold_breach)
       gtid_threshold_breach = (thd->owned_gtid.gno > GNO_WARNING_THRESHOLD);
 
     if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
-      update_gtids_impl_own_gtid_set(thd, is_commit);
+      update_gtids_impl_own_gtid_set(*thd, is_commit);
     } else if (thd->owned_gtid.sidno > 0) {
-      update_gtids_impl_own_gtid(thd, is_commit);
+      update_gtids_impl_own_gtid(*thd, is_commit);
     } else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
-      update_gtids_impl_own_anonymous(thd, &more_trx_with_same_gtid_next);
+      update_gtids_impl_own_anonymous(*thd, &more_trx_with_same_gtid_next);
     } else {
-      update_gtids_impl_own_nothing(thd);
+      update_gtids_impl_own_nothing(*thd);
     }
 
-    update_gtids_impl_end(thd, more_trx_with_same_gtid_next);
+    update_gtids_impl_end(*thd, more_trx_with_same_gtid_next);
   }
 
   update_gtids_impl_broadcast_and_unlock_sidnos();
@@ -203,40 +203,41 @@ void Gtid_state::update_commit_group(THD *first_thd) {
     LogErr(WARNING_LEVEL, ER_WARN_GTID_THRESHOLD_BREACH);
 }
 
-void Gtid_state::update_on_commit(THD *thd) {
+void Gtid_state::update_on_commit(THD &thd) {
   DBUG_TRACE;
 
   update_gtids_impl(thd, true);
-  DEBUG_SYNC(thd, "end_of_gtid_state_update_on_commit");
+  DEBUG_SYNC(&thd, "end_of_gtid_state_update_on_commit");
 }
 
-void Gtid_state::update_on_rollback(THD *thd) {
+void Gtid_state::update_on_rollback(THD &thd) {
   DBUG_TRACE;
 
   if (!update_gtids_impl_check_skip_gtid_rollback(thd))
     update_gtids_impl(thd, false);
 }
 
-void Gtid_state::update_gtids_impl(THD *thd, bool is_commit) {
+void Gtid_state::update_gtids_impl(THD &thd, bool is_commit) {
   DBUG_TRACE;
 
   if (update_gtids_impl_do_nothing(thd)) return;
 
-  bool more_trx_with_same_gtid_next = update_gtids_impl_begin(thd);
+  auto more_trx_with_same_gtid_next = update_gtids_impl_begin(thd);
 
-  DEBUG_SYNC(thd, "update_gtid_state_before_global_tsid_lock");
+  DEBUG_SYNC(&thd, "update_gtid_state_before_global_tsid_lock");
   global_tsid_lock->rdlock();
-  DEBUG_SYNC(thd, "update_gtid_state_after_global_tsid_lock");
-  bool gtid_threshold_breach = (thd->owned_gtid.gno > GNO_WARNING_THRESHOLD);
+  DEBUG_SYNC(&thd, "update_gtid_state_after_global_tsid_lock");
+  const auto gtid_threshold_breach =
+      (thd.owned_gtid.gno > GNO_WARNING_THRESHOLD);
 
-  if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
+  if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_GTID_SET) {
     update_gtids_impl_own_gtid_set(thd, is_commit);
-  } else if (thd->owned_gtid.sidno > 0) {
-    rpl_sidno sidno = thd->owned_gtid.sidno;
+  } else if (thd.owned_gtid.sidno > 0) {
+    const auto sidno = thd.owned_gtid.sidno;
     update_gtids_impl_lock_sidno(sidno);
     update_gtids_impl_own_gtid(thd, is_commit);
     update_gtids_impl_broadcast_and_unlock_sidno(sidno);
-  } else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+  } else if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
     update_gtids_impl_own_anonymous(thd, &more_trx_with_same_gtid_next);
   } else {
     update_gtids_impl_own_nothing(thd);
@@ -249,24 +250,24 @@ void Gtid_state::update_gtids_impl(THD *thd, bool is_commit) {
   if (gtid_threshold_breach)
     LogErr(WARNING_LEVEL, ER_WARN_GTID_THRESHOLD_BREACH);
 
-  thd->owned_gtid.dbug_print(nullptr,
-                             "set owned_gtid (clear) in update_gtids_impl");
+  thd.owned_gtid.dbug_print(nullptr,
+                            "set owned_gtid (clear) in update_gtids_impl");
 }
 
-void Gtid_state::end_gtid_violating_transaction(THD *thd) {
+void Gtid_state::end_gtid_violating_transaction(THD &thd) {
   DBUG_TRACE;
-  if (thd->has_gtid_consistency_violation) {
-    if (thd->variables.gtid_next.type == AUTOMATIC_GTID)
+  if (thd.has_gtid_consistency_violation) {
+    if (thd.variables.gtid_next.type == AUTOMATIC_GTID)
       end_automatic_gtid_violating_transaction();
     else {
-      assert(thd->variables.gtid_next.type == ANONYMOUS_GTID);
+      assert(thd.variables.gtid_next.type == ANONYMOUS_GTID);
       end_anonymous_gtid_violating_transaction();
     }
-    thd->has_gtid_consistency_violation = false;
+    thd.has_gtid_consistency_violation = false;
   }
 }
 
-bool Gtid_state::wait_for_sidno(THD *thd, rpl_sidno sidno,
+bool Gtid_state::wait_for_sidno(THD &thd, rpl_sidno sidno,
                                 struct timespec *abstime,
                                 bool update_thd_status) {
   DBUG_TRACE;
@@ -277,35 +278,35 @@ bool Gtid_state::wait_for_sidno(THD *thd, rpl_sidno sidno,
 
   if (!update_thd_status) {
     // Keep the same stage info on the new condition.
-    stage.m_key = thd->get_current_stage_key();
-    stage.m_name = thd->proc_info();
+    stage.m_key = thd.get_current_stage_key();
+    stage.m_name = thd.proc_info();
   }
 
-  tsid_locks.enter_cond(thd, sidno, &stage, &old_stage);
-  bool ret = tsid_locks.wait(thd, sidno, abstime);
+  tsid_locks.enter_cond(&thd, sidno, &stage, &old_stage);
+  const auto ret = tsid_locks.wait(&thd, sidno, abstime);
   // Can't call tsid_locks.unlock() as that requires global_tsid_lock.
-  mysql_mutex_unlock(thd->current_mutex);
-  thd->EXIT_COND(&old_stage);
+  mysql_mutex_unlock(thd.current_mutex);
+  thd.EXIT_COND(&old_stage);
   return ret;
 }
 
-bool Gtid_state::wait_for_gtid(THD *thd, const Gtid &gtid,
+bool Gtid_state::wait_for_gtid(THD &thd, const Gtid &gtid,
                                struct timespec *abstime) {
   DBUG_TRACE;
   DBUG_PRINT("info", ("SIDNO=%d GNO=%" PRId64 " thread_id=%u", gtid.sidno,
-                      gtid.gno, thd->thread_id()));
-  assert(!owned_gtids.is_owned_by(gtid, thd->thread_id()));
+                      gtid.gno, thd.thread_id()));
+  assert(!owned_gtids.is_owned_by(gtid, thd.thread_id()));
   assert(!owned_gtids.is_owned_by(gtid, 0));
 
-  bool ret = wait_for_sidno(thd, gtid.sidno, abstime);
+  const auto ret = wait_for_sidno(thd, gtid.sidno, abstime);
   return ret;
 }
 
-bool Gtid_state::wait_for_gtid_set(THD *thd, Gtid_set *wait_for, double timeout,
+bool Gtid_state::wait_for_gtid_set(THD &thd, Gtid_set *wait_for, double timeout,
                                    bool update_thd_status) {
   struct timespec abstime;
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "begin_wait_for_executed_gtid_set");
+  DEBUG_SYNC(&thd, "begin_wait_for_executed_gtid_set");
   wait_for->dbug_print("Waiting for");
   DBUG_PRINT("info", ("Timeout %f", timeout));
 
@@ -348,7 +349,7 @@ bool Gtid_state::wait_for_gtid_set(THD *thd, Gtid_set *wait_for, double timeout,
   */
 
   // Will be true once the entire 'for' loop completes without waiting.
-  bool verified = false;
+  auto verified = false;
 
   // The set of GTIDs that we are still waiting for.
   Gtid_set todo(global_tsid_map, nullptr);
@@ -370,14 +371,14 @@ bool Gtid_state::wait_for_gtid_set(THD *thd, Gtid_set *wait_for, double timeout,
     // Set 'verified' to true; it will be set to 'false' if any wait
     // is done.
     verified = true;
-    for (int sidno = 1; sidno <= todo.get_max_sidno(); sidno++) {
+    for (auto sidno = 1; sidno <= todo.get_max_sidno(); sidno++) {
       // Iterate until 'todo' is empty for this SIDNO.
       while (todo.contains_sidno(sidno)) {
         lock_sidno(sidno);
         todo.remove_intervals_for_sidno(&executed_gtids, sidno);
 
         if (todo.contains_sidno(sidno)) {
-          bool ret = wait_for_sidno(
+          const auto ret = wait_for_sidno(
               thd, sidno, timeout > 0 ? &abstime : nullptr, update_thd_status);
 
           // wait_for_gtid will release both the global lock and the
@@ -385,12 +386,12 @@ bool Gtid_state::wait_for_gtid_set(THD *thd, Gtid_set *wait_for, double timeout,
           global_tsid_lock->rdlock();
           verified = false;
 
-          if (thd->killed) {
-            switch (thd->killed.load()) {
+          if (thd.killed) {
+            switch (thd.killed.load()) {
               case ER_SERVER_SHUTDOWN:
               case ER_QUERY_INTERRUPTED:
               case ER_QUERY_TIMEOUT:
-                my_error(thd->killed, MYF(0));
+                my_error(thd.killed, MYF(0));
                 break;
               default:
                 my_error(ER_QUERY_INTERRUPTED, MYF(0));
@@ -477,11 +478,10 @@ rpl_gno Gtid_state::get_last_executed_gno(rpl_sidno sidno) const {
 }
 
 rpl_sidno Gtid_state::specify_transaction_sidno(
-    THD *thd, Gtid_state::Locked_sidno_set &sidno_set) {
+    THD &thd, Gtid_state::Locked_sidno_set &sidno_set) {
   DBUG_TRACE;
-  const auto &gtid_next = thd->variables.gtid_next;
-  rpl_sidno sidno =
-      thd->get_transaction()->get_rpl_transaction_ctx()->get_sidno();
+  const auto &gtid_next = thd.variables.gtid_next;
+  auto sidno = thd.get_transaction()->get_rpl_transaction_ctx()->get_sidno();
   if (gtid_next.is_automatic() &&
       global_gtid_mode.get() >= Gtid_mode::ON_PERMISSIVE) {
     if (gtid_next.is_automatic_tagged() && sidno == 0) {
@@ -497,16 +497,16 @@ rpl_sidno Gtid_state::specify_transaction_sidno(
 }
 
 enum_return_status Gtid_state::generate_automatic_gtid(
-    THD *thd, rpl_sidno specified_sidno, rpl_gno specified_gno) {
+    THD &thd, rpl_sidno specified_sidno, rpl_gno specified_gno) {
   DBUG_TRACE;
-  enum_return_status ret = RETURN_STATUS_OK;
+  auto ret = RETURN_STATUS_OK;
 
-  [[maybe_unused]] const auto &gtid_next = thd->variables.gtid_next;
+  [[maybe_unused]] const auto &gtid_next = thd.variables.gtid_next;
 
   assert(gtid_next.is_automatic());
   assert(specified_sidno >= 0);
   assert(specified_gno >= 0);
-  assert(thd->owned_gtid.is_empty());
+  assert(thd.owned_gtid.is_empty());
 
   // If GTID_MODE = ON_PERMISSIVE or ON, generate a new GTID
   if (global_gtid_mode.get() >= Gtid_mode::ON_PERMISSIVE) {
@@ -525,14 +525,14 @@ enum_return_status Gtid_state::generate_automatic_gtid(
   } else {
     // If GTID_MODE = OFF or OFF_PERMISSIVE, just mark this thread as
     // using an anonymous transaction.
-    thd->owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
-    thd->owned_gtid.gno = 0;
+    thd.owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
+    thd.owned_gtid.gno = 0;
     acquire_anonymous_ownership();
-    thd->owned_gtid.dbug_print(
+    thd.owned_gtid.dbug_print(
         nullptr, "set owned_gtid (anonymous) in generate_automatic_gtid");
   }
 
-  gtid_set_performance_schema_values(thd);
+  gtid_set_performance_schema_values(&thd);
 
   return ret;
 }
@@ -664,21 +664,21 @@ int Gtid_state::init() {
   return 0;
 }
 
-int Gtid_state::save(THD *thd) {
+int Gtid_state::save(THD &thd) {
   DBUG_TRACE;
   assert(gtid_table_persistor != nullptr);
-  assert(thd->owned_gtid.sidno > 0);
-  int error = 0;
+  assert(thd.owned_gtid.sidno > 0);
+  auto error = 0;
 
-  int ret = gtid_table_persistor->save(thd, &thd->owned_gtid);
+  const auto ret = gtid_table_persistor->save(&thd, &thd.owned_gtid);
   if (1 == ret) {
     /*
       Gtid table is not ready to be used, so failed to
       open it. Ignore the error.
     */
-    thd->clear_error();
-    if (!thd->get_stmt_da()->is_set())
-      thd->get_stmt_da()->set_ok_status(0, 0, nullptr);
+    thd.clear_error();
+    if (!thd.get_stmt_da()->is_set())
+      thd.get_stmt_da()->set_ok_status(0, 0, nullptr);
   } else if (-1 == ret)
     error = -1;
 
@@ -745,33 +745,33 @@ int Gtid_state::read_gtid_executed_from_table() {
   return gtid_table_persistor->fetch_gtids(&executed_gtids);
 }
 
-int Gtid_state::compress(THD *thd) {
-  return gtid_table_persistor->compress(thd);
+int Gtid_state::compress(THD &thd) {
+  return gtid_table_persistor->compress(&thd);
 }
 
-int Gtid_state::warn_or_err_on_modify_gtid_table(THD *thd, Table_ref *table) {
+int Gtid_state::warn_or_err_on_modify_gtid_table(THD &thd, Table_ref *table) {
   DBUG_TRACE;
-  int ret =
-      gtid_table_persistor->warn_or_err_on_explicit_modification(thd, table);
+  const auto ret =
+      gtid_table_persistor->warn_or_err_on_explicit_modification(&thd, table);
   return ret;
 }
 
-bool Gtid_state::update_gtids_impl_check_skip_gtid_rollback(THD *thd) {
-  if (thd->skip_gtid_rollback) {
+bool Gtid_state::update_gtids_impl_check_skip_gtid_rollback(THD &thd) {
+  if (thd.skip_gtid_rollback) {
     DBUG_PRINT("info", ("skipping gtid rollback because "
                         "thd->skip_gtid_rollback is set"));
     return true;
   }
-  if (thd->shall_skip_gtid_rollback()) {
+  if (thd.shall_skip_gtid_rollback()) {
     return true;
   }
   return false;
 }
 
-bool Gtid_state::update_gtids_impl_do_nothing(THD *thd) {
-  if (thd->owned_gtid_is_empty() && !thd->has_gtid_consistency_violation) {
-    if (thd->variables.gtid_next.type == ASSIGNED_GTID)
-      thd->variables.gtid_next.set_undefined();
+bool Gtid_state::update_gtids_impl_do_nothing(THD &thd) {
+  if (thd.owned_gtid_is_empty() && !thd.has_gtid_consistency_violation) {
+    if (thd.variables.gtid_next.type == ASSIGNED_GTID)
+      thd.variables.gtid_next.set_undefined();
     DBUG_PRINT("info", ("skipping update_gtids_impl because "
                         "thread does not own anything and does not violate "
                         "gtid consistency"));
@@ -781,23 +781,23 @@ bool Gtid_state::update_gtids_impl_do_nothing(THD *thd) {
   return false;
 }
 
-bool Gtid_state::update_gtids_impl_begin(THD *thd) {
+bool Gtid_state::update_gtids_impl_begin(THD &thd) {
 #ifndef NDEBUG
-  if (current_thd != thd) mysql_mutex_lock(&thd->LOCK_thd_query);
+  if (current_thd != &thd) mysql_mutex_lock(&thd.LOCK_thd_query);
   DBUG_PRINT("info", ("query='%s' thd->is_commit_in_middle_of_statement=%d",
-                      thd->query().str, thd->is_commit_in_middle_of_statement));
-  if (current_thd != thd) mysql_mutex_unlock(&thd->LOCK_thd_query);
+                      thd.query().str, thd.is_commit_in_middle_of_statement));
+  if (current_thd != &thd) mysql_mutex_unlock(&thd.LOCK_thd_query);
 #endif
-  return thd->is_commit_in_middle_of_statement;
+  return thd.is_commit_in_middle_of_statement;
 }
 
-void Gtid_state ::update_gtids_impl_own_gtid_set(THD *thd [[maybe_unused]],
+void Gtid_state ::update_gtids_impl_own_gtid_set(THD &thd [[maybe_unused]],
                                                  bool is_commit
                                                  [[maybe_unused]]) {
 #ifdef HAVE_GTID_NEXT_LIST
   rpl_sidno prev_sidno = 0;
-  Gtid_set::Gtid_iterator git(&thd->owned_gtid_set);
-  Gtid g = git.get();
+  Gtid_set::Gtid_iterator git(&thd.owned_gtid_set);
+  auto g = git.get();
   while (g.sidno != 0) {
     if (g.sidno != prev_sidno) tsid_locks.lock(g.sidno);
     owned_gtids.remove_gtid(g);
@@ -806,14 +806,14 @@ void Gtid_state ::update_gtids_impl_own_gtid_set(THD *thd [[maybe_unused]],
     if (is_commit) executed_gtids._add_gtid(g);
   }
 
-  if (is_commit && !thd->owned_gtid_set.is_empty())
-    thd->rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(thd);
+  if (is_commit && !thd.owned_gtid_set.is_empty())
+    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(&thd);
 
-  thd->variables.gtid_next.set_undefined();
-  thd->owned_gtid.dbug_print(nullptr,
-                             "set owned_gtid (clear; old was gtid_set) "
-                             "in update_gtids_impl");
-  thd->clear_owned_gtids();
+  thd.variables.gtid_next.set_undefined();
+  thd.owned_gtid.dbug_print(nullptr,
+                            "set owned_gtid (clear; old was gtid_set) "
+                            "in update_gtids_impl");
+  thd.clear_owned_gtids();
 #else
   assert(0);
 #endif
@@ -825,9 +825,9 @@ void Gtid_state::update_gtids_impl_lock_sidno(rpl_sidno sidno) {
   lock_sidno(sidno);
 }
 
-void Gtid_state::update_gtids_impl_lock_sidnos(THD *first_thd) {
+void Gtid_state::update_gtids_impl_lock_sidnos(THD &first_thd) {
   /* Define which sidnos should be locked to be updated */
-  for (THD *thd = first_thd; thd != nullptr; thd = thd->next_to_commit) {
+  for (auto *thd = &first_thd; thd != nullptr; thd = thd->next_to_commit) {
     if (thd->owned_gtid.sidno > 0) {
       DBUG_PRINT("info",
                  ("Setting sidno %d to be locked", thd->owned_gtid.sidno));
@@ -846,17 +846,17 @@ void Gtid_state::update_gtids_impl_lock_sidnos(THD *first_thd) {
     if (commit_group_sidnos[i]) update_gtids_impl_lock_sidno(i);
 }
 
-void Gtid_state::update_gtids_impl_own_gtid(THD *thd, bool is_commit) {
-  assert_sidno_lock_owner(thd->owned_gtid.sidno);
+void Gtid_state::update_gtids_impl_own_gtid(THD &thd, bool is_commit) {
+  assert_sidno_lock_owner(thd.owned_gtid.sidno);
   /*
     In Group Replication the GTID may additionally be owned by another
     thread, and we won't remove that ownership (it will be rolled back later)
   */
-  assert(owned_gtids.is_owned_by(thd->owned_gtid, thd->thread_id()));
-  owned_gtids.remove_gtid(thd->owned_gtid, thd->thread_id());
+  assert(owned_gtids.is_owned_by(thd.owned_gtid, thd.thread_id()));
+  owned_gtids.remove_gtid(thd.owned_gtid, thd.thread_id());
 
   if (is_commit) {
-    assert(!executed_gtids.contains_gtid(thd->owned_gtid));
+    assert(!executed_gtids.contains_gtid(thd.owned_gtid));
     DBUG_EXECUTE_IF(
         "rpl_gtid_update_on_commit_simulate_out_of_memory",
         DBUG_SET("+d,rpl_gtid_get_free_interval_simulate_out_of_memory"););
@@ -873,34 +873,34 @@ void Gtid_state::update_gtids_impl_own_gtid(THD *thd, bool is_commit) {
       into global executed_gtids, lost_gtids and gtids_only_in_table.
     */
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_gtid_externalization");
-    executed_gtids._add_gtid(thd->owned_gtid);
-    thd->rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(thd);
-    if (thd->slave_thread && opt_bin_log && !opt_log_replica_updates) {
-      lost_gtids._add_gtid(thd->owned_gtid);
-      gtids_only_in_table._add_gtid(thd->owned_gtid);
+    executed_gtids._add_gtid(thd.owned_gtid);
+    thd.rpl_thd_ctx.session_gtids_ctx().notify_after_gtid_executed_update(&thd);
+    if (thd.slave_thread && opt_bin_log && !opt_log_replica_updates) {
+      lost_gtids._add_gtid(thd.owned_gtid);
+      gtids_only_in_table._add_gtid(thd.owned_gtid);
     }
   } else {
     auto iterator = next_free_gno_map.end();
     std::tie(iterator, std::ignore) =
-        next_free_gno_map.try_emplace(thd->owned_gtid.sidno, 1);
-    rpl_gno &next_free_gno = iterator->second;
-    if (next_free_gno > thd->owned_gtid.gno) {
-      next_free_gno = thd->owned_gtid.gno;
+        next_free_gno_map.try_emplace(thd.owned_gtid.sidno, 1);
+    auto &next_free_gno = iterator->second;
+    if (next_free_gno > thd.owned_gtid.gno) {
+      next_free_gno = thd.owned_gtid.gno;
     }
   }
 
-  thd->clear_owned_gtids();
-  if (thd->variables.gtid_next.type == ASSIGNED_GTID) {
-    assert(!thd->is_commit_in_middle_of_statement);
-    thd->variables.gtid_next.set_undefined();
+  thd.clear_owned_gtids();
+  if (thd.variables.gtid_next.type == ASSIGNED_GTID) {
+    assert(!thd.is_commit_in_middle_of_statement);
+    thd.variables.gtid_next.set_undefined();
   } else {
     /*
       Can be UNDEFINED for statements where
       gtid_pre_statement_checks skips the test for undefined,
       e.g. ROLLBACK.
     */
-    assert(thd->variables.gtid_next.is_automatic() ||
-           thd->variables.gtid_next.is_undefined());
+    assert(thd.variables.gtid_next.is_automatic() ||
+           thd.variables.gtid_next.is_undefined());
   }
 }
 
@@ -918,35 +918,35 @@ void Gtid_state::update_gtids_impl_broadcast_and_unlock_sidnos() {
     }
 }
 
-void Gtid_state::update_gtids_impl_own_anonymous(THD *thd, bool *more_trx) {
-  assert(thd->variables.gtid_next.type == ANONYMOUS_GTID ||
-         thd->variables.gtid_next.type == AUTOMATIC_GTID);
+void Gtid_state::update_gtids_impl_own_anonymous(THD &thd, bool *more_trx) {
+  assert(thd.variables.gtid_next.type == ANONYMOUS_GTID ||
+         thd.variables.gtid_next.type == AUTOMATIC_GTID);
   /*
     If there is more in the transaction cache, set more_trx to indicate this.
 
     See comment for the update_gtids_impl_begin function.
   */
   if (opt_bin_log) {
-    if (!thd->is_binlog_cache_empty(true)) {
+    if (!thd.is_binlog_cache_empty(true)) {
       *more_trx = true;
       DBUG_PRINT("info", ("Transaction cache is non-empty: setting "
                           "more_transaction_with_same_gtid_next="
                           "true."));
     }
   }
-  if (!(*more_trx && thd->variables.gtid_next.type == ANONYMOUS_GTID)) {
+  if (!(*more_trx && thd.variables.gtid_next.type == ANONYMOUS_GTID)) {
     release_anonymous_ownership();
-    thd->clear_owned_gtids();
+    thd.clear_owned_gtids();
   }
 }
 
-void Gtid_state::update_gtids_impl_own_nothing(THD *thd [[maybe_unused]]) {
-  assert(thd->commit_error != THD::CE_COMMIT_ERROR ||
-         thd->has_gtid_consistency_violation);
-  assert(thd->variables.gtid_next.type == AUTOMATIC_GTID);
+void Gtid_state::update_gtids_impl_own_nothing(THD &thd [[maybe_unused]]) {
+  assert(thd.commit_error != THD::CE_COMMIT_ERROR ||
+         thd.has_gtid_consistency_violation);
+  assert(thd.variables.gtid_next.type == AUTOMATIC_GTID);
 }
 
-void Gtid_state::update_gtids_impl_end(THD *thd, bool more_trx) {
+void Gtid_state::update_gtids_impl_end(THD &thd, bool more_trx) {
   if (!more_trx) end_gtid_violating_transaction(thd);
 }
 

@@ -1654,7 +1654,7 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
       mysql.gtid_executed table.
     */
     if (thd->owned_gtid.sidno > 0 && !thd->se_persists_gtid()) {
-      error = gtid_state->save(thd);
+      error = gtid_state->save(*thd);
     }
   }
 
@@ -1901,12 +1901,12 @@ end:
       or slave worker thread.
     */
     if (error)
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
     else
-      gtid_state->update_on_commit(thd);
+      gtid_state->update_on_commit(*thd);
   } else {
     if (has_commit_order_manager(thd) && error) {
-      gtid_state->update_on_rollback(thd);
+      gtid_state->update_on_rollback(*thd);
     }
   }
   if (run_slave_post_commit) {
@@ -2188,7 +2188,7 @@ int ha_rollback_trans(THD *thd, bool all) {
     Notice, XA rollback has just invoked update_on_commit() through
     tc_log->*rollback* stack.
   */
-  if (is_real_trans && !is_xa_rollback) gtid_state->update_on_rollback(thd);
+  if (is_real_trans && !is_xa_rollback) gtid_state->update_on_rollback(*thd);
 
   /*
     If the transaction cannot be rolled back safely, warn; don't warn if this
