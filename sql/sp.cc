@@ -112,7 +112,7 @@ class sp_rcontext;
                                        : "UNKNOWN")
 
 static bool create_string(
-    THD *thd, String *buf, enum_sp_type sp_type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type sp_type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
@@ -134,7 +134,7 @@ static bool create_library_string(THD &thd, String *buf, const char *db,
                                   size_t dollar_quote_len,
                                   size_t language_length);
 
-static bool is_import_missing(THD *thd, const sp_name_with_alias &import);
+static bool is_import_missing(THD &thd, const sp_name_with_alias &import);
 
 /**************************************************************************
   Fetch stored routines and events creation_ctx for upgrade.
@@ -553,7 +553,7 @@ enum_sp_return_code db_load_routine(
   const LEX_CSTRING user = {definer_user, strlen(definer_user)};
   const LEX_CSTRING host = {definer_host, strlen(definer_host)};
 
-  if (create_string(thd, &defstr, type, nullptr, 0, sp_name, sp_name_len,
+  if (create_string(*thd, &defstr, type, nullptr, 0, sp_name, sp_name_len,
                     params, strlen(params), returns, strlen(returns), body,
                     strlen(body), sp_chistics, user, host, sql_mode, false)) {
     ret = SP_INTERNAL_ERROR;
@@ -785,7 +785,7 @@ static bool sp_binlog_create_routine_stmt(THD &thd, sp_head *sp,
   retstr.set_charset(system_charset_info);
   if (sp->m_type == enum_sp_type::FUNCTION) sp->returns_type(&thd, &retstr);
 
-  if (create_string(&thd, &log_query, sp->m_type,
+  if (create_string(thd, &log_query, sp->m_type,
                     (sp->m_explicit_name ? sp->m_db.str : nullptr),
                     (sp->m_explicit_name ? sp->m_db.length : 0), sp->m_name.str,
                     sp->m_name.length, sp->m_params.str, sp->m_params.length,
@@ -1635,7 +1635,7 @@ static bool show_create_routine_from_dd_routine(THD &thd, enum_sp_type type,
   String defstr;
   defstr.set_charset(system_charset_info);
   if (create_string(
-          &thd, &defstr, type, nullptr, 0, routine->name().c_str(),
+          thd, &defstr, type, nullptr, 0, routine->name().c_str(),
           routine->name().length(), routine->parameter_str().c_str(),
           routine->parameter_str().length(), return_type_str.c_str(),
           return_type_str.length(), routine->definition().c_str(),
@@ -2381,44 +2381,44 @@ size_t get_imports_length(const mem_root_deque<sp_name_with_alias> *imports) {
     Returns false on success, true on (alloc) failure.
 */
 static bool create_string(
-    THD *thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
+    THD &thd, String *buf, enum_sp_type type, const char *db, size_t dblen,
     const char *name, size_t namelen, const char *params, size_t paramslen,
     const char *returns, size_t returnslen, const char *body, size_t bodylen,
     st_sp_chistics *chistics, const LEX_CSTRING &definer_user,
     const LEX_CSTRING &definer_host, sql_mode_t sql_mode, bool if_not_exists) {
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
-  const bool is_sql = chistics->language.length == 0 ||
+  const auto old_sql_mode = thd.variables.sql_mode;
+  const auto is_sql = chistics->language.length == 0 ||
                       native_strcasecmp(chistics->language.str, "SQL") == 0;
 
   // Max column size is 64; +3 for dollar characters and null terminator
   const size_t max_quote_len = 67;
   char dollar_quote[max_quote_len];
-  const size_t dollar_quote_len =
+  const auto dollar_quote_len =
       is_sql ? 0
              : find_dollar_quote(chistics, body, bodylen, dollar_quote,
                                  max_quote_len);
   assert(dollar_quote_len < max_quote_len);
-  const size_t language_length =
+  const auto language_length =
       is_sql ? 0
              : sizeof("    LANGUAGE \n") + chistics->language.length +
                    dollar_quote_len * 2 + 5;  // +5 for AS and white space
 
-  thd->variables.sql_mode = sql_mode;
+  thd.variables.sql_mode = sql_mode;
 
   auto error = true;
   if (type == enum_sp_type::FUNCTION || type == enum_sp_type::PROCEDURE) {
     error = create_stored_procedure_and_function_string(
-        *thd, buf, type, db, dblen, name, namelen, params, paramslen, returns,
+        thd, buf, type, db, dblen, name, namelen, params, paramslen, returns,
         returnslen, body, bodylen, chistics, definer_user, definer_host,
         if_not_exists, is_sql, dollar_quote, dollar_quote_len, language_length);
   } else {
     assert(type == enum_sp_type::LIBRARY);
     error = create_library_string(
-        *thd, buf, db, dblen, name, namelen, body, bodylen, chistics,
+        thd, buf, db, dblen, name, namelen, body, bodylen, chistics,
         if_not_exists, dollar_quote, dollar_quote_len, language_length);
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return error;
 }
 
@@ -2507,7 +2507,7 @@ static bool create_stored_procedure_and_function_string(
         buf->append(" AS ");
         append_identifier(&thd, buf, import.m_alias.str, import.m_alias.length);
       }
-      if (is_import_missing(&thd, import)) {
+      if (is_import_missing(thd, import)) {
         push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_LIBRARY_INVALID,
                             ER_THD(&thd, ER_LIBRARY_INVALID), name,
                             import.m_db.str, import.m_name.str);
@@ -2613,12 +2613,12 @@ static bool create_library_string(THD &thd, String *buf, const char *db,
   @return true if the library is missing or the user lacks access permissions.
           false on success.
 */
-bool is_import_missing(THD *thd, const sp_name_with_alias &import) {
+bool is_import_missing(THD &thd, const sp_name_with_alias &import) {
   auto import_name = sp_name{import.m_db, import.m_name, true};
-  if (check_routine_access(thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
+  if (check_routine_access(&thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
                            Acl_type::LIBRARY, true))
     return true;
-  return sp_exists_library(thd, &import_name);
+  return sp_exists_library(&thd, &import_name);
 }
 
 /**
