@@ -405,7 +405,7 @@ void Event_worker_thread::run(THD &thd, Event_queue_element_for_exec *event) {
       goto end;
     }
 
-    if (Event_db_repository::load_named_event(&thd, event->dbname, event->name,
+    if (Event_db_repository::load_named_event(thd, event->dbname, event->name,
                                               &job_data)) {
       DBUG_PRINT("error", ("Got error from load_named_event"));
       thd.mdl_context.release_lock(event_mdl_request.ticket);

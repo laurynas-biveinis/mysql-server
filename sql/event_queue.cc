@@ -426,7 +426,7 @@ void Event_queue::recalculate_activation_times(THD &thd) {
                          element->m_event_name.str)) {
       continue;
     }
-    if (!(ret = Event_db_repository::drop_event(&thd, element->m_schema_name,
+    if (!(ret = Event_db_repository::drop_event(thd, element->m_schema_name,
                                                 element->m_event_name, false,
                                                 &event_exists))) {
       String sp_sql;
@@ -636,7 +636,7 @@ end:
       return true;
 
     (void)Event_db_repository::update_timing_fields_for_event(
-        &thd, (*event_name)->dbname, (*event_name)->name, last_executed,
+        thd, (*event_name)->dbname, (*event_name)->name, last_executed,
         (ulonglong)status);
 
     thd.mdl_context.release_transactional_locks();

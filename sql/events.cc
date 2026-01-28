@@ -384,7 +384,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
   const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  if (Event_db_repository::create_event(thd, parse_data, if_not_exists,
+  if (Event_db_repository::create_event(*thd, parse_data, if_not_exists,
                                         &event_already_exists)) {
     /* On error conditions my_error() is called so no need to handle here */
     goto err_with_rollback;
@@ -399,7 +399,7 @@ bool Events::create_event(THD *thd, Event_parse_data *parse_data,
     }
 
     if (Event_db_repository::load_named_event(
-            thd, parse_data->dbname, parse_data->name, new_element.get()))
+            *thd, parse_data->dbname, parse_data->name, new_element.get()))
       goto err_with_rollback;
 
     // Add new event queue element in the events queue.
@@ -542,7 +542,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
   const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  if (Event_db_repository::update_event(thd, parse_data, new_dbname,
+  if (Event_db_repository::update_event(*thd, parse_data, new_dbname,
                                         new_name)) {
     /* On error conditions my_error() is called so no need to handle here */
     goto err_with_rollback;
@@ -558,7 +558,7 @@ bool Events::update_event(THD *thd, Event_parse_data *parse_data,
 
     const LEX_CSTRING dbname = new_dbname ? *new_dbname : parse_data->dbname;
     const LEX_CSTRING name = new_name ? *new_name : parse_data->name;
-    if (Event_db_repository::load_named_event(thd, dbname, name,
+    if (Event_db_repository::load_named_event(*thd, dbname, name,
                                               new_element.get()))
       goto err_with_rollback;
   }
@@ -664,7 +664,7 @@ bool Events::drop_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
   bool event_exists;
-  if (Event_db_repository::drop_event(thd, dbname, name, if_exists,
+  if (Event_db_repository::drop_event(*thd, dbname, name, if_exists,
                                       &event_exists)) {
     /* On error conditions my_error() is called so no need to handle here */
     goto err_with_rollback;
@@ -779,7 +779,7 @@ bool Events::drop_schema_events(THD *thd, const dd::Schema &schema) {
 
   if (event_queue) event_queue->drop_schema_events(db_lex);
 
-  return Event_db_repository::drop_schema_events(thd, schema);
+  return Event_db_repository::drop_schema_events(*thd, schema);
 }
 
 /**
@@ -904,7 +904,7 @@ bool Events::show_create_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name) {
     deadlock can occur please refer to the description of 'system table'
     flag.
   */
-  ret = Event_db_repository::load_named_event(thd, dbname, name, &et);
+  ret = Event_db_repository::load_named_event(*thd, dbname, name, &et);
   if (!ret) ret = send_show_create_event(*thd, &et, thd->get_protocol());
 
   return ret;

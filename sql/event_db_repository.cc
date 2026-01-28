@@ -67,19 +67,19 @@
   @retval true   Error
 */
 
-bool Event_db_repository::create_event(THD *thd, Event_parse_data *parse_data,
+bool Event_db_repository::create_event(THD &thd, Event_parse_data *parse_data,
                                        bool create_if_not,
                                        bool *event_already_exists) {
   DBUG_TRACE;
   sp_head *sp = parse_data->event_body;
   assert(sp);
-  assert(thd->lex->sphead == nullptr || thd->lex->sphead == sp);
+  assert(thd.lex->sphead == nullptr || thd.lex->sphead == sp);
 
   const dd::Schema *schema = nullptr;
   const dd::Event *event = nullptr;
-  if (thd->dd_client()->acquire(parse_data->dbname.str, &schema) ||
-      thd->dd_client()->acquire(parse_data->dbname.str, parse_data->name.str,
-                                &event))
+  if (thd.dd_client()->acquire(parse_data->dbname.str, &schema) ||
+      thd.dd_client()->acquire(parse_data->dbname.str, parse_data->name.str,
+                               &event))
     return true;
 
   if (schema == nullptr) {
@@ -91,8 +91,8 @@ bool Event_db_repository::create_event(THD *thd, Event_parse_data *parse_data,
 
   if (*event_already_exists) {
     if (create_if_not) {
-      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_EVENT_ALREADY_EXISTS,
-                          ER_THD(thd, ER_EVENT_ALREADY_EXISTS),
+      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_EVENT_ALREADY_EXISTS,
+                          ER_THD(&thd, ER_EVENT_ALREADY_EXISTS),
                           parse_data->name.str);
       return false;
     }
@@ -100,8 +100,8 @@ bool Event_db_repository::create_event(THD *thd, Event_parse_data *parse_data,
     return true;
   }
 
-  return dd::create_event(thd, *schema, parse_data->name.str, sp->m_body.str,
-                          sp->m_body_utf8.str, thd->lex->definer, parse_data);
+  return dd::create_event(&thd, *schema, parse_data->name.str, sp->m_body.str,
+                          sp->m_body_utf8.str, thd.lex->definer, parse_data);
 }
 
 /**
@@ -120,7 +120,7 @@ bool Event_db_repository::create_event(THD *thd, Event_parse_data *parse_data,
   @retval true Error (reported)
 */
 
-bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
+bool Event_db_repository::update_event(THD &thd, Event_parse_data *parse_data,
                                        const LEX_CSTRING *new_dbname,
                                        const LEX_CSTRING *new_name) {
   DBUG_TRACE;
@@ -128,8 +128,8 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
 
   // If sphead is non-null and the statement had an event body sphead must
   // reference the event body.
-  assert(thd->lex->sphead == nullptr || !parse_data->body_changed ||
-         thd->lex->sphead == sp);
+  assert(thd.lex->sphead == nullptr || !parse_data->body_changed ||
+         thd.lex->sphead == sp);
 
   /* None or both must be set */
   assert((new_dbname && new_name) || new_dbname == new_name);
@@ -143,7 +143,7 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
     DBUG_PRINT("info", ("rename to: %s@%s", new_dbname->str, new_name->str));
 
     const dd::Event *new_event = nullptr;
-    if (thd->dd_client()->acquire(new_dbname->str, new_name->str, &new_event))
+    if (thd.dd_client()->acquire(new_dbname->str, new_name->str, &new_event))
       return true;
 
     if (new_event != nullptr) {
@@ -154,7 +154,7 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
 
   const dd::Schema *new_schema = nullptr;
   if (new_dbname != nullptr) {
-    if (thd->dd_client()->acquire(new_dbname->str, &new_schema)) return true;
+    if (thd.dd_client()->acquire(new_dbname->str, &new_schema)) return true;
 
     if (new_schema == nullptr) {
       my_error(ER_BAD_DB_ERROR, MYF(0), new_dbname->str);
@@ -164,9 +164,9 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
 
   const dd::Schema *schema = nullptr;
   dd::Event *event = nullptr;
-  if (thd->dd_client()->acquire(parse_data->dbname.str, &schema) ||
-      thd->dd_client()->acquire_for_modification(parse_data->dbname.str,
-                                                 parse_data->name.str, &event))
+  if (thd.dd_client()->acquire(parse_data->dbname.str, &schema) ||
+      thd.dd_client()->acquire_for_modification(parse_data->dbname.str,
+                                                parse_data->name.str, &event))
     return true;
 
   if (event == nullptr) {
@@ -179,17 +179,18 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
     If definer has the SYSTEM_USER privilege then invoker can alter event
     only if latter also has same privilege.
   */
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   Auth_id definer(event->definer_user().c_str(), event->definer_host().c_str());
   if (sctx->can_operate_with(definer, consts::system_user, true)) return true;
 
   // Update Event in the data dictionary with altered event object attributes.
   bool ret = dd::update_event(
-      thd, event, *schema, new_schema, new_name != nullptr ? new_name->str : "",
+      &thd, event, *schema, new_schema,
+      new_name != nullptr ? new_name->str : "",
       (parse_data->body_changed) ? sp->m_body.str : event->definition(),
       (parse_data->body_changed) ? sp->m_body_utf8.str
                                  : event->definition_utf8(),
-      thd->lex->definer, parse_data);
+      thd.lex->definer, parse_data);
   return ret;
 }
 
@@ -209,7 +210,7 @@ bool Event_db_repository::update_event(THD *thd, Event_parse_data *parse_data,
   @retval true error (reported)
 */
 
-bool Event_db_repository::drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
+bool Event_db_repository::drop_event(THD &thd, LEX_CSTRING db, LEX_CSTRING name,
                                      bool drop_if_exists, bool *event_exists) {
   DBUG_TRACE;
   /*
@@ -218,12 +219,12 @@ bool Event_db_repository::drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   DBUG_PRINT("enter", ("%s@%s", db.str, name.str));
 
   const dd::Event *event_ptr = nullptr;
-  if (thd->dd_client()->acquire(db.str, name.str, &event_ptr)) {
+  if (thd.dd_client()->acquire(db.str, name.str, &event_ptr)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }
@@ -237,8 +238,8 @@ bool Event_db_repository::drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
       return true;
     }
 
-    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
-                        ER_THD(thd, ER_SP_DOES_NOT_EXIST), "Event", name.str);
+    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
+                        ER_THD(&thd, ER_SP_DOES_NOT_EXIST), "Event", name.str);
     return false;
   }
   /*
@@ -247,11 +248,11 @@ bool Event_db_repository::drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
   */
   Auth_id definer(event_ptr->definer_user().c_str(),
                   event_ptr->definer_host().c_str());
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (sctx->can_operate_with(definer, consts::system_user, true)) return true;
 
   *event_exists = true;
-  return thd->dd_client()->drop(event_ptr);
+  return thd.dd_client()->drop(event_ptr);
 }
 
 /**
@@ -263,22 +264,22 @@ bool Event_db_repository::drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
   @returns true on error, false on success.
 */
 
-bool Event_db_repository::drop_schema_events(THD *thd,
+bool Event_db_repository::drop_schema_events(THD &thd,
                                              const dd::Schema &schema) {
   DBUG_TRACE;
 
   std::vector<dd::String_type> event_names;
-  if (thd->dd_client()->fetch_schema_component_names<dd::Event>(&schema,
-                                                                &event_names))
+  if (thd.dd_client()->fetch_schema_component_names<dd::Event>(&schema,
+                                                               &event_names))
     return true;
 
   for (const dd::String_type &name : event_names) {
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Event *event_obj = nullptr;
 
-    if (thd->dd_client()->acquire(schema.name(), name, &event_obj)) return true;
+    if (thd.dd_client()->acquire(schema.name(), name, &event_obj)) return true;
 
-    if (event_obj == nullptr || thd->dd_client()->drop(event_obj)) {
+    if (event_obj == nullptr || thd.dd_client()->drop(event_obj)) {
       assert(event_obj != nullptr);
       my_error(ER_SP_DROP_FAILED, MYF(0), "Drop failed for Event: %s",
                event_obj->name().c_str());
@@ -298,16 +299,16 @@ bool Event_db_repository::drop_schema_events(THD *thd,
   @retval true   error
 */
 
-bool Event_db_repository::load_named_event(THD *thd, LEX_CSTRING dbname,
+bool Event_db_repository::load_named_event(THD &thd, LEX_CSTRING dbname,
                                            LEX_CSTRING name, Event_basic *etn) {
   const dd::Event *event_obj = nullptr;
 
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: %p  name: %*s", thd, (int)name.length, name.str));
+  DBUG_PRINT("enter", ("thd: %p  name: %*s", &thd, (int)name.length, name.str));
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (thd->dd_client()->acquire(dbname.str, name.str, &event_obj)) {
+  if (thd.dd_client()->acquire(dbname.str, name.str, &event_obj)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }
@@ -317,7 +318,7 @@ bool Event_db_repository::load_named_event(THD *thd, LEX_CSTRING dbname,
     return true;
   }
 
-  if (etn->fill_event_info(thd, *event_obj, dbname.str)) {
+  if (etn->fill_event_info(&thd, *event_obj, dbname.str)) {
     my_error(ER_CANNOT_LOAD_FROM_TABLE_V2, MYF(0), "mysql", "events");
     return true;
   }
@@ -331,11 +332,11 @@ bool Event_db_repository::load_named_event(THD *thd, LEX_CSTRING dbname,
 */
 
 bool Event_db_repository::update_timing_fields_for_event(
-    THD *thd, LEX_CSTRING event_db_name, LEX_CSTRING event_name,
+    THD &thd, LEX_CSTRING event_db_name, LEX_CSTRING event_name,
     my_time_t last_executed, ulonglong status) {
   DBUG_TRACE;
   // Turn off autocommit.
-  const Disable_autocommit_guard autocommit_guard(thd);
+  const Disable_autocommit_guard autocommit_guard(&thd);
 
   /*
     Turn off row binlogging of this statement and use statement-based
@@ -343,25 +344,25 @@ bool Event_db_repository::update_timing_fields_for_event(
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-  assert(thd->security_context()->check_access(SUPER_ACL));
+  assert(thd.security_context()->check_access(SUPER_ACL));
 
   dd::Event *event = nullptr;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  if (thd->dd_client()->acquire_for_modification(event_db_name.str,
-                                                 event_name.str, &event))
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  if (thd.dd_client()->acquire_for_modification(event_db_name.str,
+                                                event_name.str, &event))
     return true;
   if (event == nullptr) return true;
 
-  if (dd::update_event_time_and_status(thd, event, last_executed, status)) {
-    trans_rollback_stmt(thd);
+  if (dd::update_event_time_and_status(&thd, event, last_executed, status)) {
+    trans_rollback_stmt(&thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(thd);
+    trans_rollback(&thd);
     return true;
   }
 
-  return trans_commit_stmt(thd) || trans_commit(thd);
+  return trans_commit_stmt(&thd) || trans_commit(&thd);
 }
 
 /**

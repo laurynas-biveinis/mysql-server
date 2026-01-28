@@ -88,22 +88,22 @@ class Event_db_repository {
   Event_db_repository() = default;
 
  public:
-  static bool create_event(THD *thd, Event_parse_data *parse_data,
+  static bool create_event(THD &thd, Event_parse_data *parse_data,
                            bool create_if_not, bool *event_already_exists);
 
-  static bool update_event(THD *thd, Event_parse_data *parse_data,
+  static bool update_event(THD &thd, Event_parse_data *parse_data,
                            const LEX_CSTRING *new_dbname,
                            const LEX_CSTRING *new_name);
 
-  static bool drop_event(THD *thd, LEX_CSTRING db, LEX_CSTRING name,
+  static bool drop_event(THD &thd, LEX_CSTRING db, LEX_CSTRING name,
                          bool drop_if_exists, bool *event_exists);
 
-  static bool drop_schema_events(THD *thd, const dd::Schema &schema);
+  static bool drop_schema_events(THD &thd, const dd::Schema &schema);
 
-  static bool load_named_event(THD *thd, LEX_CSTRING dbname, LEX_CSTRING name,
+  static bool load_named_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
                                Event_basic *et);
 
-  static bool update_timing_fields_for_event(THD *thd,
+  static bool update_timing_fields_for_event(THD &thd,
                                              LEX_CSTRING event_db_name,
                                              LEX_CSTRING event_name,
                                              my_time_t last_executed,
