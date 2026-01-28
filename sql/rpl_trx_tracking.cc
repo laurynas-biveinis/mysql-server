@@ -141,11 +141,11 @@ static bool is_trx_unsafe_for_parallel_slave(const THD &thd) {
   @return true  if the statement is a CTAS or a transactional DDL.
   @return false otherwise.
 */
-[[nodiscard]] static bool is_create_table_as_query_block(THD *thd) {
-  return ((thd->lex->sql_command == SQLCOM_CREATE_TABLE &&
-           (thd->lex->query_block != nullptr) &&
-           !thd->lex->query_block->field_list_is_empty()) ||
-          thd->m_transactional_ddl.inited());
+[[nodiscard]] static bool is_create_table_as_query_block(THD &thd) {
+  return ((thd.lex->sql_command == SQLCOM_CREATE_TABLE &&
+           (thd.lex->query_block != nullptr) &&
+           !thd.lex->query_block->field_list_is_empty()) ||
+          thd.m_transactional_ddl.inited());
 }
 
 /**
@@ -162,9 +162,9 @@ static bool is_trx_unsafe_for_parallel_slave(const THD &thd) {
                                  by the logical clock logic.
 */
 void Commit_order_trx_dependency_tracker::get_dependency(
-    THD *thd, bool parallelization_barrier, int64 &sequence_number,
+    THD &thd, bool parallelization_barrier, int64 &sequence_number,
     int64 &commit_parent) {
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
 
   assert(trn_ctx->sequence_number > m_max_committed_transaction.get_offset());
   /*
@@ -188,7 +188,7 @@ void Commit_order_trx_dependency_tracker::get_dependency(
         std::max(trn_ctx->last_committed, m_last_blocking_transaction) -
         m_max_committed_transaction.get_offset();
 
-  if (is_trx_unsafe_for_parallel_slave(*thd) || parallelization_barrier)
+  if (is_trx_unsafe_for_parallel_slave(thd) || parallelization_barrier)
     m_last_blocking_transaction = trn_ctx->sequence_number;
 }
 
@@ -224,16 +224,16 @@ void Commit_order_trx_dependency_tracker::update_max_committed(
                                  Commit_order_trx_dependency_tracker to use when
                                  the writeset commit_parent is not valid.
 */
-void Writeset_trx_dependency_tracker::get_dependency(THD *thd,
+void Writeset_trx_dependency_tracker::get_dependency(THD &thd,
                                                      int64 &sequence_number,
                                                      int64 &commit_parent) {
-  Rpl_transaction_write_set_ctx *write_set_ctx =
-      thd->get_transaction()->get_transaction_write_set_ctx();
-  std::vector<uint64> *writeset = write_set_ctx->get_write_set();
+  auto *write_set_ctx =
+      thd.get_transaction()->get_transaction_write_set_ctx();
+  auto *writeset = write_set_ctx->get_write_set();
 
 #ifndef NDEBUG
   /* The writeset of an empty transaction must be empty. */
-  if (is_empty_transaction_in_binlog_cache(thd)) assert(writeset->size() == 0);
+  if (is_empty_transaction_in_binlog_cache(&thd)) assert(writeset->size() == 0);
 
   DBUG_EXECUTE_IF("PKE_assert_single_primary_key_generated_update_fk_sql",
                   assert(writeset->size() == 8););
@@ -254,14 +254,14 @@ void Writeset_trx_dependency_tracker::get_dependency(THD *thd,
          The empty transactions do not need to clear the writeset history, since
          they can be executed in parallel.
        */
-       is_empty_transaction_in_binlog_cache(thd)) &&
+       is_empty_transaction_in_binlog_cache(&thd)) &&
       /*
         'CREATE TABLE ... AS SELECT' is considered a DML, though in reality
         it is DDL + DML, which write-sets do not capture all dependencies.
       */
       !is_create_table_as_query_block(thd) &&
       // binlog format must be ROW
-      thd->variables.binlog_format == BINLOG_FORMAT_ROW &&
+      thd.variables.binlog_format == BINLOG_FORMAT_ROW &&
       // must not use foreign keys
       !write_set_ctx->get_has_related_foreign_keys() &&
       // it did not broke past the capacity already
@@ -328,7 +328,7 @@ void Writeset_trx_dependency_tracker::rotate(int64 start) {
   dependency tracking work.
 */
 void Transaction_dependency_tracker::get_dependency(
-    THD *thd, bool parallelization_barrier, int64 &sequence_number,
+    THD &thd, bool parallelization_barrier, int64 &sequence_number,
     int64 &commit_parent) {
   sequence_number = commit_parent = 0;
   m_commit_order.get_dependency(thd, parallelization_barrier, sequence_number,
@@ -347,8 +347,8 @@ void Transaction_dependency_tracker::get_dependency(
 
   @param thd a pointer to THD instance
 */
-void Transaction_dependency_tracker::update_max_committed(THD *thd) {
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+void Transaction_dependency_tracker::update_max_committed(THD &thd) {
+  auto *trn_ctx = thd.get_transaction();
   m_commit_order.update_max_committed(trn_ctx->sequence_number);
   /*
     sequence_number timestamp isn't needed anymore, so it's cleared off.
@@ -356,8 +356,8 @@ void Transaction_dependency_tracker::update_max_committed(THD *thd) {
   trn_ctx->sequence_number = SEQ_UNINIT;
 
   assert(trn_ctx->last_committed == SEQ_UNINIT ||
-         thd->commit_error == THD::CE_FLUSH_ERROR ||
-         thd->commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR);
+         thd.commit_error == THD::CE_FLUSH_ERROR ||
+         thd.commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR);
 }
 
 int64 Transaction_dependency_tracker::step() { return m_commit_order.step(); }

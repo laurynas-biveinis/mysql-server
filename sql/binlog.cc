@@ -1647,7 +1647,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
 
   int64 sequence_number, last_committed;
   /* Generate logical timestamps for MTS */
-  m_dependency_tracker.get_dependency(thd, parallelization_barrier,
+  m_dependency_tracker.get_dependency(*thd, parallelization_barrier,
                                       sequence_number, last_committed);
 
   /*
@@ -7572,7 +7572,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
 #endif
     if (head->get_transaction()->sequence_number != SEQ_UNINIT) {
       mysql_mutex_lock(&LOCK_replica_trans_dep_tracker);
-      m_dependency_tracker.update_max_committed(head);
+      m_dependency_tracker.update_max_committed(*head);
       mysql_mutex_unlock(&LOCK_replica_trans_dep_tracker);
     }
     /*
@@ -7749,7 +7749,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
 
   if (thd->get_transaction()->sequence_number != SEQ_UNINIT) {
     mysql_mutex_lock(&LOCK_replica_trans_dep_tracker);
-    m_dependency_tracker.update_max_committed(thd);
+    m_dependency_tracker.update_max_committed(*thd);
     mysql_mutex_unlock(&LOCK_replica_trans_dep_tracker);
   }
 
