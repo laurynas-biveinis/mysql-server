@@ -1038,7 +1038,7 @@ class Relay_log_info : public Rpl_info {
   int inc_group_relay_log_pos(ulonglong log_pos, bool need_data_lock,
                               bool force = false);
 
-  int wait_for_pos(THD *thd, String *log_name, longlong log_pos,
+  int wait_for_pos(THD &thd, String *log_name, longlong log_pos,
                    double timeout);
   /**
     Wait for a GTID set to be executed.

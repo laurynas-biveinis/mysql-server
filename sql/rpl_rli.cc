@@ -588,7 +588,7 @@ void Relay_log_info::fill_coord_err_buf(loglevel level, int err_code,
                 before reaching the desired log/position
  */
 
-int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
+int Relay_log_info::wait_for_pos(THD &thd, String *log_name, longlong log_pos,
                                  double timeout) {
   int event_count = 0;
   ulong init_abort_pos_wait;
@@ -602,13 +602,13 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
   DBUG_PRINT("enter", ("log_name: '%s'  log_pos: %lu  timeout: %lu",
                        log_name->c_ptr_safe(), (ulong)log_pos, (ulong)timeout));
 
-  DEBUG_SYNC(thd, "begin_source_pos_wait");
+  DEBUG_SYNC(&thd, "begin_source_pos_wait");
 
   set_timespec_nsec(&abstime, static_cast<ulonglong>(timeout * 1000000000ULL));
   mysql_mutex_lock(&data_lock);
-  thd->ENTER_COND(&data_cond, &data_lock,
-                  &stage_waiting_for_the_replica_thread_to_advance_position,
-                  &old_stage);
+  thd.ENTER_COND(&data_cond, &data_lock,
+                 &stage_waiting_for_the_replica_thread_to_advance_position,
+                 &old_stage);
   /*
      This function will abort when it notices that some CHANGE REPLICATION
      SOURCE or RESET BINARY LOGS AND GTIDS has changed the master info. To catch
@@ -655,7 +655,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
   }
 
   /* The "compare and wait" main loop */
-  while (!thd->killed && init_abort_pos_wait == abort_pos_wait &&
+  while (!thd.killed && init_abort_pos_wait == abort_pos_wait &&
          slave_running) {
     bool pos_reached;
     int cmp_result = 0;
@@ -708,7 +708,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       pos_reached =
           ((!cmp_result && group_master_log_pos >= (ulonglong)log_pos) ||
            cmp_result > 0);
-      if (pos_reached || thd->killed) break;
+      if (pos_reached || thd.killed) break;
     }
 
     // wait for master update, with optional timeout.
@@ -718,7 +718,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       We are going to mysql_cond_(timed)wait(); if the SQL thread stops it
       will wake us up.
     */
-    thd_wait_begin(thd, THD_WAIT_BINLOG);
+    thd_wait_begin(&thd, THD_WAIT_BINLOG);
     if (timeout > 0) {
       /*
         Note that mysql_cond_timedwait checks for the timeout
@@ -734,7 +734,7 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
       error = mysql_cond_timedwait(&data_cond, &data_lock, &abstime);
     } else
       mysql_cond_wait(&data_cond, &data_lock);
-    thd_wait_end(thd);
+    thd_wait_end(&thd);
     DBUG_PRINT("info", ("Got signal of source update or timed out"));
     if (is_timeout(error)) {
 #ifndef NDEBUG
@@ -754,13 +754,13 @@ int Relay_log_info::wait_for_pos(THD *thd, String *log_name, longlong log_pos,
 
 err:
   mysql_mutex_unlock(&data_lock);
-  thd->EXIT_COND(&old_stage);
+  thd.EXIT_COND(&old_stage);
   DBUG_PRINT("exit",
              ("killed: %d  abort: %d  replica_running: %d "
               "improper_arguments: %d  timed_out: %d",
-              thd->killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
+              thd.killed.load(), (int)(init_abort_pos_wait != abort_pos_wait),
               (int)slave_running, (int)(error == -2), (int)(error == -1)));
-  if (thd->killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
+  if (thd.killed || init_abort_pos_wait != abort_pos_wait || !slave_running) {
     error = -2;
   }
   return error ? error : event_count;

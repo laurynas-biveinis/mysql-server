@@ -5341,7 +5341,7 @@ longlong Item_source_pos_wait::val_int() {
 
   channel_map.unlock();
 
-  if (mi == nullptr || (event_count = mi->rli->wait_for_pos(&thd, log_name, pos,
+  if (mi == nullptr || (event_count = mi->rli->wait_for_pos(thd, log_name, pos,
                                                             timeout)) == -2) {
     null_value = true;
     event_count = 0;
