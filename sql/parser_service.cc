@@ -180,7 +180,7 @@ void *parser_service_start_routine(void *arg) {
     thd->store_globals();
     thd->set_time();
 
-    thd_manager->add_thd(thd);
+    thd_manager->add_thd(*thd);
     (tt->m_fun)(tt->m_arg);
 
     trans_commit_stmt(*thd);
@@ -191,7 +191,7 @@ void *parser_service_start_routine(void *arg) {
 
     thd->release_resources();
     thd->restore_globals();
-    thd_manager->remove_thd(thd);
+    thd_manager->remove_thd(*thd);
 
     LEX *lex = thd->lex;
     delete thd;

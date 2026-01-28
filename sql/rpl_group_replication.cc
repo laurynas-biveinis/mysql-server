@@ -528,11 +528,11 @@ char *encoded_gtid_set_to_string(uchar *encoded_gtid_set, size_t length) {
 #endif
 
 void global_thd_manager_add_thd(THD *thd) {
-  Global_THD_manager::get_instance()->add_thd(thd);
+  Global_THD_manager::get_instance()->add_thd(*thd);
 }
 
 void global_thd_manager_remove_thd(THD *thd) {
-  Global_THD_manager::get_instance()->remove_thd(thd);
+  Global_THD_manager::get_instance()->remove_thd(*thd);
 }
 
 bool is_gtid_committed(const Gtid &gtid) {

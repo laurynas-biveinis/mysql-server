@@ -624,7 +624,7 @@ Table_access_impl::Table_access_impl(THD *thd, size_t count)
     Hence, we add the child THD in the global "session" list,
     so that SHOW PROCESS can actually see it.
   */
-  Global_THD_manager::get_instance()->add_thd(m_child_thd);
+  Global_THD_manager::get_instance()->add_thd(*m_child_thd);
 
   m_table_array = new Table_ref[m_max_count];
   m_table_state_array = new Table_state[m_max_count];
@@ -649,7 +649,7 @@ Table_access_impl::~Table_access_impl() {
 
   if (m_parent_thd) m_parent_thd->store_globals();
 
-  Global_THD_manager::get_instance()->remove_thd(m_child_thd);
+  Global_THD_manager::get_instance()->remove_thd(*m_child_thd);
 
   delete m_child_thd;
 

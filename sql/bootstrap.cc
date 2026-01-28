@@ -324,8 +324,8 @@ static void *handle_bootstrap(void *arg) {
     thd->release_resources();
   } else {
     thd->store_globals();
-    Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-    thd_manager->add_thd(thd);
+    auto *thd_manager = Global_THD_manager::get_instance();
+    thd_manager->add_thd(*thd);
 
     // Set tx_read_only to false to allow installing DD tables even
     // if the server is started with --transaction-read-only=true.
@@ -345,7 +345,7 @@ static void *handle_bootstrap(void *arg) {
 
     thd->get_protocol_classic()->end_net();
     thd->release_resources();
-    thd_manager->remove_thd(thd);
+    thd_manager->remove_thd(*thd);
   }
   my_thread_end();
   return nullptr;

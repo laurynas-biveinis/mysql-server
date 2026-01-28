@@ -121,7 +121,7 @@ void thd_init(THD &thd, char *stack_start) {
   if (thd.system_thread != SYSTEM_THREAD_BACKGROUND) {
     thd.set_new_thread_id();
     auto *const thd_manager = Global_THD_manager::get_instance();
-    thd_manager->add_thd(&thd);
+    thd_manager->add_thd(thd);
   }
 
   if (!thd.system_thread) {
@@ -176,7 +176,7 @@ void destroy_thd(THD &thd, bool clear_pfs_events [[maybe_unused]]) {
   // TODO: Purge threads currently terminate too late for them to be added.
   if (thd.system_thread != SYSTEM_THREAD_BACKGROUND) {
     auto *const thd_manager = Global_THD_manager::get_instance();
-    thd_manager->remove_thd(&thd);
+    thd_manager->remove_thd(thd);
   }
   delete &thd;
 }

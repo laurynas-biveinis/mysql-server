@@ -892,7 +892,7 @@ bool Srv_session::open() {
   thd_set_thread_stack(*m_thd, &stack_start);
   m_thd->store_globals();
 
-  Global_THD_manager::get_instance()->add_thd(m_thd);
+  Global_THD_manager::get_instance()->add_thd(*m_thd);
 
   const st_plugin_int *plugin = THR_srv_session_thread;
   m_thd->set_plugin(plugin);
@@ -1088,7 +1088,7 @@ bool Srv_session::close() {
 
   m_thd->release_resources();
 
-  Global_THD_manager::get_instance()->remove_thd(m_thd);
+  Global_THD_manager::get_instance()->remove_thd(*m_thd);
 
   mysql_mutex_lock(&m_thd->LOCK_thd_protocol);
   m_thd->pop_protocol();

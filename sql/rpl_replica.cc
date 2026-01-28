@@ -5326,7 +5326,7 @@ extern "C" void *handle_slave_io(void *arg) {
       goto err;
     }
 
-    thd_manager->add_thd(thd);
+    thd_manager->add_thd(*thd);
     thd_added = true;
 
     mi->abort_slave = false;
@@ -5843,7 +5843,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
     thd->release_resources();
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
 
     mi->abort_slave = false;
     mi->slave_running = 0;
@@ -6026,7 +6026,7 @@ static void *handle_slave_worker(void *arg) {
 
   thd->variables.restrict_fk_on_non_standard_key = false;
 
-  thd_manager->add_thd(thd);
+  thd_manager->add_thd(*thd);
   thd_added = true;
 
   if (w->update_is_transactional()) {
@@ -6120,7 +6120,7 @@ err:
     thd->release_resources();
 
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
     mysql_thread_set_psi_THD(nullptr);
     delete thd;
   }
@@ -7030,7 +7030,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
       rli->transaction_parser.reset();
 
-      thd_manager->add_thd(thd);
+      thd_manager->add_thd(*thd);
       thd_added = true;
 
       rli->get_applier_metrics().store_last_applier_start();
@@ -7352,7 +7352,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 
     thd->release_resources();
     THD_CHECK_SENTRY(thd);
-    if (thd_added) thd_manager->remove_thd(thd);
+    if (thd_added) thd_manager->remove_thd(*thd);
 
     /*
       The thd can only be destructed after indirect references

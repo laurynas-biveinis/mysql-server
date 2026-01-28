@@ -244,14 +244,14 @@ class Global_THD_manager {
 
     @param thd THD object
   */
-  void add_thd(THD *thd);
+  void add_thd(THD &thd);
 
   /**
     Removes THD from global THD list.
 
     @param thd THD object
   */
-  void remove_thd(THD *thd);
+  void remove_thd(THD &thd);
 
   /**
     Retrieves thread running statistic variable.

@@ -247,7 +247,7 @@ void Source_IO_monitor::source_monitor_handler() {
   }
 
   thd->security_context()->skip_grants();
-  Global_THD_manager::get_instance()->add_thd(thd);
+  Global_THD_manager::get_instance()->add_thd(*thd);
 
   mysql_mutex_lock(&m_run_lock);
   m_monitor_thd_state.set_running();
@@ -280,7 +280,7 @@ err:
   thd->release_resources();
 
   THD_CHECK_SENTRY(thd);
-  Global_THD_manager::get_instance()->remove_thd(thd);
+  Global_THD_manager::get_instance()->remove_thd(*thd);
 
   delete thd;
 

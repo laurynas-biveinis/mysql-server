@@ -73,8 +73,8 @@ bool One_thread_connection_handler::add_connection(Channel_info *channel_info) {
   mysql_socket_set_thread_owner(
       thd->get_protocol_classic()->get_vio()->mysql_socket);
 
-  Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
-  thd_manager->add_thd(thd);
+  auto *thd_manager = Global_THD_manager::get_instance();
+  thd_manager->add_thd(*thd);
 
   bool error = false;
   if (thd_prepare_connection(thd))
@@ -88,7 +88,7 @@ bool One_thread_connection_handler::add_connection(Channel_info *channel_info) {
   }
   close_connection(thd, 0, false, false);
   thd->release_resources();
-  thd_manager->remove_thd(thd);
+  thd_manager->remove_thd(*thd);
   Connection_handler_manager::dec_connection_count();
   delete thd;
   return error;
