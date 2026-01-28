@@ -197,7 +197,7 @@ Trigger *Trigger::create_from_parser(THD &thd, TABLE *subject_table,
   LEX_CSTRING db_cl_name;
   const CHARSET_INFO *default_db_cl = nullptr;
 
-  if (get_default_db_collation(&thd, subject_table->s->db.str, &default_db_cl)) {
+  if (get_default_db_collation(thd, subject_table->s->db.str, &default_db_cl)) {
     assert(thd.is_error() || thd.killed);
     return nullptr;
   }

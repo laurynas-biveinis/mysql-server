@@ -3358,8 +3358,8 @@ bool Prepared_statement::reprepare(THD *thd) {
   */
   if (copy.m_name.str != nullptr && set_name(copy.m_name)) return true;
 
-  bool cur_db_changed;
-  if (mysql_opt_change_db(thd, copy.m_db, &saved_cur_db_name, true,
+  auto cur_db_changed = false;
+  if (mysql_opt_change_db(*thd, copy.m_db, &saved_cur_db_name, true,
                           &cur_db_changed))
     return true;
 
@@ -3367,17 +3367,17 @@ bool Prepared_statement::reprepare(THD *thd) {
     Suppress sending metadata to the client while repreparing. It was sent
     during the initial preparation.
   */
-  const unsigned saved_sql_prepare = is_sql_prepare();
+  const auto saved_sql_prepare = is_sql_prepare();
   set_sql_prepare();
   m_arena.is_repreparing = true;  // To check whether this is a reprepare.
-  const bool prepare_error =
+  const auto prepare_error =
       prepare(thd, copy.m_query_string.str, copy.m_query_string.length,
               copy.m_param_array);
   set_sql_prepare(saved_sql_prepare);
   m_arena.is_repreparing = false;
 
   if (cur_db_changed)
-    mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
+    mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
 
   if (prepare_error) return true;
 
@@ -3631,7 +3631,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
       an error.
     */
     if (cur_db_changed)
-      mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
+      mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
 
     cleanup_stmt(thd);
 
@@ -3682,7 +3682,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     NULL (prepared statements can be created while no current database
     selected).
   */
-  if (mysql_opt_change_db(thd, m_db, &saved_cur_db_name, true,
+  if (mysql_opt_change_db(*thd, m_db, &saved_cur_db_name, true,
                           &cur_db_changed)) {
     return true;
   }

@@ -510,7 +510,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
 
   if (schema_mdl_locker.ensure_locked(thd->lex->spname->m_db.str)) return true;
 
-  if (check_schema_readonly(thd, thd->lex->spname->m_db.str)) return true;
+  if (check_schema_readonly(*thd, thd->lex->spname->m_db.str)) return true;
 
   if (acquire_exclusive_mdl_for_trigger(thd, thd->lex->spname->m_db.str,
                                         thd->lex->spname->m_name.str))

@@ -1898,7 +1898,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
                           com_data->com_init_db.length, thd->charset());
 
       const LEX_CSTRING tmp_cstr = {tmp.str, tmp.length};
-      if (!mysql_change_db(thd, tmp_cstr, false)) {
+      if (!mysql_change_db(*thd, tmp_cstr, false)) {
         query_logger.general_log_write(thd, command, thd->db().str,
                                        thd->db().length);
         my_ok(*thd);
@@ -3086,7 +3086,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                sizeof(saved_schema_name_buf)};
   bool cur_db_changed = false;
   if (lex->is_explain() && lex->explain_format->is_explain_for_schema() &&
-      mysql_opt_change_db(thd, lex->explain_format->m_schema_name_for_explain,
+      mysql_opt_change_db(*thd, lex->explain_format->m_schema_name_for_explain,
                           &saved_schema_name, false, &cur_db_changed)) {
     /* purecov: begin inspected */
     binlog_gtid_end_transaction(*thd);
@@ -3817,7 +3817,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_CHANGE_DB: {
       const LEX_CSTRING db_str = {query_block->db, strlen(query_block->db)};
 
-      if (!mysql_change_db(thd, db_str, false)) my_ok(*thd);
+      if (!mysql_change_db(*thd, db_str, false)) my_ok(*thd);
 
       break;
     }
@@ -3978,7 +3978,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       */
       HA_CREATE_INFO create_info(*lex->create_info);
       res = mysql_create_db(
-          thd, (lower_case_table_names == 2 ? alias : lex->name.str),
+          *thd, (lower_case_table_names == 2 ? alias : lex->name.str),
           &create_info);
       break;
     }
@@ -3988,7 +3988,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (check_access(thd, DROP_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
-      res = mysql_rm_db(thd, to_lex_cstring(lex->name), lex->drop_if_exists);
+      res = mysql_rm_db(*thd, to_lex_cstring(lex->name), lex->drop_if_exists);
       break;
     }
     case SQLCOM_ALTER_DB: {
@@ -4003,7 +4003,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         prepared statement- safe.
       */
       HA_CREATE_INFO create_info(*lex->create_info);
-      res = mysql_alter_db(thd, lex->name.str, &create_info);
+      res = mysql_alter_db(*thd, lex->name.str, &create_info);
       break;
     }
     case SQLCOM_CREATE_EVENT:
@@ -5088,7 +5088,7 @@ finish:
 #endif
 
   if (cur_db_changed &&
-      mysql_change_db(thd, to_lex_cstring(saved_schema_name), true)) {
+      mysql_change_db(*thd, to_lex_cstring(saved_schema_name), true)) {
     res = true; /* purecov: inspected */
   }
 

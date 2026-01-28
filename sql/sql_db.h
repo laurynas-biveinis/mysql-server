@@ -35,19 +35,19 @@ class Schema;
 struct CHARSET_INFO;
 struct HA_CREATE_INFO;
 
-bool mysql_create_db(THD *thd, const char *db, HA_CREATE_INFO *create);
-bool mysql_alter_db(THD *thd, const char *db, HA_CREATE_INFO *create);
-bool mysql_rm_db(THD *thd, const LEX_CSTRING &db, bool if_exists);
-bool mysql_change_db(THD *thd, const LEX_CSTRING &new_db_name,
+bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create);
+bool mysql_alter_db(THD &thd, const char *db, HA_CREATE_INFO *create);
+bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists);
+bool mysql_change_db(THD &thd, const LEX_CSTRING &new_db_name,
                      bool force_switch);
 
-bool mysql_opt_change_db(THD *thd, const LEX_CSTRING &new_db_name,
+bool mysql_opt_change_db(THD &thd, const LEX_CSTRING &new_db_name,
                          LEX_STRING *saved_db_name, bool force_switch,
                          bool *cur_db_changed);
 bool get_default_db_collation(const dd::Schema &schema,
                               const CHARSET_INFO **collation);
-bool get_default_db_collation(THD *thd, const char *db_name,
+bool get_default_db_collation(THD &thd, const char *db_name,
                               const CHARSET_INFO **collation);
-bool check_schema_readonly(THD *thd, const char *schema_name,
+bool check_schema_readonly(THD &thd, const char *schema_name,
                            TABLE_SHARE *share = nullptr);
 #endif /* SQL_DB_INCLUDED */

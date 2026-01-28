@@ -5094,7 +5094,7 @@ static bool open_and_process_routine(
           If the child may be affected by update/delete and is in a read only
           schema, we must reject the statement.
         */
-        if (check_schema_readonly(thd, rt->db())) {
+        if (check_schema_readonly(*thd, rt->db())) {
           my_error(ER_SCHEMA_READ_ONLY, MYF(0), rt->db());
           return true;
         }
@@ -5754,8 +5754,8 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     return true;
 
   // Check schema read only for all schemas.
-  for (const Table_ref *table_l : schema_set)
-    if (check_schema_readonly(thd, table_l->db)) return true;
+  for (const auto *table_l : schema_set)
+    if (check_schema_readonly(*thd, table_l->db)) return true;
 
   /*
     Phase 4: Lock tablespace names. This cannot be done as part

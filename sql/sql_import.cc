@@ -171,7 +171,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
 
   // Loop over schema names and check schema read only.
   for (auto &sn : schema_names) {
-    if (check_schema_readonly(thd, sn.c_str())) return true;
+    if (check_schema_readonly(*thd, sn.c_str())) return true;
   }
 
   // Now we have MDL on all schemas and tables involved

@@ -93,7 +93,7 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
     from the disk.
   */
 
-  if (db_cl == nullptr && get_default_db_collation(thd, db_name.str, &db_cl)) {
+  if (db_cl == nullptr && get_default_db_collation(*thd, db_name.str, &db_cl)) {
     assert(thd->is_error() || thd->killed);
     return nullptr;
   }

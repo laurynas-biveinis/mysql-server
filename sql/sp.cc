@@ -255,7 +255,7 @@ Stored_routine_creation_ctx *Stored_routine_creation_ctx::load_from_db(
     from the disk.
   */
 
-  if (!db_cl) get_default_db_collation(thd, name->m_db.str, &db_cl);
+  if (!db_cl) get_default_db_collation(*thd, name->m_db.str, &db_cl);
 
   /* Create the context. */
 
@@ -566,7 +566,7 @@ enum_sp_return_code db_load_routine(
 
     TODO: why do we force switch here?
   */
-  if (mysql_opt_change_db(thd, {sp_db, sp_db_len}, &saved_cur_db_name, true,
+  if (mysql_opt_change_db(*thd, {sp_db, sp_db_len}, &saved_cur_db_name, true,
                           &cur_db_changed)) {
     ret = SP_INTERNAL_ERROR;
     thd->pop_internal_handler();
@@ -589,7 +589,7 @@ enum_sp_return_code db_load_routine(
     */
 
     if (cur_db_changed &&
-        mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true)) {
+        mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true)) {
       sp_head::destroy(*sphp);
       *sphp = nullptr;
       ret = SP_INTERNAL_ERROR;

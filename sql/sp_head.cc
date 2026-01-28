@@ -2096,7 +2096,7 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     decided that current database should be preserved.
   */
   if (m_db.length && (err_status = mysql_opt_change_db(
-                          thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
+                          *thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
                           &cur_db_changed))) {
     goto done;
   }
@@ -2400,7 +2400,7 @@ done:
       NULL. In this case, mysql_change_db() would generate an error.
     */
 
-    err_status |= mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
+    err_status |= mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
   }
   m_flags &= ~IS_INVOKED;
   DBUG_PRINT("info", ("first free for %p --: %p->%p, level: %lu, flags %x",
@@ -2511,9 +2511,9 @@ bool sp_head::execute_external_routine(THD *thd) {
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
-  bool cur_db_changed = false;
+  auto cur_db_changed = false;
   if (m_db.length && (err_status = mysql_opt_change_db(
-                          thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
+                          *thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
                           &cur_db_changed))) {
     return true;
   }
@@ -2599,7 +2599,7 @@ bool sp_head::execute_external_routine(THD *thd) {
   if (!err_status && thd->killed) err_status = true;
 
   if (cur_db_changed && thd->killed != THD::KILL_CONNECTION) {
-    err_status |= mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
+    err_status |= mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
   }
 
   return err_status;

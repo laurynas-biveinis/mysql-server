@@ -212,7 +212,7 @@ static int lock_tables_check(THD &thd, TABLE **tables, size_t count,
         !is_perfschema_db(t->s->db.str, t->s->db.length)) {
       if (t->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE &&
           (check_readonly(&thd, true) ||
-           check_schema_readonly(&thd, t->s->db.str, t->s))) {
+           check_schema_readonly(thd, t->s->db.str, t->s))) {
         return 1;
       }
     }
@@ -775,7 +775,7 @@ bool lock_schema_name(THD *thd, const char *db) {
     only option of the schema without worrying about a concurrent
     ALTER SCHEMA.
   */
-  if (check_schema_readonly(thd, db)) return true;
+  if (check_schema_readonly(*thd, db)) return true;
 
   DEBUG_SYNC(thd, "after_wait_locked_schema_name");
   return false;
@@ -914,7 +914,7 @@ bool lock_object_name(THD *thd, MDL_key::enum_mdl_namespace mdl_type,
     only option of the schema without worrying about a concurrent
     ALTER SCHEMA.
   */
-  if (check_schema_readonly(thd, db)) return true;
+  if (check_schema_readonly(*thd, db)) return true;
 
   DEBUG_SYNC(thd, "after_wait_locked_pname");
   return false;

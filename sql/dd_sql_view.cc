@@ -381,8 +381,8 @@ static bool mark_all_views_invalid(THD &thd, const char *db,
     return true;
 
   // Check schema read only for all views.
-  for (auto view : *views_list) {
-    if (check_schema_readonly(&thd, view->db)) return true;
+  for (auto *view : *views_list) {
+    if (check_schema_readonly(thd, view->db)) return true;
   }
 
   /*
@@ -470,8 +470,8 @@ static bool open_views_and_update_metadata(
   }
 
   // Check schema read only for all views.
-  for (auto view : *views) {
-    if (check_schema_readonly(thd, view->db)) return true;
+  for (auto *view : *views) {
+    if (check_schema_readonly(*thd, view->db)) return true;
   }
 
   for (auto view : *views) {

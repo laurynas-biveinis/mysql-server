@@ -4441,7 +4441,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
     /* Change a database if necessary */
     if (mpvio.db.length) {
-      if (mysql_change_db(thd, to_lex_cstring(mpvio.db), false)) {
+      if (mysql_change_db(*thd, to_lex_cstring(mpvio.db), false)) {
         /* mysql_change_db() has pushed the error message. */
         release_user_connection(thd);
         Host_errors errors;
