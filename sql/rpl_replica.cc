@@ -4132,10 +4132,10 @@ static void fix_gtid_set(MYSQL_RPL *rpl, uchar *packet_gtid_set) {
   gtid_set->encode(packet_gtid_set, rpl->flags & MYSQL_RPL_SKIP_TAGGED_GTIDS);
 }
 
-static int request_dump(THD *thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
+static int request_dump(THD &thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
                         bool *suppress_warnings) {
   DBUG_TRACE;
-  enum_server_command command =
+  const auto command =
       mi->is_auto_position() ? COM_BINLOG_DUMP_GTID : COM_BINLOG_DUMP;
   /*
     Note: binlog_flags is always 0.  However, in versions up to 5.6
@@ -4150,7 +4150,7 @@ static int request_dump(THD *thd, MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
 
   *suppress_warnings = false;
   if (RUN_HOOK(binlog_relay_io, before_request_transmit,
-               (thd, mi, binlog_flags)))
+               (&thd, mi, binlog_flags)))
     return 1;
 
   rpl->server_id = server_id;
@@ -4851,7 +4851,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
 
   @retval 1 The event was not applied.
 */
-static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
+static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
                                 Rpl_applier_reader *applier_reader,
                                 Log_event *in) {
   DBUG_TRACE;
@@ -4887,7 +4887,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
     It should be checked after calling mta_checkpoint_routine(), because that
     function could be interrupted by kill while 'force' is true.
   */
-  if (sql_slave_killed(*thd, rli)) {
+  if (sql_slave_killed(thd, rli)) {
     mysql_mutex_unlock(&rli->data_lock);
     delete ev;
 
@@ -4978,7 +4978,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
     }
 
     /* ptr_ev can change to NULL indicating MTS coorinator passed to a Worker */
-    exec_res = apply_event_and_update_pos(ptr_ev, thd, rli);
+    exec_res = apply_event_and_update_pos(ptr_ev, &thd, rli);
     /*
       Note: the above call to apply_event_and_update_pos executes
       mysql_mutex_unlock(&rli->data_lock);
@@ -4995,13 +4995,13 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
       DBUG_EXECUTE_IF("dbug.calculate_sbm_after_previous_gtid_log_event", {
         if (ev->get_type_code() ==
             mysql::binlog::event::PREVIOUS_GTIDS_LOG_EVENT) {
-          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_PREVIOUS_GTID_EV, thd);
+          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_PREVIOUS_GTID_EV, &thd);
         }
       };);
       DBUG_EXECUTE_IF("dbug.calculate_sbm_after_fake_rotate_log_event", {
         if (ev->get_type_code() == mysql::binlog::event::ROTATE_EVENT &&
             ev->is_artificial_event()) {
-          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_FAKE_ROTATE_EV, thd);
+          rpl_replica_debug_point(DBUG_RPL_S_SBM_AFTER_FAKE_ROTATE_EV, &thd);
         }
       };);
       /*
@@ -5039,11 +5039,11 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
     }
 
     if (slave_trans_retries) {
-      int temp_err = 0;
-      bool silent = false;
-      if (exec_res && !is_mts_worker(thd) /* no reexecution in MTS mode */ &&
-          (temp_err = rli->has_temporary_error(thd, 0, &silent)) &&
-          !thd->get_transaction()->cannot_safely_rollback(
+      auto temp_err = 0;
+      auto silent = false;
+      if (exec_res && !is_mts_worker(&thd) /* no reexecution in MTS mode */ &&
+          (temp_err = rli->has_temporary_error(&thd, 0, &silent)) &&
+          !thd.get_transaction()->cannot_safely_rollback(
               Transaction_ctx::SESSION)) {
         const char *errmsg;
         /*
@@ -5067,14 +5067,14 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
             load_mi_and_rli_from_repositories will start a new
             transaction.
           */
-          rli->cleanup_context(thd, true);
+          rli->cleanup_context(&thd, true);
           /*
             Temporary error status is both unneeded and harmful for following
             open-and-lock slave system tables but store its number first for
             monitoring purposes.
           */
-          uint temp_trans_errno = thd->get_stmt_da()->mysql_errno();
-          thd->clear_error();
+          const auto temp_trans_errno = thd.get_stmt_da()->mysql_errno();
+          thd.clear_error();
           applier_reader->close();
           /*
              We need to figure out if there is a test case that covers
@@ -5091,7 +5091,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
           else {
             exec_res = SLAVE_APPLY_EVENT_RETRY;
             /* chance for concurrent connection to get more locks */
-            slave_sleep(thd,
+            slave_sleep(&thd,
                         min<ulong>(rli->trans_retries, MAX_SLAVE_RETRY_PAUSE),
                         sql_slave_killed, rli);
             mysql_mutex_lock(&rli->data_lock);  // because of SHOW STATUS
@@ -5099,7 +5099,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
               rli->trans_retries++;
               if (rli->is_processing_trx()) {
                 rli->retried_processing(temp_trans_errno,
-                                        ER_THD_NONCONST(thd, temp_trans_errno),
+                                        ER_THD_NONCONST(&thd, temp_trans_errno),
                                         rli->trans_retries);
               }
             }
@@ -5117,8 +5117,8 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
                                 rli->trans_retries));
           }
         } else {
-          thd->fatal_error();
-          rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
+          thd.fatal_error();
+          rli->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(),
                       "Replica SQL thread retried transaction %lu time(s) "
                       "in vain, giving up. Consider raising the value of "
                       "the replica_transaction_retries variable.",
@@ -5162,7 +5162,7 @@ static int exec_relay_log_event(THD *thd, Relay_log_info *rli,
 
   mysql_mutex_unlock(&rli->data_lock);
   rli->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_READ_FAILURE,
-              ER_THD(thd, ER_REPLICA_RELAY_LOG_READ_FAILURE),
+              ER_THD(&thd, ER_REPLICA_RELAY_LOG_READ_FAILURE),
               "Could not parse relay log event entry. The possible reasons "
               "are: the source's "
               "binary log is corrupted (you can check this by running "
@@ -5485,7 +5485,7 @@ extern "C" void *handle_slave_io(void *arg) {
       MYSQL_RPL rpl;
 
       THD_STAGE_INFO(thd, stage_requesting_binlog_dump);
-      if (request_dump(thd, mysql, &rpl, mi, &suppress_warnings) ||
+      if (request_dump(*thd, mysql, &rpl, mi, &suppress_warnings) ||
           DBUG_EVALUATE_IF("simulate_reconnect_after_failed_binlog_dump", 1,
                            0)) {
         LogErr(ERROR_LEVEL, ER_RPL_REPLICA_ERROR_REQUESTING_BINLOG_DUMP,
@@ -7225,7 +7225,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         }
 
         // try to execute the event
-        switch (exec_relay_log_event(thd, rli, &applier_reader, ev)) {
+        switch (exec_relay_log_event(*thd, rli, &applier_reader, ev)) {
           case SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK:
             /** success, we read the next event. */
             /** fall through */
@@ -9507,9 +9507,9 @@ static bool change_master_set_compression(THD *, const LEX_SOURCE_INFO *lex_mi,
   @retval 0    no error i.e., success.
   @retval !=0  error.
 */
-static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
+static int change_receive_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
                                   Master_info *mi) {
-  int ret = 0; /* return value. Set if there is an error. */
+  auto ret = 0; /* return value. Set if there is an error. */
 
   DBUG_TRACE;
 
@@ -9551,19 +9551,19 @@ static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
   }
 
   if (lex_mi->log_file_name && !lex_mi->pos)
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS,
-                 ER_THD(thd, ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS));
+                 ER_THD(&thd, ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS));
 
   DBUG_PRINT("info", ("source_log_pos: %lu", (ulong)mi->get_master_log_pos()));
 
   if (lex_mi->user || lex_mi->password) {
-    if (!thd->get_ssl()) {
-      push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
-                   ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
+    if (!thd.get_ssl()) {
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
+                   ER_THD(&thd, ER_INSECURE_PLAIN_TEXT));
     }
-    push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_CHANGE_SOURCE,
-                 ER_THD(thd, ER_INSECURE_CHANGE_SOURCE));
+    push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_CHANGE_SOURCE,
+                 ER_THD(&thd, ER_INSECURE_CHANGE_SOURCE));
   }
 
   if (lex_mi->user) mi->set_user(lex_mi->user);
@@ -9669,7 +9669,7 @@ static int change_receive_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
   if (lex_mi->ssl_crlpath)
     strmake(mi->ssl_crlpath, lex_mi->ssl_crlpath, sizeof(mi->ssl_crlpath) - 1);
 
-  ret = change_master_set_compression(thd, lex_mi, mi);
+  ret = change_master_set_compression(&thd, lex_mi, mi);
   if (ret) goto err;
 
 err:
@@ -9780,7 +9780,7 @@ static bool change_execute_options(LEX_SOURCE_INFO *lex_mi, Master_info *mi) {
 
   @return       false if successfully set, true otherwise.
 */
-static bool change_applier_receiver_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
+static bool change_applier_receiver_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
                                             Master_info *mi) {
   if (lex_mi->m_source_connection_auto_failover !=
       LEX_SOURCE_INFO::LEX_MI_UNCHANGED) {
@@ -9855,10 +9855,10 @@ static bool change_applier_receiver_options(THD *thd, LEX_SOURCE_INFO *lex_mi,
     if (lex_mi->assign_gtids_to_anonymous_transactions_type >
         LEX_SOURCE_INFO::LEX_MI_ANONYMOUS_TO_GTID_OFF) {
       push_warning(
-          thd, Sql_condition::SL_NOTE,
+          &thd, Sql_condition::SL_NOTE,
           ER_USING_ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS_AS_LOCAL_OR_UUID,
           ER_THD(
-              thd,
+              &thd,
               ER_USING_ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS_AS_LOCAL_OR_UUID));
     }
 
@@ -10273,7 +10273,7 @@ int evaluate_inter_option_dependencies(const LEX_SOURCE_INFO *lex_mi,
 
   @param mi     Pointer to Master_info object
 */
-static void log_invalid_position_warning(THD *thd,
+static void log_invalid_position_warning(THD &thd,
                                          const LEX_SOURCE_INFO *lex_mi,
                                          Master_info *mi) {
   if (lex_mi->m_gtid_only == LEX_SOURCE_INFO::LEX_MI_DISABLE ||
@@ -10281,9 +10281,9 @@ static void log_invalid_position_warning(THD *thd,
     if (mi->is_receiver_position_info_invalid() ||
         mi->rli->is_applier_source_position_info_invalid()) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING,
+          &thd, Sql_condition::SL_WARNING,
           ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS,
-          ER_THD(thd,
+          ER_THD(&thd,
                  ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS),
           mi->get_channel());
       LogErr(WARNING_LEVEL,
@@ -10398,7 +10398,7 @@ static bool update_change_replication_source_options(
     bool have_both_receive_execute_option, bool have_execute_option,
     bool have_receive_option) {
   if (have_both_receive_execute_option) {
-    if (change_applier_receiver_options(thd, lex_mi, mi)) {
+    if (change_applier_receiver_options(*thd, lex_mi, mi)) {
       return true;
     }
   }
@@ -10412,7 +10412,7 @@ static bool update_change_replication_source_options(
   if (have_execute_option && change_execute_options(lex_mi, mi)) return true;
 
   if (have_receive_option) {
-    if (change_receive_options(thd, lex_mi, mi)) {
+    if (change_receive_options(*thd, lex_mi, mi)) {
       return true;
     }
   }
@@ -10775,7 +10775,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
 
   } /* end 'if (thread_mask & REPLICA_SQL == 0)' */
 
-  log_invalid_position_warning(thd, lex_mi, mi);
+  log_invalid_position_warning(*thd, lex_mi, mi);
 
   if (mta_remove_worker_info)
     if (Rpl_info_factory::reset_workers(mi->rli)) {
