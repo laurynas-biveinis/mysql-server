@@ -417,7 +417,7 @@ static enum_sp_return_code db_find_routine(THD &thd, enum_sp_type type,
     from the dd::Routine object.
   */
   ret = db_load_routine(
-      &thd, type, name->m_db.str, name->m_db.length, routine->name().c_str(),
+      thd, type, name->m_db.str, name->m_db.length, routine->name().c_str(),
       routine->name().length(), sphp, routine->sql_mode(), params_str.c_str(),
       return_type_str.c_str(), routine->definition().c_str(), &sp_chistics,
       routine->definer_user().c_str(), routine->definer_host().c_str(),
@@ -529,13 +529,14 @@ class Bad_db_error_handler : public Internal_error_handler {
 };
 
 enum_sp_return_code db_load_routine(
-    THD *thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
+    THD &thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
     const char *sp_name, size_t sp_name_len, sp_head **sphp,
     sql_mode_t sql_mode, const char *params, const char *returns,
     const char *body, st_sp_chistics *sp_chistics, const char *definer_user,
     const char *definer_host, longlong created, longlong modified,
     Stored_program_creation_ctx *creation_ctx) {
-  LEX *old_lex = thd->lex, newlex;
+  auto *const old_lex = thd.lex;
+  LEX newlex;
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
@@ -543,8 +544,8 @@ enum_sp_return_code db_load_routine(
   Bad_db_error_handler db_not_exists_handler;
   enum_sp_return_code ret = SP_OK;
 
-  thd->lex = &newlex;
-  newlex.thd = thd;
+  thd.lex = &newlex;
+  newlex.thd = &thd;
   newlex.set_current_query_block(nullptr);
 
   String defstr;
@@ -553,26 +554,26 @@ enum_sp_return_code db_load_routine(
   const LEX_CSTRING user = {definer_user, strlen(definer_user)};
   const LEX_CSTRING host = {definer_host, strlen(definer_host)};
 
-  if (create_string(*thd, &defstr, type, nullptr, 0, sp_name, sp_name_len,
+  if (create_string(thd, &defstr, type, nullptr, 0, sp_name, sp_name_len,
                     params, strlen(params), returns, strlen(returns), body,
                     strlen(body), sp_chistics, user, host, sql_mode, false)) {
     ret = SP_INTERNAL_ERROR;
     goto end;
   }
 
-  thd->push_internal_handler(&db_not_exists_handler);
+  thd.push_internal_handler(&db_not_exists_handler);
   /*
     Change the current database (if needed).
 
     TODO: why do we force switch here?
   */
-  if (mysql_opt_change_db(*thd, {sp_db, sp_db_len}, &saved_cur_db_name, true,
+  if (mysql_opt_change_db(thd, {sp_db, sp_db_len}, &saved_cur_db_name, true,
                           &cur_db_changed)) {
     ret = SP_INTERNAL_ERROR;
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     goto end;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   if (db_not_exists_handler.error_caught()) {
     ret = SP_NO_DB_ERROR;
     my_error(ER_BAD_DB_ERROR, MYF(0), sp_db);
@@ -581,7 +582,7 @@ enum_sp_return_code db_load_routine(
   }
 
   {
-    *sphp = sp_compile(*thd, &defstr, sql_mode, creation_ctx);
+    *sphp = sp_compile(thd, &defstr, sql_mode, creation_ctx);
     /*
       Force switching back to the saved current database (if changed),
       because it may be NULL. In this case, mysql_change_db() would
@@ -589,7 +590,7 @@ enum_sp_return_code db_load_routine(
     */
 
     if (cur_db_changed &&
-        mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true)) {
+        mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true)) {
       sp_head::destroy(*sphp);
       *sphp = nullptr;
       ret = SP_INTERNAL_ERROR;
@@ -617,9 +618,9 @@ enum_sp_return_code db_load_routine(
   }
 
 end:
-  thd->lex->sphead = nullptr;
-  lex_end(thd->lex);
-  thd->lex = old_lex;
+  thd.lex->sphead = nullptr;
+  lex_end(thd.lex);
+  thd.lex = old_lex;
   return ret;
 }
 
@@ -1818,7 +1819,7 @@ sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
   }
 
   sp_head *new_sp;
-  if (db_load_routine(&thd, type, name->m_db.str, name->m_db.length,
+  if (db_load_routine(thd, type, name->m_db.str, name->m_db.length,
                       name->m_name.str, name->m_name.length, &new_sp,
                       sp->m_sql_mode, sp->m_params.str, returns, sp->m_body.str,
                       sp->m_chistics, sp->m_definer_user.str,

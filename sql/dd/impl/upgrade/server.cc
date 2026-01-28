@@ -1186,8 +1186,8 @@ bool invalid_routine(THD *thd, const dd::Schema &schema,
   thd->variables.collation_connection = creation_ctx->get_connection_cl();
   thd->update_charset();
 
-  enum_sp_return_code error = db_load_routine(
-      thd,
+  auto error = db_load_routine(
+      *thd,
       routine.type() == dd::Routine::RT_FUNCTION ? enum_sp_type::FUNCTION
                                                  : enum_sp_type::PROCEDURE,
       schema.name().c_str(), schema.name().size(), routine.name().c_str(),

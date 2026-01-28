@@ -204,7 +204,7 @@ bool sp_exist_routines(THD &thd, Table_ref *procs, enum_sp_type sp_type);
 bool sp_show_create_routine(THD &thd, enum_sp_type type, sp_name *name);
 
 enum_sp_return_code db_load_routine(
-    THD *thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
+    THD &thd, enum_sp_type type, const char *sp_db, size_t sp_db_len,
     const char *sp_name, size_t sp_name_len, sp_head **sphp,
     sql_mode_t sql_mode, const char *params, const char *returns,
     const char *body, st_sp_chistics *chistics, const char *definer_user,
