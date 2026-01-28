@@ -340,7 +340,7 @@ bool Sql_cmd_show_create_database::execute_inner(THD *thd) {
 bool Sql_cmd_show_create_event::check_privileges(THD *) { return false; }
 
 bool Sql_cmd_show_create_event::execute_inner(THD *thd) {
-  return Events::show_create_event(thd, lex->spname->m_db,
+  return Events::show_create_event(*thd, lex->spname->m_db,
                                    to_lex_cstring(lex->spname->m_name));
 }
 

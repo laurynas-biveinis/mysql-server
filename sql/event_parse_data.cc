@@ -574,7 +574,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
   bool execute(THD *thd) override {
     if constexpr (SQLCOM == SQLCOM_DROP_EVENT) {
       auto &id = event_parse_data.identifier;
-      if (Events::drop_event(thd, id->m_db, to_lex_cstring(id->m_name),
+      if (Events::drop_event(*thd, id->m_db, to_lex_cstring(id->m_name),
                              thd->lex->drop_if_exists)) {
         return true;
       }
@@ -620,10 +620,10 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
     }
 
     if constexpr (SQLCOM == SQLCOM_CREATE_EVENT) {
-      const bool if_not_exists =
+      const auto if_not_exists =
           (thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) != 0U;
 
-      if (Events::create_event(thd, &event_parse_data, if_not_exists)) {
+      if (Events::create_event(*thd, &event_parse_data, if_not_exists)) {
         return true;
       }
     }
@@ -635,7 +635,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
       }
 
       if (Events::update_event(
-              thd, &event_parse_data,
+              *thd, &event_parse_data,
               thd->lex->spname != nullptr ? &thd->lex->spname->m_db : nullptr,
               thd->lex->spname != nullptr ? &name_lex_str : nullptr)) {
         return true;

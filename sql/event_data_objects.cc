@@ -1205,7 +1205,7 @@ end:
       const bool save_tx_read_only = thd->tx_read_only;
       thd->tx_read_only = false;
 
-      ret = Events::drop_event(thd, m_schema_name, m_event_name, false);
+      ret = Events::drop_event(*thd, m_schema_name, m_event_name, false);
 
       thd->tx_read_only = save_tx_read_only;
       thd->security_context()->set_master_access(saved_master_access);
