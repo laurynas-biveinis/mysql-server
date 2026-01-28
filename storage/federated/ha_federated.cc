@@ -434,8 +434,8 @@ static const uint sizeof_trailing_where = sizeof(" WHERE ") - 1;
 /* Static declaration for handerton */
 static handler *federated_create_handler(handlerton *hton, TABLE_SHARE *table,
                                          bool partitioned, MEM_ROOT *mem_root);
-static int federated_commit(handlerton *hton, THD *thd, bool all);
-static int federated_rollback(handlerton *hton, THD *thd, bool all);
+static int federated_commit(handlerton *hton, THD &thd, bool all);
+static int federated_rollback(handlerton *hton, THD &thd, bool all);
 
 /* Federated storage engine handlerton */
 
@@ -3112,40 +3112,40 @@ int ha_federated::external_lock(THD *, int) {
   return error;
 }
 
-static int federated_commit(handlerton *hton, THD *thd, bool all) {
-  int return_val = 0;
-  ha_federated *trx = (ha_federated *)thd_get_ha_data(thd, hton);
+static int federated_commit(handlerton *hton, THD &thd, bool all) {
+  auto return_val = 0;
+  auto *trx = static_cast<ha_federated *>(thd_get_ha_data(&thd, hton));
   DBUG_TRACE;
 
   if (all) {
-    int error = 0;
-    ha_federated *ptr, *old = nullptr;
-    for (ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
+    auto error = 0;
+    ha_federated *old = nullptr;
+    for (auto *ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
       if (old) old->trx_next = nullptr;
       error = ptr->connection_commit();
       if (error && !return_val) return_val = error;
     }
-    thd_set_ha_data(thd, hton, nullptr);
+    thd_set_ha_data(&thd, hton, nullptr);
   }
 
   DBUG_PRINT("info", ("error val: %d", return_val));
   return return_val;
 }
 
-static int federated_rollback(handlerton *hton, THD *thd, bool all) {
-  int return_val = 0;
-  ha_federated *trx = (ha_federated *)thd_get_ha_data(thd, hton);
+static int federated_rollback(handlerton *hton, THD &thd, bool all) {
+  auto return_val = 0;
+  auto *trx = static_cast<ha_federated *>(thd_get_ha_data(&thd, hton));
   DBUG_TRACE;
 
   if (all) {
-    int error = 0;
-    ha_federated *ptr, *old = nullptr;
-    for (ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
+    auto error = 0;
+    ha_federated *old = nullptr;
+    for (auto *ptr = trx; ptr; old = ptr, ptr = ptr->trx_next) {
       if (old) old->trx_next = nullptr;
       error = ptr->connection_rollback();
       if (error && !return_val) return_val = error;
     }
-    thd_set_ha_data(thd, hton, nullptr);
+    thd_set_ha_data(&thd, hton, nullptr);
   }
 
   DBUG_PRINT("info", ("error val: %d", return_val));

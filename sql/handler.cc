@@ -990,7 +990,7 @@ static bool closecon_handlerton(THD *thd, plugin_ref plugin, void *) {
     be rolled back already
   */
   if (hton->state == SHOW_OPTION_YES && thd_get_ha_data(thd, hton)) {
-    if (hton->close_connection) hton->close_connection(hton, thd);
+    if (hton->close_connection) hton->close_connection(hton, *thd);
     /* make sure ha_data is reset and ha_data_lock is released */
     thd_set_ha_data(thd, hton, nullptr);
   }
@@ -1021,7 +1021,7 @@ static bool kill_handlerton(THD *thd, plugin_ref plugin, void *) {
   handlerton *hton = plugin_data<handlerton *>(plugin);
 
   if (hton->state == SHOW_OPTION_YES && hton->kill_connection) {
-    if (thd_get_ha_data(thd, hton)) hton->kill_connection(hton, thd);
+    if (thd_get_ha_data(thd, hton)) hton->kill_connection(hton, *thd);
   }
 
   return false;
@@ -2000,7 +2000,7 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
     for (auto &ha_info : ha_list) {
       int err;
       auto ht = ha_info.ht();
-      if ((err = ht->commit(ht, thd, all))) {
+      if ((err = ht->commit(ht, *thd, all))) {
         char errbuf[MYSQL_ERRMSG_SIZE];
         my_error(ER_ERROR_DURING_COMMIT, MYF(0), err,
                  my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
@@ -2078,7 +2078,7 @@ int ha_rollback_low(THD *thd, bool all) {
   for (auto &ha_info : ha_list) {
     int err;
     auto ht = ha_info.ht();
-    if ((err = ht->rollback(ht, thd, all))) {  // cannot happen
+    if ((err = ht->rollback(ht, *thd, all))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
@@ -2240,7 +2240,7 @@ int ha_commit_attachable(THD *thd) {
       assert(!ha_info.is_trx_read_write());
 
       auto ht = ha_info.ht();
-      if (ht->commit(ht, thd, false)) {
+      if (ht->commit(ht, *thd, false)) {
         /*
           In theory this should not happen since attachable transactions
           are read only and therefore commit is supposed to only release
@@ -2300,7 +2300,7 @@ bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
     assert(ht);
 
     if (ht->savepoint_rollback_can_release_mdl == nullptr ||
-        ht->savepoint_rollback_can_release_mdl(ht, thd) == false)
+        ht->savepoint_rollback_can_release_mdl(ht, *thd) == false)
       return false;
   }
 
@@ -2328,7 +2328,7 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
     assert(ht);
     assert(ht->savepoint_set != nullptr);
     if ((err = ht->savepoint_rollback(
-             ht, thd,
+             ht, *thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
@@ -2350,7 +2350,7 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   for (auto ha_info = ha_list.begin(); ha_info != sv->ha_list; ++ha_info) {
     int err;
     auto ht = ha_info->ht();
-    if ((err = ht->rollback(ht, thd, !thd->in_sub_stmt))) {  // cannot happen
+    if ((err = ht->rollback(ht, *thd, !thd->in_sub_stmt))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
@@ -2387,7 +2387,7 @@ int ha_prepare_low(THD *thd, bool all) {
         continue;
 
       auto ht = ha_info.ht();
-      const int err = ht->prepare(ht, thd, all);
+      const auto err = ht->prepare(ht, *thd, all);
       if (err) {
         if (!thd_holds_xa_transaction(
                 *thd)) {  // If XA PREPARE, let error be handled by caller
@@ -2433,7 +2433,7 @@ int ha_savepoint(THD *thd, SAVEPOINT *sv) {
       break;
     }
     if ((err = ht->savepoint_set(
-             ht, thd,
+             ht, *thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_GET_ERRNO, MYF(0), err,
@@ -2470,7 +2470,7 @@ int ha_release_savepoint(THD *thd, SAVEPOINT *sv) {
     assert(ht);
     if (!ht->savepoint_release) continue;
     if ((err = ht->savepoint_release(
-             ht, thd,
+             ht, *thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_GET_ERRNO, MYF(0), err,

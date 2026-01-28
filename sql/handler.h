@@ -1369,10 +1369,10 @@ class Xa_state_list {
   this storage area - set it to something, so that MySQL would know
   this storage engine was accessed in this connection
 */
-typedef int (*close_connection_t)(handlerton *hton, THD *thd);
+typedef int (*close_connection_t)(handlerton *hton, THD &thd);
 
 /** Terminate connection/statement notification. */
-typedef void (*kill_connection_t)(handlerton *hton, THD *thd);
+typedef void (*kill_connection_t)(handlerton *hton, THD &thd);
 
 /**
   Shut down all storage engine background tasks that might access
@@ -1391,13 +1391,13 @@ typedef void (*reset_plugin_vars_t)(THD *thd);
   sv points to a storage area, that was earlier passed
   to the savepoint_set call
 */
-typedef int (*savepoint_rollback_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_rollback_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   sv points to an uninitialized storage area of requested size
   (see savepoint_offset description)
 */
-typedef int (*savepoint_set_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_set_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   Check if storage engine allows to release metadata locks which were
@@ -1406,9 +1406,9 @@ typedef int (*savepoint_set_t)(handlerton *hton, THD *thd, void *sv);
           false - If it is not.
 */
 typedef bool (*savepoint_rollback_can_release_mdl_t)(handlerton *hton,
-                                                     THD *thd);
+                                                     THD &thd);
 
-typedef int (*savepoint_release_t)(handlerton *hton, THD *thd, void *sv);
+typedef int (*savepoint_release_t)(handlerton *hton, THD &thd, void *sv);
 
 /**
   'all' is true if it's a real commit, that makes persistent changes
@@ -1417,11 +1417,11 @@ typedef int (*savepoint_release_t)(handlerton *hton, THD *thd, void *sv);
   NOTE 'all' is also false in auto-commit mode where 'end of statement'
   and 'real commit' mean the same event.
 */
-typedef int (*commit_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*commit_t)(handlerton *hton, THD &thd, bool all);
 
-typedef int (*rollback_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*rollback_t)(handlerton *hton, THD &thd, bool all);
 
-typedef int (*prepare_t)(handlerton *hton, THD *thd, bool all);
+typedef int (*prepare_t)(handlerton *hton, THD &thd, bool all);
 
 typedef int (*recover_t)(handlerton *hton, XA_recover_txn *xid_list, uint len,
                          MEM_ROOT *mem_root);
@@ -1436,7 +1436,7 @@ using recover_prepared_in_tc_t = int (*)(handlerton *hton,
   Instructs the storage engine to mark the externally coordinated
   transactions held by the THD parameters as prepared in the server TC.
  */
-using set_prepared_in_tc_t = int (*)(handlerton *hton, THD *thd);
+using set_prepared_in_tc_t = int (*)(handlerton *hton, THD &thd);
 
 /** X/Open XA distributed transaction status codes */
 enum xa_status_code {

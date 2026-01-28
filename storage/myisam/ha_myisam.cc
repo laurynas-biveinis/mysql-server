@@ -1957,12 +1957,12 @@ st_keycache_thread_var *keycache_thread_var() {
   return keycache_thread_var;
 }
 
-static int myisam_close_connection(handlerton *hton, THD *thd) {
-  st_keycache_thread_var *keycache_thread_var =
-      static_cast<st_keycache_thread_var *>(thd_get_ha_data(thd, hton));
+static int myisam_close_connection(handlerton *hton, THD &thd) {
+  auto *keycache_thread_var =
+      static_cast<st_keycache_thread_var *>(thd_get_ha_data(&thd, hton));
 
   if (keycache_thread_var) {
-    thd_set_ha_data(thd, hton, nullptr);
+    thd_set_ha_data(&thd, hton, nullptr);
     mysql_cond_destroy(&keycache_thread_var->suspend);
     my_free(keycache_thread_var);
   }

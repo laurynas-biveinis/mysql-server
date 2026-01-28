@@ -225,7 +225,7 @@ bool rollback_one_ht(THD *, plugin_ref plugin, void *arg) {
 int set_prepared_in_tc_one_ht(THD *thd, handlerton *ht) {
   DBUG_TRACE;
   if (ht->set_prepared_in_tc != nullptr) {
-    return ht->set_prepared_in_tc(ht, thd);
+    return ht->set_prepared_in_tc(ht, *thd);
   } else {
     push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
                         ER_THD(thd, ER_ILLEGAL_HA),

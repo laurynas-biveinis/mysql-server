@@ -1340,20 +1340,20 @@ static void free_share(INNOBASE_SHARE *share); /*!< in/own: share to free */
  @return 0 or error number */
 static int innobase_close_connection(
     handlerton *hton, /*!< in/out: InnoDB handlerton */
-    THD *thd);        /*!< in: MySQL thread handle for
+    THD &thd);        /*!< in: MySQL thread handle for
                       which to close the connection */
 
 /** Cancel any pending lock request associated with the current THD. */
 static void innobase_kill_connection(
     handlerton *hton, /*!< in/out: InnoDB handlerton */
-    THD *thd);        /*!< in: MySQL thread handle for
+    THD &thd);        /*!< in: MySQL thread handle for
                       which to close the connection */
 
 /** Commits a transaction in an InnoDB database or marks an SQL statement
  ended.
  @return 0 */
 static int innobase_commit(handlerton *hton, /*!< in/out: InnoDB handlerton */
-                           THD *thd,         /*!< in: MySQL thread handle of the
+                           THD &thd,         /*!< in: MySQL thread handle of the
                                              user for whom the transaction should
                                              be committed */
                            bool commit_trx); /*!< in: true - commit transaction
@@ -1364,7 +1364,7 @@ static int innobase_commit(handlerton *hton, /*!< in/out: InnoDB handlerton */
  @return 0 if success, HA_ERR_NO_SAVEPOINT if no savepoint with the
  given name */
 static int innobase_rollback(handlerton *hton, /*!< in/out: InnoDB handlerton */
-                             THD *thd, /*!< in: handle to the MySQL thread
+                             THD &thd, /*!< in: handle to the MySQL thread
                                        of the user whose transaction should
                                        be rolled back */
                              bool rollback_trx); /*!< in: true - rollback entire
@@ -1390,7 +1390,7 @@ static bool innobase_write_ddl_create_schema(handlerton *hton,
  given name */
 static int innobase_rollback_to_savepoint(
     handlerton *hton, /*!< in/out: InnoDB handlerton */
-    THD *thd,         /*!< in: handle to the MySQL thread of
+    THD &thd,         /*!< in: handle to the MySQL thread of
                       the user whose XA transaction should
                       be rolled back to savepoint */
     void *savepoint); /*!< in: savepoint data */
@@ -1400,7 +1400,7 @@ static int innobase_rollback_to_savepoint(
  @return true if it is safe, false if its not safe. */
 static bool innobase_rollback_to_savepoint_can_release_mdl(
     handlerton *hton, /*!< in/out: InnoDB handlerton */
-    THD *thd);        /*!< in: handle to the MySQL thread of
+    THD &thd);        /*!< in: handle to the MySQL thread of
                       the user whose XA transaction should
                       be rolled back to savepoint */
 
@@ -1408,7 +1408,7 @@ static bool innobase_rollback_to_savepoint_can_release_mdl(
  @return always 0, that is, always succeeds */
 static int innobase_savepoint(
     handlerton *hton, /*!< in/out: InnoDB handlerton */
-    THD *thd,         /*!< in: handle to the MySQL thread of
+    THD &thd,         /*!< in: handle to the MySQL thread of
                       the user's XA transaction for which
                       we need to take a savepoint */
     void *savepoint); /*!< in: savepoint data */
@@ -1418,7 +1418,7 @@ static int innobase_savepoint(
  given name */
 static int innobase_release_savepoint(
     handlerton *hton, /*!< in/out: handlerton for InnoDB */
-    THD *thd,         /*!< in: handle to the MySQL thread
+    THD &thd,         /*!< in: handle to the MySQL thread
                       of the user whose transaction's
                       savepoint should be released */
     void *savepoint); /*!< in: savepoint data */
@@ -1522,7 +1522,7 @@ static void innobase_commit_concurrency_init_default();
 /** This function is used to prepare an X/Open XA distributed transaction.
  @return 0 or error number */
 static int innobase_xa_prepare(handlerton *hton, /*!< in: InnoDB handlerton */
-                               THD *thd,  /*!< in: handle to the MySQL thread of
+                               THD &thd,  /*!< in: handle to the MySQL thread of
                                           the user whose XA transaction should
                                           be prepared */
                                bool all); /*!< in: true - prepare transaction
@@ -1562,7 +1562,7 @@ as been prepared in the server transaction coordinator
 @param[in]     thd  handle to the MySQL thread of the user whose XA transaction
                     should be prepared
 @return 0 or error number */
-static int innobase_set_prepared_in_tc(handlerton *hton, THD *thd);
+static int innobase_set_prepared_in_tc(handlerton *hton, THD &thd);
 /** Mark an X/Open XA distributed transaction
 as been prepared in the server transaction coordinator
 @param[in]     hton InnoDB handlerton
@@ -5989,7 +5989,7 @@ static int innobase_start_trx_and_assign_read_view(
  @return 0 or deadlock error if the transaction was aborted by another
          higher priority transaction. */
 static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
-                           THD *thd,         /*!< in: MySQL thread handle of the
+                           THD &thd,         /*!< in: MySQL thread handle of the
                                              user for whom the transaction should
                                              be committed */
                            bool commit_trx)  /*!< in: true - commit transaction
@@ -6001,7 +6001,7 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
   DBUG_PRINT("trans", ("ending transaction"));
   DEBUG_SYNC_C("transaction_commit_start");
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   /* We are about to check if the transaction is_aborted, and if it is,
   then we want to rollback, and otherwise we want to proceed.
@@ -6015,15 +6015,15 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
   after each statement (with commit_trx=false), so we need some logic to decide
   if we really plan to perform commit during this call.
   */
-  bool will_commit =
+  const auto will_commit =
       commit_trx ||
-      (!thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN));
+      (!thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN));
   TrxInInnoDB trx_in_innodb(trx, will_commit);
 
   if (trx_in_innodb.is_aborted()) {
     innobase_rollback(hton, thd, commit_trx);
 
-    return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, thd);
+    return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, &thd);
   }
 
   ut_ad(trx->dict_operation_lock_mode == 0);
@@ -6037,7 +6037,7 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
     log_errlog(ERROR_LEVEL, ER_INNODB_UNREGISTERED_TRX_ACTIVE);
   }
 
-  bool read_only = trx->read_only || trx->id == 0;
+  const auto read_only = trx->read_only || trx->id == 0;
 
   if (will_commit) {
     /* We were instructed to commit the whole transaction, or
@@ -6077,7 +6077,7 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
       be a NULL pointer. */
       ulonglong pos;
 
-      thd_binlog_pos(thd, &trx->mysql_log_file_name, &pos);
+      thd_binlog_pos(&thd, &trx->mysql_log_file_name, &pos);
 
       trx->mysql_log_offset = static_cast<uint64_t>(pos);
 
@@ -6087,7 +6087,7 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
     }
 
     /* If SE needs to persist GTID we must have a transaction. */
-    if (thd->se_persists_gtid_explicit()) {
+    if (thd.se_persists_gtid_explicit()) {
       trx_start_if_not_started(trx, true, UT_LOCATION_HERE);
     }
 
@@ -6147,7 +6147,7 @@ static int innobase_commit(handlerton *hton, /*!< in: InnoDB handlerton */
 /** Rolls back a transaction or the latest SQL statement.
  @return 0 or error number */
 static int innobase_rollback(handlerton *hton, /*!< in: InnoDB handlerton */
-                             THD *thd, /*!< in: handle to the MySQL thread
+                             THD &thd, /*!< in: handle to the MySQL thread
                                        of the user whose transaction should
                                        be rolled back */
                              bool rollback_trx) /*!< in: true - rollback entire
@@ -6158,7 +6158,7 @@ static int innobase_rollback(handlerton *hton, /*!< in: InnoDB handlerton */
   assert(hton == innodb_hton_ptr);
   DBUG_PRINT("trans", ("aborting transaction"));
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   TrxInInnoDB trx_in_innodb(trx);
 
@@ -6187,7 +6187,7 @@ static int innobase_rollback(handlerton *hton, /*!< in: InnoDB handlerton */
   dberr_t error;
 
   if (rollback_trx ||
-      !thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
+      !thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
     error = trx_rollback_for_mysql(trx);
 
     ut_ad(trx_can_be_handled_by_current_thread_or_is_hp_victim(trx));
@@ -6198,7 +6198,7 @@ static int innobase_rollback(handlerton *hton, /*!< in: InnoDB handlerton */
 
       ib::info(ER_IB_MSG_548)
           << "Forced rollback : "
-          << thd_security_context(thd, buffer, sizeof(buffer), 512);
+          << thd_security_context(&thd, buffer, sizeof(buffer), 512);
 #endif /* UNIV_DEBUG */
       trx->state.store(TRX_STATE_NOT_STARTED, std::memory_order_relaxed);
     }
@@ -6244,7 +6244,7 @@ static int innobase_rollback_trx(trx_t *trx) /*!< in: transaction */
  given name */
 static int innobase_rollback_to_savepoint(
     handlerton *hton, /*!< in: InnoDB handlerton */
-    THD *thd,         /*!< in: handle to the MySQL thread
+    THD &thd,         /*!< in: handle to the MySQL thread
                       of the user whose transaction should
                       be rolled back to savepoint */
     void *savepoint)  /*!< in: savepoint data */
@@ -6252,7 +6252,7 @@ static int innobase_rollback_to_savepoint(
   DBUG_TRACE;
   assert(hton == innodb_hton_ptr);
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   TrxInInnoDB trx_in_innodb(trx);
 
@@ -6266,7 +6266,7 @@ static int innobase_rollback_to_savepoint(
 
   int64_t mysql_binlog_cache_pos;
 
-  dberr_t error =
+  const auto error =
       trx_rollback_to_savepoint_for_mysql(trx, name, &mysql_binlog_cache_pos);
 
   if (error == DB_SUCCESS && trx->fts_trx != nullptr) {
@@ -6283,18 +6283,18 @@ static int innobase_rollback_to_savepoint(
  @return true if it is safe, false if its not safe. */
 static bool innobase_rollback_to_savepoint_can_release_mdl(
     handlerton *hton, /*!< in: InnoDB handlerton */
-    THD *thd)         /*!< in: handle to the MySQL thread
+    THD &thd)         /*!< in: handle to the MySQL thread
                       of the user whose transaction should
                       be rolled back to savepoint */
 {
   DBUG_TRACE;
   assert(hton == innodb_hton_ptr);
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   TrxInInnoDB trx_in_innodb(trx);
 
-  ut_ad(thd == current_thd);
+  ut_ad(&thd == current_thd);
   ut_ad(trx->lock.wait_lock == nullptr);
   return UT_LIST_GET_LEN(trx->lock.trx_locks) == 0;
 }
@@ -6304,19 +6304,17 @@ static bool innobase_rollback_to_savepoint_can_release_mdl(
  given name */
 static int innobase_release_savepoint(
     handlerton *hton, /*!< in: handlerton for InnoDB */
-    THD *thd,         /*!< in: handle to the MySQL thread
+    THD &thd,         /*!< in: handle to the MySQL thread
                       of the user whose transaction's
                       savepoint should be released */
     void *savepoint)  /*!< in: savepoint data */
 {
-  dberr_t error;
-  trx_t *trx;
   char name[64];
 
   DBUG_TRACE;
   assert(hton == innodb_hton_ptr);
 
-  trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   TrxInInnoDB trx_in_innodb(trx);
 
@@ -6324,7 +6322,7 @@ static int innobase_release_savepoint(
 
   longlong2str((ulint)savepoint, name, 36);
 
-  error = trx_release_savepoint_for_mysql(trx, name);
+  const auto error = trx_release_savepoint_for_mysql(trx, name);
 
   if (error == DB_SUCCESS && trx->fts_trx != nullptr) {
     fts_savepoint_release(trx, name);
@@ -6337,7 +6335,7 @@ static int innobase_release_savepoint(
  @return always 0, that is, always succeeds */
 static int innobase_savepoint(
     handlerton *hton, /*!< in: handle to the InnoDB handlerton */
-    THD *thd,         /*!< in: handle to the MySQL thread */
+    THD &thd,         /*!< in: handle to the MySQL thread */
     void *savepoint)  /*!< in: savepoint data */
 {
   DBUG_TRACE;
@@ -6347,7 +6345,7 @@ static int innobase_savepoint(
   (unless we are in sub-statement), so SQL layer ensures that
   this method is never called in such situation.  */
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   TrxInInnoDB trx_in_innodb(trx);
 
@@ -6361,7 +6359,7 @@ static int innobase_savepoint(
 
   longlong2str((ulint)savepoint, name, 36);
 
-  dberr_t error = trx_savepoint_for_mysql(trx, name, 0);
+  const auto error = trx_savepoint_for_mysql(trx, name, 0);
 
   if (error == DB_SUCCESS && trx->fts_trx != nullptr) {
     fts_savepoint_take(trx->fts_trx, name);
@@ -6425,14 +6423,14 @@ static bool innobase_write_ddl_create_schema(handlerton *hton,
  @return 0 or error number */
 static int innobase_close_connection(
     handlerton *hton, /*!< in: innobase handlerton */
-    THD *thd)         /*!< in: handle to the MySQL thread of the
+    THD &thd)         /*!< in: handle to the MySQL thread of the
                       user whose resources should be free'd */
 {
   DBUG_TRACE;
   assert(hton == innodb_hton_ptr);
 
-  trx_t *trx = thd_to_trx(thd);
-  bool free_trx = false;
+  auto *trx = thd_to_trx(&thd);
+  auto free_trx = false;
 
   /* During server initialization MySQL layer will try to open
   some of the master-slave tables those residing in InnoDB.
@@ -6448,7 +6446,7 @@ static int innobase_close_connection(
   get trx as NULL. */
 
   if (trx != nullptr) {
-    ut_ad(trx->mysql_thd == thd);
+    ut_ad(trx->mysql_thd == &thd);
     TrxInInnoDB trx_in_innodb(trx);
 
     if (trx_in_innodb.is_aborted()) {
@@ -6496,9 +6494,9 @@ static int innobase_close_connection(
     trx_free_for_mysql(trx);
   }
 
-  ut::delete_(thd_to_innodb_session(thd));
+  ut::delete_(thd_to_innodb_session(&thd));
 
-  thd_to_innodb_session(thd) = nullptr;
+  thd_to_innodb_session(&thd) = nullptr;
 
   return 0;
 }
@@ -6506,13 +6504,13 @@ static int innobase_close_connection(
 /** Cancel any pending lock request associated with the current THD. */
 static void innobase_kill_connection(
     handlerton *hton, /*!< in:  innobase handlerton */
-    THD *thd)         /*!< in: handle to the MySQL thread being
+    THD &thd)         /*!< in: handle to the MySQL thread being
                       killed */
 {
   DBUG_TRACE;
   assert(hton == innodb_hton_ptr);
 
-  trx_t *trx = thd_to_trx(thd);
+  auto *trx = thd_to_trx(&thd);
 
   if (trx != nullptr) {
     /* Cancel a pending lock request if there are any */
@@ -9304,7 +9302,7 @@ int ha_innobase::write_row(uchar *record) /*!< in: a row in MySQL format */
   TrxInInnoDB trx_in_innodb(trx);
 
   if (!m_prebuilt->table->is_intrinsic() && trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -10100,7 +10098,7 @@ int ha_innobase::update_row(const uchar *old_row, uchar *new_row) {
   }
 
   if (!m_prebuilt->table->is_intrinsic() && TrxInInnoDB::is_aborted(trx)) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -10206,7 +10204,7 @@ int ha_innobase::delete_row(
   DBUG_TRACE;
 
   if (!m_prebuilt->table->is_intrinsic() && trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -10577,7 +10575,7 @@ int ha_innobase::index_read(
 
     if (!m_prebuilt->table->is_intrinsic()) {
       if (TrxInInnoDB::is_aborted(m_prebuilt->trx)) {
-        innobase_rollback(ht, m_user_thd, false);
+        innobase_rollback(ht, *m_user_thd, false);
 
         return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
       }
@@ -10720,7 +10718,7 @@ int ha_innobase::change_active_index(
   TrxInInnoDB trx_in_innodb(m_prebuilt->trx);
 
   if (!m_prebuilt->table->is_intrinsic() && trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -10824,7 +10822,7 @@ int ha_innobase::general_fetch(
   bool intrinsic = m_prebuilt->table->is_intrinsic();
 
   if (!intrinsic && TrxInInnoDB::is_aborted(trx)) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -11234,7 +11232,7 @@ FT_INFO *ha_innobase::ft_init_ext(uint flags,  /* in: */
   TrxInInnoDB trx_in_innodb(trx);
 
   if (trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     int err;
     err = convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
@@ -11376,7 +11374,7 @@ int ha_innobase::ft_read(uchar *buf) /*!< in/out: buf contain result row */
   TrxInInnoDB trx_in_innodb(m_prebuilt->trx);
 
   if (trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return (convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd));
   }
@@ -15452,7 +15450,7 @@ int ha_innobase::discard_or_import_tablespace(bool discard,
   TrxInInnoDB trx_in_innodb(m_prebuilt->trx);
 
   if (trx_in_innodb.is_aborted()) {
-    innobase_rollback(ht, m_user_thd, false);
+    innobase_rollback(ht, *m_user_thd, false);
 
     return convert_error_code_to_mysql(DB_FORCED_ABORT, 0, m_user_thd);
   }
@@ -19183,7 +19181,7 @@ int ha_innobase::external_lock(THD *thd, /*!< in: handle to the user thread */
 
     if (!thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
       if (trx_is_started(trx)) {
-        innobase_commit(ht, thd, true);
+        innobase_commit(ht, *thd, true);
       } else {
         /* Since the trx state is TRX_NOT_STARTED,
         trx_commit() will not be called. Reset
@@ -20306,18 +20304,18 @@ ulint innobase_get_at_most_n_mbchars(
 /** This function is used to prepare an X/Open XA distributed transaction.
  @return 0 or error number */
 static int innobase_xa_prepare(handlerton *hton, /*!< in: InnoDB handlerton */
-                               THD *thd, /*!< in: handle to the MySQL thread of
+                               THD &thd, /*!< in: handle to the MySQL thread of
                                          the user whose XA transaction should
                                          be prepared */
                                bool prepare_trx) /*!< in: true - prepare
                                                  transaction false - the current
                                                  SQL statement ended */
 {
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
 
   assert(hton == innodb_hton_ptr);
 
-  thd_get_xid(thd, (MYSQL_XID *)trx->xid);
+  thd_get_xid(&thd, (MYSQL_XID *)trx->xid);
 
   innobase_srv_conc_force_exit_innodb(trx);
 
@@ -20327,7 +20325,7 @@ static int innobase_xa_prepare(handlerton *hton, /*!< in: InnoDB handlerton */
       DBUG_EVALUATE_IF("simulate_xa_failure_prepare_in_engine", 1, 0)) {
     innobase_rollback(hton, thd, prepare_trx);
 
-    return (convert_error_code_to_mysql(DB_FORCED_ABORT, 0, thd));
+    return (convert_error_code_to_mysql(DB_FORCED_ABORT, 0, &thd));
   }
 
   if (!trx_is_registered_for_2pc(trx) && trx_is_started(trx)) {
@@ -20335,20 +20333,20 @@ static int innobase_xa_prepare(handlerton *hton, /*!< in: InnoDB handlerton */
   }
 
   if (prepare_trx ||
-      (!thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN))) {
+      (!thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN))) {
     /* We were instructed to prepare the whole transaction, or
     this is an SQL statement end and autocommit is on */
 
     ut_ad(trx_is_registered_for_2pc(trx));
 
-    dberr_t err = trx_prepare_for_mysql(trx);
+    const auto err = trx_prepare_for_mysql(trx);
 
     ut_ad(err == DB_SUCCESS || err == DB_FORCED_ABORT);
 
     if (err == DB_FORCED_ABORT) {
       innobase_rollback(hton, thd, prepare_trx);
 
-      return (convert_error_code_to_mysql(DB_FORCED_ABORT, 0, thd));
+      return (convert_error_code_to_mysql(DB_FORCED_ABORT, 0, &thd));
     }
 
   } else {
@@ -20367,9 +20365,9 @@ static int innobase_xa_prepare(handlerton *hton, /*!< in: InnoDB handlerton */
     trx_mark_sql_stat_end(trx);
   }
 
-  if (thd_sql_command(thd) != SQLCOM_XA_PREPARE &&
+  if (thd_sql_command(&thd) != SQLCOM_XA_PREPARE &&
       (prepare_trx ||
-       !thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN))) {
+       !thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN))) {
     /* For mysqlbackup to work the order of transactions in binlog
     and InnoDB must be the same. Consider the situation
 
@@ -20468,23 +20466,22 @@ static xa_status_code innobase_rollback_by_xid(
   }
 }
 
-static int innobase_set_prepared_in_tc(handlerton *hton, THD *thd) {
+static int innobase_set_prepared_in_tc(handlerton *hton, THD &thd) {
   assert(hton == innodb_hton_ptr);
-  assert(thd != nullptr);
 
-  trx_t *trx = check_trx_exists(thd);
+  auto *trx = check_trx_exists(&thd);
   assert(trx != nullptr);
 
-  thd_get_xid(thd, (MYSQL_XID *)trx->xid);
+  thd_get_xid(&thd, (MYSQL_XID *)trx->xid);
 
   innobase_srv_conc_force_exit_innodb(trx);
 
-  ut_ad(trx_is_registered_for_2pc(trx) || thd == nullptr);
+  ut_ad(trx_is_registered_for_2pc(trx));
 
-  dberr_t err = trx_set_prepared_in_tc_for_mysql(trx);
+  const auto err = trx_set_prepared_in_tc_for_mysql(trx);
   ut_ad(err != DB_FORCED_ABORT);
 
-  return convert_error_code_to_mysql(err, 0, thd);
+  return convert_error_code_to_mysql(err, 0, &thd);
 }
 
 static xa_status_code innobase_set_prepared_in_tc_by_xid(handlerton *hton,

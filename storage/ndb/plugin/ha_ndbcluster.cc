@@ -7835,18 +7835,18 @@ static int ndbcluster_print_error(NdbTransaction *trans,
   Commit a transaction started in NDB.
 */
 
-int ndbcluster_commit(handlerton *, THD *thd, bool all) {
-  int res = 0;
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
-  Ndb *ndb = thd_ndb->ndb;
-  NdbTransaction *trans = thd_ndb->trans;
-  bool retry_slave_trans = false;
+int ndbcluster_commit(handlerton *, THD &thd, bool all) {
+  auto res = 0;
+  auto *thd_ndb = get_thd_ndb(&thd);
+  auto *ndb = thd_ndb->ndb;
+  auto *trans = thd_ndb->trans;
+  auto retry_slave_trans = false;
 
   DBUG_TRACE;
   assert(ndb);
   DBUG_PRINT("enter", ("Commit %s", (all ? "all" : "stmt")));
 
-  Ndb_DDL_transaction_ctx *ddl_ctx = thd_ndb->get_ddl_transaction_ctx();
+  auto *ddl_ctx = thd_ndb->get_ddl_transaction_ctx();
   if (all && ddl_ctx != nullptr && ddl_ctx->has_uncommitted_schema_changes()) {
     /* There is an ongoing DDL transaction that needs to be committed.
        Call commit on the DDL transaction context. */
@@ -7861,9 +7861,9 @@ int ndbcluster_commit(handlerton *, THD *thd, bool all) {
     return 0;
   }
 
-  Ndb_applier *const applier = thd_ndb->get_applier();
+  auto *const applier = thd_ndb->get_applier();
 
-  if (!all && thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
+  if (!all && thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
     /*
       An odditity in the handler interface is that commit on handlerton
       is called to indicate end of statement only in cases where
@@ -7952,9 +7952,9 @@ int ndbcluster_commit(handlerton *, THD *thd, bool all) {
           break;
       }
     } else {
-      const bool ignore_error = applying_binlog(thd);
-      res =
-          execute_commit(thd_ndb, trans, THDVAR(thd, force_send), ignore_error);
+      const auto ignore_error = applying_binlog(&thd);
+      res = execute_commit(thd_ndb, trans, THDVAR(&thd, force_send),
+                           ignore_error);
     }
   }
 
@@ -8006,11 +8006,11 @@ static void ndbcluster_rollback_ddl(Thd_ndb *thd_ndb) {
   Rollback a transaction started in NDB.
 */
 
-static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
-  int res = 0;
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
-  Ndb *ndb = thd_ndb->ndb;
-  NdbTransaction *trans = thd_ndb->trans;
+static int ndbcluster_rollback(handlerton *, THD &thd, bool all) {
+  auto res = 0;
+  auto *thd_ndb = get_thd_ndb(&thd);
+  auto *ndb = thd_ndb->ndb;
+  auto *trans = thd_ndb->trans;
 
   DBUG_TRACE;
   DBUG_PRINT("enter", ("all: %d  thd_ndb->save_point_count: %d", all,
@@ -8028,7 +8028,7 @@ static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
     if (all) ndbcluster_rollback_ddl(thd_ndb);
     return 0;
   }
-  if (!all && thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN) &&
+  if (!all && thd_test_options(&thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN) &&
       (thd_ndb->save_point_count > 0)) {
     /*
       Ignore end-of-statement until real rollback or commit is called
@@ -8037,7 +8037,7 @@ static int ndbcluster_rollback(handlerton *, THD *thd, bool all) {
       of the transaction
     */
     DBUG_PRINT("info", ("Rollback before start or end-of-statement only"));
-    thd_mark_transaction_to_rollback(thd, 1);
+    thd_mark_transaction_to_rollback(&thd, 1);
     my_error(ER_WARN_ENGINE_TRANSACTION_ROLLBACK, MYF(0), "NDB");
     return 0;
   }
@@ -12043,12 +12043,12 @@ int ha_ndbcluster::check_ndb_connection(THD *thd) const {
   return 0;
 }
 
-static int ndbcluster_close_connection(handlerton *, THD *thd) {
-  Thd_ndb *thd_ndb = get_thd_ndb(thd);
+static int ndbcluster_close_connection(handlerton *, THD &thd) {
+  auto *thd_ndb = get_thd_ndb(&thd);
   DBUG_TRACE;
   if (thd_ndb) {
     Thd_ndb::release(thd_ndb);
-    thd_set_thd_ndb(thd, nullptr);
+    thd_set_thd_ndb(&thd, nullptr);
   }
   return 0;
 }

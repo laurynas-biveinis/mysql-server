@@ -191,13 +191,13 @@ MYSQL_BIN_LOG mysql_bin_log(&sync_binlog_period);
 
 static int binlog_init(void *p);
 static int binlog_start_trans_and_stmt(THD &thd, Log_event *start_event);
-static int binlog_close_connection(handlerton *hton, THD *thd);
-static int binlog_savepoint_set(handlerton *hton, THD *thd, void *sv);
-static int binlog_savepoint_rollback(handlerton *hton, THD *thd, void *sv);
+static int binlog_close_connection(handlerton *hton, THD &thd);
+static int binlog_savepoint_set(handlerton *hton, THD &thd, void *sv);
+static int binlog_savepoint_rollback(handlerton *hton, THD &thd, void *sv);
 static bool binlog_savepoint_rollback_can_release_mdl(handlerton *hton,
-                                                      THD *thd);
-static int binlog_commit(handlerton *hton, THD *thd, bool all);
-static int binlog_rollback(handlerton *hton, THD *thd, bool all);
+                                                      THD &thd);
+static int binlog_commit(handlerton *hton, THD &thd, bool all);
+static int binlog_rollback(handlerton *hton, THD &thd, bool all);
 /*
   This function is used to prepare a transaction. For the binary log SE.
 
@@ -208,7 +208,7 @@ static int binlog_rollback(handlerton *hton, THD *thd, bool all);
 
   @return 0 if the function is successfully executed, non-zero otherwise
 */
-static int binlog_prepare(handlerton *hton, THD *thd, bool all);
+static int binlog_prepare(handlerton *hton, THD &thd, bool all);
 /*
   This function is used to mark an X/Open XA distributed transaction as
   being prepared in the server transaction coordinator.
@@ -222,7 +222,7 @@ static int binlog_prepare(handlerton *hton, THD *thd, bool all);
 
   @return 0 if the function is successfully executed, non-zero otherwise
 */
-static int binlog_set_prepared_in_tc(handlerton *hton, THD *thd);
+static int binlog_set_prepared_in_tc(handlerton *hton, THD &thd);
 static void binlog_prepare_row_images(const THD &thd, TABLE *table);
 static bool is_loggable_xa_prepare(THD &thd);
 
@@ -1495,13 +1495,13 @@ static int binlog_deinit(void *) {
   return 0;
 }
 
-static int binlog_close_connection(handlerton *, THD *thd) {
+static int binlog_close_connection(handlerton *, THD &thd) {
   DBUG_TRACE;
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
   assert(cache_mngr->is_binlog_empty());
   DBUG_PRINT("debug", ("Set ha_data slot %d to 0x%llx", binlog_hton->slot,
                        (ulonglong) nullptr));
-  thd_set_ha_data(thd, binlog_hton, nullptr);
+  thd_set_ha_data(&thd, binlog_hton, nullptr);
   cache_mngr->~binlog_cache_mngr();
   my_free(cache_mngr);
   return 0;
@@ -2531,16 +2531,16 @@ inline bool is_loggable_xa_prepare(THD &thd) {
       thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
 }
 
-static int binlog_prepare(handlerton *, THD *thd, bool all) {
+static int binlog_prepare(handlerton *, THD &thd, bool all) {
   DBUG_TRACE;
   if (!all) {
-    thd->get_transaction()->store_commit_parent(
+    thd.get_transaction()->store_commit_parent(
         mysql_bin_log.m_dependency_tracker.get_max_committed_timestamp());
   }
   return 0;
 }
 
-static int binlog_set_prepared_in_tc(handlerton *, THD *) { return 0; }
+static int binlog_set_prepared_in_tc(handlerton *, THD &) { return 0; }
 
 int MYSQL_BIN_LOG::write_xa_to_cache(THD *thd) {
   assert(thd->lex->sql_command == SQLCOM_XA_COMMIT ||
@@ -2603,7 +2603,7 @@ bool MYSQL_BIN_LOG::write_incident_commit(THD *thd,
 
   @see handlerton::commit
 */
-static int binlog_commit(handlerton *, THD *, bool) {
+static int binlog_commit(handlerton *, THD &, bool) {
   DBUG_TRACE;
   /*
     Nothing to do (any more) on commit.
@@ -2629,11 +2629,11 @@ static int binlog_commit(handlerton *, THD *, bool) {
 
   @see handlerton::rollback
 */
-static int binlog_rollback(handlerton *, THD *thd, bool all) {
+static int binlog_rollback(handlerton *, THD &thd, bool all) {
   DBUG_TRACE;
-  int error = 0;
-  if (thd->lex->sql_command == SQLCOM_ROLLBACK_TO_SAVEPOINT)
-    error = mysql_bin_log.rollback(thd, all);
+  auto error = 0;
+  if (thd.lex->sql_command == SQLCOM_ROLLBACK_TO_SAVEPOINT)
+    error = mysql_bin_log.rollback(&thd, all);
   return error;
 }
 
@@ -2932,19 +2932,19 @@ end:
   that case there is no need to have it in the binlog).
 */
 
-static int binlog_savepoint_set(handlerton *, THD *thd, void *sv) {
+static int binlog_savepoint_set(handlerton *, THD &thd, void *sv) {
   DBUG_TRACE;
-  int error = 1;
+  auto error = 1;
 
   String log_query;
   if (log_query.append(STRING_WITH_LEN("SAVEPOINT ")))
     return error;
   else
-    append_identifier(thd, &log_query, thd->lex->ident.str,
-                      thd->lex->ident.length);
+    append_identifier(&thd, &log_query, thd.lex->ident.str,
+                      thd.lex->ident.length);
 
-  int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
-  Query_log_event qinfo(thd, log_query.c_ptr_safe(), log_query.length(), true,
+  const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+  Query_log_event qinfo(&thd, log_query.c_ptr_safe(), log_query.length(), true,
                         false, true, errcode);
   /*
     We cannot record the position before writing the statement
@@ -2960,7 +2960,7 @@ static int binlog_savepoint_set(handlerton *, THD *thd, void *sv) {
     log.
   */
   if (!(error = mysql_bin_log.write_event(&qinfo)))
-    binlog_trans_log_savepos(*thd, (my_off_t *)sv);
+    binlog_trans_log_savepos(thd, (my_off_t *)sv);
 
   return error;
 }
@@ -2980,10 +2980,10 @@ bool MYSQL_BIN_LOG::is_current_stmt_binlog_enabled_and_caches_empty(
   return cache_mngr->is_binlog_empty();
 }
 
-static int binlog_savepoint_rollback(handlerton *, THD *thd, void *sv) {
+static int binlog_savepoint_rollback(handlerton *, THD &thd, void *sv) {
   DBUG_TRACE;
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
-  my_off_t pos = *(my_off_t *)sv;
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
+  const auto pos = *static_cast<my_off_t *>(sv);
   assert(pos != ~(my_off_t)0);
 
   /*
@@ -2991,7 +2991,7 @@ static int binlog_savepoint_rollback(handlerton *, THD *thd, void *sv) {
     non-transactional table. Otherwise, truncate the binlog cache starting
     from the SAVEPOINT command.
   */
-  if (trans_cannot_safely_rollback(thd)) {
+  if (trans_cannot_safely_rollback(&thd)) {
     String log_query;
     if (log_query.append(STRING_WITH_LEN("ROLLBACK TO ")))
       return 1;
@@ -3001,13 +3001,13 @@ static int binlog_savepoint_rollback(handlerton *, THD *thd, void *sv) {
         quote the identifier properly so as to prevent any SQL
         injection on the slave.
       */
-      append_identifier(thd, &log_query, thd->lex->ident.str,
-                        thd->lex->ident.length);
+      append_identifier(&thd, &log_query, thd.lex->ident.str,
+                        thd.lex->ident.length);
     }
 
-    int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
-    Query_log_event qinfo(thd, log_query.c_ptr_safe(), log_query.length(), true,
-                          false, true, errcode);
+    const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+    Query_log_event qinfo(&thd, log_query.c_ptr_safe(), log_query.length(),
+                          true, false, true, errcode);
     return mysql_bin_log.write_event(&qinfo);
   }
   // Otherwise, we truncate the cache
@@ -3020,7 +3020,7 @@ static int binlog_savepoint_rollback(handlerton *, THD *thd, void *sv) {
     current row-based pending event with cleaning up table maps. That ensures
     that following DMLs will have a clean state to start with.
    */
-  if (thd->in_sub_stmt) thd->clear_binlog_table_maps();
+  if (thd.in_sub_stmt) thd.clear_binlog_table_maps();
   return 0;
 }
 
@@ -3083,7 +3083,7 @@ static uint purge_log_get_error_code(int res) {
   @return true  - It is safe to release MDL locks.
           false - If it is not.
 */
-static bool binlog_savepoint_rollback_can_release_mdl(handlerton *, THD *thd) {
+static bool binlog_savepoint_rollback_can_release_mdl(handlerton *, THD &thd) {
   DBUG_TRACE;
   /**
     If we have not updated any non-transactional tables rollback
@@ -3091,7 +3091,7 @@ static bool binlog_savepoint_rollback_can_release_mdl(handlerton *, THD *thd) {
     SAVEPOINT command. So it should be safe to release MDL acquired
     after SAVEPOINT command in this case.
   */
-  return !trans_cannot_safely_rollback(thd);
+  return !trans_cannot_safely_rollback(&thd);
 }
 
 static bool purge_error_message(THD &thd, int res) {
