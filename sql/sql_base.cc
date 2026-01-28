@@ -1750,7 +1750,7 @@ void close_thread_tables(THD *thd) {
   table is marked as needing re-open.
 */
 static void release_or_close_table(THD &thd, TABLE *table) {
-  Table_cache *tc = table_cache_manager.get_cache(&thd);
+  auto *tc = table_cache_manager.get_cache(thd);
 
   tc->lock();
 
@@ -1761,7 +1761,7 @@ static void release_or_close_table(THD &thd, TABLE *table) {
     intern_close_table(table);
     mysql_mutex_unlock(&LOCK_open);
   } else
-    tc->release_table(&thd, table);
+    tc->release_table(thd, table);
 
   tc->unlock();
 }
@@ -3187,7 +3187,7 @@ bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx) {
     return false;
 
 retry_share : {
-  Table_cache *tc = table_cache_manager.get_cache(thd);
+  auto *tc = table_cache_manager.get_cache(*thd);
 
   tc->lock();
 
@@ -3200,7 +3200,7 @@ retry_share : {
   */
   if (!table_list->is_view())
     table =
-        tc->get_table(thd, key, key_length,
+        tc->get_table(*thd, key, key_length,
                       table_list->mdl_request.is_write_lock_request(), &share);
 
   if (table) {
@@ -3231,7 +3231,7 @@ retry_share : {
       */
       if (thd->open_tables &&
           thd->open_tables->s->version() != share->version()) {
-        tc->release_table(thd, table);
+        tc->release_table(*thd, table);
         tc->unlock();
         (void)ot_ctx->request_backoff_action(
             Open_table_context::OT_REOPEN_TABLES, nullptr);
@@ -3486,11 +3486,11 @@ share_found:
   }
   {
     /* Add new TABLE object to table cache for this connection. */
-    Table_cache *tc = table_cache_manager.get_cache(thd);
+    auto *tc = table_cache_manager.get_cache(*thd);
 
     tc->lock();
 
-    if (tc->add_used_table(thd, table)) {
+    if (tc->add_used_table(*thd, table)) {
       tc->unlock();
       goto err_lock;
     }
@@ -4964,8 +4964,7 @@ static bool open_and_process_routine(
           TODO: Perhaps we should give it a try as it can be more
                 scalability friendly.
         */
-        Table_cache *tc = table_cache_manager.get_cache(thd);
-        TABLE *table;
+        auto *tc = table_cache_manager.get_cache(*thd);
         TABLE_SHARE *share;
 
         tc->lock();
@@ -4975,8 +4974,8 @@ static bool open_and_process_routine(
           since we won't use it for an update operation, but only
           to get the TABLE_SHARE.
         */
-        table = tc->get_table(thd, rt->part_mdl_key(),
-                              rt->part_mdl_key_length(), false, &share);
+        auto *table = tc->get_table(*thd, rt->part_mdl_key(),
+                                    rt->part_mdl_key_length(), false, &share);
 
         if (table) {
           assert(table->s == share);
@@ -10633,7 +10632,7 @@ void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
           remove_type != TDC_RT_MARK_FOR_REOPEN) {
         share->clear_version();
       }
-      table_cache_manager.free_table(thd, remove_type, share);
+      table_cache_manager.free_table(*thd, remove_type, share);
     } else if (remove_type != TDC_RT_MARK_FOR_REOPEN &&
                remove_type != TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE) {
       // There are no TABLE objects associated, so just remove the

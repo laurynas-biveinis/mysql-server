@@ -8477,7 +8477,7 @@ bool assert_invalid_dict_is_locked(const TABLE *table) {
   @return true if the assertion holds, terminates the process otherwise
 */
 bool assert_invalid_stats_is_locked(const TABLE *table) {
-  table_cache_manager.assert_owner(table->in_use);
+  table_cache_manager.assert_owner(*table->in_use);
   return true;
 }
 #endif

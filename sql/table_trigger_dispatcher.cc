@@ -369,7 +369,7 @@ bool Table_trigger_dispatcher::finalize_load(THD *thd) {
 
   m_load_finalized = true;
 
-  table_cache_manager.get_cache(thd)->notify_triggers_load();
+  table_cache_manager.get_cache(*thd)->notify_triggers_load();
 
   return false;
 }

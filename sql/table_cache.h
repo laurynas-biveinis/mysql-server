@@ -156,7 +156,7 @@ class Table_cache {
   inline void link_unused_table(TABLE *table);
   inline void unlink_unused_table(TABLE *table);
 
-  inline void free_unused_tables_if_necessary(THD *thd);
+  inline void free_unused_tables_if_necessary(THD &thd);
 
  public:
   bool init();
@@ -170,12 +170,12 @@ class Table_cache {
   /** Assert that caller owns lock on the table cache. */
   void assert_owner() { mysql_mutex_assert_owner(&m_lock); }
 
-  inline TABLE *get_table(THD *thd, const char *key, size_t key_length,
+  inline TABLE *get_table(THD &thd, const char *key, size_t key_length,
                           bool is_update, TABLE_SHARE **share);
 
-  inline void release_table(THD *thd, TABLE *table);
+  inline void release_table(THD &thd, TABLE *table);
 
-  inline bool add_used_table(THD *thd, TABLE *table);
+  inline bool add_used_table(THD &thd, TABLE *table);
   inline void remove_table(TABLE *table);
 
   /** Get number of TABLE instances in the cache. */
@@ -215,8 +215,8 @@ class Table_cache_manager {
   void destroy();
 
   /** Get instance of table cache to be used by particular connection. */
-  Table_cache *get_cache(THD *thd) {
-    return &m_table_cache[thd->thread_id() % table_cache_instances];
+  Table_cache *get_cache(const THD &thd) {
+    return &m_table_cache[thd.thread_id() % table_cache_instances];
   }
 
   /** Get index for the table cache in container. */
@@ -228,11 +228,11 @@ class Table_cache_manager {
 
   void lock_all_and_tdc();
   void unlock_all_and_tdc();
-  void assert_owner(THD *thd);
+  void assert_owner(const THD &thd);
   void assert_owner_all();
   void assert_owner_all_and_tdc();
 
-  void free_table(THD *thd, enum_tdc_remove_table_type remove_type,
+  void free_table(const THD &thd, enum_tdc_remove_table_type remove_type,
                   TABLE_SHARE *share);
 
   void free_all_unused_tables();
@@ -366,7 +366,7 @@ void Table_cache::unlink_unused_table(TABLE *table) {
         this call if table_cache_size was changed dynamically.
 */
 
-void Table_cache::free_unused_tables_if_necessary(THD *thd) {
+void Table_cache::free_unused_tables_if_necessary(THD &thd) {
   /*
     We have too many TABLE instances around let us try to get rid of them.
 
@@ -383,21 +383,21 @@ void Table_cache::free_unused_tables_if_necessary(THD *thd) {
        !m_unused_triggers_lru.is_empty())) {
     mysql_mutex_lock(&LOCK_open);
     while (m_table_count > table_cache_size_per_instance && m_unused_tables) {
-      TABLE *table_to_free = m_unused_tables;
+      auto *table_to_free = m_unused_tables;
       remove_table(table_to_free);
       intern_close_table(table_to_free);
-      thd->status_var.table_open_cache_overflows++;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      thd.status_var.table_open_cache_overflows++;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .table_open_cache_overflows++;
     }
     while (m_table_triggers_count > table_cache_triggers_per_instance &&
            !m_unused_triggers_lru.is_empty()) {
-      TABLE *table_to_free = m_unused_triggers_lru.front();
+      auto *table_to_free = m_unused_triggers_lru.front();
       remove_table(table_to_free);
       intern_close_table(table_to_free);
-      thd->status_var.table_open_cache_triggers_overflows++;
+      thd.status_var.table_open_cache_triggers_overflows++;
       DBUG_PRINT("info", ("table_open_cache_triggers_overflows: %llu",
-                          thd->status_var.table_open_cache_triggers_overflows));
+                          thd.status_var.table_open_cache_triggers_overflows));
     }
     mysql_mutex_unlock(&LOCK_open);
   }
@@ -415,18 +415,16 @@ void Table_cache::free_unused_tables_if_necessary(THD *thd) {
    @retval true  - failure.
 */
 
-bool Table_cache::add_used_table(THD *thd, TABLE *table) {
-  Table_cache_element *el;
-
+bool Table_cache::add_used_table(THD &thd, TABLE *table) {
   assert_owner();
 
-  assert(table->in_use == thd);
+  assert(table->in_use == &thd);
 
   /*
     Try to get Table_cache_element representing this table in the cache
     from array in the TABLE_SHARE.
   */
-  el = table->s->cache_element[table_cache_manager.cache_index(this)];
+  auto *el = table->s->cache_element[table_cache_manager.cache_index(this)];
 
   if (!el) {
     /*
@@ -525,10 +523,8 @@ void Table_cache::remove_table(TABLE *table) {
                      are used TABLE objects in cache and NULL otherwise.
 */
 
-TABLE *Table_cache::get_table(THD *thd, const char *key, size_t key_length,
+TABLE *Table_cache::get_table(THD &thd, const char *key, size_t key_length,
                               bool is_update, TABLE_SHARE **share) {
-  TABLE *table;
-
   assert_owner();
 
   *share = nullptr;
@@ -536,7 +532,7 @@ TABLE *Table_cache::get_table(THD *thd, const char *key, size_t key_length,
   const std::string key_str(key, key_length);
   const auto el_it = m_cache.find(key_str);
   if (el_it == m_cache.end()) return nullptr;
-  Table_cache_element *el = el_it->second.get();
+  auto *el = el_it->second.get();
 
   *share = el->share;
 
@@ -544,6 +540,7 @@ TABLE *Table_cache::get_table(THD *thd, const char *key, size_t key_length,
     Obtain (get first and unlink) table from list of unused TABLE objects for
     this table in this cache.
   */
+  TABLE *table;
   if (!is_update) {
     /*
       For read-only statements we prefer TABLE objects which don't have
@@ -579,7 +576,7 @@ TABLE *Table_cache::get_table(THD *thd, const char *key, size_t key_length,
     */
     el->used_tables.push_front(table);
 
-    table->in_use = thd;
+    table->in_use = &thd;
     /* The ex-unused table must be fully functional. */
     assert(table->db_stat && table->file);
     /* The children must be detached from the table. */
@@ -597,9 +594,8 @@ TABLE *Table_cache::get_table(THD *thd, const char *key, size_t key_length,
   @note Sets TABLE::in_use member as side effect.
 */
 
-void Table_cache::release_table(THD *thd, TABLE *table) {
-  Table_cache_element *el =
-      table->s->cache_element[table_cache_manager.cache_index(this)];
+void Table_cache::release_table(THD &thd, TABLE *table) {
+  auto *el = table->s->cache_element[table_cache_manager.cache_index(this)];
 
   assert_owner();
 
