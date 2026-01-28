@@ -267,7 +267,7 @@ class Arg_comparator {
   // the function pointers that this class has set up. This can happen for DATE,
   // TIME, DATETIME and YEAR values, and the returned value is a temporal value
   // in packed format.
-  longlong extract_value_from_argument(THD *thd, Item *item, bool left_argument,
+  longlong extract_value_from_argument(THD &thd, Item *item, bool left_argument,
                                        bool *is_null) const;
 
   Item **get_left_ptr() const { return left; }
@@ -288,12 +288,12 @@ class Arg_comparator {
   /// @param is_null whether or not "item_arg" returned SQL NULL
   ///
   /// @returns a DATE/TIME/YEAR/DATETIME value, in packed format
-  longlong (*get_value_a_func)(THD *thd, Item ***item_arg, Item **cache_arg,
+  longlong (*get_value_a_func)(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null){nullptr};
 
   // This function does the same as "get_value_a_func", except that it returns
   // the value from the argument "right" (the right side of the comparison).
-  longlong (*get_value_b_func)(THD *thd, Item ***item_arg, Item **cache_arg,
+  longlong (*get_value_b_func)(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null){nullptr};
 
   // The data type that is used when comparing the two Items. I.e., if the type
@@ -2932,10 +2932,10 @@ inline Item *and_conds(Item *a, Item *b) {
   return item;
 }
 
-longlong get_datetime_value(THD *thd, Item ***item_arg, Item ** /* cache_arg */,
+longlong get_datetime_value(THD &thd, Item ***item_arg, Item ** /* cache_arg */,
                             const Item *warn_item, bool *is_null);
 
-longlong get_time_value(THD *thd, Item ***item_arg, Item ** /* cache_arg */,
+longlong get_time_value(THD &thd, Item ***item_arg, Item ** /* cache_arg */,
                         const Item *warn_item, bool *is_null);
 
 // TODO: the next two functions should be moved to sql_time.{h,cc}

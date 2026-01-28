@@ -3973,7 +3973,7 @@ bool Item_func_min_max::cmp_datetimes(longlong *value) {
     auto **arg = args + i;
     bool is_null;
     const auto tmp =
-        get_datetime_value(&thd, &arg, nullptr, temporal_item, &is_null);
+        get_datetime_value(thd, &arg, nullptr, temporal_item, &is_null);
 
     // Check if we need to stop (because of error or KILL)  and stop the loop
     if (thd.is_error()) {

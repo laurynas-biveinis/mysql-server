@@ -103,7 +103,7 @@ static const enum_walk walk_options =
     enum_walk::PREFIX | enum_walk::POSTFIX | enum_walk::SUBQUERY;
 
 static bool convert_constant_item(THD &, Item_field *, Item **, bool *);
-static longlong get_year_value(THD *thd, Item ***item_arg, Item **cache_arg,
+static longlong get_year_value(THD &thd, Item ***item_arg, Item **cache_arg,
                                const Item *warn_item, bool *is_null);
 static Item **cache_converted_constant(THD &thd, Item **value,
                                        Item **cache_item, Item_result type);
@@ -1216,7 +1216,7 @@ bool Arg_comparator::can_compare_as_dates(const Item *left, const Item *right) {
   value which can be used for comparison.
 */
 
-static longlong get_time_internal(THD *, Item ***item_arg, Item **,
+static longlong get_time_internal(THD &, Item ***item_arg, Item **,
                                   const Item *, bool *is_null) {
   longlong value = 0;
   Item *item = **item_arg;
@@ -1681,10 +1681,10 @@ void Arg_comparator::set_datetime_cmp_func(Item_func *owner_arg,
   @returns the TIME value, all ones if Item is NULL
 */
 
-longlong get_time_value(THD *, Item ***item_arg, Item **, const Item *,
+longlong get_time_value(THD &, Item ***item_arg, Item **, const Item *,
                         bool *is_null) {
   Time_val time;
-  Item *item = **item_arg;
+  auto *item = **item_arg;
 
   if (item->val_time(&time)) {
     *is_null = item->null_value;
@@ -1714,12 +1714,12 @@ longlong get_time_value(THD *, Item ***item_arg, Item **, const Item *,
   @returns the DATETIME value, all ones if Item is NULL
 */
 
-longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
+longlong get_datetime_value(THD &thd, Item ***item_arg, Item **,
                             const Item *warn_item, bool *is_null) {
   longlong value = 0;
   String buf, *str = nullptr;
 
-  Item *item = **item_arg;
+  auto *item = **item_arg;
   if (item->is_temporal() && item->data_type() != MYSQL_TYPE_YEAR) {
     value = item->val_date_temporal();
     *is_null = item->null_value;
@@ -1736,11 +1736,10 @@ longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
   */
   if (str) {
     bool error;
-    const enum_field_types f_type = warn_item->data_type();
-    const enum_mysql_timestamp_type t_type = f_type == MYSQL_TYPE_DATE
-                                                 ? MYSQL_TIMESTAMP_DATE
-                                                 : MYSQL_TIMESTAMP_DATETIME;
-    value = (longlong)get_date_from_str(*thd, str, t_type,
+    const auto f_type = warn_item->data_type();
+    const auto t_type = f_type == MYSQL_TYPE_DATE ? MYSQL_TIMESTAMP_DATE
+                                                  : MYSQL_TIMESTAMP_DATETIME;
+    value = (longlong)get_date_from_str(thd, str, t_type,
                                         warn_item->item_name.ptr(), &error);
     /*
       If str did not contain a valid date according to the current
@@ -1775,7 +1774,7 @@ longlong get_datetime_value(THD *thd, Item ***item_arg, Item **,
     obtained value
 */
 
-static longlong get_year_value(THD *, Item ***item_arg, Item **, const Item *,
+static longlong get_year_value(THD &, Item ***item_arg, Item **, const Item *,
                                bool *is_null) {
   longlong value = 0;
   Item *item = **item_arg;
@@ -1812,7 +1811,7 @@ int Arg_comparator::compare_datetime() {
 
   /* Get DATE/DATETIME/TIME value of the 'left' item. */
   left_value =
-      (*get_value_a_func)(&thd, &left, &left_cache, *right, &left_is_null);
+      (*get_value_a_func)(thd, &left, &left_cache, *right, &left_is_null);
   if (left_is_null) {
     if (set_null) owner->null_value = true;
     return -1;
@@ -1820,7 +1819,7 @@ int Arg_comparator::compare_datetime() {
 
   /* Get DATE/DATETIME/TIME value of the 'right' item. */
   right_value =
-      (*get_value_b_func)(&thd, &right, &right_cache, *left, &right_is_null);
+      (*get_value_b_func)(thd, &right, &right_cache, *left, &right_is_null);
   if (right_is_null) {
     if (set_null) owner->null_value = true;
     return -1;
@@ -4969,11 +4968,12 @@ bool in_datetime_as_longlong::val_item(Item *item, packed_longlong *result) {
 }
 
 bool in_datetime::set(uint pos, Item *item) {
-  Item **p = &item;
+  auto **p = &item;
   bool is_null;
-  struct packed_longlong *buff = &base[pos];
+  auto *buff = &base[pos];
 
-  buff->val = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+  buff->val =
+      get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   buff->unsigned_flag = true;
 
   return is_null || current_thd->is_error();
@@ -4981,9 +4981,9 @@ bool in_datetime::set(uint pos, Item *item) {
 
 bool in_datetime::val_item(Item *item, packed_longlong *result) {
   bool is_null;
-  Item **p = &item;
+  auto **p = &item;
   result->val =
-      get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+      get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   result->unsigned_flag = true;
   return is_null || current_thd->is_error();
 }
@@ -5276,23 +5276,24 @@ cmp_item_datetime::cmp_item_datetime(const Item *warn_item_arg)
 
 void cmp_item_datetime::store_value(Item *item) {
   bool is_null;
-  Item **p = &item;
+  auto **p = &item;
   if (has_date)
-    value = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+    value = get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   else
-    value = get_time_internal(current_thd, &p, nullptr, nullptr, &is_null);
+    value = get_time_internal(*current_thd, &p, nullptr, nullptr, &is_null);
   set_null_value(item->null_value);
 }
 
 int cmp_item_datetime::cmp(Item *item) {
   bool is_null;
   longlong value2 = 0;
-  Item **p = &item;
+  auto **p = &item;
   if (has_date)
-    value2 = get_datetime_value(current_thd, &p, nullptr, warn_item, &is_null);
+    value2 =
+        get_datetime_value(*current_thd, &p, nullptr, warn_item, &is_null);
   else
-    value2 = get_time_internal(current_thd, &p, nullptr, nullptr, &is_null);
-  const bool rc = (value != value2);
+    value2 = get_time_internal(*current_thd, &p, nullptr, nullptr, &is_null);
+  const auto rc = (value != value2);
   return (m_null_value || item->null_value) ? UNKNOWN : rc;
 }
 
@@ -8304,8 +8305,8 @@ static bool extract_value_for_hash_join(THD &thd,
     // same. This can happen for DATE, DATETIME and YEAR, and there are separate
     // function pointers for each side of the argument.
     bool is_null = false;
-    longlong value = comparator->extract_value_from_argument(
-        &thd, comparand, is_left_argument, &is_null);
+    const auto value = comparator->extract_value_from_argument(
+        thd, comparand, is_left_argument, &is_null);
     if (is_null) {
       return true;
     }
@@ -8446,7 +8447,7 @@ HashJoinCondition::HashJoinCondition(Item_eq_base *join_condition,
   }
 }
 
-longlong Arg_comparator::extract_value_from_argument(THD *thd, Item *item,
+longlong Arg_comparator::extract_value_from_argument(THD &thd, Item *item,
                                                      bool left_argument,
                                                      bool *is_null) const {
   assert(use_custom_value_extractors());
@@ -8456,7 +8457,7 @@ longlong Arg_comparator::extract_value_from_argument(THD *thd, Item *item,
   // the function pointer given by "get_value_[a|b]_func", so let us do the
   // same. This can happen for DATE, DATETIME and YEAR, and there are separate
   // function pointers for each side of the argument.
-  Item **item_arg = &item;
+  auto **item_arg = &item;
   if (left_argument) {
     return get_value_a_func(thd, &item_arg, nullptr, item, is_null);
   } else {
