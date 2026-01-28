@@ -262,7 +262,7 @@ Master_info::~Master_info() {
   delete gtid_monitoring_info;
 }
 
-void Master_info::request_rotate(THD *thd) {
+void Master_info::request_rotate(THD &thd) {
   DBUG_TRACE;
   MUTEX_LOCK(lock, &this->rotate_lock);
   this->rotate_requested.store(true);
@@ -278,7 +278,7 @@ void Master_info::request_rotate(THD *thd) {
     assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(dbug_signal)));
   });
 
-  while (this->rotate_requested.load() && !thd->killed)
+  while (this->rotate_requested.load() && !thd.killed)
     mysql_cond_wait(&this->rotate_cond, &this->rotate_lock);
 }
 
@@ -769,15 +769,15 @@ int Master_info::channel_trywrlock() {
   return m_channel_lock->trywrlock();
 }
 
-void Master_info::wait_until_no_reference(THD *thd) {
+void Master_info::wait_until_no_reference(THD &thd) {
   PSI_stage_info *old_stage = nullptr;
 
-  thd->enter_stage(&stage_waiting_for_no_channel_reference, old_stage, __func__,
-                   __FILE__, __LINE__);
+  thd.enter_stage(&stage_waiting_for_no_channel_reference, old_stage, __func__,
+                  __FILE__, __LINE__);
 
   while (atomic_references != 0) my_sleep(10000);
 
-  THD_STAGE_INFO(thd, *old_stage);
+  THD_STAGE_INFO(&thd, *old_stage);
 }
 
 bool Master_info::is_ignore_server_ids_configured() {

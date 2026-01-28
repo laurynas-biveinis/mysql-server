@@ -8616,7 +8616,7 @@ int flush_relay_logs(Master_info *mi, THD *thd) {
       // Postpone the rotate action, delegating it to the I/O thread
       else {
         channel_map.unlock();
-        mi->request_rotate(thd);
+        mi->request_rotate(*thd);
         channel_map.rdlock();
         error = -1;
       }
