@@ -1117,8 +1117,8 @@ class Relay_log_info : public Rpl_info {
   void cached_charset_invalidate();
   bool cached_charset_compare(char *charset) const;
 
-  void cleanup_context(THD *, bool);
-  void slave_close_thread_tables(THD *);
+  void cleanup_context(THD &, bool);
+  void slave_close_thread_tables(THD &);
   void clear_tables_to_lock();
   int purge_relay_logs(THD *thd, const char **errmsg, bool delete_only = false);
 

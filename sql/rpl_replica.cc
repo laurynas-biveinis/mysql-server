@@ -5067,7 +5067,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
             load_mi_and_rli_from_repositories will start a new
             transaction.
           */
-          rli->cleanup_context(&thd, true);
+          rli->cleanup_context(thd, true);
           /*
             Temporary error status is both unneeded and harmful for following
             open-and-lock slave system tables but store its number first for
@@ -6064,7 +6064,7 @@ static void *handle_slave_worker(void *arg) {
      Otherwise assert(!all) in binlog_rollback()
   */
   thd->clear_error();
-  w->cleanup_context(thd, error);
+  w->cleanup_context(*thd, error);
 
   mysql_mutex_lock(&w->jobs_lock);
 
@@ -7285,7 +7285,7 @@ extern "C" void *handle_slave_sql(void *arg) {
       must "proactively" clear playgrounds:
     */
     thd->clear_error();
-    rli->cleanup_context(thd, true);
+    rli->cleanup_context(*thd, true);
     /*
       Some extra safety, which should not been needed (normally, event deletion
       should already have done these assignments (each event which sets these

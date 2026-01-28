@@ -311,7 +311,7 @@ end:
       delete rli->rows_query_ev;
       rli->rows_query_ev = nullptr;
     }
-    rli->slave_close_thread_tables(thd);
+    rli->slave_close_thread_tables(*thd);
   }
   thd->variables.option_bits = thd_options;
   my_free(buf);

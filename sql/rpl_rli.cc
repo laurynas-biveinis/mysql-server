@@ -1272,10 +1272,10 @@ int Relay_log_info::stmt_done(my_off_t event_master_log_pos) {
   return 0;
 }
 
-void Relay_log_info::cleanup_context(THD *thd, bool error) {
+void Relay_log_info::cleanup_context(THD &thd, bool error) {
   DBUG_TRACE;
 
-  assert(info_thd == thd);
+  assert(info_thd == &thd);
   /*
     1) Instances of Table_map_log_event, if ::do_apply_event() was called on
     them, may have opened tables, which we cannot be sure have been closed
@@ -1289,9 +1289,9 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
     "context cleanup" function.
   */
   if (error) {
-    trans_rollback_stmt(thd);  // if a "statement transaction"
-    trans_rollback(thd);       // if a "real transaction"
-    thd->variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
+    trans_rollback_stmt(&thd);  // if a "statement transaction"
+    trans_rollback(&thd);       // if a "real transaction"
+    thd.variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
   }
   if (rows_query_ev) {
     /*
@@ -1316,25 +1316,25 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
       It could be done only after necessarily closing tables which dictates
       the following placement.
     */
-    XID_STATE *xid_state = thd->get_transaction()->xid_state();
+    auto *xid_state = thd.get_transaction()->xid_state();
     if (!xid_state->has_state(XID_STATE::XA_NOTR)) {
       assert(DBUG_EVALUATE_IF("simulate_commit_failure", 1,
                               xid_state->has_state(XID_STATE::XA_ACTIVE) ||
                                   xid_state->has_state(XID_STATE::XA_IDLE)));
 
-      xa_trans_force_rollback(thd);
+      xa_trans_force_rollback(&thd);
       xid_state->reset();
-      cleanup_trans_state(*thd);
-      if (thd->is_engine_ha_data_detached()) thd->rpl_reattach_engine_ha_data();
+      cleanup_trans_state(thd);
+      if (thd.is_engine_ha_data_detached()) thd.rpl_reattach_engine_ha_data();
     }
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
   }
   clear_flag(IN_STMT);
   /*
     Cleanup for the flags that have been set at do_apply_event.
   */
-  thd->variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
-  thd->variables.option_bits &= ~OPTION_RELAXED_UNIQUE_CHECKS;
+  thd.variables.option_bits &= ~OPTION_NO_FOREIGN_KEY_CHECKS;
+  thd.variables.option_bits &= ~OPTION_RELAXED_UNIQUE_CHECKS;
 
   /*
     Reset state related to long_find_row notes in the error log:
@@ -1357,7 +1357,7 @@ void Relay_log_info::cleanup_context(THD *thd, bool error) {
     So, without the "if (error)" below, the isolation level might be reset
     in the middle of a pure row based transaction.
   */
-  if (error) trans_reset_one_shot_chistics(thd);
+  if (error) trans_reset_one_shot_chistics(&thd);
 }
 
 void Relay_log_info::clear_tables_to_lock() {
@@ -1401,13 +1401,13 @@ void Relay_log_info::clear_tables_to_lock() {
   assert(tables_to_lock == nullptr && tables_to_lock_count == 0);
 }
 
-void Relay_log_info::slave_close_thread_tables(THD *thd) {
-  thd->get_stmt_da()->set_overwrite_status(true);
+void Relay_log_info::slave_close_thread_tables(THD &thd) {
+  thd.get_stmt_da()->set_overwrite_status(true);
   DBUG_TRACE;
-  thd->is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
-  thd->get_stmt_da()->set_overwrite_status(false);
+  thd.is_error() ? trans_rollback_stmt(&thd) : trans_commit_stmt(&thd);
+  thd.get_stmt_da()->set_overwrite_status(false);
 
-  close_thread_tables(thd);
+  close_thread_tables(&thd);
   /*
     - If transaction rollback was requested due to deadlock
     perform it and release metadata locks.
@@ -1420,13 +1420,13 @@ void Relay_log_info::slave_close_thread_tables(THD *thd) {
     - If in autocommit mode, or outside a transactional context,
     automatically release metadata locks of the current statement.
   */
-  if (thd->transaction_rollback_request) {
-    trans_rollback_implicit(thd);
-    thd->mdl_context.release_transactional_locks();
-  } else if (!thd->in_multi_stmt_transaction_mode())
-    thd->mdl_context.release_transactional_locks();
+  if (thd.transaction_rollback_request) {
+    trans_rollback_implicit(&thd);
+    thd.mdl_context.release_transactional_locks();
+  } else if (!thd.in_multi_stmt_transaction_mode())
+    thd.mdl_context.release_transactional_locks();
   else
-    thd->mdl_context.release_statement_locks();
+    thd.mdl_context.release_statement_locks();
 
   clear_tables_to_lock();
 }

@@ -4354,7 +4354,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     const_cast<Relay_log_info *>(rli)->inc_event_relay_log_pos();
     const_cast<Relay_log_info *>(rli)->clear_flag(Relay_log_info::IN_STMT);
   } else {
-    const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+    const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
   }
 
   {
@@ -5318,7 +5318,7 @@ int Format_description_log_event::do_apply_event(Relay_log_info const *rli) {
                 "or ROLLBACK in relay log). A probable cause is that "
                 "the source died while writing the transaction to "
                 "its binary log, thus rolled back too.");
-    const_cast<Relay_log_info *>(rli)->cleanup_context(thd, true);
+    const_cast<Relay_log_info *>(rli)->cleanup_context(*thd, true);
   }
 
   /* If this event comes from ourself, there is no cleaning task to perform. */
@@ -9626,7 +9626,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
                      ("Table: %s.%s is not compatible with source",
                       ptr->table->s->db.str, ptr->table->s->table_name.str));
           if (thd->is_slave_error) {
-            const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+            const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
             return ERR_BAD_TABLE_DEF;
           } else {
             thd->get_stmt_da()->reset_condition_info(thd);
@@ -9684,7 +9684,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
         rli->report(ERROR_LEVEL, applier_error,
                     ER_THD_NONCONST(thd, applier_error), buf);
         thd->is_slave_error = true;
-        const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(thd);
+        const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
       } else {
         /*
           For the cases in which a 'BINLOG' statement is set to
@@ -10206,7 +10206,7 @@ static int rows_event_stmt_cleanup(Relay_log_info const *rli, THD &thd) {
     */
     thd.reset_current_stmt_binlog_format_row();
 
-    const_cast<Relay_log_info *>(rli)->cleanup_context(&thd, false);
+    const_cast<Relay_log_info *>(rli)->cleanup_context(thd, false);
 
     /*
       Clean sql_command value
@@ -13414,7 +13414,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
                   "or ROLLBACK in relay log). A probable cause is partial "
                   "transaction left on relay log because of restarting IO "
                   "thread with auto-positioning protocol.");
-      const_cast<Relay_log_info *>(rli)->cleanup_context(thd, true);
+      const_cast<Relay_log_info *>(rli)->cleanup_context(*thd, true);
     }
     gtid_state->update_on_rollback(*thd);
   }

@@ -1423,7 +1423,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
   /* Resets the worker context for next transaction retry, if any */
   auto clean_retry_context = [&cleaned_up, &thd, this]() -> void {
     if (!cleaned_up) {
-      cleanup_context(&thd, true);
+      cleanup_context(thd, true);
       reset_commit_order_deadlock();
       cleaned_up = true;
     }
