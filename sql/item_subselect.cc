@@ -1648,7 +1648,7 @@ bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
       secondary_engine != nullptr) {
     engine_flags = secondary_engine->secondary_engine_flags;
   }
-  if (inner->semijoin_enabled(thd) &&                              // 1
+  if (inner->semijoin_enabled(*thd) &&                             // 1
       inner->is_simple_query_block() &&                            // 2
       !inner->is_grouped() && !inner->with_sum_func &&             // 3
       inner->having_cond() == nullptr &&                           // 4

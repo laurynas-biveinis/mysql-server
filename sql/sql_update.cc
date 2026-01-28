@@ -1521,7 +1521,7 @@ bool should_switch_to_multi_table_if_subqueries(const THD *thd,
       if (subq_mat == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
           subq_mat == Subquery_strategy::SUBQ_MATERIALIZATION)
         return true;
-      if (sub_query_block->semijoin_enabled(thd)) return true;
+      if (sub_query_block->semijoin_enabled(*thd)) return true;
     }
   }
   return false;

@@ -163,24 +163,24 @@ void Opt_hints::append_hint_type(String *str, opt_hints_enum type) {
   str->append(hint_name);
 }
 
-void Opt_hints::print_warn_unresolved(THD *thd) {
+void Opt_hints::print_warn_unresolved(THD &thd) {
   String hint_name_str, hint_type_str;
-  append_name(thd, &hint_name_str);
+  append_name(&thd, &hint_name_str);
 
   for (uint i = 0; i < MAX_HINT_ENUM; i++) {
     if (is_specified(static_cast<opt_hints_enum>(i))) {
       hint_type_str.length(0);
       append_hint_type(&hint_type_str, static_cast<opt_hints_enum>(i));
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-          ER_THD(thd, ER_UNRESOLVED_HINT_NAME), hint_name_str.c_ptr_safe(),
+          &thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
+          ER_THD(&thd, ER_UNRESOLVED_HINT_NAME), hint_name_str.c_ptr_safe(),
           hint_type_str.c_ptr_safe());
       get_parent()->set_unresolved(static_cast<opt_hints_enum>(i));
     }
   }
 }
 
-void Opt_hints::check_unresolved(THD *thd) {
+void Opt_hints::check_unresolved(THD &thd) {
   if (!is_resolved(MAX_HINT_ENUM)) print_warn_unresolved(thd);
 
   if (!is_all_resolved()) {
@@ -236,7 +236,7 @@ Opt_hints_table *Opt_hints_qb::adjust_table_hints(Table_ref *tr) {
   return tab;
 }
 
-bool Opt_hints_qb::semijoin_enabled(const THD *thd) const {
+bool Opt_hints_qb::semijoin_enabled(const THD &thd) const {
   if (subquery_hint)  // SUBQUERY hint disables semi-join
     return false;
 
@@ -250,7 +250,7 @@ bool Opt_hints_qb::semijoin_enabled(const THD *thd) const {
     // Fall through: NO_SEMIJOIN w/ strategies neither turns SEMIJOIN off nor on
   }
 
-  return thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
+  return thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
 }
 
 uint Opt_hints_qb::sj_enabled_strategies(uint opt_switches) const {
@@ -625,14 +625,14 @@ static void add_table_to_list(Table_ref *table, table_map exclude_table_map,
   @return Deque of tables sorted in reverse hinted order.
 */
 const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
-    THD *thd, const mem_root_deque<Table_ref *> &join_list, bool toplevel) {
+    THD &thd, const mem_root_deque<Table_ref *> &join_list, bool toplevel) {
   assert(has_join_order_hints());
 
   if (join_list.size() <= 1) {
     return &join_list;
   }
 
-  MEM_ROOT *mem_root_arg = thd->mem_root;
+  auto *mem_root_arg = thd.mem_root;
   mem_root_deque<Table_ref *> *new_join_list =
       new (mem_root_arg) mem_root_deque<Table_ref *>(mem_root_arg);
 
@@ -665,7 +665,7 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
       if (match == nullptr) {
         if (toplevel) {
           // unknown table
-          print_join_order_warn(*thd, hint->type(), &hint_table);
+          print_join_order_warn(thd, hint->type(), &hint_table);
           conflicting_hint = true;
         }
         continue;
@@ -689,9 +689,9 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
 
         if (hint->type() == JOIN_PREFIX_HINT_ENUM && prefix_list.empty()) {
           conflicting_hint = true;
-          push_warning_printf(thd, Sql_condition::SL_WARNING,
+          push_warning_printf(&thd, Sql_condition::SL_WARNING,
                               ER_WARN_UNSUPPORTED_HINT,
-                              ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
+                              ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
                               "hypergraph: first table in join order cannot be "
                               "semijoin/antijoin nest");
           continue;
@@ -867,9 +867,9 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
     } else if (tl->is_sj_or_aj_nest()) {
       table_map outer_table_map = tl->nested_join->sj_depends_on;
       if (!IsSubset(outer_table_map, prior_map)) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_UNSUPPORTED_HINT,
-                            ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
+                            ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
                             "hypergraph: semijoin/antijoin table precedes a"
                             " table which it depends on");
         return &join_list;
@@ -1182,13 +1182,13 @@ void Opt_hints_table::update_index_hint_map(Key_map *keys_to_use,
   @return false if no index hint is specified, true otherwise.
 */
 
-bool Opt_hints_table::update_index_hint_maps(THD *thd, TABLE *tbl) {
+bool Opt_hints_table::update_index_hint_maps(THD &thd, TABLE *tbl) {
   if (!is_resolved(INDEX_HINT_ENUM) && !is_resolved(JOIN_INDEX_HINT_ENUM) &&
       !is_resolved(GROUP_INDEX_HINT_ENUM) &&
       !is_resolved(ORDER_INDEX_HINT_ENUM))
     return false;  // No index hint is specified
 
-  Key_map usable_index_map(tbl->s->usable_indexes(thd));
+  Key_map usable_index_map(tbl->s->usable_indexes(&thd));
   tbl->keys_in_use_for_query = tbl->keys_in_use_for_group_by =
       tbl->keys_in_use_for_order_by = usable_index_map;
 
@@ -1297,11 +1297,11 @@ static void print_hint_specified(String *str, const std::string &sys_var_name,
   str->append(STRING_WITH_LEN(") "));
 }
 
-bool Sys_var_hint::add_var(THD *thd, const System_variable_tracker &var_tracker,
+bool Sys_var_hint::add_var(THD &thd, const System_variable_tracker &var_tracker,
                            Item *sys_var_value) {
   for (uint i = 0; i < var_list.size(); i++) {
-    const Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
+    const auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
     std::string existent_name{var->m_var_tracker.get_var_name()};
     std::string new_name{var_tracker.get_var_name()};
     /*
@@ -1314,51 +1314,51 @@ bool Sys_var_hint::add_var(THD *thd, const System_variable_tracker &var_tracker,
       String str;
       print_hint_specified(&str, existent_name, sys_var_value);
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_CONFLICTING_HINT,
-          ER_THD(thd, ER_WARN_CONFLICTING_HINT), str.c_ptr_safe());
+          &thd, Sql_condition::SL_WARNING, ER_WARN_CONFLICTING_HINT,
+          ER_THD(&thd, ER_WARN_CONFLICTING_HINT), str.c_ptr_safe());
       return false;
     }
   }
 
-  set_var *var =
-      new (thd->mem_root) set_var(OPT_SESSION, var_tracker, sys_var_value);
+  auto *var =
+      new (thd.mem_root) set_var(OPT_SESSION, var_tracker, sys_var_value);
   if (!var) return true;
 
-  Hint_set_var *hint_var = new (thd->mem_root) Hint_set_var(var);
+  auto *hint_var = new (thd.mem_root) Hint_set_var(var);
   if (!hint_var) return true;
 
   return var_list.push_back(hint_var);
 }
 
-void Sys_var_hint::update_vars(THD *thd) {
+void Sys_var_hint::update_vars(THD &thd) {
   // Skip SET_VAR hint applying on the slave.
-  if (thd->slave_thread) return;
+  if (thd.slave_thread) return;
 
   Set_var_error_handler error_handler(false);
   for (uint i = 0; i < var_list.size(); i++) {
-    thd->push_internal_handler(&error_handler);
-    Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
-    if (!var->resolve(thd) && !var->check(thd)) {
-      auto f = [thd](const System_variable_tracker &, sys_var *v) -> Item * {
-        return v->copy_value(thd);
+    thd.push_internal_handler(&error_handler);
+    auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
+    if (!var->resolve(&thd) && !var->check(&thd)) {
+      auto f = [&thd](const System_variable_tracker &, sys_var *v) -> Item * {
+        return v->copy_value(&thd);
       };
-      Item *save_value =
-          var->m_var_tracker.access_system_variable<Item *>(thd, f).value_or(
+      auto *save_value =
+          var->m_var_tracker.access_system_variable<Item *>(&thd, f).value_or(
               nullptr);
-      if (!var->update(thd)) hint_var->save_value = save_value;
+      if (!var->update(&thd)) hint_var->save_value = save_value;
     }
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     error_handler.reset_state();
   }
 }
 
-void Sys_var_hint::restore_vars(THD *thd) {
+void Sys_var_hint::restore_vars(THD &thd) {
   Set_var_error_handler error_handler(true);
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   for (uint i = 0; i < var_list.size(); i++) {
-    Hint_set_var *hint_var = var_list[i];
-    set_var *var = hint_var->var;
+    auto *hint_var = var_list[i];
+    auto *var = hint_var->var;
     if (hint_var->save_value) {
       /* Restore original value for update */
       std::swap(var->value, hint_var->save_value);
@@ -1366,17 +1366,17 @@ void Sys_var_hint::restore_vars(THD *thd) {
         There should be no error since original value is restored.
       */
 #ifndef NDEBUG
-      assert(!var->check(thd));
-      assert(!var->update(thd));
+      assert(!var->check(&thd));
+      assert(!var->update(&thd));
 #else
-      (void)var->check(thd);
-      (void)var->update(thd);
+      (void)var->check(&thd);
+      (void)var->update(&thd);
 #endif
       /* Restore hint value for further executions */
       std::swap(var->value, hint_var->save_value);
     }
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 }
 
 void Sys_var_hint::print(const THD *thd, String *str) {

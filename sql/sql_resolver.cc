@@ -1344,7 +1344,7 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     assert(table->pos_in_table_list == tr);
     if (!tr->opt_hints_table ||
         // Ignore old index hint processing if new style hints are specified.
-        !tr->opt_hints_table->update_index_hint_maps(thd, tr->table)) {
+        !tr->opt_hints_table->update_index_hint_maps(*thd, tr->table)) {
       if (tr->process_index_hints(thd, table)) return true;
     }
 
@@ -1357,7 +1357,7 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     It might save the test on select_insert to prevent check_unresolved()
     from being called twice for INSERT ... SELECT.
   */
-  if (opt_hints_qb && !select_insert) opt_hints_qb->check_unresolved(thd);
+  if (opt_hints_qb && !select_insert) opt_hints_qb->check_unresolved(*thd);
 
   return false;
 }

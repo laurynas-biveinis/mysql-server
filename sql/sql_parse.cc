@@ -3452,7 +3452,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
   /* Update system variables specified in SET_VAR hints. */
   if (lex->opt_hints_global && lex->opt_hints_global->sys_var_hint)
-    lex->opt_hints_global->sys_var_hint->update_vars(thd);
+    lex->opt_hints_global->sys_var_hint->update_vars(*thd);
 
   /* Check if the statement fulfill the requirements on ACL CACHE */
   if (!command_satisfy_acl_cache_requirement(lex->sql_command)) {
@@ -4909,7 +4909,7 @@ error:
 finish:
   /* Restore system variables which were changed by SET_VAR hint. */
   if (lex->opt_hints_global && lex->opt_hints_global->sys_var_hint)
-    lex->opt_hints_global->sys_var_hint->restore_vars(thd);
+    lex->opt_hints_global->sys_var_hint->restore_vars(*thd);
 
   THD_STAGE_INFO(thd, stage_query_end);
 

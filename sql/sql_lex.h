@@ -1499,7 +1499,7 @@ class Query_block : public Query_term {
     @return true if semijoin is enabled,
             false otherwise
   */
-  bool semijoin_enabled(const THD *thd) const;
+  bool semijoin_enabled(const THD &thd) const;
 
   void set_sj_candidates(Mem_root_array<Item_exists_subselect *> *sj_cand) {
     sj_candidates = sj_cand;

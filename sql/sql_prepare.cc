@@ -2595,12 +2595,12 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   if (error == 0) {
     // Update system variables specified in SET_VAR hints while preparing
     if (m_lex->opt_hints_global && m_lex->opt_hints_global->sys_var_hint)
-      m_lex->opt_hints_global->sys_var_hint->update_vars(thd);
+      m_lex->opt_hints_global->sys_var_hint->update_vars(*thd);
 
     error = prepare_query(thd);
 
     if (m_lex->opt_hints_global && m_lex->opt_hints_global->sys_var_hint)
-      m_lex->opt_hints_global->sys_var_hint->restore_vars(thd);
+      m_lex->opt_hints_global->sys_var_hint->restore_vars(*thd);
   }
   assert(error || !thd->is_error());
 

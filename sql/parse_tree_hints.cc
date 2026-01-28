@@ -580,7 +580,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
         new (pc->thd->mem_root) Sys_var_hint(pc->thd->mem_root);
   if (!global_hint->sys_var_hint) return true;
 
-  return global_hint->sys_var_hint->add_var(pc->thd, var_tracker,
+  return global_hint->sys_var_hint->add_var(*pc->thd, var_tracker,
                                             sys_var_value);
 }
 

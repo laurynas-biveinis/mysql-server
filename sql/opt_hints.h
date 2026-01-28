@@ -317,7 +317,7 @@ class Opt_hints {
 
     @param thd             Pointer to THD object
   */
-  void check_unresolved(THD *thd);
+  void check_unresolved(THD &thd);
   virtual void append_name(const THD *thd, String *str) = 0;
 
  private:
@@ -333,7 +333,7 @@ class Opt_hints {
 
     @param thd             Pointer to THD object
   */
-  void print_warn_unresolved(THD *thd);
+  void print_warn_unresolved(THD &thd);
   /**
     Function prints hints which are non-standard and don't
     fit into existing hint infrastructure.
@@ -455,7 +455,7 @@ class Opt_hints_qb : public Opt_hints {
 
     @return true if semijoin is enabled
   */
-  bool semijoin_enabled(const THD *thd) const;
+  bool semijoin_enabled(const THD &thd) const;
 
   /**
     Returns bit mask of which semi-join strategies are enabled for this query
@@ -479,7 +479,7 @@ class Opt_hints_qb : public Opt_hints {
 
   void print_irregular_hints(const THD *thd, String *str) override;
   const mem_root_deque<Table_ref *> *sort_tables_in_join_order(
-      THD *thd, const mem_root_deque<Table_ref *> &join_list,
+      THD &thd, const mem_root_deque<Table_ref *> &join_list,
       bool toplevel = false);
   bool check_join_order_hints(RelationalExpression *left,
                               RelationalExpression *right,
@@ -649,7 +649,7 @@ class Opt_hints_table : public Opt_hints {
   void update_index_hint_map(Key_map *keys_to_use,
                              Key_map *available_keys_to_use,
                              opt_hints_enum type_arg);
-  bool update_index_hint_maps(THD *thd, TABLE *tbl);
+  bool update_index_hint_maps(THD &thd, TABLE *tbl);
 };
 
 /**
@@ -713,20 +713,20 @@ class Sys_var_hint {
     @return true if variable is added,
             false otherwise
   */
-  bool add_var(THD *thd, const System_variable_tracker &var_tracker,
+  bool add_var(THD &thd, const System_variable_tracker &var_tracker,
                Item *sys_var_value);
   /**
     Find variable in hint list.
 
     @param thd   Pointer to thread object
   */
-  void update_vars(THD *thd);
+  void update_vars(THD &thd);
   /**
     Restore system variables with original values.
 
     @param thd   Pointer to thread object
   */
-  void restore_vars(THD *thd);
+  void restore_vars(THD &thd);
   /**
     Print applicable hints.
 

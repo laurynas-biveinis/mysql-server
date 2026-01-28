@@ -363,7 +363,7 @@ RelationalExpression *MakeRelationalExpressionFromJoinList(
       query_block->opt_hints_qb->has_join_order_hints()) {
     join_order_hinted = true;
     join_list = query_block->opt_hints_qb->sort_tables_in_join_order(
-        thd, join_list_arg, toplevel);
+        *thd, join_list_arg, toplevel);
   }
 
   RelationalExpression *ret = nullptr;

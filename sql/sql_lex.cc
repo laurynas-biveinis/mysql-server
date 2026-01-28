@@ -4715,9 +4715,9 @@ Subquery_strategy Query_block::subquery_strategy(const THD *thd) const {
   return Subquery_strategy::SUBQ_EXISTS;
 }
 
-bool Query_block::semijoin_enabled(const THD *thd) const {
+bool Query_block::semijoin_enabled(const THD &thd) const {
   return opt_hints_qb ? opt_hints_qb->semijoin_enabled(thd)
-                      : thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
+                      : thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
 }
 
 void Query_block::update_semijoin_strategies(THD *thd) {
