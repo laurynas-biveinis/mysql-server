@@ -1884,7 +1884,7 @@ bool sp_exist_routines(THD &thd, Table_ref *routines, enum_sp_type sp_type) {
     lex_db.str = thd.strmake(routine->db, lex_db.length);
     lex_name.str = thd.strmake(routine->table_name, lex_name.length);
     auto *const name = new (thd.mem_root) sp_name(lex_db, lex_name, true);
-    name->init_qname(&thd);
+    name->init_qname(thd);
 
     bool sp_object_found;
     if (sp_type == enum_sp_type::PROCEDURE)

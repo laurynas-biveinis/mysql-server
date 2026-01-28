@@ -3814,7 +3814,7 @@ sp_name:
             $$= new (YYMEM_ROOT) sp_name(to_lex_cstring($1), $3, true);
             if ($$ == nullptr)
               MYSQL_YYABORT;
-            $$->init_qname(YYTHD);
+            $$->init_qname(*YYTHD);
           }
         | ident
           {
@@ -3830,7 +3830,7 @@ sp_name:
             $$= new (YYMEM_ROOT) sp_name(db, $1, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
-            $$->init_qname(thd);
+            $$->init_qname(*thd);
           }
         ;
 
@@ -13288,7 +13288,7 @@ drop_function_stmt:
             spname= new (YYMEM_ROOT) sp_name(to_lex_cstring($4), $6, true);
             if (spname == nullptr)
               MYSQL_YYABORT;
-            spname->init_qname(thd);
+            spname->init_qname(*thd);
             lex->spname= spname;
             MAKE_CMD_DDL_DUMMY();
           }
@@ -13321,7 +13321,7 @@ drop_function_stmt:
             spname= new (YYMEM_ROOT) sp_name(to_lex_cstring(db), $4, false);
             if (spname == nullptr)
               MYSQL_YYABORT;
-            spname->init_qname(thd);
+            spname->init_qname(*thd);
             lex->spname= spname;
             MAKE_CMD_DDL_DUMMY();
           }

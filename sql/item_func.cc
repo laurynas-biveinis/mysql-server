@@ -8286,7 +8286,7 @@ bool Item_func_sp::do_itemize(Parse_context *pc, Item **res) {
     }
   }
 
-  m_name->init_qname(&thd);
+  m_name->init_qname(thd);
   sp_add_own_used_routine(lex, &thd, Sroutine_hash_entry::FUNCTION, m_name);
 
   return false;

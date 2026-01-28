@@ -138,7 +138,7 @@ class sp_name {
   sp_name(const Sroutine_hash_entry *rt, char *qname_buff);
 
   // Init. the qualified name from the db and name.
-  void init_qname(THD *thd);  // thd for memroot allocation
+  void init_qname(THD &thd);  // thd for memroot allocation
 };
 
 ///////////////////////////////////////////////////////////////////////////

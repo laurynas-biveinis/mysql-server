@@ -1675,11 +1675,11 @@ sp_name::sp_name(const Sroutine_hash_entry *rt, char *qname_buff) {
 /**
   Init the qualified name from the db and name.
 */
-void sp_name::init_qname(THD *thd) {
+void sp_name::init_qname(THD &thd) {
   const uint dot = !!m_db.length;
   /* m_qname format: [database + dot] + name + '\0' */
   m_qname.length = m_db.length + dot + m_name.length;
-  if (!(m_qname.str = (char *)thd->alloc(m_qname.length + 1))) return;
+  if (!(m_qname.str = (char *)thd.alloc(m_qname.length + 1))) return;
   sprintf(m_qname.str, "%.*s%.*s%.*s", (int)m_db.length,
           (m_db.length ? m_db.str : ""), dot, ".", (int)m_name.length,
           m_name.str);
@@ -1766,7 +1766,7 @@ void sp_head::init_sp_name(THD *thd, sp_name *spname) {
 
   m_explicit_name = spname->m_explicit_name;
 
-  if (spname->m_qname.length == 0) spname->init_qname(thd);
+  if (spname->m_qname.length == 0) spname->init_qname(*thd);
 
   m_qname.length = spname->m_qname.length;
   m_qname.str = (char *)memdup_root(thd->mem_root, spname->m_qname.str,
