@@ -355,20 +355,21 @@ end:
     return 0;
 }
 
-int Gtid_table_persistor::save(THD *thd, const Gtid *gtid) {
+int Gtid_table_persistor::save(THD &thd, const Gtid *gtid) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   /* Get source id */
   global_tsid_lock->rdlock();
   const auto &tsid = global_tsid_map->sidno_to_tsid(gtid->sidno);
   global_tsid_lock->unlock();
-  std::string sid_str = tsid.get_uuid().to_string();
-  std::string tag_str = tsid.get_tag().to_string();
+  auto sid_str = tsid.get_uuid().to_string();
+  auto tag_str = tsid.get_tag().to_string();
 
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -379,17 +380,17 @@ int Gtid_table_persistor::save(THD *thd, const Gtid *gtid) {
                       gtid->gno);
   });
 
-  thd->request_persist_gtid_by_se();
+  thd.request_persist_gtid_by_se();
 
   DBUG_EXECUTE_IF("simulate_err_on_write_gtid_into_table", {
     error = -1;
     table->file->print_error(error, MYF(0));
-    thd->reset_gtid_persisted_by_se();
+    thd.reset_gtid_persisted_by_se();
   });
 
 end:
-  if (table_access_ctx.deinit(*thd, table, 0 != error, false)) {
-    thd->reset_gtid_persisted_by_se();
+  if (table_access_ctx.deinit(thd, table, 0 != error, false)) {
+    thd.reset_gtid_persisted_by_se();
     error = -1;
   }
   /* Compression is triggered by GTID background thread as required. */
@@ -498,10 +499,10 @@ static int dbug_test_on_compress(THD &thd) {
 }
 #endif
 
-int Gtid_table_persistor::compress(THD *thd) {
+int Gtid_table_persistor::compress(THD &thd) {
   DBUG_TRACE;
-  int error = 0;
-  bool is_complete = false;
+  auto error = 0;
+  auto is_complete = false;
 
   while (!is_complete && !error)
     error = compress_in_single_transaction(thd, is_complete);
@@ -511,21 +512,22 @@ int Gtid_table_persistor::compress(THD *thd) {
   DBUG_EXECUTE_IF("compress_gtid_table", {
     const char act[] = "now signal complete_compression";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
   };);
 
   return error;
 }
 
-int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
+int Gtid_table_persistor::compress_in_single_transaction(THD &thd,
                                                          bool &is_complete) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   mysql_mutex_lock(&LOCK_reset_gtid_table);
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -534,16 +536,16 @@ int Gtid_table_persistor::compress_in_single_transaction(THD *thd,
     Reset stage_compressing_gtid_table to overwrite
     stage_system_lock set in open_table(...).
   */
-  THD_STAGE_INFO(thd, stage_compressing_gtid_table);
+  THD_STAGE_INFO(&thd, stage_compressing_gtid_table);
 
   if ((error = compress_first_consecutive_range(table, is_complete))) goto end;
 
 #ifndef NDEBUG
-  error = dbug_test_on_compress(*thd);
+  error = dbug_test_on_compress(thd);
 #endif
 
 end:
-  table_access_ctx.deinit(*thd, table, 0 != error, true);
+  table_access_ctx.deinit(thd, table, 0 != error, true);
   mysql_mutex_unlock(&LOCK_reset_gtid_table);
 
   return error;
@@ -625,14 +627,15 @@ int Gtid_table_persistor::compress_first_consecutive_range(TABLE *table,
   return ret;
 }
 
-int Gtid_table_persistor::reset(THD *thd) {
+int Gtid_table_persistor::reset(THD &thd) {
   DBUG_TRACE;
-  int error = 0;
+  auto error = 0;
   TABLE *table = nullptr;
   Gtid_table_access_context table_access_ctx;
+  THD *thd_ptr = &thd;
 
   mysql_mutex_lock(&LOCK_reset_gtid_table);
-  if (table_access_ctx.init(&thd, &table, true)) {
+  if (table_access_ctx.init(&thd_ptr, &table, true)) {
     error = 1;
     goto end;
   }
@@ -643,7 +646,7 @@ int Gtid_table_persistor::reset(THD *thd) {
   error = delete_all(table);
 
 end:
-  table_access_ctx.deinit(*thd, table, 0 != error, true);
+  table_access_ctx.deinit(thd, table, 0 != error, true);
   mysql_mutex_unlock(&LOCK_reset_gtid_table);
 
   return error;

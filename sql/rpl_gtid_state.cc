@@ -65,7 +65,7 @@ int Gtid_state::clear(THD &thd) {
   gtids_only_in_table.clear();
   previous_gtids_logged.clear();
   /* Reset gtid_executed table. */
-  if ((ret = gtid_table_persistor->reset(&thd)) == 1) {
+  if ((ret = gtid_table_persistor->reset(thd)) == 1) {
     /*
       Gtid table is not ready to be used, so failed to
       open it. Ignore the error.
@@ -670,7 +670,7 @@ int Gtid_state::save(THD &thd) {
   assert(thd.owned_gtid.sidno > 0);
   auto error = 0;
 
-  const auto ret = gtid_table_persistor->save(&thd, &thd.owned_gtid);
+  const auto ret = gtid_table_persistor->save(thd, &thd.owned_gtid);
   if (1 == ret) {
     /*
       Gtid table is not ready to be used, so failed to
@@ -746,14 +746,12 @@ int Gtid_state::read_gtid_executed_from_table() {
 }
 
 int Gtid_state::compress(THD &thd) {
-  return gtid_table_persistor->compress(&thd);
+  return gtid_table_persistor->compress(thd);
 }
 
 int Gtid_state::warn_or_err_on_modify_gtid_table(THD &thd, Table_ref *table) {
   DBUG_TRACE;
-  const auto ret =
-      gtid_table_persistor->warn_or_err_on_explicit_modification(&thd, table);
-  return ret;
+  return gtid_table_persistor->warn_or_err_on_explicit_modification(thd, table);
 }
 
 bool Gtid_state::update_gtids_impl_check_skip_gtid_rollback(THD &thd) {
