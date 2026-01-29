@@ -39,7 +39,7 @@ struct st_sp_chistics;
                           routine param.
 */
 
-void prepare_sp_chistics_from_dd_routine(THD *thd, const dd::Routine *routine,
+void prepare_sp_chistics_from_dd_routine(THD &thd, const dd::Routine *routine,
                                          st_sp_chistics *sp_chistics);
 
 /**
@@ -53,7 +53,7 @@ void prepare_sp_chistics_from_dd_routine(THD *thd, const dd::Routine *routine,
 */
 
 void prepare_return_type_string_from_dd_routine(
-    THD *thd, const dd::Routine *routine, dd::String_type *return_type_str);
+    THD &thd, const dd::Routine *routine, dd::String_type *return_type_str);
 
 /**
   Method to prepare stored routine's parameter string using the Routine
@@ -66,7 +66,7 @@ void prepare_return_type_string_from_dd_routine(
                                 stored routine.
 */
 
-void prepare_params_string_from_dd_routine(THD *thd, const dd::Routine *routine,
+void prepare_params_string_from_dd_routine(THD &thd, const dd::Routine *routine,
                                            dd::String_type *params_str);
 
 #endif  // DD_SP_INCLUDED

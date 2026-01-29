@@ -395,15 +395,15 @@ static enum_sp_return_code db_find_routine(THD &thd, enum_sp_type type,
 
   // prepare sp_chistics from the dd::routine object.
   st_sp_chistics sp_chistics;
-  prepare_sp_chistics_from_dd_routine(&thd, routine, &sp_chistics);
+  prepare_sp_chistics_from_dd_routine(thd, routine, &sp_chistics);
 
   // prepare stored routine's return type string.
   dd::String_type return_type_str;
-  prepare_return_type_string_from_dd_routine(&thd, routine, &return_type_str);
+  prepare_return_type_string_from_dd_routine(thd, routine, &return_type_str);
 
   // prepare stored routine's parameters string.
   dd::String_type params_str;
-  prepare_params_string_from_dd_routine(&thd, routine, &params_str);
+  prepare_params_string_from_dd_routine(thd, routine, &params_str);
 
   // Create stored routine creation context from the dd::Routine object.
   Stored_program_creation_ctx *creation_ctx =
@@ -1625,11 +1625,11 @@ static bool show_create_routine_from_dd_routine(THD &thd, enum_sp_type type,
 
   // prepare st_sp_chistics object from the dd::Routine.
   st_sp_chistics sp_chistics;
-  prepare_sp_chistics_from_dd_routine(&thd, routine, &sp_chistics);
+  prepare_sp_chistics_from_dd_routine(thd, routine, &sp_chistics);
 
   // prepare stored routine return type string.
   dd::String_type return_type_str;
-  prepare_return_type_string_from_dd_routine(&thd, routine, &return_type_str);
+  prepare_return_type_string_from_dd_routine(thd, routine, &return_type_str);
 
   // Prepare stored routine definition string.
   String defstr;

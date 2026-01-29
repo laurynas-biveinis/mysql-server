@@ -99,7 +99,7 @@ static std::vector<imported_library> get_imported_libraries(
   return result;
 }
 
-void prepare_sp_chistics_from_dd_routine(THD *thd, const dd::Routine *routine,
+void prepare_sp_chistics_from_dd_routine(THD &thd, const dd::Routine *routine,
                                          st_sp_chistics *sp_chistics) {
   DBUG_TRACE;
 
@@ -147,10 +147,10 @@ void prepare_sp_chistics_from_dd_routine(THD *thd, const dd::Routine *routine,
   if (routine_options.exists("libraries")) {
     dd::String_type options{};
     routine_options.get("libraries", &options);
-    std::vector libraries = get_imported_libraries(options);
+    auto libraries = get_imported_libraries(options);
     for (auto &library : libraries)
       if (sp_chistics->add_imported_library(library.database, library.name,
-                                            library.alias, thd->mem_root))
+                                            library.alias, thd.mem_root))
         break;
   }
 
@@ -256,7 +256,7 @@ static void prepare_type_string_from_dd_param(THD &thd,
 }
 
 void prepare_return_type_string_from_dd_routine(
-    THD *thd, const dd::Routine *routine, dd::String_type *return_type_str) {
+    THD &thd, const dd::Routine *routine, dd::String_type *return_type_str) {
   DBUG_TRACE;
 
   *return_type_str = "";
@@ -268,22 +268,22 @@ void prepare_return_type_string_from_dd_routine(
     procedures.
   */
   if (routine->type() == dd::Routine::RT_FUNCTION) {
-    const dd::Routine::Parameter_collection &parameters = routine->parameters();
+    const auto &parameters = routine->parameters();
 
     if (!parameters.empty()) {
-      const dd::Parameter *param = *parameters.begin();
+      const auto *param = *parameters.begin();
       assert(param->ordinal_position() == 1);
 
       String type_str(64);
       type_str.set_charset(system_charset_info);
 
-      prepare_type_string_from_dd_param(*thd, param, &type_str);
+      prepare_type_string_from_dd_param(thd, param, &type_str);
       *return_type_str = type_str.ptr();
     }
   }
 }
 
-void prepare_params_string_from_dd_routine(THD *thd, const dd::Routine *routine,
+void prepare_params_string_from_dd_routine(THD &thd, const dd::Routine *routine,
                                            dd::String_type *params_str) {
   DBUG_TRACE;
 
@@ -293,7 +293,7 @@ void prepare_params_string_from_dd_routine(THD *thd, const dd::Routine *routine,
 
   dd::Stringstream_type params_ss;
 
-  for (const dd::Parameter *param : routine->parameters()) {
+  for (const auto *param : routine->parameters()) {
     /*
       Return type of stored function is stored as the first parameter. So skip
       it.
@@ -324,17 +324,17 @@ void prepare_params_string_from_dd_routine(THD *thd, const dd::Routine *routine,
       Convert and quote the parameter name if needed.
     */
     String param_str(NAME_LEN + 1);
-    sql_mode_t sql_mode = thd->variables.sql_mode;
-    thd->variables.sql_mode = routine->sql_mode();
-    append_identifier(thd, &param_str, param->name().c_str(),
+    auto sql_mode = thd.variables.sql_mode;
+    thd.variables.sql_mode = routine->sql_mode();
+    append_identifier(&thd, &param_str, param->name().c_str(),
                       param->name().length());
-    thd->variables.sql_mode = sql_mode;
+    thd.variables.sql_mode = sql_mode;
     params_ss << param_str.ptr() << " ";
 
     // PARAMETER TYPE
     String type_str(64);
     type_str.set_charset(system_charset_info);
-    prepare_type_string_from_dd_param(*thd, param, &type_str);
+    prepare_type_string_from_dd_param(thd, param, &type_str);
     params_ss << type_str.ptr();
   }
 
