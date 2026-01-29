@@ -244,9 +244,9 @@ static ORDER *elt(const SQL_I_List<ORDER> &list, uint i) {
   return nullptr;
 }
 
-bool Window::setup_range_expressions(THD *thd) {
+bool Window::setup_range_expressions(THD &thd) {
   assert(m_frame->m_query_expression == WFU_RANGE);
-  const PT_order_list *o = effective_order_by();
+  const auto *o = effective_order_by();
 
   if (o == nullptr) {
     /*
@@ -304,7 +304,7 @@ bool Window::setup_range_expressions(THD *thd) {
         [[fallthrough]];
       case WBT_CURRENT_ROW: {
         auto comparators = Bounds_checked_array<Arg_comparator>::Alloc(
-            thd->mem_root, o->value.size());
+            thd.mem_root, o->value.size());
         for (size_t i = 0; i < o->value.size(); ++i) {
           bool asc = elt(o->value, i)->direction == ORDER_ASC;
           Item *nr = m_order_by_items[i]->get_item();
@@ -348,10 +348,10 @@ bool Window::setup_range_expressions(THD *thd) {
             cmp_arg = value;
           }
 
-          Item **left_args = new (thd->mem_root) Item *(nr);
-          Item **right_args = new (thd->mem_root) Item *(cmp_arg);
+          auto **left_args = new (thd.mem_root) Item *(nr);
+          auto **right_args = new (thd.mem_root) Item *(cmp_arg);
           if (!cmp_arg->fixed) {
-            if (cmp_arg->fix_fields(thd, right_args)) {
+            if (cmp_arg->fix_fields(&thd, right_args)) {
               return true;
             }
           }
@@ -1276,7 +1276,7 @@ bool Window::setup_windows1(THD &thd, Query_block *select,
     /*
       So we can determine if a row's value falls within range of current row
     */
-    if (f->m_query_expression == WFU_RANGE && w.setup_range_expressions(&thd))
+    if (f->m_query_expression == WFU_RANGE && w.setup_range_expressions(thd))
       return true;
 
     if (w.check_border_sanity1(thd)) return true;

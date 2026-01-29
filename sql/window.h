@@ -883,7 +883,7 @@ class Window {
     item trees to do the computations, so we can reuse all the special case
     handling, e.g. for signed/unsigned int wrap-around, overflow etc.
   */
-  bool setup_range_expressions(THD *thd);
+  bool setup_range_expressions(THD &thd);
 
   /**
     Return if this window represents an unresolved window reference seen
