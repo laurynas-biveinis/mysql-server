@@ -1155,7 +1155,7 @@ bool Event_job_data::execute(THD *thd, bool drop) {
         m_event_name.str, m_event_name.length);
 #endif
 
-    ret = sphead->execute_procedure(thd, &empty_item_list);
+    ret = sphead->execute_procedure(*thd, &empty_item_list);
     /*
       There is no pre-locking and therefore there should be no
       tables open and locked left after execute_procedure.

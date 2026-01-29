@@ -230,7 +230,7 @@ bool Sql_cmd_call::execute_inner(THD *thd) {
       into binlog.
     So just execute the statement.
   */
-  const bool result = sp->execute_procedure(thd, proc_args);
+  const auto result = sp->execute_procedure(*thd, proc_args);
 
   thd->variables.select_limit = select_limit;
 

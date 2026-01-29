@@ -672,7 +672,7 @@ class sp_head {
     @return Error status.
   */
 
-  bool execute_procedure(THD *thd, mem_root_deque<Item *> *args);
+  bool execute_procedure(THD &thd, mem_root_deque<Item *> *args);
 
   /**
     Add instruction to SP.

@@ -2966,16 +2966,16 @@ err_with_cleanup:
   return err_status;
 }
 
-bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
-  bool err_status = false;
-  uint params = m_root_parsing_ctx->context_var_count();
+bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
+  auto err_status = false;
+  const auto params = m_root_parsing_ctx->context_var_count();
   /* Query start time may be reset in a multi-stmt SP; keep this for later. */
   ulonglong lock_usec_before_sp_exec;
-  thd->push_lock_usec(lock_usec_before_sp_exec);
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
-  sp_rcontext *sp_runtime_ctx_saved = thd->sp_runtime_ctx;
-  bool save_enable_slow_log = false;
-  bool save_log_general = false;
+  thd.push_lock_usec(lock_usec_before_sp_exec);
+  auto *parent_sp_runtime_ctx = thd.sp_runtime_ctx;
+  auto *const sp_runtime_ctx_saved = thd.sp_runtime_ctx;
+  auto save_enable_slow_log = false;
+  auto save_log_general = false;
 
   DBUG_TRACE;
   DBUG_PRINT("info", ("procedure %s", m_name.str));
@@ -2984,7 +2984,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     Re-validate the argument count to verify the Stored Procedure definition has
     not changed since preparation.
   */
-  uint argcount = args != nullptr ? args->size() : 0;
+  const auto argcount = args != nullptr ? args->size() : 0;
   if (argcount != params) {
     my_error(ER_SP_WRONG_NO_OF_ARGS, MYF(0), "PROCEDURE", m_qname.str, params,
              argcount);
@@ -2994,22 +2994,22 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   if (!parent_sp_runtime_ctx) {
     // Create a temporary old context. We need it to pass OUT-parameter values.
     parent_sp_runtime_ctx =
-        sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
+        sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
 
     if (!parent_sp_runtime_ctx) return true;
 
     parent_sp_runtime_ctx->sp = nullptr;
-    thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+    thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
     /* set callers_arena to thd, for upper-level function to work */
-    thd->sp_runtime_ctx->callers_arena = thd;
+    thd.sp_runtime_ctx->callers_arena = &thd;
   }
 
-  sp_rcontext *proc_runtime_ctx =
-      sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
+  auto *const proc_runtime_ctx =
+      sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
 
   if (proc_runtime_ctx == nullptr) {
-    thd->sp_runtime_ctx = sp_runtime_ctx_saved;
+    thd.sp_runtime_ctx = sp_runtime_ctx_saved;
 
     if (sp_runtime_ctx_saved != nullptr) {
       ::destroy_at(parent_sp_runtime_ctx);
@@ -3025,15 +3025,14 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
     DBUG_PRINT("info", (" %.*s: eval args", (int)m_name.length, m_name.str));
 
     for (uint i = 0; i < params; ++i, ++it_args) {
-      Item *arg_item = *it_args;
+      auto *const arg_item = *it_args;
       if (arg_item == nullptr) break;
 
-      sp_variable *spvar = m_root_parsing_ctx->find_variable(i);
+      auto *const spvar = m_root_parsing_ctx->find_variable(i);
       if (spvar == nullptr) continue;
 
       if (spvar->mode != sp_variable::MODE_IN) {
-        Settable_routine_parameter *srp =
-            arg_item->get_settable_routine_parameter();
+        auto *const srp = arg_item->get_settable_routine_parameter();
         if (srp == nullptr) {
           my_error(ER_SP_NOT_VAR_ARG, MYF(0), i + 1, m_qname.str);
           err_status = true;
@@ -3047,20 +3046,20 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
           err_status = true;
           break;
         }
-        if (proc_runtime_ctx->set_variable(thd, false, i, &null_item)) {
+        if (proc_runtime_ctx->set_variable(&thd, false, i, &null_item)) {
           err_status = true;
           break;
         }
       } else {
-        if (proc_runtime_ctx->set_variable(thd, false, i, &*it_args)) {
+        if (proc_runtime_ctx->set_variable(&thd, false, i, &*it_args)) {
           err_status = true;
           break;
         }
       }
 
-      if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-        TX_TRACKER_GET(*thd, tst);
-        tst->add_trx_state_from_thd(thd);
+      if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+        TX_TRACKER_GET(thd, tst);
+        tst->add_trx_state_from_thd(&thd);
       }
     }
 
@@ -3069,53 +3068,53 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
       arguments evaluation. If arguments evaluation required prelocking mode,
       we'll leave it here.
     */
-    thd->lex->cleanup(true);
+    thd.lex->cleanup(true);
 
-    if (!thd->in_sub_stmt) {
-      thd->get_stmt_da()->set_overwrite_status(true);
-      thd->is_error() ? trans_rollback_stmt(*thd) : trans_commit_stmt(*thd);
-      thd->get_stmt_da()->set_overwrite_status(false);
+    if (!thd.in_sub_stmt) {
+      thd.get_stmt_da()->set_overwrite_status(true);
+      thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+      thd.get_stmt_da()->set_overwrite_status(false);
     }
 
-    thd_proc_info(thd, "closing tables");
-    close_thread_tables(thd);
-    thd_proc_info(thd, nullptr);
+    thd_proc_info(&thd, "closing tables");
+    close_thread_tables(&thd);
+    thd_proc_info(&thd, nullptr);
 
-    if (!thd->in_sub_stmt) {
-      if (thd->transaction_rollback_request) {
-        trans_rollback_implicit(*thd);
-        thd->mdl_context.release_transactional_locks();
-      } else if (!thd->in_multi_stmt_transaction_mode())
-        thd->mdl_context.release_transactional_locks();
+    if (!thd.in_sub_stmt) {
+      if (thd.transaction_rollback_request) {
+        trans_rollback_implicit(thd);
+        thd.mdl_context.release_transactional_locks();
+      } else if (!thd.in_multi_stmt_transaction_mode())
+        thd.mdl_context.release_transactional_locks();
       else
-        thd->mdl_context.release_statement_locks();
+        thd.mdl_context.release_statement_locks();
     }
 
-    thd->rollback_item_tree_changes();
+    thd.rollback_item_tree_changes();
 
     DBUG_PRINT("info",
                (" %.*s: eval args done", (int)m_name.length, m_name.str));
   }
-  if (!(m_flags & LOG_SLOW_STATEMENTS) && thd->enable_slow_log) {
+  if (!(m_flags & LOG_SLOW_STATEMENTS) && thd.enable_slow_log) {
     DBUG_PRINT("info", ("Disabling slow log for the execution"));
     save_enable_slow_log = true;
-    thd->enable_slow_log = false;
+    thd.enable_slow_log = false;
   }
   if (!(m_flags & LOG_GENERAL_LOG) &&
-      !(thd->variables.option_bits & OPTION_LOG_OFF)) {
+      !(thd.variables.option_bits & OPTION_LOG_OFF)) {
     DBUG_PRINT("info", ("Disabling general log for the execution"));
     save_log_general = true;
     /* disable this bit */
-    thd->variables.option_bits |= OPTION_LOG_OFF;
+    thd.variables.option_bits |= OPTION_LOG_OFF;
   }
-  thd->sp_runtime_ctx = proc_runtime_ctx;
+  thd.sp_runtime_ctx = proc_runtime_ctx;
 
   Security_context *save_security_ctx = nullptr;
-  if (!err_status) err_status = set_security_ctx(*thd, &save_security_ctx);
+  if (!err_status) err_status = set_security_ctx(thd, &save_security_ctx);
 
-  DEBUG_SYNC(thd, "after_switching_security_context");
+  DEBUG_SYNC(&thd, "after_switching_security_context");
 
-  opt_trace_disable_if_no_stored_proc_func_access(thd, this);
+  opt_trace_disable_if_no_stored_proc_func_access(&thd, this);
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;
@@ -3124,21 +3123,21 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(thd, true) : execute_external_routine(thd);
+    err_status = is_sql() ? execute(&thd, true) : execute_external_routine(&thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
 #endif
 
-  if (save_log_general) thd->variables.option_bits &= ~OPTION_LOG_OFF;
-  if (save_enable_slow_log) thd->enable_slow_log = true;
+  if (save_log_general) thd.variables.option_bits &= ~OPTION_LOG_OFF;
+  if (save_enable_slow_log) thd.enable_slow_log = true;
   /*
     In the case when we weren't able to employ reuse mechanism for
     OUT/INOUT parameters, we should reallocate memory. This
     allocation should be done on the arena which will live through
     all execution of calling routine.
   */
-  thd->sp_runtime_ctx->callers_arena = parent_sp_runtime_ctx->callers_arena;
+  thd.sp_runtime_ctx->callers_arena = parent_sp_runtime_ctx->callers_arena;
 
   if (!err_status && params > 0) {
     auto it_args = args->cbegin();
@@ -3148,26 +3147,25 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
       set global user variables
     */
     for (uint i = 0; i < params; i++) {
-      Item *arg_item = *it_args++;
+      auto *const arg_item = *it_args++;
 
       if (!arg_item) break;
 
-      sp_variable *spvar = m_root_parsing_ctx->find_variable(i);
+      auto *const spvar = m_root_parsing_ctx->find_variable(i);
 
       if (spvar->mode == sp_variable::MODE_IN) continue;
 
-      Settable_routine_parameter *srp =
-          arg_item->get_settable_routine_parameter();
+      auto *const srp = arg_item->get_settable_routine_parameter();
 
       assert(srp);
 
-      if (srp->set_value(thd, parent_sp_runtime_ctx,
+      if (srp->set_value(&thd, parent_sp_runtime_ctx,
                          proc_runtime_ctx->get_item_addr(i))) {
         err_status = true;
         break;
       }
 
-      Send_field *out_param_info = new (thd->mem_root) Send_field();
+      auto *const out_param_info = new (thd.mem_root) Send_field();
       proc_runtime_ctx->get_item(i)->make_field(out_param_info);
       out_param_info->db_name = m_db.str;
       out_param_info->table_name = m_name.str;
@@ -3180,25 +3178,25 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   }
 
   if (save_security_ctx)
-    m_security_ctx.restore_security_context(thd, save_security_ctx);
+    m_security_ctx.restore_security_context(&thd, save_security_ctx);
 
   if (sp_runtime_ctx_saved == nullptr && parent_sp_runtime_ctx != nullptr)
     ::destroy_at(parent_sp_runtime_ctx);
 
   ::destroy_at(proc_runtime_ctx);
-  thd->sp_runtime_ctx = sp_runtime_ctx_saved;
-  thd->pop_lock_usec(lock_usec_before_sp_exec);
+  thd.sp_runtime_ctx = sp_runtime_ctx_saved;
+  thd.pop_lock_usec(lock_usec_before_sp_exec);
 
   /*
     If not inside a procedure and a function printing warning
     messages.
   */
-  const bool need_binlog_call = mysql_bin_log.is_open() &&
-                                (thd->variables.option_bits & OPTION_BIN_LOG) &&
-                                !thd->is_current_stmt_binlog_format_row();
-  if (need_binlog_call && thd->sp_runtime_ctx == nullptr &&
-      !thd->binlog_evt_union.do_union)
-    thd->issue_unsafe_warnings();
+  const auto need_binlog_call = mysql_bin_log.is_open() &&
+                                (thd.variables.option_bits & OPTION_BIN_LOG) &&
+                                !thd.is_current_stmt_binlog_format_row();
+  if (need_binlog_call && thd.sp_runtime_ctx == nullptr &&
+      !thd.binlog_evt_union.do_union)
+    thd.issue_unsafe_warnings();
 
   return err_status;
 }
