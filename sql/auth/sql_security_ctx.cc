@@ -1286,7 +1286,7 @@ bool Security_context::has_table_access(Access_bitmask priv,
 
     if (priv & acls) return true;
 
-    if (::check_grant(m_thd, priv, tables, false, 1, true)) return false;
+    if (::check_grant(*m_thd, priv, tables, false, 1, true)) return false;
     return true;
   }
   return false;

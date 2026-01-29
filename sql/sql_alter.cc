@@ -316,7 +316,7 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
       return true;
   }
 
-  if (check_grant(thd, priv_needed, first_table, false, UINT_MAX, false))
+  if (check_grant(*thd, priv_needed, first_table, false, UINT_MAX, false))
     return true; /* purecov: inspected */
 
   if (alter_info.new_table_name.str &&
@@ -327,7 +327,7 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
     tmp_table.table_name = alter_info.new_table_name.str;
     tmp_table.db = alter_info.new_db_name.str;
     tmp_table.grant.privilege = priv;
-    if (check_grant(thd, INSERT_ACL | CREATE_ACL, &tmp_table, false, UINT_MAX,
+    if (check_grant(*thd, INSERT_ACL | CREATE_ACL, &tmp_table, false, UINT_MAX,
                     false))
       return true; /* purecov: inspected */
   }
@@ -392,7 +392,7 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
                    &table_list->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(thd, ALTER_ACL, table_list, false, UINT_MAX, false))
+  if (check_grant(*thd, ALTER_ACL, table_list, false, UINT_MAX, false))
     return true;
 
   thd->enable_slow_log = opt_log_slow_admin_statements;
@@ -438,7 +438,7 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
                    &table_list->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(thd, ALTER_ACL, table_list, false, UINT_MAX, false))
+  if (check_grant(*thd, ALTER_ACL, table_list, false, UINT_MAX, false))
     return true;
 
   Table_ddl_hton_notification_guard notification_guard{

@@ -235,7 +235,7 @@ bool check_privileges(THD *thd, const Import_target &t) {
   }
 
   bool create_grant_denied =
-      check_grant(thd, CREATE_ACL, &tl, false /* any_combination_will_do */,
+      check_grant(*thd, CREATE_ACL, &tl, false /* any_combination_will_do */,
                   1 /* number */, false /* no_errors */);
   if (create_grant_denied) {
     return true;

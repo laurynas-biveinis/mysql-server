@@ -795,7 +795,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table, Acl_type routine_acl_type,
 int mysql_table_grant(THD *thd, Table_ref *table, List<LEX_USER> &user_list,
                       List<LEX_COLUMN> &column_list, Access_bitmask rights,
                       bool revoke, bool all_current_privileges);
-bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
+bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
                  bool any_combination_will_do, uint number, bool no_errors);
 bool check_grant_column(THD *thd, GRANT_INFO *grant, const char *db_name,
                         const char *table_name, const char *name, size_t length,

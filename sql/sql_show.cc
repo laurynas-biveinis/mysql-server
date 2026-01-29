@@ -307,7 +307,7 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
     Check_grant will grant access if there is any column privileges on
     all of the tables thanks to the fourth parameter (bool show_table).
   */
-  if (check_grant(thd, SELECT_ACL, dst_table, true, UINT_MAX, false))
+  if (check_grant(*thd, SELECT_ACL, dst_table, true, UINT_MAX, false))
     return true; /* Access denied */
 
   return false;

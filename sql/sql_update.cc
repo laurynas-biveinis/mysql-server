@@ -151,7 +151,7 @@ bool Sql_cmd_update::precheck(THD *thd) {
           const bool ignore_errors = (want_access == UPDATE_ACL);
           return check_access(*thd, want_access, tr->db, &tr->grant.privilege,
                               &tr->grant.m_internal, false, ignore_errors) ||
-                 check_grant(thd, want_access, tr, false, 1, ignore_errors);
+                 check_grant(*thd, want_access, tr, false, 1, ignore_errors);
         };
         if (chk(UPDATE_ACL)) {
           // Verify that lock has not yet been acquired for request.

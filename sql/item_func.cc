@@ -8994,7 +8994,7 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
     if (db_access & TABLE_OP_ACLS) return true;
 
     // Check table access
-    if (check_grant(&thd, TABLE_OP_ACLS, &table_list, true, 1, true))
+    if (check_grant(thd, TABLE_OP_ACLS, &table_list, true, 1, true))
       return false;
   } else  // Trigger check.
   {

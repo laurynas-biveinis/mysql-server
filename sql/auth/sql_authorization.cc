@@ -1822,7 +1822,7 @@ bool create_table_precheck(THD &thd, Table_ref *tables,
   }
 
   if (want_priv != CREATE_TMP_ACL &&
-      check_grant(&thd, want_priv, create_table, false, 1, false))
+      check_grant(thd, want_priv, create_table, false, 1, false))
     goto err;
 
   if (!query_block->fields.empty()) {
@@ -1978,7 +1978,7 @@ bool check_single_table_access(THD &thd, Access_bitmask privilege,
     goto deny;
 
   /* Show only 1 table for check_grant */
-  if (check_grant(&thd, privilege, all_tables, false, 1, no_errors)) goto deny;
+  if (check_grant(thd, privilege, all_tables, false, 1, no_errors)) goto deny;
 
   thd.set_security_context(backup_ctx);
   return false;
@@ -2054,7 +2054,7 @@ bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table) {
     if (access & want_access) {
       if (!check_access(thd, access, table->db, &table->grant.privilege,
                         &table->grant.m_internal, false, true) &&
-          !check_grant(&thd, access, table, false, 1, true))
+          !check_grant(thd, access, table, false, 1, true))
         return false;
     }
   }
@@ -2415,7 +2415,7 @@ bool check_table_access(THD &thd, Access_bitmask requirements,
   thd.set_security_context(backup_ctx);
 
   DBUG_EXECUTE_IF("force_check_table_access_return_ok", return false;);
-  return check_grant(&thd, requirements, org_tables,
+  return check_grant(thd, requirements, org_tables,
                      any_combination_of_privileges_will_do, number, no_errors);
 deny:
   thd.set_security_context(backup_ctx);
@@ -3802,11 +3802,11 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
 
 */
 
-bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
+bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
                  bool any_combination_will_do, uint number, bool no_errors) {
   Table_ref *tl;
-  Table_ref *const first_not_own_table = thd->lex->first_not_own_table();
-  Security_context *sctx = thd->security_context();
+  auto *first_not_own_table = thd.lex->first_not_own_table();
+  Security_context *sctx = thd.security_context();
   const Access_bitmask orig_want_access = want_access;
   std::vector<Table_ref *> tables_to_be_processed_further;
   DBUG_TRACE;
@@ -3817,7 +3817,7 @@ bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
     Table_ref *const t_ref =
         tl->correspondent_table ? tl->correspondent_table : tl;
     sctx = (t_ref->security_ctx != nullptr) ? t_ref->security_ctx
-                                            : thd->security_context();
+                                            : thd.security_context();
     const char *db_name = t_ref->get_db_name();
     const ACL_internal_table_access *access = get_cached_table_access(
         &t_ref->grant.m_internal, db_name, t_ref->get_table_name());
@@ -3907,7 +3907,7 @@ bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
 
   if (!tables_to_be_processed_further.empty()) {
     tl = nullptr;
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(!no_errors)) return true;
 
     for (Table_ref *tl_tmp : tables_to_be_processed_further) {
@@ -3915,7 +3915,7 @@ bool check_grant(THD *thd, Access_bitmask want_access, Table_ref *tables,
       Table_ref *const t_ref =
           tl->correspondent_table ? tl->correspondent_table : tl;
       sctx = (t_ref->security_ctx != nullptr) ? t_ref->security_ctx
-                                              : thd->security_context();
+                                              : thd.security_context();
       const char *db_name = t_ref->get_db_name();
       want_access = orig_want_access;
       want_access &= ~sctx->master_access(db_name);
@@ -6026,7 +6026,7 @@ bool check_fk_parent_table_access(THD &thd, HA_CREATE_INFO *create_info,
       if ((check_access(thd, REFERENCES_ACL, parent_table.db,
                         &parent_table.grant.privilege,
                         &parent_table.grant.m_internal, false, true) ||
-           check_grant(&thd, REFERENCES_ACL, &parent_table, false, 1, true)) ||
+           check_grant(thd, REFERENCES_ACL, &parent_table, false, 1, true)) ||
           (parent_table.grant.privilege & REFERENCES_ACL) == 0) {
         char fqtn_buff[NAME_LEN + 1 + NAME_LEN + 1];
         snprintf(fqtn_buff, sizeof(fqtn_buff), "%s.%s", fk_key->ref_db.str,

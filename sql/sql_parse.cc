@@ -3755,11 +3755,11 @@ int mysql_execute_command(THD *thd, bool first_level) {
         old_list.mdl_request = MDL_request();
         new_list.mdl_request = MDL_request();
 
-        if (check_grant(thd, ALTER_ACL | DROP_ACL, &old_list, false, 1,
+        if (check_grant(*thd, ALTER_ACL | DROP_ACL, &old_list, false, 1,
                         false) ||
             (!test_all_bits(table->next_local->grant.privilege,
                             INSERT_ACL | CREATE_ACL) &&
-             check_grant(thd, INSERT_ACL | CREATE_ACL, &new_list, false, 1,
+             check_grant(*thd, INSERT_ACL | CREATE_ACL, &new_list, false, 1,
                          false)))
           goto error;
       }
@@ -4181,7 +4181,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
               lex->all_privileges);
           if (!res) my_ok(*thd);
         } else {
-          if (check_grant(thd, (lex->grant | lex->grant_tot_col | GRANT_ACL),
+          if (check_grant(*thd, (lex->grant | lex->grant_tot_col | GRANT_ACL),
                           all_tables, false, UINT_MAX, false))
             goto error;
           /* Conditionally writes to binlog */

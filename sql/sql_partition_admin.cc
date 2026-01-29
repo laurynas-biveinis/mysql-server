@@ -107,7 +107,7 @@ bool Sql_cmd_alter_table_exchange_partition::execute(THD *thd) {
                    &first_table->next_local->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(thd, priv_needed, first_table, false, UINT_MAX, false))
+  if (check_grant(*thd, priv_needed, first_table, false, UINT_MAX, false))
     return true;
 
   /* Not allowed with EXCHANGE PARTITION */
