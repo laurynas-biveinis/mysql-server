@@ -659,7 +659,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       if (from_schema->id() != to_schema->id() &&
           to_schema->default_encryption() != is_table_encrypted) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(&thd)) {
+          if (check_table_encryption_admin_access(thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }

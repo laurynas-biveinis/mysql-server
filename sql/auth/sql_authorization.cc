@@ -2432,11 +2432,11 @@ deny:
   @retval true   A user doesn't have the privilege TABLE_ENCRYPTION_ADMIN
 */
 
-bool check_table_encryption_admin_access(THD *thd) {
-  Security_context *sctx = thd->security_context();
+bool check_table_encryption_admin_access(THD &thd) {
+  Security_context *sctx = thd.security_context();
 
   /* replication slave thread can do anything */
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     return false;
   }
 

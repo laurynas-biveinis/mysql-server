@@ -868,7 +868,7 @@ bool check_table_access(THD &thd, Access_bitmask requirements,
                         Table_ref *tables,
                         bool any_combination_of_privileges_will_do, uint number,
                         bool no_errors);
-bool check_table_encryption_admin_access(THD *thd);
+bool check_table_encryption_admin_access(THD &thd);
 bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
                       const List<LEX_USER> *roles, bool with_admin_opt);
 bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,

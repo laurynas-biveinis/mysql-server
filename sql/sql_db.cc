@@ -432,7 +432,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
   }
   if (opt_table_encryption_privilege_check &&
       encrypt_schema != thd.variables.default_table_encryption &&
-      check_table_encryption_admin_access(&thd)) {
+      check_table_encryption_admin_access(thd)) {
     my_error(ER_CANNOT_SET_DATABASE_ENCRYPTION, MYF(0));
     return true;
   }
@@ -625,7 +625,7 @@ bool mysql_alter_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
   if (create_info->encrypt_type.str && opt_table_encryption_privilege_check &&
       dd::is_encrypted(create_info->encrypt_type) !=
           thd.variables.default_table_encryption &&
-      check_table_encryption_admin_access(&thd)) {
+      check_table_encryption_admin_access(thd)) {
     my_error(ER_CANNOT_SET_DATABASE_ENCRYPTION, MYF(0));
     return true;
   }

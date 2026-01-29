@@ -496,7 +496,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
 
   if (opt_table_encryption_privilege_check &&
       encrypt_tablespace != thd->variables.default_table_encryption &&
-      check_table_encryption_admin_access(thd)) {
+      check_table_encryption_admin_access(*thd)) {
     my_error(ER_CANNOT_SET_TABLESPACE_ENCRYPTION, MYF(0));
     return true;
   }
@@ -841,7 +841,7 @@ static bool set_table_encryption_type(THD &thd, const dd::Tablespace &ts,
   }
   if (is_schema_encryption_conflicting) {
     if (opt_table_encryption_privilege_check &&
-        check_table_encryption_admin_access(&thd)) {
+        check_table_encryption_admin_access(thd)) {
       my_error(is_request_to_encrypt ? ER_TABLESPACE_CANNOT_BE_ENCRYPTED
                                      : ER_TABLESPACE_CANNOT_BE_DECRYPTED,
                MYF(0));
@@ -926,7 +926,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   if (m_options->encryption.str && opt_table_encryption_privilege_check &&
       dd::is_encrypted(m_options->encryption) !=
           thd->variables.default_table_encryption &&
-      check_table_encryption_admin_access(thd)) {
+      check_table_encryption_admin_access(*thd)) {
     my_error(ER_CANNOT_SET_TABLESPACE_ENCRYPTION, MYF(0));
     return true;
   }

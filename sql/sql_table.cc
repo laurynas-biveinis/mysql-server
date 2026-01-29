@@ -10081,7 +10081,7 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
       const bool request_type = dd::is_encrypted(create_info->encrypt_type);
       if (schema->default_encryption() != request_type) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(thd)) {
+          if (check_table_encryption_admin_access(*thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }
@@ -16834,7 +16834,7 @@ static bool simple_rename_or_index_change(
       // If table encryption differ from schema encryption, check privilege.
       if (new_schema.default_encryption() != is_table_encrypted) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(thd)) {
+          if (check_table_encryption_admin_access(*thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }
@@ -18264,7 +18264,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
           source_encrytion_type == destination_encrytion_type;
 
       if (!show_warning && opt_table_encryption_privilege_check) {
-        if (check_table_encryption_admin_access(thd)) {
+        if (check_table_encryption_admin_access(*thd)) {
           my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
           return true;
         }
