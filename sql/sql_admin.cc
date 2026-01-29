@@ -2449,7 +2449,7 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
 bool Sql_cmd_create_role::execute(THD *thd) {
   DBUG_TRACE;
   // TODO: Execution-time processing of the CREATE ROLE statement
-  if (check_global_access(thd, CREATE_ROLE_ACL | CREATE_USER_ACL)) return true;
+  if (check_global_access(*thd, CREATE_ROLE_ACL | CREATE_USER_ACL)) return true;
   /* Conditionally writes to binlog */
   const HA_CREATE_INFO create_info;
   /*
@@ -2510,7 +2510,7 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
   */
   const bool on_create_user_priv =
       thd->security_context()->check_access(CREATE_USER_ACL, "", true);
-  if (check_global_access(thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
+  if (check_global_access(*thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
   if (mysql_drop_user(thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
                       !on_create_user_priv))
     return true;

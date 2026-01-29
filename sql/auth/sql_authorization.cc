@@ -5973,11 +5973,11 @@ bool is_privileged_user_for_credential_change(THD *thd) {
     1	Access denied.  In this case an error is sent to the client
 */
 
-bool check_global_access(THD *thd, Access_bitmask want_access) {
+bool check_global_access(THD &thd, Access_bitmask want_access) {
   DBUG_TRACE;
   char command[128];
-  if (thd->security_context()->check_access(
-          want_access, thd->db().str ? thd->db().str : "", true))
+  if (thd.security_context()->check_access(
+          want_access, thd.db().str ? thd.db().str : "", true))
     return false;
   get_privilege_desc(command, sizeof(command), want_access);
   my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), command);
@@ -6534,7 +6534,7 @@ bool mysql_alter_or_clear_default_roles(THD *thd, role_enum role_type,
               0) {
         if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                          nullptr, true, true) &&
-            check_global_access(thd, CREATE_USER_ACL)) {
+            check_global_access(*thd, CREATE_USER_ACL)) {
           my_error(ER_ACCESS_DENIED_ERROR, MYF(0), user->user.str,
                    user->host.str,
                    (thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));

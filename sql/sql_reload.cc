@@ -118,7 +118,7 @@ bool is_reload_request_denied(THD *thd, unsigned long op_type) {
   if (!op_type) return false;
 
   /* check again for remaining privs, if any */
-  return check_global_access(thd, RELOAD_ACL);
+  return check_global_access(*thd, RELOAD_ACL);
 }
 
 /**

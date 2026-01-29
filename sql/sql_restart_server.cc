@@ -52,7 +52,7 @@ extern my_thread_handle signal_thread_id;
 */
 
 static inline bool check_restart_server_admin_privilege(THD &thd) {
-  return !opt_noacl && check_global_access(&thd, SHUTDOWN_ACL);
+  return !opt_noacl && check_global_access(thd, SHUTDOWN_ACL);
 }
 
 bool is_mysqld_managed() {

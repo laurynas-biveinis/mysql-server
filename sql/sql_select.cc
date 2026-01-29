@@ -1260,7 +1260,7 @@ bool Sql_cmd_select::precheck(THD *thd) {
   */
   Table_ref *tables = lex->query_tables;
 
-  if (check_file_acl && check_global_access(thd, FILE_ACL)) return true;
+  if (check_file_acl && check_global_access(*thd, FILE_ACL)) return true;
 
   bool res;
   if (tables)

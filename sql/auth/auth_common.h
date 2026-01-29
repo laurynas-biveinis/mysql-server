@@ -895,7 +895,7 @@ bool is_granted_role(LEX_CSTRING user, LEX_CSTRING host, LEX_CSTRING role,
                      LEX_CSTRING role_host);
 bool is_mandatory_role(LEX_CSTRING role, LEX_CSTRING role_host,
                        bool *is_mandatory);
-bool check_global_access(THD *thd, Access_bitmask want_access);
+bool check_global_access(THD &thd, Access_bitmask want_access);
 
 /* sql_user_table */
 void commit_and_close_mysql_tables(THD *thd);

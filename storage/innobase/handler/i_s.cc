@@ -794,7 +794,7 @@ static int trx_i_s_common_fill_table(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -919,7 +919,7 @@ static int i_s_cmp_fill_low(THD *thd,          /*!< in: thread */
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -1335,7 +1335,7 @@ static int i_s_cmp_per_index_fill_low(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -1650,7 +1650,7 @@ static int i_s_cmpmem_fill_low(THD *thd, Table_ref *tables, bool reset) {
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -2259,7 +2259,7 @@ static int i_s_metrics_fill_table(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -2481,7 +2481,7 @@ static int i_s_fts_deleted_generic_fill(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -2866,7 +2866,7 @@ static int i_s_fts_index_cache_fill(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -3293,7 +3293,7 @@ static int i_s_fts_index_table_fill(
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -3443,7 +3443,7 @@ static int i_s_fts_config_fill(THD *thd,          /*!< in: thread */
   DBUG_TRACE;
 
   /* deny access to non-superusers */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -3709,7 +3709,7 @@ static int i_s_innodb_temp_table_info_fill_table(
   DBUG_TRACE;
 
   /* Only allow the PROCESS privilege holder to access the stats */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -4164,7 +4164,7 @@ static int i_s_innodb_buffer_stats_fill_table(
   DBUG_TRACE;
 
   /* Only allow the PROCESS privilege holder to access the stats */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -4785,7 +4785,7 @@ static int i_s_innodb_buffer_page_fill_table(
   DBUG_TRACE;
 
   /* deny access to user without PROCESS privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -5221,7 +5221,7 @@ static int i_s_innodb_buf_page_lru_fill_table(
   DBUG_TRACE;
 
   /* deny access to any users that do not hold PROCESS_ACL */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -5518,7 +5518,7 @@ static int i_s_innodb_tables_fill_table(THD *thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -5820,7 +5820,7 @@ static int i_s_innodb_tables_fill_table_stats(THD *thd, Table_ref *tables,
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -6064,7 +6064,7 @@ static int i_s_innodb_indexes_fill_table(THD *thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -6486,7 +6486,7 @@ static int i_s_innodb_columns_fill_table(THD *thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -6667,7 +6667,7 @@ static int i_s_innodb_virtual_fill_table(THD *thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -7061,7 +7061,7 @@ static int i_s_innodb_tablespaces_fill_table(THD *thd, Table_ref *tables,
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -7258,7 +7258,7 @@ static int i_s_innodb_cached_indexes_fill_table(THD *thd, Table_ref *tables,
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 
@@ -7495,7 +7495,7 @@ static int i_s_innodb_session_temp_tablespaces_fill(THD *thd, Table_ref *tables,
   DBUG_TRACE;
 
   /* deny access to user without PROCESS_ACL privilege */
-  if (check_global_access(thd, PROCESS_ACL)) {
+  if (check_global_access(*thd, PROCESS_ACL)) {
     return 0;
   }
 

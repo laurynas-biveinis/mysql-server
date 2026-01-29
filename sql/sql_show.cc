@@ -314,7 +314,7 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_binlog_events::check_privileges(THD *thd) {
-  return check_global_access(thd, REPL_SLAVE_ACL);
+  return check_global_access(*thd, REPL_SLAVE_ACL);
 }
 
 bool Sql_cmd_show_binlog_events::execute_inner(THD *thd) {
@@ -322,7 +322,7 @@ bool Sql_cmd_show_binlog_events::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_binlogs::check_privileges(THD *thd) {
-  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
+  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
 bool Sql_cmd_show_binlogs::execute_inner(THD *thd) { return show_binlogs(thd); }
@@ -469,7 +469,7 @@ bool Sql_cmd_show_databases::check_privileges(THD *thd) {
     return true;
 
   return (specialflag & SPECIAL_SKIP_SHOW_DB) &&
-         check_global_access(thd, SHOW_DB_ACL);
+         check_global_access(*thd, SHOW_DB_ACL);
 }
 
 bool Sql_cmd_show_engine_logs::check_privileges(THD *thd) {
@@ -481,7 +481,7 @@ bool Sql_cmd_show_engine_logs::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_mutex::check_privileges(THD *thd) {
-  return check_global_access(thd, PROCESS_ACL);
+  return check_global_access(*thd, PROCESS_ACL);
 }
 
 bool Sql_cmd_show_engine_mutex::execute_inner(THD *thd) {
@@ -489,7 +489,7 @@ bool Sql_cmd_show_engine_mutex::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_status::check_privileges(THD *thd) {
-  return check_global_access(thd, PROCESS_ACL);
+  return check_global_access(*thd, PROCESS_ACL);
 }
 
 bool Sql_cmd_show_engine_status::execute_inner(THD *thd) {
@@ -570,7 +570,7 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_binary_log_status::check_privileges(THD *thd) {
-  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
+  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
 bool Sql_cmd_show_binary_log_status::execute_inner(THD *thd) {
@@ -593,7 +593,7 @@ bool Sql_cmd_show_privileges::execute_inner(THD *thd) {
 
 bool Sql_cmd_show_processlist::check_privileges(THD *thd) {
   if (!thd->security_context()->priv_user().str[0] &&
-      check_global_access(thd, PROCESS_ACL))
+      check_global_access(*thd, PROCESS_ACL))
     return true;
   return Sql_cmd_show::check_privileges(thd);
 }
@@ -619,7 +619,7 @@ bool Sql_cmd_show_processlist::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_relaylog_events::check_privileges(THD *thd) {
-  return check_global_access(thd, REPL_SLAVE_ACL);
+  return check_global_access(*thd, REPL_SLAVE_ACL);
 }
 
 bool Sql_cmd_show_relaylog_events::execute_inner(THD *thd) {
@@ -656,7 +656,7 @@ bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_replicas::check_privileges(THD *thd) {
-  return check_global_access(thd, REPL_SLAVE_ACL);
+  return check_global_access(*thd, REPL_SLAVE_ACL);
 }
 
 bool Sql_cmd_show_replicas::execute_inner(THD *thd) {
@@ -664,7 +664,7 @@ bool Sql_cmd_show_replicas::execute_inner(THD *thd) {
 }
 
 bool Sql_cmd_show_replica_status::check_privileges(THD *thd) {
-  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
+  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
 bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {

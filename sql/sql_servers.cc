@@ -641,7 +641,7 @@ void Server_options::store_altered_server(TABLE *table,
 }
 
 bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
-  if (check_global_access(thd, SUPER_ACL) ||
+  if (check_global_access(*thd, SUPER_ACL) ||
       acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 

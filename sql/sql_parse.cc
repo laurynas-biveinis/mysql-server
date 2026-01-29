@@ -2433,7 +2433,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
     case COM_DEBUG:
       thd->status_var.com_other++;
       global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-      if (check_global_access(thd, SUPER_ACL)) break; /* purecov: inspected */
+      if (check_global_access(*thd, SUPER_ACL)) break; /* purecov: inspected */
       query_logger.general_log_print(thd, command, NullS);
       my_eof(*thd);
 #ifdef WITH_LOCK_ORDER
@@ -2554,7 +2554,7 @@ bool shutdown(THD &thd, enum mysql_enum_shutdown_level level) {
   bool res = false;
   thd.lex->no_write_to_binlog = true;
 
-  if (check_global_access(&thd, SHUTDOWN_ACL))
+  if (check_global_access(thd, SHUTDOWN_ACL))
     goto error; /* purecov: inspected */
 
   if (level == SHUTDOWN_DEFAULT)
@@ -4025,7 +4025,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_CREATE_USER: {
       if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(thd, CREATE_USER_ACL))
+          check_global_access(*thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
       const HA_CREATE_INFO create_info(*lex->create_info);
@@ -4040,7 +4040,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_DROP_USER: {
       if (check_access(thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(thd, CREATE_USER_ACL))
+          check_global_access(*thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
       if (!(res = mysql_drop_user(thd, lex->users_list, lex->drop_if_exists,
@@ -4052,7 +4052,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_RENAME_USER: {
       if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(thd, CREATE_USER_ACL))
+          check_global_access(*thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
       if (!(res = mysql_rename_user(thd, lex->users_list))) my_ok(*thd);
@@ -4061,7 +4061,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_REVOKE_ALL: {
       if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(thd, CREATE_USER_ACL))
+          check_global_access(*thd, CREATE_USER_ACL))
         break;
 
       /* Replicate current user as grantor */
@@ -4856,7 +4856,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         } else if (check_permission) {
           if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                            true) &&
-              check_global_access(thd, CREATE_USER_ACL))
+              check_global_access(*thd, CREATE_USER_ACL))
             goto error;
 
           check_permission = false;
@@ -6156,7 +6156,7 @@ Table_ref *Query_block::add_table_to_list(
           PROCESS privilege.
         */
         if (!strcmp(ptr->table_name, "FILES") &&
-            check_global_access(thd, PROCESS_ACL))
+            check_global_access(*thd, PROCESS_ACL))
           return nullptr;
       }
     } else {

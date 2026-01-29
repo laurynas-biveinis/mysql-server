@@ -1021,7 +1021,7 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
   ut_ad(save != nullptr);
   ut_ad(value != nullptr);
 
-  if (check_global_access(thd, FILE_ACL)) {
+  if (check_global_access(*thd, FILE_ACL)) {
     push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: FILE Permissions required");
     *static_cast<const char **>(save) = nullptr;
