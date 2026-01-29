@@ -1828,22 +1828,20 @@ void sp_head::set_body_end(THD &thd) {
   m_body_utf8 = to_lex_cstring(body_utf8);
 }
 
-bool sp_head::setup_trigger_fields(THD *thd, Table_trigger_field_support *tfs,
+bool sp_head::setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
                                    GRANT_INFO *subject_table_grant,
                                    bool need_fix_fields) {
-  for (SQL_I_List<Item_trigger_field> *trig_field_list =
-           m_list_of_trig_fields_item_lists.first;
+  for (auto *trig_field_list = m_list_of_trig_fields_item_lists.first;
        trig_field_list;
        trig_field_list = trig_field_list->first->next_trig_field_list) {
-    for (Item_trigger_field *f = trig_field_list->first; f;
-         f = f->next_trg_field) {
+    for (auto *f = trig_field_list->first; f; f = f->next_trg_field) {
       f->setup_field(tfs, subject_table_grant);
 
       if (!need_fix_fields || f->fixed) continue;
 
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-      if (f->fix_fields(thd, nullptr)) return true;
+      if (f->fix_fields(&thd, nullptr)) return true;
     }
   }
 
@@ -3257,7 +3255,7 @@ bool sp_head::restore_lex(THD &thd) {
     Merge tables used by this statement (but not by its functions or
     procedures) to multiset of tables used by this routine.
   */
-  merge_table_list(&thd, sublex->query_tables, sublex);
+  merge_table_list(thd, sublex->query_tables, sublex);
 
   /* Update m_sptabs_sorted to be in sync with m_sptabs. */
   m_sptabs_sorted.clear();
@@ -3495,7 +3493,7 @@ bool sp_head::show_routine_code(THD &thd) {
 }
 #endif  // ifndef NDEBUG
 
-bool sp_head::merge_table_list(THD *thd, Table_ref *table,
+bool sp_head::merge_table_list(THD &thd, Table_ref *table,
                                LEX *lex_for_tmp_check) {
   if (lex_for_tmp_check->sql_command == SQLCOM_DROP_TABLE &&
       lex_for_tmp_check->drop_temporary)
@@ -3508,15 +3506,15 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
   for (; table; table = table->next_global)
     if (!table->is_internal() && !table->schema_table) {
       /* Fail if this is an inaccessible DD table. */
-      const dd::Dictionary *dictionary = dd::get_dictionary();
+      const auto *const dictionary = dd::get_dictionary();
       if (dictionary &&
           !dictionary->is_dd_table_access_allowed(
-              thd->is_dd_system_thread(),
+              thd.is_dd_system_thread(),
               table->mdl_request.is_ddl_or_lock_tables_lock_request(),
               table->db, table->db_length, table->table_name)) {
         my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
-                 ER_THD_NONCONST(thd, dictionary->table_type_error_code(
-                                          table->db, table->table_name)),
+                 ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
+                                           table->db, table->table_name)),
                  table->db, table->table_name);
         return true;
       }
@@ -3563,7 +3561,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
         if (tab->query_lock_count > tab->lock_count) tab->lock_count++;
         tab->trg_event_map |= table->trg_event_map;
       } else {
-        if (!(tab = (SP_TABLE *)thd->mem_calloc(sizeof(SP_TABLE))))
+        if (!(tab = (SP_TABLE *)thd.mem_calloc(sizeof(SP_TABLE))))
           return false;
         if (lex_for_tmp_check->sql_command == SQLCOM_CREATE_TABLE &&
             lex_for_tmp_check->query_tables == table &&
@@ -3572,7 +3570,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
           tab->qname.length = temp_table_key_length;
         } else
           tab->qname.length = tname.length();
-        tab->qname.str = (char *)thd->memdup(tname.ptr(), tab->qname.length);
+        tab->qname.str = (char *)thd.memdup(tname.ptr(), tab->qname.length);
         if (!tab->qname.str) return false;
         tab->table_name_length = table->table_name_length;
         tab->db_length = table->db_length;
@@ -3585,7 +3583,7 @@ bool sp_head::merge_table_list(THD *thd, Table_ref *table,
   return true;
 }
 
-void sp_head::add_used_tables_to_table_list(THD *thd,
+void sp_head::add_used_tables_to_table_list(THD &thd,
                                             Table_ref ***query_tables_last_ptr,
                                             enum_sql_command sql_command,
                                             Table_ref *belong_to_view) {
@@ -3597,15 +3595,15 @@ void sp_head::add_used_tables_to_table_list(THD *thd,
     This will be fixed by introducing of proper invalidation mechanism
     once new TDC is ready.
   */
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-  for (SP_TABLE *stab : m_sptabs_sorted) {
+  for (auto *const stab : m_sptabs_sorted) {
     if (stab->temp || stab->lock_type == TL_IGNORE) continue;
 
-    char *tab_buff = static_cast<char *>(
-        thd->alloc(ALIGN_SIZE(sizeof(Table_ref)) * stab->lock_count));
-    char *key_buff =
-        static_cast<char *>(thd->memdup(stab->qname.str, stab->qname.length));
+    auto *tab_buff = static_cast<char *>(
+        thd.alloc(ALIGN_SIZE(sizeof(Table_ref)) * stab->lock_count));
+    auto *const key_buff =
+        static_cast<char *>(thd.memdup(stab->qname.str, stab->qname.length));
     if (!tab_buff || !key_buff) return;
 
     for (uint j = 0; j < stab->lock_count; j++) {

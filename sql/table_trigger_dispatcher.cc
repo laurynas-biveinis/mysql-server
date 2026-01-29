@@ -228,7 +228,7 @@ bool Table_trigger_dispatcher::create_trigger(
   m_old_field = m_subject_table->field;
   m_new_field = m_subject_table->field;
 
-  if (lex->sphead->setup_trigger_fields(thd, this, nullptr, true)) return true;
+  if (lex->sphead->setup_trigger_fields(*thd, this, nullptr, true)) return true;
 
   m_old_field = nullptr;
   m_new_field = nullptr;
@@ -364,7 +364,7 @@ bool Table_trigger_dispatcher::finalize_load(THD *thd) {
 
     if (!sp) continue;
 
-    sp->setup_trigger_fields(thd, this, t->get_subject_table_grant(), false);
+    sp->setup_trigger_fields(*thd, this, t->get_subject_table_grant(), false);
   }
 
   m_load_finalized = true;

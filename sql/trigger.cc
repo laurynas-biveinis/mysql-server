@@ -670,7 +670,7 @@ void Trigger::add_tables_and_routines(THD &thd,
                           Sp_name_normalize_type::UNACCENT_AND_LOWERCASE_NAME,
                           false,  // This is not "own", directly-used routine.
                           table_list->belong_to_view)) {
-    m_sp->add_used_tables_to_table_list(&thd, &prelocking_ctx->query_tables_last,
+    m_sp->add_used_tables_to_table_list(thd, &prelocking_ctx->query_tables_last,
                                         prelocking_ctx->sql_command,
                                         table_list->belong_to_view);
     sp_update_stmt_used_routines(thd, prelocking_ctx, &m_sp->m_sroutines,

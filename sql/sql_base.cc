@@ -6424,7 +6424,7 @@ bool DML_prelocking_strategy::handle_routine(THD *thd,
     *need_prelocking = true;
     sp_update_stmt_used_routines(*thd, prelocking_ctx, &sp->m_sroutines,
                                  rt->belong_to_view);
-    sp->add_used_tables_to_table_list(thd, &prelocking_ctx->query_tables_last,
+    sp->add_used_tables_to_table_list(*thd, &prelocking_ctx->query_tables_last,
                                       prelocking_ctx->sql_command,
                                       rt->belong_to_view);
   }

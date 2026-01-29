@@ -591,7 +591,7 @@ class sp_head {
   /// Set the statement-definition (body-definition) end position.
   void set_body_end(THD &thd);
 
-  bool setup_trigger_fields(THD *thd, Table_trigger_field_support *tfs,
+  bool setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
                             GRANT_INFO *subject_table_grant,
                             bool need_fix_fields);
 
@@ -805,7 +805,7 @@ class sp_head {
     @param[in] belong_to_view             Uppermost view which uses this
     routine, NULL if none.
   */
-  void add_used_tables_to_table_list(THD *thd,
+  void add_used_tables_to_table_list(THD &thd,
                                      Table_ref ***query_tables_last_ptr,
                                      enum_sql_command sql_command,
                                      Table_ref *belong_to_view);
@@ -1068,7 +1068,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool merge_table_list(THD *thd, Table_ref *table, LEX *lex_for_tmp_check);
+  bool merge_table_list(THD &thd, Table_ref *table, LEX *lex_for_tmp_check);
 
   friend sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type,
                                    sp_name *sp_name);
