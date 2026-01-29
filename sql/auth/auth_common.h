@@ -780,10 +780,10 @@ void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
 
 /* sql_authorization */
 bool skip_grant_tables();
-bool mysql_set_active_role_none(THD *thd);
-bool mysql_set_role_default(THD *thd);
-bool mysql_set_active_role_all(THD *thd, const List<LEX_USER> *except_users);
-bool mysql_set_active_role(THD *thd, const List<LEX_USER> *role_list);
+bool mysql_set_active_role_none(THD &thd);
+bool mysql_set_role_default(THD &thd);
+bool mysql_set_active_role_all(THD &thd, const List<LEX_USER> *except_users);
+bool mysql_set_active_role(THD &thd, const List<LEX_USER> *role_list);
 bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
                  Access_bitmask rights, bool revoke_grant, bool is_proxy,
                  const List<LEX_CSTRING> &dynamic_privilege,

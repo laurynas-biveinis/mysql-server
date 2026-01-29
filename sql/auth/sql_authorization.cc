@@ -6777,13 +6777,13 @@ Auth_id_ref create_authid_from(const ACL_USER *user) {
     @retval false Success
     @retval true  Error
 */
-bool mysql_set_active_role_none(THD *thd) {
+bool mysql_set_active_role_none(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(thd, thd->security_context(),
+  Roles::Role_activation role_activation(&thd, thd.security_context(),
                                          role_enum::ROLE_NONE, nullptr, false);
   ret = role_activation.activate();
-  if (!ret) my_ok(*thd);
+  if (!ret) my_ok(thd);
   return ret;
 }
 
@@ -6798,13 +6798,13 @@ bool mysql_set_active_role_none(THD *thd) {
      @retval 0 Success; the specified role was activated.
      @retval != 0 Failure. DA is set.
 */
-bool mysql_set_role_default(THD *thd) {
+bool mysql_set_role_default(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(thd, thd->security_context(),
+  Roles::Role_activation role_activation(&thd, thd.security_context(),
                                          role_enum::ROLE_DEFAULT, nullptr);
   ret = role_activation.activate();
-  if (!ret) my_ok(*thd);
+  if (!ret) my_ok(thd);
   return ret;
 }
 
@@ -6821,23 +6821,23 @@ bool mysql_set_role_default(THD *thd) {
      @retval 0 Success; the specified role was activated.
      @retval != 0 Failure. DA is set.
 */
-bool mysql_set_active_role_all(THD *thd, const List<LEX_USER> *except_users) {
+bool mysql_set_active_role_all(THD &thd, const List<LEX_USER> *except_users) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(thd, thd->security_context(),
+  Roles::Role_activation role_activation(&thd, thd.security_context(),
                                          role_enum::ROLE_ALL, except_users);
   ret = role_activation.activate();
-  if (!ret) my_ok(*thd);
+  if (!ret) my_ok(thd);
   return ret;
 }
 
-bool mysql_set_active_role(THD *thd, const List<LEX_USER> *role_list) {
+bool mysql_set_active_role(THD &thd, const List<LEX_USER> *role_list) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(thd, thd->security_context(),
+  Roles::Role_activation role_activation(&thd, thd.security_context(),
                                          role_enum::ROLE_NAME, role_list);
   ret = role_activation.activate();
-  if (!ret) my_ok(*thd);
+  if (!ret) my_ok(thd);
   return ret;
 }
 

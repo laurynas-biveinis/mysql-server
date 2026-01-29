@@ -2523,16 +2523,16 @@ bool Sql_cmd_set_role::execute(THD *thd) {
   bool ret = false;
   switch (role_type) {
     case role_enum::ROLE_NONE:
-      ret = mysql_set_active_role_none(thd);
+      ret = mysql_set_active_role_none(*thd);
       break;
     case role_enum::ROLE_DEFAULT:
-      ret = mysql_set_role_default(thd);
+      ret = mysql_set_role_default(*thd);
       break;
     case role_enum::ROLE_ALL:
-      ret = mysql_set_active_role_all(thd, except_roles);
+      ret = mysql_set_active_role_all(*thd, except_roles);
       break;
     case role_enum::ROLE_NAME:
-      ret = mysql_set_active_role(thd, role_list);
+      ret = mysql_set_active_role(*thd, role_list);
       break;
   }
 
