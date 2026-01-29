@@ -5363,7 +5363,7 @@ class Silence_routine_definer_errors : public Internal_error_handler {
     true        Error. Error message not yet sent.
 */
 
-bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
+bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
                           Acl_type routine_acl_type) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
          routine_acl_type == Acl_type::FUNCTION ||
@@ -5376,17 +5376,17 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
   bool transactional_tables;
   DBUG_TRACE;
 
-  if (0 != (int_result = open_grant_tables(thd, tables, &transactional_tables)))
+  if (0 != (int_result = open_grant_tables(&thd, tables, &transactional_tables)))
     return int_result != 1;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
   if (!acl_cache_lock.lock()) {
-    commit_and_close_mysql_tables(thd);
+    commit_and_close_mysql_tables(&thd);
     return true;
   }
 
   /* Be sure to pop this before exiting this scope! */
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   /*
     This statement will be replicated as a statement, even when using
@@ -5394,7 +5394,7 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   /* Remove procedure access */
   malloc_unordered_multimap<std::string, unique_ptr_destroy_only<GRANT_NAME>>
@@ -5421,7 +5421,7 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
                                    : 0;
 
         const int ret = replace_routine_table(
-            thd, grant_proc, tables[4].table, lex_user, grant_proc->db,
+            &thd, grant_proc, tables[4].table, lex_user, grant_proc->db,
             grant_proc->tname, routine_acl_type, ~(Access_bitmask)0, true,
             true);
         if (ret < 0) {
@@ -5437,10 +5437,10 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
   } while (revoked);
 
   /* We don't want to write to binlog or notify htons about this. */
-  result |= log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
+  result |= log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
                                    result, false);
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return error_handler.has_errors() || result;
 }
 
@@ -5456,7 +5456,7 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
   @retval true An error occurred. Error message not yet sent.
 */
 
-bool sp_grant_privileges(THD *thd, const char *sp_db, const char *sp_name,
+bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,
                          Acl_type routine_acl_type) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
          routine_acl_type == Acl_type::FUNCTION ||
@@ -5468,13 +5468,13 @@ bool sp_grant_privileges(THD *thd, const char *sp_db, const char *sp_name,
 
   DBUG_TRACE;
 
-  LEX_CSTRING sctx_user = thd->security_context()->priv_user();
-  LEX_CSTRING sctx_host = thd->security_context()->priv_host();
+  LEX_CSTRING sctx_user = thd.security_context()->priv_user();
+  LEX_CSTRING sctx_host = thd.security_context()->priv_host();
   LEX_USER *combo =
-      LEX_USER::alloc(thd, (LEX_STRING *)&sctx_user, (LEX_STRING *)&sctx_host);
+      LEX_USER::alloc(&thd, (LEX_STRING *)&sctx_user, (LEX_STRING *)&sctx_host);
   if (combo == nullptr) return true;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   ACL_USER *au = find_acl_user(combo->host.str, combo->user.str, false);
@@ -5491,30 +5491,29 @@ bool sp_grant_privileges(THD *thd, const char *sp_db, const char *sp_name,
   tables->db = sp_db;
   tables->table_name = tables->alias = sp_name;
 
-  lex_string_strmake(thd->mem_root, &combo->user, combo->user.str,
+  lex_string_strmake(thd.mem_root, &combo->user, combo->user.str,
                      strlen(combo->user.str));
-  lex_string_strmake(thd->mem_root, &combo->host, combo->host.str,
+  lex_string_strmake(thd.mem_root, &combo->host, combo->host.str,
                      strlen(combo->host.str));
 
   if (user_list.push_back(combo)) return true;
 
-  thd->lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
-  thd->lex->ssl_cipher = thd->lex->x509_subject = thd->lex->x509_issuer =
-      nullptr;
-  memset(&thd->lex->mqh, 0, sizeof(thd->lex->mqh));
+  thd.lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
+  thd.lex->ssl_cipher = thd.lex->x509_subject = thd.lex->x509_issuer = nullptr;
+  memset(&thd.lex->mqh, 0, sizeof(thd.lex->mqh));
   /* set default values */
-  thd->lex->alter_password.cleanup();
+  thd.lex->alter_password.cleanup();
 
-  combo->alter_status = thd->lex->alter_password;
+  combo->alter_status = thd.lex->alter_password;
 
   /*
     Only care about whether the operation failed or succeeded
     as all errors will be handled later.
   */
-  thd->push_internal_handler(&error_handler);
-  result = mysql_routine_grant(thd, tables, routine_acl_type, user_list,
+  thd.push_internal_handler(&error_handler);
+  result = mysql_routine_grant(&thd, tables, routine_acl_type, user_list,
                                DEFAULT_CREATE_PROC_ACLS, false, false, false);
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 end:
   return result;
 }

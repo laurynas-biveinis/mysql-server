@@ -2959,7 +2959,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   if (sp_automatic_privileges && !opt_noacl &&
       check_routine_access(thd, DEFAULT_CREATE_PROC_ACLS, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type), true)) {
-    if (sp_grant_privileges(&thd, db_name, sp_name,
+    if (sp_grant_privileges(thd, db_name, sp_name,
                             enum_sp_type_to_acl_type(sp_type)))
       push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
                    ER_THD(&thd, ER_PROC_AUTO_GRANT_FAIL));
@@ -2997,7 +2997,7 @@ bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   close_thread_tables(&thd);
 
   if (!sp_did_not_exist && sp_automatic_privileges && !opt_noacl &&
-      sp_revoke_privileges(&thd, db_name, sp_name,
+      sp_revoke_privileges(thd, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type))) {
     push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
                  ER_THD(&thd, ER_PROC_AUTO_REVOKE_FAIL));
