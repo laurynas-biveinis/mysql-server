@@ -349,15 +349,15 @@ bool is_xa_transaction_boundary_stmt(enum_sql_command sql_cmd) {
           false Query should be filtered out from the execution.
 
 */
-inline bool check_database_filters(THD *thd, const char *db,
+inline bool check_database_filters(THD &thd, const char *db,
                                    enum_sql_command sql_cmd) {
   DBUG_TRACE;
-  assert(thd->slave_thread);
+  assert(thd.slave_thread);
   if (!db || is_normal_transaction_boundary_stmt(sql_cmd) ||
       is_xa_transaction_boundary_stmt(sql_cmd))
     return true;
 
-  Rpl_filter *rpl_filter = thd->rli_slave->rpl_filter;
+  auto *rpl_filter = thd.rli_slave->rpl_filter;
   auto db_ok{rpl_filter->db_ok(db)};
   /*
     No filters exist in ignore/do_db ? Then, just check
@@ -3184,7 +3184,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
   }
 
   if (unlikely(thd->slave_thread)) {
-    if (!check_database_filters(thd, thd->db().str, lex->sql_command)) {
+    if (!check_database_filters(*thd, thd->db().str, lex->sql_command)) {
       binlog_gtid_end_transaction(*thd);
       return 0;
     }
@@ -5510,7 +5510,7 @@ bool mysql_test_parse_for_slave(THD *thd) {
     if (parse_sql(*thd, &parser_state, nullptr) == 0) {
       if (all_tables_not_ok(*thd, lex->query_block->get_table_list()))
         ignorable = true;
-      else if (!check_database_filters(thd, thd->db().str, lex->sql_command))
+      else if (!check_database_filters(*thd, thd->db().str, lex->sql_command))
         ignorable = true;
     }
     thd->m_digest = parent_digest;

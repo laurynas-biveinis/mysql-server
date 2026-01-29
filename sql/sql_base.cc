@@ -10089,17 +10089,17 @@ static inline bool command_can_invoke_insert_triggers(
     @retval false   OK
     @retval true    Error occurred
 */
-inline bool call_before_insert_triggers(THD *thd, TABLE *table,
+inline bool call_before_insert_triggers(THD &thd, TABLE *table,
                                         enum enum_trigger_event_type event,
                                         MY_BITMAP *insert_into_fields_bitmap) {
-  for (Field **f = table->field; *f; ++f) {
+  for (auto **f = table->field; *f; ++f) {
     if ((*f)->is_flag_set(NO_DEFAULT_VALUE_FLAG) &&
         !bitmap_is_set(insert_into_fields_bitmap, (*f)->field_index())) {
       (*f)->set_tmp_null();
     }
   }
 
-  return table->triggers->process_triggers(thd, event, TRG_ACTION_BEFORE, true);
+  return table->triggers->process_triggers(&thd, event, TRG_ACTION_BEFORE, true);
 }
 
 /**
@@ -10203,7 +10203,7 @@ bool fill_record_n_invoke_before_triggers(
                          raise_autoinc_has_expl_non_null_val);
 
       if (!rc)
-        rc = call_before_insert_triggers(thd, table, event,
+        rc = call_before_insert_triggers(*thd, table, event,
                                          &insert_into_fields_bitmap);
 
       bitmap_free(&insert_into_fields_bitmap);
@@ -10412,7 +10412,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
     rc = fill_record(thd, table, ptr, values, nullptr,
                      &insert_into_fields_bitmap, true);
     if (!rc)
-      rc = call_before_insert_triggers(thd, table, event,
+      rc = call_before_insert_triggers(*thd, table, event,
                                        &insert_into_fields_bitmap);
 
     /*
