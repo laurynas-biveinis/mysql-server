@@ -188,7 +188,7 @@ static bool check_insert_fields(THD &thd, Table_ref *table_list,
 
     Field_iterator_table_ref it;
     it.set(table_list);
-    if (check_grant_all_columns(&thd, INSERT_ACL, &it)) return true;
+    if (check_grant_all_columns(thd, INSERT_ACL, &it)) return true;
 
     for (it.set(table_list); !it.end_of_fields(); it.next()) {
       if (it.field()->is_hidden()) continue;

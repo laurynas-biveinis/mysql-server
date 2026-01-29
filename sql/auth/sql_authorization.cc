@@ -4145,9 +4145,9 @@ bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
    For each table it will retrieve the grant information and will use it
    to check the required access privileges for the fields requested from it.
 */
-bool check_grant_all_columns(THD *thd, Access_bitmask want_access_arg,
+bool check_grant_all_columns(THD &thd, Access_bitmask want_access_arg,
                              Field_iterator_table_ref *fields) {
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   Access_bitmask want_access = want_access_arg;
   const char *table_name = nullptr;
   const char *field_name = nullptr;
@@ -4159,10 +4159,10 @@ bool check_grant_all_columns(THD *thd, Access_bitmask want_access_arg,
      level.
   */
   bool using_column_privileges = false;
-  bool has_roles = thd->security_context()->get_active_roles()->size() > 0;
+  bool has_roles = thd.security_context()->get_active_roles()->size() > 0;
   Grant_table_aggregate aggr;
-  DEBUG_SYNC(thd, "in_check_grant_all_columns");
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  DEBUG_SYNC(&thd, "in_check_grant_all_columns");
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (; !fields->end_of_fields(); fields->next()) {
@@ -4180,8 +4180,8 @@ bool check_grant_all_columns(THD *thd, Access_bitmask want_access_arg,
       if (has_roles) {
         const LEX_CSTRING str_db_name = {db_name, strlen(db_name)};
         const LEX_CSTRING str_table_name = {table_name, strlen(table_name)};
-        aggr = thd->security_context()->table_and_column_acls(str_db_name,
-                                                              str_table_name);
+        aggr = thd.security_context()->table_and_column_acls(str_db_name,
+                                                             str_table_name);
         /* Update it to reflect current role privileges */
         grant->privilege = aggr.table_access;
         /* Reduce remaining privilege requirements */

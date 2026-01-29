@@ -803,7 +803,7 @@ bool check_grant_column(THD &thd, GRANT_INFO *grant, const char *db_name,
 bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
                                      const char *name, size_t length,
                                      Access_bitmask want_privilege);
-bool check_grant_all_columns(THD *thd, Access_bitmask want_access,
+bool check_grant_all_columns(THD &thd, Access_bitmask want_access,
                              Field_iterator_table_ref *fields);
 bool check_grant_routine(THD *thd, Access_bitmask want_access, Table_ref *procs,
                          Acl_type routine_acl_type, bool no_error);
