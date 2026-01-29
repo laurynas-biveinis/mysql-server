@@ -77,7 +77,7 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
                         Func_ptr_array *copy_func, Field **from_field,
                         Field **default_field, bool group, bool modify_item,
                         bool make_copy_field);
-Field *create_tmp_field_from_field(THD *thd, const Field *org_field,
+Field *create_tmp_field_from_field(THD &thd, const Field *org_field,
                                    const char *name, TABLE *table,
                                    Item_field *item);
 

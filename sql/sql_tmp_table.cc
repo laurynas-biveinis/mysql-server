@@ -187,10 +187,10 @@ static bool alloc_record_buffers(THD &thd, TABLE *table);
     new_created field
 */
 
-Field *create_tmp_field_from_field(THD *thd, const Field *org_field,
+Field *create_tmp_field_from_field(THD &thd, const Field *org_field,
                                    const char *name, TABLE *table,
                                    Item_field *item) {
-  Field *new_field = org_field->new_field(thd->mem_root, table);
+  auto *new_field = org_field->new_field(thd.mem_root, table);
   if (new_field == nullptr) return nullptr;
 
   new_field->init(table);
@@ -425,7 +425,7 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
         }
       } else {
         result = create_tmp_field_from_field(
-            thd, item_field->field,
+            *thd, item_field->field,
             orig_item ? orig_item->item_name.ptr()
                       : item_field->item_name.ptr(),
             table,
@@ -461,7 +461,7 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
           *from_field = item_func_sp->get_result_field();
         }
 
-        result = create_tmp_field_from_field(thd, sp_result_field,
+        result = create_tmp_field_from_field(*thd, sp_result_field,
                                              item_func_sp->item_name.ptr(),
                                              table, nullptr);
         if (!result) break;

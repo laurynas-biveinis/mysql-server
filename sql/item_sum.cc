@@ -1875,7 +1875,7 @@ Field *Item_sum_hybrid::create_tmp_field(bool group, TABLE *table) {
   if (args[0]->type() == Item::FIELD_ITEM) {
     field = down_cast<Item_field *>(args[0])->field;
 
-    field = create_tmp_field_from_field(current_thd, field, item_name.ptr(),
+    field = create_tmp_field_from_field(*current_thd, field, item_name.ptr(),
                                         table, nullptr);
     if (field == nullptr) return nullptr;
     field->clear_flag(NOT_NULL_FLAG);
