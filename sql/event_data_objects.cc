@@ -1064,7 +1064,7 @@ bool Event_job_data::execute(THD &thd, bool drop) {
     set_connection_admin_flag(&thd);
   }
 
-  if (check_access(&thd, EVENT_ACL, m_schema_name.str, nullptr, nullptr, false,
+  if (check_access(thd, EVENT_ACL, m_schema_name.str, nullptr, nullptr, false,
                    false)) {
     /*
       This aspect of behavior is defined in the worklog,

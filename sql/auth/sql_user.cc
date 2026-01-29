@@ -174,7 +174,7 @@ bool check_change_password(THD *thd, const char *host, const char *user,
       my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
       return true;
     }
-    if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+    if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                      true, false))
       return true;
 
@@ -182,7 +182,7 @@ bool check_change_password(THD *thd, const char *host, const char *user,
   }
 
   if (retain_current_password) {
-    if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+    if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                      true, true) &&
         !(sctx->check_access(CREATE_USER_ACL, consts::mysql)) &&
         !(sctx->has_global_grant(STRING_WITH_LEN("APPLICATION_PASSWORD_ADMIN"))
@@ -235,12 +235,12 @@ bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
     return true;
 
   /* show if the current user has UPDATE on mysql.* */
-  if (!check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+  if (!check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                     true, true))
     return true;
 
   /* show if the current user has SELECT on mysql.* */
-  if (!check_access(thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr,
+  if (!check_access(*thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr,
                     true, true))
     return true;
 

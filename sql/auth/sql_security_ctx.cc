@@ -1281,7 +1281,7 @@ bool Security_context::has_table_access(Access_bitmask priv,
     if (priv & acls) return true;
   } else {
     /* Global and DB priv check */
-    if (::check_access(m_thd, priv, db.str, &acls, nullptr, false, true))
+    if (::check_access(*m_thd, priv, db.str, &acls, nullptr, false, true))
       return false;
 
     if (priv & acls) return true;

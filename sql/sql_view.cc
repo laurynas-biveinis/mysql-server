@@ -357,11 +357,11 @@ bool create_view_precheck(THD &thd, Table_ref *tables, Table_ref *view,
 
   // Allow creation of views on information_schema only during bootstrap
   if (!is_infoschema_db(view->db)) {
-    if ((check_access(&thd, CREATE_VIEW_ACL, view->db, &view->grant.privilege,
+    if ((check_access(thd, CREATE_VIEW_ACL, view->db, &view->grant.privilege,
                       &view->grant.m_internal, false, false) ||
          check_grant(&thd, CREATE_VIEW_ACL, view, false, 1, false)) ||
         (mode != enum_view_create_mode::VIEW_CREATE_NEW &&
-         (check_access(&thd, DROP_ACL, view->db, &view->grant.privilege,
+         (check_access(thd, DROP_ACL, view->db, &view->grant.privilege,
                        &view->grant.m_internal, false, false) ||
           check_grant(&thd, DROP_ACL, view, false, 1, false))))
       goto err;

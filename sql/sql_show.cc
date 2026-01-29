@@ -253,7 +253,7 @@ bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
 
   // Get user's global and db-level privileges.
   Access_bitmask global_db_privs;
-  if (check_access(thd, SELECT_ACL, dst_db_name, &global_db_privs, nullptr,
+  if (check_access(*thd, SELECT_ACL, dst_db_name, &global_db_privs, nullptr,
                    false, false))
     return true;
 
@@ -299,7 +299,7 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
 
   if (m_temporary) return false;
 
-  if (check_access(thd, SELECT_ACL, dst_table->db, &dst_table->grant.privilege,
+  if (check_access(*thd, SELECT_ACL, dst_table->db, &dst_table->grant.privilege,
                    &dst_table->grant.m_internal, false, false))
     return true; /* Access denied */
 
@@ -457,7 +457,7 @@ bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
       !my_strcasecmp(system_charset_info, show_user->host.str,
                      sctx->priv_host().str);
   if (are_both_users_same ||
-      !check_access(thd, SELECT_ACL, "mysql", nullptr, nullptr, true, false))
+      !check_access(*thd, SELECT_ACL, "mysql", nullptr, nullptr, true, false))
     return mysql_show_create_user(thd, show_user, are_both_users_same);
   return false;
 }
@@ -473,7 +473,7 @@ bool Sql_cmd_show_databases::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_logs::check_privileges(THD *thd) {
-  return check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false);
+  return check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false);
 }
 
 bool Sql_cmd_show_engine_logs::execute_inner(THD *thd) {
@@ -517,7 +517,7 @@ bool Sql_cmd_show_events::check_privileges(THD *thd) {
     - viewing existing events
   */
   if (!is_infoschema_db(db) && !is_perfschema_db(db) &&
-      check_access(thd, EVENT_ACL, db, nullptr, nullptr, false, false))
+      check_access(*thd, EVENT_ACL, db, nullptr, nullptr, false, false))
     return true;
 
   return Sql_cmd_show_schema_base::check_privileges(thd);
@@ -4684,7 +4684,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
 
     // PRIVILEGES
     Access_bitmask col_access;
-    check_access(thd, SELECT_ACL, db_name.str, &tables->grant.privilege,
+    check_access(*thd, SELECT_ACL, db_name.str, &tables->grant.privilege,
                  nullptr, false, tables->schema_table != nullptr);
     col_access = get_column_grant(thd, &tables->grant, db_name.str,
                                   table_name.str, field->field_name) &

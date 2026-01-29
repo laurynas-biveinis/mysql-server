@@ -99,10 +99,10 @@ bool Sql_cmd_alter_table_exchange_partition::execute(THD *thd) {
   /* also check the table to be exchanged with the partition */
   assert(alter_info.flags & Alter_info::ALTER_EXCHANGE_PARTITION);
 
-  if (check_access(thd, priv_needed, first_table->db,
+  if (check_access(*thd, priv_needed, first_table->db,
                    &first_table->grant.privilege,
                    &first_table->grant.m_internal, false, false) ||
-      check_access(thd, priv_needed, first_table->next_local->db,
+      check_access(*thd, priv_needed, first_table->next_local->db,
                    &first_table->next_local->grant.privilege,
                    &first_table->next_local->grant.m_internal, false, false))
     return true;

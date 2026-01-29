@@ -1266,7 +1266,7 @@ bool Sql_cmd_select::precheck(THD *thd) {
   if (tables)
     res = check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false);
   else
-    res = check_access(thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
+    res = check_access(*thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
 
   return res || check_locking_clause_access(*thd, Global_tables_list(tables));
 }
@@ -1281,7 +1281,7 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
     requires FILE_ACL access.
   */
   if (result->needs_file_privilege() &&
-      check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
+      check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
     return true;
 
   if (check_all_table_privileges(thd)) return true;

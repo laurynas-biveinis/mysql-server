@@ -228,7 +228,7 @@ bool check_privileges(THD *thd, const Import_target &t) {
   // recorded there to correctly determine if we have CREATE privilege on
   // the table.
   bool create_access_denied =
-      check_access(thd, CREATE_ACL, tl.db, &tl.grant.privilege,
+      check_access(*thd, CREATE_ACL, tl.db, &tl.grant.privilege,
                    &tl.grant.m_internal, false, false);
   if (create_access_denied) {
     return true;

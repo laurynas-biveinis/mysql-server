@@ -71,7 +71,7 @@ Sql_cmd_create_library::Sql_cmd_create_library(
 
 bool Sql_cmd_create_library::execute(THD *thd) {
   // check DB access
-  if (check_access(thd, CREATE_PROC_ACL, m_name->m_db.str, nullptr, nullptr,
+  if (check_access(*thd, CREATE_PROC_ACL, m_name->m_db.str, nullptr, nullptr,
                    false, false)) {
     return true;
   }

@@ -3737,10 +3737,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
       assert(first_table == all_tables && first_table != nullptr);
       Table_ref *table;
       for (table = first_table; table; table = table->next_local->next_local) {
-        if (check_access(thd, ALTER_ACL | DROP_ACL, table->db,
+        if (check_access(*thd, ALTER_ACL | DROP_ACL, table->db,
                          &table->grant.privilege, &table->grant.m_internal,
                          false, false) ||
-            check_access(thd, INSERT_ACL | CREATE_ACL, table->next_local->db,
+            check_access(*thd, INSERT_ACL | CREATE_ACL, table->next_local->db,
                          &table->next_local->grant.privilege,
                          &table->next_local->grant.m_internal, false, false))
           goto error;
@@ -3968,7 +3968,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           (check_and_convert_db_name(&lex->name, false) !=
            Ident_name_check::OK))
         break;
-      if (check_access(thd, CREATE_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(*thd, CREATE_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
       /*
@@ -3985,7 +3985,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_DROP_DB: {
       if (check_and_convert_db_name(&lex->name, false) != Ident_name_check::OK)
         break;
-      if (check_access(thd, DROP_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(*thd, DROP_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
       res = mysql_rm_db(*thd, to_lex_cstring(lex->name), lex->drop_if_exists);
@@ -3994,7 +3994,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_ALTER_DB: {
       if (check_and_convert_db_name(&lex->name, false) != Ident_name_check::OK)
         break;
-      if (check_access(thd, ALTER_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(*thd, ALTER_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
       /*
@@ -4014,7 +4014,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
     case SQLCOM_CREATE_FUNCTION:  // UDF function
     {
-      if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true, false))
+      if (check_access(*thd, INSERT_ACL, "mysql", nullptr, nullptr, true, false))
         break;
       if (!(res = mysql_create_function(
                 thd, &lex->udf,
@@ -4023,7 +4023,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_CREATE_USER: {
-      if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(*thd, INSERT_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
           check_global_access(*thd, CREATE_USER_ACL))
         break;
@@ -4038,7 +4038,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_DROP_USER: {
-      if (check_access(thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(*thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
           check_global_access(*thd, CREATE_USER_ACL))
         break;
@@ -4050,7 +4050,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_RENAME_USER: {
-      if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
           check_global_access(*thd, CREATE_USER_ACL))
         break;
@@ -4059,7 +4059,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_REVOKE_ALL: {
-      if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
           check_global_access(*thd, CREATE_USER_ACL))
         break;
@@ -4094,7 +4094,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             check_access sets DA error message based on GRANT arguments.
           */
           if (check_access(
-                  thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
+                  *thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
                   first_table ? first_table->db : query_block->db,
                   first_table ? &first_table->grant.privilege : nullptr,
                   first_table ? &first_table->grant.m_internal : nullptr,
@@ -4114,7 +4114,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             return value isn't interesting as we'll check for dynamic global
             privileges later.
           */
-          check_access(thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
+          check_access(*thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
                        first_table ? first_table->db : query_block->db,
                        first_table ? &first_table->grant.privilege : nullptr,
                        first_table ? &first_table->grant.m_internal : nullptr,
@@ -4321,7 +4321,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           !strcmp(sctx->priv_user().str, show_user->user.str) &&
           !my_strcasecmp(system_charset_info, show_user->host.str,
                          sctx->priv_host().str);
-      if (are_both_users_same || !check_access(thd, SELECT_ACL, "mysql",
+      if (are_both_users_same || !check_access(*thd, SELECT_ACL, "mysql",
                                                nullptr, nullptr, true, false))
         res = mysql_show_create_user(thd, show_user, are_both_users_same);
       break;
@@ -4450,7 +4450,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           Ident_name_check::OK)
         goto error;
 
-      if (check_access(thd, CREATE_PROC_ACL, lex->sphead->m_db.str, nullptr,
+      if (check_access(*thd, CREATE_PROC_ACL, lex->sphead->m_db.str, nullptr,
                        nullptr, false, false))
         goto error;
 
@@ -4548,7 +4548,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         udf_func *udf =
             find_udf(lex->spname->m_name.str, lex->spname->m_name.length);
         if (udf) {
-          if (check_access(thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
+          if (check_access(*thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
                            false))
             goto error;
 
@@ -4841,7 +4841,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             is_self) {
           changing_own_password = update_password_only;
           if (second_password) {
-            if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+            if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                              nullptr, true, true) &&
                 !sctx->check_access(CREATE_USER_ACL, consts::mysql.c_str()) &&
                 !(sctx->has_global_grant(
@@ -4854,7 +4854,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
           continue;
         } else if (check_permission) {
-          if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+          if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                            true) &&
               check_global_access(*thd, CREATE_USER_ACL))
             goto error;

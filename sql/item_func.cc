@@ -8979,7 +8979,7 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
 
   // Check access
   Access_bitmask db_access = 0;
-  if (check_access(&thd, SELECT_ACL, schema_name_ptr->ptr(), &db_access,
+  if (check_access(thd, SELECT_ACL, schema_name_ptr->ptr(), &db_access,
                    nullptr, false, true))
     return false;
 
@@ -9229,7 +9229,7 @@ longlong Item_func_can_access_event::val_int() {
   }
 
   // Check access
-  if (check_access(&thd, EVENT_ACL, schema_name_ptr->ptr(), nullptr, nullptr,
+  if (check_access(thd, EVENT_ACL, schema_name_ptr->ptr(), nullptr, nullptr,
                    false, true)) {
     return 0;
   }
@@ -9361,7 +9361,7 @@ longlong Item_func_can_access_column::val_int() {
     my_casedn_str(files_charset_info, table_name_ptr->ptr());
   }
 
-  if (check_access(&thd, SELECT_ACL, schema_name_ptr->ptr(),
+  if (check_access(thd, SELECT_ACL, schema_name_ptr->ptr(),
                    &grant_info.privilege, nullptr, false, true))
     return 0;
 

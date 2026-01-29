@@ -860,7 +860,7 @@ bool has_full_view_routine_access(THD *thd, const char *db,
 bool has_partial_view_routine_access(THD *thd, const char *db,
                                      const char *routine_name,
                                      Acl_type routine_acl_type);
-bool check_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_access(THD &thd, Access_bitmask want_access, const char *db,
                   Access_bitmask *save_priv,
                   GRANT_INTERNAL_INFO *grant_internal_info,
                   bool dont_check_global_grants, bool no_errors);

@@ -431,7 +431,7 @@ bool Grant_validator::validate_dynamic_privileges() {
         for future improvements where all privileges objects have their own
         grant option.
       */
-      if (check_access(m_thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+      if (check_access(*m_thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                        nullptr, true, true) &&
           !sctx->has_global_grant(priv->str, priv->length).second) {
         my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "GRANT OPTION");
@@ -1773,7 +1773,7 @@ bool create_table_precheck(THD *thd, Table_ref *tables,
                   : (CREATE_ACL |
                      (query_block->field_list_is_empty() ? 0 : INSERT_ACL));
 
-  if (check_access(thd, want_priv, create_table->db,
+  if (check_access(*thd, want_priv, create_table->db,
                    &create_table->grant.privilege,
                    &create_table->grant.m_internal, false, false))
     goto err;
@@ -1973,7 +1973,7 @@ bool check_single_table_access(THD *thd, Access_bitmask privilege,
   if (all_tables->security_ctx)
     thd->set_security_context(all_tables->security_ctx);
 
-  if (check_access(thd, privilege, all_tables->db, &all_tables->grant.privilege,
+  if (check_access(*thd, privilege, all_tables->db, &all_tables->grant.privilege,
                    &all_tables->grant.m_internal, false, no_errors))
     goto deny;
 
@@ -2021,7 +2021,7 @@ bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
   else {
     DBUG_PRINT("info", ("Checking routine %s.%s for schema level access.", db,
                         tables->table_name));
-    if (check_access(thd, want_access, db, &tables->grant.privilege,
+    if (check_access(*thd, want_access, db, &tables->grant.privilege,
                      &tables->grant.m_internal, false, no_errors))
 
       return true;
@@ -2052,7 +2052,7 @@ bool check_some_access(THD *thd, Access_bitmask want_access, Table_ref *table) {
   /* This loop will work as long as we have less than 32 privileges */
   for (access = 1; access < want_access; access <<= 1) {
     if (access & want_access) {
-      if (!check_access(thd, access, table->db, &table->grant.privilege,
+      if (!check_access(*thd, access, table->db, &table->grant.privilege,
                         &table->grant.m_internal, false, true) &&
           !check_grant(thd, access, table, false, 1, true))
         return false;
@@ -2124,7 +2124,7 @@ bool has_partial_view_routine_access(THD *thd, const char *db,
     return true;
 
   Access_bitmask save_priv;
-  if (!check_access(thd, SHOW_PROC_ACLS, db, &save_priv, nullptr, false,
+  if (!check_access(*thd, SHOW_PROC_ACLS, db, &save_priv, nullptr, false,
                     true) ||
       (save_priv & SHOW_PROC_ACLS))
     return true;
@@ -2159,11 +2159,11 @@ bool has_partial_view_routine_access(THD *thd, const char *db,
     @retval true Access denied. The DA is set if no_error = false!
 */
 
-bool check_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_access(THD &thd, Access_bitmask want_access, const char *db,
                   Access_bitmask *save_priv,
                   GRANT_INTERNAL_INFO *grant_internal_info,
                   bool dont_check_global_grants, bool no_errors) {
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   Access_bitmask db_access;
   const std::string &db_name = db ? db : "";
 
@@ -2191,8 +2191,8 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
     dummy = 0;
   }
 
-  THD_STAGE_INFO(thd, stage_checking_permissions);
-  if ((!db || !db[0]) && !thd->db().str && !dont_check_global_grants) {
+  THD_STAGE_INFO(&thd, stage_checking_permissions);
+  if ((!db || !db[0]) && !thd.db().str && !dont_check_global_grants) {
     DBUG_PRINT("error", ("No database"));
     if (!no_errors) my_error(ER_NO_DB_ERROR, MYF(0)); /* purecov: tested */
     return true;                                      /* purecov: tested */
@@ -2236,10 +2236,9 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
       2. Change db access if it isn't current db which is being addressed
     */
     if (!(sctx->check_access(SELECT_ACL, db_name))) {
-      if (db &&
-          (!thd->db().str || db_is_pattern || strcmp(db, thd->db().str))) {
+      if (db && (!thd.db().str || db_is_pattern || strcmp(db, thd.db().str))) {
         db_access =
-            sctx->check_db_level_access(thd, db, strlen(db), db_is_pattern);
+            sctx->check_db_level_access(&thd, db, strlen(db), db_is_pattern);
       } else {
         /* get access for current db */
         db_access = sctx->current_db_access();
@@ -2259,14 +2258,14 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
       (!db && dont_check_global_grants)) {  // We can never grant this
     DBUG_PRINT("error", ("No possible access"));
     if (!no_errors) {
-      if (thd->password == 2)
+      if (thd.password == 2)
         my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
                  sctx->priv_user().str, sctx->priv_host().str);
       else
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
                  sctx->priv_host().str,
-                 (thd->password ? ER_THD(thd, ER_YES)
-                                : ER_THD(thd, ER_NO))); /* purecov: tested */
+                 (thd.password ? ER_THD(&thd, ER_YES)
+                               : ER_THD(&thd, ER_NO))); /* purecov: tested */
     }
     return true; /* purecov: tested */
   }
@@ -2279,8 +2278,8 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
     return false;
   }
 
-  if (db && (!thd->db().str || db_is_pattern || strcmp(db, thd->db().str)))
-    db_access = sctx->check_db_level_access(thd, db, strlen(db), db_is_pattern);
+  if (db && (!thd.db().str || db_is_pattern || strcmp(db, thd.db().str)))
+    db_access = sctx->check_db_level_access(&thd, db, strlen(db), db_is_pattern);
   else
     db_access = sctx->current_db_access();
   DBUG_PRINT("info", ("db_access: %" PRIu32 "  want_access: %" PRIu32,
@@ -2324,7 +2323,7 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
   if (!no_errors)
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
              sctx->priv_host().str,
-             (db ? db : (thd->db().str ? thd->db().str : "unknown")));
+             (db ? db : (thd.db().str ? thd.db().str : "unknown")));
   return true;
 }
 
@@ -2408,7 +2407,7 @@ bool check_table_access(THD &thd, Access_bitmask requirements,
 
     thd.set_security_context(sctx);
 
-    if (check_access(&thd, want_access, table_ref->get_db_name(),
+    if (check_access(thd, want_access, table_ref->get_db_name(),
                      &table_ref->grant.privilege, &table_ref->grant.m_internal,
                      false, no_errors))
       goto deny;
@@ -5689,7 +5688,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
@@ -5765,7 +5764,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
@@ -5825,7 +5824,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
@@ -5890,7 +5889,7 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
@@ -5949,7 +5948,7 @@ err:
 
 bool is_privileged_user_for_credential_change(THD *thd) {
   if (thd->slave_thread) return true;
-  return (!check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+  return (!check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                         nullptr, true, true) ||
           thd->security_context()->check_access(CREATE_USER_ACL,
                                                 consts::mysql.c_str(), false));
@@ -6024,7 +6023,7 @@ bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
        enough so checking whether user has REFERENCES_ACL privilege
        at table level here.
       */
-      if ((check_access(thd, REFERENCES_ACL, parent_table.db,
+      if ((check_access(*thd, REFERENCES_ACL, parent_table.db,
                         &parent_table.grant.privilege,
                         &parent_table.grant.m_internal, false, true) ||
            check_grant(thd, REFERENCES_ACL, &parent_table, false, 1, true)) ||
@@ -6532,7 +6531,7 @@ bool mysql_alter_or_clear_default_roles(THD *thd, role_enum role_type,
               0 ||
           strcmp(thd->security_context()->priv_host().str, user->host.str) !=
               0) {
-        if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+        if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                          nullptr, true, true) &&
             check_global_access(*thd, CREATE_USER_ACL)) {
           my_error(ER_ACCESS_DENIED_ERROR, MYF(0), user->user.str,

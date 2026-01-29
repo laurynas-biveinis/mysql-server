@@ -248,7 +248,7 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
   {
     partition_info *part_info = thd->lex->part_info;
     if (part_info != nullptr && has_external_data_or_index_dir(*part_info) &&
-        check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
+        check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
 
       return true;
   }
@@ -264,10 +264,10 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
   assert(alter_info.new_db_name.str);
   assert(!(alter_info.flags & Alter_info::ALTER_EXCHANGE_PARTITION));
   assert(!(alter_info.flags & Alter_info::ALTER_ADMIN_PARTITION));
-  if (check_access(thd, priv_needed, first_table->db,
+  if (check_access(*thd, priv_needed, first_table->db,
                    &first_table->grant.privilege,
                    &first_table->grant.m_internal, false, false) ||
-      check_access(thd, INSERT_ACL | CREATE_ACL, alter_info.new_db_name.str,
+      check_access(*thd, INSERT_ACL | CREATE_ACL, alter_info.new_db_name.str,
                    &priv,
                    nullptr, /* Don't use first_tab->grant with sel_lex->db */
                    false, false))
@@ -388,7 +388,7 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
   /* first table of first Query_block */
   Table_ref *table_list = query_block->get_table_list();
 
-  if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
+  if (check_access(*thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))
     return true;
 
@@ -434,7 +434,7 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
 
   Table_ref *table_list = thd->lex->query_block->get_table_list();
 
-  if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
+  if (check_access(*thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))
     return true;
 

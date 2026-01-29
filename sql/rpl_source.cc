@@ -147,7 +147,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
 
   CONDITIONAL_SYNC_POINT("begin_register_replica");
 
-  if (check_access(thd, REPL_SLAVE_ACL, any_db, nullptr, nullptr, false, false))
+  if (check_access(*thd, REPL_SLAVE_ACL, any_db, nullptr, nullptr, false, false))
     return 1;
 
   thd->rpl_thd_ctx.dump_thread_user =
