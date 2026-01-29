@@ -1377,7 +1377,7 @@ bool Security_context::has_column_access(Access_bitmask priv,
   }
 
   for (auto column : columns) {
-    if (check_column_grant_in_table_ref(m_thd, &tables, column.data(),
+    if (check_column_grant_in_table_ref(*m_thd, &tables, column.data(),
                                         column.length(), priv))
       return false;
   }

@@ -797,10 +797,10 @@ int mysql_table_grant(THD *thd, Table_ref *table, List<LEX_USER> &user_list,
                       bool revoke, bool all_current_privileges);
 bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
                  bool any_combination_will_do, uint number, bool no_errors);
-bool check_grant_column(THD *thd, GRANT_INFO *grant, const char *db_name,
+bool check_grant_column(THD &thd, GRANT_INFO *grant, const char *db_name,
                         const char *table_name, const char *name, size_t length,
                         Security_context *sctx, Access_bitmask want_privilege);
-bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
+bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
                                      const char *name, size_t length,
                                      Access_bitmask want_privilege);
 bool check_grant_all_columns(THD *thd, Access_bitmask want_access,

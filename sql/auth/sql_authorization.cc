@@ -3987,7 +3987,7 @@ err:
     true  access denied
 */
 
-bool check_grant_column(THD *thd, GRANT_INFO *grant, const char *db_name,
+bool check_grant_column(THD &thd, GRANT_INFO *grant, const char *db_name,
                         const char *table_name, const char *name, size_t length,
                         Security_context *sctx, Access_bitmask want_privilege) {
   GRANT_TABLE *grant_table;
@@ -3999,7 +3999,7 @@ bool check_grant_column(THD *thd, GRANT_INFO *grant, const char *db_name,
   // Adjust wanted privileges based on privileges granted to table:
   want_privilege &= ~grant->privilege;
   if (!want_privilege) return false;  // Already checked
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   /* reload table if someone has modified any grants */
@@ -4067,7 +4067,7 @@ err:
   @returns false if success, true if error (access denied)
 */
 
-bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
+bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
                                      const char *name, size_t length,
                                      Access_bitmask want_privilege) {
   DBUG_TRACE;
@@ -4076,7 +4076,7 @@ bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
   const char *table_name;
   Security_context *sctx = (table_ref->security_ctx != nullptr)
                                ? table_ref->security_ctx
-                               : thd->security_context();
+                               : thd.security_context();
 
   assert(want_privilege);
 
@@ -4092,7 +4092,7 @@ bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
     db_name = table_ref->db;
     table_name = table_ref->table_name;
     if (table_ref->belong_to_view &&
-        thd->lex->sql_command == SQLCOM_SHOW_FIELDS) {
+        thd.lex->sql_command == SQLCOM_SHOW_FIELDS) {
       if (sctx->get_active_roles()->size() > 0) {
         if (!grant->grant_table) view_privs = grant->privilege;
         view_privs |= sctx->table_acl({db_name, strlen(db_name)},
@@ -4100,7 +4100,7 @@ bool check_column_grant_in_table_ref(THD *thd, Table_ref *table_ref,
         DBUG_PRINT("info", ("Found role privileges for %s.%s : %" PRIu32,
                             db_name, table_name, view_privs));
       } else
-        view_privs = get_column_grant(thd, grant, db_name, table_name, name);
+        view_privs = get_column_grant(&thd, grant, db_name, table_name, name);
       if (view_privs & VIEW_ANY_ACL) {
         return false;
       }

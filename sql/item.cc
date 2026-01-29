@@ -1366,7 +1366,7 @@ bool Item_field::check_column_privileges(uchar *arg) {
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
       thd, context->view_error_handler, context->view_error_handler_arg);
-  if (check_column_grant_in_table_ref(thd, m_table_ref, field_name,
+  if (check_column_grant_in_table_ref(*thd, m_table_ref, field_name,
                                       strlen(field_name),
                                       thd->want_privilege)) {
     return true;
@@ -1394,7 +1394,7 @@ bool Item_view_ref::check_column_privileges(uchar *arg) {
 
   assert(strlen(m_table_ref->get_table_name()) > 0);
 
-  if (check_column_grant_in_table_ref(thd, m_table_ref, field_name,
+  if (check_column_grant_in_table_ref(*thd, m_table_ref, field_name,
                                       strlen(field_name), thd->want_privilege))
     return true;
 
@@ -9726,7 +9726,7 @@ bool Item_trigger_field::fix_fields(THD *thd, Item **) {
 
     if (table_grants) {
       if (check_grant_column(
-              thd, table_grants, triggers->get_subject_table()->s->db.str,
+              *thd, table_grants, triggers->get_subject_table()->s->db.str,
               triggers->get_subject_table()->s->table_name.str, field_name,
               strlen(field_name), thd->security_context(), want_privilege))
         return true;
@@ -9767,7 +9767,7 @@ void Item_trigger_field::bind_fields() {
 bool Item_trigger_field::check_column_privileges(uchar *arg) {
   THD *const thd = pointer_cast<THD *>(arg);
   TABLE *table = triggers->get_subject_table();
-  if (check_grant_column(thd, table_grants, table->s->db.str,
+  if (check_grant_column(*thd, table_grants, table->s->db.str,
                          table->s->table_name.str, field_name,
                          strlen(field_name), thd->security_context(),
                          want_privilege))
