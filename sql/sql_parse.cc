@@ -2311,7 +2311,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       query_logger.general_log_print(thd, command, "%s %s",
                                      table_list.table_name, fields);
       if (open_temporary_tables(thd, &table_list)) break;
-      if (check_table_access(thd, SELECT_ACL, &table_list, true, UINT_MAX,
+      if (check_table_access(*thd, SELECT_ACL, &table_list, true, UINT_MAX,
                              false))
         break;
       thd->lex->sql_command = SQLCOM_SHOW_FIELDS;
@@ -3769,7 +3769,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     }
     case SQLCOM_CHECKSUM: {
       assert(first_table == all_tables && first_table != nullptr);
-      if (check_table_access(thd, SELECT_ACL, all_tables, false, UINT_MAX,
+      if (check_table_access(*thd, SELECT_ACL, all_tables, false, UINT_MAX,
                              false))
         goto error; /* purecov: inspected */
 
@@ -3798,7 +3798,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_DROP_TABLE: {
       assert(first_table == all_tables && first_table != nullptr);
       if (!lex->drop_temporary) {
-        if (check_table_access(thd, DROP_ACL, all_tables, false, UINT_MAX,
+        if (check_table_access(*thd, DROP_ACL, all_tables, false, UINT_MAX,
                                false))
           goto error; /* purecov: inspected */
       }
@@ -3825,7 +3825,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_SET_OPTION: {
       List<set_var_base> *lex_var_list = &lex->var_list;
 
-      if (check_table_access(thd, SELECT_ACL, all_tables, false, UINT_MAX,
+      if (check_table_access(*thd, SELECT_ACL, all_tables, false, UINT_MAX,
                              false))
         goto error;
 
@@ -4245,7 +4245,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
       if (first_table && lex->type & REFRESH_READ_LOCK) {
         /* Check table-level privileges. */
-        if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
+        if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
         if (flush_tables_with_read_lock(thd, all_tables)) goto error;
@@ -4253,7 +4253,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         break;
       } else if (first_table && lex->type & REFRESH_FOR_EXPORT) {
         /* Check table-level privileges. */
-        if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
+        if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
         if (flush_tables_for_export(thd, all_tables)) goto error;
@@ -4631,7 +4631,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_DROP_VIEW: {
-      if (check_table_access(thd, DROP_ACL, all_tables, false, UINT_MAX, false))
+      if (check_table_access(*thd, DROP_ACL, all_tables, false, UINT_MAX, false))
         goto error;
       /* Conditionally writes to binlog. */
       res = mysql_drop_view(thd, first_table);
@@ -5120,7 +5120,7 @@ bool show_precheck(THD *thd, LEX *lex, bool lock [[maybe_unused]]) {
   assert(lex->sql_command == SQLCOM_SHOW_CREATE_USER);
   Table_ref *const tables = lex->query_tables;
   if (tables != nullptr) {
-    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
       return true;
   }
   return false;

@@ -229,7 +229,7 @@ bool Sql_cmd_ddl_trigger_common::check_trg_priv_on_subj_table(
   thd->lex->query_tables_own_last = nullptr;
 
   bool err_status =
-      check_table_access(thd, TRIGGER_ACL, table, false, 1, false);
+      check_table_access(*thd, TRIGGER_ACL, table, false, 1, false);
 
   thd->lex->query_tables_own_last = save_query_tables_own_last;
 

@@ -213,7 +213,7 @@ static void view_store_create_info(const THD &thd, Table_ref *table,
 bool Sql_cmd_show::check_privileges(THD *thd) {
   // If SHOW command is represented by a plan, ensure user has privileges:
   if (lex->query_tables == nullptr) return false;
-  return check_table_access(thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
+  return check_table_access(*thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
                             false);
 }
 
@@ -245,7 +245,7 @@ bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
 bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
   Table_ref *const tables = thd->lex->query_tables;
 
-  if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+  if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true;
 
   const char *dst_db_name = thd->lex->query_block->db;
@@ -291,7 +291,7 @@ bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
 bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
   Table_ref *const table = thd->lex->query_tables;
 
-  if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
+  if (check_table_access(*thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
 
   Table_ref *dst_table = table->schema_query_block->get_table_list();
@@ -397,7 +397,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
   DBUG_PRINT("debug", ("lex->only_view: %d, table: %s.%s", lex->only_view,
                        tbl->db, tbl->table_name));
   if (lex->only_view) {
-    if (check_table_access(thd, SELECT_ACL, tbl, false, 1, false)) {
+    if (check_table_access(*thd, SELECT_ACL, tbl, false, 1, false)) {
       DBUG_PRINT("debug", ("check_table_access failed"));
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
                thd->security_context()->priv_user().str,
@@ -465,7 +465,7 @@ bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
 bool Sql_cmd_show_databases::check_privileges(THD *thd) {
   Table_ref *const table = thd->lex->query_tables;
 
-  if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
+  if (check_table_access(*thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
 
   return (specialflag & SPECIAL_SKIP_SHOW_DB) &&
@@ -3043,8 +3043,8 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
 
       if (for_show_create_stmt) {
         redact_par =
-            check_table_access(thd, CREATE_ACL, table_list, false, 1, true) &&
-            check_table_access(thd, ALTER_ACL, table_list, false, 1, true);
+            check_table_access(*thd, CREATE_ACL, table_list, false, 1, true) &&
+            check_table_access(*thd, ALTER_ACL, table_list, false, 1, true);
 
         parsed_engine_attr = Json_dom::parse(
             share->engine_attribute.str, share->engine_attribute.length,
@@ -5974,7 +5974,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
 
   if (!lst) return true;
 
-  if (check_table_access(thd, TRIGGER_ACL, lst, false, 1, true)) {
+  if (check_table_access(*thd, TRIGGER_ACL, lst, false, 1, true)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "TRIGGER");
     return true;
   }

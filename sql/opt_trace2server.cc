@@ -383,7 +383,7 @@ void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
   view->security_ctx = nullptr;  // no SUID context for view
   // no SUID context for THD
   thd->set_security_context(&thd->m_main_security_ctx);
-  const int rc = check_table_access(thd, SHOW_VIEW_ACL, view, false, 1, true);
+  const int rc = check_table_access(*thd, SHOW_VIEW_ACL, view, false, 1, true);
 
   view->security_ctx = backup_table_sctx;
   thd->set_security_context(backup_thd_sctx);
@@ -453,8 +453,8 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
       */
 
       bool rc =
-          check_table_access(thd, SELECT_ACL, t, false, 1, true) ||  // (1)
-          ((t->grant.privilege & SELECT_ACL) == 0);                  // (2)
+          check_table_access(*thd, SELECT_ACL, t, false, 1, true) ||  // (1)
+          ((t->grant.privilege & SELECT_ACL) == 0);                   // (2)
       if (t->is_view()) {
         /*
           It's a view which has already been opened: we are executing a
@@ -462,7 +462,7 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
           tables. So underlying tables will be automatically checked in the
           present function, but we need an explicit check of SHOW VIEW:
         */
-        rc |= check_table_access(thd, SHOW_VIEW_ACL, t, false, 1, true);
+        rc |= check_table_access(*thd, SHOW_VIEW_ACL, t, false, 1, true);
       }
       t->security_ctx = backup_table_sctx;
       t->grant = backup_grant_info;

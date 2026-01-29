@@ -9000,7 +9000,7 @@ static bool check_table_and_trigger_access(Item **args, bool check_trigger_acl,
   {
     // Check trigger access
     if (check_trigger_acl &&
-        check_table_access(&thd, TRIGGER_ACL, &table_list, false, 1, true))
+        check_table_access(thd, TRIGGER_ACL, &table_list, false, 1, true))
       return false;
   }
 
@@ -9498,7 +9498,7 @@ longlong Item_func_can_access_view::val_int() {
   table_list.table_name = table_name_ptr->ptr();
   table_list.table_name_length = table_name_ptr->length();
 
-  if (!check_table_access(&thd, (SHOW_VIEW_ACL | SELECT_ACL), &table_list,
+  if (!check_table_access(thd, (SHOW_VIEW_ACL | SELECT_ACL), &table_list,
                           false, 1, true))
     return 1;
 

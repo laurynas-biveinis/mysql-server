@@ -1468,9 +1468,9 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
 
     assert(view_tables == nullptr || view_tables->security_ctx == nullptr);
 
-    if (check_table_access(thd, SELECT_ACL, view_tables, false, UINT_MAX,
+    if (check_table_access(*thd, SELECT_ACL, view_tables, false, UINT_MAX,
                            true) ||
-        check_table_access(thd, SHOW_VIEW_ACL, &view_no_suid, false, UINT_MAX,
+        check_table_access(*thd, SHOW_VIEW_ACL, &view_no_suid, false, UINT_MAX,
                            true))
       view_ref->view_no_explain = true;
 
@@ -1487,7 +1487,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
       // SHOW CREATE statement should be allowed on views created in
       // information_schema
       if (!is_infoschema_db(view_ref->db) &&
-          check_table_access(thd, SHOW_VIEW_ACL, view_ref, false, UINT_MAX,
+          check_table_access(*thd, SHOW_VIEW_ACL, view_ref, false, UINT_MAX,
                              false)) {
         result = true;
         return true;

@@ -168,7 +168,7 @@ bool Sql_cmd_delete::precheck(THD *thd) {
     Table_ref *aux_tables = delete_tables->first;
     Table_ref **save_query_tables_own_last = lex->query_tables_own_last;
 
-    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
       return true;
 
     /*
@@ -177,7 +177,7 @@ bool Sql_cmd_delete::precheck(THD *thd) {
       call check_table_access() safely.
     */
     lex->query_tables_own_last = nullptr;
-    if (check_table_access(thd, DELETE_ACL, aux_tables, false, UINT_MAX,
+    if (check_table_access(*thd, DELETE_ACL, aux_tables, false, UINT_MAX,
                            false)) {
       lex->query_tables_own_last = save_query_tables_own_last;
       return true;

@@ -1205,7 +1205,7 @@ static bool check_locking_clause_access(THD &thd, Global_tables_list tables) {
       for (Access_bitmask allowed_priv :
            {UPDATE_ACL, DELETE_ACL, LOCK_TABLES_ACL}) {
         const auto priv = SELECT_ACL | allowed_priv;
-        if (!check_table_access(&thd, priv, table_ref, false, 1, true)) {
+        if (!check_table_access(thd, priv, table_ref, false, 1, true)) {
           access_is_granted = true;
           // No need to check for other privileges for this table.
           // However, we still need to check privileges for other tables.
@@ -1264,7 +1264,7 @@ bool Sql_cmd_select::precheck(THD *thd) {
 
   bool res;
   if (tables)
-    res = check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false);
+    res = check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false);
   else
     res = check_access(thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
 

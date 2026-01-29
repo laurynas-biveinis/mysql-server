@@ -63,7 +63,7 @@ bool Sql_cmd_call::precheck(THD *thd) {
     return true;
 
   // Check SELECT privileges for any subqueries
-  if (check_table_access(thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
+  if (check_table_access(*thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
                          false))
     return true;
   return false;

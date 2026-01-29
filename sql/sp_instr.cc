@@ -353,7 +353,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
     if (open_temporary_tables(thd, m_lex->query_tables)) {
       return true;
     }
-    if (check_table_access(thd, SELECT_ACL, m_lex->query_tables, false,
+    if (check_table_access(*thd, SELECT_ACL, m_lex->query_tables, false,
                            UINT_MAX, false)) {
       return true;
     }

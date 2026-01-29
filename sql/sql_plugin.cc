@@ -2256,7 +2256,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
   Table_ref tables("mysql", "plugin", TL_WRITE);
 
   if (!opt_noacl &&
-      check_table_access(&thd, INSERT_ACL, &tables, false, 1, false))
+      check_table_access(thd, INSERT_ACL, &tables, false, 1, false))
     return true;
 
   if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
@@ -2480,7 +2480,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   Table_ref tables("mysql", 5, "plugin", 6, "plugin", TL_WRITE);
 
   if (!opt_noacl &&
-      check_table_access(&thd, DELETE_ACL, &tables, false, 1, false)) {
+      check_table_access(thd, DELETE_ACL, &tables, false, 1, false)) {
     assert(thd.is_error());
     return true;
   }

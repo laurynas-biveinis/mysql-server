@@ -1734,7 +1734,7 @@ bool lock_tables_precheck(THD *thd, Table_ref *tables) {
        table = table->next_global) {
     if (is_temporary_table(table)) continue;
 
-    if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, table, false, 1,
+    if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, table, false, 1,
                            false))
       return true;
   }
@@ -1815,7 +1815,7 @@ bool create_table_precheck(THD *thd, Table_ref *tables,
       Bug#12771903.
     */
 
-    if (check_table_access(thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
+    if (check_table_access(*thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
                            lex->create_info->merge_list.first, false, UINT_MAX,
                            false))
       goto err;
@@ -1828,10 +1828,10 @@ bool create_table_precheck(THD *thd, Table_ref *tables,
   if (!query_block->fields.empty()) {
     /* Check permissions for used tables in CREATE TABLE ... SELECT */
     if (tables &&
-        check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+        check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
       goto err;
   } else if (lex->create_info->options & HA_LEX_CREATE_TABLE_LIKE) {
-    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
       goto err;
   }
 
@@ -1932,7 +1932,7 @@ bool check_one_table_access(THD *thd, Access_bitmask privilege,
         return true; /* purecov: inspected */
       subquery_table = subquery_table->next_global;
     }
-    if (subquery_table && check_table_access(thd, SELECT_ACL, subquery_table,
+    if (subquery_table && check_table_access(*thd, SELECT_ACL, subquery_table,
                                              false, UINT_MAX, false))
       return true;
   }
@@ -2362,16 +2362,16 @@ bool check_access(THD *thd, Access_bitmask want_access, const char *db,
       be checked also.
 */
 
-bool check_table_access(THD *thd, Access_bitmask requirements,
+bool check_table_access(THD &thd, Access_bitmask requirements,
                         Table_ref *tables,
                         bool any_combination_of_privileges_will_do, uint number,
                         bool no_errors) {
   DBUG_TRACE;
   Table_ref *org_tables = tables;
-  Table_ref *first_not_own_table = thd->lex->first_not_own_table();
+  Table_ref *first_not_own_table = thd.lex->first_not_own_table();
   uint i = 0;
-  Security_context *sctx = thd->security_context();
-  Security_context *backup_ctx = thd->security_context();
+  auto *sctx = thd.security_context();
+  auto *backup_ctx = thd.security_context();
 
   /*
     The check that first_not_own_table is not reached is for the case when
@@ -2398,7 +2398,7 @@ bool check_table_access(THD *thd, Access_bitmask requirements,
       element from the main query block.
     */
     assert(!table_ref->schema_table_reformed ||
-           table_ref == thd->lex->query_block->get_table_list());
+           table_ref == thd.lex->query_block->get_table_list());
 
     DBUG_PRINT("info",
                ("table: %s derived: %d  view: %d", table_ref->table_name,
@@ -2406,20 +2406,20 @@ bool check_table_access(THD *thd, Access_bitmask requirements,
 
     if (table_ref->is_internal()) continue;
 
-    thd->set_security_context(sctx);
+    thd.set_security_context(sctx);
 
-    if (check_access(thd, want_access, table_ref->get_db_name(),
+    if (check_access(&thd, want_access, table_ref->get_db_name(),
                      &table_ref->grant.privilege, &table_ref->grant.m_internal,
                      false, no_errors))
       goto deny;
   }
-  thd->set_security_context(backup_ctx);
+  thd.set_security_context(backup_ctx);
 
   DBUG_EXECUTE_IF("force_check_table_access_return_ok", return false;);
-  return check_grant(thd, requirements, org_tables,
+  return check_grant(&thd, requirements, org_tables,
                      any_combination_of_privileges_will_do, number, no_errors);
 deny:
-  thd->set_security_context(backup_ctx);
+  thd.set_security_context(backup_ctx);
   return true;
 }
 

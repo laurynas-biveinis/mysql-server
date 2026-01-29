@@ -310,7 +310,7 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
       Bug#12771903.
     */
 
-    if (check_table_access(thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
+    if (check_table_access(*thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
                            create_info.merge_list.first, false, UINT_MAX,
                            false))
       return true;

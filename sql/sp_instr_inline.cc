@@ -611,7 +611,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
       return true;
     }
 
-    check_table_access(thd, SELECT_ACL, thd->lex->query_tables, false, UINT_MAX,
+    check_table_access(*thd, SELECT_ACL, thd->lex->query_tables, false, UINT_MAX,
                        false);
 
     if (thd->is_error() ||
@@ -1254,7 +1254,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
       thd->lex->query_tables->grant =
           sp_name_resolution_ctx->first_name_resolution_table->grant;
     } else {
-      check_table_access(thd, SELECT_ACL, thd->lex->query_tables, false,
+      check_table_access(*thd, SELECT_ACL, thd->lex->query_tables, false,
                          UINT_MAX, false);
     }
   }

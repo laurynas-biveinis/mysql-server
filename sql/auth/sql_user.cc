@@ -287,7 +287,7 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   Table_ref table_list("mysql", "user", TL_READ, MDL_SHARED_READ_ONLY);
   if (are_both_users_same) {
     hide_password_hash =
-        check_table_access(thd, SELECT_ACL, &table_list, false, UINT_MAX, true);
+        check_table_access(*thd, SELECT_ACL, &table_list, false, UINT_MAX, true);
   }
 
   /*

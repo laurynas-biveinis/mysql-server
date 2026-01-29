@@ -1012,7 +1012,7 @@ static bool mysql_test_set_fields(THD &thd,
   assert(stmt->m_arena.is_stmt_prepare());
 
   if (tables &&
-      check_table_access(&thd, SELECT_ACL, tables, false, UINT_MAX, false))
+      check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true; /* purecov: inspected */
 
   if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))

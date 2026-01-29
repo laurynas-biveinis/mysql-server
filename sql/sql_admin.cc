@@ -1939,7 +1939,7 @@ bool Sql_cmd_analyze_table::execute(THD *thd) {
   const thr_lock_type lock_type = TL_READ_NO_INSERT;
   DBUG_TRACE;
 
-  if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table, false,
+  if (check_table_access(*thd, SELECT_ACL | INSERT_ACL, first_table, false,
                          UINT_MAX, false))
     goto error;
 
@@ -1978,7 +1978,7 @@ bool Sql_cmd_check_table::execute(THD *thd) {
   bool res = true;
   DBUG_TRACE;
 
-  if (check_table_access(thd, SELECT_ACL, first_table, true, UINT_MAX, false))
+  if (check_table_access(*thd, SELECT_ACL, first_table, true, UINT_MAX, false))
     goto error; /* purecov: inspected */
   thd->enable_slow_log = opt_log_slow_admin_statements;
 
@@ -2019,7 +2019,7 @@ static bool check_optimize_table_access(THD &thd) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "OPTIMIZE_LOCAL_TABLE");
       return true;
     }
-  } else if (check_table_access(&thd, SELECT_ACL | INSERT_ACL, first_table,
+  } else if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table,
                                 false, UINT_MAX, false))
     return true;
 
@@ -2058,7 +2058,7 @@ bool Sql_cmd_repair_table::execute(THD *thd) {
   bool res = true;
   DBUG_TRACE;
 
-  if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table, false,
+  if (check_table_access(*thd, SELECT_ACL | INSERT_ACL, first_table, false,
                          UINT_MAX, false))
     goto error; /* purecov: inspected */
   thd->enable_slow_log = opt_log_slow_admin_statements;
