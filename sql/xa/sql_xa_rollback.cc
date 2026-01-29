@@ -138,9 +138,9 @@ bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD *thd) {
   this->assign_xid_to_thd(thd);
   if (tc_log == nullptr) {
     this->m_result =
-        trx_coordinator::rollback_detached_by_xid(thd) || this->m_result;
+        trx_coordinator::rollback_detached_by_xid(*thd) || this->m_result;
   } else {
-    this->m_result = tc_log->rollback(thd, /* all */ true) || this->m_result;
+    this->m_result = tc_log->rollback(*thd, /* all */ true) || this->m_result;
   }
 
   this->exit_commit_order(thd);

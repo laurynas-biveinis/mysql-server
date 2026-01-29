@@ -233,9 +233,9 @@ int process_xa_prepare(THD *thd) {
     DBUG_EXECUTE_IF("simulate_xa_failure_prepare", { return error = 1; });
 
     if (tc_log) {
-      if ((error = tc_log->prepare(thd, /* all */ true)) != 0) return error;
+      if ((error = tc_log->prepare(*thd, /* all */ true)) != 0) return error;
     } else if ((error = trx_coordinator::set_prepared_in_tc_in_engines(
-                    thd, /* all */ true)) != 0)
+                    *thd, /* all */ true)) != 0)
       return error;
 
     assert(thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));

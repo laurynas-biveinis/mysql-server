@@ -55,7 +55,7 @@ namespace trx_coordinator {
 
   @return false if execution succeeded, true otherwise.
  */
-bool commit_detached_by_xid(THD *thd, bool run_after_commit = true);
+bool commit_detached_by_xid(THD &thd, bool run_after_commit = true);
 /**
   Rolls back detached XA transaction by XID in all storage engines.
 
@@ -63,7 +63,7 @@ bool commit_detached_by_xid(THD *thd, bool run_after_commit = true);
 
   @return false if execution succeeded, true otherwise.
  */
-bool rollback_detached_by_xid(THD *thd);
+bool rollback_detached_by_xid(THD &thd);
 /**
   Commits the underlying transaction in storage engines.
 
@@ -82,7 +82,7 @@ bool rollback_detached_by_xid(THD *thd);
   @return false if the transaction was committed, true if an error
           occurred.
 */
-bool commit_in_engines(THD *thd, bool all = false,
+bool commit_in_engines(THD &thd, bool all = false,
                        bool run_after_commit = true);
 /**
   Rolls back the underlying transaction in storage engines.
@@ -99,7 +99,7 @@ bool commit_in_engines(THD *thd, bool all = false,
   @return false if the transaction was rolled back, true if an error
           occurred.
 */
-bool rollback_in_engines(THD *thd, bool all = false);
+bool rollback_in_engines(THD &thd, bool all = false);
 
 /**
   Marks the underlying transaction as `PREPARED_IN_TC` in storage engines.
@@ -116,7 +116,7 @@ bool rollback_in_engines(THD *thd, bool all = false);
   @return 0 id the transaction was marked as `PREPARED_IN_TC` in
           storage engines, error code otherwise.
  */
-int set_prepared_in_tc_in_engines(THD *thd, bool all = false);
+int set_prepared_in_tc_in_engines(THD &thd, bool all = false);
 /**
   Checks whether or not the underlying statement should trigger setting the
   transaction to `PREPARED_IN_TC` state. The accepted statemets are:
@@ -127,7 +127,7 @@ int set_prepared_in_tc_in_engines(THD *thd, bool all = false);
   @return true if the underlying statement should trigger setting the
           transaction as `PREPARED_IN_TC`, false if not
  */
-bool should_statement_set_prepared_in_tc(THD *thd);
+bool should_statement_set_prepared_in_tc(THD &thd);
 }  // namespace trx_coordinator
 
 /**
@@ -190,7 +190,7 @@ class TC_LOG {
 
      @return Error code on failure, zero on success.
    */
-  virtual enum_result commit(THD *thd, bool all) = 0;
+  virtual enum_result commit(THD &thd, bool all) = 0;
 
   /**
      Log a rollback record of the transaction to the transaction
@@ -206,7 +206,7 @@ class TC_LOG {
 
      @return Error code on failure, zero on success.
    */
-  virtual int rollback(THD *thd, bool all) = 0;
+  virtual int rollback(THD &thd, bool all) = 0;
 
   /**
      Log a prepare record of the transaction to the storage engines.
@@ -218,7 +218,7 @@ class TC_LOG {
 
      @return Error code on failure, zero on success.
    */
-  virtual int prepare(THD *thd, bool all) = 0;
+  virtual int prepare(THD &thd, bool all) = 0;
 };
 
 class TC_LOG_DUMMY : public TC_LOG  // use it to disable the logging
@@ -227,9 +227,9 @@ class TC_LOG_DUMMY : public TC_LOG  // use it to disable the logging
   TC_LOG_DUMMY() = default;
   int open(const char *) override;
   void close() override {}
-  enum_result commit(THD *thd, bool all) override;
-  int rollback(THD *thd, bool all) override;
-  int prepare(THD *thd, bool all) override;
+  enum_result commit(THD &thd, bool all) override;
+  int rollback(THD &thd, bool all) override;
+  int prepare(THD &thd, bool all) override;
 };
 
 class TC_LOG_MMAP : public TC_LOG {
@@ -282,9 +282,9 @@ class TC_LOG_MMAP : public TC_LOG {
   TC_LOG_MMAP() : inited(0) {}
   int open(const char *opt_name) override;
   void close() override;
-  enum_result commit(THD *thd, bool all) override;
-  int rollback(THD *thd, bool all) override;
-  int prepare(THD *thd, bool all) override;
+  enum_result commit(THD &thd, bool all) override;
+  int rollback(THD &thd, bool all) override;
+  int prepare(THD &thd, bool all) override;
   int recover();
   uint size() const;
 

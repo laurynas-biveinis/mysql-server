@@ -3825,7 +3825,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
                 inside of user's transaction?
         */
         thd->is_commit_in_middle_of_statement = true;
-        const bool error = mysql_bin_log.commit(thd, true);
+        const bool error = mysql_bin_log.commit(*thd, true);
         thd->is_commit_in_middle_of_statement = false;
 
         if (error) goto err_with_rollback;
@@ -3901,7 +3901,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
           See the rationale for the hack with "commit" above.
         */
         thd->is_commit_in_middle_of_statement = true;
-        const bool error = mysql_bin_log.commit(thd, true);
+        const bool error = mysql_bin_log.commit(*thd, true);
         thd->is_commit_in_middle_of_statement = false;
 
         if (error) goto err_with_rollback;

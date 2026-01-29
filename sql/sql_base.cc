@@ -2022,7 +2022,7 @@ bool close_temporary_tables(THD *thd) {
 
         thd->get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
-                      mysql_bin_log.commit(thd, true) || error))) {
+                      mysql_bin_log.commit(*thd, true) || error))) {
           /*
             If we're here following THD::cleanup, thence the connection
             has been closed already. So lets print a message to the
@@ -2050,7 +2050,7 @@ bool close_temporary_tables(THD *thd) {
 
         thd->get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
-                      mysql_bin_log.commit(thd, true) || error))) {
+                      mysql_bin_log.commit(*thd, true) || error))) {
           /*
             If we're here following THD::cleanup, thence the connection
             has been closed already. So lets print a message to the

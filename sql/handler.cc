@@ -1843,7 +1843,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
     }
 
     if (!trn_ctx->no_2pc(trx_scope) && (trn_ctx->rw_ha_count(trx_scope) > 1))
-      error = tc_log->prepare(&thd, all);
+      error = tc_log->prepare(thd, all);
   }
   /*
     The state of XA transaction is changed to Prepared, intermediately.
@@ -1858,7 +1858,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
 
     xid_state->set_state(XID_STATE::XA_PREPARED);
   }
-  if (error || (error = tc_log->commit(&thd, all))) {
+  if (error || (error = tc_log->commit(thd, all))) {
     ha_rollback_trans(thd, all);
     error = 1;
     goto end;
@@ -2161,7 +2161,7 @@ int ha_rollback_trans(THD &thd, bool all) {
     return 1;
   }
 
-  if (tc_log) error = tc_log->rollback(&thd, all);
+  if (tc_log) error = tc_log->rollback(thd, all);
     /*
       Mark multi-statement (any autocommit mode) or single-statement
       (autocommit=1) transaction as rolled back

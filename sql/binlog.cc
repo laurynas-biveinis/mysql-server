@@ -1888,7 +1888,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
         event and Gtid_log_event)
       */
       DBUG_PRINT("debug", ("Writing to trx_cache"));
-      if (cache_data->write_event(&qinfo) || mysql_bin_log.commit(thd, true))
+      if (cache_data->write_event(&qinfo) || mysql_bin_log.commit(*thd, true))
         return 1;
     }
   } else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS ||
@@ -2587,7 +2587,7 @@ bool MYSQL_BIN_LOG::write_incident_commit(THD *thd,
   // incident and thus it will be replaced with an Incident_log_event
   Query_log_event qinfo(thd, STRING_WITH_LEN("INCIDENT"), true, false, true, 0,
                         true);
-  if (cache->write_event(&qinfo) || commit(thd, true)) return true;
+  if (cache->write_event(&qinfo) || commit(*thd, true)) return true;
 
   return false;
 }
@@ -2633,7 +2633,7 @@ static int binlog_rollback(handlerton *, THD &thd, bool all) {
   DBUG_TRACE;
   auto error = 0;
   if (thd.lex->sql_command == SQLCOM_ROLLBACK_TO_SAVEPOINT)
-    error = mysql_bin_log.rollback(&thd, all);
+    error = mysql_bin_log.rollback(thd, all);
   return error;
 }
 
@@ -2669,16 +2669,16 @@ static int binlog_rollback(handlerton *, THD &thd, bool all) {
   @return Error code, or zero if there were no error.
  */
 
-int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
+int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
   int error = 0;
   bool stuff_logged = false;
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
+  auto *cache_mngr = thd_get_cache_mngr(thd);
   bool is_empty = false;
 
   DBUG_TRACE;
   DBUG_PRINT("enter",
              ("all: %s, cache_mngr: 0x%llx, thd->is_error: %s", YESNO(all),
-              (ulonglong)cache_mngr, YESNO(thd->is_error())));
+              (ulonglong)cache_mngr, YESNO(thd.is_error())));
   /*
     Defer XA-transaction rollback until its XA-rollback event is recorded.
     When we are executing a ROLLBACK TO SAVEPOINT, we
@@ -2688,18 +2688,18 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
     since this will release locks and allow other transactions to
     start executing.
   */
-  if (is_xa_rollback(*thd)) {
-    auto xs = thd->get_transaction()->xid_state();
+  if (is_xa_rollback(thd)) {
+    auto *xs = thd.get_transaction()->xid_state();
 
     assert(all || !xs->is_binlogged() ||
-           (!xs->is_detached() && thd->is_error()));
+           (!xs->is_detached() && thd.is_error()));
 
     is_empty = !xs->is_binlogged();
 
-    if ((error = this->write_xa_to_cache(thd)) != 0) goto end;
+    if ((error = this->write_xa_to_cache(&thd)) != 0) goto end;
 
-    cache_mngr = thd_get_cache_mngr(*thd);
-  } else if (thd->lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT)
+    cache_mngr = thd_get_cache_mngr(thd);
+  } else if (thd.lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT)
     if ((error = trx_coordinator::rollback_in_engines(thd, all))) goto end;
 
   /*
@@ -2712,21 +2712,21 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
   }
 
   DBUG_PRINT("debug", ("all.cannot_safely_rollback(): %s, trx_cache_empty: %s",
-                       YESNO(thd->get_transaction()->cannot_safely_rollback(
+                       YESNO(thd.get_transaction()->cannot_safely_rollback(
                            Transaction_ctx::SESSION)),
                        YESNO(cache_mngr->trx_cache.is_binlog_empty())));
   DBUG_PRINT("debug",
              ("stmt.cannot_safely_rollback(): %s, stmt_cache_empty: %s",
-              YESNO(thd->get_transaction()->cannot_safely_rollback(
+              YESNO(thd.get_transaction()->cannot_safely_rollback(
                   Transaction_ctx::STMT)),
               YESNO(cache_mngr->stmt_cache.is_binlog_empty())));
 
   if (!cache_mngr->stmt_cache.has_incident() &&
       !cache_mngr->stmt_cache.is_binlog_empty()) {
-    if (thd->lex->sql_command == SQLCOM_CREATE_TABLE &&
-        !thd->lex->query_block->field_list_is_empty() && /* With select */
-        !(thd->lex->create_info->options & HA_LEX_CREATE_TMP_TABLE) &&
-        thd->is_current_stmt_binlog_format_row()) {
+    if (thd.lex->sql_command == SQLCOM_CREATE_TABLE &&
+        !thd.lex->query_block->field_list_is_empty() && /* With select */
+        !(thd.lex->create_info->options & HA_LEX_CREATE_TMP_TABLE) &&
+        thd.is_current_stmt_binlog_format_row()) {
       /*
         In row based binlog format, we reset the binlog statement cache
         when rolling back a single statement 'CREATE...SELECT' transaction,
@@ -2734,21 +2734,21 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
       */
       cache_mngr->stmt_cache.reset();
     } else {
-      if ((error = cache_mngr->stmt_cache.finalize(thd))) goto end;
+      if ((error = cache_mngr->stmt_cache.finalize(&thd))) goto end;
       stuff_logged = true;
     }
   }
 
-  if (ending_trans(thd, all)) {
-    if (trans_cannot_safely_rollback(thd)) {
-      auto xs = thd->get_transaction()->xid_state();
+  if (ending_trans(&thd, all)) {
+    if (trans_cannot_safely_rollback(&thd)) {
+      auto *xs = thd.get_transaction()->xid_state();
       std::string query{"ROLLBACK"};
 
-      if (is_xa_rollback(*thd)) {
+      if (is_xa_rollback(thd)) {
         /* this block is relevant only for not prepared yet and "local" xa trx
          */
         assert(
-            thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
+            thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
 
         std::ostringstream oss;
         oss << "XA ROLLBACK " << *xs->get_xid() << std::flush;
@@ -2758,18 +2758,18 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
         If the transaction is being rolled back and contains changes that
         cannot be rolled back, the trx-cache's content is flushed.
       */
-      Query_log_event end_evt(thd, query.data(), query.length(), true, false,
+      Query_log_event end_evt(&thd, query.data(), query.length(), true, false,
                               true, 0, true);
-      error = thd->lex->sql_command != SQLCOM_XA_ROLLBACK
-                  ? cache_mngr->trx_cache.finalize(thd, &end_evt)
-                  : cache_mngr->trx_cache.finalize(thd, &end_evt, xs);
+      error = thd.lex->sql_command != SQLCOM_XA_ROLLBACK
+                  ? cache_mngr->trx_cache.finalize(&thd, &end_evt)
+                  : cache_mngr->trx_cache.finalize(&thd, &end_evt, xs);
       stuff_logged = true;
     } else {
       /*
         If the transaction is being rolled back and its changes can be
         rolled back, the trx-cache's content is truncated.
       */
-      cache_mngr->trx_cache.truncate(thd, all);
+      cache_mngr->trx_cache.truncate(&thd, all);
 
       DBUG_EXECUTE_IF("ensure_binlog_cache_is_reset", {
         /* Assert that binlog cache is reset at rollback time. */
@@ -2798,11 +2798,11 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
       tables are written to the stmt-cache and trx-cache can be safely
       truncated, if necessary.
     */
-    if (thd->get_transaction()->has_dropped_temp_table(Transaction_ctx::STMT) ||
-        thd->get_transaction()->has_created_temp_table(Transaction_ctx::STMT) ||
-        (thd->get_transaction()->has_modified_non_trans_table(
+    if (thd.get_transaction()->has_dropped_temp_table(Transaction_ctx::STMT) ||
+        thd.get_transaction()->has_created_temp_table(Transaction_ctx::STMT) ||
+        (thd.get_transaction()->has_modified_non_trans_table(
              Transaction_ctx::STMT) &&
-         thd->variables.binlog_format == BINLOG_FORMAT_STMT)) {
+         thd.variables.binlog_format == BINLOG_FORMAT_STMT)) {
       /*
         If the statement is being rolled back and dropped or created a
         temporary table or modified a non-transactional table and the
@@ -2815,11 +2815,11 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
         Otherwise, the statement's changes in the trx-cache are
         truncated.
       */
-      cache_mngr->trx_cache.truncate(thd, all);
+      cache_mngr->trx_cache.truncate(&thd, all);
     }
   }
   if (stuff_logged) {
-    Transaction_ctx *trn_ctx = thd->get_transaction();
+    auto *trn_ctx = thd.get_transaction();
     trn_ctx->store_commit_parent(
         m_dependency_tracker.get_max_committed_timestamp());
   }
@@ -2829,27 +2829,27 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_invoke_before_commit_hook");
     if (RUN_HOOK(
             transaction, before_commit,
-            (thd, all, thd_get_cache_mngr(*thd)->get_trx_cache(),
-             thd_get_cache_mngr(*thd)->get_stmt_cache(),
+            (&thd, all, thd_get_cache_mngr(thd)->get_trx_cache(),
+             thd_get_cache_mngr(thd)->get_stmt_cache(),
              max<my_off_t>(max_binlog_cache_size, max_binlog_stmt_cache_size),
              false))) {
       // Reset the thread OK status before changing the outcome.
-      if (thd->get_stmt_da()->is_ok())
-        thd->get_stmt_da()->reset_diagnostics_area();
+      if (thd.get_stmt_da()->is_ok())
+        thd.get_stmt_da()->reset_diagnostics_area();
       my_error(ER_RUN_HOOK_ERROR, MYF(0), "before_commit");
       return RESULT_ABORTED;
     }
     // XA rollback is always accepted.
-    assert(!thd->get_transaction()
+    assert(!thd.get_transaction()
                 ->get_rpl_transaction_ctx()
                 ->is_transaction_rollback());
 
-    error = ordered_commit(thd, all, /* skip_commit */ true);
+    error = ordered_commit(&thd, all, /* skip_commit */ true);
 
     // Inform hook listeners that a XA ROLLBACK did commit, that
     // is, did log a transaction to the binary log.
-    if (!error && is_xa_rollback(*thd))
-      (void)RUN_HOOK(transaction, after_commit, (thd, all));
+    if (!error && is_xa_rollback(thd))
+      (void)RUN_HOOK(transaction, after_commit, (&thd, all));
   }
 
   /*
@@ -2859,37 +2859,37 @@ int MYSQL_BIN_LOG::rollback(THD *thd, bool all) {
    */
   assert(!cache_mngr->has_incident());
 
-  if (check_write_error(thd)) {
+  if (check_write_error(&thd)) {
     /*
       We reach this point if the effect of a statement did not properly get into
       a cache and need to be rolled back.
     */
-    cache_mngr->trx_cache.truncate(thd, all);
+    cache_mngr->trx_cache.truncate(&thd, all);
   }
 
 end:
   // The caches may be empty if an `XA ROLLBACK` was issued just after `XA
   // END`. In that case, the BCG will not be invoked and we need to
   // rollback in SEs and finalize GTID state.
-  if (!error && !stuff_logged && is_xa_rollback(*thd)) {
+  if (!error && !stuff_logged && is_xa_rollback(thd)) {
     error = trx_coordinator::rollback_in_engines(thd, all);
-    if (!error && !thd->is_error()) {
+    if (!error && !thd.is_error()) {
       /*
         XA-rollback ignores the gtid_state, if the transaciton
         is empty.
       */
-      if (is_empty && !thd->slave_thread) gtid_state->update_on_rollback(*thd);
+      if (is_empty && !thd.slave_thread) gtid_state->update_on_rollback(thd);
       /*
         XA-rollback commits the new gtid_state, if transaction
         is not empty.
       */
       else {
-        gtid_state->update_on_commit(*thd);
+        gtid_state->update_on_commit(thd);
         /*
           Inform hook listeners that a XA ROLLBACK did commit, that
           is, did log a transaction to the binary log.
         */
-        (void)RUN_HOOK(transaction, after_commit, (thd, all));
+        (void)RUN_HOOK(transaction, after_commit, (&thd, all));
       }
     }
   }
@@ -2897,8 +2897,8 @@ end:
     When a statement errors out on auto-commit mode it is rollback
     implicitly, so the same should happen to its GTID.
   */
-  if (!thd->in_active_multi_stmt_transaction())
-    gtid_state->update_on_rollback(*thd);
+  if (!thd.in_active_multi_stmt_transaction())
+    gtid_state->update_on_rollback(thd);
 
   /*
     TODO: some errors are overwritten, which may cause problem,
@@ -6585,7 +6585,7 @@ bool MYSQL_BIN_LOG::write_stmt_directly(THD *thd, const char *stmt,
 
   if (thd->binlog_query(THD::STMT_QUERY_TYPE, stmt, stmt_len, false, false,
                         false, 0) ||
-      commit(thd, false) != TC_LOG::RESULT_SUCCESS) {
+      commit(*thd, false) != TC_LOG::RESULT_SUCCESS) {
     ret = true;
   }
 
@@ -7054,7 +7054,7 @@ void MYSQL_BIN_LOG::close() {}
   @retval 0    success
   @retval 1    error
 */
-int MYSQL_BIN_LOG::prepare(THD *thd, bool all) {
+int MYSQL_BIN_LOG::prepare(THD &thd, bool all) {
   DBUG_TRACE;
 
   assert(opt_bin_log);
@@ -7068,15 +7068,15 @@ int MYSQL_BIN_LOG::prepare(THD *thd, bool all) {
     commit flush stage. Reset to HA_REGULAR_DURABILITY at the
     beginning of parsing next command.
   */
-  thd->durability_property = HA_IGNORE_DURABILITY;
+  thd.durability_property = HA_IGNORE_DURABILITY;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_prepare_in_engines");
-  int error = ha_prepare_low(thd, all);
+  int error = ha_prepare_low(&thd, all);
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_ha_prepare_low");
   // Invoke `commit` if we're dealing with `XA PREPARE` in order to use BCG
   // to write the event to file.
-  if (!error && all && is_xa_prepare(*thd)) return this->commit(thd, true);
+  if (!error && all && is_xa_prepare(thd)) return this->commit(thd, true);
 
   return error;
 }
@@ -7107,40 +7107,40 @@ int MYSQL_BIN_LOG::prepare(THD *thd, bool all) {
   @retval RESULT_ABORTED   error, transaction was neither logged nor committed
   @retval RESULT_INCONSISTENT  error, transaction was logged but not committed
 */
-TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
+TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
   DBUG_TRACE;
   DBUG_PRINT("info",
-             ("query='%s'", thd == current_thd ? thd->query().str : nullptr));
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+             ("query='%s'", &thd == current_thd ? thd.query().str : nullptr));
+  auto *trn_ctx = thd.get_transaction();
   my_xid xid = trn_ctx->xid_state()->get_xid()->get_my_xid();
   bool stmt_stuff_logged = false;
   bool trx_stuff_logged = false;
-  bool skip_commit = is_loggable_xa_prepare(*thd);
+  bool skip_commit = is_loggable_xa_prepare(thd);
   bool is_atomic_ddl = false;
-  auto xs = thd->get_transaction()->xid_state();
+  auto *xs = thd.get_transaction()->xid_state();
   raii::Sentry<> reset_detached_guard{[&]() -> void {
     // XID_STATE may have been used to hold metadata for a detached transaction.
     // In that case, we need to reset it.
     if (xs->is_detached()) xs->reset();
   }};
 
-  if (thd->lex->sql_command ==
+  if (thd.lex->sql_command ==
       SQLCOM_XA_COMMIT) {  // XA commit must be written to the binary log prior
                            // to retrieving cache manager
     DBUG_EXECUTE_IF("simulate_xa_commit_log_abort", { return RESULT_ABORTED; });
-    if (this->write_xa_to_cache(thd)) return RESULT_ABORTED;
+    if (this->write_xa_to_cache(&thd)) return RESULT_ABORTED;
   }
 
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
+  auto *cache_mngr = thd_get_cache_mngr(thd);
   DBUG_PRINT("enter", ("thd: 0x%llx, all: %s, xid: %llu, cache_mngr: 0x%llx",
-                       (ulonglong)thd, YESNO(all), (ulonglong)xid,
+                       (ulonglong)&thd, YESNO(all), (ulonglong)xid,
                        (ulonglong)cache_mngr));
 
   Scope_guard guard_applier_wait_enabled(
-      [&thd]() { thd->disable_low_level_commit_ordering(); });
+      [&thd]() { thd.disable_low_level_commit_ordering(); });
 
-  if (is_current_stmt_binlog_enabled_and_caches_empty(thd)) {
-    thd->enable_low_level_commit_ordering();
+  if (is_current_stmt_binlog_enabled_and_caches_empty(&thd)) {
+    thd.enable_low_level_commit_ordering();
   }
   /*
     No cache manager means nothing to log, but we still have to commit
@@ -7156,7 +7156,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   DBUG_PRINT("debug", ("in_transaction: %s, no_2pc: %s, rw_ha_count: %d",
-                       YESNO(thd->in_multi_stmt_transaction_mode()),
+                       YESNO(thd.in_multi_stmt_transaction_mode()),
                        YESNO(trn_ctx->no_2pc(trx_scope)),
                        trn_ctx->rw_ha_count(trx_scope)));
   DBUG_PRINT("debug",
@@ -7193,11 +7193,11 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     */
     trn_ctx->store_commit_parent(
         m_dependency_tracker.get_max_committed_timestamp());
-    if (cache_mngr->stmt_cache.finalize(thd)) return RESULT_ABORTED;
+    if (cache_mngr->stmt_cache.finalize(&thd)) return RESULT_ABORTED;
     stmt_stuff_logged = true;
   }
 
-  bool one_phase = get_xa_opt(thd) == XA_ONE_PHASE;
+  bool one_phase = get_xa_opt(&thd) == XA_ONE_PHASE;
 
   /*
     We commit the transaction if:
@@ -7205,12 +7205,12 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
      - We are in a transaction and a full transaction is committed.
     Otherwise, we accumulate the changes.
   */
-  if (!cache_mngr->trx_cache.is_binlog_empty() && ending_trans(thd, all) &&
+  if (!cache_mngr->trx_cache.is_binlog_empty() && ending_trans(&thd, all) &&
       !trx_stuff_logged) {
     const bool real_trans =
         (all || !trn_ctx->is_active(Transaction_ctx::SESSION));
 
-    bool is_loggable_xa = is_loggable_xa_prepare(*thd);
+    bool is_loggable_xa = is_loggable_xa_prepare(thd);
 
     /*
       Log and finalize transaction cache regarding XA PREPARE/XA COMMIT ONE
@@ -7226,11 +7226,11 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       a final 'COMMIT;' statement.
     */
     if (is_loggable_xa ||  // XA transaction in prepare state
-        (thd->lex->sql_command == SQLCOM_XA_COMMIT &&  // Is a 'XA COMMIT
+        (thd.lex->sql_command == SQLCOM_XA_COMMIT &&  // Is a 'XA COMMIT
          one_phase &&                                  // ONE PHASE'
          xs != nullptr &&                              // and it has not yet
          !xs->is_binlogged() &&                        // been logged
-         (thd->owned_gtid.sidno <= 0 ||  // and GTID_NEXT is NOT set to a
+         (thd.owned_gtid.sidno <= 0 ||  // and GTID_NEXT is NOT set to a
                                          // manual GTID
           !xs->has_state(XID_STATE::XA_NOTR))))  // and the transaction is NOT
                                                  // empty and NOT finalized in
@@ -7239,13 +7239,13 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       /* The prepare phase of XA transaction two phase logging. */
       int err = 0;
 
-      assert(thd->lex->sql_command != SQLCOM_XA_COMMIT || one_phase);
+      assert(thd.lex->sql_command != SQLCOM_XA_COMMIT || one_phase);
 
-      XA_prepare_log_event end_evt(thd, xs->get_xid(), one_phase);
+      XA_prepare_log_event end_evt(&thd, xs->get_xid(), one_phase);
 
       assert(!is_loggable_xa || skip_commit);
 
-      err = cache_mngr->trx_cache.finalize(thd, &end_evt, xs);
+      err = cache_mngr->trx_cache.finalize(&thd, &end_evt, xs);
       if (err) return RESULT_ABORTED;
       if (is_loggable_xa)
         if (DBUG_EVALUATE_IF("simulate_xa_prepare_failure_in_cache_finalize",
@@ -7256,7 +7256,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       If is atomic DDL, finalize cache for DDL and no further logging is needed.
     */
     else if ((is_atomic_ddl = cache_mngr->trx_cache.has_xid())) {
-      if (cache_mngr->trx_cache.finalize(thd, nullptr)) return RESULT_ABORTED;
+      if (cache_mngr->trx_cache.finalize(&thd, nullptr)) return RESULT_ABORTED;
     }
     /*
       We are committing a 2PC transaction if it is a "real" transaction
@@ -7271,8 +7271,8 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     */
     else if (real_trans && xid && trn_ctx->rw_ha_count(trx_scope) > 1 &&
              !trn_ctx->no_2pc(trx_scope)) {
-      Xid_log_event end_evt(thd, xid);
-      if (cache_mngr->trx_cache.finalize(thd, &end_evt)) return RESULT_ABORTED;
+      Xid_log_event end_evt(&thd, xid);
+      if (cache_mngr->trx_cache.finalize(&thd, &end_evt)) return RESULT_ABORTED;
     }
     /*
       No further action needed and no special case applies, log a final
@@ -7282,9 +7282,9 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       by this branch.
      */
     else {
-      Query_log_event end_evt(thd, STRING_WITH_LEN("COMMIT"), true, false, true,
+      Query_log_event end_evt(&thd, STRING_WITH_LEN("COMMIT"), true, false, true,
                               0, true);
-      if (cache_mngr->trx_cache.finalize(thd, &end_evt)) return RESULT_ABORTED;
+      if (cache_mngr->trx_cache.finalize(&thd, &end_evt)) return RESULT_ABORTED;
     }
     trx_stuff_logged = true;
   }
@@ -7308,20 +7308,20 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
     CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_invoke_before_commit_hook");
     if (RUN_HOOK(
             transaction, before_commit,
-            (thd, all, thd_get_cache_mngr(*thd)->get_trx_cache(),
-             thd_get_cache_mngr(*thd)->get_stmt_cache(),
+            (&thd, all, thd_get_cache_mngr(thd)->get_trx_cache(),
+             thd_get_cache_mngr(thd)->get_stmt_cache(),
              max<my_off_t>(max_binlog_cache_size, max_binlog_stmt_cache_size),
              is_atomic_ddl)) ||
         DBUG_EVALUATE_IF("simulate_failure_in_before_commit_hook", true,
                          false)) {
-      if (!(thd->lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
+      if (!(thd.lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
-      gtid_state->update_on_rollback(*thd);
-      thd_get_cache_mngr(*thd)->reset();
+      gtid_state->update_on_rollback(thd);
+      thd_get_cache_mngr(thd)->reset();
       // Reset the thread OK status before changing the outcome.
-      if (thd->get_stmt_da()->is_ok())
-        thd->get_stmt_da()->reset_diagnostics_area();
+      if (thd.get_stmt_da()->is_ok())
+        thd.get_stmt_da()->reset_diagnostics_area();
       my_error(ER_RUN_HOOK_ERROR, MYF(0), "before_commit");
       return RESULT_ABORTED;
     }
@@ -7329,27 +7329,27 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       Check whether the transaction should commit or abort given the
       plugin feedback.
     */
-    if (thd->get_transaction()
+    if (thd.get_transaction()
             ->get_rpl_transaction_ctx()
             ->is_transaction_rollback() ||
         (DBUG_EVALUATE_IF("simulate_transaction_rollback_request", true,
                           false))) {
-      if (!(thd->lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
+      if (!(thd.lex->sql_command == SQLCOM_XA_COMMIT && !one_phase)) {
         trx_coordinator::rollback_in_engines(thd, all);
       }
-      gtid_state->update_on_rollback(*thd);
-      thd_get_cache_mngr(*thd)->reset();
-      if (thd->get_stmt_da()->is_ok())
-        thd->get_stmt_da()->reset_diagnostics_area();
+      gtid_state->update_on_rollback(thd);
+      thd_get_cache_mngr(thd)->reset();
+      if (thd.get_stmt_da()->is_ok())
+        thd.get_stmt_da()->reset_diagnostics_area();
       my_error(ER_TRANSACTION_ROLLBACK_DURING_COMMIT, MYF(0));
       return RESULT_ABORTED;
     }
 
     if (DBUG_EVALUATE_IF("simulate_xa_commit_log_inconsistency", true, false) ||
-        ordered_commit(thd, all, skip_commit)) {
-      thd_get_cache_mngr(*thd)->reset();
-      if (thd->get_stmt_da()->is_ok())
-        thd->get_stmt_da()->reset_diagnostics_area();
+        ordered_commit(&thd, all, skip_commit)) {
+      thd_get_cache_mngr(thd)->reset();
+      if (thd.get_stmt_da()->is_ok())
+        thd.get_stmt_da()->reset_diagnostics_area();
       return RESULT_INCONSISTENT;
     }
 
@@ -7363,13 +7363,13 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD *thd, bool all) {
       Mark the flag m_is_binlogged to true only after we are done
       with checking all the error cases.
     */
-    if (is_loggable_xa_prepare(*thd)) {
-      thd->get_transaction()->xid_state()->set_binlogged();
+    if (is_loggable_xa_prepare(thd)) {
+      thd.get_transaction()->xid_state()->set_binlogged();
       /*
         Inform hook listeners that a XA PREPARE did commit, that
         is, did log a transaction to the binary log.
       */
-      (void)RUN_HOOK(transaction, after_commit, (thd, all));
+      (void)RUN_HOOK(transaction, after_commit, (&thd, all));
     }
   } else if (!skip_commit) {
     if (trx_coordinator::commit_in_engines(thd, all))
@@ -7601,7 +7601,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
     Thd_backup_and_restore switch_thd(thd, head);
     auto all = head->get_transaction()->m_flags.real_commit;
     // Mark transaction as prepared in TC, if applicable
-    trx_coordinator::set_prepared_in_tc_in_engines(head, all);
+    trx_coordinator::set_prepared_in_tc_in_engines(*head, all);
     /*
       Decrement the prepared XID counter after storage engine commit.
       We also need decrement the prepared XID when encountering a
@@ -7772,7 +7772,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
   // If not yet done, mark transaction as prepared in TC, if applicable and
   // unfence the rotation of the binary log
   if (thd->get_transaction()->m_flags.xid_written) {
-    trx_coordinator::set_prepared_in_tc_in_engines(thd, all);
+    trx_coordinator::set_prepared_in_tc_in_engines(*thd, all);
     dec_prep_xids(thd);
   }
 
@@ -10740,10 +10740,10 @@ int THD::binlog_query(THD::enum_binlog_query_type qtype, const char *query_arg,
 namespace {
 void finish_transaction_in_engines(THD *thd, bool all, bool run_after_commit) {
   if (thd->get_transaction()->m_flags.commit_low) {
-    if (trx_coordinator::commit_in_engines(thd, all, run_after_commit))
+    if (trx_coordinator::commit_in_engines(*thd, all, run_after_commit))
       thd->commit_error = THD::CE_COMMIT_ERROR;
   } else if (is_xa_rollback(*thd)) {
-    if (trx_coordinator::rollback_in_engines(thd, all))
+    if (trx_coordinator::rollback_in_engines(*thd, all))
       thd->commit_error = THD::CE_COMMIT_ERROR;
   }
 }

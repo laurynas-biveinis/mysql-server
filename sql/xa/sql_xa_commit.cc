@@ -179,7 +179,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
       } else {
         TC_LOG::enum_result result =
             (res ? TC_LOG::enum_result::RESULT_ABORTED
-                 : tc_log->commit(thd, /* all */ true));
+                 : tc_log->commit(*thd, /* all */ true));
         switch (result) {
           case TC_LOG::enum_result::RESULT_SUCCESS: {
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
@@ -242,11 +242,11 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
 
   if (!this->m_result) {
     if (tc_log == nullptr) {
-      this->m_result = trx_coordinator::commit_detached_by_xid(thd);
+      this->m_result = trx_coordinator::commit_detached_by_xid(*thd);
       result = (this->m_result ? TC_LOG::enum_result::RESULT_ABORTED
                                : TC_LOG::enum_result::RESULT_SUCCESS);
     } else {
-      result = tc_log->commit(thd, /* all */ true);
+      result = tc_log->commit(*thd, /* all */ true);
       switch (result) {
         case TC_LOG::enum_result::RESULT_SUCCESS: {
           this->m_result = false;
@@ -287,8 +287,8 @@ void force_rollback(THD &thd) {
   raii::Sentry<> _lex_guard{
       [&]() -> void { thd.lex->sql_command = sql_command; }};
   if (tc_log == nullptr)
-    trx_coordinator::rollback_detached_by_xid(&thd);
+    trx_coordinator::rollback_detached_by_xid(thd);
   else
-    tc_log->rollback(&thd, /* all */ true);
+    tc_log->rollback(thd, /* all */ true);
 }
 }  // namespace

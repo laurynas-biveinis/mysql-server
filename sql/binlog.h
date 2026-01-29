@@ -647,10 +647,10 @@ class MYSQL_BIN_LOG : public TC_LOG {
  public:
   int open_binlog(const char *opt_name);
   void close() override;
-  enum_result commit(THD *thd, bool all) override;
-  int rollback(THD *thd, bool all) override;
+  enum_result commit(THD &thd, bool all) override;
+  int rollback(THD &thd, bool all) override;
   bool truncate_relaylog_file(Master_info *mi, my_off_t valid_pos);
-  int prepare(THD *thd, bool all) override;
+  int prepare(THD &thd, bool all) override;
 #if defined(MYSQL_SERVER)
 
   void update_thd_next_event_pos(THD *thd);

@@ -1399,7 +1399,7 @@ void THD::cleanup(void) {
     actions.
    */
   if (tc_log && !trn_ctx->xid_state()->has_state(XID_STATE::XA_PREPARED))
-    tc_log->commit(this, true);
+    tc_log->commit(*this, true);
 
   /*
     Destroy trackers only after finishing manipulations with transaction
