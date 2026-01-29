@@ -375,7 +375,7 @@ bool update_event(THD *thd, Event *event, const dd::Schema &schema,
   DBUG_TRACE;
 
   // Check whether alter event was given dates that are in the past.
-  if (event_data->check_dates(thd,
+  if (event_data->check_dates(*thd,
                               static_cast<Event_parse_data::enum_on_completion>(
                                   event->on_completion())))
     return true;

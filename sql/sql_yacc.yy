@@ -3603,7 +3603,7 @@ event_tail:
 
             lex->sql_command= SQLCOM_CREATE_EVENT;
             assert(lex->m_sql_cmd == nullptr);
-            lex->m_sql_cmd = make_create_event_sql_cmd(thd, $3);
+            lex->m_sql_cmd = make_create_event_sql_cmd(*thd, $3);
             if (lex->m_sql_cmd == nullptr) { YYABORT; }
           }
           ON_SYM SCHEDULE_SYM ev_schedule_time
@@ -8322,7 +8322,7 @@ alter_event_stmt:
             */
 
             Lex->sql_command= SQLCOM_ALTER_EVENT;
-            Lex->m_sql_cmd = make_alter_event_sql_cmd(YYTHD, $4);
+            Lex->m_sql_cmd = make_alter_event_sql_cmd(*YYTHD, $4);
             if (Lex->m_sql_cmd == nullptr) { YYABORT; }
           }
           ev_alter_on_schedule_completion
@@ -13382,7 +13382,7 @@ drop_event_stmt:
           {
             Lex->drop_if_exists= $3;
             Lex->sql_command = SQLCOM_DROP_EVENT;
-            Lex->m_sql_cmd = make_drop_event_sql_cmd(YYTHD, $4);
+            Lex->m_sql_cmd = make_drop_event_sql_cmd(*YYTHD, $4);
             if (Lex->m_sql_cmd == nullptr) { YYABORT; }
           }
         ;

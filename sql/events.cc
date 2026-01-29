@@ -311,13 +311,13 @@ static int create_query_string(THD &thd, String *buf) {
  */
 static bool check_for_execute(THD &thd, Event_parse_data *epd) {
   // If the statement is not prepared we need to resolve it.
-  if (!thd.lex->m_sql_cmd->is_prepared() && epd->resolve(&thd)) {
+  if (!thd.lex->m_sql_cmd->is_prepared() && epd->resolve(thd)) {
     return true;
   }
 
   // If it is prepared we can limit ourselves to just the checks that needs to
   // be done for every execution.
-  return epd->check_for_execute(&thd);
+  return epd->check_for_execute(thd);
 }
 
 /**
