@@ -1277,24 +1277,24 @@ int write_bin_log(THD &thd, bool clear_error, const char *query,
   return error;
 }
 
-bool lock_trigger_names(THD *thd, Table_ref *tables) {
-  for (Table_ref *table = tables; table; table = table->next_global) {
+bool lock_trigger_names(THD &thd, Table_ref *tables) {
+  for (auto *table = tables; table; table = table->next_global) {
     if (table->open_type == OT_TEMPORARY_ONLY ||
         (table->open_type == OT_TEMPORARY_OR_BASE && is_temporary_table(table)))
       continue;
 
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     const dd::Table *table_obj = nullptr;
-    if (thd->dd_client()->acquire(table->db, table->table_name, &table_obj)) {
+    if (thd.dd_client()->acquire(table->db, table->table_name, &table_obj)) {
       // Error is reported by the dictionary subsystem.
       return true;
     }
     if (table_obj == nullptr) continue;
 
-    for (const dd::Trigger *trigger : table_obj->triggers()) {
-      if (acquire_exclusive_mdl_for_trigger(thd, table->db,
+    for (const auto *trigger : table_obj->triggers()) {
+      if (acquire_exclusive_mdl_for_trigger(&thd, table->db,
                                             trigger->name().c_str()))
         return true;
     }
@@ -1644,7 +1644,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
     if (!thd->locked_tables_mode) {
       if (lock_table_names(thd, tables, nullptr,
                            thd->variables.lock_wait_timeout, 0) ||
-          lock_trigger_names(thd, tables))
+          lock_trigger_names(*thd, tables))
         return true;
 
       DEBUG_SYNC(thd, "mysql_rm_table_after_lock_table_names");
@@ -17449,7 +17449,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                                        *table_list->table))
     return true;
 
-  if (lock_trigger_names(thd, table_list)) return true;
+  if (lock_trigger_names(*thd, table_list)) return true;
 
   /*
     If we're in LOCK TABLE mode, we must lock the target tablespace name

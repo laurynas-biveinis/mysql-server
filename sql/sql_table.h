@@ -613,7 +613,7 @@ extern MYSQL_PLUGIN_IMPORT const char *primary_key_name;
     @retval true  Failure
 */
 
-bool lock_trigger_names(THD *thd, Table_ref *tables);
+bool lock_trigger_names(THD &thd, Table_ref *tables);
 struct TYPELIB;
 TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def);
 

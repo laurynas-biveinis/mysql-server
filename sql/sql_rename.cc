@@ -289,7 +289,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
 
   if (lock_table_names(thd, table_list, nullptr,
                        thd->variables.lock_wait_timeout, 0, &schema_reqs) ||
-      lock_trigger_names(thd, table_list))
+      lock_trigger_names(*thd, table_list))
     return true;
 
   const dd::Table *table_def = nullptr;
