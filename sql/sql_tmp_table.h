@@ -52,7 +52,7 @@ enum enum_internal_tmp_mem_storage_engine {
   TMP_TABLE_TEMPTABLE
 };
 
-TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
+TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
                         const mem_root_deque<Item *> &fields, ORDER *group,
                         bool distinct, bool save_sum_fields,
                         ulonglong select_options, ha_rows rows_limit,

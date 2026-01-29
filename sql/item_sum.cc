@@ -1158,7 +1158,7 @@ bool Aggregator_distinct::setup(THD *thd) {
       assert(!item->hidden);
     }
 
-    if (!(table = create_tmp_table(thd, tmp_table_param, list, nullptr, true,
+    if (!(table = create_tmp_table(*thd, tmp_table_param, list, nullptr, true,
                                    false, query_block->active_options(),
                                    HA_POS_ERROR, "")))
       return true;
@@ -4737,7 +4737,7 @@ bool Item_func_group_concat::setup(THD *thd) {
   */
   assert(table == nullptr);
   table =
-      create_tmp_table(thd, tmp_table_param, fields, nullptr, false, true,
+      create_tmp_table(*thd, tmp_table_param, fields, nullptr, false, true,
                        aggr_query_block->active_options(), HA_POS_ERROR, "");
   if (table == nullptr) return true;
 

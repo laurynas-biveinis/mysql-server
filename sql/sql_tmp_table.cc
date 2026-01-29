@@ -896,7 +896,7 @@ inline void relocate_field(Field *field, uchar *pos, uchar *null_flags,
 #define AVG_STRING_LENGTH_TO_PACK_ROWS 64
 #define RATIO_TO_PACK_ROWS 2
 
-TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
+TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
                         const mem_root_deque<Item *> &fields, ORDER *group,
                         bool distinct, bool save_sum_fields,
                         ulonglong select_options, ha_rows rows_limit,
@@ -981,7 +981,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
   default_field += extra_fields;
   from_field += extra_fields;
   from_item += extra_fields;
-  table->init_tmp_table(thd, share, &own_root, param->table_charset,
+  table->init_tmp_table(&thd, share, &own_root, param->table_charset,
                         table_alias, reg_field, blob_field, false);
 
   auto free_tmp_table_guard = create_scope_guard([table] {
@@ -1079,7 +1079,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       }
 
       if (hidden_field_count <= 0) {
-        if (thd->lex->current_query_block()->is_implicitly_grouped() &&
+        if (thd.lex->current_query_block()->is_implicitly_grouped() &&
             (item->used_tables() & ~(RAND_TABLE_BIT | INNER_TABLE_BIT)) == 0) {
           /*
             This will be evaluated exactly once, regardless of the number
@@ -1088,7 +1088,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           continue;
         } else if (item->const_for_execution() &&
                    evaluate_during_optimization(
-                       item, thd->lex->current_query_block())) {
+                       item, thd.lex->current_query_block())) {
           /*
              Constant for the duration of the query, so no need to store in
              temporary table.
@@ -1106,7 +1106,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
         Item *arg = sum_item->get_arg(i);
         if (!arg->const_item()) {
           Field *new_field = create_tmp_field(
-              *thd, table, arg, arg->type(), param->items_to_copy,
+              thd, table, arg, arg->type(), param->items_to_copy,
               &from_field[fieldnr], &default_field[fieldnr], /*group=*/false,
               modify_items, false);
           from_item[fieldnr] = arg;
@@ -1126,8 +1126,8 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
             string_total_length += new_field->pack_length();
           }
 
-          arg = sum_item->set_arg(thd, i,
-                                  new (thd->mem_root) Item_field(new_field));
+          arg = sum_item->set_arg(&thd, i,
+                                  new (thd.mem_root) Item_field(new_field));
 
           if (!new_field->is_flag_set(NOT_NULL_FLAG)) {
             null_count++;
@@ -1139,7 +1139,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           }
           /* InnoDB temp table doesn't allow field with empty_name */
           if (!new_field->field_name)
-            new_field->field_name = create_tmp_table_field_tmp_name(*thd, item);
+            new_field->field_name = create_tmp_table_field_tmp_name(thd, item);
         }
       }
     } else if (store_column) {
@@ -1159,7 +1159,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           that in the later case group is set to the row pointer.
         */
         new_field = create_tmp_field(
-            *thd, table, item, type, param->items_to_copy, &from_field[fieldnr],
+            thd, table, item, type, param->items_to_copy, &from_field[fieldnr],
             &default_field[fieldnr],
             group != nullptr,  // (1)
             !param->force_copy_fields && (modify_items || group != nullptr),
@@ -1168,7 +1168,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       }
 
       if (new_field == nullptr) {
-        assert(thd->is_fatal_error());
+        assert(thd.is_fatal_error());
         return nullptr;  // Got OOM
       }
       /*
@@ -1206,7 +1206,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
       reg_field[fieldnr++] = new_field;
       /* InnoDB temp table doesn't allow field with empty_name */
       if (!new_field->field_name) {
-        new_field->field_name = create_tmp_table_field_tmp_name(*thd, item);
+        new_field->field_name = create_tmp_table_field_tmp_name(thd, item);
       }
 
       /*
@@ -1397,7 +1397,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           Field_longlong(sizeof(ulonglong), false, "<set counter>", true);
       if (set_counter == nullptr) {
         /* purecov: begin inspected */
-        assert(thd->is_fatal_error());
+        assert(thd.is_fatal_error());
         return nullptr;  // Got OOM
                          /* purecov: end */
       }
@@ -1419,14 +1419,14 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
                         param->m_operation == Temp_table_param::TTP_EXCEPT,
                         param->m_last_operation_is_distinct);
       table->set_use_hash_map(
-          thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS));
+          thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS));
     }
 
     Field_longlong *field = new (&share->mem_root)
         Field_longlong(sizeof(ulonglong), false, "<hash_field>", true);
     if (!field) {
       /* purecov: begin inspected */
-      assert(thd->is_fatal_error());
+      assert(thd.is_fatal_error());
       return nullptr;  // Got OOM
                        /* purecov: end */
     }
@@ -1448,7 +1448,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     table->hash_field = field;
   }
 
-  if (setup_tmp_table_handler(*thd, table, select_options, false,
+  if (setup_tmp_table_handler(thd, table, select_options, false,
                               param->schema_table))
     return nullptr; /* purecov: inspected */
 
@@ -1476,7 +1476,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
 
   share->null_fields = null_count + hidden_null_count;
 
-  if (alloc_record_buffers(*thd, table)) return nullptr;
+  if (alloc_record_buffers(thd, table)) return nullptr;
 
   uchar *pos = table->record[0] + share->null_bytes;
   null_count = (share->blob_fields == 0) ? 1 : 0;
@@ -1513,7 +1513,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
 
   param->func_count = param->items_to_copy->size();
   assert(param->func_count <= copy_func_count);  // Used <= allocated
-  sort_copy_func(thd->lex->current_query_block(), param->items_to_copy);
+  sort_copy_func(thd.lex->current_query_block(), param->items_to_copy);
   uchar *bitmaps = static_cast<uchar *>(share->mem_root.Alloc(
       bitmap_buffer_size(field_count + extra_fields) * 3));
   if (bitmaps == nullptr) return nullptr;
@@ -1662,16 +1662,16 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     param->keyinfo = hash_key;
   }
 
-  if (thd->is_fatal_error())  // If end of memory
-    return nullptr;           /* purecov: inspected */
+  if (thd.is_fatal_error())  // If end of memory
+    return nullptr;          /* purecov: inspected */
 
   set_real_row_type(table);
 
   if (!param->skip_create_table) {
-    if (instantiate_tmp_table(*thd, table)) return nullptr;
+    if (instantiate_tmp_table(thd, table)) return nullptr;
   }
 
-  DEBUG_SYNC(thd, "tmp_table_created");
+  DEBUG_SYNC(&thd, "tmp_table_created");
 
   free_tmp_table_guard.release();
 

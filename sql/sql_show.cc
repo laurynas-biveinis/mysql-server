@@ -5222,7 +5222,7 @@ static TABLE *create_schema_table(THD &thd, Table_ref *table_list) {
   tmp_table_param->schema_table = true;
   auto *query_block = thd.lex->current_query_block();
   if (!(table = create_tmp_table(
-            &thd, tmp_table_param, fields, /*group=*/nullptr, false, false,
+            thd, tmp_table_param, fields, /*group=*/nullptr, false, false,
             query_block->active_options() | TMP_TABLE_ALL_COLUMNS, HA_POS_ERROR,
             table_list->alias)))
     return nullptr;

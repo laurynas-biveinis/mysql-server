@@ -223,7 +223,7 @@ bool Query_result_union::create_result_table(
       (op->term_type() == QT_EXCEPT || op->term_type() == QT_INTERSECT) &&
       thd_arg->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS);
 
-  if (!(table = create_tmp_table(thd_arg, &tmp_table_param, visible_fields,
+  if (!(table = create_tmp_table(*thd_arg, &tmp_table_param, visible_fields,
                                  nullptr, is_union_distinct, true, options,
                                  HA_POS_ERROR, table_alias)))
     return true;

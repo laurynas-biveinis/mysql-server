@@ -269,7 +269,7 @@ bool JOIN::create_intermediate_table(
                       tab->tmp_table_param->m_window->is_last()));
 
   TABLE *table = create_tmp_table(
-      thd, tab->tmp_table_param, tmp_table_fields, tmp_table_group.order,
+      *thd, tab->tmp_table_param, tmp_table_fields, tmp_table_group.order,
       distinct_arg, save_sum_fields, query_block->active_options(),
       tmp_rows_limit, (alias != nullptr ? alias : ""));
   if (!table) return true;

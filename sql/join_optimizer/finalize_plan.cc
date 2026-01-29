@@ -245,7 +245,7 @@ TABLE *CreateTemporaryTableFromSelectList(
       CountHiddenFields(*items_to_materialize);
 
   TABLE *temp_table = create_tmp_table(
-      thd, temp_table_param, *items_to_materialize, group, is_distinct,
+      *thd, temp_table_param, *items_to_materialize, group, is_distinct,
       /*save_sum_fields=*/after_aggregation, query_block->active_options(),
       /*rows_limit=*/HA_POS_ERROR, "<temporary>");
   if (temp_table == nullptr) return nullptr;

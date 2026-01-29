@@ -3246,7 +3246,7 @@ bool JOIN::setup_semijoin_materialized_table(JOIN_TAB *tab, uint tableno,
   name[len] = '\0';
   TABLE *table;
   if (!(table =
-            create_tmp_table(thd, &sjm_exec->table_param,
+            create_tmp_table(*thd, &sjm_exec->table_param,
                              emb_sj_nest->nested_join->sj_inner_exprs, nullptr,
                              true /* distinct */, true /* save_sum_fields */,
                              thd->variables.option_bits | TMP_TABLE_ALL_COLUMNS,
@@ -4400,7 +4400,7 @@ bool CreateFramebufferTable(
                   fb_fields.end());
   count_field_types(&query_block, par, fb_fields, false, false);
 
-  TABLE *table = create_tmp_table(thd, par, fb_fields, nullptr, false, false,
+  TABLE *table = create_tmp_table(*thd, par, fb_fields, nullptr, false, false,
                                   query_block.active_options(), HA_POS_ERROR,
                                   "window frame buffer");
   if (table == nullptr) return true;
