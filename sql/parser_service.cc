@@ -121,7 +121,7 @@ class Plugin_error_handler : public Internal_error_handler {
     if (handle_error != nullptr) thd->push_internal_handler(this);
   }
 
-  bool handle_condition(THD *, uint sql_errno_u, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno_u, const char *sqlstate,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     const int sql_errno = static_cast<int>(sql_errno_u);

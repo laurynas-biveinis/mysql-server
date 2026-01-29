@@ -286,16 +286,16 @@ static bool subst_spvars(THD &thd, sp_instr *instr, LEX_CSTRING query_str) {
 
 class SP_instr_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     /*
       Check if the "table exists" error or warning reported for the
       CREATE TABLE ... SELECT statement.
     */
-    if (thd->lex && thd->lex->sql_command == SQLCOM_CREATE_TABLE &&
-        thd->lex->query_block &&
-        !thd->lex->query_block->field_list_is_empty() &&
+    if (thd.lex && thd.lex->sql_command == SQLCOM_CREATE_TABLE &&
+        thd.lex->query_block &&
+        !thd.lex->query_block->field_list_is_empty() &&
         sql_errno == ER_TABLE_EXISTS_ERROR)
       cts_table_exists_error = true;
 

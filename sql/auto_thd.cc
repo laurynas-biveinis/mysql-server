@@ -56,7 +56,7 @@ Auto_THD::~Auto_THD() {
 
   @return This function always return false.
 */
-bool Auto_THD::handle_condition(THD *thd [[maybe_unused]], uint sql_errno,
+bool Auto_THD::handle_condition(THD &thd [[maybe_unused]], uint sql_errno,
                                 const char *sqlstate,
                                 Sql_condition::enum_severity_level *level
                                 [[maybe_unused]],

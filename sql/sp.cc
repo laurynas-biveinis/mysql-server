@@ -433,7 +433,7 @@ namespace {
 */
 class Silence_deprecated_warning final : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if ((sql_errno == ER_WARN_DEPRECATED_SYNTAX ||
@@ -512,7 +512,7 @@ class Bad_db_error_handler : public Internal_error_handler {
  public:
   Bad_db_error_handler() : m_error_caught(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_BAD_DB_ERROR) {

@@ -77,7 +77,7 @@ class Check_constraint_name_error_handler : public Internal_error_handler {
  public:
   Check_constraint_name_error_handler(const char *name) : m_name(name) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_DUP_ENTRY) {

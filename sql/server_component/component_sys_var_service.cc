@@ -593,7 +593,7 @@ DEFINE_BOOL_METHOD(mysql_component_sys_variable_imp::register_variable,
         // ignore the SET PERSIST errors, as they're reported into the log
         class Error_to_warning_error_handler : public Internal_error_handler {
          public:
-          bool handle_condition(THD *, uint, const char *,
+          bool handle_condition(THD &, uint, const char *,
                                 Sql_condition::enum_severity_level *level,
                                 const char *) override {
             if (*level == Sql_condition::SL_ERROR)

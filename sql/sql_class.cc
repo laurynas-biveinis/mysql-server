@@ -998,7 +998,7 @@ bool THD::handle_condition(uint sql_errno, const char *sqlstate,
 
   for (Internal_error_handler *error_handler = m_internal_handler;
        error_handler; error_handler = error_handler->m_prev_internal_handler) {
-    if (error_handler->handle_condition(this, sql_errno, sqlstate, level, msg))
+    if (error_handler->handle_condition(*this, sql_errno, sqlstate, level, msg))
       return true;
   }
   return false;

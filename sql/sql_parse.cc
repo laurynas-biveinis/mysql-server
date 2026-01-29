@@ -7088,7 +7088,7 @@ bool check_host_name(const LEX_CSTRING &str) {
 class Parser_oom_handler : public Internal_error_handler {
  public:
   Parser_oom_handler() : m_has_errors(false), m_is_mem_error(false) {}
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_ERROR) {
@@ -7101,9 +7101,9 @@ class Parser_oom_handler : public Internal_error_handler {
         m_is_mem_error = true;
         if (sql_errno == EE_CAPACITY_EXCEEDED)
           my_error(ER_CAPACITY_EXCEEDED, MYF(0),
-                   static_cast<ulonglong>(thd->variables.parser_max_mem_size),
+                   static_cast<ulonglong>(thd.variables.parser_max_mem_size),
                    "parser_max_mem_size",
-                   ER_THD(thd, ER_CAPACITY_EXCEEDED_IN_PARSER));
+                   ER_THD(&thd, ER_CAPACITY_EXCEEDED_IN_PARSER));
         else
           my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
         return true;

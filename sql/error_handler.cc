@@ -55,7 +55,7 @@
   @return true if the condition is handled.
 */
 bool Drop_table_error_handler::handle_condition(
-    THD *, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
+    THD &, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
     const char *) {
   return (sql_errno == ER_UNKNOWN_COLLATION) ||
          (sql_errno == ER_PLUGIN_IS_NOT_LOADED) ||
@@ -71,7 +71,7 @@ bool Drop_table_error_handler::handle_condition(
 
 */
 bool Ignore_error_handler::handle_condition(
-    THD *thd, uint sql_errno, const char *,
+    THD &thd, uint sql_errno, const char *,
     Sql_condition::enum_severity_level *level, const char *) {
   /*
     If a statement is executed with IGNORE keyword then this handler
@@ -79,7 +79,7 @@ bool Ignore_error_handler::handle_condition(
     which contains statements without IGNORE then this handler should
     not convert the errors within trigger to warnings.
   */
-  if (!thd->lex->is_ignore()) return false;
+  if (!thd.lex->is_ignore()) return false;
   /*
     Error codes ER_DUP_ENTRY_WITH_KEY_NAME is used while calling my_error
     to get the proper error messages depending on the use case.
@@ -113,7 +113,7 @@ bool Ignore_error_handler::handle_condition(
   return false;
 }
 
-bool View_error_handler::handle_condition(THD *thd, uint sql_errno,
+bool View_error_handler::handle_condition(THD &thd, uint sql_errno,
                                           const char *,
                                           Sql_condition::enum_severity_level *,
                                           const char *) {
@@ -121,7 +121,7 @@ bool View_error_handler::handle_condition(THD *thd, uint sql_errno,
     Error will be handled by Show_create_error_handler for
     SHOW CREATE statements.
   */
-  if (thd->lex->sql_command == SQLCOM_SHOW_CREATE) return false;
+  if (thd.lex->sql_command == SQLCOM_SHOW_CREATE) return false;
 
   switch (sql_errno) {
     case ER_BAD_FIELD_ERROR:
@@ -152,7 +152,7 @@ bool View_error_handler::handle_condition(THD *thd, uint sql_errno,
   Upgrades a set of given conditions from warning to error.
 */
 bool Strict_error_handler::handle_condition(
-    THD *thd, uint sql_errno, const char *,
+    THD &thd, uint sql_errno, const char *,
     Sql_condition::enum_severity_level *level, const char *) {
   /*
     STRICT error handler should not be effective if we have changed the
@@ -163,9 +163,9 @@ bool Strict_error_handler::handle_condition(
     statement. We dont want the strict handler to be effective for the
     next SP/SF/Trigger call if it was not created in STRICT mode.
   */
-  if (!thd->is_strict_mode()) return false;
+  if (!thd.is_strict_mode()) return false;
   /* STRICT MODE should affect only the below statements */
-  switch (thd->lex->sql_command) {
+  switch (thd.lex->sql_command) {
     case SQLCOM_SET_OPTION:
     case SQLCOM_SELECT:
       if (m_set_select_behavior == DISABLE_SET_SELECT_STRICT_ERROR_HANDLER)
@@ -215,9 +215,9 @@ bool Strict_error_handler::handle_condition(
     case ER_INVALID_JSON_VALUE_FOR_CAST:
     case ER_WARN_ALLOWED_PACKET_OVERFLOWED:
       if ((*level == Sql_condition::SL_WARNING) &&
-          (!thd->get_transaction()->cannot_safely_rollback(
+          (!thd.get_transaction()->cannot_safely_rollback(
                Transaction_ctx::STMT) ||
-           (thd->variables.sql_mode & MODE_STRICT_ALL_TABLES))) {
+           (thd.variables.sql_mode & MODE_STRICT_ALL_TABLES))) {
         (*level) = Sql_condition::SL_ERROR;
       }
       break;
@@ -328,7 +328,7 @@ static bool report_error(THD &thd, int error_code,
 }
 
 bool Functional_index_error_handler::handle_condition(
-    THD *, uint sql_errno, const char *,
+    THD &, uint sql_errno, const char *,
     Sql_condition::enum_severity_level *level, const char *) {
   assert(!m_functional_index_name.empty());
   uint res_errno = 0;
@@ -424,7 +424,7 @@ class Repair_mrg_table_error_handler : public Internal_error_handler {
   Repair_mrg_table_error_handler()
       : m_handled_errors(false), m_unhandled_errors(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_NO_SUCH_TABLE || sql_errno == ER_WRONG_MRG_TABLE) {
@@ -477,7 +477,7 @@ Info_schema_error_handler::Info_schema_error_handler(
       m_object_type(Mdl_object_type::TABLESPACE) {}
 
 bool Info_schema_error_handler::handle_condition(
-    THD *, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
+    THD &, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
     const char *) {
   if (sql_errno == ER_LOCK_DEADLOCK && m_can_deadlock) {
     // Convert error to ER_WARN_I_S_SKIPPED_TABLE.
@@ -496,7 +496,7 @@ bool Info_schema_error_handler::handle_condition(
 }
 
 bool Foreign_key_error_handler::handle_condition(
-    THD *, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
+    THD &, uint sql_errno, const char *, Sql_condition::enum_severity_level *,
     const char *msg) {
   std::string message{msg};
   if (!message.ends_with(')')) return false;
@@ -543,7 +543,7 @@ Ignore_json_syntax_handler::~Ignore_json_syntax_handler() {
 }
 
 bool Ignore_json_syntax_handler::handle_condition(
-    THD *, uint sql_errno, const char *,
+    THD &, uint sql_errno, const char *,
     Sql_condition::enum_severity_level *level, const char *) {
   switch (sql_errno) {
     case ER_INVALID_JSON_TEXT_IN_PARAM:

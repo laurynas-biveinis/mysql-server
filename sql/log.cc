@@ -258,7 +258,7 @@ class Silence_log_table_errors : public Internal_error_handler {
  public:
   Silence_log_table_errors() { m_message[0] = '\0'; }
 
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     strmake(m_message, msg, sizeof(m_message) - 1);

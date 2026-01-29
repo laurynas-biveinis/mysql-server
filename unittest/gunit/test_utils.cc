@@ -185,7 +185,7 @@ Mock_error_handler::~Mock_error_handler() {
   }
 }
 
-bool Mock_error_handler::handle_condition(THD *, uint sql_errno, const char *,
+bool Mock_error_handler::handle_condition(THD &, uint sql_errno, const char *,
                                           Sql_condition::enum_severity_level *,
                                           const char *) {
   EXPECT_EQ(m_expected_error, sql_errno);

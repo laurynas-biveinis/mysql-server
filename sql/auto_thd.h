@@ -56,7 +56,7 @@ class Auto_THD : public Internal_error_handler {
 
     @return This function always return false.
   */
-  bool handle_condition(class THD *thd [[maybe_unused]],
+  bool handle_condition(class THD &thd [[maybe_unused]],
                         uint sql_errno [[maybe_unused]],
                         const char *sqlstate [[maybe_unused]],
                         Sql_condition::enum_severity_level *level

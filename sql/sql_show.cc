@@ -1067,7 +1067,7 @@ class Show_create_error_handler : public Internal_error_handler {
   }
 
  public:
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     /*
@@ -1082,7 +1082,7 @@ class Show_create_error_handler : public Internal_error_handler {
 
     switch (sql_errno) {
       case ER_TABLEACCESS_DENIED_ERROR:
-        if (!strcmp(get_view_access_denied_message(thd), msg)) {
+        if (!strcmp(get_view_access_denied_message(&thd), msg)) {
           /* Access to top view is not granted, don't interfere. */
           is_handled = false;
           break;
@@ -1102,8 +1102,8 @@ class Show_create_error_handler : public Internal_error_handler {
         /* Established behavior: warn if underlying tables are missing. */
       case ER_SP_DOES_NOT_EXIST:
         /* Established behavior: warn if underlying functions are missing. */
-        push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
-                            ER_THD(thd, ER_VIEW_INVALID),
+        push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
+                            ER_THD(&thd, ER_VIEW_INVALID),
                             m_top_view->get_db_name(),
                             m_top_view->get_table_name());
         is_handled = true;

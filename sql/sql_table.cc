@@ -11274,7 +11274,7 @@ static const char *make_unique_key_name(const char *field_name, KEY *start,
 /* Ignore errors related to invalid collation during rename table. */
 class Rename_table_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     return (sql_errno == ER_UNKNOWN_COLLATION ||
@@ -13764,7 +13764,7 @@ static bool push_zero_date_warning(THD &thd, Create_field *datetime_field) {
       assert(false);  // Should not get here.
   }
   return make_truncated_value_warning(
-      &thd, Sql_condition::SL_WARNING,
+      thd, Sql_condition::SL_WARNING,
       ErrConvString(my_zero_datetime6, f_length), t_type,
       datetime_field->field_name);
 }

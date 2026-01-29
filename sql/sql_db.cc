@@ -760,14 +760,14 @@ class Rmdir_error_handler : public Internal_error_handler {
  public:
   Rmdir_error_handler() : m_is_active(false) {}
 
-  bool handle_condition(THD *thd, uint, const char *,
+  bool handle_condition(THD &thd, uint, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     if (!m_is_active) {
       /* Disable the handler to avoid infinite recursion. */
       m_is_active = true;
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_DB_DROP_RMDIR2,
-                          ER_THD(thd, ER_DB_DROP_RMDIR2), msg);
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_DB_DROP_RMDIR2,
+                          ER_THD(&thd, ER_DB_DROP_RMDIR2), msg);
       LogErr(WARNING_LEVEL, ER_DROP_DATABASE_FAILED_RMDIR_MANUALLY, msg);
       m_is_active = false;
       return true;

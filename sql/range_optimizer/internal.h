@@ -77,7 +77,7 @@ class Range_optimizer_error_handler : public Internal_error_handler {
   Range_optimizer_error_handler()
       : m_has_errors(false), m_is_mem_error(false) {}
 
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_ERROR) {
@@ -89,11 +89,11 @@ class Range_optimizer_error_handler : public Internal_error_handler {
         /* Convert the error into a warning. */
         *level = Sql_condition::SL_WARNING;
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_CAPACITY_EXCEEDED,
-            ER_THD(thd, ER_CAPACITY_EXCEEDED),
-            (ulonglong)thd->variables.range_optimizer_max_mem_size,
+            &thd, Sql_condition::SL_WARNING, ER_CAPACITY_EXCEEDED,
+            ER_THD(&thd, ER_CAPACITY_EXCEEDED),
+            (ulonglong)thd.variables.range_optimizer_max_mem_size,
             "range_optimizer_max_mem_size",
-            ER_THD(thd, ER_CAPACITY_EXCEEDED_IN_RANGE_OPTIMIZER));
+            ER_THD(&thd, ER_CAPACITY_EXCEEDED_IN_RANGE_OPTIMIZER));
         return true;
       }
     }

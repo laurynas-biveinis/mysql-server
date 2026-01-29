@@ -128,7 +128,7 @@ class Event_tracking_error_handler : public Internal_error_handler {
 
     @returns True on error rejection, otherwise false.
   */
-  bool handle_condition(THD *, uint sql_errno, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno, const char *sqlstate,
                         Sql_condition::enum_severity_level *,
                         const char *msg) override {
     if (m_active && handle()) {

@@ -2141,7 +2141,7 @@ class acl_tables_setup_for_write_and_acquire_mdl_error_handler
     @param [in] msg           Message string. Unused.
   */
 
-  bool handle_condition(THD *thd [[maybe_unused]], uint sql_errno,
+  bool handle_condition(THD &thd [[maybe_unused]], uint sql_errno,
                         const char *sqlstate [[maybe_unused]],
                         Sql_condition::enum_severity_level *level
                         [[maybe_unused]],

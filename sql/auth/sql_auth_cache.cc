@@ -2071,7 +2071,7 @@ bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
 */
 class Acl_ignore_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     switch (sql_errno) {
@@ -3694,7 +3694,7 @@ class Acl_cache_error_handler : public Internal_error_handler {
     @param [in] msg           Message string. Unused.
   */
 
-  bool handle_condition(THD *thd [[maybe_unused]], uint sql_errno,
+  bool handle_condition(THD &thd [[maybe_unused]], uint sql_errno,
                         const char *sqlstate [[maybe_unused]],
                         Sql_condition::enum_severity_level *level
                         [[maybe_unused]],

@@ -1777,7 +1777,7 @@ static void cleanup_session_context(THD &thd) {
 */
 class Background_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_ERROR) {

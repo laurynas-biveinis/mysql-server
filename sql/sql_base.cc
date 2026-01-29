@@ -184,7 +184,7 @@ class Repair_mrg_table_error_handler : public Internal_error_handler {
   Repair_mrg_table_error_handler()
       : m_handled_errors(false), m_unhandled_errors(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_NO_SUCH_TABLE || sql_errno == ER_WRONG_MRG_TABLE) {
@@ -2577,7 +2577,7 @@ class MDL_deadlock_handler : public Internal_error_handler {
   MDL_deadlock_handler(Open_table_context *ot_ctx_arg)
       : m_ot_ctx(ot_ctx_arg), m_is_active(false) {}
 
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (!m_is_active && sql_errno == ER_LOCK_DEADLOCK) {
@@ -4008,7 +4008,7 @@ end_unlock:
 
 class Fix_row_type_error_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     return sql_errno == ER_GET_ERRNO && my_errno() == HA_ERR_ROW_FORMAT_CHANGED;
@@ -4241,11 +4241,11 @@ bool Open_table_context::request_backoff_action(
 */
 class MDL_deadlock_discovery_repair_handler : public Internal_error_handler {
  public:
-  bool handle_condition(THD *thd, uint sql_errno, const char *,
+  bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
                         const char *) override {
     if (sql_errno == ER_LOCK_DEADLOCK) {
-      thd->mark_transaction_to_rollback(true);
+      thd.mark_transaction_to_rollback(true);
     }
     /*
       We have marked this transaction to rollback. Return false to allow

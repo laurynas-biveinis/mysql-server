@@ -820,7 +820,7 @@ class Filesort_error_handler : public Internal_error_handler {
     for. It is sufficient for the higher layers to report this warning
     only once per sort.
   */
-  bool handle_condition(THD *, uint sql_errno, const char *,
+  bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *) override {
     if (*level == Sql_condition::SL_WARNING &&

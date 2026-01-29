@@ -892,7 +892,7 @@ class Parse_error_anonymizer : public Internal_error_handler {
     thd->push_internal_handler(this);
   }
 
-  bool handle_condition(THD *, uint, const char *,
+  bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *message) override {
     // Silence warnings.

@@ -91,7 +91,7 @@ class Mock_error_handler : public Internal_error_handler {
   Mock_error_handler(THD *thd, uint expected_error);
   ~Mock_error_handler() override;
 
-  bool handle_condition(THD *thd, uint sql_errno, const char *sqlstate,
+  bool handle_condition(THD &thd, uint sql_errno, const char *sqlstate,
                         Sql_condition::enum_severity_level *level,
                         const char *msg) override;
 

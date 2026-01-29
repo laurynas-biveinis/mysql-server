@@ -102,7 +102,7 @@ const T &ptr_as_cref(const T *p) {
 template <typename CONDITION_HANDLER_CLOS>
 class Closure_error_handler : public Internal_error_handler {
   CONDITION_HANDLER_CLOS m_ch;
-  bool handle_condition(THD *, uint sql_errno, const char *sqlstate,
+  bool handle_condition(THD &, uint sql_errno, const char *sqlstate,
                         Sql_condition::enum_severity_level *level,
                         const char *msg) override {
     return m_ch(sql_errno, sqlstate, level, msg);
