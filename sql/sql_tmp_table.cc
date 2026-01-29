@@ -2603,7 +2603,7 @@ void free_tmp_table(TABLE *table) {
   @returns true if error.
 */
 
-bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
+bool create_ondisk_from_heap(THD &thd, TABLE *wtable, int error,
                              bool insert_last_record, bool ignore_last_dup,
                              bool *is_duplicate) {
   int write_err = 0;
@@ -2632,8 +2632,8 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
     to be converted into on-disk temporary tables */
   }
 
-  const char *save_proc_info = thd->proc_info();
-  THD_STAGE_INFO(thd, stage_converting_heap_to_ondisk);
+  const auto *save_proc_info = thd.proc_info();
+  THD_STAGE_INFO(&thd, stage_converting_heap_to_ondisk);
 
   TABLE_SHARE *const old_share = wtable->s;
   const plugin_ref old_plugin = old_share->db_plugin;
@@ -2647,7 +2647,7 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
   TABLE_SHARE share = std::move(*old_share);
   assert(share.ha_share == nullptr);
 
-  share.db_plugin = ha_lock_engine(thd, innodb_hton);
+  share.db_plugin = ha_lock_engine(&thd, innodb_hton);
 
   Table_ref *const wtable_list = wtable->pos_in_table_list;
   Derived_refs_iterator ref_it(wtable_list);
@@ -2719,7 +2719,7 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
     set_real_row_type(&new_table);
 
     if (!table_on_disk) {
-      if (create_tmp_table_with_fallback(*thd, &new_table))
+      if (create_tmp_table_with_fallback(thd, &new_table))
         goto err_after_alloc; /* purecov: inspected */
 
       table_on_disk = true;
@@ -2739,8 +2739,8 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
       if (table == wtable) {
         // The table receiving writes; migrate rows before closing/dropping.
 
-        if (unlikely(thd->opt_trace.is_started())) {
-          Opt_trace_context *trace = &thd->opt_trace;
+        if (unlikely(thd.opt_trace.is_started())) {
+          auto *trace = &thd.opt_trace;
           const Opt_trace_object wrapper(trace);
           Opt_trace_object convert(trace, "converting_tmp_table_to_ondisk");
           assert(error == HA_ERR_RECORD_FILE_FULL);
@@ -2885,9 +2885,9 @@ bool create_ondisk_from_heap(THD *thd, TABLE *wtable, int error,
   assert(initial_open_count == old_share->tmp_open_count);
 
   if (save_proc_info)
-    thd_proc_info(thd, (!strcmp(save_proc_info, "Copying to tmp table")
-                            ? "Copying to tmp table on disk"
-                            : save_proc_info));
+    thd_proc_info(&thd, (!strcmp(save_proc_info, "Copying to tmp table")
+                             ? "Copying to tmp table on disk"
+                             : save_proc_info));
   return false;
 
 err_after_open:
@@ -2902,7 +2902,7 @@ err_after_create:
 err_after_alloc:
   ::destroy_at(new_table.file);
 err_after_proc_info:
-  thd_proc_info(thd, save_proc_info);
+  thd_proc_info(&thd, save_proc_info);
   // New share took control of old share mem_root; regain control:
   old_share->mem_root = std::move(share.mem_root);
   return true;

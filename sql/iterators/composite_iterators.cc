@@ -1943,7 +1943,7 @@ bool MaterializeIterator<Profiler>::materialize_hash_map(
       } else {
         // create_ondisk_from_heap will generate error if needed.
         assert(!t->file->is_ignorable_error(error));
-        if (create_ondisk_from_heap(thd(), t, error,
+        if (create_ondisk_from_heap(*thd(), t, error,
                                     /*insert_last_record=*/true,
                                     /*ignore_last_dup=*/true, nullptr))
           return true; /* purecov: inspected */
@@ -2616,7 +2616,7 @@ bool MaterializeIterator<Profiler>::process_row(const Operand &operand,
   auto spill_to_disk_and_retry_update_row =
       [this, t, &operands](int seen_tmp_table_error) -> int {
     bool dummy = false;
-    if (create_ondisk_from_heap(thd(), t, seen_tmp_table_error,
+    if (create_ondisk_from_heap(*thd(), t, seen_tmp_table_error,
                                 /*insert_last_record=*/false,
                                 /*ignore_last_dup=*/true, &dummy))
       return 1; /* purecov: inspected */
@@ -2937,7 +2937,7 @@ bool MaterializeIterator<Profiler>::MaterializeOperand(const Operand &operand,
     // create_ondisk_from_heap will generate error if needed.
     if (!t->file->is_ignorable_error(error)) {
       bool is_duplicate = false;
-      if (create_ondisk_from_heap(thd(), t, error,
+      if (create_ondisk_from_heap(*thd(), t, error,
                                   /*insert_last_record=*/true,
                                   /*ignore_last_dup=*/true, &is_duplicate))
         return true; /* purecov: inspected */
@@ -3374,7 +3374,7 @@ bool SpillState::write_HF(THD *thd, size_t set, size_t chunk_idx,
     } else {
       // create_ondisk_from_heap will generate error if needed.
       assert(!m_materialized_table->file->is_ignorable_error(error));
-      if (create_ondisk_from_heap(thd, m_materialized_table, error,
+      if (create_ondisk_from_heap(*thd, m_materialized_table, error,
                                   /*insert_last_record=*/true,
                                   /*ignore_last_dup=*/true, nullptr))
         return true; /* purecov: inspected */
@@ -3925,7 +3925,7 @@ class TemptableAggregateIterator final : public TableRowIterator {
 template <typename Profiler>
 bool TemptableAggregateIterator<Profiler>::move_table_to_disk(int error_code,
                                                               bool was_insert) {
-  if (create_ondisk_from_heap(thd(), table(), error_code, was_insert,
+  if (create_ondisk_from_heap(*thd(), table(), error_code, was_insert,
                               /*ignore_last_dup=*/false,
                               /*is_duplicate=*/nullptr)) {
     return true;

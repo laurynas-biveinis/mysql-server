@@ -1371,7 +1371,7 @@ bool Aggregator_distinct::add() {
     if (!check_unique_fields(table)) return false;
     error = table->file->ha_write_row(table->record[0]);
     if (error && !table->file->is_ignorable_error(error)) {
-      if (create_ondisk_from_heap(current_thd, table, error,
+      if (create_ondisk_from_heap(*current_thd, table, error,
                                   /*insert_last_record=*/true,
                                   /*ignore_last_dup=*/true,
                                   /*is_duplicate=*/nullptr) ||
