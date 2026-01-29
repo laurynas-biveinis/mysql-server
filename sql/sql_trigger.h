@@ -71,7 +71,7 @@ class Table;
     @retval true  Otherwise.
 */
 
-bool get_table_for_trigger(THD *thd, const LEX_CSTRING &db_name,
+bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
                            const LEX_STRING &trigger_name,
                            bool continue_if_not_exist, Table_ref **table);
 

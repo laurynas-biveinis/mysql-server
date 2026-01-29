@@ -77,27 +77,27 @@ class Schema;
 }  // namespace dd
 ///////////////////////////////////////////////////////////////////////////
 
-bool get_table_for_trigger(THD *thd, const LEX_CSTRING &db_name,
+bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
                            const LEX_STRING &trigger_name,
                            bool continue_if_not_exist, Table_ref **table) {
   DBUG_TRACE;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   *table = nullptr;
 
   // We must lock the schema when this function is called directly from
   // mysql_execute_command.
-  dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   const dd::Schema *sch_obj = nullptr;
   if (mdl_locker.ensure_locked(db_name.str) ||
-      thd->dd_client()->acquire(db_name.str, &sch_obj))
+      thd.dd_client()->acquire(db_name.str, &sch_obj))
     return true;
 
   if (sch_obj == nullptr) {
     if (continue_if_not_exist) {
-      push_warning(thd, Sql_condition::SL_NOTE, ER_BAD_DB_ERROR,
-                   ER_THD(thd, ER_BAD_DB_ERROR));
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_BAD_DB_ERROR,
+                   ER_THD(&thd, ER_BAD_DB_ERROR));
       return false;
     }
 
@@ -106,14 +106,14 @@ bool get_table_for_trigger(THD *thd, const LEX_CSTRING &db_name,
   }
 
   dd::String_type table_name;
-  if (thd->dd_client()->get_table_name_by_trigger_name(
+  if (thd.dd_client()->get_table_name_by_trigger_name(
           *sch_obj, trigger_name.str, &table_name))
     return true;
 
   if (table_name == "") {
     if (continue_if_not_exist) {
-      push_warning(thd, Sql_condition::SL_NOTE, ER_TRG_DOES_NOT_EXIST,
-                   ER_THD(thd, ER_TRG_DOES_NOT_EXIST));
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_TRG_DOES_NOT_EXIST,
+                   ER_THD(&thd, ER_TRG_DOES_NOT_EXIST));
       return false;
     }
 
@@ -132,10 +132,10 @@ bool get_table_for_trigger(THD *thd, const LEX_CSTRING &db_name,
 
   size_t table_name_length = strlen(table_name_ptr);
 
-  *table = new (thd->mem_root) Table_ref(
-      thd->strmake(db_name.str, db_name.length), db_name.length,
-      thd->strmake(table_name_ptr, table_name_length), table_name_length,
-      thd->mem_strdup(table_name_ptr), TL_IGNORE, MDL_SHARED_NO_WRITE);
+  *table = new (thd.mem_root) Table_ref(
+      thd.strmake(db_name.str, db_name.length), db_name.length,
+      thd.strmake(table_name_ptr, table_name_length), table_name_length,
+      thd.mem_strdup(table_name_ptr), TL_IGNORE, MDL_SHARED_NO_WRITE);
 
   if (*table == nullptr) return true;
 
@@ -521,7 +521,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   stmt_query.set_charset(system_charset_info);
 
   Table_ref *tables = nullptr;
-  if (get_table_for_trigger(thd, thd->lex->spname->m_db,
+  if (get_table_for_trigger(*thd, thd->lex->spname->m_db,
                             thd->lex->spname->m_name, thd->lex->drop_if_exists,
                             &tables))
     return true;

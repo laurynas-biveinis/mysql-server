@@ -3195,7 +3195,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         before checking slave filter rules.
       */
       Table_ref *trigger_table = nullptr;
-      (void)get_table_for_trigger(thd, lex->spname->m_db, lex->spname->m_name,
+      (void)get_table_for_trigger(*thd, lex->spname->m_db, lex->spname->m_name,
                                   true, &trigger_table);
       if (trigger_table != nullptr) {
         lex->add_to_query_tables(trigger_table);
