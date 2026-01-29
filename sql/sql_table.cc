@@ -19363,7 +19363,7 @@ bool mysql_trans_prepare_alter_copy_data(THD *thd) {
   */
   const Implicit_substatement_state_guard substatement_guard(thd);
 
-  if (ha_enable_transaction(thd, false)) return true;
+  if (ha_enable_transaction(*thd, false)) return true;
   return false;
 }
 
@@ -19380,7 +19380,7 @@ bool mysql_trans_commit_alter_copy_data(THD *thd) {
     Also this prevent intermediate commits to invoke commit order.
   */
   const Implicit_substatement_state_guard substatement_guard(thd);
-  if (ha_enable_transaction(thd, true)) return true;
+  if (ha_enable_transaction(*thd, true)) return true;
 
   /*
     Ensure that the new table is saved properly to disk before installing
