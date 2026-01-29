@@ -168,7 +168,7 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
   }
 
   LEX *old_lex = thd->lex;
-  sp->reset_lex(thd);
+  sp->reset_lex(*thd);
   LEX *const lex = thd->lex;
 
   /* Set new LEX as if we at start of set rule. */
@@ -265,7 +265,7 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
   /* Remember option_type of the currently parsed LEX. */
   const enum_var_type inner_option_type = lex->option_type;
 
-  if (sp->restore_lex(thd)) return true;
+  if (sp->restore_lex(*thd)) return true;
 
   /* Copy option_type to outer lex in case it has changed. */
   thd->lex->option_type = inner_option_type;

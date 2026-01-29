@@ -711,7 +711,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool reset_lex(THD *thd);
+  bool reset_lex(THD &thd);
 
   /**
     Restore LEX-object during parsing, after we have parsed a sub statement.
@@ -720,7 +720,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool restore_lex(THD *thd);
+  bool restore_lex(THD &thd);
 
   char *name(uint *lenp = nullptr) const {
     if (lenp) *lenp = (uint)m_name.length;

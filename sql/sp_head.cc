@@ -3205,18 +3205,18 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   return err_status;
 }
 
-bool sp_head::reset_lex(THD *thd) {
-  LEX *oldlex = thd->lex;
+bool sp_head::reset_lex(THD &thd) {
+  auto *const oldlex = thd.lex;
 
-  LEX *sublex = new (thd->mem_root) st_lex_local;
+  auto *const sublex = new (thd.mem_root) st_lex_local;
 
   if (!sublex) return true;
 
-  thd->lex = sublex;
+  thd.lex = sublex;
   m_parser_data.push_lex(oldlex);
 
   /* Reset most stuff. */
-  lex_start(thd);
+  lex_start(&thd);
 
   /* And keep the SP stuff too */
   sublex->sphead = oldlex->sphead;
@@ -3224,23 +3224,23 @@ bool sp_head::reset_lex(THD *thd) {
   sublex->sp_lex_in_use = false;
 
   /* Reset part of parser state which needs this. */
-  thd->m_parser_state->m_yacc.reset_before_substatement();
+  thd.m_parser_state->m_yacc.reset_before_substatement();
 
   return false;
 }
 
-bool sp_head::restore_lex(THD *thd) {
-  LEX *sublex = thd->lex;
+bool sp_head::restore_lex(THD &thd) {
+  auto *const sublex = thd.lex;
 
   sublex->set_trg_event_type_for_tables();
 
-  LEX *oldlex = m_parser_data.pop_lex();
+  auto *const oldlex = m_parser_data.pop_lex();
 
   if (!oldlex) return false;  // Nothing to restore
 
   /* If this substatement is unsafe, the entire routine is too. */
   DBUG_PRINT("info", ("lex->get_stmt_unsafe_flags: 0x%x",
-                      thd->lex->get_stmt_unsafe_flags()));
+                      thd.lex->get_stmt_unsafe_flags()));
   unsafe_flags |= sublex->get_stmt_unsafe_flags();
 
   /*
@@ -3257,7 +3257,7 @@ bool sp_head::restore_lex(THD *thd) {
     Merge tables used by this statement (but not by its functions or
     procedures) to multiset of tables used by this routine.
   */
-  merge_table_list(thd, sublex->query_tables, sublex);
+  merge_table_list(&thd, sublex->query_tables, sublex);
 
   /* Update m_sptabs_sorted to be in sync with m_sptabs. */
   m_sptabs_sorted.clear();
@@ -3275,7 +3275,7 @@ bool sp_head::restore_lex(THD *thd) {
     delete sublex;
   }
 
-  thd->lex = oldlex;
+  thd.lex = oldlex;
   return false;
 }
 

@@ -4128,7 +4128,7 @@ sp_decl:
             sp_head *sp= lex->sphead;
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             lex= thd->lex;
 
             pctx->declare_var_boundary($2);
@@ -4211,7 +4211,7 @@ sp_decl:
             }
 
             pctx->declare_var_boundary(0);
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
             $$.vars= $2;
             $$.conds= $$.hndlrs= $$.curs= 0;
@@ -4317,7 +4317,7 @@ sp_decl:
             LEX *lex= Lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             sp->m_parser_data.set_current_stmt_start_ptr(@4.raw.end);
           }
           select_stmt   /*$6*/
@@ -4339,7 +4339,7 @@ sp_decl:
             cursor_lex->m_sql_cmd->set_as_part_of_sp();
             cursor_lex->sp_lex_in_use= true;
 
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
 
             LEX *lex= Lex;
@@ -4882,7 +4882,7 @@ sp_proc_stmt_statement:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
             sp->m_parser_data.set_current_stmt_start_ptr(yylloc.raw.start);
           }
           simple_statement
@@ -4930,7 +4930,7 @@ sp_proc_stmt_statement:
                 MYSQL_YYABORT;
             }
 
-            if (sp->restore_lex(thd))
+            if (sp->restore_lex(*thd))
               MYSQL_YYABORT;
           }
         ;
@@ -4942,7 +4942,7 @@ sp_proc_stmt_return:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr          /*$3*/
           {             /*$4*/
@@ -4985,7 +4985,7 @@ sp_proc_stmt_return:
 
             if (i == nullptr ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5240,7 +5240,7 @@ sp_if:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                  /*$2*/
           {                     /*$3*/
@@ -5274,7 +5274,7 @@ sp_if:
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5329,7 +5329,7 @@ simple_case_stmt:
 
             case_stmt_action_case(*thd);
 
-            sp->reset_lex(thd); /* For CASE-expr $3 */
+            sp->reset_lex(*thd); /* For CASE-expr $3 */
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5368,7 +5368,7 @@ simple_case_stmt:
             if (i == nullptr ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5413,7 +5413,7 @@ simple_when_clause:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5451,7 +5451,7 @@ simple_when_clause:
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5471,7 +5471,7 @@ searched_when_clause:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5505,7 +5505,7 @@ searched_when_clause:
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5700,7 +5700,7 @@ sp_unlabeled_control:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$3*/
           {                             /*$4*/
@@ -5735,7 +5735,7 @@ sp_unlabeled_control:
                 sp->m_parser_data.new_cont_backpatch() ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
@@ -5766,7 +5766,7 @@ sp_unlabeled_control:
             LEX *lex= thd->lex;
             sp_head *sp= lex->sphead;
 
-            sp->reset_lex(thd);
+            sp->reset_lex(*thd);
           }
           expr                          /*$5*/
           {                             /*$6*/
@@ -5798,7 +5798,7 @@ sp_unlabeled_control:
 
             if (i == nullptr ||
                 sp->add_instr(thd, i) ||
-                sp->restore_lex(thd))
+                sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
             }
