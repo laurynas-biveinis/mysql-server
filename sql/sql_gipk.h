@@ -50,7 +50,7 @@ struct handlerton;
   @returns true    if @@sql_generate_invisible_primary_key is ON for thread
                    other than bootstrap and initialize system threads.
 */
-bool is_generate_invisible_primary_key_mode_active(THD *thd);
+bool is_generate_invisible_primary_key_mode_active(THD &thd);
 
 /**
   Check if column_name matches generated invisible primary key column name.

@@ -56,9 +56,9 @@ static bool is_generating_invisible_pk_supported_for_se(
                                        HTON_SUPPORTS_GENERATED_INVISIBLE_PK));
 }
 
-bool is_generate_invisible_primary_key_mode_active(THD *thd) {
-  return (thd->variables.sql_generate_invisible_primary_key &&
-          !thd->is_dd_system_thread() && !thd->is_initialize_system_thread());
+bool is_generate_invisible_primary_key_mode_active(THD &thd) {
+  return (thd.variables.sql_generate_invisible_primary_key &&
+          !thd.is_dd_system_thread() && !thd.is_initialize_system_thread());
 }
 
 bool is_candidate_table_for_invisible_primary_key_generation(
@@ -274,7 +274,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
     Table must have a primary key when gipk mode is active. Check if the new
     definition of a table has primary key.
   */
-  if (is_generate_invisible_primary_key_mode_active(thd)) {
+  if (is_generate_invisible_primary_key_mode_active(*thd)) {
     Mem_root_array<Key_spec *> &key_list = alter_info->key_list;
     if (std::count_if(key_list.begin(), key_list.end(), [](const Key_spec *ks) {
           return (ks->type == KEYTYPE_PRIMARY);

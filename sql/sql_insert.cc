@@ -2769,7 +2769,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
     If mode to generate invisible primary key is active then, generate primary
     key for the table.
   */
-  if (is_generate_invisible_primary_key_mode_active(&thd) &&
+  if (is_generate_invisible_primary_key_mode_active(thd) &&
       is_candidate_table_for_invisible_primary_key_generation(create_info,
                                                               alter_info)) {
     if (validate_and_generate_invisible_primary_key(&thd, alter_info))
