@@ -1029,7 +1029,7 @@ class Window {
            else it represents a windowing ORDER BY
     @returns false if success, true if error
   */
-  bool resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
+  bool resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
                                Table_ref *tables,
                                mem_root_deque<Item *> *fields, ORDER *o,
                                bool partition_order);
@@ -1055,7 +1055,7 @@ class Window {
     @param first          True if this is the first temporary table applied to
                           this window.
   */
-  void apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
+  void apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
                         bool first);
 
   /**
@@ -1070,7 +1070,7 @@ class Window {
 
     @returns false if success, true if error
   */
-  bool setup_ordering_cached_items(THD *thd, Query_block *select,
+  bool setup_ordering_cached_items(THD &thd, Query_block *select,
                                    const PT_order_list *o,
                                    bool partition_order);
 

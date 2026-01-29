@@ -653,27 +653,27 @@ bool Window::check_unique_name(const List<Window> &windows) {
   return false;
 }
 
-bool Window::setup_ordering_cached_items(THD *thd, Query_block *select,
+bool Window::setup_ordering_cached_items(THD &thd, Query_block *select,
                                          const PT_order_list *o,
                                          bool partition_order) {
   if (o == nullptr) return false;
 
-  for (ORDER *order = o->value.first; order; order = order->next) {
+  for (auto *order = o->value.first; order; order = order->next) {
     if (partition_order) {
-      Item_ref *ir =
+      auto *ir =
           new Item_ref(&select->context, order->item, "<window partition by>");
       if (ir == nullptr) return true;
 
-      Cached_item *ci = new_Cached_item(thd, ir);
+      auto *ci = new_Cached_item(&thd, ir);
       if (ci == nullptr) return true;
 
       m_partition_items.push_back(ci);
     } else {
-      Item_ref *ir =
+      auto *ir =
           new Item_ref(&select->context, order->item, "<window order by>");
       if (ir == nullptr) return true;
 
-      Cached_item *ci = new_Cached_item(thd, ir);
+      auto *ci = new_Cached_item(&thd, ir);
       if (ci == nullptr) return true;
 
       m_order_by_items.push_back(ci);
@@ -682,18 +682,18 @@ bool Window::setup_ordering_cached_items(THD *thd, Query_block *select,
   return false;
 }
 
-bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
+bool Window::resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
                                      Table_ref *tables,
                                      mem_root_deque<Item *> *fields, ORDER *o,
                                      bool partition_order) {
   DBUG_TRACE;
   assert(o);
 
-  const char *sav_where = thd->where;
-  thd->where = partition_order ? "window partition by" : "window order by";
+  const auto *sav_where = thd.where;
+  thd.where = partition_order ? "window partition by" : "window order by";
 
   for (ORDER *order = o; order; order = order->next) {
-    Item *oi = *order->item;
+    auto *oi = *order->item;
 
     /* Order by position is not allowed for windows: legacy SQL 1992 only */
     if (oi->type() == Item::INT_ITEM) {
@@ -701,7 +701,7 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
       return true;
     }
 
-    if (find_order_in_list(*thd, ref_item_array, tables, order, fields, false,
+    if (find_order_in_list(thd, ref_item_array, tables, order, fields, false,
                            true))
       return true;
     oi = *order->item;
@@ -712,11 +712,11 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
         7.11 <window clause>, SR 4. Throw the same error code as when alias is
         argument of a window function, or any function.
       */
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), order->used_alias, thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), order->used_alias, thd.where);
       return true;
     }
 
-    if (!oi->fixed && oi->fix_fields(thd, order->item)) return true;
+    if (!oi->fixed && oi->fix_fields(&thd, order->item)) return true;
     oi = *order->item;  // fix_fields() may have changed *order->item
 
     /*
@@ -729,20 +729,20 @@ bool Window::resolve_window_ordering(THD *thd, Ref_item_array ref_item_array,
       return true;
     }
 
-    if (oi->propagate_type(thd, MYSQL_TYPE_VARCHAR)) return true;
+    if (oi->propagate_type(&thd, MYSQL_TYPE_VARCHAR)) return true;
 
     /*
       Call split_sum_func if an aggregate function is part of order by
       expression.
     */
     if (oi->has_aggregation() && oi->type() != Item::SUM_FUNC_ITEM) {
-      if (oi->split_sum_func(thd, ref_item_array, fields)) {
+      if (oi->split_sum_func(&thd, ref_item_array, fields)) {
         return true;
       }
     }
   }
 
-  thd->where = sav_where;
+  thd.where = sav_where;
   return false;
 }
 
@@ -1123,12 +1123,12 @@ bool Window::setup_windows1(THD &thd, Query_block *select,
     w.m_query_block = select;
 
     if (w.m_partition_by != nullptr &&
-        w.resolve_window_ordering(&thd, ref_item_array, tables, fields,
+        w.resolve_window_ordering(thd, ref_item_array, tables, fields,
                                   w.m_partition_by->value.first, true))
       return true;
 
     if (w.m_order_by != nullptr &&
-        w.resolve_window_ordering(&thd, ref_item_array, tables, fields,
+        w.resolve_window_ordering(thd, ref_item_array, tables, fields,
                                   w.m_order_by->value.first, false))
       return true;
   }
@@ -1248,9 +1248,9 @@ bool Window::setup_windows1(THD &thd, Query_block *select,
 
     if (w.check_unique_name(*windows)) return true;
 
-    if (w.setup_ordering_cached_items(&thd, select, o, false)) return true;
+    if (w.setup_ordering_cached_items(thd, select, o, false)) return true;
 
-    if (w.setup_ordering_cached_items(&thd, select, w.effective_partition_by(),
+    if (w.setup_ordering_cached_items(thd, select, w.effective_partition_by(),
                                       true))
       return true;
 
@@ -1539,7 +1539,7 @@ double Window::compute_cost(double cost, const List<Window> &windows) {
   return total_cost;
 }
 
-void Window::apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
+void Window::apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
                               bool first) {
   // Window::setup_ordering_cached_items() adds Item_ref wrappers around the
   // ordering and partitioning items. We need to see through them, so we unwrap
@@ -1552,32 +1552,32 @@ void Window::apply_temp_table(THD *thd, const Func_ptr_array &items_to_copy,
   for (Mem_root_array<Cached_item *> *cached_items :
        {&m_partition_items, &m_order_by_items}) {
     for (Cached_item *&ci : *cached_items) {
-      Item *item = FindReplacementOrReplaceMaterializedItems(
-          thd, unwrap(ci->get_item()), items_to_copy,
+      auto *item = FindReplacementOrReplaceMaterializedItems(
+          &thd, unwrap(ci->get_item()), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(ci->get_item_ptr(), item);
+      thd.change_item_tree(ci->get_item_ptr(), item);
     }
   }
 
   // Item_rank looks directly into the ORDER *, so we need to update
   // that as well.
   if (m_order_by != nullptr) {
-    ReplaceOrderItemsWithTempTableFields(thd, m_order_by->value.first,
+    ReplaceOrderItemsWithTempTableFields(&thd, m_order_by->value.first,
                                          items_to_copy);
   }
   for (int i = 0; i < 2; ++i) {
     for (Arg_comparator &cmp : m_comparators[i]) {
-      Item **left_ptr = cmp.get_left_ptr();
-      Item *new_item = FindReplacementOrReplaceMaterializedItems(
-          thd, unwrap(*left_ptr), items_to_copy,
+      auto **left_ptr = cmp.get_left_ptr();
+      auto *new_item = FindReplacementOrReplaceMaterializedItems(
+          &thd, unwrap(*left_ptr), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(left_ptr, new_item);
+      thd.change_item_tree(left_ptr, new_item);
 
-      Item_cache *cache = FindCacheInComparator(cmp);
-      Item *new_cache_item = FindReplacementOrReplaceMaterializedItems(
-          thd, unwrap(cache->get_example()), items_to_copy,
+      auto *cache = FindCacheInComparator(cmp);
+      auto *new_cache_item = FindReplacementOrReplaceMaterializedItems(
+          &thd, unwrap(cache->get_example()), items_to_copy,
           /*need_exact_match=*/true);
-      thd->change_item_tree(cache->get_example_ptr(), new_cache_item);
+      thd.change_item_tree(cache->get_example_ptr(), new_cache_item);
     }
   }
 }

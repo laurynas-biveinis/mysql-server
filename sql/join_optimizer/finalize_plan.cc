@@ -711,7 +711,7 @@ void FinalizeWindowPath(
   Window *window = path->window().window;
   for (bool first_replacement = true;
        const Func_ptr_array *earlier_replacement : applied_replacements) {
-    window->apply_temp_table(thd, *earlier_replacement, first_replacement);
+    window->apply_temp_table(*thd, *earlier_replacement, first_replacement);
     first_replacement = false;
   }
   if (path->window().needs_buffering) {
