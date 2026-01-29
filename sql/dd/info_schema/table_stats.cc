@@ -172,7 +172,7 @@ bool store_statistics_record(THD *thd, T *object) {
 template bool store_statistics_record(THD *thd, dd::Table_stat *);
 template bool store_statistics_record(THD *thd, dd::Index_stat *);
 
-inline void setup_table_stats_record(THD *thd, dd::Table_stat *obj,
+inline void setup_table_stats_record(THD &thd, dd::Table_stat *obj,
                                      dd::String_type schema_name,
                                      dd::String_type table_name,
                                      const ha_statistics &stats,
@@ -201,10 +201,10 @@ inline void setup_table_stats_record(THD *thd, dd::Table_stat *obj,
 
   // Store statement start time.
   obj->set_cached_time(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 }
 
-inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
+inline void setup_index_stats_record(THD &thd, dd::Index_stat *obj,
                                      dd::String_type schema_name,
                                      dd::String_type table_name,
                                      dd::String_type index_name,
@@ -218,7 +218,7 @@ inline void setup_index_stats_record(THD *thd, dd::Index_stat *obj,
 
   // Calculate time to be stored as cached time.
   obj->set_cached_time(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 }
 
 /**
@@ -241,7 +241,7 @@ static bool persist_i_s_table_stats(THD &thd, const ha_statistics &stats,
   std::unique_ptr<dd::Table_stat> ts_obj(dd::create_object<dd::Table_stat>());
 
   setup_table_stats_record(
-      &thd, ts_obj.get(),
+      thd, ts_obj.get(),
       dd::String_type(schema_name_ptr.ptr(), schema_name_ptr.length()),
       dd::String_type(table_name_ptr.ptr(), table_name_ptr.length()), stats,
       checksum, true, true);
@@ -272,7 +272,7 @@ static bool persist_i_s_index_stats(THD &thd, const String &schema_name_ptr,
   std::unique_ptr<dd::Index_stat> obj(dd::create_object<dd::Index_stat>());
 
   setup_index_stats_record(
-      &thd, obj.get(),
+      thd, obj.get(),
       dd::String_type(schema_name_ptr.ptr(), schema_name_ptr.length()),
       dd::String_type(table_name_ptr.ptr(), table_name_ptr.length()),
       dd::String_type(index_name_ptr.ptr(), index_name_ptr.length()),
@@ -331,7 +331,7 @@ bool update_table_stats(THD *thd, Table_ref *table) {
   std::unique_ptr<Table_stat> ts_obj(create_object<Table_stat>());
 
   setup_table_stats_record(
-      thd, ts_obj.get(), dd::String_type(table->db, strlen(table->db)),
+      *thd, ts_obj.get(), dd::String_type(table->db, strlen(table->db)),
       dd::String_type(table->alias, strlen(table->alias)), file->stats,
       file->checksum(), file->ha_table_flags() & (ulong)HA_HAS_CHECKSUM,
       analyze_table->found_next_number_field);
@@ -368,7 +368,7 @@ bool update_index_stats(THD *thd, Table_ref *table) {
         records = -1;  // Treated as NULL
 
       setup_index_stats_record(
-          thd, obj.get(), dd::String_type(table->db, strlen(table->db)),
+          *thd, obj.get(), dd::String_type(table->db, strlen(table->db)),
           dd::String_type(table->alias, strlen(table->alias)),
           dd::String_type(key_info->name, strlen(key_info->name)),
           dd::String_type(str, strlen(str)), records);
