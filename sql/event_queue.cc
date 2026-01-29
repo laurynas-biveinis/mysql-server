@@ -173,7 +173,7 @@ bool Event_queue::create_event(THD &thd, Event_queue_element *new_element,
                        new_element->m_event_name.str));
 
   /* Will do nothing if the event is disabled */
-  new_element->compute_next_execution_time(&thd);
+  new_element->compute_next_execution_time(thd);
   if (new_element->m_status != Event_parse_data::ENABLED) {
     *created = false;
     return false;
@@ -217,7 +217,7 @@ void Event_queue::update_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
     delete new_element;
     new_element = nullptr;
   } else
-    new_element->compute_next_execution_time(&thd);
+    new_element->compute_next_execution_time(thd);
 
   LOCK_QUEUE_DATA();
   find_n_remove_event(dbname, name);
@@ -380,7 +380,7 @@ void Event_queue::recalculate_activation_times(THD &thd) {
   DBUG_PRINT("info", ("%u loaded events to be recalculated",
                       static_cast<unsigned>(queue.size())));
   for (size_t i = 0; i < queue.size(); i++) {
-    queue[i]->compute_next_execution_time(&thd);
+    queue[i]->compute_next_execution_time(thd);
   }
   queue.build_heap();
 
@@ -588,8 +588,8 @@ bool Event_queue::get_top_for_execution_if_time(
     }
 
     DBUG_PRINT("info", ("Ready for execution"));
-    top->mark_last_executed(&thd);
-    if (top->compute_next_execution_time(&thd))
+    top->mark_last_executed(thd);
+    if (top->compute_next_execution_time(thd))
       top->m_status = Event_parse_data::DISABLED;
     DBUG_PRINT("info",
                ("event %s status is %d", top->m_event_name.str, top->m_status));

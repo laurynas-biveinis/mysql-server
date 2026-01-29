@@ -669,7 +669,7 @@ done:
   @note The time is set in execute_at, if no more executions the latter is
 */
 
-bool Event_queue_element::compute_next_execution_time(THD *thd) {
+bool Event_queue_element::compute_next_execution_time(THD &thd) {
   my_time_t time_now;
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -695,7 +695,7 @@ bool Event_queue_element::compute_next_execution_time(THD *thd) {
     goto ret;
   }
 
-  time_now = (my_time_t)thd->query_start_in_secs();
+  time_now = (my_time_t)thd.query_start_in_secs();
 
   DBUG_PRINT("info", ("NOW: [%lu]", (ulong)time_now));
 
@@ -863,8 +863,8 @@ err:
   @param thd   THD context
 */
 
-void Event_queue_element::mark_last_executed(THD *thd) {
-  m_last_executed = (my_time_t)thd->query_start_in_secs();
+void Event_queue_element::mark_last_executed(THD &thd) {
+  m_last_executed = (my_time_t)thd.query_start_in_secs();
 
   m_execution_count++;
 }

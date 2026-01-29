@@ -119,9 +119,9 @@ class Event_queue_element : public Event_basic {
   bool fill_event_info(THD *thd, const dd::Event &event,
                        const char *dbname) override;
 
-  bool compute_next_execution_time(THD *thd);
+  bool compute_next_execution_time(THD &thd);
 
-  void mark_last_executed(THD *thd);
+  void mark_last_executed(THD &thd);
 };
 
 class Event_timed : public Event_queue_element {
