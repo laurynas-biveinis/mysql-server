@@ -737,7 +737,7 @@ void FinalizeWindowPath(
       }
     }
   }
-  window->make_special_rows_cache(thd, path->window().temp_table);
+  window->make_special_rows_cache(*thd, path->window().temp_table);
 }
 
 Item *AddCachesAroundConstantConditions(Item *item) {

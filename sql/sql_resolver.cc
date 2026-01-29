@@ -7498,7 +7498,7 @@ bool Query_block::setup_counts_over_partitions(
         PT_window(POS(), partition, /*order_by*/ nullptr, frame);
     if (w == nullptr) return true;
     if (w->setup_ordering_cached_items(thd, this, partition, true)) return true;
-    if (w->check_window_functions1(thd, this)) return true;
+    if (w->check_window_functions1(*thd, this)) return true;
     // initialize the physical sorting order for the partition
     (void)w->sorting_order(thd, /*implicitly_grouped*/ false);
     char buff[NAME_LEN + 1];

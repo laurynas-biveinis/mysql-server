@@ -870,12 +870,12 @@ class Window {
     window are fulfilled, and accumulate evaluation requirements.
     This is run at resolution.
   */
-  bool check_window_functions1(THD *thd, Query_block *select);
+  bool check_window_functions1(THD &thd, Query_block *select);
   /**
     Like check_window_functions1() but contains checks which must wait until
     the start of the execution phase.
   */
-  bool check_window_functions2(THD *thd);
+  bool check_window_functions2(THD &thd);
 
   /**
     For RANGE frames we need to do computations involving add/subtract and
@@ -1199,7 +1199,7 @@ class Window {
     @param out_tbl  The table where this window function's value is written to
     @returns true if error.
   */
-  bool make_special_rows_cache(THD *thd, TABLE *out_tbl);
+  bool make_special_rows_cache(THD &thd, TABLE *out_tbl);
 
   /**
     See #m_last_row_output
@@ -1537,7 +1537,7 @@ class Window {
 
     @returns true if error
   */
-  bool check_border_sanity1(THD *thd);
+  bool check_border_sanity1(THD &thd);
   /**
     Like check_border_sanity1() but contains checks which must wait until
     the start of the execution phase.
@@ -1546,7 +1546,7 @@ class Window {
 
     @returns true if error
   */
-  bool check_border_sanity2(THD *thd);
+  bool check_border_sanity2(THD &thd);
 };
 
 /**

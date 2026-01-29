@@ -4977,7 +4977,7 @@ bool JOIN::make_tmp_tables_info() {
         }
       }
 
-      if (m_windows[wno]->make_special_rows_cache(thd, tab->table()))
+      if (m_windows[wno]->make_special_rows_cache(*thd, tab->table()))
         return true;
 
       ORDER_with_src w_partition(m_windows[wno]->sorting_order(),

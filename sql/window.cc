@@ -115,7 +115,7 @@ ORDER *Window::first_order_by() const {
   return m_order_by != nullptr ? m_order_by->value.first : nullptr;
 }
 
-bool Window::check_window_functions1(THD *thd, Query_block *select) {
+bool Window::check_window_functions1(THD &thd, Query_block *select) {
   m_static_aggregates =
       (m_frame->m_from->m_border_type == WBT_UNBOUNDED_PRECEDING &&
        m_frame->m_to->m_border_type == WBT_UNBOUNDED_FOLLOWING);
@@ -129,7 +129,7 @@ bool Window::check_window_functions1(THD *thd, Query_block *select) {
   for (Item_sum &wf : m_functions) {
     Window_evaluation_requirements reqs;
 
-    if (wf.check_wf_semantics1(thd, select, &reqs)) return true;
+    if (wf.check_wf_semantics1(&thd, select, &reqs)) return true;
 
     // [Not] buffering depends only on facts known at resolution time
     m_needs_frame_buffering |= reqs.needs_buffer;
@@ -155,7 +155,7 @@ bool Window::check_window_functions1(THD *thd, Query_block *select) {
     m_row_optimizable &= reqs.row_optimizable;
     m_range_optimizable &= reqs.range_optimizable;
 
-    if (thd->lex->is_explain() && !m_frame->m_originally_absent &&
+    if (thd.lex->is_explain() && !m_frame->m_originally_absent &&
         !wf.framing()) {
       /*
         SQL2014 <window clause> SR6b: functions which do not respect frames
@@ -164,9 +164,9 @@ bool Window::check_window_functions1(THD *thd, Query_block *select) {
         window definition for framing and non-framing functions; but in case
         it's a user's mistake, we send a Note in EXPLAIN.
       */
-      push_warning_printf(thd, Sql_condition::SL_NOTE,
+      push_warning_printf(&thd, Sql_condition::SL_NOTE,
                           ER_WINDOW_FUNCTION_IGNORES_FRAME,
-                          ER_THD(thd, ER_WINDOW_FUNCTION_IGNORES_FRAME),
+                          ER_THD(&thd, ER_WINDOW_FUNCTION_IGNORES_FRAME),
                           wf.func_name(), printable_name());
     }
   }
@@ -812,11 +812,11 @@ bool Window::check_constant_bound(THD *thd, PT_border *border) {
   return false;
 }
 
-bool Window::check_border_sanity1(THD *thd) {
-  const PT_frame &fr = *m_frame;
+bool Window::check_border_sanity1(THD &thd) {
+  const auto &fr = *m_frame;
 
-  for (PT_border *border : {fr.m_from, fr.m_to}) {
-    enum_window_border_type border_t = border->m_border_type;
+  for (auto *border : {fr.m_from, fr.m_to}) {
+    const auto border_t = border->m_border_type;
     switch (fr.m_query_expression) {
       case WFU_ROWS:
       case WFU_RANGE:
@@ -840,7 +840,7 @@ bool Window::check_border_sanity1(THD *thd) {
             my_error(ER_WINDOW_FRAME_END_ILLEGAL, MYF(0), printable_name());
             return true;
           }
-          enum_window_border_type from_t = fr.m_from->m_border_type;
+          const auto from_t = fr.m_from->m_border_type;
           if ((from_t == WBT_CURRENT_ROW && border_t == WBT_VALUE_PRECEDING) ||
               (border_t == WBT_CURRENT_ROW &&
                (from_t == WBT_VALUE_FOLLOWING)) ||
@@ -863,7 +863,7 @@ bool Window::check_border_sanity1(THD *thd) {
             return true;
           }
 
-          if (check_constant_bound(thd, border)) return true;
+          if (check_constant_bound(&thd, border)) return true;
 
           /*
             ROWS ? PRECEDING/FOLLOWING: impose an integer type to '?'.
@@ -872,7 +872,7 @@ bool Window::check_border_sanity1(THD *thd) {
             try integer, if wrong we will reprepare.
           */
           if (border->m_value->propagate_type(
-                  thd, MYSQL_TYPE_LONGLONG, fr.m_query_expression == WFU_ROWS))
+                  &thd, MYSQL_TYPE_LONGLONG, fr.m_query_expression == WFU_ROWS))
             return true;
         }
         break;
@@ -885,14 +885,14 @@ bool Window::check_border_sanity1(THD *thd) {
   return false;
 }
 
-bool Window::check_border_sanity2(THD *thd) {
-  const PT_frame &fr = *m_frame;
+bool Window::check_border_sanity2(THD &thd) {
+  const auto &fr = *m_frame;
 
   PT_border *ba[] = {fr.m_from, fr.m_to};
-  constexpr size_t siz = sizeof(ba) / sizeof(PT_border *);
+  constexpr auto siz = sizeof(ba) / sizeof(PT_border *);
 
-  for (PT_border *border : Bounds_checked_array<PT_border *>(ba, siz)) {
-    enum_window_border_type border_t = border->m_border_type;
+  for (auto *border : Bounds_checked_array<PT_border *>(ba, siz)) {
+    const auto border_t = border->m_border_type;
     switch (fr.m_query_expression) {
       case WFU_ROWS:
       case WFU_RANGE:
@@ -922,7 +922,7 @@ bool Window::check_border_sanity2(THD *thd) {
             */
             Interval interval;
             char buffer[STRING_BUFFER_USUAL_SIZE];
-            String value(buffer, sizeof(buffer), thd->collation());
+            String value(buffer, sizeof(buffer), thd.collation());
             get_interval_value(border->m_value, border->m_int_type, &value,
                                &interval);
             if (border->m_value->null_value || interval.neg) goto err;
@@ -1254,7 +1254,7 @@ bool Window::setup_windows1(THD &thd, Query_block *select,
                                       true))
       return true;
 
-    if (w.check_window_functions1(&thd, select)) return true;
+    if (w.check_window_functions1(thd, select)) return true;
 
     /*
       initialize the physical sorting order by merging the partition clause
@@ -1279,17 +1279,17 @@ bool Window::setup_windows1(THD &thd, Query_block *select,
     if (f->m_query_expression == WFU_RANGE && w.setup_range_expressions(&thd))
       return true;
 
-    if (w.check_border_sanity1(&thd)) return true;
+    if (w.check_border_sanity1(thd)) return true;
   }
 
   return false;
 }
 
-bool Window::check_window_functions2(THD *thd) {
+bool Window::check_window_functions2(THD &thd) {
   m_opt_nth_row.m_offsets.clear();
   m_opt_lead_lag.m_offsets.clear();
-  m_opt_nth_row.m_offsets.init(thd->mem_root);
-  m_opt_lead_lag.m_offsets.init(thd->mem_root);
+  m_opt_nth_row.m_offsets.init(thd.mem_root);
+  m_opt_lead_lag.m_offsets.init(thd.mem_root);
 
   for (Item_sum &wf : m_functions) {
     Window_evaluation_requirements reqs;
@@ -1324,16 +1324,17 @@ bool Window::setup_windows2(THD &thd, List<Window> *windows) {
       In execution of PS we need to check again in case ? parameters are used
       for window borders, or for offsets in window functions..
     */
-    if (w.check_border_sanity2(&thd) || w.check_window_functions2(&thd))
+    if (w.check_border_sanity2(thd) || w.check_window_functions2(thd))
       return true;
   }
   return false;
 }
 
-bool Window::make_special_rows_cache(THD *thd, TABLE *out_tbl) {
+bool Window::make_special_rows_cache(THD &thd, TABLE *out_tbl) {
   // Each row may come either from frame buffer or out-table
-  size_t l = std::max((needs_buffering() ? m_frame_buffer->s->reclength : 0),
-                      out_tbl->s->reclength);
+  const auto l = std::max(
+      (needs_buffering() ? m_frame_buffer->s->reclength : 0),
+      out_tbl->s->reclength);
   if (m_special_rows_cache_max_length != 0) {
     // Could already be set up, if the query block is planned twice
     // (for in2exists).
@@ -1342,7 +1343,7 @@ bool Window::make_special_rows_cache(THD *thd, TABLE *out_tbl) {
   }
   m_special_rows_cache_max_length = l;
   return !(m_special_rows_cache =
-               (uchar *)thd->alloc((FBC_FIRST_KEY - FBC_LAST_KEY + 1) * l));
+               (uchar *)thd.alloc((FBC_FIRST_KEY - FBC_LAST_KEY + 1) * l));
 }
 
 void Window::cleanup() {
