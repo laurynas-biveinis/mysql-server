@@ -3335,7 +3335,7 @@ void sp_head::set_definer(const LEX_CSTRING &user_name,
 }
 
 bool sp_head::add_instr(THD *thd, sp_instr *instr) {
-  m_parser_data.process_new_sp_instr(thd, instr);
+  m_parser_data.process_new_sp_instr(*thd, instr);
 
   if (m_type == enum_sp_type::TRIGGER &&
       m_cur_instr_trig_field_items.elements) {
@@ -3709,18 +3709,18 @@ bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
 // sp_parser_data implementation.
 ///////////////////////////////////////////////////////////////////////////
 
-void sp_parser_data::start_parsing_sp_body(THD *thd, sp_head *sp) {
-  m_saved_memroot = thd->mem_root;
-  m_saved_item_list = thd->item_list();
+void sp_parser_data::start_parsing_sp_body(THD &thd, sp_head *sp) {
+  m_saved_memroot = thd.mem_root;
+  m_saved_item_list = thd.item_list();
 
-  thd->mem_root = sp->get_persistent_mem_root();
-  thd->mem_root->set_max_capacity(m_saved_memroot->get_max_capacity());
-  thd->mem_root->set_error_for_capacity_exceeded(
+  thd.mem_root = sp->get_persistent_mem_root();
+  thd.mem_root->set_max_capacity(m_saved_memroot->get_max_capacity());
+  thd.mem_root->set_error_for_capacity_exceeded(
       m_saved_memroot->get_error_for_capacity_exceeded());
-  thd->reset_item_list();
+  thd.reset_item_list();
 }
 
-void sp_parser_data::finish_parsing_sp_body(THD *thd) {
+void sp_parser_data::finish_parsing_sp_body(THD &thd) {
   /*
     In some cases the parser detects a syntax error and calls
     THD::cleanup_after_parse_error() method only after finishing parsing
@@ -3734,9 +3734,9 @@ void sp_parser_data::finish_parsing_sp_body(THD *thd) {
   */
   if (!is_parsing_sp_body()) return;
 
-  thd->free_items();
-  thd->mem_root = m_saved_memroot;
-  thd->set_item_list(m_saved_item_list);
+  thd.free_items();
+  thd.mem_root = m_saved_memroot;
+  thd.set_item_list(m_saved_item_list);
 
   m_saved_memroot = nullptr;
   m_saved_item_list = nullptr;
@@ -3778,7 +3778,7 @@ void sp_parser_data::do_cont_backpatch(uint dest) {
   --m_cont_level;
 }
 
-void sp_parser_data::process_new_sp_instr(THD *thd, sp_instr *i) {
+void sp_parser_data::process_new_sp_instr(THD &thd, sp_instr *i) {
   /*
     thd->m_item_list should be cleaned here because it's implicitly expected
     that that process_new_sp_instr() (called from sp_head::add_instr) is
@@ -3790,9 +3790,9 @@ void sp_parser_data::process_new_sp_instr(THD *thd, sp_instr *i) {
     Next SP-instruction should start its own free-list from the scratch.
   */
 
-  i->m_arena.set_item_list(thd->item_list());
+  i->m_arena.set_item_list(thd.item_list());
 
-  thd->reset_item_list();
+  thd.reset_item_list();
 }
 
 Stored_program_creation_ctx::Stored_program_creation_ctx(THD *thd)

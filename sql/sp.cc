@@ -2647,7 +2647,7 @@ sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name) {
 
   // 2. start_parsing_sp_body()
 
-  sp->m_parser_data.start_parsing_sp_body(&thd, sp);
+  sp->m_parser_data.start_parsing_sp_body(thd, sp);
 
   // 3. finish initialization.
 
@@ -2678,7 +2678,7 @@ void sp_finish_parsing(THD &thd) {
 
   sp->set_body_end(thd);
 
-  sp->m_parser_data.finish_parsing_sp_body(&thd);
+  sp->m_parser_data.finish_parsing_sp_body(thd);
 }
 
 /**

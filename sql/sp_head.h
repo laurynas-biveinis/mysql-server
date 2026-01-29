@@ -177,7 +177,7 @@ class sp_parser_data {
     @param thd  Thread context.
     @param sp   Stored Program being parsed.
   */
-  void start_parsing_sp_body(THD *thd, sp_head *sp);
+  void start_parsing_sp_body(THD &thd, sp_head *sp);
 
   /**
     Finish parsing of a stored program body statement.
@@ -187,7 +187,7 @@ class sp_parser_data {
 
     @param thd  Thread context.
   */
-  void finish_parsing_sp_body(THD *thd);
+  void finish_parsing_sp_body(THD &thd);
 
   /**
     @retval true if SP-body statement is being parsed.
@@ -197,7 +197,7 @@ class sp_parser_data {
 
   ///////////////////////////////////////////////////////////////////////
 
-  void process_new_sp_instr(THD *thd, sp_instr *i);
+  void process_new_sp_instr(THD &thd, sp_instr *i);
 
   ///////////////////////////////////////////////////////////////////////
 

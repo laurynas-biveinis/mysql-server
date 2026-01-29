@@ -3266,7 +3266,7 @@ void THD::cleanup_after_parse_error() {
   sp_head *sp = lex->sphead;
 
   if (sp) {
-    sp->m_parser_data.finish_parsing_sp_body(this);
+    sp->m_parser_data.finish_parsing_sp_body(*this);
     // Do not delete sp_head if is invoked in the context of sp execution,
     // unless the parsing happens as part of preparing.
     // If parsing of a prepared statement fails, thd->lex can be left
