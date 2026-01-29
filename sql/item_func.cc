@@ -566,19 +566,19 @@ bool Item_func::param_type_is_rejected(uint start, uint end) {
 
   @returns false if success, true if error
 */
-inline bool param_type_uses_non_param_inner(THD *thd, uint arg_count,
+inline bool param_type_uses_non_param_inner(THD &thd, uint arg_count,
                                             Item **args, enum_field_types def) {
   // Use first non-parameter type as base item
   // @todo If there are multiple non-parameter items, we could use a
   // consolidated type instead of the first one (consider CASE, COALESCE,
   // BETWEEN).
-  const uint col_cnt = args[0]->cols();
+  const auto col_cnt = args[0]->cols();
   if (col_cnt > 1) {
     /*
       Row or subquery object: set parameter type recursively for the ith
       Item in each argument row.
     */
-    Item **arguments = new (*THR_MALLOC) Item *[arg_count];
+    auto **arguments = new (*THR_MALLOC) Item *[arg_count];
     for (uint i = 0; i < col_cnt; i++) {
       for (uint j = 0; j < arg_count; j++) {
         if (args[j]->cols() != col_cnt)  // Column count not checked yet
@@ -606,19 +606,19 @@ inline bool param_type_uses_non_param_inner(THD *thd, uint arg_count,
     }
   }
   if (base_item == nullptr) {
-    if (args[0]->propagate_type(thd, def)) return true;
+    if (args[0]->propagate_type(&thd, def)) return true;
     base_item = args[0];
   }
   for (uint i = 0; i < arg_count; i++) {
     if (args[i]->data_type() != MYSQL_TYPE_INVALID) continue;
-    if (args[i]->propagate_type(thd, Type_properties(*base_item))) return true;
+    if (args[i]->propagate_type(&thd, Type_properties(*base_item))) return true;
   }
   return false;
 }
 
 bool Item_func::param_type_uses_non_param(THD *thd, enum_field_types def) {
   if (arg_count == 0) return false;
-  return param_type_uses_non_param_inner(thd, arg_count, args, def);
+  return param_type_uses_non_param_inner(*thd, arg_count, args, def);
 }
 
 Item *Item_func::replace_func_call(uchar *arg) {
