@@ -1528,7 +1528,7 @@ class Window {
 
     @return false if OK, true if error
   */
-  bool check_constant_bound(THD *thd, PT_border *border);
+  bool check_constant_bound(THD &thd, PT_border *border);
 
   /**
     Check that frame borders are sane; resolution phase.

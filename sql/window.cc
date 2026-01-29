@@ -782,13 +782,13 @@ void Window::reorder_and_eliminate_sorts(List<Window> *windows) {
     if (redundant[i]) (*windows)[i]->m_sorting_order = nullptr;
 }
 
-bool Window::check_constant_bound(THD *thd, PT_border *border) {
-  const enum_window_border_type b_t = border->m_border_type;
+bool Window::check_constant_bound(THD &thd, PT_border *border) {
+  const auto b_t = border->m_border_type;
 
   if (b_t == WBT_VALUE_PRECEDING || b_t == WBT_VALUE_FOLLOWING) {
-    char const *save_where = thd->where;
-    thd->where = "window frame bound";
-    Item **border_ptr = border->border_ptr();
+    const auto *save_where = thd.where;
+    thd.where = "window frame bound";
+    auto **border_ptr = border->border_ptr();
 
     /*
       For RANGE frames, resolving is already done in setup_range_expressions,
@@ -798,7 +798,7 @@ bool Window::check_constant_bound(THD *thd, PT_border *border) {
            ((!(*border_ptr)->fixed || (*border_ptr)->basic_const_item()) &&
             m_frame->m_query_expression == WFU_ROWS));
 
-    if (!(*border_ptr)->fixed && (*border_ptr)->fix_fields(thd, border_ptr))
+    if (!(*border_ptr)->fixed && (*border_ptr)->fix_fields(&thd, border_ptr))
       return true;
 
     if (!(*border_ptr)->const_for_execution() ||  // allow dyn. arg
@@ -806,7 +806,7 @@ bool Window::check_constant_bound(THD *thd, PT_border *border) {
       my_error(ER_WINDOW_RANGE_BOUND_NOT_CONSTANT, MYF(0), printable_name());
       return true;
     }
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;
@@ -863,7 +863,7 @@ bool Window::check_border_sanity1(THD &thd) {
             return true;
           }
 
-          if (check_constant_bound(&thd, border)) return true;
+          if (check_constant_bound(thd, border)) return true;
 
           /*
             ROWS ? PRECEDING/FOLLOWING: impose an integer type to '?'.
