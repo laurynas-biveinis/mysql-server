@@ -2431,26 +2431,26 @@ done:
   return err_status;
 }
 
-bool sp_head::execute_external_routine_core(THD *thd) {
-  bool err_status = false;
+bool sp_head::execute_external_routine_core(THD &thd) {
+  auto err_status = false;
 
   my_service<SERVICE_TYPE(external_program_execution)> service(
       "external_program_execution", srv_registry);
 
   if ((err_status = init_external_routine(&service))) return err_status;
 
-  Diagnostics_area *caller_da = thd->get_stmt_da();
+  auto *const caller_da = thd.get_stmt_da();
   Diagnostics_area sp_da(false);
-  thd->push_diagnostics_area(&sp_da);
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.push_diagnostics_area(&sp_da);
+  thd.get_stmt_da()->reset_condition_info(&thd);
 
   err_status = service->execute(m_language_stored_program, nullptr);
 
   // Transfer error conditions if any to the callers's diagnostics area
-  if (err_status && thd->is_error() && !caller_da->is_error()) {
-    caller_da->set_error_status(thd->get_stmt_da()->mysql_errno(),
-                                thd->get_stmt_da()->message_text(),
-                                thd->get_stmt_da()->returned_sqlstate());
+  if (err_status && thd.is_error() && !caller_da->is_error()) {
+    caller_da->set_error_status(thd.get_stmt_da()->mysql_errno(),
+                                thd.get_stmt_da()->message_text(),
+                                thd.get_stmt_da()->returned_sqlstate());
   }
 
   /*
@@ -2459,16 +2459,16 @@ bool sp_head::execute_external_routine_core(THD *thd) {
     false" and error state is set in DA. Warnings are not listed in this case,
     so warnings are not copied to the caller DA.
   */
-  if (err_status || !thd->is_error()) {
-    caller_da->copy_sql_conditions_from_da(thd, thd->get_stmt_da());
+  if (err_status || !thd.is_error()) {
+    caller_da->copy_sql_conditions_from_da(&thd, thd.get_stmt_da());
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   return err_status;
 }
 
-bool sp_head::execute_external_routine(THD *thd) {
-  bool err_status = false;
+bool sp_head::execute_external_routine(THD &thd) {
+  auto err_status = false;
 
   /*
     Just reporting a stack overrun error
@@ -2502,7 +2502,7 @@ bool sp_head::execute_external_routine(THD *thd) {
     const int sp_stack_size = 8 * STACK_MIN_SIZE;
 #endif
 
-    if (check_stack_overrun(*thd, sp_stack_size, (uchar *)&err_status))
+    if (check_stack_overrun(thd, sp_stack_size, (uchar *)&err_status))
       return true;
   }
 
@@ -2511,12 +2511,12 @@ bool sp_head::execute_external_routine(THD *thd) {
                                   sizeof(saved_cur_db_name_buf)};
   auto cur_db_changed = false;
   if (m_db.length && (err_status = mysql_opt_change_db(
-                          *thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
+                          thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
                           &cur_db_changed))) {
     return true;
   }
 
-  opt_trace_disable_if_no_security_context_access(thd);
+  opt_trace_disable_if_no_security_context_access(&thd);
 
   assert(!(m_flags & IS_INVOKED));
   m_flags |= IS_INVOKED;
@@ -2542,35 +2542,35 @@ bool sp_head::execute_external_routine(THD *thd) {
     Use context used at routine creation time. Context sets client charset,
     connection charset, database charset and collation.
   */
-  Object_creation_ctx *saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
+  auto *const saved_creation_ctx = m_creation_ctx->set_n_backup(&thd);
 
   // For each SQL statements, new unique query id is used. So save query id to
   // restore query id of a routine.
-  query_id_t old_query_id = thd->query_id;
+  const auto old_query_id = thd.query_id;
 
   // Use sql_mode used at routine creation time.
-  sql_mode_t saved_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode = m_sql_mode;
+  const auto saved_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode = m_sql_mode;
 
   /*
     Reset the metadata observer in THD. Remember the value of the observer
     here, to be able to restore.
   */
-  thd->push_reprepare_observer(nullptr);
+  thd.push_reprepare_observer(nullptr);
 
   err_status = execute_external_routine_core(thd);
 
   // Restore the metadata observer.
-  thd->pop_reprepare_observer();
+  thd.pop_reprepare_observer();
 
   // Restore sql_mode.
-  thd->variables.sql_mode = saved_sql_mode;
+  thd.variables.sql_mode = saved_sql_mode;
 
   // Restore query id.
-  thd->set_query_id(old_query_id);
+  thd.set_query_id(old_query_id);
 
   // Restore context.
-  m_creation_ctx->restore_env(thd, saved_creation_ctx);
+  m_creation_ctx->restore_env(&thd, saved_creation_ctx);
 
   m_flags &= ~IS_INVOKED;
 
@@ -2594,10 +2594,10 @@ bool sp_head::execute_external_routine(THD *thd) {
               m_recursion_level + 1));
   m_first_instance->m_first_free_instance = this;
 
-  if (!err_status && thd->killed) err_status = true;
+  if (!err_status && thd.killed) err_status = true;
 
-  if (cur_db_changed && thd->killed != THD::KILL_CONNECTION) {
-    err_status |= mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
+  if (cur_db_changed && thd.killed != THD::KILL_CONNECTION) {
+    err_status |= mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
   }
 
   return err_status;
@@ -2908,7 +2908,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(thd, true) : execute_external_routine(&thd);
+    err_status = is_sql() ? execute(thd, true) : execute_external_routine(thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
@@ -3123,7 +3123,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(thd, true) : execute_external_routine(&thd);
+    err_status = is_sql() ? execute(thd, true) : execute_external_routine(thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);

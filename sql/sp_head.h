@@ -1036,7 +1036,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_external_routine(THD *thd);
+  bool execute_external_routine(THD &thd);
 
   /**
     Core function for executing the external routine.
@@ -1045,7 +1045,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_external_routine_core(THD *thd);
+  bool execute_external_routine_core(THD &thd);
 
   /**
     Perform a forward flow analysis in the generated code.
