@@ -272,17 +272,17 @@ static void reset_lock_data(MYSQL_LOCK *sql_lock) {
    @param count        The number of tables to lock.
 */
 
-static void track_table_access(THD *thd, TABLE **tables, size_t count) {
-  TX_TRACKER_GET(*thd, tst);
+static void track_table_access(THD &thd, TABLE **tables, size_t count) {
+  TX_TRACKER_GET(thd, tst);
   enum enum_tx_state s;
 
   while (count--) {
-    TABLE *t = tables[count];
+    auto *t = tables[count];
 
     if (t) {
       s = tst->calc_trx_state(t->reginfo.lock_type,
                               t->file->has_transactions());
-      tst->add_trx_state(thd, s);
+      tst->add_trx_state(&thd, s);
     }
   }
 }
@@ -370,7 +370,7 @@ end:
   }
 
   if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
-    track_table_access(thd, tables, count);
+    track_table_access(*thd, tables, count);
 
   const ulonglong lock_end_usec = my_micro_time();
   thd->inc_lock_usec(lock_end_usec - lock_start_usec);

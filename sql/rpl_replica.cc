@@ -4093,7 +4093,7 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
   @retval True if the thread has been killed, false otherwise.
 */
 template <typename killed_func, typename rpl_info>
-static inline bool slave_sleep(THD *thd, time_t seconds, killed_func func,
+static inline bool slave_sleep(THD &thd, time_t seconds, killed_func func,
                                rpl_info info) {
   bool ret;
   struct timespec abstime;
@@ -4104,15 +4104,15 @@ static inline bool slave_sleep(THD *thd, time_t seconds, killed_func func,
   set_timespec(&abstime, seconds);
 
   mysql_mutex_lock(lock);
-  thd->ENTER_COND(cond, lock, nullptr, nullptr);
+  thd.ENTER_COND(cond, lock, nullptr, nullptr);
 
-  while (!(ret = func(*thd, info))) {
+  while (!(ret = func(thd, info))) {
     const auto error = mysql_cond_timedwait(cond, lock, &abstime);
     if (is_timeout(error)) break;
   }
 
   mysql_mutex_unlock(lock);
-  thd->EXIT_COND(nullptr);
+  thd.EXIT_COND(nullptr);
 
   return ret;
 }
@@ -4291,15 +4291,15 @@ static ulong read_event(MYSQL *mysql, MYSQL_RPL *rpl, Master_info *mi,
 
   @retval nonzero If the delay was interrupted and the event shall be skipped.
 */
-static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
-  time_t sql_delay = rli->get_sql_delay();
+static int sql_delay_event(Log_event *ev, THD &thd, Relay_log_info *rli) {
+  const auto sql_delay = rli->get_sql_delay();
 
   DBUG_TRACE;
   mysql_mutex_assert_owner(&rli->data_lock);
   assert(!rli->belongs_to_client());
 
   if (sql_delay) {
-    auto type = ev->get_type_code();
+    const auto type = ev->get_type_code();
     time_t sql_delay_end = 0;
 
     if (rli->commit_timestamps_status == Relay_log_info::COMMIT_TS_UNKNOWN &&
@@ -4340,7 +4340,7 @@ static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
     }
     if (sql_delay_end != 0) {
       // The current time.
-      time_t now = time(nullptr);
+      const auto now = time(nullptr);
       // The amount of time we will have to sleep before executing the event.
       time_t nap_time = 0;
 
@@ -4429,11 +4429,11 @@ static int sql_delay_event(Log_event *ev, THD *thd, Relay_log_info *rli) {
           for successful enqueue on worker.
 */
 static enum enum_slave_apply_event_and_update_pos_retval
-apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
+apply_event_and_update_pos(Log_event **ptr_ev, THD &thd, Relay_log_info *rli) {
   int exec_res = 0;
   bool skip_event = false;
-  Log_event *ev = *ptr_ev;
-  Log_event::enum_skip_reason reason = Log_event::EVENT_SKIP_NOT;
+  auto *ev = *ptr_ev;
+  auto reason = Log_event::EVENT_SKIP_NOT;
 
   DBUG_TRACE;
 
@@ -4442,8 +4442,8 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
               ev->get_type_code(), ev->server_id));
   DBUG_PRINT("info",
              ("thd->options: %s%s; rli->last_event_start_time: %lu",
-              FLAGSTR(thd->variables.option_bits, OPTION_NOT_AUTOCOMMIT),
-              FLAGSTR(thd->variables.option_bits, OPTION_BEGIN),
+              FLAGSTR(thd.variables.option_bits, OPTION_NOT_AUTOCOMMIT),
+              FLAGSTR(thd.variables.option_bits, OPTION_BEGIN),
               (ulong)rli->last_event_start_time));
 
   /*
@@ -4472,13 +4472,13 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
   /*
      Set the unmasked and actual server ids from the event
    */
-  thd->server_id = ev->server_id;  // use the original server id for logging
-  thd->unmasked_server_id = ev->common_header->unmasked_server_id;
-  thd->set_time();  // time the query
-  thd->lex->set_current_query_block(nullptr);
+  thd.server_id = ev->server_id;  // use the original server id for logging
+  thd.unmasked_server_id = ev->common_header->unmasked_server_id;
+  thd.set_time();  // time the query
+  thd.lex->set_current_query_block(nullptr);
   if (!ev->common_header->when.tv_sec)
     my_micro_time_to_timeval(my_micro_time(), &ev->common_header->when);
-  ev->thd = thd;  // because up to this point, ev->thd == 0
+  ev->thd = &thd;  // because up to this point, ev->thd == 0
 
   if (!(rli->is_mts_recovery() &&
         bitmap_is_set(&rli->recovery_groups, rli->mts_recovery_index))) {
@@ -4628,7 +4628,7 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
           "skipped because event skip counter was non-zero"};
       DBUG_PRINT("info",
                  ("OPTION_BEGIN: %d; IN_STMT: %d",
-                  static_cast<bool>(thd->variables.option_bits & OPTION_BEGIN),
+                  static_cast<bool>(thd.variables.option_bits & OPTION_BEGIN),
                   rli->get_flag(Relay_log_info::IN_STMT)));
       DBUG_PRINT("skip_event",
                  ("%s event was %s", ev->get_type_str(), explain[reason]));
@@ -4650,7 +4650,7 @@ apply_event_and_update_pos(Log_event **ptr_ev, THD *thd, Relay_log_info *rli) {
         or Rows_log_event::do_apply_event when they find the end of
         the group event).
       */
-      if (skip_event) thd->mem_root->ClearForReuse();
+      if (skip_event) thd.mem_root->ClearForReuse();
 
 #ifndef NDEBUG
       DBUG_PRINT("info", ("update_pos error = %d", error));
@@ -4785,7 +4785,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
     begin_event->common_header->log_pos = ev->common_header->log_pos;
     begin_event->future_event_relay_log_pos = ev->future_event_relay_log_pos;
 
-    if (apply_event_and_update_pos(&begin_event, thd, rli) !=
+    if (apply_event_and_update_pos(&begin_event, *thd, rli) !=
         SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK) {
       delete begin_event;
       return true;
@@ -4812,7 +4812,7 @@ static bool coord_handle_partial_binlogged_transaction(Relay_log_info *rli,
 
   ((Query_log_event *)rollback_event)->rollback_injected_by_coord = true;
 
-  if (apply_event_and_update_pos(&rollback_event, thd, rli) !=
+  if (apply_event_and_update_pos(&rollback_event, *thd, rli) !=
       SLAVE_APPLY_EVENT_AND_UPDATE_POS_OK) {
     delete rollback_event;
     return true;
@@ -4978,7 +4978,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
     }
 
     /* ptr_ev can change to NULL indicating MTS coorinator passed to a Worker */
-    exec_res = apply_event_and_update_pos(ptr_ev, &thd, rli);
+    exec_res = apply_event_and_update_pos(ptr_ev, thd, rli);
     /*
       Note: the above call to apply_event_and_update_pos executes
       mysql_mutex_unlock(&rli->data_lock);
@@ -5091,7 +5091,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
           else {
             exec_res = SLAVE_APPLY_EVENT_RETRY;
             /* chance for concurrent connection to get more locks */
-            slave_sleep(&thd,
+            slave_sleep(thd,
                         min<ulong>(rli->trans_retries, MAX_SLAVE_RETRY_PAUSE),
                         sql_slave_killed, rli);
             mysql_mutex_lock(&rli->data_lock);  // because of SHOW STATUS
@@ -5232,7 +5232,7 @@ static int try_to_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
   end_server(mysql);
   if ((*retry_count)++) {
     if (*retry_count > mi->retry_count) return 1;  // Don't retry forever
-    slave_sleep(&thd, mi->connect_retry, io_slave_killed, mi);
+    slave_sleep(thd, mi->connect_retry, io_slave_killed, mi);
   }
   if (check_io_slave_killed(thd, mi,
                             messages.error_killed_while_waiting.c_str()))
@@ -8487,7 +8487,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
       replica_was_killed = true;
       break;
     }
-    slave_sleep(thd, mi->connect_retry,
+    slave_sleep(*thd, mi->connect_retry,
                 is_io_thread ? io_slave_killed : monitor_io_replica_killed, mi);
   }
 
