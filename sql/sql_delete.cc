@@ -111,21 +111,21 @@ class Query_result_delete final : public Query_result_interceptor {
   }
 };
 
-bool DeleteCurrentRowAndProcessTriggers(THD *thd, TABLE *table,
+bool DeleteCurrentRowAndProcessTriggers(THD &thd, TABLE *table,
                                         bool invoke_before_triggers,
                                         bool invoke_after_triggers,
                                         ha_rows *deleted_rows) {
   if (invoke_before_triggers) {
-    if (table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
+    if (table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
                                           TRG_ACTION_BEFORE,
                                           /*old_row_is_record1=*/false)) {
       return true;
     }
   }
 
-  if (use_sql_fk_checks_for_table(*thd, table)) {
-    if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_DELETE)) {
-      return thd->is_error();
+  if (use_sql_fk_checks_for_table(thd, table)) {
+    if (check_all_child_fk_ref(&thd, table, enum_fk_dml_type::FK_DELETE)) {
+      return thd.is_error();
     }
   }
 
@@ -139,13 +139,13 @@ bool DeleteCurrentRowAndProcessTriggers(THD *thd, TABLE *table,
 
     // The IGNORE option may have downgraded the error from ha_delete_row
     // to a warning, so we need to check the error flag in the THD.
-    return thd->is_error();
+    return thd.is_error();
   }
 
   ++*deleted_rows;
 
   if (invoke_after_triggers) {
-    if (table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
+    if (table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
                                           TRG_ACTION_AFTER,
                                           /*old_row_is_record1=*/false)) {
       return true;
@@ -639,7 +639,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
         }
         deleted_rows++;
       } else {
-        if (DeleteCurrentRowAndProcessTriggers(thd, table, has_before_triggers,
+        if (DeleteCurrentRowAndProcessTriggers(*thd, table, has_before_triggers,
                                                has_after_triggers,
                                                &deleted_rows)) {
           error = 1;
@@ -1145,7 +1145,7 @@ bool DeleteRowsIterator::DoImmediateDeletesAndBufferRowIds() {
       const ha_rows last_deleted = m_deleted_rows;
       table->set_deleted_row();
       if (DeleteCurrentRowAndProcessTriggers(
-              thd(), table, Overlaps(map, m_tables_with_before_triggers),
+              *thd(), table, Overlaps(map, m_tables_with_before_triggers),
               Overlaps(map, m_tables_with_after_triggers), &m_deleted_rows)) {
         return true;
       }
@@ -1206,7 +1206,7 @@ bool DeleteRowsIterator::DoDelayedDeletesFromTable(TABLE *table) {
   while (!thd()->killed) {
     const int read_error = iterator->Read();
     if (read_error == 0) {
-      if (DeleteCurrentRowAndProcessTriggers(thd(), table, has_before_triggers,
+      if (DeleteCurrentRowAndProcessTriggers(*thd(), table, has_before_triggers,
                                              has_after_triggers,
                                              &m_deleted_rows)) {
         local_error = true;
