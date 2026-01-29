@@ -166,7 +166,7 @@ class Event_job_data : public Event_basic {
 
   Event_job_data();
 
-  bool execute(THD *thd, bool drop);
+  bool execute(THD &thd, bool drop);
 
   Event_job_data(const Event_job_data &) = delete;
   void operator=(Event_job_data &) = delete;
@@ -174,7 +174,7 @@ class Event_job_data : public Event_basic {
  private:
   bool fill_event_info(THD *thd, const dd::Event &event,
                        const char *schema_name) override;
-  bool construct_sp_sql(THD *thd, String *sp_sql);
+  bool construct_sp_sql(THD &thd, String *sp_sql);
 };
 
 /**
@@ -189,7 +189,7 @@ class Event_job_data : public Event_basic {
   @retval        false       The drop event SQL query is built
   @retval        true        Otherwise
 */
-bool construct_drop_event_sql(THD *thd, String *sp_sql, LEX_CSTRING db_name,
+bool construct_drop_event_sql(THD &thd, String *sp_sql, LEX_CSTRING db_name,
                               LEX_CSTRING event_name);
 
 /* Compares only the schema part of the identifier */

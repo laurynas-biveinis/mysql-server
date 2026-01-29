@@ -430,7 +430,7 @@ void Event_queue::recalculate_activation_times(THD &thd) {
                                                 element->m_event_name, false,
                                                 &event_exists))) {
       String sp_sql;
-      if ((ret = construct_drop_event_sql(&thd, &sp_sql, element->m_schema_name,
+      if ((ret = construct_drop_event_sql(thd, &sp_sql, element->m_schema_name,
                                           element->m_event_name))) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_CONSTRUCT_DROP_EVENT_QUERY);
       } else {
