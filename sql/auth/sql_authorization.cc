@@ -1835,7 +1835,7 @@ bool create_table_precheck(THD &thd, Table_ref *tables,
       goto err;
   }
 
-  if (check_fk_parent_table_access(&thd, lex->create_info, lex->alter_info))
+  if (check_fk_parent_table_access(thd, lex->create_info, lex->alter_info))
     goto err;
 
   error = false;
@@ -5997,12 +5997,12 @@ bool check_global_access(THD &thd, Access_bitmask want_access) {
   @retval
    true	  error or access denied. Error is sent to client in this case.
 */
-bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
+bool check_fk_parent_table_access(THD &thd, HA_CREATE_INFO *create_info,
                                   Alter_info *alter_info) {
   assert(alter_info != nullptr);
 
   handlerton *db_type =
-      create_info->db_type ? create_info->db_type : ha_default_handlerton(thd);
+      create_info->db_type ? create_info->db_type : ha_default_handlerton(&thd);
 
   // Return if engine does not support Foreign key Constraint.
   if (!ha_check_storage_engine_flag(db_type, HTON_SUPPORTS_FOREIGN_KEYS))
@@ -6023,17 +6023,17 @@ bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
        enough so checking whether user has REFERENCES_ACL privilege
        at table level here.
       */
-      if ((check_access(*thd, REFERENCES_ACL, parent_table.db,
+      if ((check_access(thd, REFERENCES_ACL, parent_table.db,
                         &parent_table.grant.privilege,
                         &parent_table.grant.m_internal, false, true) ||
-           check_grant(thd, REFERENCES_ACL, &parent_table, false, 1, true)) ||
+           check_grant(&thd, REFERENCES_ACL, &parent_table, false, 1, true)) ||
           (parent_table.grant.privilege & REFERENCES_ACL) == 0) {
         char fqtn_buff[NAME_LEN + 1 + NAME_LEN + 1];
         snprintf(fqtn_buff, sizeof(fqtn_buff), "%s.%s", fk_key->ref_db.str,
                  fk_key->ref_table.str);
         my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "REFERENCES",
-                 thd->security_context()->priv_user().str,
-                 thd->security_context()->host_or_ip().str, fqtn_buff);
+                 thd.security_context()->priv_user().str,
+                 thd.security_context()->host_or_ip().str, fqtn_buff);
 
         return true;
       }
@@ -6061,7 +6061,7 @@ bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
   @retval false   Success.
   @retval true    Access denied. Error has been reported.
 */
-bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
+bool check_lock_view_underlying_table_access(THD &thd, Table_ref *tbl,
                                              bool *fake_lock_tables_acl) {
   Access_bitmask want_access = SELECT_ACL | LOCK_TABLES_ACL;
   *fake_lock_tables_acl = false;
@@ -6113,7 +6113,7 @@ bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
     }
   }
 
-  if (!check_single_table_access(*thd, want_access, tbl, true)) return false;
+  if (!check_single_table_access(thd, want_access, tbl, true)) return false;
 
   /*
     As it was mentioned earlier mysqldump/pump tools routinely lock
@@ -6129,7 +6129,7 @@ bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
   Security_context *save_security_ctx = tbl->security_ctx;
   tbl->security_ctx = nullptr;
   const bool top_user_has_privs =
-      !check_single_table_access(*thd, want_access, tbl, true);
+      !check_single_table_access(thd, want_access, tbl, true);
   tbl->security_ctx = save_security_ctx;
 
   if (top_user_has_privs) return false;

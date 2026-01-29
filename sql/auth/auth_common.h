@@ -837,9 +837,9 @@ const ACL_internal_schema_access *get_cached_schema_access(
 bool lock_tables_precheck(THD &thd, Table_ref *tables);
 bool create_table_precheck(THD &thd, Table_ref *tables,
                            Table_ref *create_table);
-bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
+bool check_fk_parent_table_access(THD &thd, HA_CREATE_INFO *create_info,
                                   Alter_info *alter_info);
-bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
+bool check_lock_view_underlying_table_access(THD &thd, Table_ref *tbl,
                                              bool *fake_lock_tables_acl);
 bool check_readonly(THD &thd, bool err_if_readonly);
 void err_readonly(THD &thd);

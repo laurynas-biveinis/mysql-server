@@ -1776,7 +1776,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     for (Table_ref *tbl = view_tables; tbl != view_tables_tail->next_global;
          tbl = tbl->next_global) {
       bool fake_lock_tables_acl;
-      if (check_lock_view_underlying_table_access(thd, tbl,
+      if (check_lock_view_underlying_table_access(*thd, tbl,
                                                   &fake_lock_tables_acl)) {
         result = true;
         break;
