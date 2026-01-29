@@ -152,7 +152,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
                     Rationale: there's no consistency concern after rollback,
                     unlike what XAER_RMERR suggests.
       */
-      ha_rollback_trans(thd, true);
+      ha_rollback_trans(*thd, true);
       my_error(ER_XAER_RMERR, MYF(0));
     } else {
       CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_commit_xa_trx");

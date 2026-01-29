@@ -7791,7 +7791,7 @@ int ha_change_key_cache(KEY_CACHE *old_key_cache, KEY_CACHE *new_key_cache);
 int ha_start_consistent_snapshot(THD *thd);
 int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock = false);
 int ha_commit_attachable(THD *thd);
-int ha_rollback_trans(THD *thd, bool all);
+int ha_rollback_trans(THD &thd, bool all);
 
 /**
   Stage of the recovery process where information is collected from the

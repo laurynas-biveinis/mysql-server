@@ -399,7 +399,7 @@ bool trans_rollback(THD &thd) {
   thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  auto res = ha_rollback_trans(&thd, true);
+  auto res = ha_rollback_trans(thd, true);
   thd.variables.option_bits &= ~OPTION_BEGIN;
   thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
   thd.lex->start_transaction_opt = 0;
@@ -458,7 +458,7 @@ bool trans_rollback_implicit(THD &thd) {
   thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  auto res = ha_rollback_trans(&thd, true);
+  auto res = ha_rollback_trans(thd, true);
   thd.variables.option_bits &= ~OPTION_BEGIN;
   thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
 
@@ -570,7 +570,7 @@ bool trans_rollback_stmt(THD &thd) {
   thd.get_transaction()->merge_unsafe_rollback_flags();
 
   if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
-    ha_rollback_trans(&thd, false);
+    ha_rollback_trans(thd, false);
     if (!thd.in_active_multi_stmt_transaction())
       trans_reset_one_shot_chistics(thd);
   } else if (tc_log)

@@ -1827,7 +1827,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
       DBUG_PRINT("debug", ("Acquire MDL commit lock"));
       if (thd.mdl_context.acquire_lock(&mdl_request,
                                        thd.variables.lock_wait_timeout)) {
-        ha_rollback_trans(&thd, all);
+        ha_rollback_trans(thd, all);
         return 1;
       }
       release_mdl = true;
@@ -1837,7 +1837,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
 
     if (rw_trans && stmt_has_updated_trans_table(ha_info) &&
         check_readonly(&thd, true)) {
-      ha_rollback_trans(&thd, all);
+      ha_rollback_trans(thd, all);
       error = 1;
       goto end;
     }
@@ -1859,7 +1859,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
     xid_state->set_state(XID_STATE::XA_PREPARED);
   }
   if (error || (error = tc_log->commit(&thd, all))) {
-    ha_rollback_trans(&thd, all);
+    ha_rollback_trans(thd, all);
     error = 1;
     goto end;
   }
@@ -2119,9 +2119,9 @@ int ha_rollback_low(THD *thd, bool all) {
   return error;
 }
 
-int ha_rollback_trans(THD *thd, bool all) {
+int ha_rollback_trans(THD &thd, bool all) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const bool is_xa_rollback =
       trn_ctx->xid_state()->has_state(XID_STATE::XA_PREPARED);
 
@@ -2149,7 +2149,7 @@ int ha_rollback_trans(THD *thd, bool all) {
   */
   assert(!trn_ctx->is_active(Transaction_ctx::STMT) || !all);
 
-  if (thd->in_sub_stmt) {
+  if (thd.in_sub_stmt) {
     assert(0);
     /*
       If we are inside stored function or trigger we should not commit or
@@ -2161,25 +2161,25 @@ int ha_rollback_trans(THD *thd, bool all) {
     return 1;
   }
 
-  if (tc_log) error = tc_log->rollback(thd, all);
+  if (tc_log) error = tc_log->rollback(&thd, all);
     /*
       Mark multi-statement (any autocommit mode) or single-statement
       (autocommit=1) transaction as rolled back
     */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (all || !thd->in_active_multi_stmt_transaction()) {
-    MYSQL_ROLLBACK_TRANSACTION(thd->m_transaction_psi);
-    thd->m_transaction_psi = nullptr;
+  if (all || !thd.in_active_multi_stmt_transaction()) {
+    MYSQL_ROLLBACK_TRANSACTION(thd.m_transaction_psi);
+    thd.m_transaction_psi = nullptr;
   }
 #endif
 
   /* Always cleanup. Even if nht==0. There may be savepoints. */
   if (is_real_trans) {
     trn_ctx->cleanup();
-    thd->tx_priority = 0;
+    thd.tx_priority = 0;
   }
 
-  if (all) thd->transaction_rollback_request = false;
+  if (all) thd.transaction_rollback_request = false;
 
   /*
     Only call gtid_rollback(THD*), which will purge thd->owned_gtid, if
@@ -2187,7 +2187,7 @@ int ha_rollback_trans(THD *thd, bool all) {
     Notice, XA rollback has just invoked update_on_commit() through
     tc_log->*rollback* stack.
   */
-  if (is_real_trans && !is_xa_rollback) gtid_state->update_on_rollback(*thd);
+  if (is_real_trans && !is_xa_rollback) gtid_state->update_on_rollback(thd);
 
   /*
     If the transaction cannot be rolled back safely, warn; don't warn if this
@@ -2200,8 +2200,8 @@ int ha_rollback_trans(THD *thd, bool all) {
   */
   if (is_real_trans &&
       trn_ctx->cannot_safely_rollback(Transaction_ctx::SESSION) &&
-      !thd->slave_thread && thd->killed != THD::KILL_CONNECTION)
-    trn_ctx->push_unsafe_rollback_warnings(*thd);
+      !thd.slave_thread && thd.killed != THD::KILL_CONNECTION)
+    trn_ctx->push_unsafe_rollback_warnings(thd);
 
   return error;
 }

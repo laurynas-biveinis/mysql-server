@@ -95,7 +95,7 @@ bool System_table_access::open_table(THD &thd, std::string dbstr,
       Safety: this can only happen if someone started the server and then
       altered the table.
     */
-    ha_rollback_trans(&thd, false);
+    ha_rollback_trans(thd, false);
     close_thread_tables(&thd);
     thd.restore_backup_open_tables_state(backup);
     thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
@@ -122,7 +122,7 @@ bool System_table_access::close_table(THD &thd, TABLE *table,
 
   if (table) {
     if (error)
-      res = ha_rollback_trans(&thd, false);
+      res = ha_rollback_trans(thd, false);
     else {
       /*
         To make the commit not to block with global read lock set
@@ -132,7 +132,7 @@ bool System_table_access::close_table(THD &thd, TABLE *table,
     }
     if (need_commit) {
       if (error)
-        res = ha_rollback_trans(&thd, true) || res;
+        res = ha_rollback_trans(thd, true) || res;
       else {
         /*
           To make the commit not to block with global read lock set

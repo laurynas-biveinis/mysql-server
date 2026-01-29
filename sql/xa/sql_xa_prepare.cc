@@ -163,14 +163,14 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
       thd->mdl_context.acquire_lock(&mdl_request,
                                     thd->variables.lock_wait_timeout)) {
     // Rollback the transaction if lock failed.
-    ha_rollback_trans(thd, true);
+    ha_rollback_trans(*thd, true);
     return true;
   }
 
   // For ha_xa_prepare() failure scenarios, transaction is already
   // rolled back by ha_xa_prepare().
   if (DBUG_EVALUATE_IF("xaprep_ha_xa_prepare_fail",
-                       (ha_rollback_trans(thd, true), true), false) ||
+                       (ha_rollback_trans(*thd, true), true), false) ||
       ::process_xa_prepare(thd))
     return true;
 
@@ -203,7 +203,7 @@ int process_xa_prepare(THD *thd) {
     bool gtid_error = false, need_clear_owned_gtid = false;
     std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
     auto clean_up_guard = create_scope_guard([&]() {
-      if (error != 0) ha_rollback_trans(thd, true);
+      if (error != 0) ha_rollback_trans(*thd, true);
 
       /*
         After ensuring externalization order for applier thread, remove it
@@ -251,7 +251,7 @@ bool detach_xa_transaction(THD *thd) {
   if (MDL_context_backup_manager::instance().create_backup(
           &thd->mdl_context, xid_state->get_xid()->key(),
           xid_state->get_xid()->key_length())) {
-    ha_rollback_trans(thd, true);
+    ha_rollback_trans(*thd, true);
     return true;
   }
 
@@ -259,7 +259,7 @@ bool detach_xa_transaction(THD *thd) {
       xa::Transaction_cache::detach(trn_ctx)) {
     MDL_context_backup_manager::instance().delete_backup(
         xid_state->get_xid()->key(), xid_state->get_xid()->key_length());
-    ha_rollback_trans(thd, true);
+    ha_rollback_trans(*thd, true);
     return true;
   }
 

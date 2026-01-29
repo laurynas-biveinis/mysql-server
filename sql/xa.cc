@@ -350,7 +350,7 @@ bool xa_trans_force_rollback(THD &thd) {
     by ha_rollback()/THD::transaction::cleanup().
   */
   thd.get_transaction()->xid_state()->reset_error();
-  if (ha_rollback_trans(&thd, true)) {
+  if (ha_rollback_trans(thd, true)) {
     my_error(ER_XAER_RMERR, MYF(0));
     return true;
   }
