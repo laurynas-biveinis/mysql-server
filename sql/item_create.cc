@@ -2189,7 +2189,7 @@ Item *create_temporal_literal(THD *thd, const char *str, size_t length,
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_NEWDATE:
       if (!propagate_datetime_overflow(
-              thd, &status.warnings,
+              *thd, &status.warnings,
               str_to_datetime(cs, str, length, &dt, flags, &status)) &&
           dt.time_type == MYSQL_TIMESTAMP_DATE && status.warnings == 0) {
         check_deprecated_datetime_format(thd, cs, status);
@@ -2198,7 +2198,7 @@ Item *create_temporal_literal(THD *thd, const char *str, size_t length,
       break;
     case MYSQL_TYPE_DATETIME:
       if (!propagate_datetime_overflow(
-              thd, &status.warnings,
+              *thd, &status.warnings,
               str_to_datetime(cs, str, length, &dt, flags, &status)) &&
           (dt.time_type == MYSQL_TIMESTAMP_DATETIME ||
            dt.time_type == MYSQL_TIMESTAMP_DATETIME_TZ) &&

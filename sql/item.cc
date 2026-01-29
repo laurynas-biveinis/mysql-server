@@ -439,7 +439,7 @@ longlong Item::val_temporal_with_round(enum_field_types type, uint8 dec) {
         int warnings = 0;
         TIME_from_longlong_datetime_packed(&ltime, nr);
         return propagate_datetime_overflow(
-                   current_thd, &warnings,
+                   *current_thd, &warnings,
                    my_datetime_adjust_frac(&ltime, dec, &warnings,
                                            current_thd->is_fsp_truncate_mode()))
                    ? 0
@@ -507,7 +507,7 @@ longlong Item::val_int_from_datetime() {
   if (current_thd->is_fsp_truncate_mode()) {
     return TIME_to_ulonglong_datetime(dt);
   } else {
-    return propagate_datetime_overflow(current_thd, [&](int *warnings) {
+    return propagate_datetime_overflow(*current_thd, [&](int *warnings) {
       return TIME_to_ulonglong_datetime_round(dt, warnings);
     });
   }
@@ -844,7 +844,7 @@ uint Item::datetime_precision() {
     // Nanosecond rounding is not needed, for performance purposes
     if ((tmp = val_str(&buf)) &&
         !propagate_datetime_overflow(
-            current_thd, &status.warnings,
+            *current_thd, &status.warnings,
             str_to_datetime(tmp, &ltime, TIME_FRAC_TRUNCATE | TIME_FUZZY_DATE,
                             &status)))
       return min(status.fractional_digits, uint{DATETIME_MAX_DECIMALS});
@@ -1609,7 +1609,7 @@ bool Item::get_date_from_time(Date_val *date) {
     return true;
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, date);
+  time_to_datetime(*current_thd, &mtime, date);
   return false;
 }
 
@@ -1620,7 +1620,7 @@ bool Item::get_datetime_from_time(Datetime_val *dt) {
     return true;
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, dt);
+  time_to_datetime(*current_thd, &mtime, dt);
   return false;
 }
 
@@ -4266,7 +4266,7 @@ void Item_param::set_time(MYSQL_TIME *tm, enum_mysql_timestamp_type time_type) {
       TODO : Add error handling for Item_param::set_* functions.
       make_truncated_value_warning() can return error in STRICT mode.
     */
-    (void)make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    (void)make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                        ErrConvString(&value.time, decimals),
                                        time_type, NullS);
     set_zero_time(&value.time, MYSQL_TIMESTAMP_ERROR);
@@ -4592,7 +4592,7 @@ longlong Item_param::val_int() {
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_TIME:
     case MYSQL_TYPE_DATETIME:
-      return (longlong)propagate_datetime_overflow(current_thd, [&](int *w) {
+      return (longlong)propagate_datetime_overflow(*current_thd, [&](int *w) {
         return TIME_to_ulonglong_round(value.time, w);
       });
     default:
@@ -7766,7 +7766,7 @@ bool Item_json::val_date(Date_val *date, my_time_flags_t flags) {
 bool Item_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return m_value->coerce_datetime(JsonCoercionWarnHandler{item_name.ptr()},
                                   JsonCoercionDeprecatedDefaultHandler{}, dt,
-                                  DatetimeConversionFlags(current_thd));
+                                  DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_json::val_time(Time_val *time) {
@@ -10242,7 +10242,7 @@ bool Item_cache_time::val_datetime(Datetime_val *dt, my_time_flags_t) {
     return (null_value = true);
 
   MYSQL_TIME tm = MYSQL_TIME(time_value);
-  time_to_datetime(current_thd, &tm, dt);
+  time_to_datetime(*current_thd, &tm, dt);
   return false;
 }
 
@@ -10533,7 +10533,7 @@ bool Item_cache_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
 
   return wr.coerce_datetime(JsonCoercionWarnHandler{whence(cached_field)},
                             JsonCoercionDeprecatedDefaultHandler{}, dt,
-                            DatetimeConversionFlags(current_thd));
+                            DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_cache_json::val_time(Time_val *time) {

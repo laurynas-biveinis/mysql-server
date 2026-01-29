@@ -440,7 +440,7 @@ bool Event_timed::fill_event_info(THD *thd, const dd::Event &event_obj,
 */
 static my_time_t add_interval(MYSQL_TIME *ltime, const Time_zone *time_zone,
                               interval_type scale, Interval interval) {
-  if (date_add_interval_with_warn(current_thd, ltime, scale, interval))
+  if (date_add_interval_with_warn(*current_thd, ltime, scale, interval))
     return 0;
 
   bool not_used;

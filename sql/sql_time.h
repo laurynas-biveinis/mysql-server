@@ -99,11 +99,11 @@ bool my_decimal_to_time_with_warn(const my_decimal *decimal, Time_val *time);
 bool my_double_to_time_with_warn(double nr, Time_val *time);
 bool my_longlong_to_time_with_warn(longlong nr, Time_val *time);
 bool str_to_time_with_warn(String *str, Time_val *time);
-void time_to_datetime(THD *thd, const MYSQL_TIME *tm, const Time_zone &tz,
+void time_to_datetime(THD &thd, const MYSQL_TIME *tm, const Time_zone &tz,
                       MYSQL_TIME *dt);
-void time_to_datetime(THD *thd, const MYSQL_TIME *in, MYSQL_TIME *out);
+void time_to_datetime(THD &thd, const MYSQL_TIME *in, MYSQL_TIME *out);
 
-bool make_truncated_value_warning(THD *thd,
+bool make_truncated_value_warning(THD &thd,
                                   Sql_condition::enum_severity_level level,
                                   const ErrConvString &val,
                                   enum_mysql_timestamp_type time_type,
@@ -119,9 +119,9 @@ void make_datetime(const Date_time_format *format, const MYSQL_TIME *l_time,
                    String *str, uint dec);
 bool my_TIME_to_str(const MYSQL_TIME *ltime, String *str, uint dec);
 
-my_time_flags_t DatetimeConversionFlags(const THD *thd);
+my_time_flags_t DatetimeConversionFlags(const THD &thd);
 
-void propagate_datetime_overflow_helper(THD *thd, int *warnings);
+void propagate_datetime_overflow_helper(THD &thd, int *warnings);
 
 /**
    Wrapper function which will propagate any DATETIME_OVERFLOW warnings
@@ -135,7 +135,7 @@ void propagate_datetime_overflow_helper(THD *thd, int *warnings);
    @returns t
  */
 template <class T>
-inline T propagate_datetime_overflow(THD *thd, int *warnings, T t) {
+inline T propagate_datetime_overflow(THD &thd, int *warnings, T t) {
   propagate_datetime_overflow_helper(thd, warnings);
   return t;
 }
@@ -152,12 +152,12 @@ inline T propagate_datetime_overflow(THD *thd, int *warnings, T t) {
    @return return value of closure
  */
 template <class CLOS>
-inline auto propagate_datetime_overflow(THD *thd, CLOS &&clos) {
+inline auto propagate_datetime_overflow(THD &thd, CLOS &&clos) {
   int warnings = 0;
   return propagate_datetime_overflow(thd, &warnings, clos(&warnings));
 }
 
-bool date_add_interval_with_warn(THD *, MYSQL_TIME *ltime,
+bool date_add_interval_with_warn(THD &thd, MYSQL_TIME *ltime,
                                  interval_type int_type, Interval interval);
 
 bool str_to_time(const CHARSET_INFO *cs, const char *str, size_t length,

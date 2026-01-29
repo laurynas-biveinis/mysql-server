@@ -6147,7 +6147,7 @@ bool Item_sum_json::val_datetime(Datetime_val *dt, my_time_flags_t) {
 
   return m_wrapper->coerce_datetime(JsonCoercionWarnHandler{func_name()},
                                     JsonCoercionDeprecatedDefaultHandler{}, dt,
-                                    DatetimeConversionFlags(current_thd));
+                                    DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_sum_json::val_time(Time_val *time) {

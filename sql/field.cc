@@ -1795,7 +1795,7 @@ type_conversion_status Field_num::store_time(Time_val time, uint8) {
 */
 type_conversion_status Field_num::store_time(MYSQL_TIME *ltime, uint8) {
   longlong nr = propagate_datetime_overflow(
-      current_thd, [&](int *w) { return TIME_to_ulonglong_round(*ltime, w); });
+      *current_thd, [&](int *w) { return TIME_to_ulonglong_round(*ltime, w); });
   return store(ltime->neg ? -nr : nr, false);
 }
 
@@ -5017,7 +5017,7 @@ type_conversion_status Field_temporal_with_date::convert_number_to_TIME(
   }
 
   ltime->second_part = 0;
-  if (propagate_datetime_overflow(current_thd, warnings,
+  if (propagate_datetime_overflow(*current_thd, warnings,
                                   datetime_add_nanoseconds_adjust_frac(
                                       ltime, nanoseconds, warnings,
                                       (date_flags() & TIME_FRAC_TRUNCATE)))) {
@@ -5033,7 +5033,7 @@ type_conversion_status Field_temporal_with_date::store_time(Time_val time,
   auto &thd = *current_thd;
   MYSQL_TIME mtime1 = MYSQL_TIME(time);
   MYSQL_TIME mtime2;
-  time_to_datetime(&thd, &mtime1, &mtime2);
+  time_to_datetime(thd, &mtime1, &mtime2);
   int warnings = 0;
   type_conversion_status error = store_internal_adjust_frac(&mtime2, &warnings);
   if (warnings != 0 &&
@@ -5069,7 +5069,7 @@ type_conversion_status Field_temporal_with_date::store_time(MYSQL_TIME *ltime,
       /* Convert TIME to DATETIME */
       auto &thd = *current_thd;
       MYSQL_TIME ltime2;
-      time_to_datetime(&thd, ltime, &ltime2);
+      time_to_datetime(thd, ltime, &ltime2);
       error = store_internal_adjust_frac(&ltime2, &warnings);
       break;
     }
@@ -5092,7 +5092,7 @@ bool Field_temporal_with_date::convert_str_to_TIME(const char *str, size_t len,
                                                    MYSQL_TIME *ltime,
                                                    MYSQL_TIME_STATUS *status) {
   return propagate_datetime_overflow(
-      current_thd, &status->warnings,
+      *current_thd, &status->warnings,
       str_to_datetime(cs, str, len, ltime, date_flags(), status));
 }
 
@@ -5110,7 +5110,7 @@ bool Field_temporal_with_date::send_to_protocol(Protocol *protocol) const {
 type_conversion_status Field_temporal_with_date::store_internal_adjust_frac(
     MYSQL_TIME *ltime, int *warnings) {
   if (propagate_datetime_overflow(
-          current_thd, warnings,
+          *current_thd, warnings,
           my_datetime_adjust_frac(ltime, dec, warnings,
                                   (date_flags() & TIME_FRAC_TRUNCATE)))) {
     reset();
@@ -5208,7 +5208,7 @@ longlong Field_temporal_with_date_and_time::val_int() const {
   MYSQL_TIME ltime;
   return get_date_internal(&ltime)
              ? 0
-             : propagate_datetime_overflow(current_thd, [&](int *w) {
+             : propagate_datetime_overflow(*current_thd, [&](int *w) {
                  return TIME_to_ulonglong_datetime_round(ltime, w);
                });
 }
@@ -5421,7 +5421,7 @@ bool Field_time::val_date(Date_val *date, my_time_flags_t) const {
     return true;
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, date);
+  time_to_datetime(*current_thd, &mtime, date);
   return false;
 }
 
@@ -5433,7 +5433,7 @@ bool Field_time::val_datetime(Datetime_val *dt, my_time_flags_t) const {
     assert(false);
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
-  time_to_datetime(current_thd, &mtime, dt);
+  time_to_datetime(*current_thd, &mtime, dt);
   return false;
 }
 
@@ -5446,7 +5446,7 @@ longlong Field_time::val_date_temporal() const {
   }
   MYSQL_TIME mtime = MYSQL_TIME(time);
   MYSQL_TIME datetime;
-  time_to_datetime(current_thd, &mtime, &datetime);
+  time_to_datetime(*current_thd, &mtime, &datetime);
 
   return TIME_to_longlong_datetime_packed(datetime);
 }
@@ -5627,7 +5627,7 @@ type_conversion_status Field_year::store_time(Time_val time, uint8) {
   auto &thd = *current_thd;
   MYSQL_TIME mtime1 = MYSQL_TIME(time);
   MYSQL_TIME mtime2;
-  time_to_datetime(&thd, &mtime1, &mtime2);
+  time_to_datetime(thd, &mtime1, &mtime2);
   return store(mtime2.year, false);
 }
 
@@ -5637,7 +5637,7 @@ type_conversion_status Field_year::store_time(MYSQL_TIME *ltime, uint8) {
     /* Convert time to datetime, then store year of the result */
     auto &thd = *current_thd;
     MYSQL_TIME ltime2;
-    time_to_datetime(&thd, ltime, &ltime2);
+    time_to_datetime(thd, ltime, &ltime2);
     return store(ltime2.year, false);
   }
   return store(ltime->year, false);
@@ -5706,7 +5706,7 @@ void Field_year::sql_type(String &res) const {
 ****************************************************************************/
 
 my_time_flags_t Field_date::date_flags(const THD *thd) const {
-  return TIME_FUZZY_DATE | DatetimeConversionFlags(thd);
+  return TIME_FUZZY_DATE | DatetimeConversionFlags(*thd);
 }
 
 type_conversion_status Field_date::store_internal(const MYSQL_TIME *ltime,
@@ -5839,7 +5839,7 @@ void Field_date::sql_type(String &res) const {
 ****************************************************************************/
 
 my_time_flags_t Field_datetime::date_flags(const THD *thd) const {
-  return TIME_FUZZY_DATE | DatetimeConversionFlags(thd);
+  return TIME_FUZZY_DATE | DatetimeConversionFlags(*thd);
 }
 
 void Field_datetime::store_timestamp_internal(const my_timeval *tm) {
@@ -9753,7 +9753,7 @@ bool Field_temporal::set_datetime_warning(
          !thd.get_transaction()->cannot_safely_rollback(
              Transaction_ctx::STMT)))) ||
       set_warning(level, code, truncate_increment))
-    return make_truncated_value_warning(&thd, level, val, ts_type, field_name);
+    return make_truncated_value_warning(thd, level, val, ts_type, field_name);
 
   return false;
 }

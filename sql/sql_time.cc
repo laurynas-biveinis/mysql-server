@@ -105,12 +105,12 @@ const LEX_CSTRING interval_type_to_name[INTERVAL_LAST] = {
 
   @returns    Flags to use for calls to e.g my_str_to_datetime()
 */
-my_time_flags_t DatetimeConversionFlags(const THD *thd) {
-  const sql_mode_t mode = thd->variables.sql_mode;
+my_time_flags_t DatetimeConversionFlags(const THD &thd) {
+  const auto mode = thd.variables.sql_mode;
   return (mode & MODE_INVALID_DATES ? TIME_INVALID_DATES : 0) |
          (mode & MODE_NO_ZERO_DATE ? TIME_NO_ZERO_DATE : 0) |
          (mode & MODE_NO_ZERO_IN_DATE ? TIME_NO_ZERO_IN_DATE : 0) |
-         (thd->is_fsp_truncate_mode() ? TIME_FRAC_TRUNCATE : 0);
+         (thd.is_fsp_truncate_mode() ? TIME_FRAC_TRUNCATE : 0);
 }
 
 /**
@@ -203,9 +203,9 @@ bool str_to_datetime_with_warn(String *str, MYSQL_TIME *l_time,
   if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
   if (thd.is_fsp_truncate_mode()) flags |= TIME_FRAC_TRUNCATE;
   bool ret_val = propagate_datetime_overflow(
-      &thd, &status.warnings, str_to_datetime(str, l_time, flags, &status));
+      thd, &status.warnings, str_to_datetime(str, l_time, flags, &status));
   if (ret_val || status.warnings) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), l_time->time_type,
                                      NullS))
       return true;
@@ -292,11 +292,11 @@ bool my_decimal_to_datetime_with_warn(const my_decimal *decimal,
     set_zero_time(ltime, MYSQL_TIMESTAMP_NONE);
   } else
     rc = propagate_datetime_overflow(
-        current_thd, &warnings,
+        *current_thd, &warnings,
         lldiv_t_to_datetime(lld, ltime, flags, &warnings));
 
   if (warnings) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(decimal), ltime->time_type,
                                      NullS))
       return true;
@@ -341,11 +341,11 @@ bool my_double_to_datetime_with_warn(double nr, MYSQL_TIME *ltime,
     set_zero_time(ltime, MYSQL_TIMESTAMP_NONE);
   } else
     rc = propagate_datetime_overflow(
-        current_thd, &warnings,
+        *current_thd, &warnings,
         lldiv_t_to_datetime(lld, ltime, flags, &warnings));
 
   if (warnings) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(nr), ltime->time_type,
                                      NullS))
       return true;
@@ -365,10 +365,10 @@ bool my_longlong_to_datetime_with_warn(longlong nr, MYSQL_TIME *ltime,
                                        my_time_flags_t flags) {
   int warnings = 0;
   bool rc = propagate_datetime_overflow(
-                current_thd, &warnings,
+                *current_thd, &warnings,
                 number_to_datetime(nr, ltime, flags, &warnings)) == -1LL;
   if (warnings) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(nr), MYSQL_TIMESTAMP_NONE,
                                      NullS))
       return true;
@@ -445,11 +445,11 @@ bool my_decimal_to_time_with_warn(const my_decimal *decimal, Time_val *time) {
     warnings |= MYSQL_TIME_WARN_TRUNCATED;
     time->set_zero();
   } else {
-    rc = propagate_datetime_overflow(current_thd, &warnings,
+    rc = propagate_datetime_overflow(*current_thd, &warnings,
                                      lldiv_t_to_time(lld, &mtime, &warnings));
   }
   if (warnings) {
-    (void)make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    (void)make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                        ErrConvString(decimal),
                                        MYSQL_TIMESTAMP_TIME, NullS);
     return true;
@@ -507,7 +507,7 @@ bool my_double_to_time_with_warn(double nr, Time_val *time) {
     time->set_zero();
   } else {
     MYSQL_TIME mtime;
-    rc = propagate_datetime_overflow(current_thd, &warnings,
+    rc = propagate_datetime_overflow(*current_thd, &warnings,
                                      lldiv_t_to_time(lld, &mtime, &warnings));
     assert(mtime.time_type == MYSQL_TIMESTAMP_DATETIME ||
            mtime.time_type == MYSQL_TIMESTAMP_TIME);
@@ -518,7 +518,7 @@ bool my_double_to_time_with_warn(double nr, Time_val *time) {
     }
   }
   if (warnings != 0) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(nr), MYSQL_TIMESTAMP_TIME,
                                      NullS))
       return true;
@@ -536,10 +536,10 @@ bool my_double_to_time_with_warn(double nr, Time_val *time) {
 bool my_longlong_to_time_with_warn(longlong nr, Time_val *time) {
   MYSQL_TIME mtime;
   int warnings = 0;
-  bool rc = propagate_datetime_overflow(current_thd, &warnings,
+  bool rc = propagate_datetime_overflow(*current_thd, &warnings,
                                         number_to_time(nr, &mtime, &warnings));
   if (warnings) {
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(nr), MYSQL_TIMESTAMP_TIME,
                                      NullS))
       return true;
@@ -670,9 +670,9 @@ bool str_to_time_with_warn(String *str, Time_val *time) {
   if (thd.is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
 
   bool ret_val = propagate_datetime_overflow(
-      &thd, &status.warnings, str_to_time(str, &m_time, flags, &status));
+      thd, &status.warnings, str_to_time(str, &m_time, flags, &status));
   if (ret_val || status.warnings != 0) {
-    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), MYSQL_TIMESTAMP_TIME,
                                      NullS)) {
       return true;
@@ -710,9 +710,9 @@ bool str_to_time_with_warn(String *str, MYSQL_TIME *l_time) {
   if (thd.is_fsp_truncate_mode()) flags = TIME_FRAC_TRUNCATE;
 
   bool ret_val = propagate_datetime_overflow(
-      &thd, &status.warnings, str_to_time(str, l_time, flags, &status));
+      thd, &status.warnings, str_to_time(str, l_time, flags, &status));
   if (ret_val || status.warnings) {
-    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), MYSQL_TIMESTAMP_TIME,
                                      NullS))
       return true;
@@ -731,9 +731,9 @@ bool str_to_time_with_warn(String *str, MYSQL_TIME *l_time) {
   @param [in] ltime     Time value to convert from.
   @param [out] ltime2   Datetime value to convert to.
 */
-void time_to_datetime(THD *thd, const MYSQL_TIME *ltime, MYSQL_TIME *ltime2) {
-  thd->variables.time_zone->gmt_sec_to_TIME(
-      ltime2, static_cast<my_time_t>(thd->query_start_in_secs()));
+void time_to_datetime(THD &thd, const MYSQL_TIME *ltime, MYSQL_TIME *ltime2) {
+  thd.variables.time_zone->gmt_sec_to_TIME(
+      ltime2, static_cast<my_time_t>(thd.query_start_in_secs()));
   ltime2->hour = ltime2->minute = ltime2->second = ltime2->second_part = 0;
   ltime2->time_type = MYSQL_TIMESTAMP_DATE;
   mix_date_and_time(ltime2, *ltime);
@@ -838,14 +838,14 @@ bool my_TIME_to_str(const MYSQL_TIME *ltime, String *str, uint dec) {
 
    @returns value of thd->is_error() after adding the warning
  */
-bool make_truncated_value_warning(THD *thd,
+bool make_truncated_value_warning(THD &thd,
                                   Sql_condition::enum_severity_level level,
                                   const ErrConvString &val,
                                   enum_mysql_timestamp_type time_type,
                                   const char *field_name) {
   char warn_buff[MYSQL_ERRMSG_SIZE];
   const char *type_str;
-  CHARSET_INFO *cs = system_charset_info;
+  auto *cs = system_charset_info;
 
   switch (time_type) {
     case MYSQL_TIMESTAMP_DATE:
@@ -862,22 +862,22 @@ bool make_truncated_value_warning(THD *thd,
   if (field_name)
     cs->cset->snprintf(
         cs, warn_buff, sizeof(warn_buff),
-        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), type_str, val.ptr(),
+        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), type_str, val.ptr(),
         field_name,
-        static_cast<long>(thd->get_stmt_da()->current_row_for_condition()));
+        static_cast<long>(thd.get_stmt_da()->current_row_for_condition()));
   else {
     if (time_type > MYSQL_TIMESTAMP_ERROR)
       cs->cset->snprintf(cs, warn_buff, sizeof(warn_buff),
-                         ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), type_str,
+                         ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), type_str,
                          val.ptr());
     else
       cs->cset->snprintf(cs, warn_buff, sizeof(warn_buff),
-                         ER_THD(thd, ER_WRONG_VALUE), type_str, val.ptr());
+                         ER_THD(&thd, ER_WRONG_VALUE), type_str, val.ptr());
   }
-  push_warning(thd, level, ER_TRUNCATED_WRONG_VALUE, warn_buff);
+  push_warning(&thd, level, ER_TRUNCATED_WRONG_VALUE, warn_buff);
 
   // strict mode can convert warning to error. Check for error while returning.
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -886,7 +886,7 @@ bool make_truncated_value_warning(THD *thd,
 
    @return False on success, true on error.
  */
-bool date_add_interval_with_warn(THD *thd, MYSQL_TIME *ltime,
+bool date_add_interval_with_warn(THD &thd, MYSQL_TIME *ltime,
                                  interval_type int_type, Interval interval) {
   return propagate_datetime_overflow(thd, [&](int *w) {
     return date_add_interval(ltime, int_type, interval, w);
@@ -899,11 +899,11 @@ bool date_add_interval_with_warn(THD *thd, MYSQL_TIME *ltime,
    @param thd thread context
    @param[in,out] warnings bitfield of warnings set
  */
-void propagate_datetime_overflow_helper(THD *thd, int *warnings) {
+void propagate_datetime_overflow_helper(THD &thd, int *warnings) {
   if (warnings && (*warnings & MYSQL_TIME_WARN_DATETIME_OVERFLOW) != 0) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_DATETIME_FUNCTION_OVERFLOW,
-                        ER_THD(thd, ER_DATETIME_FUNCTION_OVERFLOW), "datetime");
+                        ER_THD(&thd, ER_DATETIME_FUNCTION_OVERFLOW), "datetime");
     *warnings &= ~(MYSQL_TIME_WARN_DATETIME_OVERFLOW);
   }
 }

@@ -828,7 +828,7 @@ type_conversion_status field_conv_slow(Field *to, const Field *from) {
       if (current_thd->is_fsp_truncate_mode())
         nr = TIME_to_ulonglong_datetime(date);
       else {
-        nr = propagate_datetime_overflow(current_thd, [&](int *w) {
+        nr = propagate_datetime_overflow(*current_thd, [&](int *w) {
           return TIME_to_ulonglong_datetime_round(date, w);
         });
       }

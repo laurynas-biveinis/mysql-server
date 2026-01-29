@@ -109,7 +109,7 @@ static bool adjust_time_range_with_warn(MYSQL_TIME *ltime, uint8 decimals) {
   /* Fatally bad value should not come here */
   if (check_time_range_quick(*ltime)) {
     int warning = 0;
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      ErrConvString(ltime, decimals),
                                      MYSQL_TIMESTAMP_TIME, NullS))
       return true;
@@ -510,7 +510,7 @@ static bool extract_date_time(const Date_time_format *format, const char *val,
     do {
       if (!my_isspace(&my_charset_latin1, *val)) {
         // TS-TODO: extract_date_time is not UCS2 safe
-        if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+        if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                          ErrConvString(val_begin, length),
                                          cached_timestamp_type, NullS))
           goto err;
@@ -921,7 +921,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
       Time_val time;
       if (val_time(&time)) return true;
       *implicit_cast<MYSQL_TIME *>(&val) = MYSQL_TIME(time);
-      time_to_datetime(current_thd, &val, dt);
+      time_to_datetime(*current_thd, &val, dt);
       return false;
     }
     case MYSQL_TYPE_DATE:
@@ -930,7 +930,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
       if (eval_datetime(&val, flags)) return true;
       if (data_type() == MYSQL_TYPE_DATETIME &&
           val.time_type == MYSQL_TIMESTAMP_TIME) {
-        time_to_datetime(current_thd, &val, dt);
+        time_to_datetime(*current_thd, &val, dt);
       } else {
         *dt = val;
       }
@@ -938,7 +938,7 @@ bool Item_temporal_hybrid_func::val_datetime(Datetime_val *dt,
     case MYSQL_TYPE_STRING:
       if (eval_datetime(&val, flags)) return true;
       if (val.time_type == MYSQL_TIMESTAMP_TIME) {
-        time_to_datetime(current_thd, &val, dt);
+        time_to_datetime(*current_thd, &val, dt);
       } else {
         *dt = val;
       }
@@ -1503,7 +1503,7 @@ static bool eval_temporal(Item *item, my_time_flags_t flags,
         assert(dt.time_type != MYSQL_TIMESTAMP_TIME);
         val->dt = dt;
         val->which = Temporal_type::DATETIME_VALUE;
-        (void)make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+        (void)make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                            ErrConvString(res),
                                            MYSQL_TIMESTAMP_DATETIME, NullS);
         return false;
@@ -1516,7 +1516,7 @@ static bool eval_temporal(Item *item, my_time_flags_t flags,
         assert(time.time_type == MYSQL_TIMESTAMP_TIME);
         val->time = Time_val(time);
         val->which = Temporal_type::TIME_VALUE;
-        (void)make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+        (void)make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                            ErrConvString(res),
                                            MYSQL_TIMESTAMP_TIME, NullS);
         return false;
@@ -1537,7 +1537,7 @@ static bool eval_temporal(Item *item, my_time_flags_t flags,
              (dt.time_type == MYSQL_TIMESTAMP_ERROR ||
               dt.time_type == MYSQL_TIMESTAMP_NONE));
       // Value could not be read as either date, time or datetime
-      (void)make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+      (void)make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                          ErrConvString(res), dt.time_type,
                                          NullS);
       return true;
@@ -2454,12 +2454,12 @@ bool Item_func_sec_to_time::val_time(Time_val *time) {
   lldiv_t seconds;
   if (my_decimal2lldiv_t(0, val, &seconds)) {
     time->set_extreme_value(val->sign());
-    return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                         ErrConvString(val),
                                         MYSQL_TIMESTAMP_TIME, NullS);
   }
   if (sec_to_time(seconds, time)) {
-    return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                         ErrConvString(val),
                                         MYSQL_TIMESTAMP_TIME, NullS);
   }
@@ -2688,7 +2688,7 @@ bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
   int warnings = 0;
   dt->second_part = decimals ? static_cast<ulong>(lld.rem / 1000) : 0;
   const auto ret = propagate_datetime_overflow(
-      &thd, &warnings,
+      thd, &warnings,
       datetime_add_nanoseconds_adjust_frac(dt, lld.rem % 1000, &warnings,
                                            thd.is_fsp_truncate_mode()));
   // Disallow round-up to one second past end of epoch.
@@ -2881,7 +2881,7 @@ bool Item_date_add_interval::get_datetime_internal(Datetime_val *dt,
     date_to_datetime(dt);
 
   null_value =
-      date_add_interval_with_warn(current_thd, dt, m_interval_type, interval);
+      date_add_interval_with_warn(*current_thd, dt, m_interval_type, interval);
   return null_value;
 }
 
@@ -3204,7 +3204,7 @@ bool Item_typecast_datetime::val_datetime(Datetime_val *dt,
   dt->time_type = MYSQL_TIMESTAMP_DATETIME;  // In case it was DATE
   int warnings = 0;
   return (null_value = propagate_datetime_overflow(
-              thd, &warnings,
+              *thd, &warnings,
               my_datetime_adjust_frac(dt, decimals, &warnings,
                                       thd->is_fsp_truncate_mode())));
 }
@@ -3658,7 +3658,7 @@ bool Item_func_maketime::val_time(Time_val *time) {
                    second.rem / (ulong)log_10_int[9 - dec]);
   }
   assert(strlen(buf) < sizeof(buf));
-  return make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+  return make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                       ErrConvString(buf, len),
                                       MYSQL_TIMESTAMP_TIME, NullS);
 }
@@ -4037,7 +4037,7 @@ bool Item_func_last_day::val_datetime(Datetime_val *dt, my_time_flags_t flags) {
     */
     dt->time_type = MYSQL_TIMESTAMP_DATE;
     const ErrConvString str(dt, 0);
-    if (make_truncated_value_warning(current_thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(*current_thd, Sql_condition::SL_WARNING,
                                      str, MYSQL_TIMESTAMP_ERROR, NullS))
       return true;
     return (null_value = true);

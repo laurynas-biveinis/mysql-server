@@ -1104,7 +1104,7 @@ static bool get_date_from_json(Item_func *item, Date_val *date,
   if (item->null_value) return true;
   return wr.coerce_date(JsonCoercionWarnHandler{item->func_name()},
                         JsonCoercionDeprecatedDefaultHandler{}, date,
-                        DatetimeConversionFlags(current_thd));
+                        DatetimeConversionFlags(*current_thd));
 }
 
 static bool get_datetime_from_json(Item_func *item, Datetime_val *dt,
@@ -1114,7 +1114,7 @@ static bool get_datetime_from_json(Item_func *item, Datetime_val *dt,
   if (item->null_value) return true;
   return wr.coerce_datetime(JsonCoercionWarnHandler{item->func_name()},
                             JsonCoercionDeprecatedDefaultHandler{}, dt,
-                            DatetimeConversionFlags(current_thd));
+                            DatetimeConversionFlags(*current_thd));
 }
 
 bool Item_json_func::val_date(Date_val *date, my_time_flags_t flags) {
@@ -4136,7 +4136,7 @@ bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
             date_time_handled = true;
             err = w->coerce_datetime(error_handler,
                                      JsonCoercionDeprecatedDefaultHandler{},
-                                     &dt, DatetimeConversionFlags(current_thd));
+                                     &dt, DatetimeConversionFlags(*current_thd));
             break;
           default:
             break;
@@ -5117,7 +5117,7 @@ bool Item_func_json_value::extract_date_value(Date_val *date) {
   }
   if (!wr.coerce_date([](const char *, int) {},
                       JsonCoercionDeprecatedDefaultHandler{}, date,
-                      DatetimeConversionFlags(current_thd)))
+                      DatetimeConversionFlags(*current_thd)))
     return false;
 
   if (handle_json_value_conversion_error(m_on_error, "DATE", this) ||
@@ -5164,7 +5164,7 @@ bool Item_func_json_value::extract_datetime_value(Datetime_val *dt) {
   }
   if (!wr.coerce_datetime(
           [](const char *, int) {}, JsonCoercionDeprecatedDefaultHandler{}, dt,
-          TIME_DATETIME_ONLY | DatetimeConversionFlags(current_thd)))
+          TIME_DATETIME_ONLY | DatetimeConversionFlags(*current_thd)))
     return false;
 
   if (handle_json_value_conversion_error(m_on_error, "DATETIME", this) ||

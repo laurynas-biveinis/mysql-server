@@ -1044,7 +1044,7 @@ bool get_mysql_time_from_str(THD &thd, String *str,
   if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
 
   if (!propagate_datetime_overflow(
-          &thd, &status.warnings,
+          thd, &status.warnings,
           str_to_datetime(str, l_time, flags, &status)) &&
       (l_time->time_type == MYSQL_TIMESTAMP_DATETIME ||
        l_time->time_type == MYSQL_TIMESTAMP_DATETIME_TZ ||
@@ -1061,7 +1061,7 @@ bool get_mysql_time_from_str(THD &thd, String *str,
   }
 
   if (status.warnings > 0) {
-    if (make_truncated_value_warning(&thd, Sql_condition::SL_WARNING,
+    if (make_truncated_value_warning(thd, Sql_condition::SL_WARNING,
                                      ErrConvString(str), warn_type, warn_name))
       return true;
   }
