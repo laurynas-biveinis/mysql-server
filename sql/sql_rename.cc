@@ -118,7 +118,7 @@ static bool check_if_owns_upgradable_mdl(THD &thd, const char *db,
 */
 
 static void find_and_set_explicit_duration_for_schema_mdl(
-    THD *thd, Table_ref *table,
+    THD &thd, Table_ref *table,
     Prealloced_array<MDL_request *, 1> *schema_reqs) {
   auto same_db = [table](const MDL_request *mdl_request) {
     return table->db_length == mdl_request->key.db_name_length() &&
@@ -129,7 +129,7 @@ static void find_and_set_explicit_duration_for_schema_mdl(
       std::find_if(schema_reqs->begin(), schema_reqs->end(), same_db);
 
   if (sch_req != schema_reqs->end()) {
-    thd->mdl_context.set_lock_duration((*sch_req)->ticket, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration((*sch_req)->ticket, MDL_EXPLICIT);
     /*
       Remove found request by replacing it with the last one.
 
@@ -459,7 +459,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       for (Table_ref *t : to_keep) {
         thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
-        find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
+        find_and_set_explicit_duration_for_schema_mdl(*thd, t, &schema_reqs);
       }
     } else if (!int_commit_done || int_commit_full_revert) {
       /*
@@ -502,7 +502,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       for (Table_ref *t : to_keep) {
         thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
-        find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
+        find_and_set_explicit_duration_for_schema_mdl(*thd, t, &schema_reqs);
       }
     }
   }
