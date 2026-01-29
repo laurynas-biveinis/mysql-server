@@ -161,7 +161,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
       DBUG_EXECUTE_IF("simulate_xa_commit_log_failure", { res = true; });
 
       if (tc_log == nullptr) {
-        res = res || ha_commit_low(thd, /* all */ true);
+        res = res || ha_commit_low(*thd, /* all */ true);
         if (res) {
           gtid_state_commit_or_rollback(thd, true, false);
           my_error(ER_XA_RETRY, MYF(0));

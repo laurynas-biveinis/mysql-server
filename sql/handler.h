@@ -7857,7 +7857,7 @@ void ha_post_recover();
  intended to be used by the transaction coordinators to
  commit/prepare/rollback transactions in the engines.
 */
-int ha_commit_low(THD *thd, bool all, bool run_after_commit = true);
+int ha_commit_low(THD &thd, bool all, bool run_after_commit = true);
 /**
   Prepares the underlying transaction of the THD session object parameter
   in the storage engines that participate in the transaction.

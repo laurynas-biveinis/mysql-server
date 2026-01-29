@@ -1956,10 +1956,10 @@ end:
                    the after_commit hook in the function.
 */
 
-int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
+int ha_commit_low(THD &thd, bool all, bool run_after_commit) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
-  const Transaction_ctx::enum_trx_scope trx_scope =
+  auto *trn_ctx = thd.get_transaction();
+  const auto trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
   auto ha_list = trn_ctx->ha_trx_info(trx_scope);
 
@@ -1968,29 +1968,29 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
     the engine ha_data to THD, previously saved at XA START.
   */
   const bool need_restore_backup_ha_data =
-      all && thd->is_engine_ha_data_detached() &&
-      thd->lex->sql_command == SQLCOM_XA_COMMIT &&
-      static_cast<Sql_cmd_xa_commit *>(thd->lex->m_sql_cmd)->get_xa_opt() ==
+      all && thd.is_engine_ha_data_detached() &&
+      thd.lex->sql_command == SQLCOM_XA_COMMIT &&
+      static_cast<Sql_cmd_xa_commit *>(thd.lex->m_sql_cmd)->get_xa_opt() ==
           XA_ONE_PHASE;
 
   DBUG_TRACE;
 
   if (ha_list) {
     if (need_restore_backup_ha_data) {
-      DBUG_PRINT("info", ("query='%s'", thd->query().str));
+      DBUG_PRINT("info", ("query='%s'", thd.query().str));
     }
 
     bool is_applier_wait_enabled = false;
 
-    if (is_ha_commit_low_invoking_commit_order(thd, all) ||
-        Commit_order_manager::get_rollback_status(*thd)) {
-      if (Commit_order_manager::wait(*thd)) {
+    if (is_ha_commit_low_invoking_commit_order(&thd, all) ||
+        Commit_order_manager::get_rollback_status(thd)) {
+      if (Commit_order_manager::wait(thd)) {
         error = 1;
         /*
           Remove applier thread from waiting in Commit Order Queue and
           allow next applier thread to be ordered.
         */
-        Commit_order_manager::wait_and_finish(*thd, error);
+        Commit_order_manager::wait_and_finish(thd, error);
         goto err;
       }
       is_applier_wait_enabled = true;
@@ -1999,18 +1999,18 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
     for (auto &ha_info : ha_list) {
       int err;
       auto ht = ha_info.ht();
-      if ((err = ht->commit(ht, *thd, all))) {
+      if ((err = ht->commit(ht, thd, all))) {
         char errbuf[MYSQL_ERRMSG_SIZE];
         my_error(ER_ERROR_DURING_COMMIT, MYF(0), err,
                  my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_commit_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_commit_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_commit_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_commit_count++;
       ha_info.reset(); /* keep it conveniently zero-filled */
     }
-    if (need_restore_backup_ha_data) thd->rpl_reattach_engine_ha_data();
+    if (need_restore_backup_ha_data) thd.rpl_reattach_engine_ha_data();
     trn_ctx->reset_scope(trx_scope);
 
     /*
@@ -2022,15 +2022,15 @@ int ha_commit_low(THD *thd, bool all, bool run_after_commit) {
             no-op for threads other than replication applier threads.
     */
     if (is_applier_wait_enabled) {
-      if (error != 0 && error_from_deferred_processing_se(*thd)) {
+      if (error != 0 && error_from_deferred_processing_se(thd)) {
         // Don't schedule next applier thread directly, the error need to be
         // compared against expected result first.
       } else {
-        Commit_order_manager::wait_and_finish(*thd, error);
+        Commit_order_manager::wait_and_finish(thd, error);
       }
     }
   } else if (need_restore_backup_ha_data) {
-    thd->rpl_reattach_engine_ha_data();
+    thd.rpl_reattach_engine_ha_data();
   }
 
 err:
@@ -2042,7 +2042,7 @@ err:
     was called.
   */
   trn_ctx->m_flags.commit_low = false;
-  if (run_after_commit && thd->get_transaction()->m_flags.run_hooks) {
+  if (run_after_commit && thd.get_transaction()->m_flags.run_hooks) {
     /*
        If commit succeeded, we call the after_commit hook.
 
@@ -2050,7 +2050,7 @@ err:
              only one invocation of this hook in the code (in
              MYSQL_LOG_BIN::finish_commit).
     */
-    if (!error) (void)RUN_HOOK(transaction, after_commit, (thd, all));
+    if (!error) (void)RUN_HOOK(transaction, after_commit, (&thd, all));
     trn_ctx->m_flags.run_hooks = false;
   }
   return error;
