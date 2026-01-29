@@ -1321,14 +1321,14 @@ bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
     }
     if (tr->referencing_view == nullptr) {
       // This is a base table
-      if (check_single_table_access(thd, want_privilege, tr, false))
+      if (check_single_table_access(*thd, want_privilege, tr, false))
         return true;
     } else {
       // This is a view, set handler for transformation of errors
       Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
           thd, true, tr);
       for (Table_ref *t = tr; t->referencing_view; t = t->referencing_view) {
-        if (check_single_table_access(thd, want_privilege, t, false))
+        if (check_single_table_access(*thd, want_privilege, t, false))
           return true;
       }
     }

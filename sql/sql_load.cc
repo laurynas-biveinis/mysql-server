@@ -2888,7 +2888,7 @@ bool Sql_cmd_load_table::execute(THD *thd) {
     }
   }
 
-  if (check_one_table_access(thd, privilege, lex->query_tables)) return true;
+  if (check_one_table_access(*thd, privilege, lex->query_tables)) return true;
 
   /* Push strict / ignore error handler */
   Ignore_error_handler ignore_handler;

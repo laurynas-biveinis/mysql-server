@@ -439,7 +439,7 @@ bool Sql_cmd_insert_base::precheck(THD *thd) {
                              (duplicates == DUP_REPLACE ? DELETE_ACL : 0) |
                              (update_value_list.empty() ? 0 : UPDATE_ACL);
 
-  if (check_one_table_access(thd, privilege, lex->query_tables)) return true;
+  if (check_one_table_access(*thd, privilege, lex->query_tables)) return true;
 
   return false;
 }

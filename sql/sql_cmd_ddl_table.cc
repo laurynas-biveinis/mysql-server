@@ -571,7 +571,7 @@ bool Sql_cmd_create_or_drop_index_base::execute(THD *thd) {
   if (thd->is_fatal_error()) /* out of memory creating a copy of alter_info */
     return true;             // OOM
 
-  if (check_one_table_access(thd, INDEX_ACL, all_tables)) return true;
+  if (check_one_table_access(*thd, INDEX_ACL, all_tables)) return true;
   /*
     Currently CREATE INDEX or DROP INDEX cause a full table rebuild
     and thus classify as slow administrative statements just like

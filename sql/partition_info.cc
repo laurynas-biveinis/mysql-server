@@ -1657,7 +1657,7 @@ void partition_info::print_no_partition_found(THD *thd, TABLE *table_arg) {
   table_list.db = table_arg->s->db.str;
   table_list.table_name = table_arg->s->table_name.str;
 
-  if (check_single_table_access(thd, SELECT_ACL, &table_list, true)) {
+  if (check_single_table_access(*thd, SELECT_ACL, &table_list, true)) {
     my_message(ER_NO_PARTITION_FOR_GIVEN_VALUE,
                ER_THD(thd, ER_NO_PARTITION_FOR_GIVEN_VALUE_SILENT), MYF(0));
   } else {

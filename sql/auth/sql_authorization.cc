@@ -1914,7 +1914,7 @@ void err_readonly(THD &thd) {
   @returns false on success, true on access denied error
 */
 
-bool check_one_table_access(THD *thd, Access_bitmask privilege,
+bool check_one_table_access(THD &thd, Access_bitmask privilege,
                             Table_ref *all_tables) {
   if (check_single_table_access(thd, privilege, all_tables, false)) return true;
 
@@ -1932,7 +1932,7 @@ bool check_one_table_access(THD *thd, Access_bitmask privilege,
         return true; /* purecov: inspected */
       subquery_table = subquery_table->next_global;
     }
-    if (subquery_table && check_table_access(*thd, SELECT_ACL, subquery_table,
+    if (subquery_table && check_table_access(thd, SELECT_ACL, subquery_table,
                                              false, UINT_MAX, false))
       return true;
   }
@@ -1954,7 +1954,7 @@ bool check_one_table_access(THD *thd, Access_bitmask privilege,
     1   access denied, error is sent to client
 */
 
-bool check_single_table_access(THD *thd, Access_bitmask privilege,
+bool check_single_table_access(THD &thd, Access_bitmask privilege,
                                Table_ref *all_tables, bool no_errors) {
   /*
     Optimizer internal tables and the DD tables used under the
@@ -1967,24 +1967,24 @@ bool check_single_table_access(THD *thd, Access_bitmask privilege,
     return false;
   }
 
-  Security_context *backup_ctx = thd->security_context();
+  auto *backup_ctx = thd.security_context();
 
   /* we need to switch to the saved context (if any) */
   if (all_tables->security_ctx)
-    thd->set_security_context(all_tables->security_ctx);
+    thd.set_security_context(all_tables->security_ctx);
 
-  if (check_access(*thd, privilege, all_tables->db, &all_tables->grant.privilege,
+  if (check_access(thd, privilege, all_tables->db, &all_tables->grant.privilege,
                    &all_tables->grant.m_internal, false, no_errors))
     goto deny;
 
   /* Show only 1 table for check_grant */
-  if (check_grant(thd, privilege, all_tables, false, 1, no_errors)) goto deny;
+  if (check_grant(&thd, privilege, all_tables, false, 1, no_errors)) goto deny;
 
-  thd->set_security_context(backup_ctx);
+  thd.set_security_context(backup_ctx);
   return false;
 
 deny:
-  thd->set_security_context(backup_ctx);
+  thd.set_security_context(backup_ctx);
   return true;
 }
 
@@ -6113,7 +6113,7 @@ bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
     }
   }
 
-  if (!check_single_table_access(thd, want_access, tbl, true)) return false;
+  if (!check_single_table_access(*thd, want_access, tbl, true)) return false;
 
   /*
     As it was mentioned earlier mysqldump/pump tools routinely lock
@@ -6129,7 +6129,7 @@ bool check_lock_view_underlying_table_access(THD *thd, Table_ref *tbl,
   Security_context *save_security_ctx = tbl->security_ctx;
   tbl->security_ctx = nullptr;
   const bool top_user_has_privs =
-      !check_single_table_access(thd, want_access, tbl, true);
+      !check_single_table_access(*thd, want_access, tbl, true);
   tbl->security_ctx = save_security_ctx;
 
   if (top_user_has_privs) return false;

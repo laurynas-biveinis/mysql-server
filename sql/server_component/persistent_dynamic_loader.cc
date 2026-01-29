@@ -156,7 +156,7 @@ static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
   Table_ref tables("mysql", "component", lock_type);
 
   if (mysql_persistent_dynamic_loader_imp::initialized() && !opt_noacl &&
-      check_one_table_access(&thd, acl_to_check, &tables))
+      check_one_table_access(thd, acl_to_check, &tables))
     return true;
 
   if (!(*table =

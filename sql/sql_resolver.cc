@@ -1250,7 +1250,7 @@ bool Query_block::check_view_privileges(THD *thd,
   for (Table_ref *tl = leaf_tables; tl; tl = tl->next_leaf) {
     for (Table_ref *ref = tl; ref->referencing_view;
          ref = ref->referencing_view) {
-      if (check_single_table_access(thd, want_privilege, ref, false))
+      if (check_single_table_access(*thd, want_privilege, ref, false))
         return true;
     }
     want_privilege = want_privilege_next;

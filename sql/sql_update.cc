@@ -131,7 +131,7 @@ bool Sql_cmd_update::precheck(THD *thd) {
   DBUG_TRACE;
 
   if (!multitable) {
-    if (check_one_table_access(thd, UPDATE_ACL, lex->query_tables)) return true;
+    if (check_one_table_access(*thd, UPDATE_ACL, lex->query_tables)) return true;
   } else {
     /*
       Ensure that we have UPDATE or SELECT privilege for each table

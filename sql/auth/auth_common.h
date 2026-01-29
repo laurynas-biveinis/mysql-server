@@ -846,9 +846,9 @@ void err_readonly(THD &thd);
 
 bool is_secure_transport(int vio_type);
 
-bool check_one_table_access(THD *thd, Access_bitmask privilege,
+bool check_one_table_access(THD &thd, Access_bitmask privilege,
                             Table_ref *tables);
-bool check_single_table_access(THD *thd, Access_bitmask privilege,
+bool check_single_table_access(THD &thd, Access_bitmask privilege,
                                Table_ref *tables, bool no_errors);
 bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,

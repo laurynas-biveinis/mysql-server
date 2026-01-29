@@ -607,7 +607,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     write the statement to the binary log if necessary.
   */
 
-  if (check_one_table_access(thd, DROP_ACL, first_table)) return true;
+  if (check_one_table_access(*thd, DROP_ACL, first_table)) return true;
 
   if (open_tables(thd, &first_table, &table_counter, 0)) return true;
 
