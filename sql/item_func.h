@@ -85,7 +85,7 @@ void unsupported_json_comparison(size_t arg_count, Item **args,
 void report_conversion_error(const CHARSET_INFO *to_cs, const char *from,
                              size_t from_length, const CHARSET_INFO *from_cs);
 
-bool simplify_string_args(THD *thd, const DTCollation &c, Item **items,
+bool simplify_string_args(THD &thd, const DTCollation &c, Item **items,
                           uint nitems);
 
 String *eval_string_arg_noinline(const CHARSET_INFO *to_cs, Item *arg,
@@ -4220,7 +4220,7 @@ bool eval_const_cond(THD &thd, Item *cond, bool *value);
 Item_field *get_gc_for_expr(const Item *func, Field *fld, Item_result type,
                             Field **found = nullptr);
 
-void retrieve_tablespace_statistics(THD *thd, Item **args, bool *null_value);
+void retrieve_tablespace_statistics(THD &thd, Item **args, bool *null_value);
 
 bool is_function_of_type(const Item *item, Item_func::Functype type);
 

@@ -1378,7 +1378,7 @@ bool Item_func_replace::resolve_type(THD *thd) {
   // We let the first argument (only) determine the character set of the result.
   // REPLACE(str, from_str, to_str)
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(thd, collation, args + 1, 2)) return true;
+  if (simplify_string_args(*thd, collation, args + 1, 2)) return true;
 
   ulonglong char_length = args[0]->max_char_length(collation.collation);
   const ulonglong replace_length =
@@ -1453,7 +1453,7 @@ bool Item_func_insert::resolve_type(THD *thd) {
 
   // Character set of result is based on first argument
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(thd, collation, args + 3, 1)) return true;
+  if (simplify_string_args(*thd, collation, args + 3, 1)) return true;
   const ulonglong length =
       ulonglong{args[0]->max_char_length(collation.collation)} +
       ulonglong{args[3]->max_char_length(collation.collation)};
@@ -2735,7 +2735,7 @@ bool Item_func_rpad::resolve_type(THD *thd) {
 
   // Character set of result is based on first argument.
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(thd, collation, args + 2, 1)) return true;
+  if (simplify_string_args(*thd, collation, args + 2, 1)) return true;
   if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
     ulonglong char_length = args[1]->val_uint();
     if (args[1]->null_value) goto end;
@@ -2834,7 +2834,7 @@ bool Item_func_lpad::resolve_type(THD *thd) {
 
   // Character set of result is based on first argument.
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(thd, collation, args + 2, 1)) return true;
+  if (simplify_string_args(*thd, collation, args + 2, 1)) return true;
 
   if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
     ulonglong char_length = args[1]->val_uint();
@@ -4916,7 +4916,7 @@ String *Item_func_internal_tablespace_type::val_str(String *str) {
   dd::String_type result;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_TYPE, &result);
@@ -4933,7 +4933,7 @@ String *Item_func_internal_tablespace_logfile_group_name::val_str(String *str) {
   dd::String_type result;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_LOGFILE_GROUP_NAME,
@@ -4956,7 +4956,7 @@ String *Item_func_internal_tablespace_status::val_str(String *str) {
   dd::String_type result;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_STATUS, &result);
@@ -4973,7 +4973,7 @@ String *Item_func_internal_tablespace_row_format::val_str(String *str) {
   dd::String_type result;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_ROW_FORMAT, &result);
@@ -4995,7 +4995,7 @@ String *Item_func_internal_tablespace_extra::val_str(String *str) {
   dd::String_type result;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_EXTRA, &result);

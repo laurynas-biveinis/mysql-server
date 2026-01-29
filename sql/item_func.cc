@@ -197,12 +197,12 @@ void report_conversion_error(const CHARSET_INFO *to_cs, const char *from,
 
   @returns false if success, true if error
 */
-bool simplify_string_args(THD *thd, const DTCollation &c, Item **args,
+bool simplify_string_args(THD &thd, const DTCollation &c, Item **args,
                           uint nargs) {
   // Only used during resolving
-  assert(!thd->lex->is_exec_started());
+  assert(!thd.lex->is_exec_started());
 
-  if (thd->lex->is_view_context_analysis()) return false;
+  if (thd.lex->is_view_context_analysis()) return false;
 
   uint i;
   Item **arg;
@@ -218,8 +218,8 @@ bool simplify_string_args(THD *thd, const DTCollation &c, Item **args,
     StringBuffer<STRING_BUFFER_USUAL_SIZE> converted;
     String *ostr = (*arg)->val_str(&original);
     if (ostr == nullptr) {
-      if (thd->is_error()) return true;
-      *arg = new (thd->mem_root) Item_null;
+      if (thd.is_error()) return true;
+      *arg = new (thd.mem_root) Item_null;
       if (*arg == nullptr) return true;
       continue;
     }
@@ -239,9 +239,9 @@ bool simplify_string_args(THD *thd, const DTCollation &c, Item **args,
       return true;
     }
 
-    char *ptr = thd->strmake(converted.ptr(), converted.length());
+    auto *ptr = thd.strmake(converted.ptr(), converted.length());
     if (ptr == nullptr) return true;
-    Item *conv = new (thd->mem_root)
+    auto *conv = new (thd.mem_root)
         Item_string(ptr, converted.length(), converted.charset(), c.derivation);
     if (conv == nullptr) return true;
 
@@ -4343,7 +4343,7 @@ bool Item_func_locate::resolve_type(THD *thd) {
   if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
   max_length = MY_INT32_NUM_DECIMAL_DIGITS;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(thd, collation, args + 1, 1)) return true;
+  if (simplify_string_args(*thd, collation, args + 1, 1)) return true;
   return false;
 }
 
@@ -4463,7 +4463,7 @@ bool Item_func_field::resolve_type(THD *thd) {
     cmp_type = item_cmp_type(cmp_type, args[i]->result_type());
   if (cmp_type == STRING_RESULT) {
     if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-    if (simplify_string_args(thd, collation, args + 1, arg_count - 1))
+    if (simplify_string_args(*thd, collation, args + 1, arg_count - 1))
       return true;
   }
   return false;
@@ -9894,19 +9894,19 @@ longlong Item_func_internal_index_column_cardinality::val_int() {
   @param[out] null_value Marked true indicating NULL, if there is no value.
 */
 
-void retrieve_tablespace_statistics(THD *thd, Item **args, bool *null_value) {
+void retrieve_tablespace_statistics(THD &thd, Item **args, bool *null_value) {
   DBUG_TRACE;
   *null_value = false;
 
   // Reads arguments
   String tablespace_name;
-  String *tablespace_name_ptr = args[0]->val_str(&tablespace_name);
+  auto *tablespace_name_ptr = args[0]->val_str(&tablespace_name);
   String file_name;
-  String *file_name_ptr = args[1]->val_str(&file_name);
+  auto *file_name_ptr = args[1]->val_str(&file_name);
   String engine_name;
-  String *engine_name_ptr = args[2]->val_str(&engine_name);
+  auto *engine_name_ptr = args[2]->val_str(&engine_name);
   String ts_se_private_data;
-  String *ts_se_private_data_ptr = args[3]->val_str(&ts_se_private_data);
+  auto *ts_se_private_data_ptr = args[3]->val_str(&ts_se_private_data);
 
   if (tablespace_name_ptr == nullptr || file_name_ptr == nullptr ||
       engine_name_ptr == nullptr) {
@@ -9920,8 +9920,8 @@ void retrieve_tablespace_statistics(THD *thd, Item **args, bool *null_value) {
   engine_name_ptr->c_ptr_safe();
 
   // Read the statistic value from cache.
-  if (thd->lex->m_IS_tablespace_stats.read_stat(
-          thd, *tablespace_name_ptr, *file_name_ptr, *engine_name_ptr,
+  if (thd.lex->m_IS_tablespace_stats.read_stat(
+          &thd, *tablespace_name_ptr, *file_name_ptr, *engine_name_ptr,
           (ts_se_private_data_ptr ? ts_se_private_data_ptr->c_ptr_safe()
                                   : nullptr)))
     *null_value = true;
@@ -9932,7 +9932,7 @@ longlong Item_func_internal_tablespace_id::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_ID, &result);
@@ -9947,7 +9947,7 @@ longlong Item_func_internal_tablespace_logfile_group_number::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_LOGFILE_GROUP_NUMBER,
@@ -9965,7 +9965,7 @@ longlong Item_func_internal_tablespace_free_extents::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_FREE_EXTENTS, &result);
@@ -9980,7 +9980,7 @@ longlong Item_func_internal_tablespace_total_extents::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_TOTAL_EXTENTS, &result);
@@ -9995,7 +9995,7 @@ longlong Item_func_internal_tablespace_extent_size::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_EXTENT_SIZE, &result);
@@ -10010,7 +10010,7 @@ longlong Item_func_internal_tablespace_initial_size::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_INITIAL_SIZE, &result);
@@ -10025,7 +10025,7 @@ longlong Item_func_internal_tablespace_maximum_size::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_MAXIMUM_SIZE, &result);
@@ -10042,7 +10042,7 @@ longlong Item_func_internal_tablespace_autoextend_size::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_AUTOEXTEND_SIZE,
@@ -10058,7 +10058,7 @@ longlong Item_func_internal_tablespace_version::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_VERSION, &result);
@@ -10075,7 +10075,7 @@ longlong Item_func_internal_tablespace_data_free::val_int() {
   ulonglong result = -1;
 
   auto &thd = *current_thd;
-  retrieve_tablespace_statistics(&thd, args, &null_value);
+  retrieve_tablespace_statistics(thd, args, &null_value);
   if (null_value == false) {
     thd.lex->m_IS_tablespace_stats.get_stat(
         dd::info_schema::enum_tablespace_stats_type::TS_DATA_FREE, &result);
