@@ -4100,7 +4100,7 @@ bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
         DBUG_PRINT("info", ("Found role privileges for %s.%s : %" PRIu32,
                             db_name, table_name, view_privs));
       } else
-        view_privs = get_column_grant(&thd, grant, db_name, table_name, name);
+        view_privs = get_column_grant(thd, grant, db_name, table_name, name);
       if (view_privs & VIEW_ANY_ACL) {
         return false;
       }
@@ -4469,15 +4469,15 @@ static bool check_routine_level_acl(THD &thd, const char *db, const char *name,
   Functions to retrieve the grant for a table/column  (for SHOW functions)
 *****************************************************************************/
 
-Access_bitmask get_table_grant(THD *thd, Table_ref *table) {
+Access_bitmask get_table_grant(THD &thd, Table_ref *table) {
   Access_bitmask privilege;
-  Security_context *sctx = thd->security_context();
-  const char *db = table->db ? table->db : thd->db().str;
+  Security_context *sctx = thd.security_context();
+  const char *db = table->db ? table->db : thd.db().str;
   GRANT_TABLE *grant_table;
 
   if (!initialized) return ALL_ACCESS;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) return (NO_ACCESS);
 
@@ -4509,17 +4509,17 @@ Access_bitmask get_table_grant(THD *thd, Table_ref *table) {
     The access privileges for the field db_name.table_name.field_name
 */
 
-Access_bitmask get_column_grant(THD *thd, GRANT_INFO *grant,
+Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
                                 const char *db_name, const char *table_name,
                                 const char *field_name) {
   GRANT_TABLE *grant_table;
   GRANT_COLUMN *grant_column;
   Access_bitmask priv;
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
 
   if (!initialized) return ALL_ACCESS;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) return (NO_ACCESS);
 

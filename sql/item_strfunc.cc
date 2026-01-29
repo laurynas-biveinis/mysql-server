@@ -4506,7 +4506,7 @@ String *Item_func_get_dd_column_privileges::val_str(String *str) {
       // Get column grants
       Access_bitmask col_access;
       col_access =
-          get_column_grant(&thd, &grant_info, schema_name_ptr->c_ptr_safe(),
+          get_column_grant(thd, &grant_info, schema_name_ptr->c_ptr_safe(),
                            table_name_ptr->c_ptr_safe(),
                            field_name_ptr->c_ptr_safe()) &
           COL_ACLS;

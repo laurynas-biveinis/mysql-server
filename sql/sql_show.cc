@@ -4686,7 +4686,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     Access_bitmask col_access;
     check_access(*thd, SELECT_ACL, db_name.str, &tables->grant.privilege,
                  nullptr, false, tables->schema_table != nullptr);
-    col_access = get_column_grant(thd, &tables->grant, db_name.str,
+    col_access = get_column_grant(*thd, &tables->grant, db_name.str,
                                   table_name.str, field->field_name) &
                  COL_ACLS;
     if (!tables->schema_table && !col_access) continue;

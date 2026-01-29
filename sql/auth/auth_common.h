@@ -813,8 +813,8 @@ bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
                                   bool with_grant);
 void get_privilege_desc(char *to, uint max_length, Access_bitmask access);
 void get_mqh(THD *thd, const char *user, const char *host, USER_CONN *uc);
-Access_bitmask get_table_grant(THD *thd, Table_ref *table);
-Access_bitmask get_column_grant(THD *thd, GRANT_INFO *grant,
+Access_bitmask get_table_grant(THD &thd, Table_ref *table);
+Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
                                 const char *db_name, const char *table_name,
                                 const char *field_name);
 bool mysql_show_grants(THD *, LEX_USER *, const List_of_auth_id_refs &, bool,

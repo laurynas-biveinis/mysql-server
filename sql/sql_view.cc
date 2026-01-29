@@ -692,7 +692,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
       for (Item *item : sl->visible_fields()) {
         Item_field *fld = item->field_for_view_update();
         Access_bitmask priv =
-            (get_column_grant(&thd, &view->grant, view->db, view->table_name,
+            (get_column_grant(thd, &view->grant, view->db, view->table_name,
                               item->item_name.ptr()) &
              VIEW_ANY_ACL);
 

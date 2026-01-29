@@ -9765,7 +9765,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
         const char *field_table_name = field_iterator.get_table_name();
         if (!tables->schema_table && !tables->is_internal() &&
             !(fld->have_privileges =
-                  (get_column_grant(thd, field_iterator.grant(),
+                  (get_column_grant(*thd, field_iterator.grant(),
                                     field_iterator.get_db_name(),
                                     field_table_name, fld->field_name) &
                    VIEW_ANY_ACL))) {

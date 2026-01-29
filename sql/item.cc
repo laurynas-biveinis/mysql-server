@@ -6282,7 +6282,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     const char *db_name = m_table_ref->get_db_name();
     const char *table_name = m_table_ref->get_table_name();
     assert(field->table == m_table_ref->table);
-    have_privileges = get_column_grant(thd, &m_table_ref->grant, db_name,
+    have_privileges = get_column_grant(*thd, &m_table_ref->grant, db_name,
                                        table_name, field_name) &
                       VIEW_ANY_ACL;
     if (!have_privileges) {

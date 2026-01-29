@@ -9366,7 +9366,7 @@ longlong Item_func_can_access_column::val_int() {
     return 0;
 
   const auto col_access =
-      get_column_grant(&thd, &grant_info, schema_name_ptr->ptr(),
+      get_column_grant(thd, &grant_info, schema_name_ptr->ptr(),
                        table_name_ptr->ptr(), column_name_ptr->ptr()) &
       COL_ACLS;
   if (!col_access) {
