@@ -2603,11 +2603,11 @@ bool sp_head::execute_external_routine(THD *thd) {
   return err_status;
 }
 
-bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
+bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
                               const LEX_CSTRING &table_name,
                               GRANT_INFO *grant_info) {
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
-  bool err_status = false;
+  auto *const parent_sp_runtime_ctx = thd.sp_runtime_ctx;
+  auto err_status = false;
   /*
     Prepare arena and memroot for objects which lifetime is whole
     duration of trigger call (sp_rcontext, it's tables and items,
@@ -2637,7 +2637,7 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     It means, that trigger can't never be NOT-SUID.
   */
   assert(m_chistics->suid != SP_IS_NOT_SUID);
-  if (m_security_ctx.change_security_context(thd, definer_user, definer_host,
+  if (m_security_ctx.change_security_context(&thd, definer_user, definer_host,
                                              m_db.str, &save_ctx))
     return true;
 
@@ -2648,7 +2648,7 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     information about column-level privileges.
   */
 
-  fill_effective_table_privileges(thd, grant_info, db_name.str, table_name.str);
+  fill_effective_table_privileges(&thd, grant_info, db_name.str, table_name.str);
 
   /* Check that the definer has TRIGGER privilege on the subject table. */
 
@@ -2657,10 +2657,10 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     get_privilege_desc(priv_desc, sizeof(priv_desc), TRIGGER_ACL);
 
     my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), priv_desc,
-             thd->security_context()->priv_user().str,
-             thd->security_context()->host_or_ip().str, table_name.str);
+             thd.security_context()->priv_user().str,
+             thd.security_context()->host_or_ip().str, table_name.str);
 
-    m_security_ctx.restore_security_context(thd, save_ctx);
+    m_security_ctx.restore_security_context(&thd, save_ctx);
     return true;
   }
   /*
@@ -2671,10 +2671,10 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
     security context we will disable tracing.
   */
 
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
-  sp_rcontext *trigger_runtime_ctx =
-      sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
+  auto *const trigger_runtime_ctx =
+      sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
 
   if (!trigger_runtime_ctx) {
     err_status = true;
@@ -2682,7 +2682,7 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
   }
 
   trigger_runtime_ctx->sp = this;
-  thd->sp_runtime_ctx = trigger_runtime_ctx;
+  thd.sp_runtime_ctx = trigger_runtime_ctx;
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;
@@ -2690,21 +2690,21 @@ bool sp_head::execute_trigger(THD *thd, const LEX_CSTRING &db_name,
 
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
-  err_status = execute(thd, false);
+  err_status = execute(&thd, false);
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
 #endif
 
 err_with_cleanup:
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
-  m_security_ctx.restore_security_context(thd, save_ctx);
+  m_security_ctx.restore_security_context(&thd, save_ctx);
 
   if (trigger_runtime_ctx != nullptr) ::destroy_at(trigger_runtime_ctx);
   call_arena.free_items();
-  thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+  thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
-  if (thd->killed) thd->send_kill_message();
+  if (thd.killed) thd.send_kill_message();
 
   return err_status;
 }

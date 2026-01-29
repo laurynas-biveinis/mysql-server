@@ -621,7 +621,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_trigger(THD *thd, const LEX_CSTRING &db_name,
+  bool execute_trigger(THD &thd, const LEX_CSTRING &db_name,
                        const LEX_CSTRING &table_name, GRANT_INFO *grant_info);
 
   /**

@@ -406,7 +406,7 @@ bool Trigger::execute(THD &thd) {
   */
   save_current_query_block = thd.lex->current_query_block();
   thd.lex->set_current_query_block(nullptr);
-  err_status = m_sp->execute_trigger(&thd, m_db_name, m_subject_table_name,
+  err_status = m_sp->execute_trigger(thd, m_db_name, m_subject_table_name,
                                      &m_subject_table_grant);
   thd.lex->set_current_query_block(save_current_query_block);
 
