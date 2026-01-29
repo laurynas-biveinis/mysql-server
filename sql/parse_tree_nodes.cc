@@ -725,7 +725,7 @@ static bool set_trigger_new_row(Parse_context *pc,
 
   LEX_CSTRING expr_query{};
   if (lex->is_metadata_used()) {
-    expr_query = make_string(&thd, expr_pos.raw.start, expr_pos.raw.end);
+    expr_query = make_string(thd, expr_pos.raw.start, expr_pos.raw.end);
     if (expr_query.str == nullptr) return true;  // OOM
   }
 
@@ -872,7 +872,7 @@ bool PT_set_variable::do_contextualize(Parse_context *pc) {
 
       LEX_CSTRING expr_query{};
       if (lex->is_metadata_used()) {
-        expr_query = make_string(thd, m_expr_pos.raw.start, m_expr_pos.raw.end);
+        expr_query = make_string(*thd, m_expr_pos.raw.start, m_expr_pos.raw.end);
         if (expr_query.str == nullptr) return true;  // OOM
       }
 
@@ -947,7 +947,7 @@ bool PT_option_value_no_option_type_password_for::do_contextualize(
   }
   lex->sql_command = SQLCOM_SET_PASSWORD;
   if (lex->sphead) lex->sphead->m_flags |= sp_head::HAS_SET_AUTOCOMMIT_STMT;
-  if (sp_create_assignment_instr(&thd, expr_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(thd, expr_pos.raw.end)) return true;
   return false;
 }
 
@@ -988,7 +988,7 @@ bool PT_option_value_no_option_type_password::do_contextualize(
 
   if (sp) sp->m_flags |= sp_head::HAS_SET_AUTOCOMMIT_STMT;
 
-  if (sp_create_assignment_instr(&thd, expr_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(thd, expr_pos.raw.end)) return true;
 
   return false;
 }
@@ -4614,14 +4614,14 @@ bool PT_option_value_list_head::do_contextualize(Parse_context *pc) {
   auto *const old_lex = thd.lex;
 #endif  // NDEBUG
 
-  sp_create_assignment_lex(&thd, delimiter_pos.raw.end);
+  sp_create_assignment_lex(thd, delimiter_pos.raw.end);
   assert(thd.lex->query_block == thd.lex->current_query_block());
   Parse_context inner_pc(pc->thd, thd.lex->query_block,
                          pc->m_show_parse_tree.get());
 
   if (value->contextualize(&inner_pc)) return true;
 
-  if (sp_create_assignment_instr(pc->thd, value_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(*pc->thd, value_pos.raw.end)) return true;
   assert(thd.lex == old_lex && thd.lex->current_query_block() == pc->select);
 
   return false;
@@ -4630,7 +4630,7 @@ bool PT_option_value_list_head::do_contextualize(Parse_context *pc) {
 bool PT_start_option_value_list_no_type::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc) || head->contextualize(pc)) return true;
 
-  if (sp_create_assignment_instr(pc->thd, head_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(*pc->thd, head_pos.raw.end)) return true;
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 
@@ -4665,7 +4665,7 @@ bool PT_start_option_value_list_transaction::do_contextualize(
   thd.lex->option_type = OPT_DEFAULT;
   if (characteristics->contextualize(pc)) return true;
 
-  if (sp_create_assignment_instr(&thd, end_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(thd, end_pos.raw.end)) return true;
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 
@@ -4676,7 +4676,7 @@ bool PT_start_option_value_list_following_option_type_eq::do_contextualize(
     Parse_context *pc) {
   if (super::do_contextualize(pc) || head->contextualize(pc)) return true;
 
-  if (sp_create_assignment_instr(pc->thd, head_pos.raw.end)) return true;
+  if (sp_create_assignment_instr(*pc->thd, head_pos.raw.end)) return true;
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 
@@ -4695,7 +4695,7 @@ bool PT_start_option_value_list_following_option_type_transaction::
     my_error(ER_CANNOT_PERSIST_TRANSACTION_ISOLATION, MYF(0));
     return true;
   }
-  if (sp_create_assignment_instr(pc->thd, characteristics_pos.raw.end))
+  if (sp_create_assignment_instr(*pc->thd, characteristics_pos.raw.end))
     return true;
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
@@ -4718,7 +4718,7 @@ bool PT_set::do_contextualize(Parse_context *pc) {
   lex->var_list.clear();
   lex->autocommit = false;
 
-  sp_create_assignment_lex(&thd, set_pos.raw.end);
+  sp_create_assignment_lex(thd, set_pos.raw.end);
   assert(pc->thd->lex->query_block == pc->thd->lex->current_query_block());
   pc->select = pc->thd->lex->query_block;
 

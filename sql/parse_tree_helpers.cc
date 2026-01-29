@@ -134,19 +134,19 @@ Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
   constructed/allocated string, and its length. The pointer is NULL
   in case of out-of-memory error.
 */
-LEX_CSTRING make_string(THD *thd, const char *start_ptr, const char *end_ptr) {
+LEX_CSTRING make_string(THD &thd, const char *start_ptr, const char *end_ptr) {
   const size_t length = end_ptr - start_ptr;
-  return {strmake_root(thd->mem_root, start_ptr, length), length};
+  return {strmake_root(thd.mem_root, start_ptr, length), length};
 }
 
-void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
-  sp_head *sp = thd->lex->sphead;
+void sp_create_assignment_lex(THD &thd, const char *option_ptr) {
+  auto *sp = thd.lex->sphead;
 
   /*
     We can come here in the following cases:
 
       1. it's a regular SET statement outside stored programs
-        (thd->lex->sphead is NULL);
+        (thd.lex->sphead is NULL);
 
       2. we're parsing a stored program normally (loading from mysql.proc, ...);
 
@@ -157,7 +157,7 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
     expression);
         - this SET-statement has a single user/system variable assignment
           (that's how we generate sp_instr_stmt-instructions for
-    SET-statements). So, in this case, even if thd->lex->sphead is set, we
+    SET-statements). So, in this case, even if thd.lex->sphead is set, we
     should not process further.
   */
 
@@ -167,9 +167,9 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
     return;
   }
 
-  LEX *old_lex = thd->lex;
-  sp->reset_lex(*thd);
-  LEX *const lex = thd->lex;
+  auto *old_lex = thd.lex;
+  sp->reset_lex(thd);
+  auto *const lex = thd.lex;
 
   /* Set new LEX as if we at start of set rule. */
   lex->sql_command = SQLCOM_SET_OPTION;
@@ -202,9 +202,9 @@ void sp_create_assignment_lex(THD *thd, const char *option_ptr) {
   @return false if success, true otherwise.
 */
 
-bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
-  LEX *lex = thd->lex;
-  sp_head *sp = lex->sphead;
+bool sp_create_assignment_instr(THD &thd, const char *expr_end_ptr) {
+  auto *lex = thd.lex;
+  auto *sp = lex->sphead;
 
   /*
     We can come here in the following cases:
@@ -244,7 +244,7 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
     LEX_CSTRING set_stmt_query;
 
     set_stmt_query.length = expr.length + 3;
-    char *c = static_cast<char *>(thd->alloc(set_stmt_query.length + 1));
+    auto *c = static_cast<char *>(thd.alloc(set_stmt_query.length + 1));
 
     if (!c) return true;
 
@@ -256,19 +256,19 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
       should construct sp_instr_stmt for it.
     */
 
-    sp_instr_stmt *i = new (thd->mem_root)
+    auto *i = new (thd.mem_root)
         sp_instr_stmt(sp->instructions(), lex, set_stmt_query);
 
-    if (!i || sp->add_instr(*thd, i)) return true;
+    if (!i || sp->add_instr(thd, i)) return true;
   }
 
   /* Remember option_type of the currently parsed LEX. */
-  const enum_var_type inner_option_type = lex->option_type;
+  const auto inner_option_type = lex->option_type;
 
-  if (sp->restore_lex(*thd)) return true;
+  if (sp->restore_lex(thd)) return true;
 
   /* Copy option_type to outer lex in case it has changed. */
-  thd->lex->option_type = inner_option_type;
+  thd.lex->option_type = inner_option_type;
 
   return false;
 }

@@ -242,9 +242,9 @@ Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
                                      const char *query_start_ptr,
                                      const char *start, const char *end);
 
-LEX_CSTRING make_string(THD *thd, const char *start_ptr, const char *end_ptr);
-void sp_create_assignment_lex(THD *thd, const char *option_ptr);
-bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr);
+LEX_CSTRING make_string(THD &thd, const char *start_ptr, const char *end_ptr);
+void sp_create_assignment_lex(THD &thd, const char *option_ptr);
+bool sp_create_assignment_instr(THD &thd, const char *expr_end_ptr);
 bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
                     bool strict, handlerton **ret);
 bool apply_privileges(

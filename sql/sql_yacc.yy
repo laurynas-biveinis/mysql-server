@@ -4150,7 +4150,7 @@ sp_decl:
               const char *expr_start_ptr= $5.expr_start;
               if (lex->is_metadata_used())
               {
-                dflt_value_query= make_string(thd, expr_start_ptr,
+                dflt_value_query= make_string(*thd, expr_start_ptr,
                                               @5.raw.end);
                 if (!dflt_value_query.str)
                   MYSQL_YYABORT;
@@ -4359,7 +4359,7 @@ sp_decl:
             if (cursor_lex->is_metadata_used())
             {
               cursor_query=
-                make_string(thd,
+                make_string(*thd,
                             sp->m_parser_data.get_current_stmt_start_ptr(),
                             @6.raw.end);
 
@@ -4914,7 +4914,7 @@ sp_proc_stmt_statement:
               /* Extract the query statement from the tokenizer. */
 
               LEX_CSTRING query=
-                make_string(thd,
+                make_string(*thd,
                             sp->m_parser_data.get_current_stmt_start_ptr(),
                             @2.raw.end);
 
@@ -4960,7 +4960,7 @@ sp_proc_stmt_return:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5258,7 +5258,7 @@ sp_if:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @2.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @2.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5346,7 +5346,7 @@ simple_case_stmt:
 
             if (lex->is_metadata_used())
             {
-              case_expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              case_expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!case_expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5433,7 +5433,7 @@ simple_when_clause:
 
             if (lex->is_metadata_used())
             {
-              when_expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              when_expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!when_expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5489,7 +5489,7 @@ searched_when_clause:
 
             if (lex->is_metadata_used())
             {
-              when_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              when_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!when_query.str)
                 MYSQL_YYABORT;
             }
@@ -5718,7 +5718,7 @@ sp_unlabeled_control:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @3.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @3.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
@@ -5785,7 +5785,7 @@ sp_unlabeled_control:
 
             if (lex->is_metadata_used())
             {
-              expr_query= make_string(thd, expr_start_ptr, @5.raw.end);
+              expr_query= make_string(*thd, expr_start_ptr, @5.raw.end);
               if (!expr_query.str)
                 MYSQL_YYABORT;
             }
