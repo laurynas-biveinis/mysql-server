@@ -373,7 +373,7 @@ static Field *create_tmp_field_for_schema(const Item *item, TABLE *table) {
   @retval new_created field
 */
 
-Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
+Field *create_tmp_field(THD &thd, TABLE *table, Item *item, Item::Type type,
                         Func_ptr_array *copy_func, Field **from_field,
                         Field **default_field, bool group, bool modify_item,
                         bool make_copy_field) {
@@ -425,7 +425,7 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
         }
       } else {
         result = create_tmp_field_from_field(
-            *thd, item_field->field,
+            thd, item_field->field,
             orig_item ? orig_item->item_name.ptr()
                       : item_field->item_name.ptr(),
             table,
@@ -461,7 +461,7 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
           *from_field = item_func_sp->get_result_field();
         }
 
-        result = create_tmp_field_from_field(*thd, sp_result_field,
+        result = create_tmp_field_from_field(thd, sp_result_field,
                                              item_func_sp->item_name.ptr(),
                                              table, nullptr);
         if (!result) break;
@@ -509,11 +509,11 @@ Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
       break;
     case Item::TYPE_HOLDER_ITEM:
       result = down_cast<Item_aggregate_type *>(item)->make_field_by_type(
-          table, thd->is_strict_mode());
+          table, thd.is_strict_mode());
       break;
     case Item::VALUES_COLUMN_ITEM:
       result = down_cast<Item_values_column *>(item)->make_field_by_type(
-          table, thd->is_strict_mode());
+          table, thd.is_strict_mode());
       if (result == nullptr) return nullptr;
       if (copy_func != nullptr && !make_copy_field) {
         if (copy_func->emplace_back(item, result)) return nullptr;
@@ -1106,7 +1106,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
         Item *arg = sum_item->get_arg(i);
         if (!arg->const_item()) {
           Field *new_field = create_tmp_field(
-              thd, table, arg, arg->type(), param->items_to_copy,
+              *thd, table, arg, arg->type(), param->items_to_copy,
               &from_field[fieldnr], &default_field[fieldnr], /*group=*/false,
               modify_items, false);
           from_item[fieldnr] = arg;
@@ -1159,7 +1159,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
           that in the later case group is set to the row pointer.
         */
         new_field = create_tmp_field(
-            thd, table, item, type, param->items_to_copy, &from_field[fieldnr],
+            *thd, table, item, type, param->items_to_copy, &from_field[fieldnr],
             &default_field[fieldnr],
             group != nullptr,  // (1)
             !param->force_copy_fields && (modify_items || group != nullptr),

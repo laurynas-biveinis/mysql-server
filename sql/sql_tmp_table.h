@@ -73,7 +73,7 @@ bool setup_tmp_table_handler(THD &thd, TABLE *table, ulonglong select_options,
                              bool force_disk_table = false,
                              bool schema_table = false);
 bool instantiate_tmp_table(THD &thd, TABLE *table);
-Field *create_tmp_field(THD *thd, TABLE *table, Item *item, Item::Type type,
+Field *create_tmp_field(THD &thd, TABLE *table, Item *item, Item::Type type,
                         Func_ptr_array *copy_func, Field **from_field,
                         Field **default_field, bool group, bool modify_item,
                         bool make_copy_field);
