@@ -1012,23 +1012,23 @@ static void print_lock_error(int error, const char *table) {
   @retval true    Error, meta data lock not acquired.
 */
 
-bool acquire_shared_global_read_lock(THD *thd,
+bool acquire_shared_global_read_lock(THD &thd,
                                      unsigned long lock_wait_timeout) {
   // If we cannot acquire protection against GRL, err out.
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
 
   MDL_request grl_request;
   MDL_REQUEST_INIT(&grl_request, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&grl_request, lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&grl_request, lock_wait_timeout))
     return true;
 
   /*
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(&thd, true)) return true;
 
   return false;
 }

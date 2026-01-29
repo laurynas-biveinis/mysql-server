@@ -2259,7 +2259,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
       check_table_access(&thd, INSERT_ACL, &tables, false, 1, false))
     return true;
 
-  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout) ||
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
       acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout))
     return true;
 
@@ -2485,7 +2485,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
     return true;
   }
 
-  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout) ||
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout) ||
       acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout))
     return true;
 

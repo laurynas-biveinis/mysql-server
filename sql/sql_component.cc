@@ -166,7 +166,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   }
   if (set_var_failed) {
     if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
-        acquire_shared_global_read_lock(thd, thd->variables.lock_wait_timeout))
+        acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout))
       return ret;
     if (dynamic_loader_srv->unload(urns.data(), m_urns.size()) ||
         mysql_persistent_dynamic_loader_imp::remove_from_cache(

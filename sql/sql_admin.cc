@@ -694,7 +694,7 @@ static Check_result check_for_upgrade(THD &thd, dd::String_type &sname,
   // Ok we have successfully checked table for upgrade. Record
   // this fact in the DD.
 
-  if (acquire_shared_global_read_lock(&thd, thd.variables.lock_wait_timeout)) {
+  if (acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout)) {
     return error;
   }
 
