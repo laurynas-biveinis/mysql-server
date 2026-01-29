@@ -1029,7 +1029,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     // value.
     bitmap_union(table->fields_set_during_insert, table->write_set);
 
-    if (check_that_all_fields_are_given_values(thd, table, table_list))
+    if (check_that_all_fields_are_given_values(*thd, table, table_list))
       return true;
     /* Fix the expressions in SET clause */
     if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
@@ -1065,7 +1065,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     if (table->triggers->mark_fields(TRG_EVENT_INSERT)) return true;
   }
 
-  prepare_triggers_for_insert_stmt(thd, table);
+  prepare_triggers_for_insert_stmt(*thd, table);
 
   size_t tot_length = 0;
   bool use_blobs = false, use_vars = false;
@@ -1432,7 +1432,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
       Check whether default values of the fields not specified in column list
       are correct or not.
     */
-    if (validate_default_values_of_unset_fields(thd, table)) {
+    if (validate_default_values_of_unset_fields(*thd, table)) {
       read_info.error = true;
       break;
     }
@@ -1520,7 +1520,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
       }
     }
 
-    err = write_record(thd, table, &info, nullptr);
+    err = write_record(*thd, table, &info, nullptr);
     if (err) return true;
 
     /*
@@ -1599,7 +1599,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       Check whether default values of the fields not specified in column list
       are correct or not.
     */
-    if (validate_default_values_of_unset_fields(thd, table)) {
+    if (validate_default_values_of_unset_fields(*thd, table)) {
       read_info.error = true;
       break;
     }
@@ -1770,7 +1770,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    err = write_record(thd, table, &info, nullptr);
+    err = write_record(*thd, table, &info, nullptr);
     if (err) return true;
     /*
       We don't need to reset auto-increment field since we are restoring
@@ -1838,7 +1838,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
       Check whether default values of the fields not specified in column list
       are correct or not.
     */
-    if (validate_default_values_of_unset_fields(thd, table)) {
+    if (validate_default_values_of_unset_fields(*thd, table)) {
       read_info.error = true;
       break;
     }
@@ -1959,7 +1959,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
       }
     }
 
-    if (write_record(thd, table, &info, nullptr)) return true;
+    if (write_record(*thd, table, &info, nullptr)) return true;
 
     /*
       We don't need to reset auto-increment field since we are restoring

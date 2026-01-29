@@ -308,14 +308,14 @@ static bool check_valid_table_refs(const Table_ref *view,
   @returns false if success, true if error
 */
 
-bool validate_default_values_of_unset_fields(THD *thd, TABLE *table) {
-  MY_BITMAP *write_set = table->write_set;
+bool validate_default_values_of_unset_fields(THD &thd, TABLE *table) {
+  auto *write_set = table->write_set;
   DBUG_TRACE;
 
   for (Field **field = table->field; *field; field++) {
     if (!bitmap_is_set(write_set, (*field)->field_index()) &&
         !(*field)->is_flag_set(NO_DEFAULT_VALUE_FLAG)) {
-      if ((*field)->validate_stored_val(thd) && thd->is_error()) return true;
+      if ((*field)->validate_stored_val(&thd) && thd.is_error()) return true;
     }
   }
 
@@ -334,7 +334,7 @@ bool validate_default_values_of_unset_fields(THD *thd, TABLE *table) {
     cannot be done if there are BEFORE UPDATE/DELETE triggers.
 */
 
-void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table) {
+void prepare_triggers_for_insert_stmt(THD &thd, TABLE *table) {
   if (table->triggers) {
     if (table->triggers->has_triggers(TRG_EVENT_DELETE, TRG_ACTION_AFTER)) {
       /*
@@ -353,7 +353,7 @@ void prepare_triggers_for_insert_stmt(THD *thd, TABLE *table) {
       (void)table->file->ha_extra(HA_EXTRA_UPDATE_CANNOT_BATCH);
     }
   }
-  table->mark_columns_needed_for_insert(thd);
+  table->mark_columns_needed_for_insert(&thd);
 }
 
 /**
@@ -602,7 +602,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
       insert_table->file->ha_start_bulk_insert(insert_many_values.size());
 
-    prepare_triggers_for_insert_stmt(thd, insert_table);
+    prepare_triggers_for_insert_stmt(*thd, insert_table);
 
     /*
       Count warnings for all inserts. For single row insert, generate an error
@@ -628,7 +628,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         Check whether default values of the insert_field_list not specified in
         column list are correct or not.
       */
-      if (validate_default_values_of_unset_fields(thd, insert_table)) {
+      if (validate_default_values_of_unset_fields(*thd, insert_table)) {
         has_error = true;
         break;
       }
@@ -645,7 +645,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         break;
       }
 
-      if (check_that_all_fields_are_given_values(thd, insert_table,
+      if (check_that_all_fields_are_given_values(*thd, insert_table,
                                                  table_list)) {
         assert(thd->is_error());
         has_error = true;
@@ -681,7 +681,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         }
       }
 
-      if (write_record(thd, insert_table, &info, &update)) {
+      if (write_record(*thd, insert_table, &info, &update)) {
         has_error = true;
         break;
       }
@@ -1798,10 +1798,11 @@ static bool last_uniq_key(TABLE *table, uint keynr) {
   @returns false if success, true if error
 */
 
-bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
+bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
   int error, trg_error = 0;
   char *key = nullptr;
-  MY_BITMAP *save_read_set, *save_write_set;
+  MY_BITMAP *save_read_set;
+  MY_BITMAP *save_write_set;
   ulonglong prev_insert_id = table->file->next_insert_id;
   ulonglong insert_id_for_cur_row = 0;
   DBUG_TRACE;
@@ -1848,7 +1849,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           If IGNORE option is used, handler errors will be downgraded
           to warnings and don't have to stop the iteration.
         */
-        if (thd->is_error()) goto before_trg_err;
+        if (thd.is_error()) goto before_trg_err;
         goto ok_or_after_trg_err; /* Ignoring a not fatal error, return 0 */
       }
       if ((int)(key_nr = table->file->get_dup_key(error)) < 0) {
@@ -1869,7 +1870,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
              (key_nr == MAX_KEY &&
               (table->file->ha_table_flags() & HA_DUPLICATE_POS)));
 
-      DEBUG_SYNC(thd, "write_row_replace");
+      DEBUG_SYNC(&thd, "write_row_replace");
 
       /* Read all columns for the row we are going to replace */
       table->use_all_columns();
@@ -1942,7 +1943,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           "ON DUPLICATE KEY UPDATE" clause.
           See mysql_prepare_blob_values() function for more details.
         */
-        if (mysql_prepare_blob_values(*thd, *update->get_changed_columns(),
+        if (mysql_prepare_blob_values(thd, *update->get_changed_columns(),
                                       &mem_root))
           goto before_trg_err;
         restore_record(table, record[1]);
@@ -1958,7 +1959,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
         table->autoinc_field_has_explicit_non_null_value = false;
         bool is_row_changed = false;
         if (fill_record_n_invoke_before_triggers(
-                thd, update, *update->get_changed_columns(),
+                &thd, update, *update->get_changed_columns(),
                 *update->update_values, table, TRG_EVENT_UPDATE, 0, true,
                 &is_row_changed))
           goto before_trg_err;
@@ -2002,7 +2003,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             const Table_ref *inserted_view =
                 table->pos_in_table_list->belong_to_view;
             if (inserted_view != nullptr) {
-              res = inserted_view->view_check_option(thd);
+              res = inserted_view->view_check_option(&thd);
               if (res == VIEW_CHECK_SKIP) goto ok_or_after_trg_err;
               if (res == VIEW_CHECK_ERROR) goto before_trg_err;
             }
@@ -2020,18 +2021,18 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             valid and is probably going to be confusing for users. So it makes
             sense to stick to current behavior.
           */
-          if (invoke_table_check_constraints(thd, table)) {
-            if (thd->is_error()) goto before_trg_err;
+          if (invoke_table_check_constraints(&thd, table)) {
+            if (thd.is_error()) goto before_trg_err;
             // return false when IGNORE clause is used.
             goto ok_or_after_trg_err;
           }
 
-          if (use_sql_fk_checks_for_table(*thd, table)) {
-            if (check_all_child_fk_ref(thd, table,
+          if (use_sql_fk_checks_for_table(thd, table)) {
+            if (check_all_child_fk_ref(&thd, table,
                                        enum_fk_dml_type::FK_UPDATE) ||
-                check_all_parent_fk_ref(thd, table,
+                check_all_parent_fk_ref(&thd, table,
                                         enum_fk_dml_type::FK_UPDATE)) {
-              if (thd->is_error()) goto before_trg_err;
+              if (thd.is_error()) goto before_trg_err;
               goto ok_or_after_trg_err;
             }
           }
@@ -2048,7 +2049,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
               If IGNORE option is used, handler errors will be downgraded
               to warnings and don't  have to stop the iteration.
             */
-            if (thd->is_error()) goto before_trg_err;
+            if (thd.is_error()) goto before_trg_err;
             goto ok_or_after_trg_err; /* Ignoring a not fatal error, return 0 */
           }
 
@@ -2069,7 +2070,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
 
         // Execute the 'AFTER, ON UPDATE' trigger
         trg_error = (table->triggers &&
-                     table->triggers->process_triggers(thd, TRG_EVENT_UPDATE,
+                     table->triggers->process_triggers(&thd, TRG_EVENT_UPDATE,
                                                        TRG_ACTION_AFTER, true));
         goto ok_or_after_trg_err;
       } else /* DUP_REPLACE */
@@ -2132,7 +2133,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             info->stats.deleted++;
           else
             error = 0;
-          thd->record_first_successful_insert_id_in_cur_stmt(
+          thd.record_first_successful_insert_id_in_cur_stmt(
               table->file->insert_id_for_cur_row);
           /*
             Since we pretend that we have done insert we should call
@@ -2141,26 +2142,26 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           goto after_trg_n_copied_inc;
         } else {
           if (table->triggers &&
-              table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
+              table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
                                                 TRG_ACTION_BEFORE, true))
             goto before_trg_err;
 
-          if (use_sql_fk_checks_for_table(*thd, table)) {
+          if (use_sql_fk_checks_for_table(thd, table)) {
             // FK_DELETE_REPLACE is passed so that record[1] is used to
             // populate search key instead of record[0]
-            if (check_all_child_fk_ref(thd, table,
+            if (check_all_child_fk_ref(&thd, table,
                                        enum_fk_dml_type::FK_DELETE_REPLACE)) {
-              return thd->is_error();
+              return thd.is_error();
             }
           }
 
           if ((error = table->file->ha_delete_row(table->record[1]))) goto err;
           info->stats.deleted++;
           if (!table->file->has_transactions())
-            thd->get_transaction()->mark_modified_non_trans_table(
+            thd.get_transaction()->mark_modified_non_trans_table(
                 Transaction_ctx::STMT);
           if (table->triggers &&
-              table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
+              table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
                                                 TRG_ACTION_AFTER, true)) {
             trg_error = 1;
             goto ok_or_after_trg_err;
@@ -2180,7 +2181,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
     if (table->file->insert_id_for_cur_row == 0)
       table->file->insert_id_for_cur_row = insert_id_for_cur_row;
 
-    thd->record_first_successful_insert_id_in_cur_stmt(
+    thd.record_first_successful_insert_id_in_cur_stmt(
         table->file->insert_id_for_cur_row);
     /*
       Restore column maps if they where replaced during an duplicate key
@@ -2189,7 +2190,7 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
     if (table->read_set != save_read_set || table->write_set != save_write_set)
       table->column_bitmaps_set(save_read_set, save_write_set);
   } else if ((error = table->file->ha_write_row(table->record[0]))) {
-    DEBUG_SYNC(thd, "write_row_noreplace");
+    DEBUG_SYNC(&thd, "write_row_noreplace");
     info->last_errno = error;
     myf error_flags = MYF(0);
     if (table->file->is_fatal_error(error)) error_flags |= ME_FATALERROR;
@@ -2198,23 +2199,23 @@ bool write_record(THD *thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
       If IGNORE option is used, handler errors will be downgraded
       to warnings and don't  have to stop the iteration.
     */
-    if (thd->is_error()) goto before_trg_err;
+    if (thd.is_error()) goto before_trg_err;
     table->file->restore_auto_increment(prev_insert_id);
     goto ok_or_after_trg_err;
   }
 
 after_trg_n_copied_inc:
   info->stats.copied++;
-  thd->record_first_successful_insert_id_in_cur_stmt(
+  thd.record_first_successful_insert_id_in_cur_stmt(
       table->file->insert_id_for_cur_row);
   trg_error =
       (table->triggers && table->triggers->process_triggers(
-                              thd, TRG_EVENT_INSERT, TRG_ACTION_AFTER, true));
+                              &thd, TRG_EVENT_INSERT, TRG_ACTION_AFTER, true));
 
 ok_or_after_trg_err:
   if (key) my_safe_afree(key, table->s->max_unique_length, MAX_KEY_LENGTH);
   if (!table->file->has_transactions())
-    thd->get_transaction()->mark_modified_non_trans_table(
+    thd.get_transaction()->mark_modified_non_trans_table(
         Transaction_ctx::STMT);
   return trg_error;
 
@@ -2244,9 +2245,9 @@ before_trg_err:
   @retval true if all fields are given values
 */
 
-bool check_that_all_fields_are_given_values(THD *thd, TABLE *entry,
+bool check_that_all_fields_are_given_values(THD &thd, TABLE *entry,
                                             Table_ref *table_list) {
-  MY_BITMAP *write_set = entry->fields_set_during_insert;
+  auto *write_set = entry->fields_set_during_insert;
 
   for (Field **field = entry->field; *field; field++) {
     if (!bitmap_is_set(write_set, (*field)->field_index()) &&
@@ -2278,7 +2279,7 @@ bool check_that_all_fields_are_given_values(THD *thd, TABLE *entry,
     }
   }
   bitmap_clear_all(write_set);
-  return thd->is_error();
+  return thd.is_error();
 }
 
 bool Query_result_insert::prepare(THD *thd, const mem_root_deque<Item *> &,
@@ -2335,7 +2336,7 @@ bool Query_result_insert::start_execution(THD *thd) {
   if (duplicate_handling == DUP_UPDATE)
     table->file->ha_extra(HA_EXTRA_INSERT_WITH_UPDATE);
 
-  prepare_triggers_for_insert_stmt(thd, table);
+  prepare_triggers_for_insert_stmt(*thd, table);
 
   for (Field **next_field = table->field; *next_field; ++next_field) {
     (*next_field)->reset_warnings();
@@ -2388,7 +2389,7 @@ bool Query_result_insert::send_data(THD *thd,
          currently it is called for each row inserted by INSERT SELECT. Which
          looks like unnessary and results in resource wastage.
   */
-  prepare_triggers_for_insert_stmt(thd, table);
+  prepare_triggers_for_insert_stmt(*thd, table);
 
   if (table_list)  // Not CREATE ... SELECT
   {
@@ -2417,7 +2418,7 @@ bool Query_result_insert::send_data(THD *thd,
       return thd->is_error();
   }
 
-  error = write_record(thd, table, &info, &update);
+  error = write_record(*thd, table, &info, &update);
 
   DEBUG_SYNC(thd, "create_select_after_write_rows_event");
 
@@ -2453,7 +2454,7 @@ void Query_result_insert::store_values(THD *thd,
                                        const mem_root_deque<Item *> &values) {
   if (CountVisibleFields(*fields) != 0) {
     restore_record(table, s->default_values);
-    if (!validate_default_values_of_unset_fields(thd, table))
+    if (!validate_default_values_of_unset_fields(*thd, table))
       fill_record_n_invoke_before_triggers(thd, &info, *fields, values, table,
                                            TRG_EVENT_INSERT, table->s->fields,
                                            true, nullptr);
@@ -2461,7 +2462,7 @@ void Query_result_insert::store_values(THD *thd,
     fill_record_n_invoke_before_triggers(thd, table->field, values, table,
                                          TRG_EVENT_INSERT, table->s->fields);
 
-  check_that_all_fields_are_given_values(thd, table, table_list);
+  check_that_all_fields_are_given_values(*thd, table, table_list);
 }
 
 bool Query_result_insert::stmt_binlog_is_trans() const {
@@ -2975,7 +2976,7 @@ bool Query_result_create::start_execution(THD *thd) {
       thd->check_for_truncated_fields;
   thd->check_for_truncated_fields = CHECK_FIELD_WARN;
 
-  if (check_that_all_fields_are_given_values(thd, table, table_list))
+  if (check_that_all_fields_are_given_values(*thd, table, table_list))
     return true;
 
   thd->check_for_truncated_fields = save_check_for_truncated_fields;
