@@ -4030,7 +4030,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       /* Conditionally writes to binlog */
       const HA_CREATE_INFO create_info(*lex->create_info);
       if (!(res = mysql_create_user(
-                thd, lex->users_list,
+                *thd, lex->users_list,
                 create_info.options & HA_LEX_CREATE_IF_NOT_EXISTS, false))) {
         // OK or result set was already sent.
       }

@@ -2822,7 +2822,7 @@ static bool check_orphaned_definers(THD &thd, List<LEX_USER> &list) {
     true        Error.
 */
 
-bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
+bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
                        bool is_role) {
   int result = 0;
   String wrong_users;
@@ -2838,29 +2838,29 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
   DBUG_TRACE;
 
   /* check if CREATE user is allowed on this user list or not. */
-  if (check_orphaned_definers(*thd, list)) return true;
+  if (check_orphaned_definers(thd, list)) return true;
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   /* CREATE USER may be skipped on replication client. */
-  if ((result = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((result = open_grant_tables(&thd, tables, &transactional_tables)))
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
     while ((tmp_user_name = user_list++)) {
@@ -2869,18 +2869,18 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
       /*
         Ignore the current user as it already exists.
       */
-      if (!(user_name = get_current_user(*thd, tmp_user_name))) {
+      if (!(user_name = get_current_user(thd, tmp_user_name))) {
         result = 1;
-        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
                  "User account already exists");
         continue;
       }
       if (set_and_validate_user_attributes(
-              thd, user_name, what_to_update, true, is_role,
+              &thd, user_name, what_to_update, true, is_role,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], &history_check_done,
               "CREATE USER", generated_passwords, &mfa, if_not_exists)) {
         result = 1;
-        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
                  nullptr);  // no specific error data at this point
         continue;
       }
@@ -2903,7 +2903,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
       TABLE *history_tbl = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
       if (history_check_done)
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = nullptr;
-      ret = handle_grant_data(*thd, tables, false, user_name, nullptr, false);
+      ret = handle_grant_data(thd, tables, false, user_name, nullptr, false);
       if (history_check_done)
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = history_tbl;
       if (ret) {
@@ -2913,11 +2913,11 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         }
         if (if_not_exists) {
           String warn_user;
-          log_user(thd, &warn_user, user_name, false,
+          log_user(&thd, &warn_user, user_name, false,
                    nullptr);  // a specific warning issued
           push_warning_printf(
-              thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
-              ER_THD(thd, ER_USER_ALREADY_EXISTS), warn_user.c_ptr_safe());
+              &thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
+              ER_THD(&thd, ER_USER_ALREADY_EXISTS), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_name);
           } catch (...) {
@@ -2927,14 +2927,14 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
           }
           continue;
         } else {
-          log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+          log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
                    "User account already exists");
           result = 1;
         }
         continue;
       }
 
-      ret = replace_user_table(thd, tables[ACL_TABLES::TABLE_USER].table,
+      ret = replace_user_table(&thd, tables[ACL_TABLES::TABLE_USER].table,
                                user_name, 0, false, true, what_to_update,
                                nullptr, mfa);
 
@@ -2942,7 +2942,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         result = 1;
         if (ret < 0) break;
 
-        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
                  "Failed to update the user table");
 
         continue;
@@ -2953,8 +2953,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         fail the statement. If the role exists but isn't granted, this statement
         performs an implicit GRANT.
       */
-      if (thd->lex->default_roles != nullptr &&
-          thd->lex->sql_command == SQLCOM_CREATE_USER) {
+      if (thd.lex->default_roles != nullptr &&
+          thd.lex->sql_command == SQLCOM_CREATE_USER) {
         /* Grantee can not be an anonymous user */
         if (tmp_user_name->user.length == 0 ||
             *(tmp_user_name->user.str) == '\0') {
@@ -2963,7 +2963,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         }
 
         List_of_auth_id_refs default_roles;
-        List_iterator<LEX_USER> role_it(*(thd->lex->default_roles));
+        List_iterator<LEX_USER> role_it(*(thd.lex->default_roles));
         LEX_USER *role;
 
         /* Check for anonymous user in roles' list */
@@ -2979,7 +2979,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
 
         /* Check administrative access over roles */
         if (result == 0) {
-          if (!has_grant_role_privilege(*thd, thd->lex->default_roles)) {
+          if (!has_grant_role_privilege(thd, thd.lex->default_roles)) {
             my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
                      "WITH ADMIN, ROLE_ADMIN, SUPER");
             result = 1;
@@ -2990,8 +2990,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         role_it.rewind();
         while ((role = role_it++) && result == 0) {
           const Auth_id role_id(role);
-          if (thd->security_context()->can_operate_with(role_id,
-                                                        consts::system_user)) {
+          if (thd.security_context()->can_operate_with(role_id,
+                                                       consts::system_user)) {
             result = 1;
           }
         }
@@ -3024,7 +3024,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
               Auth_id_ref from_user = create_authid_from(role);
               Auth_id_ref to_user = create_authid_from(tmp_user_name);
               result = modify_role_edges_in_table(
-                  thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table, from_user,
+                  &thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table, from_user,
                   to_user, false, false);
             }
           }  // end if !is_granted_role()
@@ -3035,7 +3035,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
         /* Make granted roles default */
         if (result == 0)
           result = alter_user_set_default_roles(
-              thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, tmp_user_name,
+              &thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, tmp_user_name,
               default_roles);
       }
 
@@ -3045,28 +3045,28 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
     }  // END while tmp_user_name= user_lists++
 
     // We must not have plain text password for any user at this point.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
 
     /* In case of SE error, we would have raised error before reaching here. */
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       my_error(ER_CANNOT_USER, MYF(0),
                (is_role ? "CREATE ROLE" : "CREATE USER"),
                is_anonymous_user ? "anonymous user" : wrong_users.c_ptr_safe());
     }
 
     User_params user_params(&extra_users);
-    result = log_and_commit_acl_ddl(thd, transactional_tables, &extra_users,
+    result = log_and_commit_acl_ddl(&thd, transactional_tables, &extra_users,
                                     &user_params);
   } /* Critical section */
 
   if (!result) {
     LEX_USER *processed_user;
-    DEBUG_SYNC(thd, "before_reset_mqh_in_create_user");
+    DEBUG_SYNC(&thd, "before_reset_mqh_in_create_user");
     for (LEX_USER *one_user : processed_users) {
-      if ((processed_user = get_current_user(*thd, one_user))) {
+      if ((processed_user = get_current_user(thd, one_user))) {
         /* reset connection resources for processed users */
-        reset_mqh(thd, processed_user, false);
-        Acl_cache_lock_guard acl_cache_lock{thd,
+        reset_mqh(&thd, processed_user, false);
+        Acl_cache_lock_guard acl_cache_lock{&thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;
         ACL_USER *acl_user = find_acl_user(processed_user->host.str,
@@ -3082,13 +3082,13 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
       }
     }
     /* Notify storage engines */
-    acl_notify_htons(thd, SQLCOM_CREATE_USER, &list);
+    acl_notify_htons(&thd, SQLCOM_CREATE_USER, &list);
   }
 
   if (result == 0) {
     if (generated_passwords.size() == 0) {
-      my_ok(*thd);
-    } else if (send_password_result_set(thd, generated_passwords)) {
+      my_ok(thd);
+    } else if (send_password_result_set(&thd, generated_passwords)) {
       result = 1;
     }
   }  // end if
@@ -3096,8 +3096,8 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
   /*
     If this is a slave thread we should never have generated random passwords
   */
-  assert(!thd->slave_thread ||
-         (thd->slave_thread && generated_passwords.size() == 0));
+  assert(!thd.slave_thread ||
+         (thd.slave_thread && generated_passwords.size() == 0));
   return result;
 }
 

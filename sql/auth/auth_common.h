@@ -743,7 +743,7 @@ bool check_change_password(THD *thd, const char *host, const char *user,
 bool change_password(THD *thd, LEX_USER *user, const char *password,
                      const char *current_password,
                      bool retain_current_password);
-bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
+bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
                        bool is_role);
 bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists);
 bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,

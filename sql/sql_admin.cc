@@ -2487,7 +2487,7 @@ bool Sql_cmd_create_role::execute(THD *thd) {
     role->first_factor_auth_info.auth = {};
     role->first_factor_auth_info.has_password_generator = false;
   }
-  if (!(mysql_create_user(thd, *const_cast<List<LEX_USER> *>(roles),
+  if (!(mysql_create_user(*thd, *const_cast<List<LEX_USER> *>(roles),
                           if_not_exists, true))) {
     // Either my_ok() or my_eof() was called in mysql_create_user()
     return false;
