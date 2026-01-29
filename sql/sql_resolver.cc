@@ -4560,14 +4560,14 @@ bool Query_block::check_only_full_group_by(THD *thd) {
     MEM_ROOT root(PSI_NOT_INSTRUMENTED, MEM_ROOT_BLOCK_SIZE);
     {
       Group_check gc(this, &root);
-      rc = gc.check_query(thd);
-      gc.to_opt_trace(thd);
+      rc = gc.check_query(*thd);
+      gc.to_opt_trace(*thd);
     }  // Scope, to let any destructor run before the MEM_ROOT DTOR.
   }
 
   if (!rc && is_distinct()) {
     Distinct_check dc(this);
-    rc = dc.check_query(thd);
+    rc = dc.check_query(*thd);
   }
 
   return rc;
