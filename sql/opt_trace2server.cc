@@ -357,7 +357,7 @@ void opt_trace_disable_if_no_stored_proc_func_access(THD *thd, sp_head *sp) {
   Security_context *const backup_thd_sctx = thd->security_context();
   DBUG_PRINT("opt", ("routine: '%s'", sp->m_name.str));
   thd->set_security_context(&thd->m_main_security_ctx);
-  const bool rc = sp->check_show_access(thd, &full_access) || !full_access;
+  const bool rc = sp->check_show_access(*thd, &full_access) || !full_access;
   thd->set_security_context(backup_thd_sctx);
   if (rc) trace->missing_privilege();
 }

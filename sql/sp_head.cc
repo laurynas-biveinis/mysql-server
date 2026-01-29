@@ -2865,7 +2865,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   thd->sp_runtime_ctx = func_runtime_ctx;
 
   Security_context *save_security_ctx;
-  if (set_security_ctx(thd, &save_security_ctx)) {
+  if (set_security_ctx(*thd, &save_security_ctx)) {
     err_status = true;
     goto err_with_cleanup;
   }
@@ -3113,7 +3113,7 @@ bool sp_head::execute_procedure(THD *thd, mem_root_deque<Item *> *args) {
   thd->sp_runtime_ctx = proc_runtime_ctx;
 
   Security_context *save_security_ctx = nullptr;
-  if (!err_status) err_status = set_security_ctx(thd, &save_security_ctx);
+  if (!err_status) err_status = set_security_ctx(*thd, &save_security_ctx);
 
   DEBUG_SYNC(thd, "after_switching_security_context");
 
@@ -3448,7 +3448,7 @@ bool sp_head::show_routine_code(THD &thd) {
   bool res = false;
   uint ip;
 
-  if (check_show_access(&thd, &full_access) || !full_access) return true;
+  if (check_show_access(thd, &full_access) || !full_access) return true;
 
   if (!is_sql()) {
     my_error(ER_LANGUAGE_COMPONENT_UNSUPPORTED_LANGUAGE, MYF(0),
@@ -3658,21 +3658,21 @@ void sp_head::add_used_tables_to_table_list(THD *thd,
   }
 }
 
-bool sp_head::check_show_access(THD *thd, bool *full_access) {
+bool sp_head::check_show_access(THD &thd, bool *full_access) {
   /*
     Check if user has full access to the routine properties (i.e including
     stored routine code), or partial access (i.e to view its other properties).
   */
 
-  *full_access = has_full_view_routine_access(thd, m_db.str, m_definer_user.str,
+  *full_access = has_full_view_routine_access(&thd, m_db.str, m_definer_user.str,
                                               m_definer_host.str);
   // User has full access
   if (*full_access) return false;
-  return !has_partial_view_routine_access(thd, m_db.str, m_name.str,
+  return !has_partial_view_routine_access(&thd, m_db.str, m_name.str,
                                           enum_sp_type_to_acl_type(m_type));
 }
 
-bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
+bool sp_head::set_security_ctx(THD &thd, Security_context **save_ctx) {
   if (m_type == enum_sp_type::LIBRARY) {
     // Security context is never switched for the LIBRARY.
     assert(false);
@@ -3683,7 +3683,7 @@ bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
   const LEX_CSTRING definer_host = {m_definer_host.str, m_definer_host.length};
 
   if (m_chistics->suid != SP_IS_NOT_SUID &&
-      m_security_ctx.change_security_context(thd, definer_user, definer_host,
+      m_security_ctx.change_security_context(&thd, definer_user, definer_host,
                                              m_db.str, save_ctx)) {
     return true;
   }
@@ -3695,9 +3695,9 @@ bool sp_head::set_security_ctx(THD *thd, Security_context **save_ctx) {
   */
 
   if (*save_ctx &&
-      check_routine_access(thd, EXECUTE_ACL, m_db.str, m_name.str,
+      check_routine_access(&thd, EXECUTE_ACL, m_db.str, m_name.str,
                            enum_sp_type_to_acl_type(m_type), false)) {
-    m_security_ctx.restore_security_context(thd, *save_ctx);
+    m_security_ctx.restore_security_context(&thd, *save_ctx);
     *save_ctx = nullptr;
     return true;
   }

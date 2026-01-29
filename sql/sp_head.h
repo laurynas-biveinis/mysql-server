@@ -898,7 +898,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool check_show_access(THD *thd, bool *full_access);
+  bool check_show_access(THD &thd, bool *full_access);
 
   /**
     Change routine security context, and check if there is an EXECUTE privilege
@@ -914,7 +914,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool set_security_ctx(THD *thd, Security_context **save_ctx);
+  bool set_security_ctx(THD &thd, Security_context **save_ctx);
 
  private:
   /// Use sp_start_parsing() to create instances of sp_head.
