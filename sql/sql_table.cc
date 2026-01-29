@@ -1294,7 +1294,7 @@ bool lock_trigger_names(THD &thd, Table_ref *tables) {
     if (table_obj == nullptr) continue;
 
     for (const auto *trigger : table_obj->triggers()) {
-      if (acquire_exclusive_mdl_for_trigger(&thd, table->db,
+      if (acquire_exclusive_mdl_for_trigger(thd, table->db,
                                             trigger->name().c_str()))
         return true;
     }

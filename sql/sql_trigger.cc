@@ -174,17 +174,17 @@ bool check_table_triggers_are_not_in_the_same_schema(const char *db_name,
   return false;
 }
 
-bool acquire_exclusive_mdl_for_trigger(THD *thd, const char *db,
+bool acquire_exclusive_mdl_for_trigger(THD &thd, const char *db,
                                        const char *trg_name) {
   DBUG_TRACE;
 
   // Protect CREATE/DROP TRIGGER statement against concurrent global read lock.
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
 
   return acquire_mdl_for_trigger(thd, db, trg_name, MDL_EXCLUSIVE);
 }
 
-bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
+bool acquire_mdl_for_trigger(THD &thd, const char *db, const char *trg_name,
                              enum_mdl_type trigger_name_mdl_type) {
   DBUG_TRACE;
   assert(trg_name != nullptr);
@@ -203,11 +203,11 @@ bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
     MDL_key::SCHEMA since it was already done before while
     calling the method open_and_lock_subj_table().
   */
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
 
-  DEBUG_SYNC(thd, "after_acquiring_mdl_lock_on_trigger");
+  DEBUG_SYNC(&thd, "after_acquiring_mdl_lock_on_trigger");
 
   return false;
 }
@@ -430,7 +430,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     return true;
   }
 
-  if (acquire_exclusive_mdl_for_trigger(thd, thd->lex->spname->m_db.str,
+  if (acquire_exclusive_mdl_for_trigger(*thd, thd->lex->spname->m_db.str,
                                         thd->lex->spname->m_name.str)) {
     restore_original_mdl_state(thd, mdl_ticket);
     return true;
@@ -512,7 +512,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
 
   if (check_schema_readonly(*thd, thd->lex->spname->m_db.str)) return true;
 
-  if (acquire_exclusive_mdl_for_trigger(thd, thd->lex->spname->m_db.str,
+  if (acquire_exclusive_mdl_for_trigger(*thd, thd->lex->spname->m_db.str,
                                         thd->lex->spname->m_name.str))
     return true;
 

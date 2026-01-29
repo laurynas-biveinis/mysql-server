@@ -5966,7 +5966,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
   */
   MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
 
-  if (acquire_shared_mdl_for_trigger(thd, trg_name->m_db.str,
+  if (acquire_shared_mdl_for_trigger(*thd, trg_name->m_db.str,
                                      trg_name->m_name.str))
     return true;
 

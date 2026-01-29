@@ -112,7 +112,7 @@ bool check_table_triggers_are_not_in_the_same_schema(const char *db_name,
     @retval true  Failure
 */
 
-bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
+bool acquire_mdl_for_trigger(THD &thd, const char *db, const char *trg_name,
                              enum_mdl_type trigger_name_mdl_type);
 
 /**
@@ -127,7 +127,7 @@ bool acquire_mdl_for_trigger(THD *thd, const char *db, const char *trg_name,
     @retval true  Failure
 */
 
-bool acquire_exclusive_mdl_for_trigger(THD *thd, const char *db,
+bool acquire_exclusive_mdl_for_trigger(THD &thd, const char *db,
                                        const char *trg_name);
 /**
   Acquire shared MDL lock for a trigger in specified schema.
@@ -141,7 +141,7 @@ bool acquire_exclusive_mdl_for_trigger(THD *thd, const char *db,
     @retval true  Failure
 */
 
-inline bool acquire_shared_mdl_for_trigger(THD *thd, const char *db,
+inline bool acquire_shared_mdl_for_trigger(THD &thd, const char *db,
                                            const char *trg_name) {
   return acquire_mdl_for_trigger(thd, db, trg_name, MDL_SHARED_HIGH_PRIO);
 }
