@@ -1221,7 +1221,7 @@ int mysql_event_tracking_stored_program_notify(
 
   @retval true - generate event, otherwise not.
 */
-inline bool generate_table_access_event(THD *thd, Table_ref *table) {
+inline bool generate_table_access_event(THD &thd, Table_ref *table) {
   /* Discard views or derived tables. */
   if (table->is_view_or_derived()) return false;
 
@@ -1229,7 +1229,7 @@ inline bool generate_table_access_event(THD *thd, Table_ref *table) {
   if (!table->table) return true;
 
   /* Do not generate events, which come from PS preparation. */
-  if (thd->lex->is_ps_or_view_context_analysis()) return false;
+  if (thd.lex->is_ps_or_view_context_analysis()) return false;
 
   /* Generate event for SYSTEM and USER tables, which are not temp tables. */
   if ((table->table->s->table_category == TABLE_CATEGORY_SYSTEM ||
@@ -1275,7 +1275,7 @@ inline static void set_table_access_subclass(
 static int mysql_event_tracking_table_access_notify(
     THD *thd, mysql_event_tracking_table_access_subclass_t subclass,
     const char *subclass_name, Table_ref *table) {
-  if (!generate_table_access_event(thd, table) ||
+  if (!generate_table_access_event(*thd, table) ||
       thd->check_event_subscribers(Event_tracking_class::TABLE_ACCESS, subclass,
                                    true))
     return 0;
