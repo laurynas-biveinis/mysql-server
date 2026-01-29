@@ -36,7 +36,7 @@ class String;
 class THD;
 struct LEX_USER;
 
-void roles_graphml(THD *thd, String *);
+void roles_graphml(THD &thd, String *);
 bool check_if_granted_role(LEX_CSTRING user, LEX_CSTRING host, LEX_CSTRING role,
                            LEX_CSTRING role_host);
 bool find_if_granted_role(Role_vertex_descriptor v, LEX_CSTRING role,

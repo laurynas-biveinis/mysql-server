@@ -875,14 +875,14 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
                        const List<LEX_USER> *roles);
 void get_default_roles(const Auth_id_ref &user, List_of_auth_id_refs &list);
 
-bool is_granted_table_access(THD *thd, Access_bitmask required_acl,
+bool is_granted_table_access(THD &thd, Access_bitmask required_acl,
                              Table_ref *table);
 
-bool mysql_alter_or_clear_default_roles(THD *thd, role_enum role_type,
+bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
                                         const List<LEX_USER> *users,
                                         const List<LEX_USER> *roles);
-void roles_graphml(THD *thd, String *);
-bool has_grant_role_privilege(THD *thd, const List<LEX_USER> *roles);
+void roles_graphml(THD &thd, String *);
+bool has_grant_role_privilege(THD &thd, const List<LEX_USER> *roles);
 Auth_id_ref create_authid_from(const LEX_USER *user);
 std::string create_authid_str_from(const LEX_USER *user);
 std::pair<std::string, std::string> get_authid_from_quoted_string(

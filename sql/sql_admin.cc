@@ -2558,7 +2558,7 @@ bool Sql_cmd_set_role::execute(THD *thd) {
 
 bool Sql_cmd_grant_roles::execute(THD *thd) {
   DBUG_TRACE;
-  if (!has_grant_role_privilege(thd, roles)) {
+  if (!has_grant_role_privilege(*thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
@@ -2568,7 +2568,7 @@ bool Sql_cmd_grant_roles::execute(THD *thd) {
 
 bool Sql_cmd_revoke_roles::execute(THD *thd) {
   DBUG_TRACE;
-  if (!has_grant_role_privilege(thd, roles)) {
+  if (!has_grant_role_privilege(*thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
@@ -2580,7 +2580,7 @@ bool Sql_cmd_alter_user_default_role::execute(THD *thd) {
   DBUG_TRACE;
 
   const bool ret =
-      mysql_alter_or_clear_default_roles(thd, role_type, users, roles);
+      mysql_alter_or_clear_default_roles(*thd, role_type, users, roles);
   if (!ret) my_ok(*thd);
 
   return ret;

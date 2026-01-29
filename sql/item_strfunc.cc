@@ -5255,7 +5255,7 @@ bool Item_func_roles_graphml::calculate_graphml(THD *thd) {
       (sctx->has_global_grant(STRING_WITH_LEN("ROLE_ADMIN")).first ||
        sctx->check_access(SUPER_ACL, "", false)) &&
       !skip_grant_tables())
-    roles_graphml(thd, &value_cache);
+    roles_graphml(*thd, &value_cache);
   else
     value_cache.set_ascii(
         STRING_WITH_LEN("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"

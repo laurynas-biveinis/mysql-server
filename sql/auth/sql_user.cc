@@ -2979,7 +2979,7 @@ bool mysql_create_user(THD *thd, List<LEX_USER> &list, bool if_not_exists,
 
         /* Check administrative access over roles */
         if (result == 0) {
-          if (!has_grant_role_privilege(thd, thd->lex->default_roles)) {
+          if (!has_grant_role_privilege(*thd, thd->lex->default_roles)) {
             my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
                      "WITH ADMIN, ROLE_ADMIN, SUPER");
             result = 1;

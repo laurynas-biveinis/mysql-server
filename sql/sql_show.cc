@@ -547,7 +547,7 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
   } else if (strcmp(thd->security_context()->priv_user().str,
                     for_user->user.str) != 0) {
     Table_ref table("mysql", "user", nullptr, TL_READ);
-    if (!is_granted_table_access(thd, SELECT_ACL, &table)) {
+    if (!is_granted_table_access(*thd, SELECT_ACL, &table)) {
       char command[128];
       get_privilege_desc(command, sizeof(command), SELECT_ACL);
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), command,
