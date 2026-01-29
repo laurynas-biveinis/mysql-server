@@ -466,7 +466,7 @@ bool is_valid_log_name(const char *name, size_t len);
   @retval
     false             statement does not need to be logged
 */
-bool log_slow_applicable(THD *thd);
+bool log_slow_applicable(THD &thd);
 
 /**
   Unconditionally writes the current statement (or its rewritten version if it
@@ -474,7 +474,7 @@ bool log_slow_applicable(THD *thd);
 
   @param thd                 thread handle
 */
-void log_slow_do(THD *thd);
+void log_slow_do(THD &thd);
 
 /**
   Check whether we need to write the current statement to the slow query
@@ -488,7 +488,7 @@ void log_slow_do(THD *thd);
 
   @param thd                 thread handle
 */
-void log_slow_statement(THD *thd);
+void log_slow_statement(THD &thd);
 
 /**
   @class Log_throttle

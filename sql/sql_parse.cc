@@ -2180,7 +2180,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         size_t length =
             static_cast<size_t>(packet_end - beginning_of_next_stmt);
 
-        log_slow_statement(thd);
+        log_slow_statement(*thd);
 
         thd->reset_copy_status_var();
 
@@ -2488,7 +2488,7 @@ done:
   mysql_event_tracking_command_notify(
       thd, AUDIT_EVENT(EVENT_TRACKING_COMMAND_END), command, cn.c_str());
 
-  log_slow_statement(thd);
+  log_slow_statement(*thd);
 
   THD_STAGE_INFO(thd, stage_cleaning_up);
 

@@ -1034,7 +1034,7 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
     thd->send_statement_status();
   }
 
-  if (!rc && unlikely(log_slow_applicable(thd))) {
+  if (!rc && unlikely(log_slow_applicable(*thd))) {
     /*
       We actually need to write the slow log. Check whether we already
       called subst_spvars() above, otherwise, do it now.  In the highly
@@ -1047,7 +1047,7 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
       and therefore pass in a null-pointer instead of a pointer to
       state at the beginning of execution.
     */
-    log_slow_do(thd);
+    log_slow_do(*thd);
   }
 
   /*

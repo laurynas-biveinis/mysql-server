@@ -4678,7 +4678,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         }
         /* Finalize server status flags after executing a statement. */
         thd->update_slow_query_status();
-        log_slow_statement(thd);
+        log_slow_statement(*thd);
       }
 
       thd->variables.option_bits &= ~OPTION_MASTER_SQL_ERROR;

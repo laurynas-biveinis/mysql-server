@@ -1786,7 +1786,7 @@ char *make_query_log_name(char *buff, enum_log_table_type log_type) {
                    MYF(MY_UNPACK_FILENAME | MY_REPLACE_EXT));
 }
 
-bool log_slow_applicable(THD *thd) {
+bool log_slow_applicable(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -1794,25 +1794,25 @@ bool log_slow_applicable(THD *thd) {
     but better to keep this here so we don't accidentally try to log a
     statement in a trigger or stored function
   */
-  if (unlikely(thd->in_sub_stmt)) return false;  // Don't set time for sub stmt
+  if (unlikely(thd.in_sub_stmt)) return false;  // Don't set time for sub stmt
 
-  if (unlikely(thd->killed == THD::KILL_CONNECTION)) return false;
+  if (unlikely(thd.killed == THD::KILL_CONNECTION)) return false;
 
-  if (unlikely(thd->is_error()) &&
-      (unlikely(thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR)))
+  if (unlikely(thd.is_error()) &&
+      (unlikely(thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR)))
     return false;
 
   const bool warn_no_index =
-      ((thd->server_status &
+      ((thd.server_status &
         (SERVER_QUERY_NO_INDEX_USED | SERVER_QUERY_NO_GOOD_INDEX_USED)) &&
        opt_log_queries_not_using_indexes &&
-       !(sql_command_flags[thd->lex->sql_command] & CF_STATUS_COMMAND));
+       !(sql_command_flags[thd.lex->sql_command] & CF_STATUS_COMMAND));
   const bool log_this_query =
-      ((thd->server_status & SERVER_QUERY_WAS_SLOW) || warn_no_index) &&
-      (thd->get_examined_row_count() >= thd->variables.min_examined_row_limit);
+      ((thd.server_status & SERVER_QUERY_WAS_SLOW) || warn_no_index) &&
+      (thd.get_examined_row_count() >= thd.variables.min_examined_row_limit);
 
   // The docs say slow queries must be counted even when the log is off.
-  if (log_this_query) thd->status_var.long_query_count++;
+  if (log_this_query) thd.status_var.long_query_count++;
 
   /*
     Do not log administrative statements unless the appropriate option is
@@ -1820,8 +1820,8 @@ bool log_slow_applicable(THD *thd) {
   */
   PSI_LogRecord rec(key_slow_query_logger, OTELLogLevel::TLOG_WARN, "");
   const bool telemetry_log = rec.check_enabled();
-  if ((thd->enable_slow_log && opt_slow_log) || telemetry_log) {
-    const bool suppress_logging = log_throttle_qni.log(thd, warn_no_index);
+  if ((thd.enable_slow_log && opt_slow_log) || telemetry_log) {
+    const bool suppress_logging = log_throttle_qni.log(&thd, warn_no_index);
 
     if (!suppress_logging && log_this_query) return true;
   }
@@ -1834,14 +1834,14 @@ bool log_slow_applicable(THD *thd) {
 
   @param thd                 thread handle
 */
-void log_slow_do(THD *thd) {
-  THD_STAGE_INFO(thd, stage_logging_slow_query);
+void log_slow_do(THD &thd) {
+  THD_STAGE_INFO(&thd, stage_logging_slow_query);
 
-  if (thd->rewritten_query().length())
-    query_logger.slow_log_write(thd, thd->rewritten_query().ptr(),
-                                thd->rewritten_query().length(), false, 0, 0);
+  if (thd.rewritten_query().length())
+    query_logger.slow_log_write(&thd, thd.rewritten_query().ptr(),
+                                thd.rewritten_query().length(), false, 0, 0);
   else
-    query_logger.slow_log_write(thd, thd->query().str, thd->query().length,
+    query_logger.slow_log_write(&thd, thd.query().str, thd.query().length,
                                 false, 0, 0);
 }
 
@@ -1857,7 +1857,7 @@ void log_slow_do(THD *thd) {
 
   @param thd                 thread handle
 */
-void log_slow_statement(THD *thd) {
+void log_slow_statement(THD &thd) {
   if (log_slow_applicable(thd)) log_slow_do(thd);
 }
 
