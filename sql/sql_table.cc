@@ -1447,19 +1447,19 @@ static bool collect_fk_names(THD &thd, const char *db,
   return false;
 }
 
-bool rm_table_do_discovery_and_lock_fk_tables(THD *thd, Table_ref *tables) {
+bool rm_table_do_discovery_and_lock_fk_tables(THD &thd, Table_ref *tables) {
   MEM_ROOT mdl_reqs_root(key_memory_rm_db_mdl_reqs_root, MEM_ROOT_BLOCK_SIZE);
   MDL_request_list mdl_requests;
 
-  for (Table_ref *table = tables; table; table = table->next_local) {
+  for (auto *table = tables; table; table = table->next_local) {
     if (table->open_type != OT_BASE_ONLY && is_temporary_table(table)) continue;
 
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     const dd::Abstract_table *abstract_table_def = nullptr;
-    if (thd->dd_client()->acquire(table->db, table->table_name,
-                                  &abstract_table_def))
+    if (thd.dd_client()->acquire(table->db, table->table_name,
+                                 &abstract_table_def))
       return true;
 
     if (!abstract_table_def) {
@@ -1467,16 +1467,16 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD *thd, Table_ref *tables) {
         If table is missing try to discover it from some storage engine
         as it might have foreign keys.
       */
-      const int result = ha_create_table_from_engine(
-          thd, table->db,
+      const auto result = ha_create_table_from_engine(
+          &thd, table->db,
           (lower_case_table_names == 2) ? table->alias : table->table_name);
       if (result > 0) {
         // Error during discovery, error should be reported already.
         return true;
       } else if (result == 0) {
         // Table was discovered. Re-try to retrieve its definition.
-        if (thd->dd_client()->acquire(table->db, table->table_name,
-                                      &abstract_table_def))
+        if (thd.dd_client()->acquire(table->db, table->table_name,
+                                     &abstract_table_def))
           return true;
       } else  // result < 0
       {
@@ -1488,7 +1488,7 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD *thd, Table_ref *tables) {
         abstract_table_def->type() != dd::enum_table_type::BASE_TABLE)
       continue;
 
-    const dd::Table *table_def =
+    const auto *table_def =
         dynamic_cast<const dd::Table *>(abstract_table_def);
 
     /*
@@ -1496,24 +1496,24 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD *thd, Table_ref *tables) {
       have been acquired. This reduces memory usage in cases when we have
       DROP DATABASE that needs to drop lots of different objects.
     */
-    MEM_ROOT *save_thd_mem_root = thd->mem_root;
+    auto *save_thd_mem_root = thd.mem_root;
     auto restore_thd_mem_root =
-        create_scope_guard([&]() { thd->mem_root = save_thd_mem_root; });
-    thd->mem_root = &mdl_reqs_root;
+        create_scope_guard([&]() { thd.mem_root = save_thd_mem_root; });
+    thd.mem_root = &mdl_reqs_root;
 
-    if (collect_fk_parents_for_all_fks(thd, table_def, nullptr, MDL_EXCLUSIVE,
+    if (collect_fk_parents_for_all_fks(&thd, table_def, nullptr, MDL_EXCLUSIVE,
                                        &mdl_requests, nullptr))
       return true;
 
-    if (collect_fk_children(*thd, table_def, MDL_EXCLUSIVE, &mdl_requests))
+    if (collect_fk_children(thd, table_def, MDL_EXCLUSIVE, &mdl_requests))
       return true;
 
-    if (collect_fk_names(*thd, table->db, table_def, &mdl_requests)) return true;
+    if (collect_fk_names(thd, table->db, table_def, &mdl_requests)) return true;
   }
 
   if (!mdl_requests.is_empty() &&
-      thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+      thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -1702,7 +1702,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
         return true;
     }
 
-    if (rm_table_do_discovery_and_lock_fk_tables(thd, tables)) return true;
+    if (rm_table_do_discovery_and_lock_fk_tables(*thd, tables)) return true;
 
     if (lock_check_constraint_names(thd, tables)) return true;
   }

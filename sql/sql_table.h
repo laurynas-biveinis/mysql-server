@@ -509,7 +509,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
   @retval False - Success.
   @retval True  - Failure.
 */
-[[nodiscard]] bool rm_table_do_discovery_and_lock_fk_tables(THD *thd,
+[[nodiscard]] bool rm_table_do_discovery_and_lock_fk_tables(THD &thd,
                                                             Table_ref *tables);
 
 bool quick_rm_table(THD *thd, handlerton *base, const char *db,
