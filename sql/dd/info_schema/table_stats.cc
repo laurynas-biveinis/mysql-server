@@ -68,23 +68,23 @@ namespace {
 
   @returns true if we can update the statistics, otherwise false.
 */
-inline bool can_persist_I_S_dynamic_statistics(THD *thd,
+inline bool can_persist_I_S_dynamic_statistics(THD &thd,
                                                const char *schema_name,
                                                const char *partition_name) {
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse == nullptr || ddse->is_dict_readonly()) return false;
 
-  return (thd->variables.information_schema_stats_expiry &&
-          !thd->variables.transaction_read_only && !super_read_only &&
-          !thd->in_sub_stmt && !read_only && !partition_name &&
-          !thd->in_multi_stmt_transaction_mode() &&
+  return (thd.variables.information_schema_stats_expiry &&
+          !thd.variables.transaction_read_only && !super_read_only &&
+          !thd.in_sub_stmt && !read_only && !partition_name &&
+          !thd.in_multi_stmt_transaction_mode() &&
           (strcmp(schema_name, "performance_schema") != 0));
 }
 
 inline bool is_persistent_statistics_expired(
-    THD *thd, const ulonglong &cached_timestamp) {
+    THD &thd, const ulonglong &cached_timestamp) {
   // Consider it as expired if timestamp or timeout is ZERO.
-  if (!cached_timestamp || !thd->variables.information_schema_stats_expiry)
+  if (!cached_timestamp || !thd.variables.information_schema_stats_expiry)
     return true;
 
   // Convert longlong time to MYSQL_TIME format
@@ -99,11 +99,11 @@ inline bool is_persistent_statistics_expired(
   my_time_t cached_epoc_secs;
   bool not_used;
   cached_epoc_secs =
-      thd->variables.time_zone->TIME_to_gmt_sec(&cached_mysql_time, &not_used);
-  long curtime = thd->query_start_in_secs();
+      thd.variables.time_zone->TIME_to_gmt_sec(&cached_mysql_time, &not_used);
+  auto curtime = thd.query_start_in_secs();
   ulonglong time_diff = curtime - static_cast<long>(cached_epoc_secs);
 
-  return (time_diff > thd->variables.information_schema_stats_expiry);
+  return (time_diff > thd.variables.information_schema_stats_expiry);
 }
 
 /**
@@ -456,7 +456,7 @@ ulonglong Table_statistics::read_stat(
   if (check_error_for_key(schema_name_ptr, table_name_ptr)) return 0;
 
   // Check if we can directly use the value passed from mysql.stats tables.
-  if (!is_persistent_statistics_expired(thd, cached_timestamp)) {
+  if (!is_persistent_statistics_expired(*thd, cached_timestamp)) {
     return table_stat_data;
   }
 
@@ -617,7 +617,7 @@ ulonglong Table_statistics::read_stat_from_SE(
         Update table statistics in the cache.
         All engines return ZERO for checksum, we hardcode it here.
       */
-      if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
+      if (can_persist_I_S_dynamic_statistics(*thd, schema_name_ptr.ptr(),
                                              nullptr) &&
           persist_i_s_table_stats(*thd, m_stats, schema_name_ptr, table_name_ptr,
                                   0)) {
@@ -630,7 +630,7 @@ ulonglong Table_statistics::read_stat_from_SE(
       Only cardinality is not stored in the cache.
       Update index statistics in the mysql.index_stats.
     */
-    else if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
+    else if (can_persist_I_S_dynamic_statistics(*thd, schema_name_ptr.ptr(),
                                                 nullptr) &&
              persist_i_s_index_stats(*thd, schema_name_ptr, table_name_ptr,
                                      index_name_ptr, column_name_ptr,
@@ -858,7 +858,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
       return_value = (ulonglong)records;
 
       // Update index statistics in the cache.
-      if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
+      if (can_persist_I_S_dynamic_statistics(*thd, schema_name_ptr.ptr(),
                                              partition_name) &&
           persist_i_s_index_stats(*thd, schema_name_ptr, table_name_ptr,
                                   index_name_ptr, column_name_ptr,
@@ -874,7 +874,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
         set_checksum(static_cast<ulonglong>(check_sum));
 
       // Update table statistics in the cache.
-      if (can_persist_I_S_dynamic_statistics(thd, schema_name_ptr.ptr(),
+      if (can_persist_I_S_dynamic_statistics(*thd, schema_name_ptr.ptr(),
                                              partition_name) &&
           persist_i_s_table_stats(*thd, m_stats, schema_name_ptr, table_name_ptr,
                                   m_checksum)) {
