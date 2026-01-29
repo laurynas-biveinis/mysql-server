@@ -232,13 +232,13 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
   if (this->acquire_locks(thd)) return true;
   raii::Sentry<> acquired_locks_guard{
       [this]() -> void { this->release_locks(); }};
-  this->setup_thd_context(thd);
-  if (this->enter_commit_order(thd)) return true;
+  this->setup_thd_context(*thd);
+  if (this->enter_commit_order(*thd)) return true;
 
   TC_LOG::enum_result result = TC_LOG::enum_result::RESULT_SUCCESS;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_commit_xa_trx");
-  this->assign_xid_to_thd(thd);
+  this->assign_xid_to_thd(*thd);
 
   if (!this->m_result) {
     if (tc_log == nullptr) {
@@ -269,13 +269,13 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
     result = TC_LOG::enum_result::RESULT_SUCCESS;
   }
 
-  this->exit_commit_order(thd);
+  this->exit_commit_order(*thd);
 
   if (result == TC_LOG::enum_result::RESULT_SUCCESS) {
     assert(this->m_detached_trx_context != nullptr);
     xa::Transaction_cache::remove(this->m_detached_trx_context.get());
   }
-  this->cleanup_context(thd);
+  this->cleanup_context(*thd);
 
   return this->m_result;
 }

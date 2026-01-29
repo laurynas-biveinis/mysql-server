@@ -51,7 +51,7 @@ namespace {
 
   @return 0 if the transaction was successfully prepared, > 0 otherwise.
  */
-int process_xa_prepare(THD *thd);
+int process_xa_prepare(THD &thd);
 /**
   Detaches the active XA transaction from the current THD session.
 
@@ -65,7 +65,7 @@ int process_xa_prepare(THD *thd);
   @return false if the transaction has been successfully detached, true
           otherwise.
  */
-bool detach_xa_transaction(THD *thd);
+bool detach_xa_transaction(THD &thd);
 /**
   Detaches the transaction held by the THD session object from the storage
   engine represented by `hton`.
@@ -81,7 +81,7 @@ bool detach_xa_transaction(THD *thd);
   @return false if the transaction has been successfully detached, true
           otherwise.
 */
-bool detach_native_trx_one_ht(THD *thd, handlerton *hton);
+bool detach_native_trx_one_ht(THD &thd, handlerton *hton);
 /**
   Reset the THD session object after XA transaction is detached, in order
   to make it usable for "new" work, normal statements or a new XA
@@ -89,7 +89,7 @@ bool detach_native_trx_one_ht(THD *thd, handlerton *hton);
 
   @param thd The THD session object to be reset and cleaned up.
  */
-void reset_xa_connection(THD *thd);
+void reset_xa_connection(THD &thd);
 }  // namespace
 
 Sql_cmd_xa_prepare::Sql_cmd_xa_prepare(xid_t *xid_arg) : m_xid(xid_arg) {}
@@ -171,7 +171,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
   // rolled back by ha_xa_prepare().
   if (DBUG_EVALUATE_IF("xaprep_ha_xa_prepare_fail",
                        (ha_rollback_trans(*thd, true), true), false) ||
-      ::process_xa_prepare(thd))
+      ::process_xa_prepare(*thd))
     return true;
 
   xid_state->set_state(XID_STATE::XA_PREPARED);
@@ -186,24 +186,24 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
     return thd->is_error();
   }
   // If xa_detach_on_prepare==true, detach the transaction and clean-up session
-  if (::detach_xa_transaction(thd)) return true;
+  if (::detach_xa_transaction(*thd)) return true;
   rollback_xa_tran.release();
-  ::reset_xa_connection(thd);
+  ::reset_xa_connection(*thd);
 
   return false;
 }
 
 namespace {
-int process_xa_prepare(THD *thd) {
+int process_xa_prepare(THD &thd) {
   int error{0};
-  auto trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   DBUG_TRACE;
 
   if (trn_ctx->is_active(Transaction_ctx::SESSION)) {
     bool gtid_error = false, need_clear_owned_gtid = false;
-    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
+    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(&thd, true);
     auto clean_up_guard = create_scope_guard([&]() {
-      if (error != 0) ha_rollback_trans(*thd, true);
+      if (error != 0) ha_rollback_trans(thd, true);
 
       /*
         After ensuring externalization order for applier thread, remove it
@@ -212,8 +212,8 @@ int process_xa_prepare(THD *thd) {
         NOTE: the calls to Commit_order_manager::wait/wait_and_finish() will
         be no-op for threads other than replication applier threads.
       */
-      Commit_order_manager::wait_and_finish(*thd, error);
-      gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !error);
+      Commit_order_manager::wait_and_finish(thd, error);
+      gtid_state_commit_or_rollback(&thd, need_clear_owned_gtid, !error);
     });
 
     if (gtid_error) {
@@ -221,37 +221,37 @@ int process_xa_prepare(THD *thd) {
       return error = 1;
     }
 
-    if (Commit_order_manager::wait(*thd)) {  // Ensure externalization order
-                                             // for applier threads.
-      thd->commit_error = THD::CE_NONE;
+    if (Commit_order_manager::wait(thd)) {  // Ensure externalization order
+                                            // for applier threads.
+      thd.commit_error = THD::CE_NONE;
       return error = 1;
     }
 
     Clone_handler::XA_Operation xa_guard(
-        thd);  // Allow GTID to be read by SE for XA prepare.
+        &thd);  // Allow GTID to be read by SE for XA prepare.
 
     DBUG_EXECUTE_IF("simulate_xa_failure_prepare", { return error = 1; });
 
     if (tc_log) {
-      if ((error = tc_log->prepare(*thd, /* all */ true)) != 0) return error;
+      if ((error = tc_log->prepare(thd, /* all */ true)) != 0) return error;
     } else if ((error = trx_coordinator::set_prepared_in_tc_in_engines(
-                    *thd, /* all */ true)) != 0)
+                    thd, /* all */ true)) != 0)
       return error;
 
-    assert(thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
+    assert(thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_IDLE));
   }
 
   return error;
 }
 
-bool detach_xa_transaction(THD *thd) {
-  auto trn_ctx = thd->get_transaction();
-  auto xid_state = trn_ctx->xid_state();
+bool detach_xa_transaction(THD &thd) {
+  auto *trn_ctx = thd.get_transaction();
+  auto *xid_state = trn_ctx->xid_state();
 
   if (MDL_context_backup_manager::instance().create_backup(
-          &thd->mdl_context, xid_state->get_xid()->key(),
+          &thd.mdl_context, xid_state->get_xid()->key(),
           xid_state->get_xid()->key_length())) {
-    ha_rollback_trans(*thd, true);
+    ha_rollback_trans(thd, true);
     return true;
   }
 
@@ -259,22 +259,22 @@ bool detach_xa_transaction(THD *thd) {
       xa::Transaction_cache::detach(trn_ctx)) {
     MDL_context_backup_manager::instance().delete_backup(
         xid_state->get_xid()->key(), xid_state->get_xid()->key_length());
-    ha_rollback_trans(*thd, true);
+    ha_rollback_trans(thd, true);
     return true;
   }
 
   // Detach transaction in SE explicitly (when disconnecting this is done
   // by SE itself)
   auto ha_list = trn_ctx->ha_trx_info(Transaction_ctx::SESSION);
-  for (auto const &ha_info : ha_list) {
-    auto ht = ha_info.ht();
+  for (const auto &ha_info : ha_list) {
+    auto *ht = ha_info.ht();
     if (::detach_native_trx_one_ht(thd, ht)) return true;
   }
 
   return false;
 }
 
-bool detach_native_trx_one_ht(THD *thd, handlerton *hton) {
+bool detach_native_trx_one_ht(THD &thd, handlerton *hton) {
   assert(hton != nullptr);
 
   if (hton->state != SHOW_OPTION_YES) {
@@ -286,33 +286,33 @@ bool detach_native_trx_one_ht(THD *thd, handlerton *hton) {
   if (hton->replace_native_transaction_in_thd != nullptr) {
     // Force call to trx_disconnect_prepared in Innodb when calling with
     // nullptr,nullptr
-    hton->replace_native_transaction_in_thd(thd, nullptr, nullptr);
+    hton->replace_native_transaction_in_thd(&thd, nullptr, nullptr);
   }
 
   // Reset session Ha_trx_info so it is not marked as started.
   // Otherwise, we will not be able to start a new XA transaction on
   // this connection.
-  thd->get_ha_data(hton->slot)
+  thd.get_ha_data(hton->slot)
       ->ha_info[Transaction_ctx::SESSION]
       .reset();  // Mark as not started
 
-  thd->get_ha_data(hton->slot)
+  thd.get_ha_data(hton->slot)
       ->ha_info[Transaction_ctx::STMT]
       .reset();  // Mark as not started
 
   return false;
 }
 
-void reset_xa_connection(THD *thd) {
-  auto trn_ctx = thd->get_transaction();
-  auto xid_state = trn_ctx->xid_state();
+void reset_xa_connection(THD &thd) {
+  auto *trn_ctx = thd.get_transaction();
+  auto *xid_state = trn_ctx->xid_state();
 
   xid_state->reset();
 
   // Can't call cleanup_trans_state here since it will delete transaction
   // from cache. So reset manually.
-  thd->variables.option_bits &= ~OPTION_BEGIN;
-  thd->server_status &=
+  thd.variables.option_bits &= ~OPTION_BEGIN;
+  thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
 
   trn_ctx->reset_unsafe_rollback_flags(Transaction_ctx::SESSION);
@@ -325,9 +325,9 @@ void reset_xa_connection(THD *thd) {
   // For completeness.
   trn_ctx->reset_scope(Transaction_ctx::STMT);
 
-  thd->mdl_context.release_transactional_locks();
-  trans_reset_one_shot_chistics(*thd);
-  trans_track_end_trx(*thd);
+  thd.mdl_context.release_transactional_locks();
+  trans_reset_one_shot_chistics(thd);
+  trans_track_end_trx(thd);
   // Needed to clear out savepoints, and to clear transaction context memory
   // root.
   trn_ctx->cleanup();
@@ -335,7 +335,7 @@ void reset_xa_connection(THD *thd) {
   assert(xid_state->has_state(XID_STATE::XA_NOTR));
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  thd->m_transaction_psi = nullptr;  // avoid assert
-#endif                               /* HAVE_PSI_TRANSACTION_INTERFACE */
+  thd.m_transaction_psi = nullptr;  // avoid assert
+#endif                              /* HAVE_PSI_TRANSACTION_INTERFACE */
 }
 }  // namespace

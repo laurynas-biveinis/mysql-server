@@ -131,11 +131,11 @@ bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD *thd) {
   if (this->acquire_locks(thd)) return true;
   raii::Sentry<> acquired_locks_guard{
       [this]() -> void { this->release_locks(); }};
-  this->setup_thd_context(thd);
-  if (this->enter_commit_order(thd)) return true;
+  this->setup_thd_context(*thd);
+  if (this->enter_commit_order(*thd)) return true;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_rollback_xa_trx");
-  this->assign_xid_to_thd(thd);
+  this->assign_xid_to_thd(*thd);
   if (tc_log == nullptr) {
     this->m_result =
         trx_coordinator::rollback_detached_by_xid(*thd) || this->m_result;
@@ -143,14 +143,14 @@ bool Sql_cmd_xa_rollback::process_detached_xa_rollback(THD *thd) {
     this->m_result = tc_log->rollback(*thd, /* all */ true) || this->m_result;
   }
 
-  this->exit_commit_order(thd);
+  this->exit_commit_order(*thd);
   // This is normally done in ha_rollback_trans, but since we do not call this
   // for an external rollback we need to do it explicitly here.
   this->m_detached_trx_context->push_unsafe_rollback_warnings(*thd);
 
   assert(this->m_detached_trx_context != nullptr);
   xa::Transaction_cache::remove(this->m_detached_trx_context.get());
-  this->cleanup_context(thd);
+  this->cleanup_context(*thd);
 
   return this->m_result;
 }
