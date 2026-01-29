@@ -8269,8 +8269,8 @@ static int connect_to_master_via_namespace(THD &thd, MYSQL *mysql,
     // Save default value of network namespace
     // Set network namespace before sockets be created
   }
-  int connect_res = connect_to_master(&thd, mysql, mi, reconnect,
-                                      suppress_warnings, host, port);
+  const auto connect_res = connect_to_master(thd, mysql, mi, reconnect,
+                                             suppress_warnings, host, port);
   // we can get killed during safe_connect
 #ifdef HAVE_SETNS
   if (mi->is_set_network_namespace()) {
@@ -8305,7 +8305,7 @@ static int safe_connect(THD &thd, MYSQL *mysql, Master_info *mi,
                                          port);
 }
 
-int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
+int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                       bool suppress_warnings, const std::string &host,
                       const uint port, bool is_io_thread) {
   int last_errno = -2;  // impossible error
@@ -8314,7 +8314,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
   char password[MAX_PASSWORD_LENGTH + 1];
   size_t password_size = sizeof(password);
   DBUG_TRACE;
-  set_replica_max_allowed_packet(thd, mysql);
+  set_replica_max_allowed_packet(&thd, mysql);
   ulong client_flag = CLIENT_REMEMBER_OPTIONS;
 
   /* Always reset public key to remove cached copy */
@@ -8410,7 +8410,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
 
   if (mi->get_password(password, &password_size)) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
                "Unable to configure password when attempting to "
                "connect to the source server. Connection attempt "
                "terminated.");
@@ -8420,7 +8420,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
   const char *user = mi->get_user();
   if (user == nullptr || user[0] == 0) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
                "Invalid (empty) username when attempting to "
                "connect to the source server. Connection attempt "
                "terminated.");
@@ -8440,8 +8440,8 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
   bool connected{false};
 
   while (!connected) {
-    replica_was_killed = is_io_thread ? io_slave_killed(*thd, mi)
-                                      : monitor_io_replica_killed(*thd, mi);
+    replica_was_killed = is_io_thread ? io_slave_killed(thd, mi)
+                                      : monitor_io_replica_killed(thd, mi);
     if (replica_was_killed) {
       LogErr(INFORMATION_LEVEL, ER_RPL_REPLICA_IO_THREAD_KILLED,
              mi->get_for_channel_str());
@@ -8487,7 +8487,7 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
       replica_was_killed = true;
       break;
     }
-    slave_sleep(*thd, mi->connect_retry,
+    slave_sleep(thd, mi->connect_retry,
                 is_io_thread ? io_slave_killed : monitor_io_replica_killed, mi);
   }
 
@@ -8505,11 +8505,11 @@ int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                mi->get_io_rpl_log_name(),
                llstr(mi->get_master_log_pos(), llbuff));
     } else {
-      query_logger.general_log_print(thd, COM_CONNECT_OUT, "%s@%s:%d",
+      query_logger.general_log_print(&thd, COM_CONNECT_OUT, "%s@%s:%d",
                                      mi->get_user(), tmp_host, tmp_port);
     }
 
-    thd->set_active_vio(mysql->net.vio);
+    thd.set_active_vio(mysql->net.vio);
   }
   DBUG_PRINT("exit", ("replica_was_killed: %d", replica_was_killed));
   return replica_was_killed;

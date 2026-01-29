@@ -77,7 +77,7 @@ bool Mysql_connection::safe_connect(THD *thd, Master_info *mi, std::string host,
   }
 
   successfully_connected = !connect_to_master(
-      thd, m_conn, mi, false, true, host.c_str(), port, m_is_io_thread);
+      *thd, m_conn, mi, false, true, host.c_str(), port, m_is_io_thread);
 
 #ifdef HAVE_SETNS
   if (!tmp_net_ns.empty()) {
@@ -95,8 +95,8 @@ bool Mysql_connection::safe_reconnect(THD *thd, Master_info *mi,
                                       bool suppress_warnings, std::string host,
                                       uint port) {
   DBUG_TRACE;
-  bool successfully_connected =
-      !connect_to_master(thd, m_conn, mi, true, suppress_warnings, host.c_str(),
+  const auto successfully_connected =
+      !connect_to_master(*thd, m_conn, mi, true, suppress_warnings, host.c_str(),
                          port, m_is_io_thread);
   return successfully_connected;
 }

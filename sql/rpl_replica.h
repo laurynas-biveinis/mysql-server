@@ -640,7 +640,7 @@ extern "C" void *handle_slave_sql(void *arg);
     @retval 0    Success connecting to the source.
     @retval #    Error connecting to the source.
 */
-int connect_to_master(THD *thd, MYSQL *mysql, Master_info *mi, bool reconnect,
+int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                       bool suppress_warnings,
                       const std::string &host = std::string(),
                       const uint port = 0, bool is_io_thread = true);
