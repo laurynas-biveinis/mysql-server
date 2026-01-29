@@ -930,7 +930,7 @@ static bool mysql_admin_table(
                   admin statements won't cause its automatic acquisition
                   in open_and_lock_tables().
                 */
-                acquire_shared_backup_lock(thd,
+                acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
               goto send_result;
@@ -964,7 +964,7 @@ static bool mysql_admin_table(
                   admin statements won't cause its automatic acquisition
                   in open_and_lock_tables().
                 */
-                acquire_shared_backup_lock(thd,
+                acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
               goto send_result;
@@ -1424,7 +1424,7 @@ static bool mysql_admin_table(
           if (!result_code)  // recreation went ok
           {
             DEBUG_SYNC(thd, "ha_admin_open_ltable");
-            if (acquire_shared_backup_lock(thd,
+            if (acquire_shared_backup_lock(*thd,
                                            thd->variables.lock_wait_timeout)) {
               result_code = HA_ADMIN_FAILED;
             } else {
@@ -1875,12 +1875,12 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // UPDATE/DROP histograms. Commit on success. Rollback on error.
   switch (get_histogram_command()) {
     case Histogram_command::UPDATE_HISTOGRAM:
-      if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
           update_histogram(thd, table, results))
         return true;
       break;
     case Histogram_command::DROP_HISTOGRAM:
-      if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
           drop_histogram(thd, table, results))
         return true;
       break;

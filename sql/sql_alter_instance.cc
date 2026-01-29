@@ -120,9 +120,9 @@ bool Rotate_innodb_master_key::execute() {
     backup lock to block any concurrent DDL. The fact that we acquire both
     these locks also ensures that concurrent KEY rotation requests are blocked.
   */
-  if (acquire_exclusive_backup_lock(m_thd, m_thd->variables.lock_wait_timeout,
+  if (acquire_exclusive_backup_lock(*m_thd, m_thd->variables.lock_wait_timeout,
                                     true) ||
-      acquire_shared_backup_lock(m_thd, m_thd->variables.lock_wait_timeout)) {
+      acquire_shared_backup_lock(*m_thd, m_thd->variables.lock_wait_timeout)) {
     // MDL subsystem has to set an error in Diagnostics Area
     assert(m_thd->get_stmt_da()->is_error());
     return true;
@@ -179,9 +179,9 @@ bool Innodb_redo_log::execute() {
     backup lock to block any concurrent DDL. This would also serialize any
     concurrent key rotation and other redo log enable/disable calls.
   */
-  if (acquire_exclusive_backup_lock(m_thd, m_thd->variables.lock_wait_timeout,
+  if (acquire_exclusive_backup_lock(*m_thd, m_thd->variables.lock_wait_timeout,
                                     true) ||
-      acquire_shared_backup_lock(m_thd, m_thd->variables.lock_wait_timeout)) {
+      acquire_shared_backup_lock(*m_thd, m_thd->variables.lock_wait_timeout)) {
     assert(m_thd->get_stmt_da()->is_error());
     return true;
   }

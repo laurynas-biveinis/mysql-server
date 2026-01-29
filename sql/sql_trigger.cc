@@ -268,7 +268,7 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
         find_table_for_mdl_upgrade(thd, tables->db, tables->table_name, false);
     if (tables->table == nullptr) return nullptr;
 
-    if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
       return nullptr;
   } else {
     tables->table = open_n_lock_single_table(thd, tables, TL_READ_NO_INSERT, 0);

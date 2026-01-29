@@ -130,7 +130,7 @@ class Shared_backup_lock_guard {
     @retval true  Failure
 */
 
-bool acquire_exclusive_backup_lock(THD *thd, unsigned long lock_wait_timeout,
+bool acquire_exclusive_backup_lock(THD &thd, unsigned long lock_wait_timeout,
                                    bool for_trx);
 
 /**
@@ -146,7 +146,7 @@ bool acquire_exclusive_backup_lock(THD *thd, unsigned long lock_wait_timeout,
     @retval true  Failure
 */
 
-bool acquire_shared_backup_lock(THD *thd, unsigned long lock_wait_timeout,
+bool acquire_shared_backup_lock(THD &thd, unsigned long lock_wait_timeout,
                                 bool for_trx = true);
 
 /**

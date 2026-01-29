@@ -2707,7 +2707,7 @@ static int clone_init_tablespaces(THD *thd) {
   if clone has already acquired backup lock. */
   auto timeout = static_cast<ulong>(get_ddl_timeout(thd));
 
-  if (acquire_exclusive_backup_lock(thd, timeout, false)) {
+  if (acquire_exclusive_backup_lock(*thd, timeout, false)) {
     /* Timeout on backup lock. */
     my_error(ER_LOCK_WAIT_TIMEOUT, MYF(0));
     return ER_LOCK_WAIT_TIMEOUT;

@@ -329,7 +329,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
                                              table_ref->table_name, false)))
       return true;
 
-    if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
       return true;
 
     table_ref->mdl_request.ticket = table->mdl_ticket;

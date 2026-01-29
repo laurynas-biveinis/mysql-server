@@ -1698,7 +1698,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
         }
 
       if (acquire_backup_lock &&
-          acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+          acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
         return true;
     }
 

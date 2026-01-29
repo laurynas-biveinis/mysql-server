@@ -5849,7 +5849,7 @@ static bool acquire_backup_lock_in_lock_tables_mode(THD &thd,
 
     if (table->mdl_request.is_ddl_or_lock_tables_lock_request() &&
         table->mdl_request.type != MDL_SHARED_READ_ONLY)
-      return acquire_shared_backup_lock(&thd, thd.variables.lock_wait_timeout);
+      return acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout);
   }
 
   return false;

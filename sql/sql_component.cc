@@ -60,7 +60,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
     return ret;
   }
 
-  if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return ret;
 
   const Disable_autocommit_guard autocommit_guard(thd);
@@ -165,7 +165,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
     }
   }
   if (set_var_failed) {
-    if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout) ||
+    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
         acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout))
       return ret;
     if (dynamic_loader_srv->unload(urns.data(), m_urns.size()) ||
@@ -191,7 +191,7 @@ bool Sql_cmd_uninstall_component::execute(THD *thd) {
     return ret;
   }
 
-  if (acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return ret;
 
   const Disable_autocommit_guard autocommit_guard(thd);

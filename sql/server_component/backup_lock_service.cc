@@ -40,7 +40,7 @@ DEFINE_BOOL_METHOD(mysql_acquire_backup_lock,
     thd = current_thd;
 
   if (lock_kind == BACKUP_LOCK_SERVICE_DEFAULT)
-    return acquire_exclusive_backup_lock(thd, lock_timeout, false);
+    return acquire_exclusive_backup_lock(*thd, lock_timeout, false);
 
   /*
     Return error in case lock_kind has an unexpected value.

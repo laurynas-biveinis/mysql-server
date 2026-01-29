@@ -175,7 +175,7 @@ bool Sql_cmd_create_srs::execute(THD *thd) {
   }
 
   if (acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 
   const Disable_autocommit_guard dag(thd);
@@ -250,7 +250,7 @@ bool Sql_cmd_drop_srs::execute(THD *thd) {
   }
 
   if (acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 
   const Disable_autocommit_guard dag(thd);

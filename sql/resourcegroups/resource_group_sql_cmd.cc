@@ -218,7 +218,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
     return true;
 
   if (acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
@@ -331,7 +331,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
   }
 
   if (acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
@@ -447,7 +447,7 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
   }
 
   if (acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout) ||
-      acquire_shared_backup_lock(thd, thd->variables.lock_wait_timeout))
+      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
     return true;
 
   // Acquire exclusive lock on the resource group name.
