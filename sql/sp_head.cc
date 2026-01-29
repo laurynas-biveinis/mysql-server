@@ -1750,7 +1750,7 @@ sp_head::sp_head(MEM_ROOT &&mem_root, enum_sp_type type)
   m_trg_chistics.anchor_trigger_name = NULL_CSTR;
 }
 
-void sp_head::init_sp_name(THD *thd, sp_name *spname) {
+void sp_head::init_sp_name(THD &thd, sp_name *spname) {
   /* Must be initialized in the parser. */
 
   assert(spname && spname->m_db.str && spname->m_db.length);
@@ -1758,29 +1758,29 @@ void sp_head::init_sp_name(THD *thd, sp_name *spname) {
   /* We have to copy strings to get them into the right memroot. */
 
   m_db.length = spname->m_db.length;
-  m_db.str = strmake_root(thd->mem_root, spname->m_db.str, spname->m_db.length);
+  m_db.str = strmake_root(thd.mem_root, spname->m_db.str, spname->m_db.length);
 
   m_name.length = spname->m_name.length;
   m_name.str =
-      strmake_root(thd->mem_root, spname->m_name.str, spname->m_name.length);
+      strmake_root(thd.mem_root, spname->m_name.str, spname->m_name.length);
 
   m_explicit_name = spname->m_explicit_name;
 
-  if (spname->m_qname.length == 0) spname->init_qname(*thd);
+  if (spname->m_qname.length == 0) spname->init_qname(thd);
 
   m_qname.length = spname->m_qname.length;
-  m_qname.str = (char *)memdup_root(thd->mem_root, spname->m_qname.str,
+  m_qname.str = (char *)memdup_root(thd.mem_root, spname->m_qname.str,
                                     spname->m_qname.length + 1);
 }
 
-void sp_head::set_body_start(THD *thd, const char *begin_ptr) {
+void sp_head::set_body_start(THD &thd, const char *begin_ptr) {
   m_parser_data.set_body_start_ptr(begin_ptr);
 
-  thd->m_parser_state->m_lip.body_utf8_start(thd, begin_ptr);
+  thd.m_parser_state->m_lip.body_utf8_start(&thd, begin_ptr);
 }
 
-void sp_head::set_body_end(THD *thd) {
-  Lex_input_stream *lip = &thd->m_parser_state->m_lip; /* shortcut */
+void sp_head::set_body_end(THD &thd) {
+  auto *const lip = &thd.m_parser_state->m_lip; /* shortcut */
 
   const char *end_ptr = is_sql() ? lip->get_cpp_ptr() : code.str + code.length;
 
@@ -1792,25 +1792,25 @@ void sp_head::set_body_end(THD *thd) {
 
     if (p_start && p_end) {
       m_params.length = p_end - p_start;
-      m_params.str = thd->strmake(p_start, m_params.length);
+      m_params.str = thd.strmake(p_start, m_params.length);
     }
   }
 
   /* Remember end pointer for further dumping of whole statement. */
 
-  thd->lex->stmt_definition_end = end_ptr;
+  thd.lex->stmt_definition_end = end_ptr;
 
   /* Make the string of body (in the original character set). */
 
   LEX_STRING body;
   if (is_sql()) {
     body.length = end_ptr - m_parser_data.get_body_start_ptr();
-    body.str = thd->strmake(m_parser_data.get_body_start_ptr(), body.length);
-    trim_whitespace(thd->charset(), &body);
+    body.str = thd.strmake(m_parser_data.get_body_start_ptr(), body.length);
+    trim_whitespace(thd.charset(), &body);
   } else {
     // For external languages, we only support utf8mb4
-    thd->convert_string(&body, &my_charset_utf8mb4_general_ci, code.str,
-                        code.length, thd->charset());
+    thd.convert_string(&body, &my_charset_utf8mb4_general_ci, code.str,
+                       code.length, thd.charset());
   }
   m_body = to_lex_cstring(body);
 
@@ -1819,11 +1819,11 @@ void sp_head::set_body_end(THD *thd) {
   if (is_sql()) {
     lip->body_utf8_append(end_ptr);
     body_utf8.length = lip->get_body_utf8_length();
-    body_utf8.str = thd->strmake(lip->get_body_utf8_str(), body_utf8.length);
-    trim_whitespace(thd->charset(), &body_utf8);
+    body_utf8.str = thd.strmake(lip->get_body_utf8_str(), body_utf8.length);
+    trim_whitespace(thd.charset(), &body_utf8);
   } else {
-    thd->convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
-                        body.length, &my_charset_utf8mb4_general_ci);
+    thd.convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
+                       body.length, &my_charset_utf8mb4_general_ci);
   }
   m_body_utf8 = to_lex_cstring(body_utf8);
 }

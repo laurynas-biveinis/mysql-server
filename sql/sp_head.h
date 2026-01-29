@@ -586,10 +586,10 @@ class sp_head {
   }
 
   /// Set the body-definition start position.
-  void set_body_start(THD *thd, const char *begin_ptr);
+  void set_body_start(THD &thd, const char *begin_ptr);
 
   /// Set the statement-definition (body-definition) end position.
-  void set_body_end(THD *thd);
+  void set_body_end(THD &thd);
 
   bool setup_trigger_fields(THD *thd, Table_trigger_field_support *tfs,
                             GRANT_INFO *subject_table_grant,
@@ -1010,7 +1010,7 @@ class sp_head {
 
  private:
   /// Copy sp name from parser.
-  void init_sp_name(THD *thd, sp_name *spname);
+  void init_sp_name(THD &thd, sp_name *spname);
 
   /**
     Execute the routine. The main instruction jump loop is there.

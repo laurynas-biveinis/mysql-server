@@ -3771,7 +3771,7 @@ ev_sql_stmt:
               Set a body start to the end of the last preprocessed token
               before ev_sql_stmt:
             */
-            sp->set_body_start(thd, @0.cpp.end);
+            sp->set_body_start(*thd, @0.cpp.end);
           }
           ev_sql_stmt_inner
           {
@@ -18353,7 +18353,7 @@ trigger_tail:
             // Default language is SQL
             lex->sp_chistics.language = {"SQL",3};
 
-            sp->set_body_start(thd, @11.cpp.end);
+            sp->set_body_start(*thd, @11.cpp.end);
           }
           sp_proc_stmt                    /* $13 */
           {                               /* $14 */
@@ -18544,7 +18544,7 @@ sf_tail:
             LEX *lex= thd->lex;
 
             lex->sphead->m_chistics= &lex->sp_chistics;
-            lex->sphead->set_body_start(thd, yylloc.cpp.start);
+            lex->sphead->set_body_start(*thd, yylloc.cpp.start);
           }
           stored_routine_body   /* $15 */
           {
@@ -18672,7 +18672,7 @@ sp_tail:
             LEX *lex= thd->lex;
 
             lex->sphead->m_chistics= &lex->sp_chistics;
-            lex->sphead->set_body_start(thd, yylloc.cpp.start);
+            lex->sphead->set_body_start(*thd, yylloc.cpp.start);
           }
           stored_routine_body   /*$12*/
           {                     /*$13*/

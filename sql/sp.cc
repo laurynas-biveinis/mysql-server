@@ -2659,7 +2659,7 @@ sp_head *sp_start_parsing(THD &thd, enum_sp_type sp_type, sp_name *sp_name) {
 
   // 4. set name.
 
-  sp->init_sp_name(&thd, sp_name);
+  sp->init_sp_name(thd, sp_name);
 
   return sp;
 }
@@ -2676,7 +2676,7 @@ void sp_finish_parsing(THD &thd) {
 
   assert(sp);
 
-  sp->set_body_end(&thd);
+  sp->set_body_end(thd);
 
   sp->m_parser_data.finish_parsing_sp_body(&thd);
 }

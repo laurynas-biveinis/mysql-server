@@ -109,7 +109,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   // A new MEM_ROOT is needed and consumed by the sp_head constructor.
   MEM_ROOT own_root(key_memory_sp_head_main_root, MEM_ROOT_BLOCK_SIZE);
   sp_head sp(std::move(own_root), enum_sp_type::LIBRARY);
-  sp.init_sp_name(thd, m_name);
+  sp.init_sp_name(*thd, m_name);
   sp.m_chistics = &sp_chistics;
 
   mysql_cstring_with_length src_to_parse;
