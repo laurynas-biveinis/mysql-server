@@ -129,7 +129,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
     return true;
   }
 
-  if (thd->slave_thread && is_transaction_empty(thd)) {
+  if (thd->slave_thread && is_transaction_empty(*thd)) {
     my_error(ER_XA_REPLICATION_FILTERS,
              MYF(0));  // Empty XA transactions not allowed
     return true;

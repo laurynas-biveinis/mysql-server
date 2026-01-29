@@ -1550,7 +1550,7 @@ bool is_ha_commit_low_invoking_commit_order(THD *thd, bool all) {
           !thd->is_operating_gtid_table_implicitly &&
           (thd->is_current_stmt_binlog_log_replica_updates_disabled() ||
            thd->is_low_level_commit_ordering_enabled()) &&
-          ending_trans(thd, all));
+          ending_trans(*thd, all));
 }
 
 /**

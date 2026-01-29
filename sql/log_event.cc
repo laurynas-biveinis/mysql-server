@@ -3809,9 +3809,9 @@ Query_log_event::Query_log_event(THD *thd_arg, const char *query_arg,
         thd->lex->is_mixed_stmt_unsafe(
             thd->in_multi_stmt_transaction_mode(),
             thd->variables.binlog_direct_non_trans_update,
-            trans_has_updated_trans_table(thd), thd->tx_isolation) ||
+            trans_has_updated_trans_table(*thd), thd->tx_isolation) ||
         (!thd->variables.binlog_direct_non_trans_update &&
-         trans_has_updated_trans_table(thd))) {
+         trans_has_updated_trans_table(*thd))) {
       event_logging_type = Log_event::EVENT_NORMAL_LOGGING;
       event_cache_type = Log_event::EVENT_TRANSACTIONAL_CACHE;
     } else {

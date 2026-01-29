@@ -2476,7 +2476,7 @@ void binlog_trx_cache_data::truncate(THD *thd, bool all) {
     transaction the cache needs full resetting as there must
     be no other data in it but belonging to the DDL.
   */
-  if (ending_trans(thd, all)) {
+  if (ending_trans(*thd, all)) {
     reset();
   }
   /*
@@ -2739,8 +2739,8 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
     }
   }
 
-  if (ending_trans(&thd, all)) {
-    if (trans_cannot_safely_rollback(&thd)) {
+  if (ending_trans(thd, all)) {
+    if (trans_cannot_safely_rollback(thd)) {
       auto *xs = thd.get_transaction()->xid_state();
       std::string query{"ROLLBACK"};
 
@@ -2991,7 +2991,7 @@ static int binlog_savepoint_rollback(handlerton *, THD &thd, void *sv) {
     non-transactional table. Otherwise, truncate the binlog cache starting
     from the SAVEPOINT command.
   */
-  if (trans_cannot_safely_rollback(&thd)) {
+  if (trans_cannot_safely_rollback(thd)) {
     String log_query;
     if (log_query.append(STRING_WITH_LEN("ROLLBACK TO ")))
       return 1;
@@ -3091,7 +3091,7 @@ static bool binlog_savepoint_rollback_can_release_mdl(handlerton *, THD &thd) {
     SAVEPOINT command. So it should be safe to release MDL acquired
     after SAVEPOINT command in this case.
   */
-  return !trans_cannot_safely_rollback(&thd);
+  return !trans_cannot_safely_rollback(thd);
 }
 
 static bool purge_error_message(THD &thd, int res) {
@@ -3105,29 +3105,29 @@ static bool purge_error_message(THD &thd, int res) {
   return false;
 }
 
-bool is_transaction_empty(THD *thd) {
+bool is_transaction_empty(THD &thd) {
   DBUG_TRACE;
-  int rw_ha_count = check_trx_rw_engines(thd, Transaction_ctx::SESSION);
+  auto rw_ha_count = check_trx_rw_engines(thd, Transaction_ctx::SESSION);
   rw_ha_count += check_trx_rw_engines(thd, Transaction_ctx::STMT);
   return rw_ha_count == 0;
 }
 
-int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope) {
+int check_trx_rw_engines(THD &thd, Transaction_ctx::enum_trx_scope trx_scope) {
   DBUG_TRACE;
 
   int rw_ha_count = 0;
-  auto ha_list = thd->get_transaction()->ha_trx_info(trx_scope);
+  auto ha_list = thd.get_transaction()->ha_trx_info(trx_scope);
 
-  for (auto const &ha_info : ha_list) {
+  for (const auto &ha_info : ha_list) {
     if (ha_info.is_trx_read_write()) ++rw_ha_count;
   }
   return rw_ha_count;
 }
 
-bool is_empty_transaction_in_binlog_cache(const THD *thd) {
+bool is_empty_transaction_in_binlog_cache(const THD &thd) {
   DBUG_TRACE;
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
   if (cache_mngr != nullptr && cache_mngr->has_empty_transaction()) {
     return true;
   }
@@ -3143,8 +3143,8 @@ bool is_empty_transaction_in_binlog_cache(const THD *thd) {
   @return
     @c true if a transactional table was updated, @c false otherwise.
 */
-bool trans_has_updated_trans_table(const THD *thd) {
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+bool trans_has_updated_trans_table(const THD &thd) {
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
 
   return (cache_mngr ? !cache_mngr->trx_cache.is_binlog_empty() : 0);
 }
@@ -3175,7 +3175,7 @@ bool stmt_has_updated_trans_table(Ha_trx_info_list const &ha_list) {
   @return
     @c true if committing a transaction, otherwise @c false.
 */
-bool ending_trans(THD *thd, const bool all) {
+bool ending_trans(const THD &thd, const bool all) {
   return (all || ending_single_stmt_trans(thd, all));
 }
 
@@ -3190,8 +3190,8 @@ bool ending_trans(THD *thd, const bool all) {
     @c true if committing a single statement transaction, otherwise
     @c false.
 */
-bool ending_single_stmt_trans(THD *thd, const bool all) {
-  return (!all && !thd->in_multi_stmt_transaction_mode());
+bool ending_single_stmt_trans(const THD &thd, const bool all) {
+  return (!all && !thd.in_multi_stmt_transaction_mode());
 }
 
 /**
@@ -3201,8 +3201,8 @@ bool ending_single_stmt_trans(THD *thd, const bool all) {
   @return
     @c true if cannot be safely rolled back, @c false otherwise.
 */
-bool trans_cannot_safely_rollback(const THD *thd) {
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+bool trans_cannot_safely_rollback(const THD &thd) {
+  auto *const cache_mngr = thd_get_cache_mngr(thd);
 
   return cache_mngr->trx_cache.cannot_rollback();
 }
@@ -3214,8 +3214,8 @@ bool trans_cannot_safely_rollback(const THD *thd) {
   @return
     @c true if cannot be safely rolled back, @c false otherwise.
 */
-bool stmt_cannot_safely_rollback(const THD *thd) {
-  return thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT);
+bool stmt_cannot_safely_rollback(const THD &thd) {
+  return thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT);
 }
 
 /**
@@ -6166,7 +6166,7 @@ int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD *thd,
     */
     if (cache_data->write_event(pending)) {
       report_cache_write_error(thd, is_transactional);
-      if (check_write_error(thd) && stmt_cannot_safely_rollback(thd))
+      if (check_write_error(thd) && stmt_cannot_safely_rollback(*thd))
         cache_data->set_incident();
       delete pending;
       cache_data->set_pending(nullptr);
@@ -6320,14 +6320,14 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
       change was written into it, the cache is marked as cannot safely
       roll back.
     */
-    if (is_trans_cache && stmt_cannot_safely_rollback(&thd))
+    if (is_trans_cache && stmt_cannot_safely_rollback(thd))
       cache_mngr->trx_cache.set_cannot_rollback();
 
     return false;
 
   err:
     report_cache_write_error(&thd, is_trans_cache);
-    if (check_write_error(&thd) && stmt_cannot_safely_rollback(&thd))
+    if (check_write_error(&thd) && stmt_cannot_safely_rollback(thd))
       cache_data->set_incident();
   }
 
@@ -7205,7 +7205,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
      - We are in a transaction and a full transaction is committed.
     Otherwise, we accumulate the changes.
   */
-  if (!cache_mngr->trx_cache.is_binlog_empty() && ending_trans(&thd, all) &&
+  if (!cache_mngr->trx_cache.is_binlog_empty() && ending_trans(thd, all) &&
       !trx_stuff_logged) {
     const bool real_trans =
         (all || !trn_ctx->is_active(Transaction_ctx::SESSION));
@@ -7922,7 +7922,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     commit. So Stage#0 doesn't maintain separate StageID.
   */
   if (Commit_order_manager::wait_for_its_turn_before_flush_stage(*thd) ||
-      ending_trans(thd, all) ||
+      ending_trans(*thd, all) ||
       Commit_order_manager::get_rollback_status(*thd)) {
     if (Commit_order_manager::wait(*thd)) {
       return thd->commit_error;
@@ -9403,7 +9403,7 @@ int THD::decide_logging_format(Table_ref *tables) {
     */
     const bool multi_stmt_trans = lex->sql_command != SQLCOM_CREATE_TABLE &&
                                   in_multi_stmt_transaction_mode();
-    bool trans_table = trans_has_updated_trans_table(this);
+    auto trans_table = trans_has_updated_trans_table(*this);
     bool binlog_direct = variables.binlog_direct_non_trans_update;
 
     if (lex->is_mixed_stmt_unsafe(multi_stmt_trans, binlog_direct, trans_table,
@@ -9879,11 +9879,11 @@ bool THD::is_dml_gtid_compatible(bool some_transactional_table,
                       "non_transactional_tables_are_tmp=%d "
                       "is_current_stmt_binlog_format_row=%d",
                       some_non_transactional_table, some_transactional_table,
-                      trans_has_updated_trans_table(this),
+                      trans_has_updated_trans_table(*this),
                       non_transactional_tables_are_tmp,
                       is_current_stmt_binlog_format_row()));
   if (some_non_transactional_table &&
-      (some_transactional_table || trans_has_updated_trans_table(this)) &&
+      (some_transactional_table || trans_has_updated_trans_table(*this)) &&
       !(non_transactional_tables_are_tmp &&
         is_current_stmt_binlog_format_row()) &&
       !DBUG_EVALUATE_IF("allow_gtid_unsafe_non_transactional_updates", 1, 0)) {

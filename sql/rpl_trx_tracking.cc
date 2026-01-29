@@ -233,7 +233,7 @@ void Writeset_trx_dependency_tracker::get_dependency(THD &thd,
 
 #ifndef NDEBUG
   /* The writeset of an empty transaction must be empty. */
-  if (is_empty_transaction_in_binlog_cache(&thd)) assert(writeset->size() == 0);
+  if (is_empty_transaction_in_binlog_cache(thd)) assert(writeset->size() == 0);
 
   DBUG_EXECUTE_IF("PKE_assert_single_primary_key_generated_update_fk_sql",
                   assert(writeset->size() == 8););
@@ -254,7 +254,7 @@ void Writeset_trx_dependency_tracker::get_dependency(THD &thd,
          The empty transactions do not need to clear the writeset history, since
          they can be executed in parallel.
        */
-       is_empty_transaction_in_binlog_cache(&thd)) &&
+       is_empty_transaction_in_binlog_cache(thd)) &&
       /*
         'CREATE TABLE ... AS SELECT' is considered a DML, though in reality
         it is DDL + DML, which write-sets do not capture all dependencies.

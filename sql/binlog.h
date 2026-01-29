@@ -1038,7 +1038,7 @@ extern MYSQL_PLUGIN_IMPORT MYSQL_BIN_LOG mysql_bin_log;
   @retval false Otherwise.
 
 **/
-bool is_transaction_empty(THD *thd);
+bool is_transaction_empty(THD &thd);
 /**
   Check if the transaction has no rw flag set for any of the storage engines.
 
@@ -1047,7 +1047,7 @@ bool is_transaction_empty(THD *thd);
 
   @retval the number of engines which have actual changes.
  */
-int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope);
+int check_trx_rw_engines(THD &thd, Transaction_ctx::enum_trx_scope trx_scope);
 
 /**
   Check if at least one of transacaction and statement binlog caches contains
@@ -1061,13 +1061,13 @@ int check_trx_rw_engines(THD *thd, Transaction_ctx::enum_trx_scope trx_scope);
                 contains an empty transaction.
   @retval false Otherwise.
 */
-bool is_empty_transaction_in_binlog_cache(const THD *thd);
-bool trans_has_updated_trans_table(const THD *thd);
+bool is_empty_transaction_in_binlog_cache(const THD &thd);
+bool trans_has_updated_trans_table(const THD &thd);
 bool stmt_has_updated_trans_table(Ha_trx_info_list const &ha_list);
-bool ending_trans(THD *thd, const bool all);
-bool ending_single_stmt_trans(THD *thd, const bool all);
-bool trans_cannot_safely_rollback(const THD *thd);
-bool stmt_cannot_safely_rollback(const THD *thd);
+bool ending_trans(const THD &thd, const bool all);
+bool ending_single_stmt_trans(const THD &thd, const bool all);
+bool trans_cannot_safely_rollback(const THD &thd);
+bool stmt_cannot_safely_rollback(const THD &thd);
 
 int log_loaded_block(IO_CACHE *file);
 
