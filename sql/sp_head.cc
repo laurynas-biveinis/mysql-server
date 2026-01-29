@@ -1938,7 +1938,7 @@ sp_head::~sp_head() {
   this->m_language_stored_program = nullptr;
 }
 
-Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
+Field *sp_head::create_result_field(THD &thd, size_t field_max_length,
                                     const char *field_name_or_null,
                                     TABLE *table) const {
   assert(!m_return_field_def.is_array);
@@ -1952,13 +1952,13 @@ Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
     // sp_head could have a different lifespan than the Field, so we copy the
     // name to the same MEM_ROOT as the Field to ensure that it stays alive as
     // long as the Field itself.
-    field_name = thd->strmake(m_name.str, m_name.length);
+    field_name = thd.strmake(m_name.str, m_name.length);
     if (field_name == nullptr) return nullptr;
   }
 
   // Add 1 for null byte.
   table->record[0] =
-      thd->mem_root->ArrayAlloc<uchar>(m_return_field_def.pack_length() + 1);
+      thd.mem_root->ArrayAlloc<uchar>(m_return_field_def.pack_length() + 1);
   if (table->record[0] == nullptr) return nullptr;
 
   assert(m_return_field_def.auto_flags == Field::NONE);

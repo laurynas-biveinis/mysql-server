@@ -739,7 +739,7 @@ class sp_head {
     @return newly created and initialized Field-instance,
     or NULL in case of error.
   */
-  Field *create_result_field(THD *thd, size_t field_max_length,
+  Field *create_result_field(THD &thd, size_t field_max_length,
                              const char *field_name, TABLE *table) const;
 
   void returns_type(THD &thd, String *result) const;

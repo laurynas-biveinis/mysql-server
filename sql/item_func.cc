@@ -8399,7 +8399,7 @@ bool Item_func_sp::init_result_field(THD *thd) {
   share->table_name = empty_name;
 
   sp_result_field =
-      m_sp->create_result_field(thd, max_length, item_name.ptr(), dummy_table);
+      m_sp->create_result_field(*thd, max_length, item_name.ptr(), dummy_table);
   return sp_result_field == nullptr;
 }
 
