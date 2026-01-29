@@ -370,7 +370,7 @@ bool Events::create_event(THD &thd, Event_parse_data *parse_data,
     return true;
 
   // Acquire exclusive MDL lock.
-  if (lock_object_name(&thd, MDL_key::EVENT, parse_data->dbname.str,
+  if (lock_object_name(thd, MDL_key::EVENT, parse_data->dbname.str,
                        parse_data->name.str))
     return true;
 
@@ -505,7 +505,7 @@ bool Events::update_event(THD &thd, Event_parse_data *parse_data,
                    false, false))
     return true;
 
-  if (lock_object_name(&thd, MDL_key::EVENT, parse_data->dbname.str,
+  if (lock_object_name(thd, MDL_key::EVENT, parse_data->dbname.str,
                        parse_data->name.str))
     return true;
 
@@ -530,7 +530,7 @@ bool Events::update_event(THD &thd, Event_parse_data *parse_data,
       return true;
 
     //  Acquire mdl exclusive lock on target database name.
-    if (lock_object_name(&thd, MDL_key::EVENT, new_dbname->str, new_name->str))
+    if (lock_object_name(thd, MDL_key::EVENT, new_dbname->str, new_name->str))
       return true;
   }
 
@@ -659,7 +659,7 @@ bool Events::drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
     return true;
 
   // Acquire exclusive MDL lock.
-  if (lock_object_name(&thd, MDL_key::EVENT, dbname.str, name.str)) return true;
+  if (lock_object_name(thd, MDL_key::EVENT, dbname.str, name.str)) return true;
 
   DEBUG_SYNC(&thd, "after_acquiring_exclusive_lock_on_the_event");
 
@@ -1225,7 +1225,7 @@ static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
 
   bool error = false;
   for (auto event_info : drop_events_vector) {
-    if (lock_object_name(&thd, MDL_key::EVENT, event_info.first->name().c_str(),
+    if (lock_object_name(thd, MDL_key::EVENT, event_info.first->name().c_str(),
                          event_info.second->name().c_str())) {
       LogErr(WARNING_LEVEL, ER_EVENT_CANT_GET_LOCK_FOR_DROPPING_EVENT,
              event_info.second->name().c_str(),

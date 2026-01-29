@@ -858,7 +858,7 @@ bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
   /* Grab an exclusive MDL lock. */
   const auto mdl_type = get_mdl_type(sp->m_type);
 
-  if (lock_object_name(&thd, mdl_type, sp->m_db.str, sp->m_name.str)) {
+  if (lock_object_name(thd, mdl_type, sp->m_db.str, sp->m_name.str)) {
     my_error(ER_SP_STORE_FAILED, MYF(0), SP_TYPE_STRING(sp->m_type),
              sp->m_name.str);
     return true;
@@ -985,7 +985,7 @@ enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type,
 
   /* Grab an exclusive MDL lock. */
   const auto mdl_type = get_mdl_type(type);
-  if (lock_object_name(&thd, mdl_type, name->m_db.str, name->m_name.str))
+  if (lock_object_name(thd, mdl_type, name->m_db.str, name->m_name.str))
     return SP_DROP_FAILED;
 
   DEBUG_SYNC(&thd, "after_acquiring_mdl_lock_on_routine");
@@ -1120,7 +1120,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
 
   /* Grab an exclusive MDL lock. */
   const auto mdl_type = get_mdl_type(type);
-  if (lock_object_name(&thd, mdl_type, name->m_db.str, name->m_name.str)) {
+  if (lock_object_name(thd, mdl_type, name->m_db.str, name->m_name.str)) {
     my_error(ER_SP_CANT_ALTER, MYF(0), SP_TYPE_STRING(type), name->m_name.str);
     return true;
   }

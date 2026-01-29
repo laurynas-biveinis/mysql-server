@@ -422,7 +422,7 @@ void Event_queue::recalculate_activation_times(THD &thd) {
     bool ret;
     bool event_exists;
 
-    if (lock_object_name(&thd, MDL_key::EVENT, element->m_schema_name.str,
+    if (lock_object_name(thd, MDL_key::EVENT, element->m_schema_name.str,
                          element->m_event_name.str)) {
       continue;
     }
@@ -631,7 +631,7 @@ end:
                         (*event_name)->name.str));
 
     // Acquire exclusive MDL lock on the event and it's parent schema.
-    if (lock_object_name(&thd, MDL_key::EVENT, (*event_name)->dbname.str,
+    if (lock_object_name(thd, MDL_key::EVENT, (*event_name)->dbname.str,
                          (*event_name)->name.str))
       return true;
 
