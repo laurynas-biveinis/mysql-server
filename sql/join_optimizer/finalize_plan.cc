@@ -352,7 +352,7 @@ void ReplaceSelectListWithTempTableFields(
   (Note: The temp-table item replacement infrastructure doesn't support items
   inside subqueries, hence slices).
 */
-bool InitTmpTableSliceRefs(THD *thd, AccessPath *path, JOIN *join) {
+bool InitTmpTableSliceRefs(THD &thd, AccessPath *path, JOIN *join) {
   // These are the only scenarios that use temp table for GROUP BY.
   if (path->type != AccessPath::TEMPTABLE_AGGREGATE &&
       !IsMaterializePathForGroupBy(path))
@@ -363,12 +363,12 @@ bool InitTmpTableSliceRefs(THD *thd, AccessPath *path, JOIN *join) {
   assert(join->ref_items[REF_SLICE_TMP1].is_null());
 
   // Create the tmp table slice from the updated join fields.
-  if (join->alloc_ref_item_slice(*thd, REF_SLICE_TMP1)) return true;
+  if (join->alloc_ref_item_slice(thd, REF_SLICE_TMP1)) return true;
   join->assign_fields_to_slice(REF_SLICE_TMP1);
 
   // Create a slot for backing up a slice, and set that slot as the current
   // slice.
-  if (join->alloc_ref_item_slice(*thd, REF_SLICE_SAVED_BASE)) return true;
+  if (join->alloc_ref_item_slice(thd, REF_SLICE_SAVED_BASE)) return true;
   join->copy_ref_item_slice(REF_SLICE_SAVED_BASE, REF_SLICE_ACTIVE);
   join->current_ref_item_slice = REF_SLICE_SAVED_BASE;
 
@@ -554,7 +554,7 @@ bool UpdateReferencesToMaterializedItems(
         thd, join, *temp_table_param->items_to_copy, applied_replacements);
 
     // Now that the SELECT list is updated, build tmp table slice out of it.
-    if (InitTmpTableSliceRefs(thd, path, join)) return true;
+    if (InitTmpTableSliceRefs(*thd, path, join)) return true;
 
     if (thd->lex->sql_command == SQLCOM_INSERT_SELECT) {
       ReplaceUpdateValuesWithTempTableFields(
@@ -630,20 +630,20 @@ bool UpdateReferencesToMaterializedItems(
   materialization access path coming right after this window, if any,
   so it uses last_window_temp_table as a buffer to hold this.
  */
-bool DelayedCreateTemporaryTable(THD *thd, Query_block *query_block,
+bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
                                  AccessPath *path, bool after_aggregation,
                                  TABLE **last_window_temp_table,
                                  unsigned *num_windows_seen) {
   if (path->type == AccessPath::WINDOW) {
     // Create the temporary table and parameters.
-    Window *window = path->window().window;
+    auto *window = path->window().window;
     assert(path->window().temp_table == nullptr);
     assert(path->window().temp_table_param == nullptr);
     ++*num_windows_seen;
     window->set_is_last(*num_windows_seen ==
                         query_block->join->m_windows.size());
     if ((path->window().temp_table = CreateTemporaryTableFromSelectList(
-             thd, query_block, window, &path->window().temp_table_param,
+             &thd, query_block, window, &path->window().temp_table_param,
              /*after_aggregation=*/true)) == nullptr)
       return true;
     path->window().temp_table_param->m_window = window;
@@ -662,8 +662,8 @@ bool DelayedCreateTemporaryTable(THD *thd, Query_block *query_block,
       } else {
         // All other materializations are of the SELECT list.
         assert(materialized_info.param->m_operands.size() == 1);
-        TABLE *table = CreateTemporaryTableFromSelectList(
-            thd, query_block, nullptr,
+        auto *table = CreateTemporaryTableFromSelectList(
+            &thd, query_block, nullptr,
             &materialized_info.param->m_operands[0].temp_table_param,
             after_aggregation, IsMaterializePathForGroupBy(path),
             IsMaterializePathForDistinct(path));
@@ -672,21 +672,21 @@ bool DelayedCreateTemporaryTable(THD *thd, Query_block *query_block,
             materialized_info.table_path->table_scan().table = table;
       }
 
-      EstimateMaterializeCost(thd, path);
+      EstimateMaterializeCost(&thd, path);
     }
     *last_window_temp_table = nullptr;
   } else if (path->type == AccessPath::STREAM) {
     if (path->stream().table == nullptr) {
       if ((path->stream().table = CreateTemporaryTableFromSelectList(
-               thd, query_block, nullptr, &path->stream().temp_table_param,
+               &thd, query_block, nullptr, &path->stream().temp_table_param,
                after_aggregation)) == nullptr)
         return true;
     }
     *last_window_temp_table = nullptr;
   } else if (path->type == AccessPath::TEMPTABLE_AGGREGATE) {
     if (path->temptable_aggregate().table == nullptr) {
-      TABLE *table = CreateTemporaryTableFromSelectList(
-          thd, query_block, nullptr,
+      auto *table = CreateTemporaryTableFromSelectList(
+          &thd, query_block, nullptr,
           &path->temptable_aggregate().temp_table_param, after_aggregation,
           /*is_group_by=*/true);
       if (table == nullptr) return true;
@@ -702,16 +702,16 @@ bool DelayedCreateTemporaryTable(THD *thd, Query_block *query_block,
 
 /// See FinalizePlanForQueryBlock().
 void FinalizeWindowPath(
-    THD *thd, Query_block *query_block,
+    THD &thd, Query_block *query_block,
     const mem_root_deque<Item *> &original_fields,
     const Mem_root_array<const Func_ptr_array *> &applied_replacements,
     AccessPath *path) {
-  JOIN *join = query_block->join;
-  Temp_table_param *temp_table_param = path->window().temp_table_param;
-  Window *window = path->window().window;
+  auto *join = query_block->join;
+  auto *temp_table_param = path->window().temp_table_param;
+  auto *window = path->window().window;
   for (bool first_replacement = true;
        const Func_ptr_array *earlier_replacement : applied_replacements) {
-    window->apply_temp_table(*thd, *earlier_replacement, first_replacement);
+    window->apply_temp_table(thd, *earlier_replacement, first_replacement);
     first_replacement = false;
   }
   if (path->window().needs_buffering) {
@@ -719,7 +719,7 @@ void FinalizeWindowPath(
     // (with an identical structure) if we are planning twice,
     // for in2exists.
     if (window->frame_buffer() == nullptr) {
-      CreateFramebufferTable(thd, *path->window().temp_table_param,
+      CreateFramebufferTable(&thd, *path->window().temp_table_param,
                              *query_block, original_fields, *join->fields,
                              temp_table_param->items_to_copy, window);
     }
@@ -731,13 +731,13 @@ void FinalizeWindowPath(
       // this replacement, or a less strict version, is done in
       // CreateFramebufferTable().)
       if (func.should_copy(CFT_HAS_WF) || func.should_copy(CFT_WF)) {
-        ReplaceMaterializedItems(thd, func.func(),
+        ReplaceMaterializedItems(&thd, func.func(),
                                  *temp_table_param->items_to_copy,
                                  /*need_exact_match=*/true);
       }
     }
   }
-  window->make_special_rows_cache(*thd, path->window().temp_table);
+  window->make_special_rows_cache(thd, path->window().temp_table);
 }
 
 Item *AddCachesAroundConstantConditions(Item *item) {
@@ -800,14 +800,14 @@ void FinalizeUpdateOrDelete(AccessPath *root_path, table_map target_tables) {
 /// requires row IDs may need to enable row IDs on SORT paths further down in
 /// the tree, so it is not known whether a SORT path should use row IDs or not
 /// until the SORT paths above it has had their Filesort objects created.
-void FinalizeSortPaths(THD *thd, AccessPath *root_path, JOIN *join) {
+void FinalizeSortPaths(THD &thd, AccessPath *root_path, JOIN *join) {
   WalkAccessPaths(
       root_path, join, WalkAccessPathPolicy::ENTIRE_QUERY_BLOCK,
       [&](AccessPath *path, JOIN *) {
         if (path->type == AccessPath::SORT) {
           assert(path->sort().filesort == nullptr);
-          path->sort().filesort = new (thd->mem_root) Filesort(
-              thd, CollectTables(thd, path),
+          path->sort().filesort = new (thd.mem_root) Filesort(
+              &thd, CollectTables(&thd, path),
               /*keep_buffers=*/false, path->sort().order, path->sort().limit,
               path->sort().remove_duplicates, path->sort().force_sort_rowids,
               path->sort().unwrap_rollup);
@@ -943,7 +943,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
        &after_aggregation](AccessPath *path, const JOIN *) {
         if (error) return true;
         if (DelayedCreateTemporaryTable(
-                thd, query_block, path, after_aggregation,
+                *thd, query_block, path, after_aggregation,
                 &last_window_temp_table, &num_windows_seen)) {
           error = true;
           return true;
@@ -956,7 +956,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
           return true;
         }
         if (path->type == AccessPath::WINDOW) {
-          FinalizeWindowPath(thd, query_block, *original_fields,
+          FinalizeWindowPath(*thd, query_block, *original_fields,
                              applied_replacements, path);
         } else if (path->type == AccessPath::AGGREGATE ||
                    path->type == AccessPath::GROUP_INDEX_SKIP_SCAN ||
@@ -997,7 +997,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
 
   if (error) return true;
 
-  FinalizeSortPaths(thd, root_path, join);
+  FinalizeSortPaths(*thd, root_path, join);
 
   return join->push_to_engines();
 }
