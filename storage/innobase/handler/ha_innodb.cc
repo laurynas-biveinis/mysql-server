@@ -3042,11 +3042,11 @@ void innobase_register_trx(handlerton *hton, /* in: Innobase handlerton */
 {
   const ulonglong trx_id = static_cast<ulonglong>(trx_get_id_for_print(trx));
 
-  trans_register_ha(thd, false, hton, &trx_id);
+  trans_register_ha(*thd, false, hton, &trx_id);
 
   if (!trx_is_registered_for_2pc(trx) &&
       thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
-    trans_register_ha(thd, true, hton, &trx_id);
+    trans_register_ha(*thd, true, hton, &trx_id);
   }
 
   trx_register_for_2pc(trx);

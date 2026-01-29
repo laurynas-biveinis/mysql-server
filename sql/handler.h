@@ -7887,7 +7887,7 @@ int ha_savepoint(THD &thd, SAVEPOINT *sv);
 int ha_release_savepoint(THD &thd, SAVEPOINT *sv);
 
 /* these are called by storage engines */
-void trans_register_ha(THD *thd, bool all, handlerton *ht,
+void trans_register_ha(THD &thd, bool all, handlerton *ht,
                        const ulonglong *trxid);
 
 int ha_reset_logs(THD &thd);

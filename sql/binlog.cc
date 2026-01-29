@@ -8457,8 +8457,8 @@ static void register_binlog_handler(THD &thd, bool trx) {
     /*
       Set callbacks in order to be able to call commit or rollback.
     */
-    if (trx) trans_register_ha(&thd, true, binlog_hton, nullptr);
-    trans_register_ha(&thd, false, binlog_hton, nullptr);
+    if (trx) trans_register_ha(thd, true, binlog_hton, nullptr);
+    trans_register_ha(thd, false, binlog_hton, nullptr);
 
     /*
       Set the binary log as read/write otherwise callbacks are not called.

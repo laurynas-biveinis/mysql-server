@@ -1366,10 +1366,10 @@ void ha_pre_dd_shutdown(void) {
     times per transaction.
 
 */
-void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
+void trans_register_ha(THD &thd, bool all, handlerton *ht_arg,
                        const ulonglong *trxid [[maybe_unused]]) {
   Ha_trx_info *ha_info;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
@@ -1382,18 +1382,18 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
       transaction is from replication and in active xa state.
     */
     assert(
-        thd->get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
-        (thd->get_transaction()->xid_state()->has_state(XID_STATE::XA_ACTIVE)));
-    assert(thd->get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
-           (thd->is_binlog_applier() || thd->slave_thread));
+        thd.get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
+        (thd.get_transaction()->xid_state()->has_state(XID_STATE::XA_ACTIVE)));
+    assert(thd.get_ha_data(ht_arg->slot)->ha_ptr_backup == nullptr ||
+           (thd.is_binlog_applier() || thd.slave_thread));
 
-    thd->server_status |= SERVER_STATUS_IN_TRANS;
-    if (thd->tx_read_only)
-      thd->server_status |= SERVER_STATUS_IN_TRANS_READONLY;
+    thd.server_status |= SERVER_STATUS_IN_TRANS;
+    if (thd.tx_read_only)
+      thd.server_status |= SERVER_STATUS_IN_TRANS_READONLY;
     DBUG_PRINT("info", ("setting SERVER_STATUS_IN_TRANS"));
   }
 
-  ha_info = thd->get_ha_data(ht_arg->slot)->ha_info + (all ? 1 : 0);
+  ha_info = thd.get_ha_data(ht_arg->slot)->ha_info + (all ? 1 : 0);
 
   if (ha_info->is_started()) {
     assert(trn_ctx->ha_trx_info(trx_scope));
@@ -1405,7 +1405,7 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
 
   if (ht_arg->prepare == nullptr) trn_ctx->set_no_2pc(trx_scope, true);
 
-  trn_ctx->xid_state()->set_query_id(thd->query_id);
+  trn_ctx->xid_state()->set_query_id(thd.query_id);
 /*
         Register transaction start in performance schema if not done already.
         By doing this, we handle cases when the transaction is started
@@ -1418,15 +1418,15 @@ void trans_register_ha(THD *thd, bool all, handlerton *ht_arg,
    participating transactional storage engine.
 */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi == nullptr && ht_arg->db_type != DB_TYPE_BINLOG &&
-      !thd->is_attachable_transaction_active()) {
+  if (thd.m_transaction_psi == nullptr && ht_arg->db_type != DB_TYPE_BINLOG &&
+      !thd.is_attachable_transaction_active()) {
     const XID *xid = trn_ctx->xid_state()->get_xid();
-    const bool autocommit = !thd->in_multi_stmt_transaction_mode();
-    thd->m_transaction_psi = MYSQL_START_TRANSACTION(
-        &thd->m_transaction_state, xid, trxid, thd->tx_isolation,
-        thd->tx_read_only, autocommit);
-    DEBUG_SYNC(thd, "after_set_transaction_psi_before_set_transaction_gtid");
-    gtid_set_performance_schema_values(thd);
+    const bool autocommit = !thd.in_multi_stmt_transaction_mode();
+    thd.m_transaction_psi = MYSQL_START_TRANSACTION(
+        &thd.m_transaction_state, xid, trxid, thd.tx_isolation,
+        thd.tx_read_only, autocommit);
+    DEBUG_SYNC(&thd, "after_set_transaction_psi_before_set_transaction_gtid");
+    gtid_set_performance_schema_values(&thd);
   }
 #endif
 }

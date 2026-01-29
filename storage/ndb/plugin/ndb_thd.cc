@@ -106,12 +106,12 @@ bool ndb_thd_is_background_thread(const THD *thd) {
 
 void ndb_thd_register_trans(THD *thd, bool register_trans) {
   // Always register for the statement
-  trans_register_ha(thd, false, ndbcluster_hton, nullptr);
+  trans_register_ha(*thd, false, ndbcluster_hton, nullptr);
 
   // Register for the transaction if requested.
   if (register_trans &&
       thd_test_options(thd, OPTION_NOT_AUTOCOMMIT | OPTION_BEGIN)) {
-    trans_register_ha(thd, true, ndbcluster_hton, nullptr);
+    trans_register_ha(*thd, true, ndbcluster_hton, nullptr);
   }
 }
 
