@@ -41,7 +41,7 @@ static auto acquire_library(THD &thd, std::string_view schema,
   assert(name.data()[name.length()] == '\0');
 
   auto access_error = check_routine_access(
-      &thd, EXECUTE_ACL, schema.data(), name.data(), Acl_type::LIBRARY, true);
+      thd, EXECUTE_ACL, schema.data(), name.data(), Acl_type::LIBRARY, true);
   if (access_error) return {};
 
   auto result = static_cast<const dd::Library *>(nullptr);

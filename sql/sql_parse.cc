@@ -2957,7 +2957,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   }
 
   if (sp_automatic_privileges && !opt_noacl &&
-      check_routine_access(&thd, DEFAULT_CREATE_PROC_ACLS, db_name, sp_name,
+      check_routine_access(thd, DEFAULT_CREATE_PROC_ACLS, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type), true)) {
     if (sp_grant_privileges(&thd, db_name, sp_name,
                             enum_sp_type_to_acl_type(sp_type)))
@@ -4473,7 +4473,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (imports_library) {
         auto import_error = false;
         for (const auto &import : *imported_libraries) {
-          if (check_routine_access(thd, EXECUTE_ACL, import.m_db.str,
+          if (check_routine_access(*thd, EXECUTE_ACL, import.m_db.str,
                                    import.m_name.str, Acl_type::LIBRARY,
                                    false)) {
             import_error = true;
@@ -4522,7 +4522,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                        ? enum_sp_type::PROCEDURE
                                        : enum_sp_type::FUNCTION;
 
-      if (check_routine_access(thd, ALTER_PROC_ACL, lex->spname->m_db.str,
+      if (check_routine_access(*thd, ALTER_PROC_ACL, lex->spname->m_db.str,
                                lex->spname->m_name.str,
                                enum_sp_type_to_acl_type(sp_type), false))
         goto error;
@@ -4584,7 +4584,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       const enum_sp_type sp_type = (lex->sql_command == SQLCOM_DROP_PROCEDURE)
                                        ? enum_sp_type::PROCEDURE
                                        : enum_sp_type::FUNCTION;
-      if (check_routine_access(thd, ALTER_PROC_ACL, db, name,
+      if (check_routine_access(*thd, ALTER_PROC_ACL, db, name,
                                enum_sp_type_to_acl_type(sp_type), false))
         goto error;
 

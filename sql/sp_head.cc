@@ -3691,7 +3691,7 @@ bool sp_head::set_security_ctx(THD &thd, Security_context **save_ctx) {
   */
 
   if (*save_ctx &&
-      check_routine_access(&thd, EXECUTE_ACL, m_db.str, m_name.str,
+      check_routine_access(thd, EXECUTE_ACL, m_db.str, m_name.str,
                            enum_sp_type_to_acl_type(m_type), false)) {
     m_security_ctx.restore_security_context(&thd, *save_ctx);
     *save_ctx = nullptr;

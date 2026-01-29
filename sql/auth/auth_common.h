@@ -850,7 +850,7 @@ bool check_one_table_access(THD *thd, Access_bitmask privilege,
                             Table_ref *tables);
 bool check_single_table_access(THD *thd, Access_bitmask privilege,
                                Table_ref *tables, bool no_errors);
-bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,
                           bool no_errors);
 bool check_some_access(THD *thd, Access_bitmask want_access, Table_ref *table);

@@ -1198,7 +1198,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
   if (imported_libraries != nullptr && !imported_libraries->empty()) {
     for (auto &library : *imported_libraries) {
       auto library_name = sp_name{library.m_db, library.m_name, true};
-      if (check_routine_access(&thd, EXECUTE_ACL, library.m_db.str,
+      if (check_routine_access(thd, EXECUTE_ACL, library.m_db.str,
                                library.m_name.str, Acl_type::LIBRARY, true) ||
           sp_exists_library(thd, &library_name)) {
         // Could't find the library or it lacks the permissions.
@@ -2613,7 +2613,7 @@ static bool create_library_string(THD &thd, String *buf, const char *db,
 */
 bool is_import_missing(THD &thd, const sp_name_with_alias &import) {
   auto import_name = sp_name{import.m_db, import.m_name, true};
-  if (check_routine_access(&thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
+  if (check_routine_access(thd, EXECUTE_ACL, import.m_db.str, import.m_name.str,
                            Acl_type::LIBRARY, true))
     return true;
   return sp_exists_library(thd, &import_name);

@@ -1988,7 +1988,7 @@ deny:
   return true;
 }
 
-bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
+bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,
                           bool no_errors) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
@@ -2016,12 +2016,12 @@ bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
     The assert enforce that.
   */
   assert((want_access & CREATE_PROC_ACL) == 0);
-  if (thd->security_context()->check_access(want_access, db))
+  if (thd.security_context()->check_access(want_access, db))
     tables->grant.privilege = want_access;
   else {
     DBUG_PRINT("info", ("Checking routine %s.%s for schema level access.", db,
                         tables->table_name));
-    if (check_access(*thd, want_access, db, &tables->grant.privilege,
+    if (check_access(thd, want_access, db, &tables->grant.privilege,
                      &tables->grant.m_internal, false, no_errors))
 
       return true;
@@ -2029,7 +2029,7 @@ bool check_routine_access(THD *thd, Access_bitmask want_access, const char *db,
 
   DBUG_PRINT("info", ("Checking routine %s.%s for routine level access.", db,
                       tables->table_name));
-  return check_grant_routine(thd, want_access, tables, routine_acl_type,
+  return check_grant_routine(&thd, want_access, tables, routine_acl_type,
                              no_errors);
 }
 

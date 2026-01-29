@@ -175,7 +175,7 @@ Sql_cmd_alter_library::Sql_cmd_alter_library(THD *thd, sp_name *name,
       m_comment{thd->strmake(comment.str, comment.length), comment.length} {}
 
 bool Sql_cmd_alter_library::execute(THD *thd) {
-  if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
+  if (check_routine_access(*thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false))
     return true;
 
@@ -191,7 +191,7 @@ bool Sql_cmd_alter_library::execute(THD *thd) {
 }
 
 bool Sql_cmd_drop_library::execute(THD *thd) {
-  if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
+  if (check_routine_access(*thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false)) {
     return true;
   }

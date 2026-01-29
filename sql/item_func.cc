@@ -8640,7 +8640,7 @@ Field *Item_func_sp::tmp_table_field(TABLE *) {
 bool Item_func_sp::sp_check_access(THD *thd) {
   DBUG_TRACE;
   assert(m_sp);
-  if (check_routine_access(thd, EXECUTE_ACL, m_sp->m_db.str, m_sp->m_name.str,
+  if (check_routine_access(*thd, EXECUTE_ACL, m_sp->m_db.str, m_sp->m_name.str,
                            Acl_type::FUNCTION, false))
     return true;
 
@@ -8673,7 +8673,7 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
         m_name_resolution_ctx->view_error_handler_arg);
 
     const bool res =
-        check_routine_access(thd, EXECUTE_ACL, m_name->m_db.str,
+        check_routine_access(*thd, EXECUTE_ACL, m_name->m_db.str,
                              m_name->m_name.str, Acl_type::FUNCTION, false);
     thd->set_security_context(save_security_ctx);
 
