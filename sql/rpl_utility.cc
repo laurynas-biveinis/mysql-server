@@ -785,7 +785,7 @@ TABLE *table_def::create_conversion_table(THD *thd, Relay_log_info *rli,
 
   conv_table = DBUG_EVALUATE_IF(
       "simulate_out_of_memory_while_creating_temp_table_for_conversion",
-      nullptr, create_tmp_table_from_fields(thd, field_list));
+      nullptr, create_tmp_table_from_fields(*thd, field_list));
 err:
   if (conv_table == nullptr) {
     enum loglevel report_level = INFORMATION_LEVEL;

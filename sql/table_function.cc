@@ -64,7 +64,7 @@ bool Table_function::create_result_table(THD *thd, ulonglong options,
                                          const char *table_alias) {
   assert(table == nullptr);
 
-  table = create_tmp_table_from_fields(thd, *get_field_list(), false, options,
+  table = create_tmp_table_from_fields(*thd, *get_field_list(), false, options,
                                        table_alias);
   return table == nullptr;
 }

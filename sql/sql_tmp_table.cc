@@ -1933,7 +1933,7 @@ err:
     0 if out of memory, TABLE object in case of success
 */
 
-TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
+TABLE *create_tmp_table_from_fields(THD &thd, List<Create_field> &field_list,
                                     bool is_virtual, ulonglong select_options,
                                     const char *alias) {
   uint field_count = field_list.elements;
@@ -1957,7 +1957,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
   if (!is_virtual) {
     m_root = &own_root;
   } else {
-    m_root = thd->mem_root;
+    m_root = thd.mem_root;
   }
 
   if (!multi_alloc_root(m_root, &table, sizeof(*table), &share, sizeof(*share),
@@ -1968,7 +1968,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
 
   new (table) TABLE;
   new (share) TABLE_SHARE;
-  table->init_tmp_table(thd, share, m_root, nullptr, alias, reg_field,
+  table->init_tmp_table(&thd, share, m_root, nullptr, alias, reg_field,
                         blob_field, is_virtual);
 
   /* Create all fields and calculate the total length of record */
@@ -2010,13 +2010,13 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
       that.
     */
     share->rec_buff_length = ALIGN_SIZE(share->reclength + 1);
-    table->record[0] = (uchar *)thd->alloc(share->rec_buff_length);
+    table->record[0] = (uchar *)thd.alloc(share->rec_buff_length);
     if (!table->record[0]) goto error;
     if (null_pack_length) {
       table->null_flags = table->record[0];
       memset(table->record[0], 255, null_pack_length);  // Set null fields
     }
-  } else if (alloc_record_buffers(*thd, table))
+  } else if (alloc_record_buffers(thd, table))
     goto error;
 
   setup_tmp_table_column_bitmaps(table, bitmaps);
@@ -2039,7 +2039,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
   store_record(table, s->default_values);  // Make empty default record
 
   table->s->db_plugin = nullptr;
-  if (setup_tmp_table_handler(*thd, table, select_options, false, false))
+  if (setup_tmp_table_handler(thd, table, select_options, false, false))
     goto error;
 
   return table;

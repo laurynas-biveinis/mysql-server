@@ -58,7 +58,7 @@ TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
                         ulonglong select_options, ha_rows rows_limit,
                         const char *table_alias);
 bool open_tmp_table(TABLE *table);
-TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
+TABLE *create_tmp_table_from_fields(THD &thd, List<Create_field> &field_list,
                                     bool is_virtual = true,
                                     ulonglong select_options = 0,
                                     const char *alias = nullptr);

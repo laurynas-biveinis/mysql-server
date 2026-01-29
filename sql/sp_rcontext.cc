@@ -121,7 +121,7 @@ bool sp_rcontext::init_var_table(THD *thd) {
 
   assert(field_def_lst.elements == m_root_parsing_ctx->max_var_index());
 
-  if (!(m_var_table = create_tmp_table_from_fields(thd, field_def_lst)))
+  if (!(m_var_table = create_tmp_table_from_fields(*thd, field_def_lst)))
     return true;
 
   m_var_table->copy_blobs = true;

@@ -1274,7 +1274,7 @@ bool Aggregator_distinct::setup(THD *thd) {
             : item_sum->decimals,
         item_sum->is_nullable(), item_sum->unsigned_flag, 0);
 
-    if (!(table = create_tmp_table_from_fields(thd, field_list))) return true;
+    if (!(table = create_tmp_table_from_fields(*thd, field_list))) return true;
 
     /* XXX: check that the case of CHAR(0) works OK */
     tree_key_length = table->s->reclength - table->s->null_bytes;
