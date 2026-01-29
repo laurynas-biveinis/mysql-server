@@ -752,7 +752,7 @@ static bool set_trigger_new_row(Parse_context *pc,
   sp->m_cur_instr_trig_field_items.link_in_list(trg_fld,
                                                 &trg_fld->next_trg_field);
 
-  return sp->add_instr(&thd, sp_instr);
+  return sp->add_instr(thd, sp_instr);
 }
 
 /**
@@ -892,7 +892,7 @@ bool PT_set_variable::do_contextualize(Parse_context *pc) {
           sp->instructions(), lex, spv->offset, m_opt_expr, expr_query,
           true);  // The instruction owns its lex.
 
-      return sp_instr == nullptr || sp->add_instr(thd, sp_instr);
+      return sp_instr == nullptr || sp->add_instr(*thd, sp_instr);
     }
   }
 

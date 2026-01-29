@@ -259,7 +259,7 @@ bool sp_create_assignment_instr(THD *thd, const char *expr_end_ptr) {
     sp_instr_stmt *i = new (thd->mem_root)
         sp_instr_stmt(sp->instructions(), lex, set_stmt_query);
 
-    if (!i || sp->add_instr(thd, i)) return true;
+    if (!i || sp->add_instr(*thd, i)) return true;
   }
 
   /* Remember option_type of the currently parsed LEX. */

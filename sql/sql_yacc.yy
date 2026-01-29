@@ -453,7 +453,7 @@ static bool case_stmt_action_then(THD &thd, LEX *lex)
   auto *const i =
     new (thd.mem_root) sp_instr_jump(sp->instructions(), pctx);
 
-  if (!i || sp->add_instr(&thd, i))
+  if (!i || sp->add_instr(thd, i))
     return true;
 
   /*
@@ -4206,7 +4206,7 @@ sp_decl:
                                                      dflt_value_query,
                                                      (i == num_vars - 1));
 
-              if (!is || sp->add_instr(thd, is))
+              if (!is || sp->add_instr(*thd, is))
                 MYSQL_YYABORT;
             }
 
@@ -4252,7 +4252,7 @@ sp_decl:
             sp_instr_hpush_jump *i=
               NEW_PTN sp_instr_hpush_jump(sp->instructions(), handler_pctx, h);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             if ($2 == sp_handler::CONTINUE)
@@ -4287,7 +4287,7 @@ sp_decl:
               sp_instr_hreturn *i=
                 NEW_PTN sp_instr_hreturn(sp->instructions(), pctx);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
             else
@@ -4296,7 +4296,7 @@ sp_decl:
                 NEW_PTN sp_instr_hreturn(sp->instructions(), pctx);
 
               if (i == nullptr ||
-                  sp->add_instr(thd, i) ||
+                  sp->add_instr(*thd, i) ||
                   sp->m_parser_data.add_backpatch_entry(i, pctx->last_label()))
                 MYSQL_YYABORT;
             }
@@ -4373,7 +4373,7 @@ sp_decl:
                                      pctx->current_cursor_count());
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 pctx->add_cursor($2))
             {
               MYSQL_YYABORT;
@@ -4926,7 +4926,7 @@ sp_proc_stmt_statement:
               sp_instr_stmt *i=
                 NEW_PTN sp_instr_stmt(sp->instructions(), lex, query);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
@@ -4984,7 +4984,7 @@ sp_proc_stmt_return:
                                        sp->m_return_field_def.sql_type);
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5047,7 +5047,7 @@ sp_proc_stmt_leave:
             {
               sp_instr_hpop *hpop= NEW_PTN sp_instr_hpop(ip++, pctx);
 
-              if (!hpop || sp->add_instr(thd, hpop))
+              if (!hpop || sp->add_instr(*thd, hpop))
                 MYSQL_YYABORT;
             }
 
@@ -5057,7 +5057,7 @@ sp_proc_stmt_leave:
             {
               sp_instr_cpop *cpop= NEW_PTN sp_instr_cpop(ip++, pctx, n);
 
-              if (!cpop || sp->add_instr(thd, cpop))
+              if (!cpop || sp->add_instr(*thd, cpop))
                 MYSQL_YYABORT;
             }
 
@@ -5066,7 +5066,7 @@ sp_proc_stmt_leave:
             if (!i ||
                 /* Jumping forward */
                 sp->m_parser_data.add_backpatch_entry(i, lab) ||
-                sp->add_instr(thd, i))
+                sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5095,7 +5095,7 @@ sp_proc_stmt_iterate:
             {
               sp_instr_hpop *hpop= NEW_PTN sp_instr_hpop(ip++, pctx);
 
-              if (!hpop || sp->add_instr(thd, hpop))
+              if (!hpop || sp->add_instr(*thd, hpop))
                 MYSQL_YYABORT;
             }
 
@@ -5106,14 +5106,14 @@ sp_proc_stmt_iterate:
             {
               sp_instr_cpop *cpop= NEW_PTN sp_instr_cpop(ip++, pctx, n);
 
-              if (!cpop || sp->add_instr(thd, cpop))
+              if (!cpop || sp->add_instr(*thd, cpop))
                 MYSQL_YYABORT;
             }
 
             /* Jump back */
             sp_instr_jump *i= NEW_PTN sp_instr_jump(ip, pctx, lab->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5136,7 +5136,7 @@ sp_proc_stmt_open:
             sp_instr_copen *i= NEW_PTN sp_instr_copen(sp->instructions(), pctx,
                                                       offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5159,7 +5159,7 @@ sp_proc_stmt_fetch:
             sp_instr_cfetch *i= NEW_PTN sp_instr_cfetch(sp->instructions(),
                                                         pctx, offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
           sp_fetch_list
@@ -5184,7 +5184,7 @@ sp_proc_stmt_close:
             sp_instr_cclose *i=
               NEW_PTN sp_instr_cclose(sp->instructions(), pctx, offset);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         ;
@@ -5273,7 +5273,7 @@ sp_if:
                 sp->m_parser_data.add_backpatch_entry(
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5289,7 +5289,7 @@ sp_if:
 
             sp_instr_jump *i = NEW_PTN sp_instr_jump(sp->instructions(), pctx);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             sp->m_parser_data.do_backpatch(pctx->pop_label(),
@@ -5367,7 +5367,7 @@ simple_case_stmt:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5450,7 +5450,7 @@ simple_when_clause:
                 sp->m_parser_data.add_backpatch_entry(
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5504,7 +5504,7 @@ searched_when_clause:
                 sp->m_parser_data.add_backpatch_entry(
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5530,7 +5530,7 @@ else_clause_opt:
               NEW_PTN
                 sp_instr_error(sp->instructions(), pctx, ER_SP_CASE_NOT_FOUND);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         | ELSE sp_proc_stmts1
@@ -5662,7 +5662,7 @@ sp_block_content:
             {
               sp_instr *i= NEW_PTN sp_instr_hpop(sp->instructions(), pctx);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
@@ -5671,7 +5671,7 @@ sp_block_content:
               sp_instr *i= NEW_PTN sp_instr_cpop(sp->instructions(), pctx,
                                                  $3.curs);
 
-              if (!i || sp->add_instr(thd, i))
+              if (!i || sp->add_instr(*thd, i))
                 MYSQL_YYABORT;
             }
 
@@ -5691,7 +5691,7 @@ sp_unlabeled_control:
             sp_instr_jump *i= NEW_PTN sp_instr_jump(sp->instructions(), pctx,
                                                     pctx->last_label()->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
           }
         | WHILE_SYM                     /*$1*/
@@ -5734,7 +5734,7 @@ sp_unlabeled_control:
                 sp->m_parser_data.add_backpatch_entry(i, pctx->last_label()) ||
                 sp->m_parser_data.new_cont_backpatch() ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;
@@ -5753,7 +5753,7 @@ sp_unlabeled_control:
             sp_instr_jump *i= NEW_PTN sp_instr_jump(sp->instructions(), pctx,
                                                     pctx->last_label()->ip);
 
-            if (!i || sp->add_instr(thd, i))
+            if (!i || sp->add_instr(*thd, i))
               MYSQL_YYABORT;
 
             sp->m_parser_data.do_cont_backpatch(sp->instructions());
@@ -5797,7 +5797,7 @@ sp_unlabeled_control:
                                            pctx->last_label()->ip);
 
             if (i == nullptr ||
-                sp->add_instr(thd, i) ||
+                sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
             {
               MYSQL_YYABORT;

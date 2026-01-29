@@ -3334,8 +3334,8 @@ void sp_head::set_definer(const LEX_CSTRING &user_name,
   m_definer_host.length = host_name.length;
 }
 
-bool sp_head::add_instr(THD *thd, sp_instr *instr) {
-  m_parser_data.process_new_sp_instr(*thd, instr);
+bool sp_head::add_instr(THD &thd, sp_instr *instr) {
+  m_parser_data.process_new_sp_instr(thd, instr);
 
   if (m_type == enum_sp_type::TRIGGER &&
       m_cur_instr_trig_field_items.elements) {

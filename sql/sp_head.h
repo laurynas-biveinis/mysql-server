@@ -682,7 +682,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool add_instr(THD *thd, sp_instr *instr);
+  bool add_instr(THD &thd, sp_instr *instr);
 
   /**
     Returns true if any substatement in the routine directly
