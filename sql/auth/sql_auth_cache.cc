@@ -2163,10 +2163,10 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
   log (because this is expected or temporary condition).
 */
 
-bool is_expected_or_transient_error(THD *thd) {
-  return !thd->get_stmt_da()->is_error() ||  // Interrupted/no error condition.
-         thd->get_stmt_da()->mysql_errno() == ER_TABLE_NOT_LOCKED ||
-         thd->get_stmt_da()->mysql_errno() == ER_LOCK_DEADLOCK;
+bool is_expected_or_transient_error(THD &thd) {
+  return !thd.get_stmt_da()->is_error() ||  // Interrupted/no error condition.
+         thd.get_stmt_da()->mysql_errno() == ER_TABLE_NOT_LOCKED ||
+         thd.get_stmt_da()->mysql_errno() == ER_LOCK_DEADLOCK;
 }
 
 ACL_temporary_lock_state::ACL_temporary_lock_state(
@@ -2368,7 +2368,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
       FLUSH PRIVILEGES under LOCK TABLES) and MDL deadlocks. These errors
       can't occur at start-up and will be reported to user anyway.
     */
-    if (!is_expected_or_transient_error(thd)) {
+    if (!is_expected_or_transient_error(*thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
              thd->get_stmt_da()->message_text());
     }
@@ -2826,7 +2826,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
       OT_BASE_ONLY;
 
   if (open_and_lock_tables(thd, tables, flags)) {
-    if (!is_expected_or_transient_error(thd)) {
+    if (!is_expected_or_transient_error(*thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
              thd->get_stmt_da()->message_text());
     }

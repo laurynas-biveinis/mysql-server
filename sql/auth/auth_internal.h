@@ -347,7 +347,7 @@ bool read_user_application_user_metadata_from_table(LEX_CSTRING user,
                                                     String *metadata_str,
                                                     TABLE *table,
                                                     bool mode_no_backslash);
-bool is_expected_or_transient_error(THD *thd);
+bool is_expected_or_transient_error(THD &thd);
 bool report_missing_user_grant_message(THD *thd, bool user_exists,
                                        const char *user, const char *host,
                                        const char *object_name, int err_code);
