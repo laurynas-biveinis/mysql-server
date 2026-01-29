@@ -947,15 +947,14 @@ void accumulate_statement_cost(const LEX *lex) {
    secondary_engine_pre_prepare_hook_t definition for description of its return
    value.
  */
-bool SecondaryEngineCallPrePrepareHook(THD *thd,
+bool SecondaryEngineCallPrePrepareHook(THD &thd,
                                        const LEX_CSTRING &secondary_engine) {
-  const handlerton *hton =
-      EligibleSecondaryEngineHandlerton(thd, &secondary_engine);
+  const auto *hton = EligibleSecondaryEngineHandlerton(&thd, &secondary_engine);
   if (hton != nullptr) {
-    secondary_engine_pre_prepare_hook_t secondary_engine_pre_prepare_hook =
+    auto *secondary_engine_pre_prepare_hook =
         hton->secondary_engine_pre_prepare_hook;
     if (secondary_engine_pre_prepare_hook != nullptr) {
-      return secondary_engine_pre_prepare_hook(thd);
+      return secondary_engine_pre_prepare_hook(&thd);
     }
   }
   return false;
@@ -970,20 +969,20 @@ bool SecondaryEngineCallPrePrepareHook(THD *thd,
   @return The name of the secondary engine in which the current query can be
   retried, or an empty value if it should not be retried.
 */
-std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
+std::optional<LEX_CSTRING> retry_with_secondary_engine(THD &thd) {
   // Only retry if the current statement is being tentatively
   // optimized for the primary engine.
-  if (thd->secondary_engine_optimization() !=
+  if (thd.secondary_engine_optimization() !=
       Secondary_engine_optimization::PRIMARY_TENTATIVELY)
     return {};
 
-  Sql_cmd *const sql_cmd = thd->lex->m_sql_cmd;
+  auto *const sql_cmd = thd.lex->m_sql_cmd;
   assert(!sql_cmd->using_secondary_storage_engine());
 
   // Don't retry if there is a property of the statement that prevents use of
   // secondary engines.
-  const LEX_CSTRING *secondary_engine =
-      thd->lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
+  const auto *secondary_engine =
+      thd.lex->m_sql_cmd->eligible_secondary_storage_engine(&thd);
 
   if (secondary_engine == nullptr) {
     sql_cmd->disable_secondary_storage_engine();
@@ -998,7 +997,7 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
 
   // Don't retry if there is a property of the environment that prevents use of
   // secondary engines.
-  if (!thd->is_secondary_storage_engine_eligible()) {
+  if (!thd.is_secondary_storage_engine_eligible()) {
     return {};
   }
 
@@ -1008,8 +1007,7 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD *thd) {
 }  // namespace
 
 bool optimize_secondary_engine(THD *thd) {
-  const std::optional<LEX_CSTRING> retry_engine =
-      retry_with_secondary_engine(thd);
+  const auto retry_engine = retry_with_secondary_engine(*thd);
 
   // Calculate the current statement cost. If the statement can be retried in a
   // secondary engine, it is used as input to the decision on whether or not to
@@ -1025,7 +1023,7 @@ bool optimize_secondary_engine(THD *thd) {
 
   if (retry_engine.has_value() &&
       (thd->lex->can_execute_only_in_secondary_engine() ||
-       SecondaryEngineCallPrePrepareHook(thd, *retry_engine))) {
+       SecondaryEngineCallPrePrepareHook(*thd, *retry_engine))) {
     DBUG_EXECUTE_IF("emulate_user_query_kill", {
       thd->get_stmt_da()->set_error_status(thd, ER_QUERY_INTERRUPTED);
       return true;
