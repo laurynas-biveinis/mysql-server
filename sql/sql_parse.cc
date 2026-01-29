@@ -293,11 +293,11 @@ bool command_satisfy_acl_cache_requirement(unsigned command) {
 /**
   Returns true if all tables should be ignored.
 */
-bool all_tables_not_ok(THD *thd, Table_ref *tables) {
-  Rpl_filter *rpl_filter = thd->rli_slave->rpl_filter;
+bool all_tables_not_ok(THD &thd, Table_ref *tables) {
+  auto *rpl_filter = thd.rli_slave->rpl_filter;
 
-  return rpl_filter->is_on() && tables && !thd->sp_runtime_ctx &&
-         !rpl_filter->tables_ok(thd->db().str, tables);
+  return rpl_filter->is_on() && tables && !thd.sp_runtime_ctx &&
+         !rpl_filter->tables_ok(thd.db().str, tables);
 }
 
 bool is_normal_transaction_boundary_stmt(enum_sql_command sql_cmd) {
@@ -378,14 +378,14 @@ inline bool check_database_filters(THD *thd, const char *db,
   return db_ok;
 }
 
-bool some_non_temp_table_to_be_updated(THD *thd, Table_ref *tables) {
+bool some_non_temp_table_to_be_updated(THD &thd, Table_ref *tables) {
   for (Table_ref *table = tables; table; table = table->next_global) {
     assert(table->db && table->table_name);
     /*
       Update on performance_schema and temp tables are allowed
       in readonly mode.
     */
-    if (table->updating && !find_temporary_table(thd, table) &&
+    if (table->updating && !find_temporary_table(&thd, table) &&
         !is_perfschema_db(table->db, table->db_length))
       return true;
   }
@@ -1537,7 +1537,7 @@ static bool deny_updates_if_read_only_option(THD &thd, Table_ref *all_tables) {
 
   const bool update_real_tables =
       ((create_real_tables || rename_tables ||
-        some_non_temp_table_to_be_updated(&thd, all_tables)) &&
+        some_non_temp_table_to_be_updated(thd, all_tables)) &&
        !(create_temp_tables || drop_temp_tables));
 
   const bool create_or_drop_databases =
@@ -3241,7 +3241,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           table->updating = false;
       }
 
-      if (all_tables_not_ok(thd, all_tables)) {
+      if (all_tables_not_ok(*thd, all_tables)) {
         /* we warn the slave SQL thread */
         my_error(ER_REPLICA_IGNORED_TABLE, MYF(0));
         binlog_gtid_end_transaction(*thd);
@@ -3269,7 +3269,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         !(lex->sql_command == SQLCOM_SET_OPTION) &&
         !(lex->sql_command == SQLCOM_DROP_TABLE && lex->drop_temporary &&
           lex->drop_if_exists) &&
-        all_tables_not_ok(thd, all_tables)) {
+        all_tables_not_ok(*thd, all_tables)) {
       /* we warn the slave SQL thread */
       my_error(ER_REPLICA_IGNORED_TABLE, MYF(0));
       binlog_gtid_end_transaction(*thd);
@@ -5508,7 +5508,7 @@ bool mysql_test_parse_for_slave(THD *thd) {
     thd->m_digest = nullptr;
     thd->m_statement_psi = nullptr;
     if (parse_sql(*thd, &parser_state, nullptr) == 0) {
-      if (all_tables_not_ok(thd, lex->query_block->get_table_list()))
+      if (all_tables_not_ok(*thd, lex->query_block->get_table_list()))
         ignorable = true;
       else if (!check_database_filters(thd, thd->db().str, lex->sql_command))
         ignorable = true;

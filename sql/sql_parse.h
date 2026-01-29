@@ -292,8 +292,8 @@ bool is_normal_transaction_boundary_stmt(enum enum_sql_command command);
  */
 bool is_xa_transaction_boundary_stmt(enum enum_sql_command command);
 
-bool all_tables_not_ok(THD *thd, Table_ref *tables);
-bool some_non_temp_table_to_be_updated(THD *thd, Table_ref *tables);
+bool all_tables_not_ok(THD &thd, Table_ref *tables);
+bool some_non_temp_table_to_be_updated(THD &thd, Table_ref *tables);
 
 // TODO: remove after refactoring of ALTER DATABASE:
 bool set_default_charset(HA_CREATE_INFO *create_info,
