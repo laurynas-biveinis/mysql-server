@@ -265,12 +265,12 @@ bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
     1         Error.
  */
 
-bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
+bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
                             bool are_both_users_same) {
   int error = 0;
   ACL_USER *acl_user;
-  LEX *lex = thd->lex;
-  Protocol *protocol = thd->get_protocol();
+  auto *lex = thd.lex;
+  auto *protocol = thd.get_protocol();
   USER_RESOURCES tmp_user_resource;
   enum SSL_type ssl_type;
   const char *ssl_cipher, *x509_issuer, *x509_subject;
@@ -287,41 +287,41 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   Table_ref table_list("mysql", "user", TL_READ, MDL_SHARED_READ_ONLY);
   if (are_both_users_same) {
     hide_password_hash =
-        check_table_access(*thd, SELECT_ACL, &table_list, false, UINT_MAX, true);
+        check_table_access(thd, SELECT_ACL, &table_list, false, UINT_MAX, true);
   }
 
   /*
      Open user table so we later can read the JSON data in the user_attribute
      field. All tables must be opened before the acl_cache_lock
   */
-  if (open_and_lock_tables(thd, &table_list, MYSQL_LOCK_IGNORE_TIMEOUT)) {
-    if (!is_expected_or_transient_error(*thd)) {
+  if (open_and_lock_tables(&thd, &table_list, MYSQL_LOCK_IGNORE_TIMEOUT)) {
+    if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     return true;
   }
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
-    close_thread_tables(thd);
+    close_thread_tables(&thd);
     return true;
   }
 
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   if (table_intact.check(table_list.table, ACL_TABLES::TABLE_USER)) {
-    close_thread_tables(thd);
+    close_thread_tables(&thd);
     return true;
   }
 
   if (!(acl_user =
             find_acl_user(user_name->host.str, user_name->user.str, true))) {
     String wrong_users;
-    log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+    log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
              "User account does not exist");
     my_error(ER_CANNOT_USER, MYF(0), "SHOW CREATE USER",
              wrong_users.c_ptr_safe());
-    close_thread_tables(thd);
+    close_thread_tables(&thd);
     return true;
   }
   /* fill in plugin, auth_str from acl_user */
@@ -338,7 +338,7 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
 
   /* fill in details related to MFA methods */
   if (acl_user->m_mfa)
-    acl_user->m_mfa->get_info_for_query_rewrite(thd, user_name);
+    acl_user->m_mfa->get_info_for_query_rewrite(&thd, user_name);
   /* make a copy of user resources, ssl and password expire attributes */
   tmp_user_resource = lex->mqh;
   lex->mqh = acl_user->user_resource;
@@ -406,10 +406,10 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   strxmov(buff, "CREATE USER for ", user_name->user.str, "@",
           user_name->host.str, NullS);
   field->item_name.set(buff);
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(field);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     error = 1;
     goto err;
   }
@@ -428,16 +428,16 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
         Make sure we reallocate the default_roles list when using it outside of
         parser code so it has the same mem root as its items.
       */
-      lex->default_roles = new (thd->mem_root) List<LEX_USER>;
+      lex->default_roles = new (thd.mem_root) List<LEX_USER>;
       for (auto &&role : default_roles) {
-        if (!(tmp_user = make_lex_string_root(thd->mem_root, role.first.str,
+        if (!(tmp_user = make_lex_string_root(thd.mem_root, role.first.str,
                                               role.first.length)) ||
-            !(tmp_host = make_lex_string_root(thd->mem_root, role.second.str,
+            !(tmp_host = make_lex_string_root(thd.mem_root, role.second.str,
                                               role.second.length))) {
           error = 1;
           goto err;
         }
-        LEX_USER *lex_role = LEX_USER::alloc(thd, tmp_user, tmp_host);
+        LEX_USER *lex_role = LEX_USER::alloc(&thd, tmp_user, tmp_host);
         if (lex_role == nullptr) {
           error = 1;
           goto err;
@@ -452,19 +452,19 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
     String metadata_str;
     if (read_user_application_user_metadata_from_table(
             user_name->user, user_name->host, &metadata_str, table_list.table,
-            thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)) {
+            thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)) {
       error = 1;
       goto err;
     }
     Show_user_params show_user_params(
-        hide_password_hash, thd->variables.print_identified_with_as_hex,
+        hide_password_hash, thd.variables.print_identified_with_as_hex,
         &metadata_str);
     /*
       By disabling instrumentation, we're requesting a rewrite to our
       local buffer, sql_text. The value on the THD and those seen in
       instrumentation remain unchanged.
     */
-    mysql_rewrite_acl_query(thd, sql_text, Consumer_type::STDOUT,
+    mysql_rewrite_acl_query(&thd, sql_text, Consumer_type::STDOUT,
                             &show_user_params, false);
   }
 
@@ -477,7 +477,7 @@ bool mysql_show_create_user(THD *thd, LEX_USER *user_name,
   }
 
 err:
-  close_thread_tables(thd);
+  close_thread_tables(&thd);
   lex->default_roles = old_default_roles;
   /* restore user resources, ssl and password expire attributes */
   lex->mqh = tmp_user_resource;
@@ -487,7 +487,7 @@ err:
   lex->x509_subject = x509_subject;
 
   lex->alter_password = alter_info;
-  if (!thd->get_stmt_da()->is_error()) my_eof(*thd);
+  if (!thd.get_stmt_da()->is_error()) my_eof(thd);
   return error;
 }
 

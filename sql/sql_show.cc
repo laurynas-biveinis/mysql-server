@@ -458,7 +458,7 @@ bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
                      sctx->priv_host().str);
   if (are_both_users_same ||
       !check_access(*thd, SELECT_ACL, "mysql", nullptr, nullptr, true, false))
-    return mysql_show_create_user(thd, show_user, are_both_users_same);
+    return mysql_show_create_user(*thd, show_user, are_both_users_same);
   return false;
 }
 

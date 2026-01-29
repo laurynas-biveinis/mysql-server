@@ -4323,7 +4323,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                          sctx->priv_host().str);
       if (are_both_users_same || !check_access(*thd, SELECT_ACL, "mysql",
                                                nullptr, nullptr, true, false))
-        res = mysql_show_create_user(thd, show_user, are_both_users_same);
+        res = mysql_show_create_user(*thd, show_user, are_both_users_same);
       break;
     }
     case SQLCOM_BEGIN:
