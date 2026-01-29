@@ -67,7 +67,7 @@ bool create_ondisk_from_heap(THD &thd, TABLE *table, int error,
                              bool *is_duplicate);
 void close_tmp_table(TABLE *table);
 void free_tmp_table(TABLE *table);
-TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
+TABLE *create_duplicate_weedout_tmp_table(THD &thd, uint uniq_tuple_length_arg,
                                           SJ_TMP_TABLE *sjtbl);
 bool setup_tmp_table_handler(THD &thd, TABLE *table, ulonglong select_options,
                              bool force_disk_table = false,

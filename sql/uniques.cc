@@ -996,7 +996,7 @@ void Unique_on_insert::reset(bool reinit) {
 bool Unique_on_insert::init() {
   // If it's first run and table haven't been created yet - create it
   if (!m_table && !(m_table = create_duplicate_weedout_tmp_table(
-                        current_thd, m_size, nullptr)))
+                        *current_thd, m_size, nullptr)))
     return true; /* purecov: inspected */
   return false;
 }

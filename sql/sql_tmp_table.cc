@@ -1713,7 +1713,7 @@ TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
     NULL on error
 */
 
-TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
+TABLE *create_duplicate_weedout_tmp_table(THD &thd, uint uniq_tuple_length_arg,
                                           SJ_TMP_TABLE *sjtbl) {
   TABLE *table;
   TABLE_SHARE *share;
@@ -1757,7 +1757,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
   /* STEP 3: Create TABLE description */
   new (table) TABLE;
   memset(reg_field, 0, sizeof(Field *) * 3);
-  table->init_tmp_table(thd, share, &own_root, nullptr, "weedout-tmp",
+  table->init_tmp_table(&thd, share, &own_root, nullptr, "weedout-tmp",
                         reg_field, blob_field, false);
   uint reclength = 0;
   uint null_count = 0;
@@ -1767,7 +1767,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
     Field_longlong *field_ll = new (&share->mem_root)
         Field_longlong(sizeof(ulonglong), false, "<hash_field>", true);
     if (!field_ll) {
-      assert(thd->is_fatal_error());
+      assert(thd.is_fatal_error());
       goto err;  // Got OOM
     }
     // Mark hash_field as NOT NULL
@@ -1786,7 +1786,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
       For the sake of uniformity, always use Field_varstring (although we could
       use Field_string for shorter keys)
     */
-    field = new (thd->mem_root) Field_varstring(
+    field = new (thd.mem_root) Field_varstring(
         uniq_tuple_length_arg, false, "rowids", share, &my_charset_bin);
     if (!field) return nullptr;
     field->table = table;
@@ -1808,7 +1808,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
 
   /* See also create_tmp_table() */
   table->s->db_plugin = nullptr;
-  if (setup_tmp_table_handler(*thd, table, 0LL, unique_constraint_via_hash_field,
+  if (setup_tmp_table_handler(thd, table, 0LL, unique_constraint_via_hash_field,
                               false))
     goto err;
 
@@ -1819,7 +1819,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
   share->null_bytes = null_pack_length;
   share->null_fields = null_count;
 
-  if (alloc_record_buffers(*thd, table)) goto err;
+  if (alloc_record_buffers(thd, table)) goto err;
   setup_tmp_table_column_bitmaps(table, bitmaps);
 
   null_flags = table->record[0];
@@ -1879,12 +1879,12 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
     table->key_info->name = "weedout_key";
   }
 
-  if (thd->is_fatal_error())  // If end of memory
+  if (thd.is_fatal_error())  // If end of memory
     goto err;
 
   set_real_row_type(table);
 
-  if (instantiate_tmp_table(*thd, table)) goto err;
+  if (instantiate_tmp_table(thd, table)) goto err;
 
   return table;
 

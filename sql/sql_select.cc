@@ -1488,7 +1488,7 @@ SJ_TMP_TABLE *create_sj_tmp_table(THD &thd, JOIN *join,
     sjtbl->null_bits = jt_null_bits;
     sjtbl->null_bytes = (jt_null_bits + 7) / 8;
     sjtbl->tmp_table = create_duplicate_weedout_tmp_table(
-        &thd, sjtbl->rowid_len + sjtbl->null_bytes, sjtbl);
+        thd, sjtbl->rowid_len + sjtbl->null_bytes, sjtbl);
     if (sjtbl->tmp_table == nullptr) return nullptr;
     if (sjtbl->tmp_table->hash_field)
       sjtbl->tmp_table->file->ha_index_init(0, false);
