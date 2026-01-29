@@ -238,7 +238,7 @@ namespace {
   @param run_after_commit In the case of a commit being issued, whether or
                           not to run the `after_commit` hook.
  */
-void finish_transaction_in_engines(THD *thd, bool all, bool run_after_commit);
+void finish_transaction_in_engines(THD &thd, bool all, bool run_after_commit);
 }  // namespace
 
 /**
@@ -2489,12 +2489,12 @@ void binlog_trx_cache_data::truncate(THD *thd, bool all) {
   thd->clear_binlog_table_maps();
 }
 
-inline enum xa_option_words get_xa_opt(THD *thd) {
-  enum xa_option_words xa_opt = XA_NONE;
-  switch (thd->lex->sql_command) {
+inline enum xa_option_words get_xa_opt(const THD &thd) {
+  auto xa_opt = XA_NONE;
+  switch (thd.lex->sql_command) {
     case SQLCOM_XA_COMMIT:
       xa_opt =
-          static_cast<Sql_cmd_xa_commit *>(thd->lex->m_sql_cmd)->get_xa_opt();
+          static_cast<Sql_cmd_xa_commit *>(thd.lex->m_sql_cmd)->get_xa_opt();
       break;
     default:
       break;
@@ -2546,7 +2546,7 @@ int MYSQL_BIN_LOG::write_xa_to_cache(THD *thd) {
   assert(thd->lex->sql_command == SQLCOM_XA_COMMIT ||
          thd->lex->sql_command == SQLCOM_XA_ROLLBACK);
 
-  if (get_xa_opt(thd) == XA_ONE_PHASE) return 0;
+  if (get_xa_opt(*thd) == XA_ONE_PHASE) return 0;
 
   auto xid_state = thd->get_transaction()->xid_state();
   if (!xid_state->is_binlogged())
@@ -7197,7 +7197,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
     stmt_stuff_logged = true;
   }
 
-  bool one_phase = get_xa_opt(&thd) == XA_ONE_PHASE;
+  auto one_phase = get_xa_opt(thd) == XA_ONE_PHASE;
 
   /*
     We commit the transaction if:
@@ -7585,7 +7585,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
     bool all = head->get_transaction()->m_flags.real_commit;
     assert(!head->get_transaction()->m_flags.commit_low ||
            head->get_transaction()->m_flags.ready_preempt);
-    ::finish_transaction_in_engines(head, all, false);
+    ::finish_transaction_in_engines(*head, all, false);
     DBUG_PRINT("debug", ("commit_error: %d, commit_pending: %s",
                          head->commit_error, YESNO(head->tx_commit_pending)));
   }
@@ -7757,7 +7757,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
   auto committed_low = thd->get_transaction()->m_flags.commit_low;
 
   assert(thd->commit_error != THD::CE_COMMIT_ERROR);
-  ::finish_transaction_in_engines(thd, all, false);
+  ::finish_transaction_in_engines(*thd, all, false);
 
   // If the ordered commit didn't updated the GTIDs for this thd yet
   // at process_commit_stage_queue (i.e. --binlog-order-commits=0)
@@ -10738,13 +10738,13 @@ int THD::binlog_query(THD::enum_binlog_query_type qtype, const char *query_arg,
 }
 
 namespace {
-void finish_transaction_in_engines(THD *thd, bool all, bool run_after_commit) {
-  if (thd->get_transaction()->m_flags.commit_low) {
-    if (trx_coordinator::commit_in_engines(*thd, all, run_after_commit))
-      thd->commit_error = THD::CE_COMMIT_ERROR;
-  } else if (is_xa_rollback(*thd)) {
-    if (trx_coordinator::rollback_in_engines(*thd, all))
-      thd->commit_error = THD::CE_COMMIT_ERROR;
+void finish_transaction_in_engines(THD &thd, bool all, bool run_after_commit) {
+  if (thd.get_transaction()->m_flags.commit_low) {
+    if (trx_coordinator::commit_in_engines(thd, all, run_after_commit))
+      thd.commit_error = THD::CE_COMMIT_ERROR;
+  } else if (is_xa_rollback(thd)) {
+    if (trx_coordinator::rollback_in_engines(thd, all))
+      thd.commit_error = THD::CE_COMMIT_ERROR;
   }
 }
 }  // namespace
