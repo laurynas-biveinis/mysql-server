@@ -834,8 +834,8 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *cond);
 const ACL_internal_schema_access *get_cached_schema_access(
     GRANT_INTERNAL_INFO *grant_internal_info, const char *schema_name);
 
-bool lock_tables_precheck(THD *thd, Table_ref *tables);
-bool create_table_precheck(THD *thd, Table_ref *tables,
+bool lock_tables_precheck(THD &thd, Table_ref *tables);
+bool create_table_precheck(THD &thd, Table_ref *tables,
                            Table_ref *create_table);
 bool check_fk_parent_table_access(THD *thd, HA_CREATE_INFO *create_info,
                                   Alter_info *alter_info);

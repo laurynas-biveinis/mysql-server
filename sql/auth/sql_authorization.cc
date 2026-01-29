@@ -1727,14 +1727,14 @@ const ACL_internal_table_access *IS_internal_schema_access::lookup(
   @retval true  - Failure.
 */
 
-bool lock_tables_precheck(THD *thd, Table_ref *tables) {
-  Table_ref *first_not_own_table = thd->lex->first_not_own_table();
+bool lock_tables_precheck(THD &thd, Table_ref *tables) {
+  auto *first_not_own_table = thd.lex->first_not_own_table();
 
   for (Table_ref *table = tables; table != first_not_own_table && table;
        table = table->next_global) {
     if (is_temporary_table(table)) continue;
 
-    if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, table, false, 1,
+    if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, table, false, 1,
                            false))
       return true;
   }
@@ -1755,9 +1755,9 @@ bool lock_tables_precheck(THD *thd, Table_ref *tables) {
     true   Error
 */
 
-bool create_table_precheck(THD *thd, Table_ref *tables,
+bool create_table_precheck(THD &thd, Table_ref *tables,
                            Table_ref *create_table) {
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   Query_block *query_block = lex->query_block;
   Access_bitmask want_priv;
   bool error = true;  // Error message is given
@@ -1773,7 +1773,7 @@ bool create_table_precheck(THD *thd, Table_ref *tables,
                   : (CREATE_ACL |
                      (query_block->field_list_is_empty() ? 0 : INSERT_ACL));
 
-  if (check_access(*thd, want_priv, create_table->db,
+  if (check_access(thd, want_priv, create_table->db,
                    &create_table->grant.privilege,
                    &create_table->grant.m_internal, false, false))
     goto err;
@@ -1815,27 +1815,27 @@ bool create_table_precheck(THD *thd, Table_ref *tables,
       Bug#12771903.
     */
 
-    if (check_table_access(*thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
+    if (check_table_access(thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
                            lex->create_info->merge_list.first, false, UINT_MAX,
                            false))
       goto err;
   }
 
   if (want_priv != CREATE_TMP_ACL &&
-      check_grant(thd, want_priv, create_table, false, 1, false))
+      check_grant(&thd, want_priv, create_table, false, 1, false))
     goto err;
 
   if (!query_block->fields.empty()) {
     /* Check permissions for used tables in CREATE TABLE ... SELECT */
     if (tables &&
-        check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
+        check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
       goto err;
   } else if (lex->create_info->options & HA_LEX_CREATE_TABLE_LIKE) {
-    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
       goto err;
   }
 
-  if (check_fk_parent_table_access(thd, lex->create_info, lex->alter_info))
+  if (check_fk_parent_table_access(&thd, lex->create_info, lex->alter_info))
     goto err;
 
   error = false;

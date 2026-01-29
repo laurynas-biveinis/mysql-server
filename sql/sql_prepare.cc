@@ -1072,7 +1072,7 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
   Table_ref *create_table = lex->query_tables;
   DBUG_TRACE;
 
-  if (create_table_precheck(thd, query_expression_tables, create_table))
+  if (create_table_precheck(*thd, query_expression_tables, create_table))
     return true;
 
   auto cleanup_se_guard = create_scope_guard(

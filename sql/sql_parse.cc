@@ -3946,7 +3946,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
       if (open_temporary_tables(thd, all_tables)) goto error;
 
-      if (lock_tables_precheck(thd, all_tables)) goto error;
+      if (lock_tables_precheck(*thd, all_tables)) goto error;
 
       thd->variables.option_bits |= OPTION_TABLE_LOCK;
 

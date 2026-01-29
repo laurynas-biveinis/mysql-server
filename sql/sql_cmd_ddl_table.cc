@@ -164,7 +164,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
   }
 
   if (!thd->is_plugin_fake_ddl()) {
-    if (create_table_precheck(thd, query_expression_tables, create_table))
+    if (create_table_precheck(*thd, query_expression_tables, create_table))
       return true;
   }
 
