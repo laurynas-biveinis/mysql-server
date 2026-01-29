@@ -2511,7 +2511,7 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
   const bool on_create_user_priv =
       thd->security_context()->check_access(CREATE_USER_ACL, "", true);
   if (check_global_access(*thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
-  if (mysql_drop_user(thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
+  if (mysql_drop_user(*thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
                       !on_create_user_priv))
     return true;
   my_ok(*thd);

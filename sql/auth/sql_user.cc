@@ -3113,24 +3113,24 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
   @retval true       Error
 */
 
-bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
+bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
                      bool on_drop_role_priv) {
   int result = 0;
   String wrong_users;
   LEX_USER *user_name, *tmp_user_name;
   List_iterator<LEX_USER> user_list(list);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
   bool transactional_tables;
   std::set<LEX_USER *> audit_users;
   DBUG_TRACE;
   DBUG_EXECUTE_IF("test_acl_race_condition", {
     assert(!debug_sync_set_action(
-        *thd, STRING_WITH_LEN("now WAIT_FOR map_inserted NO_CLEAR_EVENT")));
+        thd, STRING_WITH_LEN("now WAIT_FOR map_inserted NO_CLEAR_EVENT")));
   });
 
   /* check if DROP user is allowed on this user list or not. */
-  if (check_orphaned_definers(*thd, list)) return true;
+  if (check_orphaned_definers(thd, list)) return true;
 
   /*
     Make sure that none of the authids we're about to drop is used as a
@@ -3146,24 +3146,24 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   /* DROP USER may be skipped on replication client. */
-  if ((result = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((result = open_grant_tables(&thd, tables, &transactional_tables)))
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     Lock_state_list modified_user_lock_state_list;
 
-    if (check_system_user_privilege(thd, list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
@@ -3178,15 +3178,15 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
         std::string out;
         authid.auth_str(&out);
         my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
-        commit_and_close_mysql_tables(thd);
+        commit_and_close_mysql_tables(&thd);
         return true;
       }
     }
     user_list.rewind();
-    thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+    thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
     while ((tmp_user_name = user_list++)) {
-      if (!(user_name = get_current_user(*thd, tmp_user_name))) {
+      if (!(user_name = get_current_user(thd, tmp_user_name))) {
         result = 1;
         continue;
       }
@@ -3197,7 +3197,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
 
       audit_users.insert(tmp_user_name);
 
-      const int ret = handle_grant_data(*thd, tables, true, user_name, nullptr,
+      const int ret = handle_grant_data(thd, tables, true, user_name, nullptr,
                                         on_drop_role_priv);
       if (ret <= 0) {
         if (ret < 0) {
@@ -3206,13 +3206,13 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
         }
         if (if_exists) {
           String warn_user;
-          log_user(thd, &warn_user, user_name, false,
+          log_user(&thd, &warn_user, user_name, false,
                    nullptr);  // a specific error message
           push_warning_printf(
-              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
         } else {
-          log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
+          log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }
@@ -3225,9 +3225,9 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     rebuild_cached_acl_users_for_name();
     clear_and_init_db_cache(); /* Clear privilege cache */
 
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       String operation_str;
-      if (thd->query_plan.get_command() == SQLCOM_DROP_ROLE) {
+      if (thd.query_plan.get_command() == SQLCOM_DROP_ROLE) {
         operation_str.append("DROP ROLE");
       } else {
         operation_str.append("DROP USER");
@@ -3236,22 +3236,22 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
                wrong_users.c_ptr_safe());
     }
 
-    if (!thd->is_error())
+    if (!thd.is_error())
       result =
-          populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
+          populate_roles_caches(&thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
     result =
-        log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
+        log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
                                false, true, &modified_user_lock_state_list);
 
     {
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *audit_user;
       for (LEX_USER *one_user : audit_users) {
-        if ((audit_user = get_current_user(*thd, one_user)))
+        if ((audit_user = get_current_user(thd, one_user)))
           mysql_event_tracking_authentication_notify(
-              thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_DROP),
-              thd->is_error(), audit_user->user.str, audit_user->host.str,
+              &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_DROP),
+              thd.is_error(), audit_user->user.str, audit_user->host.str,
               audit_user->first_factor_auth_info.plugin.str,
               is_role_id(audit_user), nullptr, nullptr);
       }
@@ -3260,10 +3260,10 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(thd, SQLCOM_DROP_USER, &list);
+    acl_notify_htons(&thd, SQLCOM_DROP_USER, &list);
   }
 
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   return result;
 }
 
