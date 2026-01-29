@@ -62,7 +62,7 @@ enum class enum_column_types;
    false   OK
    true    Error
 */
-bool open_table_def(THD *thd, TABLE_SHARE *share, const dd::Table &table_def);
+bool open_table_def(THD &thd, TABLE_SHARE *share, const dd::Table &table_def);
 
 /**
   Read the table definition from the data-dictionary.
@@ -82,7 +82,7 @@ bool open_table_def(THD *thd, TABLE_SHARE *share, const dd::Table &table_def);
    false   OK
    true    Error
 */
-bool open_table_def_suppress_invalid_meta_data(THD *thd, TABLE_SHARE *share,
+bool open_table_def_suppress_invalid_meta_data(THD &thd, TABLE_SHARE *share,
                                                const dd::Table &table_def);
 
 /* Map from new to old field type. */
@@ -124,7 +124,7 @@ bool is_suitable_for_primary_key(KEY_PART_INFO *key_part, Field *table_field);
    false   OK
    true    Error
 */
-bool open_view_def(THD *thd, TABLE_SHARE *share,
+bool open_view_def(THD &thd, TABLE_SHARE *share,
                    const dd::Abstract_table *abstract_table);
 
 #endif  // DD_TABLE_SHARE_INCLUDED

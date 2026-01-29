@@ -839,12 +839,12 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
         my_error(ER_NO_SUCH_TABLE, MYF(0), share->db.str,
                  share->table_name.str);
       else {
-        open_table_err = open_view_def(thd, share, abstract_table);
+        open_table_err = open_view_def(*thd, share, abstract_table);
       }
     } else {
       assert(abstract_table->type() == dd::enum_table_type::BASE_TABLE);
       open_table_err = open_table_def(
-          thd, share, *dynamic_cast<const dd::Table *>(abstract_table));
+          *thd, share, *dynamic_cast<const dd::Table *>(abstract_table));
 
       /*
         Update the table share with meta data from the schema object to
@@ -7653,7 +7653,7 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   init_tmp_table_share(*thd, share, saved_cache_key, key_length,
                        strend(saved_cache_key) + 1, tmp_path, nullptr);
 
-  bool error = open_table_def(thd, share, table_def);
+  bool error = open_table_def(*thd, share, table_def);
   DBUG_EXECUTE_IF(
       "bug38625494", if (!error) {
         error = true;

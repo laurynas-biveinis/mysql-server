@@ -713,7 +713,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     std::unique_ptr<TABLE_SHARE, decltype(free_share_lambda)> free_share_guard(
         &share, free_share_lambda);
 
-    error = open_table_def(thd, &share, *table_def);
+    error = open_table_def(*thd, &share, *table_def);
 
     if (!error) {
       /*

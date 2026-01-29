@@ -5378,7 +5378,7 @@ int ha_create_table(THD *thd, const char *path, const char *db,
 
   init_tmp_table_share(*thd, &share, db, 0, table_name, path, nullptr);
 
-  if (open_table_def(thd, &share, *table_def)) goto err;
+  if (open_table_def(*thd, &share, *table_def)) goto err;
 
 #ifdef HAVE_PSI_TABLE_INTERFACE
   share.m_psi = PSI_TABLE_CALL(get_table_share)(temp_table, &share);
@@ -5483,7 +5483,7 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   TABLE_SHARE share;
   init_tmp_table_share(*thd, &share, db, 0, name, path, nullptr);
 
-  if (open_table_def(thd, &share, *table_def)) return 3;
+  if (open_table_def(*thd, &share, *table_def)) return 3;
 
   TABLE table;
   // When db_stat is 0, we can pass nullptr as dd::Table since it won't be used.
