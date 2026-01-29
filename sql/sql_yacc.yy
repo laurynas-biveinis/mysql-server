@@ -4710,7 +4710,7 @@ simple_target_specification:
 
             $$=
               create_item_for_sp_var(
-                thd, to_lex_cstring($1), nullptr,
+                *thd, to_lex_cstring($1), nullptr,
                 sp->m_parser_data.get_current_stmt_start_ptr(),
                 @1.raw.start,
                 @1.raw.end);
@@ -17020,7 +17020,7 @@ revoke:
             LEX *lex= Lex;
             lex->grant_if_exists = $2;
             Lex->ignore_unknown_user = $9;
-            if (apply_privileges(YYTHD, *$3))
+            if (apply_privileges(*YYTHD, *$3))
               MYSQL_YYABORT;
             lex->sql_command= (lex->grant == GLOBAL_ACLS) ? SQLCOM_REVOKE_ALL
                                                           : SQLCOM_REVOKE;
@@ -17087,7 +17087,7 @@ grant:
           {
             LEX *lex= Lex;
             lex->sql_command= SQLCOM_GRANT;
-            if (apply_privileges(YYTHD, *$2))
+            if (apply_privileges(*YYTHD, *$2))
               MYSQL_YYABORT;
 
             if ($4 != Acl_type::TABLE && !lex->columns.is_empty())

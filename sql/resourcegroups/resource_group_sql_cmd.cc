@@ -356,7 +356,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
                                  num_vcpus))
     return true;
 
-  if (validate_resource_group_priority(thd, &m_priority, m_name,
+  if (validate_resource_group_priority(*thd, &m_priority, m_name,
                                        resource_group->type()))
     return true;
 

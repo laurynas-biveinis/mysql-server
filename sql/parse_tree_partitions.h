@@ -238,7 +238,7 @@ class PT_partition_engine : public PT_partition_option {
   bool do_contextualize(Partition_parse_context *pc) override {
     if (super::do_contextualize(pc)) return true;
 
-    return resolve_engine(pc->thd, name, false,  // partition can't be temporary
+    return resolve_engine(*pc->thd, name, false,  // partition can't be temporary
                           false, &pc->curr_part_elem->engine_type);
   }
 };

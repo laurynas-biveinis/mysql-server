@@ -79,14 +79,14 @@
 
   @return An Item_splocal object representing the SP variable, or NULL on error.
 */
-Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
+Item_splocal *create_item_for_sp_var(THD &thd, LEX_CSTRING name,
                                      sp_variable *spv,
                                      const char *query_start_ptr,
                                      const char *start, const char *end) {
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   size_t spv_pos_in_query = 0;
   size_t spv_len_in_query = 0;
-  sp_pcontext *pctx = lex->get_sp_current_parsing_ctx();
+  auto *pctx = lex->get_sp_current_parsing_ctx();
 
   /* If necessary, look for the variable. */
   if (pctx && !spv) spv = pctx->find_variable(name.str, name.length, false);
@@ -113,7 +113,7 @@ Item_splocal *create_item_for_sp_var(THD *thd, LEX_CSTRING name,
     spv_len_in_query = end - start;
   }
 
-  Item_splocal *item = new (thd->mem_root) Item_splocal(
+  auto *item = new (thd.mem_root) Item_splocal(
       name, spv->offset, spv->type, spv_pos_in_query, spv_len_in_query);
 
 #ifndef NDEBUG
@@ -288,20 +288,20 @@ bool sp_create_assignment_instr(THD &thd, const char *expr_end_ptr) {
   @note **) If @c strict if false and engine is unknown, the function outputs
             a warning, sets @c ret to NULL and returns false (success).
 */
-bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
+bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
                     bool strict, handlerton **ret) {
-  plugin_ref plugin = ha_resolve_by_name(thd, &name, is_temp_table);
+  auto *plugin = ha_resolve_by_name(&thd, &name, is_temp_table);
   if (plugin) {
     *ret = plugin_data<handlerton *>(plugin);
     return false;
   }
 
-  if (strict || !is_engine_substitution_allowed(thd)) {
+  if (strict || !is_engine_substitution_allowed(&thd)) {
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), name.str);
     return true;
   }
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-                      ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), name.str);
+  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
+                      ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), name.str);
   *ret = nullptr;
   return false;
 }
@@ -318,22 +318,22 @@ bool resolve_engine(THD *thd, const LEX_CSTRING &name, bool is_temp_table,
 */
 
 bool apply_privileges(
-    THD *thd, const Mem_root_array<class PT_role_or_privilege *> &privs) {
-  LEX *const lex = thd->lex;
+    THD &thd, const Mem_root_array<class PT_role_or_privilege *> &privs) {
+  auto *const lex = thd.lex;
 
-  for (PT_role_or_privilege *p : privs) {
-    Privilege *privilege = p->get_privilege(thd);
+  for (auto *p : privs) {
+    auto *privilege = p->get_privilege(&thd);
     if (privilege == nullptr) return true;
 
     if (privilege->type == Privilege::DYNAMIC) {
       // We can push a reference to the PT object since it will have the same
       // life time as our dynamic_privileges list.
-      LEX_CSTRING *grant =
-          static_cast<LEX_CSTRING *>(thd->alloc(sizeof(LEX_CSTRING)));
+      auto *grant =
+          static_cast<LEX_CSTRING *>(thd.alloc(sizeof(LEX_CSTRING)));
       grant->str = static_cast<Dynamic_privilege *>(privilege)->ident.str;
       grant->length = static_cast<Dynamic_privilege *>(privilege)->ident.length;
-      char *s = static_cast<Dynamic_privilege *>(privilege)->ident.str;
-      char *s_end =
+      auto *s = static_cast<Dynamic_privilege *>(privilege)->ident.str;
+      auto *s_end =
           s + static_cast<Dynamic_privilege *>(privilege)->ident.length;
       while (s != s_end) {
         *s = my_toupper(system_charset_info, *s);
@@ -342,17 +342,17 @@ bool apply_privileges(
       lex->dynamic_privileges.push_back(grant);
     } else {
       auto grant = static_cast<Static_privilege *>(privilege)->grant;
-      auto columns = static_cast<Static_privilege *>(privilege)->columns;
+      auto *columns = static_cast<Static_privilege *>(privilege)->columns;
 
       if (columns == nullptr)
         lex->grant |= grant;
       else {
         for (auto &c : *columns) {
-          auto new_str =
-              new (thd->mem_root) String(c.str, c.length, system_charset_info);
+          auto *new_str =
+              new (thd.mem_root) String(c.str, c.length, system_charset_info);
           if (new_str == nullptr) return true;
           List_iterator<LEX_COLUMN> iter(lex->columns);
-          class LEX_COLUMN *point;
+          LEX_COLUMN *point;
           while ((point = iter++)) {
             if (!my_strcasecmp(system_charset_info, point->column.ptr(),
                                new_str->ptr()))
@@ -362,7 +362,7 @@ bool apply_privileges(
           if (point)
             point->rights |= grant;
           else {
-            LEX_COLUMN *col = new (thd->mem_root) LEX_COLUMN(*new_str, grant);
+            auto *col = new (thd.mem_root) LEX_COLUMN(*new_str, grant);
             if (col == nullptr) return true;
             lex->columns.push_back(col);
           }
@@ -384,10 +384,10 @@ bool validate_vcpu_range(const resourcegroups::Range &range) {
   return false;
 }
 
-bool validate_resource_group_priority(THD *thd, int *priority,
+bool validate_resource_group_priority(THD &thd, int *priority,
                                       const LEX_CSTRING &name,
                                       const resourcegroups::Type &type) {
-  auto mgr_ptr = resourcegroups::Resource_group_mgr::instance();
+  auto *mgr_ptr = resourcegroups::Resource_group_mgr::instance();
   if (mgr_ptr->thread_priority_available()) {
     int min = resourcegroups::platform::min_thread_priority_value();
     int max = resourcegroups::platform::max_thread_priority_value();
@@ -403,8 +403,8 @@ bool validate_resource_group_priority(THD *thd, int *priority,
       return true;
     }
   } else if (*priority != 0) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ATTRIBUTE_IGNORED,
-                        ER_THD(thd, ER_ATTRIBUTE_IGNORED), "thread_priority",
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_ATTRIBUTE_IGNORED,
+                        ER_THD(&thd, ER_ATTRIBUTE_IGNORED), "thread_priority",
                         "using default value");
     *priority = 0;
   }

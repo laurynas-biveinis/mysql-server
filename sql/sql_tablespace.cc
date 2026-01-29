@@ -312,7 +312,7 @@ bool get_stmt_hton(THD *thd, const LEX_CSTRING &engine, const char *object_name,
                    const char *statement, handlerton **htonp) {
   handlerton *hton = nullptr;
   if (engine.str != nullptr &&
-      resolve_engine(thd, engine, false, false, &hton)) {
+      resolve_engine(*thd, engine, false, false, &hton)) {
     return true;
   }
   if (hton == nullptr || hton->state != SHOW_OPTION_YES) {

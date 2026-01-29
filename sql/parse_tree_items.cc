@@ -424,7 +424,7 @@ bool PTI_simple_ident_ident::do_itemize(Parse_context *pc, Item **res) {
     }
 
     *res = create_item_for_sp_var(
-        &thd, ident, spv, sp->m_parser_data.get_current_stmt_start_ptr(),
+        thd, ident, spv, sp->m_parser_data.get_current_stmt_start_ptr(),
         raw.start, raw.end);
     lex->safe_to_cache_query = false;
   } else {
@@ -721,8 +721,8 @@ bool PTI_int_splocal::do_itemize(Parse_context *pc, Item **res) {
   const char *query_start_ptr =
       sp ? sp->m_parser_data.get_current_stmt_start_ptr() : nullptr;
 
-  Item_splocal *v =
-      create_item_for_sp_var(pc->thd, m_name, nullptr, query_start_ptr,
+  auto *v =
+      create_item_for_sp_var(*pc->thd, m_name, nullptr, query_start_ptr,
                              m_location.raw.start, m_location.raw.end);
   if (v == nullptr) {
     return true;  // undefined variable or OOM

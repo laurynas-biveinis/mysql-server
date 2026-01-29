@@ -2462,7 +2462,7 @@ bool PT_create_table_engine_option::do_contextualize(
   pc->create_info->used_fields |= HA_CREATE_USED_ENGINE;
   pc->create_info->used_fields |= HA_CREATE_USED_EXPLICIT_ENGINE;
   const bool is_temp_table = pc->create_info->options & HA_LEX_CREATE_TMP_TABLE;
-  if (resolve_engine(pc->thd, engine, is_temp_table, false,
+  if (resolve_engine(*pc->thd, engine, is_temp_table, false,
                      &pc->create_info->db_type)) {
     return true;
   }
@@ -2878,7 +2878,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
 
     MYSQL_LEX_CSTRING engine_name_str = {.str = engine_name,
                                          .length = strlen(engine_name)};
-    if (resolve_engine(thd, engine_name_str, false, false,
+    if (resolve_engine(*thd, engine_name_str, false, false,
                        &pc2.create_info->db_type)) {
       return nullptr;  // Error in resolving engine
     }
@@ -3203,13 +3203,13 @@ Sql_cmd *PT_show_databases::make_cmd(THD *thd) {
 }
 
 Sql_cmd *PT_show_engine_logs::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+  auto *lex = thd->lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
   lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
@@ -3217,13 +3217,13 @@ Sql_cmd *PT_show_engine_logs::make_cmd(THD *thd) {
 }
 
 Sql_cmd *PT_show_engine_mutex::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+  auto *lex = thd->lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
   lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
@@ -3231,13 +3231,13 @@ Sql_cmd *PT_show_engine_mutex::make_cmd(THD *thd) {
 }
 
 Sql_cmd *PT_show_engine_status::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+  auto *lex = thd->lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
   lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
@@ -5433,7 +5433,7 @@ Sql_cmd *PT_create_resource_group::make_cmd(THD *thd) {
     return nullptr;
 
   if (has_priority &&
-      validate_resource_group_priority(thd, &sql_cmd.m_priority, sql_cmd.m_name,
+      validate_resource_group_priority(*thd, &sql_cmd.m_priority, sql_cmd.m_name,
                                        sql_cmd.m_type))
     return nullptr;
 
