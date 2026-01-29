@@ -509,7 +509,7 @@ bool Foreign_key_error_handler::handle_condition(
                       fk->referenced_table_db.length,
                       fk->referenced_table_name.str,
                       fk->referenced_table_name.length, TL_READ);
-      if (check_some_access(m_thd, TABLE_OP_ACLS, &table) ||
+      if (check_some_access(*m_thd, TABLE_OP_ACLS, &table) ||
           ((&table)->grant.privilege & TABLE_OP_ACLS) == 0) {
         my_error(ER_NO_REFERENCED_ROW_2, MYF(0), "");
         return true;
@@ -523,7 +523,7 @@ bool Foreign_key_error_handler::handle_condition(
                       fk_p->referencing_table_db.length,
                       fk_p->referencing_table_name.str,
                       fk_p->referencing_table_name.length, TL_READ);
-      if (check_some_access(m_thd, TABLE_OP_ACLS, &table) ||
+      if (check_some_access(*m_thd, TABLE_OP_ACLS, &table) ||
           ((&table)->grant.privilege & TABLE_OP_ACLS) == 0) {
         my_error(ER_ROW_IS_REFERENCED_2, MYF(0), "");
         return true;

@@ -422,7 +422,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
     */
     DBUG_PRINT("debug",
                ("tbl->grant.privilege: %" PRIx32, tbl->grant.privilege));
-    if (check_some_access(thd, TABLE_OP_ACLS, tbl) ||
+    if (check_some_access(*thd, TABLE_OP_ACLS, tbl) ||
         (tbl->grant.privilege & TABLE_OP_ACLS) == 0) {
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
                thd->security_context()->priv_user().str,

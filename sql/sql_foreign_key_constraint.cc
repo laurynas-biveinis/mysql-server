@@ -170,7 +170,7 @@ static std::string build_fk_error_message(THD &thd, bool check_child_access,
                         const LEX_CSTRING &tbl_name) -> bool {
     Table_ref table(db_name.str, db_name.length, tbl_name.str, tbl_name.length,
                     TL_READ);
-    if (check_some_access(&thd, TABLE_OP_ACLS, &table) ||
+    if (check_some_access(thd, TABLE_OP_ACLS, &table) ||
         (table.grant.privilege & TABLE_OP_ACLS) == 0) {
       return true;
     }

@@ -853,7 +853,7 @@ bool check_single_table_access(THD *thd, Access_bitmask privilege,
 bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,
                           bool no_errors);
-bool check_some_access(THD *thd, Access_bitmask want_access, Table_ref *table);
+bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table);
 bool has_full_view_routine_access(THD *thd, const char *db,
                                   const char *definer_user,
                                   const char *definer_host);

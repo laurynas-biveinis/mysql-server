@@ -378,7 +378,7 @@ bool create_view_precheck(THD &thd, Table_ref *tables, Table_ref *view,
       continue;
     }
 
-    if (check_some_access(&thd, VIEW_ANY_ACL, tbl)) {
+    if (check_some_access(thd, VIEW_ANY_ACL, tbl)) {
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "ANY",
                thd.security_context()->priv_user().str,
                thd.security_context()->priv_host().str, tbl->table_name);

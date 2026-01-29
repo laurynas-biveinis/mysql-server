@@ -2045,16 +2045,16 @@ bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
     1  error
 */
 
-bool check_some_access(THD *thd, Access_bitmask want_access, Table_ref *table) {
+bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table) {
   Access_bitmask access;
   DBUG_TRACE;
 
   /* This loop will work as long as we have less than 32 privileges */
   for (access = 1; access < want_access; access <<= 1) {
     if (access & want_access) {
-      if (!check_access(*thd, access, table->db, &table->grant.privilege,
+      if (!check_access(thd, access, table->db, &table->grant.privilege,
                         &table->grant.m_internal, false, true) &&
-          !check_grant(thd, access, table, false, 1, true))
+          !check_grant(&thd, access, table, false, 1, true))
         return false;
     }
   }
