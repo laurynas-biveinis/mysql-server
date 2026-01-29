@@ -2743,15 +2743,15 @@ bool sp_head::init_external_routine(
   return false;
 }
 
-bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
+bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
                                Field *return_value_fld) {
   ulonglong binlog_save_options = 0;
-  bool need_binlog_call = false;
+  auto need_binlog_call = false;
   uint arg_no;
-  sp_rcontext *parent_sp_runtime_ctx = thd->sp_runtime_ctx;
+  auto *const parent_sp_runtime_ctx = thd.sp_runtime_ctx;
   char buf[STRING_BUFFER_USUAL_SIZE];
   String binlog_buf(buf, sizeof(buf), &my_charset_bin);
-  bool err_status = false;
+  auto err_status = false;
   /*
     Prepare arena and memroot for objects which lifetime is whole
     duration of function call (sp_rcontext, it's tables and items,
@@ -2771,26 +2771,26 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   DBUG_PRINT("info", ("function %s", m_name.str));
 
   // Resetting THD::where to its default value
-  thd->where = THD::DEFAULT_WHERE;
+  thd.where = THD::DEFAULT_WHERE;
 
   /*
     Re-validate the argument count to verify the Stored Function definition has
     not changed since preparation.
   */
-  uint params = m_root_parsing_ctx->context_var_count();
+  const auto params = m_root_parsing_ctx->context_var_count();
   if (argcount != params) {
     my_error(ER_SP_WRONG_NO_OF_ARGS, MYF(0), "FUNCTION", m_qname.str, params,
              argcount);
     return true;
   }
 
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
-  sp_rcontext *func_runtime_ctx =
-      sp_rcontext::create(thd, m_root_parsing_ctx, return_value_fld);
+  auto *const func_runtime_ctx =
+      sp_rcontext::create(&thd, m_root_parsing_ctx, return_value_fld);
 
   if (!func_runtime_ctx) {
-    thd->swap_query_arena(backup_arena, &call_arena);
+    thd.swap_query_arena(backup_arena, &call_arena);
     err_status = true;
     goto err_with_cleanup;
   }
@@ -2803,7 +2803,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     memory which they will allocate during calculation long after
     this function call will be finished (e.g. in Item::cleanup()).
   */
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
   /*
     Pass arguments.
@@ -2817,7 +2817,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     assert(argp[arg_no]->fixed);
 
     err_status =
-        func_runtime_ctx->set_variable(thd, false, arg_no, &(argp[arg_no]));
+        func_runtime_ctx->set_variable(&thd, false, arg_no, &(argp[arg_no]));
     if (err_status) goto err_with_cleanup;
   }
 
@@ -2826,8 +2826,8 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     each substatement be binlogged its way.
   */
   need_binlog_call = mysql_bin_log.is_open() &&
-                     (thd->variables.option_bits & OPTION_BIN_LOG) &&
-                     !thd->is_current_stmt_binlog_format_row();
+                     (thd.variables.option_bits & OPTION_BIN_LOG) &&
+                     !thd.is_current_stmt_binlog_format_row();
 
   /*
     Remember the original arguments for unrolled replication of functions
@@ -2839,9 +2839,9 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   if (need_binlog_call) {
     binlog_buf.length(0);
     binlog_buf.append(STRING_WITH_LEN("SELECT "));
-    append_identifier(thd, &binlog_buf, m_db.str, m_db.length);
+    append_identifier(&thd, &binlog_buf, m_db.str, m_db.length);
     binlog_buf.append('.');
-    append_identifier(thd, &binlog_buf, m_name.str, m_name.length);
+    append_identifier(&thd, &binlog_buf, m_name.str, m_name.length);
     binlog_buf.append('(');
     for (arg_no = 0; arg_no < argcount; arg_no++) {
       String str_value_holder;
@@ -2849,7 +2849,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
 
       if (arg_no) binlog_buf.append(',');
 
-      str_value = sp_get_item_value(*thd, func_runtime_ctx->get_item(arg_no),
+      str_value = sp_get_item_value(thd, func_runtime_ctx->get_item(arg_no),
                                     &str_value_holder);
 
       if (str_value)
@@ -2860,17 +2860,17 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
     binlog_buf.append(')');
   }
 
-  thd->sp_runtime_ctx = func_runtime_ctx;
+  thd.sp_runtime_ctx = func_runtime_ctx;
 
   Security_context *save_security_ctx;
-  if (set_security_ctx(*thd, &save_security_ctx)) {
+  if (set_security_ctx(thd, &save_security_ctx)) {
     err_status = true;
     goto err_with_cleanup;
   }
 
   if (need_binlog_call) {
     query_id_t q;
-    thd->user_var_events.clear();
+    thd.user_var_events.clear();
     /*
       In case of artificially constructed events for function calls
       we have separate union for each such event and hence can't use
@@ -2884,12 +2884,12 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
       each invocation.
     */
     q = atomic_global_query_id;
-    mysql_bin_log.start_union_events(thd, q + 1);
-    binlog_save_options = thd->variables.option_bits;
-    thd->variables.option_bits &= ~OPTION_BIN_LOG;
+    mysql_bin_log.start_union_events(&thd, q + 1);
+    binlog_save_options = thd.variables.option_bits;
+    thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
 
-  opt_trace_disable_if_no_stored_proc_func_access(thd, this);
+  opt_trace_disable_if_no_stored_proc_func_access(&thd, this);
 
   /*
     Switch to call arena/mem_root so objects like sp_cursor or
@@ -2899,7 +2899,7 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
           sp_rcontext and allocate all these objects (and sp_rcontext
           itself) on it directly rather than juggle with arenas.
   */
-  thd->swap_query_arena(call_arena, &backup_arena);
+  thd.swap_query_arena(call_arena, &backup_arena);
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;
@@ -2908,60 +2908,60 @@ bool sp_head::execute_function(THD *thd, Item **argp, uint argcount,
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(thd, true) : execute_external_routine(thd);
+    err_status = is_sql() ? execute(&thd, true) : execute_external_routine(&thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
 #endif
 
-  thd->swap_query_arena(backup_arena, &call_arena);
+  thd.swap_query_arena(backup_arena, &call_arena);
 
   if (need_binlog_call) {
-    mysql_bin_log.stop_union_events(thd);
-    thd->variables.option_bits = binlog_save_options;
-    if (thd->binlog_evt_union.unioned_events) {
-      int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
-      Query_log_event qinfo(thd, binlog_buf.ptr(), binlog_buf.length(),
-                            thd->binlog_evt_union.unioned_events_trans, false,
+    mysql_bin_log.stop_union_events(&thd);
+    thd.variables.option_bits = binlog_save_options;
+    if (thd.binlog_evt_union.unioned_events) {
+      const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+      Query_log_event qinfo(&thd, binlog_buf.ptr(), binlog_buf.length(),
+                            thd.binlog_evt_union.unioned_events_trans, false,
                             false, errcode);
       if (mysql_bin_log.write_event(&qinfo) &&
-          thd->binlog_evt_union.unioned_events_trans) {
-        push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+          thd.binlog_evt_union.unioned_events_trans) {
+        push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                      "Invoked ROUTINE modified a transactional table but MySQL "
                      "failed to reflect this change in the binary log");
         err_status = true;
       }
-      thd->user_var_events.clear();
+      thd.user_var_events.clear();
       /* Forget those values, in case more function calls are binlogged: */
-      thd->stmt_depends_on_first_successful_insert_id_in_prev_stmt = false;
-      thd->auto_inc_intervals_in_cur_stmt_for_binlog.clear();
+      thd.stmt_depends_on_first_successful_insert_id_in_prev_stmt = false;
+      thd.auto_inc_intervals_in_cur_stmt_for_binlog.clear();
     }
   }
 
   if (!err_status) {
     /* We need result only in function but not in trigger */
 
-    if (!thd->sp_runtime_ctx->is_return_value_set()) {
+    if (!thd.sp_runtime_ctx->is_return_value_set()) {
       my_error(ER_SP_NORETURNEND, MYF(0), m_name.str);
       err_status = true;
     }
   }
 
-  m_security_ctx.restore_security_context(thd, save_security_ctx);
+  m_security_ctx.restore_security_context(&thd, save_security_ctx);
 
 err_with_cleanup:
   if (func_runtime_ctx != nullptr) ::destroy_at(func_runtime_ctx);
   call_arena.free_items();
   call_mem_root.Clear();
-  thd->sp_runtime_ctx = parent_sp_runtime_ctx;
+  thd.sp_runtime_ctx = parent_sp_runtime_ctx;
 
   /*
     If not inside a procedure and a function printing warning
     messages.
   */
-  if (need_binlog_call && thd->sp_runtime_ctx == nullptr &&
-      !thd->binlog_evt_union.do_union)
-    thd->issue_unsafe_warnings();
+  if (need_binlog_call && thd.sp_runtime_ctx == nullptr &&
+      !thd.binlog_evt_union.do_union)
+    thd.issue_unsafe_warnings();
 
   return err_status;
 }

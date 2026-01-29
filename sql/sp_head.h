@@ -653,7 +653,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute_function(THD *thd, Item **args, uint argcount,
+  bool execute_function(THD &thd, Item **args, uint argcount,
                         Field *return_fld);
 
   /**

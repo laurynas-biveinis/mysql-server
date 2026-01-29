@@ -8577,7 +8577,7 @@ bool Item_func_sp::execute_impl(THD *thd) {
     function call into binlog.
   */
   thd->reset_sub_statement_state(&statement_state, SUB_STMT_FUNCTION);
-  err_status = m_sp->execute_function(thd, args, arg_count, sp_result_field);
+  err_status = m_sp->execute_function(*thd, args, arg_count, sp_result_field);
   thd->restore_sub_statement_state(&statement_state);
 
 error:
