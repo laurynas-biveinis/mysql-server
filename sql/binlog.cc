@@ -3229,20 +3229,20 @@ bool stmt_cannot_safely_rollback(const THD &thd) {
   @retval false success
   @retval true failure
 */
-bool purge_source_logs_to_file(THD *thd, const char *to_log) {
+bool purge_source_logs_to_file(THD &thd, const char *to_log) {
   // first run the purge validations
   auto [is_invalid, invalid_error] = check_purge_conditions(mysql_bin_log);
-  if (is_invalid) return purge_error_message(*thd, invalid_error);
+  if (is_invalid) return purge_error_message(thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{thd};
+  Shared_backup_lock_guard backup_lock{&thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
     case Shared_backup_lock_guard::Lock_result::not_locked:
-      return purge_error_message(*thd, LOG_INFO_BACKUP_LOCK);
+      return purge_error_message(thd, LOG_INFO_BACKUP_LOCK);
     case Shared_backup_lock_guard::Lock_result::oom:
-      return purge_error_message(*thd, LOG_INFO_MEM);
+      return purge_error_message(thd, LOG_INFO_MEM);
   }
 
   char search_file_name[FN_REFLEN];
@@ -3254,8 +3254,8 @@ bool purge_source_logs_to_file(THD *thd, const char *to_log) {
   auto purge_error = mysql_bin_log.purge_logs(
       search_file_name, include_to_log, need_index_lock, need_update_threads,
       nullptr, auto_purge);
-  ha_binlog_index_purge_wait(*thd);
-  return purge_error_message(*thd, purge_error);
+  ha_binlog_index_purge_wait(thd);
+  return purge_error_message(thd, purge_error);
 }
 
 /**
@@ -3269,29 +3269,29 @@ bool purge_source_logs_to_file(THD *thd, const char *to_log) {
   @retval false success
   @retval true failure
 */
-bool purge_source_logs_before_date(THD *thd, time_t purge_time) {
+bool purge_source_logs_before_date(THD &thd, time_t purge_time) {
   // first run the purge validations
   const auto [is_invalid, invalid_error] =
       check_purge_conditions(mysql_bin_log);
-  if (is_invalid) return purge_error_message(*thd, invalid_error);
+  if (is_invalid) return purge_error_message(thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{thd};
+  Shared_backup_lock_guard backup_lock{&thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
     case Shared_backup_lock_guard::Lock_result::not_locked:
-      return purge_error_message(*thd, LOG_INFO_BACKUP_LOCK);
+      return purge_error_message(thd, LOG_INFO_BACKUP_LOCK);
     case Shared_backup_lock_guard::Lock_result::oom:
-      return purge_error_message(*thd, LOG_INFO_MEM);
+      return purge_error_message(thd, LOG_INFO_MEM);
   }
 
   // purge
   constexpr auto auto_purge{false};
   auto purge_error =
       mysql_bin_log.purge_logs_before_date(purge_time, auto_purge);
-  ha_binlog_index_purge_wait(*thd);
-  return purge_error_message(*thd, purge_error);
+  ha_binlog_index_purge_wait(thd);
+  return purge_error_message(thd, purge_error);
 }
 
 /*
