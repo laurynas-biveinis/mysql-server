@@ -2370,35 +2370,35 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   return error;
 }
 
-int ha_prepare_low(THD *thd, bool all) {
+int ha_prepare_low(THD &thd, bool all) {
   DBUG_TRACE;
   int error = 0;
   const Transaction_ctx::enum_trx_scope trx_scope =
       all ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
-  auto ha_list = thd->get_transaction()->ha_trx_info(trx_scope);
+  auto ha_list = thd.get_transaction()->ha_trx_info(trx_scope);
 
   if (ha_list) {
     for (auto const &ha_info : ha_list) {
       if (!ha_info.is_trx_read_write() &&  // Do not call two-phase commit if
                                            // transaction is read-only
-          !thd_holds_xa_transaction(*thd))  // but only if is not an XA
+          !thd_holds_xa_transaction(thd))  // but only if is not an XA
                                             // transaction
         continue;
 
-      auto ht = ha_info.ht();
-      const auto err = ht->prepare(ht, *thd, all);
+      auto *ht = ha_info.ht();
+      const auto err = ht->prepare(ht, thd, all);
       if (err) {
         if (!thd_holds_xa_transaction(
-                *thd)) {  // If XA PREPARE, let error be handled by caller
+                thd)) {  // If XA PREPARE, let error be handled by caller
           char errbuf[MYSQL_ERRMSG_SIZE];
           my_error(ER_ERROR_DURING_COMMIT, MYF(0), err,
                    my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
         }
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_prepare_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_prepare_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_prepare_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_prepare_count++;
 
       if (error) break;
     }

@@ -260,7 +260,7 @@ int TC_LOG_DUMMY::rollback(THD &thd, bool all) {
 
 int TC_LOG_DUMMY::prepare(THD &thd, bool all) {
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_prepare_in_engines");
-  const int error = ha_prepare_low(&thd, all);
+  const int error = ha_prepare_low(thd, all);
   if (error != 0) return error;
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_ha_prepare_low");
   return trx_coordinator::set_prepared_in_tc_in_engines(thd, all);
@@ -523,7 +523,7 @@ int TC_LOG_MMAP::rollback(THD &thd, bool all) {
 
 int TC_LOG_MMAP::prepare(THD &thd, bool all) {
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_prepare_in_engines");
-  const int error = ha_prepare_low(&thd, all);
+  const int error = ha_prepare_low(thd, all);
   if (error != 0) return error;
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_ha_prepare_low");
   return trx_coordinator::set_prepared_in_tc_in_engines(thd, all);

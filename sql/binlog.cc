@@ -7071,7 +7071,7 @@ int MYSQL_BIN_LOG::prepare(THD &thd, bool all) {
   thd.durability_property = HA_IGNORE_DURABILITY;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_prepare_in_engines");
-  int error = ha_prepare_low(&thd, all);
+  int error = ha_prepare_low(thd, all);
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("after_ha_prepare_low");
   // Invoke `commit` if we're dealing with `XA PREPARE` in order to use BCG
