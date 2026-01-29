@@ -1513,7 +1513,7 @@ out:
 static bool deny_updates_if_read_only_option(THD &thd, Table_ref *all_tables) {
   DBUG_TRACE;
 
-  if (!check_readonly(&thd, false)) return false;
+  if (!check_readonly(thd, false)) return false;
 
   auto *const lex = thd.lex;
   if (!(sql_command_flags[lex->sql_command] & CF_CHANGES_DATA)) return false;

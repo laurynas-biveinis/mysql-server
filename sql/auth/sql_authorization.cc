@@ -1857,7 +1857,7 @@ err:
     @retval true The operation should be prohibited.
 @   retval false The operation should be allowed.
 */
-bool check_readonly(THD *thd, bool err_if_readonly) {
+bool check_readonly(THD &thd, bool err_if_readonly) {
   DBUG_TRACE;
 
   /* read_only=OFF, do not prohibit operation: */
@@ -1867,9 +1867,9 @@ bool check_readonly(THD *thd, bool err_if_readonly) {
     Thread is replication slave or skip_read_only check is enabled for the
     command, do not prohibit operation.
   */
-  if (thd->slave_thread || thd->is_cmd_skip_readonly()) return false;
+  if (thd.slave_thread || thd.is_cmd_skip_readonly()) return false;
 
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   bool is_super =
       sctx->check_access(SUPER_ACL) ||
       sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first;
@@ -1880,7 +1880,7 @@ bool check_readonly(THD *thd, bool err_if_readonly) {
   if (is_super && !opt_super_readonly) return false;
 
   /* throw error in standardized way if requested: */
-  if (err_if_readonly) err_readonly(*thd);
+  if (err_if_readonly) err_readonly(thd);
 
   /* in all other cases, prohibit operation: */
   return true;

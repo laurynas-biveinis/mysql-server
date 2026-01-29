@@ -167,7 +167,7 @@ bool trans_begin(THD &thd, uint flags) {
       Implicitly starting a RW transaction is allowed for backward
       compatibility.
     */
-    if (check_readonly(&thd, true)) return true;
+    if (check_readonly(thd, true)) return true;
     thd.tx_read_only = false;
     /*
       This flags that tx_read_only was set explicitly, rather than

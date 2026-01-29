@@ -807,7 +807,7 @@ int Table_access_impl::begin() {
       */
       return TA_ERROR_GRL;
     }
-    if (check_readonly(m_parent_thd, false)) {
+    if (check_readonly(*m_parent_thd, false)) {
       /*
         Honor READONLY and SUPER_READONLY.
       */

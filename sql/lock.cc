@@ -211,7 +211,7 @@ static int lock_tables_check(THD &thd, TABLE **tables, size_t count,
     if (!(flags & MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY) && !t->s->tmp_table &&
         !is_perfschema_db(t->s->db.str, t->s->db.length)) {
       if (t->reginfo.lock_type >= TL_WRITE_ALLOW_WRITE &&
-          (check_readonly(&thd, true) ||
+          (check_readonly(thd, true) ||
            check_schema_readonly(thd, t->s->db.str, t->s))) {
         return 1;
       }
@@ -768,7 +768,7 @@ bool lock_schema_name(THD &thd, const char *db) {
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(&thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   /*
     We have an IX lock on the schema name, so we can check the read
@@ -907,7 +907,7 @@ bool lock_object_name(THD &thd, MDL_key::enum_mdl_namespace mdl_type,
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(&thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   /*
     We have an IX lock on the schema name, so we can check the read
@@ -1028,7 +1028,7 @@ bool acquire_shared_global_read_lock(THD &thd,
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(&thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   return false;
 }

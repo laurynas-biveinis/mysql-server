@@ -5750,7 +5750,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   if (need_global_read_lock_protection &&
       !(flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK) &&
       !(flags & MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY) &&
-      check_readonly(thd, true))
+      check_readonly(*thd, true))
     return true;
 
   // Check schema read only for all schemas.

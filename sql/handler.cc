@@ -1836,7 +1836,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
     }
 
     if (rw_trans && stmt_has_updated_trans_table(ha_info) &&
-        check_readonly(&thd, true)) {
+        check_readonly(thd, true)) {
       ha_rollback_trans(thd, all);
       error = 1;
       goto end;

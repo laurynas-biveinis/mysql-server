@@ -167,7 +167,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
 
   // Now when we have protection against concurrent change of read_only
   // option we can safely re-check its value.
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   // Loop over schema names and check schema read only.
   for (auto &sn : schema_names) {

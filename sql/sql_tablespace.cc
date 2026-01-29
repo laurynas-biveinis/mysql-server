@@ -220,7 +220,7 @@ bool lock_rec(THD *thd, MDL_request_list *rlst, const LEX_STRING &tsp) {
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   return false;
 }

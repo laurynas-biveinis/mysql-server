@@ -190,7 +190,7 @@ inline bool is_default_resource_group(const char *res_grp_name) {
 bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   Security_context *sctx = thd->security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {
@@ -312,7 +312,7 @@ static inline resourcegroups::Resource_group *check_and_load_resource_group(
 bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   Security_context *sctx = thd->security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {
@@ -428,7 +428,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
 bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   Security_context *sctx = thd->security_context();
   if (!sctx->has_global_grant(STRING_WITH_LEN("RESOURCE_GROUP_ADMIN")).first) {

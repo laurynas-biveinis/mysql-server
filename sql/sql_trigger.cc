@@ -501,7 +501,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     return true;
   }
 
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(*thd, true)) return true;
 
   // This auto releaser will own the DD objects that we commit
   // at the bottom of this function.
