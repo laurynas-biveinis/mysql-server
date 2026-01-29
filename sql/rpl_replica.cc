@@ -9195,7 +9195,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
     goto err;
   }
 
-  ha_reset_slave(thd);
+  ha_reset_slave(*thd);
 
   // delete relay logs, clear relay log coordinates
   if ((error = mi->rli->purge_relay_logs(*thd, &errmsg,

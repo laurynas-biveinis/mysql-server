@@ -966,7 +966,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
 
         error = 0;
         if (!m_is_relay_log)
-          ha_binlog_index_purge_file(current_thd, log_info.log_file_name);
+          ha_binlog_index_purge_file(*current_thd, log_info.log_file_name);
 
         DBUG_PRINT("info", ("purging %s", log_info.log_file_name));
         if (!mysql_file_delete(key_file_binlog, log_info.log_file_name,

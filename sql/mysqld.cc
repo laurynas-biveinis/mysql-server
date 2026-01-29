@@ -2799,7 +2799,7 @@ static void clean_up(bool print_message) {
   */
   if (print_message && (!is_help_or_validate_option() || opt_verbose))
     LogErr(INFORMATION_LEVEL, ER_BINLOG_END);
-  ha_binlog_end(current_thd);
+  if (current_thd) ha_binlog_end(*current_thd);
 
   injector::free_instance();
   mysql_bin_log.cleanup();

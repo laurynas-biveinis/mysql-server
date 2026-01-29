@@ -3254,7 +3254,7 @@ bool purge_source_logs_to_file(THD *thd, const char *to_log) {
   auto purge_error = mysql_bin_log.purge_logs(
       search_file_name, include_to_log, need_index_lock, need_update_threads,
       nullptr, auto_purge);
-  ha_binlog_index_purge_wait(thd);
+  ha_binlog_index_purge_wait(*thd);
   return purge_error_message(*thd, purge_error);
 }
 
@@ -3290,7 +3290,7 @@ bool purge_source_logs_before_date(THD *thd, time_t purge_time) {
   constexpr auto auto_purge{false};
   auto purge_error =
       mysql_bin_log.purge_logs_before_date(purge_time, auto_purge);
-  ha_binlog_index_purge_wait(thd);
+  ha_binlog_index_purge_wait(*thd);
   return purge_error_message(*thd, purge_error);
 }
 
@@ -3504,7 +3504,7 @@ bool mysql_show_binlog_events(THD *thd) {
     into the binlog.  For e.g. ndb which updates the binlog asynchronously
     this is needed so that the uses sees all its own commands in the binlog
   */
-  ha_binlog_wait(thd);
+  ha_binlog_wait(*thd);
 
   return show_binlog_events(thd, &mysql_bin_log);
 }
@@ -5155,7 +5155,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
   }
   thd->clear_log_reset();
 
-  ha_reset_logs(thd);
+  ha_reset_logs(*thd);
 
   /*
     We need to get both locks to be sure that no one is trying to
@@ -6457,7 +6457,7 @@ int MYSQL_BIN_LOG::rotate_and_purge(THD *thd, bool force_rotate) {
     For e.g. ha_ndbcluster which updates the binlog asynchronously this is
     needed so that the user see its own commands in the binlog.
   */
-  ha_binlog_wait(thd);
+  ha_binlog_wait(*thd);
 
   assert(!is_relay_log);
   mysql_mutex_lock(&LOCK_log);

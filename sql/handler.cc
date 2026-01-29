@@ -5994,32 +5994,31 @@ static bool binlog_func_foreach(THD &thd, binlog_func_st *bfn) {
   return false;
 }
 
-int ha_reset_logs(THD *thd) {
+int ha_reset_logs(THD &thd) {
   binlog_func_st bfn = {BFN_RESET_LOGS, nullptr};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
   return 0;
 }
 
-void ha_reset_slave(THD *thd) {
+void ha_reset_slave(THD &thd) {
   binlog_func_st bfn = {BFN_RESET_SLAVE, nullptr};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
 }
 
-void ha_binlog_wait(THD *thd) {
+void ha_binlog_wait(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_WAIT, nullptr};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
 }
 
-int ha_binlog_index_purge_file(THD *thd, const char *file) {
+int ha_binlog_index_purge_file(THD &thd, const char *file) {
   binlog_func_st bfn = {BFN_BINLOG_PURGE_FILE, const_cast<char *>(file)};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
   return 0;
 }
 
-void ha_binlog_index_purge_wait(THD *thd) {
-  assert(thd);
+void ha_binlog_index_purge_wait(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_PURGE_WAIT, nullptr};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
 }
 
 struct binlog_log_query_st {
@@ -6062,9 +6061,9 @@ void ha_binlog_log_query(THD *thd, handlerton *hton,
     binlog_log_query_handlerton2(thd, hton, &b);
 }
 
-int ha_binlog_end(THD *thd) {
+int ha_binlog_end(THD &thd) {
   binlog_func_st bfn = {BFN_BINLOG_END, nullptr};
-  binlog_func_foreach(*thd, &bfn);
+  binlog_func_foreach(thd, &bfn);
   return 0;
 }
 
