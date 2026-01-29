@@ -3280,7 +3280,7 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
     true        Error.
 */
 
-bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
+bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
   int result = 0;
   String wrong_users;
   LEX_USER *tmp_user_from;
@@ -3292,16 +3292,16 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
   DBUG_TRACE;
 
   { /* Is this auth id a role id? */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
     List_iterator<LEX_USER> authid_list_iterator(list);
     LEX_USER *authid;
 
     if (!acl_cache_lock.lock()) return true;
 
-    if (check_system_user_privilege(thd, list)) return true;
+    if (check_system_user_privilege(&thd, list)) return true;
 
     while ((authid = authid_list_iterator++)) {
-      if (!(authid = get_current_user(*thd, authid))) {
+      if (!(authid = get_current_user(thd, authid))) {
         /*
           This user is not a role.
         */
@@ -3315,23 +3315,23 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
   }
 
   /* check if RENAME user is allowed on this user list or not. */
-  if (check_orphaned_definers(*thd, list)) return true;
+  if (check_orphaned_definers(thd, list)) return true;
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   /* RENAME USER may be skipped on replication client. */
-  if ((result = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((result = open_grant_tables(&thd, tables, &transactional_tables)))
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
@@ -3340,12 +3340,12 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     while ((tmp_user_from = user_list++)) {
       LEX_USER *user_from;
       LEX_USER *user_to;
-      if (!(user_from = get_current_user(*thd, tmp_user_from))) {
+      if (!(user_from = get_current_user(thd, tmp_user_from))) {
         result = 1;
         continue;
       }
       tmp_user_to = user_list++;
-      if (!(user_to = get_current_user(*thd, tmp_user_to))) {
+      if (!(user_to = get_current_user(thd, tmp_user_to))) {
         result = 1;
         continue;
       }
@@ -3362,7 +3362,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         List_of_granted_roles granted_roles;
         get_granted_roles(user_from, &granted_roles);
         if (!granted_roles.empty()) {
-          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account is renamed to anonymous user, but roles are "
                    "granted to it");
           result = 1;
@@ -3374,7 +3374,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         Search all in-memory structures and grant tables
         for a mention of the new user name.
       */
-      int ret = handle_grant_data(*thd, tables, false, user_to, nullptr, false);
+      int ret = handle_grant_data(thd, tables, false, user_to, nullptr, false);
 
       if (ret != 0) {
         if (ret < 0) {
@@ -3383,13 +3383,13 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         }
 
         log_user(
-            thd, &wrong_users, user_from, wrong_users.length() > 0,
+            &thd, &wrong_users, user_from, wrong_users.length() > 0,
             nullptr);  // at this point we don't have a more concrete reason
         result = 1;
         continue;
       }
 
-      ret = handle_grant_data(*thd, tables, false, user_from, user_to, false);
+      ret = handle_grant_data(thd, tables, false, user_from, user_to, false);
 
       if (ret <= 0) {
         if (ret < 0) {
@@ -3398,30 +3398,30 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
         }
 
         log_user(
-            thd, &wrong_users, user_from, wrong_users.length() > 0,
+            &thd, &wrong_users, user_from, wrong_users.length() > 0,
             nullptr);  // the concrete reason is hidden by handle_grant_data
         result = 1;
         continue;
       }
 
       Update_dynamic_privilege_table update_table(
-          thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
+          &thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
       if (rename_dynamic_grant(user_from->user, user_from->host, user_to->user,
                                user_to->host, update_table)) {
         result = 1;
         break;
       }
-      roles_rename_authid(thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
+      roles_rename_authid(&thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
                           tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
                           user_from, user_to);
       /* Update the security context if user renames self */
-      if (do_update_sctx(thd->security_context(), user_from)) {
+      if (do_update_sctx(thd.security_context(), user_from)) {
         /* Keep a copy of original security context if not done already */
         if (orig_sctx == nullptr) {
           orig_sctx = std::make_unique<Security_context>();
-          *(orig_sctx.get()) = *(thd->security_context());
+          *(orig_sctx.get()) = *(thd.security_context());
         }
-        update_sctx(thd->security_context(), tmp_user_to);
+        update_sctx(thd.security_context(), tmp_user_to);
       }
     }
 
@@ -3429,27 +3429,27 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     rebuild_check_host();
     rebuild_cached_acl_users_for_name();
 
-    if (result && !thd->is_error())
+    if (result && !thd.is_error())
       my_error(ER_CANNOT_USER, MYF(0), "RENAME USER", wrong_users.c_ptr_safe());
 
-    if (!thd->is_error())
+    if (!thd.is_error())
       result =
-          populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
+          populate_roles_caches(&thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
     /*
       Restore the original security context temporarily because binlog must
       write the original definer/invoker in the binlog in order for slave
       to work
     */
-    Security_context *current_sctx = thd->security_context();
-    current_sctx->restore_security_context(thd, orig_sctx.get());
+    auto *current_sctx = thd.security_context();
+    current_sctx->restore_security_context(&thd, orig_sctx.get());
 
     result =
-        log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
+        log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
                                false, true, &modified_user_lock_state_list);
 
     /* Restore the updated security context */
-    current_sctx->restore_security_context(thd, current_sctx);
+    current_sctx->restore_security_context(&thd, current_sctx);
 
     /* Notify audit plugin. We will ignore the return value. */
     LEX_USER *user_from, *user_to;
@@ -3458,11 +3458,11 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
     while ((audit_user_from = audit_user_list++)) {
       audit_user_to = audit_user_list++;
 
-      if ((((user_from = get_current_user(*thd, audit_user_from)) &&
-            ((user_to = get_current_user(*thd, audit_user_to))))))
+      if ((((user_from = get_current_user(thd, audit_user_from)) &&
+            ((user_to = get_current_user(thd, audit_user_to))))))
         mysql_event_tracking_authentication_notify(
-            thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_RENAME),
-            thd->is_error(), user_from->user.str, user_from->host.str,
+            &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_AUTHID_RENAME),
+            thd.is_error(), user_from->user.str, user_from->host.str,
             user_from->first_factor_auth_info.plugin.str, is_role_id(user_from),
             user_to->user.str, user_to->user.str);
     }
@@ -3470,7 +3470,7 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(thd, SQLCOM_RENAME_USER, &list);
+    acl_notify_htons(&thd, SQLCOM_RENAME_USER, &list);
   }
 
   return result;

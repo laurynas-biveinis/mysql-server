@@ -4055,7 +4055,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           check_global_access(*thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
-      if (!(res = mysql_rename_user(thd, lex->users_list))) my_ok(*thd);
+      if (!(res = mysql_rename_user(*thd, lex->users_list))) my_ok(*thd);
       break;
     }
     case SQLCOM_REVOKE_ALL: {
