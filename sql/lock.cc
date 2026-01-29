@@ -737,18 +737,18 @@ static MYSQL_LOCK *get_lock_data(THD &thd, TABLE **table_ptr, size_t count,
                  or this connection was killed.
 */
 
-bool lock_schema_name(THD *thd, const char *db) {
+bool lock_schema_name(THD &thd, const char *db) {
   MDL_request_list mdl_requests;
   MDL_request global_request;
   MDL_request mdl_request;
   MDL_request backup_lock_request;
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
   MDL_REQUEST_INIT(&global_request, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
   MDL_REQUEST_INIT(&mdl_request, MDL_key::SCHEMA, db, "", MDL_EXCLUSIVE,
@@ -760,24 +760,24 @@ bool lock_schema_name(THD *thd, const char *db) {
   mdl_requests.push_front(&global_request);
   mdl_requests.push_front(&backup_lock_request);
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   /*
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(thd, true)) return true;
+  if (check_readonly(&thd, true)) return true;
 
   /*
     We have an IX lock on the schema name, so we can check the read
     only option of the schema without worrying about a concurrent
     ALTER SCHEMA.
   */
-  if (check_schema_readonly(*thd, db)) return true;
+  if (check_schema_readonly(thd, db)) return true;
 
-  DEBUG_SYNC(thd, "after_wait_locked_schema_name");
+  DEBUG_SYNC(&thd, "after_wait_locked_schema_name");
   return false;
 }
 

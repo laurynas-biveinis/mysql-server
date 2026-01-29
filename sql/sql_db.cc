@@ -448,7 +448,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
     my_casedn_str(&my_charset_utf8mb3_tolower_ci, name_buf);
     lock_db_name = name_buf;
   }
-  if (lock_schema_name(&thd, lock_db_name)) return true;
+  if (lock_schema_name(thd, lock_db_name)) return true;
 
   auto &dc = *thd.dd_client();
   dd::String_type schema_name{db};
@@ -630,7 +630,7 @@ bool mysql_alter_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
     return true;
   }
 
-  if (lock_schema_name(&thd, db)) return true;
+  if (lock_schema_name(thd, db)) return true;
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Schema *schema = nullptr;
@@ -822,7 +822,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
     return true;
   }
 
-  if (lock_schema_name(&thd, db.str)) return true;
+  if (lock_schema_name(thd, db.str)) return true;
 
   build_table_filename(path, sizeof(path) - 1, db.str, "", "", 0);
 

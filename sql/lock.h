@@ -51,7 +51,7 @@ void mysql_lock_remove(THD *thd, MYSQL_LOCK *locked, TABLE *table);
 void mysql_lock_abort_for_thread(THD *thd, TABLE *table);
 MYSQL_LOCK *mysql_lock_merge(MYSQL_LOCK *a, MYSQL_LOCK *b);
 /* Lock based on name */
-bool lock_schema_name(THD *thd, const char *db);
+bool lock_schema_name(THD &thd, const char *db);
 
 // Hash set to hold set of tablespace names.
 typedef malloc_unordered_set<std::string> Tablespace_hash_set;
