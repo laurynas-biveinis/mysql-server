@@ -329,7 +329,7 @@ static bool finalize_trigger_ddl(THD &thd, const char *db_name, TABLE *table,
   thd.add_to_binlog_accessed_dbs(db_name);
 
   DEBUG_SYNC(&thd, "trigger_ddl_stmt_before_write_to_binlog");
-  return write_bin_log(&thd, true, stmt_query.ptr(), stmt_query.length(),
+  return write_bin_log(thd, true, stmt_query.ptr(), stmt_query.length(),
                        trg_created_or_dropped);
 }
 
@@ -540,7 +540,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     /* Still, we need to log the query ... */
     stmt_query.append(thd->query().str, thd->query().length);
     bool result =
-        write_bin_log(thd, true, stmt_query.ptr(), stmt_query.length(), false);
+        write_bin_log(*thd, true, stmt_query.ptr(), stmt_query.length(), false);
 
     if (!result) my_ok(*thd);
     return result;

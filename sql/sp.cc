@@ -802,7 +802,7 @@ static bool sp_binlog_create_routine_stmt(THD &thd, sp_head *sp,
     row-based replication.
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
-  if (write_bin_log(&thd, true, log_query.c_ptr(), log_query.length(),
+  if (write_bin_log(thd, true, log_query.c_ptr(), log_query.length(),
                     !already_exists))
     return true;
 
@@ -1037,7 +1037,7 @@ enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type,
     */
     const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-    if (write_bin_log(&thd, true, thd.query().str, thd.query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_with_rollback;
   }
 
@@ -1221,7 +1221,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
     */
     const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-    if (write_bin_log(&thd, true, thd.query().str, thd.query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_report_with_rollback;
   }
 

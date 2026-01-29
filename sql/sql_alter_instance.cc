@@ -62,7 +62,7 @@ bool Alter_instance::log_to_binlog() {
   bool res = false;
   if (!m_thd->lex->no_write_to_binlog)
     res =
-        write_bin_log(m_thd, false, m_thd->query().str, m_thd->query().length);
+        write_bin_log(*m_thd, false, m_thd->query().str, m_thd->query().length);
 
   return res;
 }

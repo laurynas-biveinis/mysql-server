@@ -721,7 +721,7 @@ bool log_and_commit_acl_ddl(
                            : thd->query().length;
 
         /* Write to binary log */
-        result = (write_bin_log(thd, false, query.str, query.length,
+        result = (write_bin_log(*thd, false, query.str, query.length,
                                 transactional_tables) != 0)
                      ? true
                      : false;

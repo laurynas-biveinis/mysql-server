@@ -363,7 +363,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (!error) {
-    error = write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = write_bin_log(*thd, true, thd->query().str, thd->query().length,
                           !int_commit_done);
   }
 

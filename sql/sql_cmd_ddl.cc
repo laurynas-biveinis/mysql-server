@@ -214,7 +214,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
         // binlog even if object does not exists. sp_drop_routine() does not
         // write to binlog in this case, so the statement is written to binlog
         // here.
-        if (write_bin_log(thd, true, thd->query().str, thd->query().length)) {
+        if (write_bin_log(*thd, true, thd->query().str, thd->query().length)) {
           return true;
         }
         push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,

@@ -173,7 +173,7 @@ template <typename DISABLE_ROLLBACK>
 bool complete_stmt(THD *thd, handlerton *hton, DISABLE_ROLLBACK &&dr,
                    bool using_trans = true, bool dont_write_to_binlog = false) {
   if (!dont_write_to_binlog)
-    if (write_bin_log(thd, false, thd->query().str, thd->query().length,
+    if (write_bin_log(*thd, false, thd->query().str, thd->query().length,
                       using_trans && ddl_is_atomic(hton))) {
       return true;
     }

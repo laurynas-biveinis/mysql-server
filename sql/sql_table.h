@@ -108,7 +108,7 @@ size_t inline build_table_filename(char *buff, size_t bufflen, const char *db,
   return build_table_filename(buff, bufflen, db, table, ext, flags,
                               &truncated_not_used);
 }
-size_t build_tmptable_filename(THD *thd, char *buff, size_t bufflen);
+size_t build_tmptable_filename(THD &thd, char *buff, size_t bufflen);
 bool mysql_create_table(THD *thd, Table_ref *create_table,
                         HA_CREATE_INFO *create_info, Alter_info *alter_info);
 bool mysql_create_table_no_lock(THD *thd, const char *db,
@@ -523,7 +523,7 @@ const CHARSET_INFO *get_sql_field_charset(const Create_field *sql_field,
 bool validate_comment_length(THD *thd, const char *comment_str,
                              size_t *comment_len, uint max_len, uint err_code,
                              const char *comment_name);
-int write_bin_log(THD *thd, bool clear_error, const char *query,
+int write_bin_log(THD &thd, bool clear_error, const char *query,
                   size_t query_length, bool is_trans = false);
 void promote_first_timestamp_column(List<Create_field> *column_definitions);
 

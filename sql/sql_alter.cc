@@ -195,7 +195,7 @@ Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
       we are altering temporary table as these members are not used in
       this case. This fact is enforced with assert.
     */
-    build_tmptable_filename(thd, tmp_path, sizeof(tmp_path));
+    build_tmptable_filename(*thd, tmp_path, sizeof(tmp_path));
 #ifndef NDEBUG
     tmp_table = true;
 #endif

@@ -4278,7 +4278,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (write_to_binlog > 0)  // we should write
         {
           if (!lex->no_write_to_binlog)
-            res = write_bin_log(thd, false, thd->query().str,
+            res = write_bin_log(*thd, false, thd->query().str,
                                 thd->query().length);
         } else if (write_to_binlog < 0) {
           /*
@@ -4604,7 +4604,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         case SP_DOES_NOT_EXISTS:
           if (lex->drop_if_exists) {
             res =
-                write_bin_log(thd, true, thd->query().str, thd->query().length);
+                write_bin_log(*thd, true, thd->query().str, thd->query().length);
             push_warning_printf(thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
                                 ER_THD(thd, ER_SP_DOES_NOT_EXIST),

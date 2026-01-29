@@ -1994,7 +1994,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
 
   if (some_views_deleted) sp_cache_invalidate();
 
-  if (write_bin_log(thd, false, thd->query().str, thd->query().length,
+  if (write_bin_log(*thd, false, thd->query().str, thd->query().length,
                     some_views_deleted) ||
       DBUG_EVALUATE_IF("simulate_drop_view_failure", true, false)) {
     DBUG_EXECUTE_IF("simulate_drop_view_failure",

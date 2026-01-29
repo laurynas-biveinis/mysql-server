@@ -373,7 +373,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
 void Sql_cmd_truncate_table::end_transaction(THD *thd, bool binlog_stmt,
                                              bool binlog_is_trans) {
   if (binlog_stmt) {
-    int ble = write_bin_log(thd, !m_error, thd->query().str,
+    int ble = write_bin_log(*thd, !m_error, thd->query().str,
                             thd->query().length, binlog_is_trans);
     m_error |= (ble != 0);
   }

@@ -516,7 +516,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
 
       if (drop_sdi_res || thd->dd_client()->update(part_table_def) ||
           thd->dd_client()->update(swap_table_def) ||
-          write_bin_log(thd, true, thd->query().str, thd->query().length,
+          write_bin_log(*thd, true, thd->query().str, thd->query().length,
                         true)) {
         return true;
       }
@@ -533,7 +533,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
       (void)thd->locked_tables_list.reopen_tables(thd);
 
       if (drop_sdi_res ||
-          write_bin_log(thd, true, thd->query().str, thd->query().length))
+          write_bin_log(*thd, true, thd->query().str, thd->query().length))
         return true;
     }
   }
@@ -771,7 +771,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     */
     if (!error) {
       if (thd->dd_client()->update<dd::Table>(table_def) ||
-          write_bin_log(thd, true, thd->query().str, thd->query().length, true))
+          write_bin_log(*thd, true, thd->query().str, thd->query().length, true))
         error = 1;
     }
   } else {
@@ -785,7 +785,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     */
     if (error != HA_ERR_WRONG_COMMAND) {
       error |=
-          write_bin_log(thd, !error, thd->query().str, thd->query().length);
+          write_bin_log(*thd, !error, thd->query().str, thd->query().length);
     }
   }
 

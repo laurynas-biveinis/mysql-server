@@ -428,7 +428,7 @@ bool Events::create_event(THD &thd, Event_parse_data *parse_data,
         CURRENT_USER will be written into the binary log as the definer for the
         SQL thread.
       */
-      if (write_bin_log(&thd, true, log_query.c_ptr(), log_query.length(),
+      if (write_bin_log(thd, true, log_query.c_ptr(), log_query.length(),
                         !event_already_exists))
         goto err_with_rollback;
     }
@@ -571,7 +571,7 @@ bool Events::update_event(THD &thd, Event_parse_data *parse_data,
     thd.add_to_binlog_accessed_dbs(parse_data->dbname.str);
     if (new_dbname) thd.add_to_binlog_accessed_dbs(new_dbname->str);
 
-    if (write_bin_log(&thd, true, thd.query().str, thd.query().length, true))
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_with_rollback;
   }
 
@@ -676,7 +676,7 @@ bool Events::drop_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name,
     assert(thd.query().str && thd.query().length);
 
     thd.add_to_binlog_accessed_dbs(dbname.str);
-    if (write_bin_log(&thd, true, thd.query().str, thd.query().length,
+    if (write_bin_log(thd, true, thd.query().str, thd.query().length,
                       event_exists))
       goto err_with_rollback;
   }

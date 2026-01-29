@@ -688,7 +688,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
     if (if_not_exists) {
       push_warning_printf(thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
                           ER_THD(thd, ER_UDF_EXISTS), udf->name.str);
-      error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+      error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                              false) != 0);
       if (error) error = udf_end_transaction(*thd, error, nullptr, false);
 
@@ -740,7 +740,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
 
   // Binlog the create function.
   if (!error)
-    error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                            true) != 0);
 
   error = udf_end_transaction(*thd, error, udf, true);
@@ -848,7 +848,7 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
     while binlogging, to avoid binlog inconsistency.
   */
   if (!error)
-    error = (write_bin_log(thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                            true) != 0);
 
   error = udf_end_transaction(*thd, error, udf, false);

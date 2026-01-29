@@ -436,7 +436,7 @@ void Event_queue::recalculate_activation_times(THD &thd) {
       } else {
         // Write drop event to bin log.
         thd.add_to_binlog_accessed_dbs(element->m_schema_name.str);
-        if ((ret = write_bin_log(&thd, true, sp_sql.c_ptr_safe(),
+        if ((ret = write_bin_log(thd, true, sp_sql.c_ptr_safe(),
                                  sp_sql.length(), event_exists))) {
           LogErr(WARNING_LEVEL, ER_FAILED_TO_BINLOG_DROP_EVENT,
                  element->m_schema_name.str, element->m_event_name.str);

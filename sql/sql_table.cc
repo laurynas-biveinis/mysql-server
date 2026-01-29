@@ -949,20 +949,20 @@ size_t build_table_filename(char *buff, size_t bufflen, const char *db,
   @return Path length.
 */
 
-size_t build_tmptable_filename(THD *thd, char *buff, size_t bufflen) {
+size_t build_tmptable_filename(THD &thd, char *buff, size_t bufflen) {
   DBUG_TRACE;
 
-  char *p = my_stpnmov(buff, mysql_tmpdir, bufflen);
+  auto *p = my_stpnmov(buff, mysql_tmpdir, bufflen);
   assert(sizeof(my_thread_id) == 4);
   snprintf(p, bufflen - (p - buff), "/%s%lx_%x_%x", tmp_file_prefix,
-           current_pid, thd->thread_id(), thd->tmp_table++);
+           current_pid, thd.thread_id(), thd.tmp_table++);
 
   if (lower_case_table_names) {
     /* Convert all except tmpdir to lower case */
     my_casedn_str(files_charset_info, p);
   }
 
-  const size_t length = unpack_filename(buff, buff);
+  const auto length = unpack_filename(buff, buff);
   DBUG_PRINT("exit", ("buff: '%s'", buff));
   return length;
 }
@@ -1262,17 +1262,17 @@ static bool rea_create_base_table(
     file
 */
 
-int write_bin_log(THD *thd, bool clear_error, const char *query,
+int write_bin_log(THD &thd, bool clear_error, const char *query,
                   size_t query_length, bool is_trans) {
-  int error = 0;
+  auto error = 0;
   if (mysql_bin_log.is_open()) {
-    int errcode = 0;
+    auto errcode = 0;
     if (clear_error)
-      thd->clear_error();
+      thd.clear_error();
     else
-      errcode = query_error_code(thd, true);
-    error = thd->binlog_query(THD::STMT_QUERY_TYPE, query, query_length,
-                              is_trans, false, false, errcode);
+      errcode = query_error_code(&thd, true);
+    error = thd.binlog_query(THD::STMT_QUERY_TYPE, query, query_length,
+                             is_trans, false, false, errcode);
   }
   return error;
 }
@@ -1783,7 +1783,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
       in mixed mode and statement mode. So this does not cause
       any error.
     */
-    write_bin_log(thd, true, thd->query().str, thd->query().length, true);
+    write_bin_log(*thd, true, thd->query().str, thd->query().length, true);
   }
 
   if (thd_sql_command(thd) != SQLCOM_LOAD) {
@@ -10009,7 +10009,7 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
   char path[FN_REFLEN + 1];
 
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
-    build_tmptable_filename(thd, path, sizeof(path));
+    build_tmptable_filename(*thd, path, sizeof(path));
   else {
     bool was_truncated;
     const char *alias = table_case_name(create_info, table_name);
@@ -11090,7 +11090,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
 
           // Write generated CREATE TABLE statement to binlog.
           result =
-              write_bin_log(thd, true, query.ptr(), query.length(), is_trans);
+              write_bin_log(*thd, true, query.ptr(), query.length(), is_trans);
 
           /*
             Handle TABLE instance created for the non-temporary table here to
@@ -11124,7 +11124,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
             query_length = rewritten_query.length();
           }
         }
-        result = write_bin_log(thd, true, query_str, query_length, is_trans);
+        result = write_bin_log(*thd, true, query_str, query_length, is_trans);
       }
     }
   }
@@ -12033,12 +12033,12 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
             table->table = nullptr;
           }
 
-          if (write_bin_log(thd, true, query.ptr(), query.length(), is_trans))
+          if (write_bin_log(*thd, true, query.ptr(), query.length(), is_trans))
             goto err;
         }
         // clang-format off
       } else  // Case 1
-          if (write_bin_log(thd, true, thd->query().str, thd->query().length,
+          if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                             is_trans))
         goto err;
       // clang-format on
@@ -12046,7 +12046,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     /*
       Case 3 and 4 does nothing under RBR
     */
-  } else if (write_bin_log(thd, true, thd->query().str, thd->query().length,
+  } else if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                            is_trans))
     goto err;
 
@@ -12307,7 +12307,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       error = 1;
 
     if (!error)
-      error = write_bin_log(thd, false, thd->query().str, thd->query().length,
+      error = write_bin_log(*thd, false, thd->query().str, thd->query().length,
                             (hton->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
       /*
@@ -12651,7 +12651,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
                                    "Simulated failure during binlog write"),
                           true),
                          false) ||
-        (write_bin_log(thd, true, thd->query().str, thd->query().length,
+        (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                        true) != 0)) {
       LogErr(ERROR_LEVEL, ER_SECONDARY_ENGINE_DDL_FAILED, full_tab_name,
              (is_load ? "secondary_load" : "secondary_unload"),
@@ -14804,7 +14804,7 @@ static bool mysql_inplace_alter_table(
            thd->is_current_stmt_binlog_format_row() &&
            (ha_alter_info->create_info->options & HA_LEX_CREATE_TMP_TABLE)));
 
-  if (write_bin_log(thd, true, thd->query().str, thd->query().length,
+  if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                     (db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)))
     goto cleanup2;
 
@@ -16898,7 +16898,7 @@ static bool simple_rename_or_index_change(
 
   if (!error) {
     error =
-        write_bin_log(thd, true, thd->query().str, thd->query().length,
+        write_bin_log(*thd, true, thd->query().str, thd->query().length,
                       atomic_ddl && (keys_onoff != Alter_info::LEAVE_AS_IS ||
                                      alter_ctx->is_table_renamed()));
 
@@ -18751,7 +18751,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       in RBR mode.
     */
     if (!thd->is_current_stmt_binlog_format_row() &&
-        write_bin_log(thd, true, thd->query().str, thd->query().length)) {
+        write_bin_log(*thd, true, thd->query().str, thd->query().length)) {
       /*
         We can't revert replacement of old table version with a new one
         at this point. So, if possible, commit the statement to avoid
@@ -19126,7 +19126,7 @@ end_inplace_noop:
     We can't use binlog's trx cache in this case as it requires active
     transaction with valid XID.
   */
-  if (write_bin_log(thd, true, thd->query().str, thd->query().length,
+  if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
                     atomic_replace && !is_noop))
     goto err_with_mdl;
 
