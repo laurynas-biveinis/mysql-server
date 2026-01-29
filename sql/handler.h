@@ -7790,7 +7790,7 @@ int ha_change_key_cache(KEY_CACHE *old_key_cache, KEY_CACHE *new_key_cache);
 /* transactions: interface to handlerton functions */
 int ha_start_consistent_snapshot(THD *thd);
 int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock = false);
-int ha_commit_attachable(THD *thd);
+int ha_commit_attachable(THD &thd);
 int ha_rollback_trans(THD &thd, bool all);
 
 /**
@@ -7881,10 +7881,10 @@ int ha_rollback_low(THD &thd, bool all);
 int ha_enable_transaction(THD *thd, bool on);
 
 /* savepoints */
-int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv);
-bool ha_rollback_to_savepoint_can_release_mdl(THD *thd);
-int ha_savepoint(THD *thd, SAVEPOINT *sv);
-int ha_release_savepoint(THD *thd, SAVEPOINT *sv);
+int ha_rollback_to_savepoint(THD &thd, SAVEPOINT *sv);
+bool ha_rollback_to_savepoint_can_release_mdl(THD &thd);
+int ha_savepoint(THD &thd, SAVEPOINT *sv);
+int ha_release_savepoint(THD &thd, SAVEPOINT *sv);
 
 /* these are called by storage engines */
 void trans_register_ha(THD *thd, bool all, handlerton *ht,

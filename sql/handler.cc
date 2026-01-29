@@ -2220,13 +2220,13 @@ int ha_rollback_trans(THD &thd, bool all) {
   @retval 0      - Success
   @retval non-0  - Failure
 */
-int ha_commit_attachable(THD *thd) {
+int ha_commit_attachable(THD &thd) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   auto ha_list = trn_ctx->ha_trx_info(Transaction_ctx::STMT);
 
   /* This function only handles attachable transactions. */
-  assert(thd->is_attachable_ro_transaction_active());
+  assert(thd.is_attachable_ro_transaction_active());
   /*
     Since the attachable transaction is AUTOCOMMIT we only need
     to care about statement transaction.
@@ -2238,8 +2238,8 @@ int ha_commit_attachable(THD *thd) {
       /* Attachable transaction is not supposed to modify anything. */
       assert(!ha_info.is_trx_read_write());
 
-      auto ht = ha_info.ht();
-      if (ht->commit(ht, *thd, false)) {
+      auto *ht = ha_info.ht();
+      if (ht->commit(ht, thd, false)) {
         /*
           In theory this should not happen since attachable transactions
           are read only and therefore commit is supposed to only release
@@ -2249,9 +2249,9 @@ int ha_commit_attachable(THD *thd) {
         assert(false);
         error = 1;
       }
-      assert(!thd->status_var_aggregated);
-      thd->status_var.ha_commit_count++;
-      global_aggregated_stats.get_shard(thd->thread_id()).ha_commit_count++;
+      assert(!thd.status_var_aggregated);
+      thd.status_var.ha_commit_count++;
+      global_aggregated_stats.get_shard(thd.thread_id()).ha_commit_count++;
       ha_info.reset(); /* keep it conveniently zero-filled */
     }
     trn_ctx->reset_scope(Transaction_ctx::STMT);
@@ -2261,9 +2261,9 @@ int ha_commit_attachable(THD *thd) {
     Mark transaction as committed in PSI.
   */
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr) {
-    MYSQL_COMMIT_TRANSACTION(thd->m_transaction_psi);
-    thd->m_transaction_psi = nullptr;
+  if (thd.m_transaction_psi != nullptr) {
+    MYSQL_COMMIT_TRANSACTION(thd.m_transaction_psi);
+    thd.m_transaction_psi = nullptr;
   }
 #endif
 
@@ -2283,10 +2283,10 @@ int ha_commit_attachable(THD *thd) {
   @return true  - It is safe to release MDL locks.
           false - If it is not.
 */
-bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+bool ha_rollback_to_savepoint_can_release_mdl(THD &thd) {
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
-      thd->in_sub_stmt ? Transaction_ctx::STMT : Transaction_ctx::SESSION;
+      thd.in_sub_stmt ? Transaction_ctx::STMT : Transaction_ctx::SESSION;
 
   DBUG_TRACE;
 
@@ -2295,22 +2295,22 @@ bool ha_rollback_to_savepoint_can_release_mdl(THD *thd) {
     savepoint in all the storage engines that are part of the transaction.
   */
   for (auto const &ha_info : trn_ctx->ha_trx_info(trx_scope)) {
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
 
     if (ht->savepoint_rollback_can_release_mdl == nullptr ||
-        ht->savepoint_rollback_can_release_mdl(ht, *thd) == false)
+        ht->savepoint_rollback_can_release_mdl(ht, thd) == false)
       return false;
   }
 
   return true;
 }
 
-int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_rollback_to_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
-  Transaction_ctx *trn_ctx = thd->get_transaction();
+  auto *trn_ctx = thd.get_transaction();
   const Transaction_ctx::enum_trx_scope trx_scope =
-      !thd->in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
+      !thd.in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   DBUG_TRACE;
 
@@ -2323,20 +2323,20 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   Ha_trx_info_list ha_list{sv->ha_list};
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
     assert(ht->savepoint_set != nullptr);
     if ((err = ht->savepoint_rollback(
-             ht, *thd,
+             ht, thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_savepoint_rollback_count++;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_savepoint_rollback_count++;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .ha_savepoint_rollback_count++;
     if (ht->prepare == nullptr) trn_ctx->set_no_2pc(trx_scope, true);
   }
@@ -2348,23 +2348,23 @@ int ha_rollback_to_savepoint(THD *thd, SAVEPOINT *sv) {
   ha_list = trn_ctx->ha_trx_info(trx_scope);
   for (auto ha_info = ha_list.begin(); ha_info != sv->ha_list; ++ha_info) {
     int err;
-    auto ht = ha_info->ht();
-    if ((err = ht->rollback(ht, *thd, !thd->in_sub_stmt))) {  // cannot happen
+    auto *ht = ha_info->ht();
+    if ((err = ht->rollback(ht, thd, !thd.in_sub_stmt))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_ERROR_DURING_ROLLBACK, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_rollback_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_rollback_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_rollback_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_rollback_count++;
     ha_info->reset(); /* keep it conveniently zero-filled */
   }
   trn_ctx->set_ha_trx_info(trx_scope, sv->ha_list);
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_ROLLBACK_TO_SAVEPOINT(thd->m_transaction_psi, 1);
+  if (thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_ROLLBACK_TO_SAVEPOINT(thd.m_transaction_psi, 1);
 #endif
 
   return error;
@@ -2414,17 +2414,17 @@ int ha_prepare_low(THD &thd, bool all) {
   section "4.33.4 SQL-statements and transaction states",
   SAVEPOINT is *not* transaction-initiating SQL-statement
 */
-int ha_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
   const Transaction_ctx::enum_trx_scope trx_scope =
-      !thd->in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
+      !thd.in_sub_stmt ? Transaction_ctx::SESSION : Transaction_ctx::STMT;
 
   DBUG_TRACE;
 
-  auto ha_list = thd->get_transaction()->ha_trx_info(trx_scope);
+  auto ha_list = thd.get_transaction()->ha_trx_info(trx_scope);
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     assert(ht);
     if (!ht->savepoint_set) {
       my_error(ER_CHECK_NOT_IMPLEMENTED, MYF(0), "SAVEPOINT");
@@ -2432,16 +2432,16 @@ int ha_savepoint(THD *thd, SAVEPOINT *sv) {
       break;
     }
     if ((err = ht->savepoint_set(
-             ht, *thd,
+             ht, thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_GET_ERRNO, MYF(0), err,
                my_strerror(errbuf, MYSQL_ERRMSG_SIZE, err));
       error = 1;
     }
-    assert(!thd->status_var_aggregated);
-    thd->status_var.ha_savepoint_count++;
-    global_aggregated_stats.get_shard(thd->thread_id()).ha_savepoint_count++;
+    assert(!thd.status_var_aggregated);
+    thd.status_var.ha_savepoint_count++;
+    global_aggregated_stats.get_shard(thd.thread_id()).ha_savepoint_count++;
   }
   /*
     Remember the list of registered storage engines. All new
@@ -2450,26 +2450,26 @@ int ha_savepoint(THD *thd, SAVEPOINT *sv) {
   sv->ha_list = ha_list.head();
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (!error && thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_SAVEPOINTS(thd->m_transaction_psi, 1);
+  if (!error && thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_SAVEPOINTS(thd.m_transaction_psi, 1);
 #endif
 
   return error;
 }
 
-int ha_release_savepoint(THD *thd, SAVEPOINT *sv) {
+int ha_release_savepoint(THD &thd, SAVEPOINT *sv) {
   int error = 0;
   DBUG_TRACE;
 
   const Ha_trx_info_list ha_list{sv->ha_list};
   for (auto const &ha_info : ha_list) {
     int err;
-    auto ht = ha_info.ht();
+    auto *ht = ha_info.ht();
     /* Savepoint life time is enclosed into transaction life time. */
     assert(ht);
     if (!ht->savepoint_release) continue;
     if ((err = ht->savepoint_release(
-             ht, *thd,
+             ht, thd,
              (uchar *)(sv + 1) + ht->savepoint_offset))) {  // cannot happen
       char errbuf[MYSQL_ERRMSG_SIZE];
       my_error(ER_GET_ERRNO, MYF(0), err,
@@ -2483,8 +2483,8 @@ int ha_release_savepoint(THD *thd, SAVEPOINT *sv) {
   });
 
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr)
-    MYSQL_INC_TRANSACTION_RELEASE_SAVEPOINT(thd->m_transaction_psi, 1);
+  if (thd.m_transaction_psi != nullptr)
+    MYSQL_INC_TRANSACTION_RELEASE_SAVEPOINT(thd.m_transaction_psi, 1);
 #endif
   return error;
 }

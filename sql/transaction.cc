@@ -647,7 +647,7 @@ bool trans_commit_attachable(THD &thd) {
       !thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
 
   if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
-    res = ha_commit_attachable(&thd);
+    res = ha_commit_attachable(thd);
   }
 
   assert(thd.m_transaction_psi == nullptr);
@@ -697,7 +697,7 @@ bool trans_savepoint(THD &thd, LEX_STRING name) {
   if (*sv) /* old savepoint of the same name exists */
   {
     newsv = *sv;
-    if (ha_release_savepoint(&thd, *sv)) {
+    if (ha_release_savepoint(thd, *sv)) {
       assert(thd.is_error() || thd.is_killed());
       return true;
     }
@@ -716,7 +716,7 @@ bool trans_savepoint(THD &thd, LEX_STRING name) {
     we'll lose a little bit of memory in transaction mem_root, but it'll
     be free'd when transaction ends anyway
   */
-  if (ha_savepoint(&thd, newsv)) return true;
+  if (ha_savepoint(thd, newsv)) return true;
 
   newsv->prev = thd.get_transaction()->m_savepoints;
   thd.get_transaction()->m_savepoints = newsv;
@@ -770,7 +770,7 @@ bool trans_rollback_to_savepoint(THD &thd, LEX_STRING name) {
   if (thd.get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  if (ha_rollback_to_savepoint(&thd, sv))
+  if (ha_rollback_to_savepoint(thd, sv))
     res = true;
   else if (thd.get_transaction()->cannot_safely_rollback(
                Transaction_ctx::SESSION) &&
@@ -799,7 +799,7 @@ bool trans_rollback_to_savepoint(THD &thd, LEX_STRING name) {
       into binary log,
   */
 
-  if (!res && ha_rollback_to_savepoint_can_release_mdl(&thd))
+  if (!res && ha_rollback_to_savepoint_can_release_mdl(thd))
     thd.mdl_context.rollback_to_savepoint(sv->mdl_savepoint);
 
   if (thd.is_current_stmt_binlog_row_enabled_with_write_set_extraction()) {
@@ -838,7 +838,7 @@ bool trans_release_savepoint(THD &thd, LEX_STRING name) {
   if (thd.get_transaction()->xid_state()->check_has_uncommitted_xa())
     return true;
 
-  if (ha_release_savepoint(&thd, sv)) res = true;
+  if (ha_release_savepoint(thd, sv)) res = true;
 
   thd.get_transaction()->m_savepoints = sv->prev;
 

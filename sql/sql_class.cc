@@ -2426,7 +2426,7 @@ void THD::restore_sub_statement_state(Sub_statement_state *backup) {
     for (sv = get_transaction()->m_savepoints; sv->prev; sv = sv->prev) {
     }
     /* ha_release_savepoint() never returns error. */
-    (void)ha_release_savepoint(this, sv);
+    (void)ha_release_savepoint(*this, sv);
   }
   check_for_truncated_fields = backup->check_for_truncated_fields;
   get_transaction()->m_savepoints = backup->savepoints;
