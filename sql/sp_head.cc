@@ -2004,12 +2004,12 @@ void sp_head::returns_type(THD &thd, String *result) const {
   ::destroy_at(field);
 }
 
-bool sp_head::execute(THD *thd, bool merge_da_on_success) {
+bool sp_head::execute(THD &thd, bool merge_da_on_success) {
   char saved_cur_db_name_buf[NAME_LEN + 1];
   LEX_STRING saved_cur_db_name = {saved_cur_db_name_buf,
                                   sizeof(saved_cur_db_name_buf)};
-  bool cur_db_changed = false;
-  bool err_status = false;
+  auto cur_db_changed = false;
+  auto err_status = false;
   uint ip = 0;
   sql_mode_t save_sql_mode;
   Query_arena *old_arena;
@@ -2024,12 +2024,12 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
   Item_change_list old_change_list;
   String old_packet;
   Object_creation_ctx *saved_creation_ctx;
-  Diagnostics_area *caller_da = thd->get_stmt_da();
+  auto *const caller_da = thd.get_stmt_da();
   Diagnostics_area sp_da(false);
 
-  assert(thd->secondary_engine_optimization() !=
+  assert(thd.secondary_engine_optimization() !=
          Secondary_engine_optimization::SECONDARY);
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_ONLY);
   /*
     Just reporting a stack overrun error
@@ -2063,11 +2063,11 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     const int sp_stack_size = 8 * STACK_MIN_SIZE;
 #endif
 
-    if (check_stack_overrun(*thd, sp_stack_size, (uchar *)&old_packet))
+    if (check_stack_overrun(thd, sp_stack_size, (uchar *)&old_packet))
       return true;
   }
 
-  opt_trace_disable_if_no_security_context_access(thd);
+  opt_trace_disable_if_no_security_context_access(&thd);
 
   assert(!(m_flags & IS_INVOKED));
   m_flags |= IS_INVOKED;
@@ -2094,30 +2094,30 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     decided that current database should be preserved.
   */
   if (m_db.length && (err_status = mysql_opt_change_db(
-                          *thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
+                          thd, to_lex_cstring(m_db), &saved_cur_db_name, false,
                           &cur_db_changed))) {
     goto done;
   }
 
-  thd->is_slave_error = false;
-  old_arena = thd->stmt_arena;
+  thd.is_slave_error = false;
+  old_arena = thd.stmt_arena;
 
   /* Push a new Diagnostics Area. */
-  thd->push_diagnostics_area(&sp_da);
+  thd.push_diagnostics_area(&sp_da);
 
   /*
     Switch query context. This has to be done early as this is sometimes
     allocated through sql_alloc
   */
-  saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
+  saved_creation_ctx = m_creation_ctx->set_n_backup(&thd);
 
   /*
     We have to save/restore this info when we are changing call level to
     be able properly do close_thread_tables() in instructions.
   */
-  old_query_id = thd->query_id;
-  save_sql_mode = thd->variables.sql_mode;
-  thd->variables.sql_mode = m_sql_mode;
+  old_query_id = thd.query_id;
+  save_sql_mode = thd.variables.sql_mode;
+  thd.variables.sql_mode = m_sql_mode;
   /**
     When inside a substatement (a stored function or trigger
     statement), clear the metadata observer in THD, if any.
@@ -2136,46 +2136,46 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     of substatements (Bug#12257, Bug#27011, Bug#32868, Bug#33000),
     but it's not implemented yet.
   */
-  thd->push_reprepare_observer(nullptr);
+  thd.push_reprepare_observer(nullptr);
 
   /*
-    It is also more efficient to save/restore current thd->lex once when
+    It is also more efficient to save/restore current thd.lex once when
     do it in each instruction
   */
-  old_lex = thd->lex;
+  old_lex = thd.lex;
   /*
     Save Item tree change list to avoid rollback something
     too early in the calling query.
   */
-  thd->change_list.move_elements_to(&old_change_list);
+  thd.change_list.move_elements_to(&old_change_list);
 
-  if (thd->is_classic_protocol()) {
+  if (thd.is_classic_protocol()) {
     /*
-      Cursors will use thd->packet, so they may corrupt data which was
+      Cursors will use thd.packet, so they may corrupt data which was
       prepared for sending by upper level. OTOH cursors in the same routine
       can share this buffer safely so let use use routine-local packet
       instead of having own packet buffer for each cursor.
 
-      It is probably safe to use same thd->convert_buff everywhere.
+      It is probably safe to use same thd.convert_buff everywhere.
     */
-    old_packet.swap(*thd->get_protocol_classic()->get_output_packet());
+    old_packet.swap(*thd.get_protocol_classic()->get_output_packet());
   }
 
   /*
     Switch to per-instruction arena here. We can do it since we cleanup
     arena after every instruction.
   */
-  thd->swap_query_arena(execute_arena, &backup_arena);
+  thd.swap_query_arena(execute_arena, &backup_arena);
 
   /*
     Save callers arena in order to store instruction results and out
     parameters in it later during sp_eval_func_item()
   */
-  thd->sp_runtime_ctx->callers_arena = &backup_arena;
+  thd.sp_runtime_ctx->callers_arena = &backup_arena;
 
 #if defined(ENABLED_PROFILING)
   /* Discard the initial part of executing routines. */
-  thd->profiling->discard_current_query();
+  thd.profiling->discard_current_query();
 #endif
   do {
     sp_instr *i;
@@ -2186,15 +2186,15 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
      Profiling only records information for segments of code that set the
      source of the query, and almost all kinds of instructions in s-p do not.
     */
-    thd->profiling->finish_current_query();
-    thd->profiling->start_new_query("continuing inside routine");
+    thd.profiling->finish_current_query();
+    thd.profiling->start_new_query("continuing inside routine");
 #endif
 
     /* get_instr returns NULL when we're done. */
     i = get_instr(ip);
     if (i == nullptr) {
 #if defined(ENABLED_PROFILING)
-      thd->profiling->discard_current_query();
+      thd.profiling->discard_current_query();
 #endif
       break;
     }
@@ -2206,38 +2206,38 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       procedure. This is only done for SP since time is suppose to be constant
       during execution of triggers and functions.
     */
-    reset_start_time_for_sp(*thd);
+    reset_start_time_for_sp(thd);
 
     /*
-      We have to set thd->stmt_arena before executing the instruction
+      We have to set thd.stmt_arena before executing the instruction
       to store in the instruction item list all new items, created
       during the first execution (for example expanding of '*' or the
       items made during other permanent subquery transformations).
     */
-    thd->stmt_arena = &i->m_arena;
+    thd.stmt_arena = &i->m_arena;
 
     /*
       Will write this SP statement into binlog separately.
       TODO: consider changing the condition to "not inside event union".
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
-      thd->user_var_events_alloc = thd->mem_root;
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
+      thd.user_var_events_alloc = thd.mem_root;
 
     sql_digest_state digest_state;
-    sql_digest_state *parent_digest = thd->m_digest;
-    thd->m_digest = &digest_state;
+    auto *const parent_digest = thd.m_digest;
+    thd.m_digest = &digest_state;
 
     mysql_thread_set_secondary_engine(false);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
     PSI_statement_locker_state psi_state;
-    PSI_statement_info *psi_info = i->get_psi_info();
+    auto *const psi_info = i->get_psi_info();
     PSI_statement_locker *parent_locker;
 
-    parent_locker = thd->m_statement_psi;
-    thd->m_statement_psi = MYSQL_START_STATEMENT(
-        &psi_state, psi_info->m_key, thd->db().str, thd->db().length,
-        thd->charset(), this->m_sp_share);
+    parent_locker = thd.m_statement_psi;
+    thd.m_statement_psi = MYSQL_START_STATEMENT(
+        &psi_state, psi_info->m_key, thd.db().str, thd.db().length,
+        thd.charset(), this->m_sp_share);
 #endif
 
     /*
@@ -2245,30 +2245,30 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       likely to change in the future, so we'll do it right from the
       start.
     */
-    if (thd->rewritten_query().length()) thd->reset_rewritten_query();
+    if (thd.rewritten_query().length()) thd.reset_rewritten_query();
 
-    err_status = i->execute(thd, &ip);
+    err_status = i->execute(&thd, &ip);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-    MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-    thd->m_statement_psi = parent_locker;
+    MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+    thd.m_statement_psi = parent_locker;
 #endif
 
-    thd->m_digest = parent_digest;
+    thd.m_digest = parent_digest;
 
     cleanup_items(i->m_arena.item_list());
 
     /*
-      If we've set thd->user_var_events_alloc to mem_root of this SP
+      If we've set thd.user_var_events_alloc to mem_root of this SP
       statement, clean all the events allocated in it.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
-      thd->user_var_events.clear();
-      thd->user_var_events_alloc = nullptr;  // DEBUG
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
+      thd.user_var_events.clear();
+      thd.user_var_events_alloc = nullptr;  // DEBUG
     }
 
     // Free items created when executing the instruction, etc.
-    thd->cleanup_after_query();
+    thd.cleanup_after_query();
 
     // Release memory allocated during execution of the instruction
     execute_mem_root.ClearForReuse();
@@ -2280,10 +2280,10 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     */
 #ifdef HAVE_PSI_ERROR_INTERFACE
     uint error_num = 0;
-    if (thd->is_error()) error_num = thd->get_stmt_da()->mysql_errno();
+    if (thd.is_error()) error_num = thd.get_stmt_da()->mysql_errno();
 #endif
-    if (!thd->is_fatal_error() && !thd->killed &&
-        thd->sp_runtime_ctx->handle_sql_condition(thd, &ip, i)) {
+    if (!thd.is_fatal_error() && !thd.killed &&
+        thd.sp_runtime_ctx->handle_sql_condition(&thd, &ip, i)) {
       err_status = false;
 #ifdef HAVE_PSI_ERROR_INTERFACE
       if (error_num) MYSQL_LOG_ERROR(error_num, PSI_ERROR_OPERATION_HANDLED);
@@ -2291,36 +2291,36 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
     }
 
     /* Reset sp_rcontext::end_partial_result_set flag. */
-    thd->sp_runtime_ctx->end_partial_result_set = false;
+    thd.sp_runtime_ctx->end_partial_result_set = false;
 
-  } while (!err_status && !thd->killed && !thd->is_fatal_error());
+  } while (!err_status && !thd.killed && !thd.is_fatal_error());
 
 #if defined(ENABLED_PROFILING)
-  thd->profiling->finish_current_query();
-  thd->profiling->start_new_query("tail end of routine");
+  thd.profiling->finish_current_query();
+  thd.profiling->start_new_query("tail end of routine");
 #endif
 
   // Restore query context.
-  m_creation_ctx->restore_env(thd, saved_creation_ctx);
+  m_creation_ctx->restore_env(&thd, saved_creation_ctx);
 
   // Restore arena.
-  thd->swap_query_arena(backup_arena, &execute_arena);
+  thd.swap_query_arena(backup_arena, &execute_arena);
 
   // Delete all cursors allocated during execution
-  thd->sp_runtime_ctx->pop_all_cursors();
+  thd.sp_runtime_ctx->pop_all_cursors();
 
-  if (thd->is_classic_protocol()) /* Restore all saved */
-    old_packet.swap(*thd->get_protocol_classic()->get_output_packet());
-  assert(thd->change_list.is_empty());
-  old_change_list.move_elements_to(&thd->change_list);
-  thd->lex = old_lex;
-  thd->set_query_id(old_query_id);
-  thd->variables.sql_mode = save_sql_mode;
-  thd->pop_reprepare_observer();
+  if (thd.is_classic_protocol()) /* Restore all saved */
+    old_packet.swap(*thd.get_protocol_classic()->get_output_packet());
+  assert(thd.change_list.is_empty());
+  old_change_list.move_elements_to(&thd.change_list);
+  thd.lex = old_lex;
+  thd.set_query_id(old_query_id);
+  thd.variables.sql_mode = save_sql_mode;
+  thd.pop_reprepare_observer();
 
-  thd->stmt_arena = old_arena;
+  thd.stmt_arena = old_arena;
 
-  if (err_status && thd->is_error() && !caller_da->is_error()) {
+  if (err_status && thd.is_error() && !caller_da->is_error()) {
     /*
       If the SP ended with an exception, transfer the exception condition
       information to the Diagnostics Area of the caller.
@@ -2332,9 +2332,9 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       executing a trigger after the update has failed. In this case,
       keep the exception condition from the caller_da and don't transfer.
     */
-    caller_da->set_error_status(thd->get_stmt_da()->mysql_errno(),
-                                thd->get_stmt_da()->message_text(),
-                                thd->get_stmt_da()->returned_sqlstate());
+    caller_da->set_error_status(thd.get_stmt_da()->mysql_errno(),
+                                thd.get_stmt_da()->message_text(),
+                                thd.get_stmt_da()->returned_sqlstate());
   }
 
   /*
@@ -2358,47 +2358,47 @@ bool sp_head::execute(THD *thd, bool merge_da_on_success) {
       We don't use push_warning() here as to avoid invocation of
       condition handlers or escalation of warnings to errors.
     */
-    if (!err_status && thd->get_stmt_da() != &sp_da) {
+    if (!err_status && thd.get_stmt_da() != &sp_da) {
       /*
         If we are RETURNing directly from a handler and the handler has
         executed successfully, only transfer the conditions that were
         raised during handler execution. Conditions that were present
         when the handler was activated, are considered handled.
       */
-      caller_da->copy_new_sql_conditions(thd, thd->get_stmt_da());
-    } else  // err_status || thd->get_stmt_da() == sp_da
+      caller_da->copy_new_sql_conditions(&thd, thd.get_stmt_da());
+    } else  // err_status || thd.get_stmt_da() == sp_da
     {
       /*
         If we ended with an exception, or the SP exited without any handler
         active, transfer all conditions to the Diagnostics Area of the caller.
       */
-      caller_da->copy_sql_conditions_from_da(thd, thd->get_stmt_da());
+      caller_da->copy_sql_conditions_from_da(&thd, thd.get_stmt_da());
     }
   }
 
   // Restore the caller's original Diagnostics Area.
-  while (thd->get_stmt_da() != &sp_da) thd->pop_diagnostics_area();
-  thd->pop_diagnostics_area();
-  assert(thd->get_stmt_da() == caller_da);
+  while (thd.get_stmt_da() != &sp_da) thd.pop_diagnostics_area();
+  thd.pop_diagnostics_area();
+  assert(thd.get_stmt_da() == caller_da);
 
 done:
   DBUG_PRINT(
       "info",
       ("err_status: %d  killed: %d  is_slave_error: %d  report_error: %d",
-       err_status, thd->killed.load(), thd->is_slave_error, thd->is_error()));
+       err_status, thd.killed.load(), thd.is_slave_error, thd.is_error()));
 
-  if (thd->killed) err_status = true;
+  if (thd.killed) err_status = true;
   /*
     If the DB has changed, the pointer has changed too, but the
-    original thd->db will then have been freed
+    original thd.db will then have been freed
   */
-  if (cur_db_changed && thd->killed != THD::KILL_CONNECTION) {
+  if (cur_db_changed && thd.killed != THD::KILL_CONNECTION) {
     /*
       Force switching back to the saved current database, because it may be
       NULL. In this case, mysql_change_db() would generate an error.
     */
 
-    err_status |= mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
+    err_status |= mysql_change_db(thd, to_lex_cstring(saved_cur_db_name), true);
   }
   m_flags &= ~IS_INVOKED;
   DBUG_PRINT("info", ("first free for %p --: %p->%p, level: %lu, flags %x",
@@ -2425,7 +2425,7 @@ done:
   m_first_instance->m_first_free_instance = this;
 
   // CALL statement or similar can only be executed in primary engine:
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_ONLY);
 
   return err_status;
@@ -2690,7 +2690,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
 
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
-  err_status = execute(&thd, false);
+  err_status = execute(thd, false);
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
 #endif
@@ -2908,7 +2908,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(&thd, true) : execute_external_routine(&thd);
+    err_status = is_sql() ? execute(thd, true) : execute_external_routine(&thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);
@@ -3123,7 +3123,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
   locker = MYSQL_START_SP(&psi_state, m_sp_share);
 #endif
   if (!err_status) {
-    err_status = is_sql() ? execute(&thd, true) : execute_external_routine(&thd);
+    err_status = is_sql() ? execute(thd, true) : execute_external_routine(&thd);
   }
 #ifdef HAVE_PSI_SP_INTERFACE
   MYSQL_END_SP(locker);

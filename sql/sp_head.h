@@ -1027,7 +1027,7 @@ class sp_head {
 
     @return Error status.
   */
-  bool execute(THD *thd, bool merge_da_on_success);
+  bool execute(THD &thd, bool merge_da_on_success);
 
   /**
     Execute external routine.
