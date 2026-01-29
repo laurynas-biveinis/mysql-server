@@ -938,7 +938,7 @@ bool Item_sum::fix_fields(THD *thd, Item **ref [[maybe_unused]]) {
   if (m_window != nullptr) {
     if (m_window_resolved) return false;
 
-    if (Window::resolve_reference(thd, this, &m_window)) return true;
+    if (Window::resolve_reference(*thd, this, &m_window)) return true;
 
     m_window_resolved = true;
   }

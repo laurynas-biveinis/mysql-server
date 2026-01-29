@@ -576,17 +576,17 @@ class Cache_temp_engine_properties {
   static uint TEMPTABLE_MAX_KEY_PARTS;
   static uint INNODB_MAX_KEY_PARTS;
 
-  static void init(THD *thd);
+  static void init(THD &thd);
 };
 
-void Cache_temp_engine_properties::init(THD *thd) {
+void Cache_temp_engine_properties::init(THD &thd) {
   handler *handler;
   plugin_ref db_plugin;
 
   // Cache HEAP engine's
   db_plugin = ha_lock_engine(nullptr, heap_hton);
   handler =
-      get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root, heap_hton);
+      get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root, heap_hton);
   HEAP_MAX_KEY_LENGTH = handler->max_key_length();
   HEAP_MAX_KEY_PART_LENGTH = handler->max_key_part_length(nullptr);
   HEAP_MAX_KEY_PARTS = handler->max_key_parts();
@@ -594,7 +594,7 @@ void Cache_temp_engine_properties::init(THD *thd) {
   plugin_unlock(nullptr, db_plugin);
   // Cache TempTable engine's
   db_plugin = ha_lock_engine(nullptr, temptable_hton);
-  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root,
+  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root,
                             temptable_hton);
   TEMPTABLE_MAX_KEY_LENGTH = handler->max_key_length();
   TEMPTABLE_MAX_KEY_PART_LENGTH = handler->max_key_part_length(nullptr);
@@ -603,7 +603,7 @@ void Cache_temp_engine_properties::init(THD *thd) {
   plugin_unlock(nullptr, db_plugin);
   // Cache INNODB engine's
   db_plugin = ha_lock_engine(nullptr, innodb_hton);
-  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd->mem_root,
+  handler = get_new_handler((TABLE_SHARE *)nullptr, false, thd.mem_root,
                             innodb_hton);
   INNODB_MAX_KEY_LENGTH = handler->max_key_length();
   /*
@@ -638,10 +638,10 @@ uint Cache_temp_engine_properties::INNODB_MAX_KEY_PARTS = 0;
 */
 void init_cache_tmp_engine_properties() {
   assert(!current_thd);
-  THD *thd = new THD();
+  auto *thd = new THD();
   thd->thread_stack = pointer_cast<char *>(&thd);
   thd->store_globals();
-  Cache_temp_engine_properties::init(thd);
+  Cache_temp_engine_properties::init(*thd);
   delete thd;
 }
 

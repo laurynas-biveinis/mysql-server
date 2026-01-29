@@ -437,15 +437,15 @@ ORDER *Window::sorting_order(THD *thd, bool implicitly_grouped) {
   return m_sorting_order;
 }
 
-bool Window::resolve_reference(THD *thd, Item_sum *wf, PT_window **m_window) {
-  assert(thd->lex->current_query_block()->first_execution);
+bool Window::resolve_reference(THD &thd, Item_sum *wf, PT_window **m_window) {
+  assert(thd.lex->current_query_block()->first_execution);
 
   if (!(*m_window)->is_reference()) {
     (*m_window)->m_functions.push_back(wf);
     return false;
   }
 
-  Query_block *curr = thd->lex->current_query_block();
+  auto *curr = thd.lex->current_query_block();
 
   for (Window &w : curr->m_windows) {
     if (w.name() == nullptr) continue;
@@ -1100,12 +1100,12 @@ void Window::eliminate_unused_objects(List<Window> *windows) {
   }
 }
 
-bool Window::setup_windows1(THD *thd, Query_block *select,
+bool Window::setup_windows1(THD &thd, Query_block *select,
                             Ref_item_array ref_item_array, Table_ref *tables,
                             mem_root_deque<Item *> *fields,
                             List<Window> *windows) {
   // Only possible at resolution time.
-  assert(thd->lex->current_query_block()->first_execution);
+  assert(thd.lex->current_query_block()->first_execution);
 
   if (windows->elements > kMaxWindows) {
     my_error(ER_TOO_MANY_WINDOWS, MYF(0), windows->elements, kMaxWindows);
@@ -1116,24 +1116,24 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
     We can encounter aggregate functions in the ORDER BY and PARTITION clauses
     of window function, so make sure we allow it:
   */
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
+  const auto save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
 
   for (Window &w : *windows) {
     w.m_query_block = select;
 
     if (w.m_partition_by != nullptr &&
-        w.resolve_window_ordering(thd, ref_item_array, tables, fields,
+        w.resolve_window_ordering(&thd, ref_item_array, tables, fields,
                                   w.m_partition_by->value.first, true))
       return true;
 
     if (w.m_order_by != nullptr &&
-        w.resolve_window_ordering(thd, ref_item_array, tables, fields,
+        w.resolve_window_ordering(&thd, ref_item_array, tables, fields,
                                   w.m_order_by->value.first, false))
       return true;
   }
 
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   /* Our adjacency list uses std::unordered_set which may throw, so "try" */
   try {
@@ -1248,19 +1248,19 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
 
     if (w.check_unique_name(*windows)) return true;
 
-    if (w.setup_ordering_cached_items(thd, select, o, false)) return true;
+    if (w.setup_ordering_cached_items(&thd, select, o, false)) return true;
 
-    if (w.setup_ordering_cached_items(thd, select, w.effective_partition_by(),
+    if (w.setup_ordering_cached_items(&thd, select, w.effective_partition_by(),
                                       true))
       return true;
 
-    if (w.check_window_functions1(thd, select)) return true;
+    if (w.check_window_functions1(&thd, select)) return true;
 
     /*
       initialize the physical sorting order by merging the partition clause
       and the ordering clause of the window specification.
     */
-    (void)w.sorting_order(thd, select->is_implicitly_grouped());
+    (void)w.sorting_order(&thd, select->is_implicitly_grouped());
 
     /* For now, we do not support EXCLUDE */
     if (f->m_exclusion != nullptr) {
@@ -1276,10 +1276,10 @@ bool Window::setup_windows1(THD *thd, Query_block *select,
     /*
       So we can determine if a row's value falls within range of current row
     */
-    if (f->m_query_expression == WFU_RANGE && w.setup_range_expressions(thd))
+    if (f->m_query_expression == WFU_RANGE && w.setup_range_expressions(&thd))
       return true;
 
-    if (w.check_border_sanity1(thd)) return true;
+    if (w.check_border_sanity1(&thd)) return true;
   }
 
   return false;
@@ -1318,13 +1318,13 @@ bool Window::check_window_functions2(THD *thd) {
   return false;
 }
 
-bool Window::setup_windows2(THD *thd, List<Window> *windows) {
+bool Window::setup_windows2(THD &thd, List<Window> *windows) {
   for (Window &w : *windows) {
     /*
       In execution of PS we need to check again in case ? parameters are used
       for window borders, or for offsets in window functions..
     */
-    if (w.check_border_sanity2(thd) || w.check_window_functions2(thd))
+    if (w.check_border_sanity2(&thd) || w.check_window_functions2(&thd))
       return true;
   }
   return false;

@@ -6257,7 +6257,7 @@ restart:
       return true;
     }
 
-    if (jdv::is_prepare_required(thd, tables) && jdv::prepare(thd, tables))
+    if (jdv::is_prepare_required(*thd, tables) && jdv::prepare(*thd, tables))
       return true;
   }
 

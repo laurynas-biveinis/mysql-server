@@ -658,7 +658,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     bind_fields(thd->stmt_arena->item_list());
   }
 
-  if (view->is_json_duality_view() && jdv::prepare(thd, view)) {
+  if (view->is_json_duality_view() && jdv::prepare(*thd, view)) {
     res = true;
     goto err;
   }

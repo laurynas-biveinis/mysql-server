@@ -45,11 +45,11 @@ namespace jdv {
     @param [in] root_query does given qe represent root query expression?
     @retval false in case of success, true in case of failure
 */
-[[nodiscard]] static bool validate_view_syntax(THD *thd, Query_expression *qe,
+[[nodiscard]] static bool validate_view_syntax(THD &thd, Query_expression *qe,
                                                const char *object_name,
                                                bool root_query) {
-  if ((thd->lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW) &&
-      thd->lex->create_view_algorithm == VIEW_ALGORITHM_TEMPTABLE) {
+  if ((thd.lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW) &&
+      thd.lex->create_view_algorithm == VIEW_ALGORITHM_TEMPTABLE) {
     my_error(ER_JDV_ALGO_TEMPTABLE_NOT_SUPPORTED, MYF(0));
     return true;
   }
@@ -466,7 +466,7 @@ namespace jdv {
  */
 class View_lex_handler {
  public:
-  View_lex_handler(THD *thd, Table_ref *view_ref)
+  View_lex_handler(THD &thd, Table_ref *view_ref)
       : m_thd(thd), m_view_ref(view_ref) {}
 
   View_lex_handler() = delete;
@@ -477,24 +477,24 @@ class View_lex_handler {
 
   LEX *get_view_lex() {
     // CREATE VIEW, CREATE OR REPLACE VIEW or ALTER VIEW statement.
-    if (m_thd->lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW) {
+    if (m_thd.lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW) {
       /**
         While executing a prepared statement or SP instruction, the first
         Table_ref instance in the query_tables could be Table_ref instance of
         a view being created. Unlink it from the view query tables list.
       */
-      if (m_thd->stmt_arena->get_state() == Query_arena::STMT_EXECUTED &&
-          m_thd->lex->query_tables->is_json_duality_view()) {
-        m_first_table = m_thd->lex->query_tables;
-        m_thd->lex->unlink_first_table(&m_link_to_local);
+      if (m_thd.stmt_arena->get_state() == Query_arena::STMT_EXECUTED &&
+          m_thd.lex->query_tables->is_json_duality_view()) {
+        m_first_table = m_thd.lex->query_tables;
+        m_thd.lex->unlink_first_table(&m_link_to_local);
       }
 
-      return m_thd->lex;
+      return m_thd.lex;
     }
 
     // Regular statement or Prepare for PS and SP.
-    if (m_thd->stmt_arena->is_regular() ||
-        m_thd->stmt_arena->is_stmt_prepare_or_first_sp_execute()) {
+    if (m_thd.stmt_arena->is_regular() ||
+        m_thd.stmt_arena->is_stmt_prepare_or_first_sp_execute()) {
       m_view_ref->view_query();
     }
 
@@ -508,13 +508,13 @@ class View_lex_handler {
       query here.
     */
     {
-      LEX *const old_lex = m_thd->lex;
-      m_view_lex = (LEX *)new (m_thd->mem_root) st_lex_local;
+      auto *const old_lex = m_thd.lex;
+      m_view_lex = new (m_thd.mem_root) st_lex_local;
       if (m_view_lex == nullptr) return nullptr;
-      m_thd->lex = m_view_lex;
+      m_thd.lex = m_view_lex;
 
       Parser_state parser_state;
-      if (parser_state.init(m_thd, m_view_ref->select_stmt.str,
+      if (parser_state.init(&m_thd, m_view_ref->select_stmt.str,
                             m_view_ref->select_stmt.length))
         return nullptr;
 
@@ -522,33 +522,34 @@ class View_lex_handler {
         Use view db name as thread default database, in order to ensure
         that the view is parsed and prepared correctly.
       */
-      LEX_CSTRING current_db_name_saved = m_thd->db();
-      mysql_mutex_lock(&m_thd->LOCK_thd_data);
-      m_thd->reset_db({m_view_ref->db, m_view_ref->db_length});
-      mysql_mutex_unlock(&m_thd->LOCK_thd_data);
+      const auto current_db_name_saved = m_thd.db();
+      mysql_mutex_lock(&m_thd.LOCK_thd_data);
+      m_thd.reset_db({m_view_ref->db, m_view_ref->db_length});
+      mysql_mutex_unlock(&m_thd.LOCK_thd_data);
 
-      lex_start(m_thd);
+      lex_start(&m_thd);
 
-      bool parsing_json_duality_view_saved = m_thd->parsing_json_duality_view;
-      m_thd->parsing_json_duality_view = true;
+      const auto parsing_json_duality_view_saved =
+          m_thd.parsing_json_duality_view;
+      m_thd.parsing_json_duality_view = true;
 
-      bool result = false;
+      auto result = false;
       {
         // Switch off modes which can prevent normal parsing of VIEW
-        Sql_mode_parse_guard parse_guard(m_thd);
+        Sql_mode_parse_guard parse_guard(&m_thd);
 
         // Parse the query text of the view
-        result = parse_sql(*m_thd, &parser_state, m_view_ref->view_creation_ctx);
+        result = parse_sql(m_thd, &parser_state, m_view_ref->view_creation_ctx);
       }
 
-      m_thd->parsing_json_duality_view = parsing_json_duality_view_saved;
+      m_thd.parsing_json_duality_view = parsing_json_duality_view_saved;
 
-      mysql_mutex_lock(&m_thd->LOCK_thd_data);
-      m_thd->reset_db(current_db_name_saved);
-      mysql_mutex_unlock(&m_thd->LOCK_thd_data);
+      mysql_mutex_lock(&m_thd.LOCK_thd_data);
+      m_thd.reset_db(current_db_name_saved);
+      mysql_mutex_unlock(&m_thd.LOCK_thd_data);
 
       lex_end(m_view_lex);
-      m_thd->lex = old_lex;
+      m_thd.lex = old_lex;
 
       if (result) {
         return nullptr;
@@ -562,7 +563,7 @@ class View_lex_handler {
         semantics. Hence, just pointing m_view_lex->query_tables to TABLE
         referred in view_ref->query_tables.
       */
-      for (Table_ref *view_query_table = m_view_lex->query_tables;
+      for (auto *view_query_table = m_view_lex->query_tables;
            view_query_table != nullptr;
            view_query_table = view_query_table->next_global) {
         for (auto view_ref_table : *m_view_ref->view_tables) {
@@ -583,15 +584,15 @@ class View_lex_handler {
 
   ~View_lex_handler() {
     if (m_first_table) {
-      assert(m_thd->lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW);
-      m_thd->lex->link_first_table_back(m_first_table, m_link_to_local);
+      assert(m_thd.lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW);
+      m_thd.lex->link_first_table_back(m_first_table, m_link_to_local);
       m_first_table = nullptr;
     }
   }
 
  private:
   /// Thread Handle.
-  THD *m_thd{nullptr};
+  THD &m_thd;
 
   /// Table_ref instance of a duality view.
   Table_ref *m_view_ref{nullptr};
@@ -604,15 +605,13 @@ class View_lex_handler {
   bool m_link_to_local{false};
 };
 
-bool is_prepare_required(THD *thd, Table_ref *view) {
+bool is_prepare_required(THD &thd, Table_ref *view) {
   // Skip semantic validation and content-tree preparation for SHOW CREATE
   // operation.
-  if (thd->lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE)
-    return false;
+  if (thd.lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) return false;
 
   // Prepare for CREATE and ALTER JSON DUALITY view operations.
-  if (thd->lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW)
-    return true;
+  if (thd.lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW) return true;
 
   // While opening a duality view, prepare only if all base tables used by
   // duality view are opened. While opening table for stored programs, opening a
@@ -624,22 +623,22 @@ bool is_prepare_required(THD *thd, Table_ref *view) {
       [](Table_ref *view_table) { return view_table->table != nullptr; });
 }
 
-bool prepare(THD *thd, Table_ref *view) {
+bool prepare(THD &thd, Table_ref *view) {
   View_lex_handler view_lex_handler(thd, view);
-  LEX *view_lex = view_lex_handler.get_view_lex();
+  auto *view_lex = view_lex_handler.get_view_lex();
   if (view_lex == nullptr) return true;
 
   // Validate syntax only while creating a view. Once view is created with valid
   // syntax, for other operations while opening a view syntax validation is
   // skipped.
-  bool is_ddl_statement =
-      (thd->lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW);
+  const auto is_ddl_statement =
+      (thd.lex->sql_command == enum_sql_command::SQLCOM_CREATE_VIEW);
   if (is_ddl_statement &&
       validate_view_syntax(thd, view_lex->unit, "Root Node", true))
     return true;
 
   // Prepare content tree for a duality view.
-  Content_tree_node *content_tree = prepare_content_tree(thd, view_lex);
+  auto *content_tree = prepare_content_tree(thd, view_lex);
   if (content_tree == nullptr) return true;
 
   // Apply create rules.

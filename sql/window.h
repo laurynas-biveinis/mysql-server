@@ -954,7 +954,7 @@ class Window {
     Resolve any named window to its definition
     and update m_window to point to the definition instead
   */
-  static bool resolve_reference(THD *thd, Item_sum *wf, PT_window **m_window);
+  static bool resolve_reference(THD &thd, Item_sum *wf, PT_window **m_window);
 
   /**
     Semantic checking of windows. Run at resolution.
@@ -993,7 +993,7 @@ class Window {
 
     @return false if success, true if error
   */
-  static bool setup_windows1(THD *thd, Query_block *select,
+  static bool setup_windows1(THD &thd, Query_block *select,
                              Ref_item_array ref_item_array, Table_ref *tables,
                              mem_root_deque<Item *> *fields,
                              List<Window> *windows);
@@ -1006,7 +1006,7 @@ class Window {
 
     @return false if success, true if error
   */
-  static bool setup_windows2(THD *thd, List<Window> *windows);
+  static bool setup_windows2(THD &thd, List<Window> *windows);
 
   /**
     Check window definitions to remove unused windows. We do this

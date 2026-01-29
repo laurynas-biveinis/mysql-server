@@ -367,7 +367,7 @@ class Content_tree_node {
 
    @returns Content_tree on success, nullptr otherwise.
 */
-Content_tree_node *prepare_content_tree(THD *thd, LEX *view_lex);
+Content_tree_node *prepare_content_tree(THD &thd, LEX *view_lex);
 
 /**
    Deletes the content tree for given JSON duality view.

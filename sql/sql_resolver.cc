@@ -452,7 +452,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   */
   const size_t fields_cnt = fields.size();
   if (m_windows.elements != 0 &&
-      Window::setup_windows1(thd, this, base_ref_items, get_table_list(),
+      Window::setup_windows1(*thd, this, base_ref_items, get_table_list(),
                              &fields, &m_windows))
     return true;
 
