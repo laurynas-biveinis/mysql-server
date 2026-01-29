@@ -784,7 +784,7 @@ static bool sp_binlog_create_routine_stmt(THD &thd, sp_head *sp,
 
   String retstr(64);
   retstr.set_charset(system_charset_info);
-  if (sp->m_type == enum_sp_type::FUNCTION) sp->returns_type(&thd, &retstr);
+  if (sp->m_type == enum_sp_type::FUNCTION) sp->returns_type(thd, &retstr);
 
   if (create_string(thd, &log_query, sp->m_type,
                     (sp->m_explicit_name ? sp->m_db.str : nullptr),
@@ -1814,7 +1814,7 @@ sp_head *sp_setup_routine(THD &thd, enum_sp_type type, sp_name *name,
   String retstr(64);
   retstr.set_charset(sp->get_creation_ctx()->get_client_cs());
   if (type == enum_sp_type::FUNCTION) {
-    sp->returns_type(&thd, &retstr);
+    sp->returns_type(thd, &retstr);
     returns = retstr.ptr();
   }
 

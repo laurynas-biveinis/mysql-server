@@ -742,7 +742,7 @@ class sp_head {
   Field *create_result_field(THD *thd, size_t field_max_length,
                              const char *field_name, TABLE *table) const;
 
-  void returns_type(THD *thd, String *result) const;
+  void returns_type(THD &thd, String *result) const;
 
   void set_info(longlong created, longlong modified, st_sp_chistics *chistics,
                 sql_mode_t sql_mode);
@@ -839,7 +839,7 @@ class sp_head {
     Return the routine instructions as a result set.
     @return Error status.
   */
-  bool show_routine_code(THD *thd);
+  bool show_routine_code(THD &thd);
 #endif
 
   /*

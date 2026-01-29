@@ -639,7 +639,7 @@ bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
   if (sp_cache_routine(*thd, sp_type, m_routine_name, false, &sp)) {
     return true;
   }
-  if (sp == nullptr || sp->show_routine_code(thd)) {
+  if (sp == nullptr || sp->show_routine_code(*thd)) {
     // Don't distinguish between errors for now */
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0),
              sp_type == enum_sp_type::PROCEDURE ? "PROCEDURE" : "FUNCTION",

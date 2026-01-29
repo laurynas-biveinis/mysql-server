@@ -1979,13 +1979,13 @@ Field *sp_head::create_result_field(THD *thd, size_t field_max_length,
   return field;
 }
 
-void sp_head::returns_type(THD *thd, String *result) const {
+void sp_head::returns_type(THD &thd, String *result) const {
   assert(!m_return_field_def.is_array);
   assert(m_return_field_def.auto_flags == Field::NONE);
 
   TABLE table;
   TABLE_SHARE share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s = &share;
 
   Field *field = make_field(m_return_field_def, &share, m_name.str,
@@ -3439,8 +3439,8 @@ void sp_head::opt_mark() {
 }
 
 #ifndef NDEBUG
-bool sp_head::show_routine_code(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool sp_head::show_routine_code(THD &thd) {
+  auto *const protocol = thd.get_protocol();
   char buff[2048];
   String buffer(buff, sizeof(buff), system_charset_info);
   sp_instr *i;
@@ -3448,7 +3448,7 @@ bool sp_head::show_routine_code(THD *thd) {
   bool res = false;
   uint ip;
 
-  if (check_show_access(thd, &full_access) || !full_access) return true;
+  if (check_show_access(&thd, &full_access) || !full_access) return true;
 
   if (!is_sql()) {
     my_error(ER_LANGUAGE_COMPONENT_UNSUPPORTED_LANGUAGE, MYF(0),
@@ -3456,13 +3456,13 @@ bool sp_head::show_routine_code(THD *thd) {
     return true;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_uint(NAME_STRING("Pos"), 0, 9));
   // 1024 is for not to confuse old clients
   field_list.push_back(new Item_empty_string(
       "Instruction", std::max<size_t>(buffer.length(), 1024U)));
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   for (ip = 0; (i = get_instr(ip)); ip++) {
@@ -3478,18 +3478,18 @@ bool sp_head::show_routine_code(THD *thd) {
         Since this is for debugging purposes only, we don't bother to
         introduce a special error code for it.
       */
-      push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, tmp);
+      push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, tmp);
     }
     protocol->start_row();
     protocol->store((longlong)ip);
 
     buffer.set("", 0, system_charset_info);
-    i->print(thd, &buffer);
+    i->print(&thd, &buffer);
     protocol->store_string(buffer.ptr(), buffer.length(), system_charset_info);
     if ((res = protocol->end_row())) break;
   }
 
-  if (!res) my_eof(*thd);
+  if (!res) my_eof(thd);
 
   return res;
 }
