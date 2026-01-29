@@ -2208,7 +2208,7 @@ inline bool is_atomic_ddl_commit_on_slave(THD *thd) {
                 /* slave info is not updated when a part of multi-DROP-TABLE
                    commits */
                 !thd->is_commit_in_middle_of_statement &&
-                (is_atomic_ddl(thd, true) &&
+                (is_atomic_ddl(*thd, true) &&
                  !thd->is_operating_substatement_implicitly) &&
                 /* error-tagged atomic DDL do not update yet slave info */
                 static_cast<Query_log_event *>(rli->current_event)

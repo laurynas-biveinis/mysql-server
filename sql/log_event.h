@@ -4604,7 +4604,7 @@ inline bool is_atomic_ddl_event(Log_event const *evt) {
   @return true   when the being created (master) or handled (slave) event
                  is 2pc-capable, @c false otherwise.
 */
-bool is_atomic_ddl(THD *thd, bool using_trans);
+bool is_atomic_ddl(THD &thd, bool using_trans);
 
 #ifdef MYSQL_SERVER
 /**

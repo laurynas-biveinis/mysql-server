@@ -3511,8 +3511,8 @@ static bool is_default_table_encryption_needed(const LEX *lex) {
   return false;
 }
 
-bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
-  LEX *lex = thd->lex;
+bool is_atomic_ddl(THD &thd, bool using_trans_arg) {
+  auto *lex = thd.lex;
 
 #ifndef NDEBUG
   enum enum_sql_command cmd = lex->sql_command;
@@ -3539,7 +3539,7 @@ bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
     case SQLCOM_DROP_EVENT:
     case SQLCOM_DROP_VIEW:
 
-      assert(using_trans_arg || thd->slave_thread || lex->drop_if_exists);
+      assert(using_trans_arg || thd.slave_thread || lex->drop_if_exists);
 
       break;
 
@@ -3553,7 +3553,7 @@ bool is_atomic_ddl(THD *thd, bool using_trans_arg) {
         trx cache is *not* used if object already exists and IF NOT EXISTS
         clause is used in the statement or if call is from the slave applier.
       */
-      assert(using_trans_arg || thd->slave_thread ||
+      assert(using_trans_arg || thd.slave_thread ||
              (lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS));
       break;
 
@@ -3818,7 +3818,7 @@ Query_log_event::Query_log_event(THD *thd_arg, const char *query_arg,
       event_logging_type = Log_event::EVENT_NORMAL_LOGGING;
       event_cache_type = Log_event::EVENT_STMT_CACHE;
     }
-  } else if (is_atomic_ddl(thd, using_trans)) {
+  } else if (is_atomic_ddl(*thd, using_trans)) {
     assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
     /*
       Event creation is normally followed by its logging.
@@ -4770,7 +4770,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
                                                            // DDL on master
           !thd->rli_slave->ddl_not_atomic &&  // The DDL was considered atomic
                                               // by the slave
-          is_atomic_ddl(thd, true))  // The DDL is atomic for the local server
+          is_atomic_ddl(*thd, true))  // The DDL is atomic for the local server
       {
         thd->get_stmt_da()->reset_diagnostics_area();
         my_error(ER_REPLICA_POSSIBLY_DIVERGED_AFTER_DDL, MYF(0), 0);
