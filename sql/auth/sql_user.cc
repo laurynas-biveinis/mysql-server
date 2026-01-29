@@ -3489,7 +3489,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
     true        Error.
 */
 
-bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
+bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
   int result = 0;
   bool is_anonymous_user = false;
   bool write_to_binlog = true;
@@ -3515,26 +3515,26 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-  if ((result = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((result = open_grant_tables(&thd, tables, &transactional_tables)))
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     Lock_state_list modified_user_lock_state_list;
 
-    if (check_system_user_privilege(thd, list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
-    is_privileged_user = is_privileged_user_for_credential_change(thd);
+    is_privileged_user = is_privileged_user_for_credential_change(&thd);
 
     while ((tmp_user_from = user_list++)) {
       int ret;
@@ -3552,8 +3552,8 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         if (tmp_lex_mfa->init_registration) write_to_binlog = false;
       }
       /* add the defaults where needed */
-      if (!(user_from = get_current_user(*thd, tmp_user_from))) {
-        log_user(thd, &wrong_users, tmp_user_from, wrong_users.length() > 0,
+      if (!(user_from = get_current_user(thd, tmp_user_from))) {
+        log_user(&thd, &wrong_users, tmp_user_from, wrong_users.length() > 0,
                  nullptr);  // should not happen
         result = 1;
         continue;
@@ -3564,10 +3564,10 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
           modified_user_lock_state_list);
 
       /* copy password expire attributes to individual lex user */
-      user_from->alter_status = thd->lex->alter_password;
+      user_from->alter_status = thd.lex->alter_password;
 
       if (set_and_validate_user_attributes(
-              thd, user_from, what_to_alter, is_privileged_user, false,
+              &thd, user_from, what_to_alter, is_privileged_user, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], &history_check_done,
               "ALTER USER", generated_passwords, &mfa)) {
         result = 1;
@@ -3590,11 +3590,11 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         history_tbl = tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table;
         tables[ACL_TABLES::TABLE_PASSWORD_HISTORY].table = nullptr;
       }
-      ret = handle_grant_data(*thd, tables, false, user_from, nullptr, false);
+      ret = handle_grant_data(thd, tables, false, user_from, nullptr, false);
 
       /* purge the password history if plugin is different */
       if ((what_to_alter.m_what & DIFFERENT_PLUGIN_ATTR) &&
-          handle_password_history_table(*thd, tables, true, user_from, nullptr,
+          handle_password_history_table(thd, tables, true, user_from, nullptr,
                                         &dummy_row_existed)) {
         /* can't delete stuff from password history */
         result = 1;
@@ -3613,11 +3613,11 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
 
         if (if_exists) {
           String warn_user;
-          log_user(thd, &warn_user, user_from, false,
+          log_user(&thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
-              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(tmp_user_from);
           } catch (...) {
@@ -3626,7 +3626,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
                    warn_user.c_ptr_safe());
           }
         } else {
-          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }
@@ -3634,7 +3634,7 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
       }
 
       /* update the mysql.user table */
-      ret = replace_user_table(thd, tables[ACL_TABLES::TABLE_USER].table,
+      ret = replace_user_table(&thd, tables[ACL_TABLES::TABLE_USER].table,
                                user_from, 0, false, false, what_to_alter,
                                nullptr, mfa);
       if (ret) {
@@ -3644,11 +3644,11 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
         }
         if (if_exists) {
           String warn_user;
-          log_user(thd, &warn_user, user_from, false,
+          log_user(&thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
-              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_from);
           } catch (...) {
@@ -3657,14 +3657,14 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
                    warn_user.c_ptr_safe());
           }
         } else {
-          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }
         continue;
       }
       if (update_sctx_cache(
-              thd->security_context(), acl_user,
+              thd.security_context(), acl_user,
               user_from->alter_status.update_password_expired_column)) {
         self = acl_user;
         password_expire_undo =
@@ -3688,14 +3688,14 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     }
 
     // We must not have plain text password for any user at this point.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
 
     clear_and_init_db_cache();  // Clear locked hostname cache
 
     if (result && self)
-      update_sctx_cache(thd->security_context(), self, password_expire_undo);
+      update_sctx_cache(thd.security_context(), self, password_expire_undo);
 
-    if (result && !thd->is_error()) {
+    if (result && !thd.is_error()) {
       if (is_anonymous_user)
         my_error(ER_PASSWORD_EXPIRE_ANONYMOUS_USER, MYF(0));
       else
@@ -3704,16 +3704,16 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
     }
 
     User_params user_params(&extra_users);
-    result = log_and_commit_acl_ddl(thd, transactional_tables, &extra_users,
+    result = log_and_commit_acl_ddl(&thd, transactional_tables, &extra_users,
                                     &user_params, false, write_to_binlog,
                                     &modified_user_lock_state_list);
     /* Notify audit plugin. We will ignore the return value. */
     LEX_USER *audit_user;
     for (LEX_USER *one_user : audit_users) {
-      if ((audit_user = get_current_user(*thd, one_user)))
+      if ((audit_user = get_current_user(thd, one_user)))
         mysql_event_tracking_authentication_notify(
-            thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-            thd->is_error(), audit_user->user.str, audit_user->host.str,
+            &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+            thd.is_error(), audit_user->user.str, audit_user->host.str,
             audit_user->first_factor_auth_info.plugin.str,
             is_role_id(audit_user), nullptr, nullptr);
     }
@@ -3721,18 +3721,18 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
 
   if (!result) {
     LEX_USER *extra_user;
-    DEBUG_SYNC(thd, "before_reset_mqh_in_alter_user");
+    DEBUG_SYNC(&thd, "before_reset_mqh_in_alter_user");
     for (LEX_USER *one_user : reset_users) {
-      if ((extra_user = get_current_user(*thd, one_user))) {
-        reset_mqh(thd, extra_user, false);
+      if ((extra_user = get_current_user(thd, one_user))) {
+        reset_mqh(&thd, extra_user, false);
       }
     }
   }
   if (!result) {
     LEX_USER *user;
     for (LEX_USER *one_user : mfa_users) {
-      if ((user = get_current_user(*thd, one_user))) {
-        Acl_cache_lock_guard acl_cache_lock{thd,
+      if ((user = get_current_user(thd, one_user))) {
+        Acl_cache_lock_guard acl_cache_lock{&thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;
         ACL_USER *acl_user =
@@ -3749,27 +3749,27 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
       }
     }
     /* Notify storage engines (including rewrite list) */
-    acl_notify_htons(thd, SQLCOM_ALTER_USER, &list, &extra_users);
+    acl_notify_htons(&thd, SQLCOM_ALTER_USER, &list, &extra_users);
   }
 
   if (result == 0) {
     if (generated_passwords.size() == 0 && server_challenge.size() == 0) {
-      my_ok(*thd);
+      my_ok(thd);
     } else {
       if (generated_passwords.size() &&
-          send_password_result_set(thd, generated_passwords)) {
+          send_password_result_set(&thd, generated_passwords)) {
         result = 1;
       } else if (server_challenge.size()) {
-        mem_root_deque<Item *> field_list(thd->mem_root);
+        mem_root_deque<Item *> field_list(thd.mem_root);
         field_list.push_back(
             new Item_string("Server_challenge", 16, system_charset_info));
         field_list.push_back(
             new Item_string("Client_plugin", 13, system_charset_info));
         Query_result_send output;
-        if (output.send_result_set_metadata(thd, field_list,
+        if (output.send_result_set_metadata(&thd, field_list,
                                             Protocol::SEND_NUM_ROWS))
           result = 1;
-        mem_root_deque<Item *> item_list(thd->mem_root);
+        mem_root_deque<Item *> item_list(thd.mem_root);
         for (auto sc : server_challenge) {
           Item *item_challenge = new Item_string(
               sc.first.c_str(), sc.first.length(), system_charset_info);
@@ -3777,10 +3777,10 @@ bool mysql_alter_user(THD *thd, List<LEX_USER> &list, bool if_exists) {
               sc.second.c_str(), sc.second.length(), system_charset_info);
           item_list.push_back(item_challenge);
           item_list.push_back(item_plugin);
-          if (output.send_data(thd, item_list)) result = 1;
+          if (output.send_data(&thd, item_list)) result = 1;
           item_list.clear();
         }
-        my_eof(*thd);
+        my_eof(thd);
       }
     }
   }  // end if

@@ -4883,7 +4883,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         goto error;
       }
       /* Conditionally writes to binlog */
-      res = mysql_alter_user(thd, lex->users_list, lex->drop_if_exists);
+      res = mysql_alter_user(*thd, lex->users_list, lex->drop_if_exists);
       /*
         Iterate over list of MFA methods, check if all auth plugin methods
         which need registration steps have completed, then turn OFF server
