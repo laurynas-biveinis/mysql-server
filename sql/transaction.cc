@@ -140,7 +140,7 @@ bool trans_begin(THD &thd, uint flags) {
     thd.server_status &=
         ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
     DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-    res = ha_commit_trans(&thd, true);
+    res = ha_commit_trans(thd, true);
   }
 
   thd.variables.option_bits &= ~OPTION_BEGIN;
@@ -243,7 +243,7 @@ bool trans_commit(THD &thd, bool ignore_global_read_lock) {
   thd.server_status &=
       ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
   DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-  auto res = ha_commit_trans(&thd, true, ignore_global_read_lock);
+  auto res = ha_commit_trans(thd, true, ignore_global_read_lock);
   if (res == false)
     if (thd.rpl_thd_ctx.session_gtids_ctx().notify_after_transaction_commit(thd))
       LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
@@ -335,7 +335,7 @@ bool trans_commit_implicit(THD &thd, bool ignore_global_read_lock) {
     thd.server_status &=
         ~(SERVER_STATUS_IN_TRANS | SERVER_STATUS_IN_TRANS_READONLY);
     DBUG_PRINT("info", ("clearing SERVER_STATUS_IN_TRANS"));
-    res = ha_commit_trans(&thd, true, ignore_global_read_lock);
+    res = ha_commit_trans(thd, true, ignore_global_read_lock);
   } else if (tc_log)
     res = tc_log->commit(&thd, true);
 
@@ -525,7 +525,7 @@ bool trans_commit_stmt(THD &thd, bool ignore_global_read_lock) {
   thd.get_transaction()->merge_unsafe_rollback_flags();
 
   if (thd.get_transaction()->is_active(Transaction_ctx::STMT)) {
-    res = ha_commit_trans(&thd, false, ignore_global_read_lock);
+    res = ha_commit_trans(thd, false, ignore_global_read_lock);
     if (!thd.in_active_multi_stmt_transaction())
       trans_reset_one_shot_chistics(thd);
   } else if (tc_log)

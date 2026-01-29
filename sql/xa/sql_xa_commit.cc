@@ -111,7 +111,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
     res = thd->is_error();
   } else if (xid_state->has_state(XID_STATE::XA_IDLE) &&
              m_xa_opt == XA_ONE_PHASE) {
-    int r = ha_commit_trans(thd, true);
+    int r = ha_commit_trans(*thd, true);
     if ((res = r)) my_error(r == 1 ? ER_XA_RBROLLBACK : ER_XAER_RMERR, MYF(0));
   } else if (xid_state->has_state(XID_STATE::XA_PREPARED) &&
              m_xa_opt == XA_NONE) {

@@ -128,7 +128,7 @@ bool System_table_access::close_table(THD &thd, TABLE *table,
         To make the commit not to block with global read lock set
         "ignore_global_read_lock" flag to true.
        */
-      res = ha_commit_trans(&thd, false, true);
+      res = ha_commit_trans(thd, false, true);
     }
     if (need_commit) {
       if (error)
@@ -138,7 +138,7 @@ bool System_table_access::close_table(THD &thd, TABLE *table,
           To make the commit not to block with global read lock set
           "ignore_global_read_lock" flag to true.
          */
-        res = ha_commit_trans(&thd, true, true) || res;
+        res = ha_commit_trans(thd, true, true) || res;
       }
     }
     /*
