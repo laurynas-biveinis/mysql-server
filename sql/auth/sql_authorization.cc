@@ -2075,11 +2075,11 @@ bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table) {
   @retval false   no full access.
   @retval true    has full access.
 */
-bool has_full_view_routine_access(THD *thd, const char *db,
+bool has_full_view_routine_access(THD &thd, const char *db,
                                   const char *definer_user,
                                   const char *definer_host) {
   DBUG_TRACE;
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
 
   return sctx->check_access(SELECT_ACL, db) ||
          sctx->has_global_grant(STRING_WITH_LEN("SHOW_ROUTINE")).first ||
@@ -2103,7 +2103,7 @@ bool has_full_view_routine_access(THD *thd, const char *db,
   @retval true    has partial access.
 */
 
-bool has_partial_view_routine_access(THD *thd, const char *db,
+bool has_partial_view_routine_access(THD &thd, const char *db,
                                      const char *routine_name,
                                      Acl_type routine_acl_type) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
@@ -2120,16 +2120,16 @@ bool has_partial_view_routine_access(THD *thd, const char *db,
     Since the I_S and P_S do not contain routines, this bypass is ok,
     as it only opens SHOW_PROC_ACLS.
   */
-  if (thd->security_context()->check_access(SHOW_PROC_ACLS, db ? db : "", true))
+  if (thd.security_context()->check_access(SHOW_PROC_ACLS, db ? db : "", true))
     return true;
 
   Access_bitmask save_priv;
-  if (!check_access(*thd, SHOW_PROC_ACLS, db, &save_priv, nullptr, false,
+  if (!check_access(thd, SHOW_PROC_ACLS, db, &save_priv, nullptr, false,
                     true) ||
       (save_priv & SHOW_PROC_ACLS))
     return true;
 
-  return !check_routine_level_acl(*thd, db, routine_name, routine_acl_type);
+  return !check_routine_level_acl(thd, db, routine_name, routine_acl_type);
 }
 
 /**

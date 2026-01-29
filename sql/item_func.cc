@@ -9169,7 +9169,7 @@ longlong Item_func_can_access_routine::val_int() {
 
   auto &thd = *current_thd;
   const auto full_access = has_full_view_routine_access(
-      &thd, schema_name_ptr->ptr(), user_name.str, host_name.str);
+      thd, schema_name_ptr->ptr(), user_name.str, host_name.str);
 
   if (check_full_access) {
     return full_access ? 1 : 0;
@@ -9177,7 +9177,7 @@ longlong Item_func_can_access_routine::val_int() {
   assert(sp_type == enum_sp_type::PROCEDURE ||
          sp_type == enum_sp_type::FUNCTION || sp_type == enum_sp_type::LIBRARY);
   if (!full_access && !has_partial_view_routine_access(
-                          &thd, schema_name_ptr->ptr(), routine_name_ptr->ptr(),
+                          thd, schema_name_ptr->ptr(), routine_name_ptr->ptr(),
                           enum_sp_type_to_acl_type(sp_type))) {
     return 0;
   }

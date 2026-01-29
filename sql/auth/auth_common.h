@@ -854,10 +854,10 @@ bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
                           const char *name, Acl_type routine_acl_type,
                           bool no_errors);
 bool check_some_access(THD &thd, Access_bitmask want_access, Table_ref *table);
-bool has_full_view_routine_access(THD *thd, const char *db,
+bool has_full_view_routine_access(THD &thd, const char *db,
                                   const char *definer_user,
                                   const char *definer_host);
-bool has_partial_view_routine_access(THD *thd, const char *db,
+bool has_partial_view_routine_access(THD &thd, const char *db,
                                      const char *routine_name,
                                      Acl_type routine_acl_type);
 bool check_access(THD &thd, Access_bitmask want_access, const char *db,

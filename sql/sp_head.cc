@@ -3660,11 +3660,11 @@ bool sp_head::check_show_access(THD &thd, bool *full_access) {
     stored routine code), or partial access (i.e to view its other properties).
   */
 
-  *full_access = has_full_view_routine_access(&thd, m_db.str, m_definer_user.str,
+  *full_access = has_full_view_routine_access(thd, m_db.str, m_definer_user.str,
                                               m_definer_host.str);
   // User has full access
   if (*full_access) return false;
-  return !has_partial_view_routine_access(&thd, m_db.str, m_name.str,
+  return !has_partial_view_routine_access(thd, m_db.str, m_name.str,
                                           enum_sp_type_to_acl_type(m_type));
 }
 

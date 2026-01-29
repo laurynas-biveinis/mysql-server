@@ -1613,13 +1613,13 @@ static bool show_create_routine_from_dd_routine(THD &thd, enum_sp_type type,
   */
 
   const auto full_access = has_full_view_routine_access(
-      &thd, sp->m_db.str, routine->definer_user().c_str(),
+      thd, sp->m_db.str, routine->definer_user().c_str(),
       routine->definer_host().c_str());
 
   assert(type == enum_sp_type::PROCEDURE || type == enum_sp_type::FUNCTION ||
          type == enum_sp_type::LIBRARY);
   if (!full_access &&
-      !has_partial_view_routine_access(&thd, sp->m_db.str, sp->m_name.str,
+      !has_partial_view_routine_access(thd, sp->m_db.str, sp->m_name.str,
                                        enum_sp_type_to_acl_type(type)))
     return true;
 
