@@ -7875,7 +7875,7 @@ int ha_commit_low(THD &thd, bool all, bool run_after_commit = true);
           otherwise.
  */
 int ha_prepare_low(THD *thd, bool all);
-int ha_rollback_low(THD *thd, bool all);
+int ha_rollback_low(THD &thd, bool all);
 
 /* transactions: these functions never call handlerton functions directly */
 int ha_enable_transaction(THD *thd, bool on);

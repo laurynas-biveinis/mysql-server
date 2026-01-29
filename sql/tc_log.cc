@@ -156,7 +156,7 @@ bool trx_coordinator::rollback_in_engines(THD &thd, bool all) {
           ->is_detached())  // if processing a detached XA, commit by XID
     return trx_coordinator::rollback_detached_by_xid(thd);
   else  // if not, rollback normally
-    return ha_rollback_low(&thd, all);
+    return ha_rollback_low(thd, all);
 }
 
 int trx_coordinator::set_prepared_in_tc_in_engines(THD &thd, bool all) {
