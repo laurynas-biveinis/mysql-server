@@ -820,7 +820,7 @@ Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
 bool mysql_show_grants(THD *, LEX_USER *, const List_of_auth_id_refs &, bool,
                        bool);
 bool mysql_show_create_user(THD *thd, LEX_USER *user, bool are_both_users_same);
-bool mysql_revoke_all(THD *thd, List<LEX_USER> &list);
+bool mysql_revoke_all(THD &thd, List<LEX_USER> &list);
 bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
                           Acl_type routine_acl_type);
 bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,

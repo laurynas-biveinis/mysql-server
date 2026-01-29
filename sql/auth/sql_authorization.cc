@@ -5194,7 +5194,7 @@ static int remove_procedure_access_privileges(THD &thd, TABLE *procs_priv_table,
     < 0         Error. Error message not yet sent.
 */
 
-bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
+bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
   bool result = false;
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   bool transactional_tables;
@@ -5207,20 +5207,20 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
@@ -5230,29 +5230,29 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
 
     while ((tmp_lex_user = user_list++)) {
       ulong what_to_set = 0;
-      if (!(lex_user = get_current_user(*thd, tmp_lex_user))) {
+      if (!(lex_user = get_current_user(thd, tmp_lex_user))) {
         result = true;
         continue;
       }
       ACL_USER *acl_user =
           find_acl_user(lex_user->host.str, lex_user->user.str, true);
       if (acl_user == nullptr) {
-        if (thd->lex->ignore_unknown_user)
+        if (thd.lex->ignore_unknown_user)
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-              ER_THD(thd, ER_USER_DOES_NOT_EXIST), lex_user->user.str);
+              &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), lex_user->user.str);
         else {
           result = true;
           continue;
         }
       }
-      Update_dynamic_privilege_table update_table(thd, dynpriv_table);
+      Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
       if ((result = revoke_all_dynamic_privileges(
                lex_user->user, lex_user->host, update_table))) {
         break;
       }
       /* copy password expire attributes to individual user */
-      lex_user->alter_status = thd->lex->alter_password;
+      lex_user->alter_status = thd.lex->alter_password;
 
       acl_table::Pod_user_what_to_update what_to_update;
       what_to_update.m_what = (what_to_set | ACCESS_RIGHTS_ATTR);
@@ -5260,7 +5260,7 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
       DB_restrictions db_restrictions;
       Restrictions restrictions;
       std::unique_ptr<Restrictions_aggregator> aggregator =
-          Restrictions_aggregator_factory::create(thd, acl_user, nullptr,
+          Restrictions_aggregator_factory::create(&thd, acl_user, nullptr,
                                                   rights, false);
       if (aggregator) {
         if (aggregator->generate(db_restrictions)) {
@@ -5274,7 +5274,7 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
       }
       if (acl_user &&
           (ret = replace_user_table(
-               thd, tables[ACL_TABLES::TABLE_USER].table, lex_user, rights,
+               &thd, tables[ACL_TABLES::TABLE_USER].table, lex_user, rights,
                true, false, what_to_update, &restrictions, acl_user->m_mfa))) {
         result = true;
         if (ret < 0) break;
@@ -5284,12 +5284,12 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
 
       int ret1, ret2, ret3;
       if ((ret1 = remove_db_access_privileges(
-               *thd, tables[ACL_TABLES::TABLE_DB].table, *lex_user)) < 0 ||
+               thd, tables[ACL_TABLES::TABLE_DB].table, *lex_user)) < 0 ||
           (ret2 = remove_column_access_privileges(
-               *thd, tables[ACL_TABLES::TABLE_TABLES_PRIV].table,
+               thd, tables[ACL_TABLES::TABLE_TABLES_PRIV].table,
                tables[ACL_TABLES::TABLE_COLUMNS_PRIV].table, *lex_user)) < 0 ||
           (ret3 = remove_procedure_access_privileges(
-               *thd, tables[ACL_TABLES::TABLE_PROCS_PRIV].table, *lex_user)) <
+               thd, tables[ACL_TABLES::TABLE_PROCS_PRIV].table, *lex_user)) <
               0) {
         result = true;  // Something went wrong
         break;
@@ -5301,15 +5301,15 @@ bool mysql_revoke_all(THD *thd, List<LEX_USER> &list) {
 
     DBUG_EXECUTE_IF("force_mysql_revoke_all_fail", { result = 1; });
 
-    if (result && !thd->is_error()) my_error(ER_REVOKE_GRANTS, MYF(0));
+    if (result && !thd.is_error()) my_error(ER_REVOKE_GRANTS, MYF(0));
 
-    result = log_and_commit_acl_ddl(thd, transactional_tables);
+    result = log_and_commit_acl_ddl(&thd, transactional_tables);
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(thd, SQLCOM_REVOKE_ALL, &list);
+    acl_notify_htons(&thd, SQLCOM_REVOKE_ALL, &list);
   }
 
   return result;

@@ -4068,7 +4068,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       thd->binlog_invoker();
 
       /* Conditionally writes to binlog */
-      if (!(res = mysql_revoke_all(thd, lex->users_list))) my_ok(*thd);
+      if (!(res = mysql_revoke_all(*thd, lex->users_list))) my_ok(*thd);
       break;
     }
     case SQLCOM_REVOKE:
