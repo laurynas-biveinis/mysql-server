@@ -415,7 +415,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
         TABLE *const table = tl->table;
         if (!table->has_storage_handler()) {
           if (setup_tmp_table_handler(
-                  thd, table,
+                  *thd, table,
                   query_block->active_options() | TMP_TABLE_ALL_COLUMNS))
             return true; /* purecov: inspected */
         }

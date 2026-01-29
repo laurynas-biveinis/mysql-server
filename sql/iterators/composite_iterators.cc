@@ -1594,7 +1594,7 @@ bool MaterializeIterator<Profiler>::DoInit() {
   table()->set_not_started();
 
   if (!table()->is_created()) {
-    if (instantiate_tmp_table(thd(), table())) {
+    if (instantiate_tmp_table(*thd(), table())) {
       return true;
     }
     empty_record(table());
@@ -1642,7 +1642,7 @@ bool MaterializeIterator<Profiler>::DoInit() {
         close_tmp_table(table());
         table()->s->keys = 0;  // don't need key for hash based dedup
         table()->set_use_hash_map(true);
-        if (instantiate_tmp_table(thd(), table())) return true;
+        if (instantiate_tmp_table(*thd(), table())) return true;
       }
     } else {
       if (table()->uses_hash_map()) {
@@ -1653,7 +1653,7 @@ bool MaterializeIterator<Profiler>::DoInit() {
         close_tmp_table(table());
         table()->s->keys = 1;  // activate key index de-duplication
         table()->set_use_hash_map(false);
-        if (instantiate_tmp_table(thd(), table())) return true;
+        if (instantiate_tmp_table(*thd(), table())) return true;
       }
       if (table()->file->ha_index_init(0, /*sorted=*/false)) {
         return true;
@@ -2315,7 +2315,7 @@ bool MaterializeIterator<Profiler>::handle_hash_map_full(
     close_tmp_table(t);
     t->s->keys = 1;  // activate hash key index
     t->set_use_hash_map(false);
-    if (instantiate_tmp_table(thd(), t)) return true;
+    if (instantiate_tmp_table(*thd(), t)) return true;
     if (t->file->ha_index_init(0, false) != 0) return true;
 
     if (materialize_hash_map(t, stored_rows, single_row_too_large)) return true;
@@ -3970,7 +3970,7 @@ bool TemptableAggregateIterator<Profiler>::DoInit() {
   }
 
   if (!table()->is_created()) {
-    if (instantiate_tmp_table(thd(), table())) {
+    if (instantiate_tmp_table(*thd(), table())) {
       return true;
     }
     empty_record(table());

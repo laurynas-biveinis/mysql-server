@@ -492,7 +492,7 @@ bool Query_result_materialize::start_execution(THD *thd) {
 
   MEM_ROOT *saved_mem_root = thd->mem_root;
   thd->mem_root = &m_cursor->mem_root;
-  if (instantiate_tmp_table(thd, table)) {
+  if (instantiate_tmp_table(*thd, table)) {
     thd->mem_root = saved_mem_root;
     return true;
   }

@@ -1643,7 +1643,7 @@ bool Table_ref::optimize_derived(THD *thd) {
     Derived_refs_iterator ref_it(this);
     TABLE *t;
     while ((t = ref_it.get_next())) {
-      if (setup_tmp_table_handler(thd, t,
+      if (setup_tmp_table_handler(*thd, t,
                                   unit->first_query_block()->active_options() |
                                       TMP_TABLE_ALL_COLUMNS))
         return true; /* purecov: inspected */
@@ -1722,7 +1722,7 @@ bool Table_ref::create_materialized_table(THD *thd) {
     return false;
   }
   /* create tmp table */
-  if (instantiate_tmp_table(thd, table)) return true; /* purecov: inspected */
+  if (instantiate_tmp_table(*thd, table)) return true; /* purecov: inspected */
 
   table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
 

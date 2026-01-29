@@ -415,7 +415,7 @@ bool Query_term_set_op::open_result_tables(THD *thd, int level) {
     Query_result_union *const qr = setop_query_result_union();
 
     if (qr->table != nullptr && !qr->table->is_created() &&
-        !qr->skip_create_table() && instantiate_tmp_table(thd, qr->table))
+        !qr->skip_create_table() && instantiate_tmp_table(*thd, qr->table))
       return true;
   }
   for (Query_term *child : m_children) {
@@ -1072,7 +1072,7 @@ void Query_block::debugPrint(int level, std::ostringstream &buf) const {
 bool Query_block::open_result_tables(THD *thd, int) {
   Query_result_union *const qr = setop_query_result_union();
   if (qr->table != nullptr && !qr->table->is_created() &&
-      !qr->skip_create_table() && instantiate_tmp_table(thd, qr->table))
+      !qr->skip_create_table() && instantiate_tmp_table(*thd, qr->table))
     return true;
   return false;
 }

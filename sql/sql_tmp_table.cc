@@ -1448,7 +1448,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
     table->hash_field = field;
   }
 
-  if (setup_tmp_table_handler(thd, table, select_options, false,
+  if (setup_tmp_table_handler(*thd, table, select_options, false,
                               param->schema_table))
     return nullptr; /* purecov: inspected */
 
@@ -1668,7 +1668,7 @@ TABLE *create_tmp_table(THD *thd, Temp_table_param *param,
   set_real_row_type(table);
 
   if (!param->skip_create_table) {
-    if (instantiate_tmp_table(thd, table)) return nullptr;
+    if (instantiate_tmp_table(*thd, table)) return nullptr;
   }
 
   DEBUG_SYNC(thd, "tmp_table_created");
@@ -1808,7 +1808,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
 
   /* See also create_tmp_table() */
   table->s->db_plugin = nullptr;
-  if (setup_tmp_table_handler(thd, table, 0LL, unique_constraint_via_hash_field,
+  if (setup_tmp_table_handler(*thd, table, 0LL, unique_constraint_via_hash_field,
                               false))
     goto err;
 
@@ -1884,7 +1884,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD *thd, uint uniq_tuple_length_arg,
 
   set_real_row_type(table);
 
-  if (instantiate_tmp_table(thd, table)) goto err;
+  if (instantiate_tmp_table(*thd, table)) goto err;
 
   return table;
 
@@ -2039,7 +2039,7 @@ TABLE *create_tmp_table_from_fields(THD *thd, List<Create_field> &field_list,
   store_record(table, s->default_values);  // Make empty default record
 
   table->s->db_plugin = nullptr;
-  if (setup_tmp_table_handler(thd, table, select_options, false, false))
+  if (setup_tmp_table_handler(*thd, table, select_options, false, false))
     goto error;
 
   return table;
@@ -2064,8 +2064,8 @@ error:
     false if disk storage engine is not required
  */
 static bool use_tmp_disk_storage_engine(
-    THD *thd, TABLE *table, ulonglong select_options, bool force_disk_table,
-    enum_internal_tmp_mem_storage_engine mem_engine) {
+    const THD &thd, TABLE *table, ulonglong select_options,
+    bool force_disk_table, enum_internal_tmp_mem_storage_engine mem_engine) {
   TABLE_SHARE *share = table->s;
 
   /* Caller needs SE to be disk-based (@see create_tmp_table()). */
@@ -2080,7 +2080,7 @@ static bool use_tmp_disk_storage_engine(
     older DD tables which involves execution of UPDATE queries to adjust
     metadata of DD tables.
   */
-  if (opt_initialize || thd->is_dd_system_thread()) {
+  if (opt_initialize || thd.is_dd_system_thread()) {
     return true;
   }
 
@@ -2094,7 +2094,7 @@ static bool use_tmp_disk_storage_engine(
   }
 
   /* User said the result would be big, so may not fit in memory */
-  if ((thd->variables.big_tables) && !(select_options & SELECT_SMALL_RESULT)) {
+  if ((thd.variables.big_tables) && !(select_options & SELECT_SMALL_RESULT)) {
     return true;
   }
 
@@ -2121,7 +2121,7 @@ static bool use_tmp_disk_storage_engine(
   - schema_table=true is for schema tables, and they're re-created at each
   execution.
 */
-bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
+bool setup_tmp_table_handler(THD &thd, TABLE *table, ulonglong select_options,
                              bool force_disk_table, bool schema_table) {
   TABLE_SHARE *share = table->s;
 
@@ -2130,9 +2130,8 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   if (share->db_plugin == nullptr) {
     handlerton *hton;
 
-    enum_internal_tmp_mem_storage_engine mem_engine =
-        static_cast<enum_internal_tmp_mem_storage_engine>(
-            thd->variables.internal_tmp_mem_storage_engine);
+    auto mem_engine = static_cast<enum_internal_tmp_mem_storage_engine>(
+        thd.variables.internal_tmp_mem_storage_engine);
 
     // Except for special conditions, tmp table engine will be chosen by user.
 
@@ -2171,7 +2170,7 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   }
   assert(share->db_plugin != nullptr);
 
-  share->alloc_for_tmp_file_handler = thd->mem_root;
+  share->alloc_for_tmp_file_handler = thd.mem_root;
 
   table->file = get_new_handler(share, false, share->alloc_for_tmp_file_handler,
                                 share->db_type());
@@ -2188,7 +2187,7 @@ bool setup_tmp_table_handler(THD *thd, TABLE *table, ulonglong select_options,
   }
 
   // Initialize cost model for this table
-  table->init_cost_model(thd->cost_model());
+  table->init_cost_model(thd.cost_model());
 
   return false;
 }
@@ -2387,10 +2386,10 @@ static void trace_tmp_table(Opt_trace_context *trace, const TABLE *table) {
   @returns false if success, true if error
 */
 
-bool instantiate_tmp_table(THD *thd, TABLE *table) {
+bool instantiate_tmp_table(THD &thd, TABLE *table) {
   // Ensure that "in_use" is synchronized with the current session
-  assert(table->in_use == nullptr || table->in_use == thd);
-  table->in_use = thd;
+  assert(table->in_use == nullptr || table->in_use == &thd);
+  table->in_use = &thd;
 
   TABLE_SHARE *const share = table->s;
   if (table->uses_hash_map()) share->keys = 0;
@@ -2400,7 +2399,7 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     assert(table->field[i]->gcol_info == nullptr &&
            table->field[i]->stored_in_db);
 #endif
-  thd->inc_status_created_tmp_tables();
+  thd.inc_status_created_tmp_tables();
 
   // @todo WL#6570 Unsure if this is wise: We may choose a different engine on
   // repeated execution.
@@ -2409,9 +2408,9 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     return true;
   }
   if (share->db_type() == temptable_hton) {
-    if (create_tmp_table_with_fallback(*thd, table)) return true;
+    if (create_tmp_table_with_fallback(thd, table)) return true;
   } else if (share->db_type() == innodb_hton) {
-    if (create_tmp_table_with_fallback(*thd, table)) return true;
+    if (create_tmp_table_with_fallback(thd, table)) return true;
     // Make empty record so random data is not written to disk
     empty_record(table);
   }
@@ -2438,7 +2437,7 @@ bool instantiate_tmp_table(THD *thd, TABLE *table) {
     share->find_first_unused_tmp_key(Key_map(share->keys));
   }
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (unlikely(trace->is_started())) {
     const Opt_trace_object wrapper(trace);
     const Opt_trace_object convert(trace, "creating_tmp_table");
