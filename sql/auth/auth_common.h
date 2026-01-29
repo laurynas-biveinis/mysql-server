@@ -825,7 +825,7 @@ bool sp_revoke_privileges(THD *thd, const char *sp_db, const char *sp_name,
                           Acl_type routine_acl_type);
 bool sp_grant_privileges(THD *thd, const char *sp_db, const char *sp_name,
                          Acl_type routine_acl_type);
-void fill_effective_table_privileges(THD *thd, GRANT_INFO *grant,
+void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
                                      const char *db, const char *table);
 int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *cond);
 int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *cond);

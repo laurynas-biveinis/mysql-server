@@ -5549,9 +5549,9 @@ static bool update_schema_privilege(THD &thd, TABLE *table, char *buff,
     table   table name
 */
 
-void fill_effective_table_privileges(THD *thd, GRANT_INFO *grant,
+void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
                                      const char *db, const char *table) {
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   const LEX_CSTRING priv_user = sctx->priv_user();
   DBUG_TRACE;
   DBUG_PRINT("enter", ("Host: '%s', Ip: '%s', User: '%s', table: `%s`.`%s`",
@@ -5574,7 +5574,7 @@ void fill_effective_table_privileges(THD *thd, GRANT_INFO *grant,
                       (unsigned long)sctx->get_active_roles()->size()));
   const std::string db_name = db ? db : "";
   const LEX_CSTRING str_db = {db, strlen(db)};
-  Access_bitmask db_access = sctx->check_db_level_access(thd, db, strlen(db));
+  Access_bitmask db_access = sctx->check_db_level_access(&thd, db, strlen(db));
   if (sctx->get_active_roles()->size() > 0) {
     /* global privileges */
     grant->privilege = sctx->master_access(db_name);
@@ -5595,9 +5595,9 @@ void fill_effective_table_privileges(THD *thd, GRANT_INFO *grant,
     /* db privileges */
     grant->privilege |= db_access;
 
-    DEBUG_SYNC(thd, "fill_effective_table_privileges");
+    DEBUG_SYNC(&thd, "fill_effective_table_privileges");
     /* table privileges */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(false)) return;
 
     if (grant->version != grant_version) {

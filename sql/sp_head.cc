@@ -2648,7 +2648,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
     information about column-level privileges.
   */
 
-  fill_effective_table_privileges(&thd, grant_info, db_name.str, table_name.str);
+  fill_effective_table_privileges(thd, grant_info, db_name.str, table_name.str);
 
   /* Check that the definer has TRIGGER privilege on the subject table. */
 

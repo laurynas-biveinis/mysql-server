@@ -390,7 +390,7 @@ bool create_view_precheck(THD &thd, Table_ref *tables, Table_ref *view,
       TABLE::grant field. tbl->table_name will be correct name of table
       because VIEWs are not opened yet.
     */
-    fill_effective_table_privileges(&thd, &tbl->grant, tbl->db,
+    fill_effective_table_privileges(thd, &tbl->grant, tbl->db,
                                     tbl->get_table_name());
   }
 
@@ -669,7 +669,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
   if (view->is_internal())
     view->set_privileges(SELECT_ACL);
   else
-    fill_effective_table_privileges(&thd, &view->grant, view->db,
+    fill_effective_table_privileges(thd, &view->grant, view->db,
                                     view->get_table_name());
 
   /*

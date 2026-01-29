@@ -5065,7 +5065,7 @@ bool Table_ref::prepare_security(THD *thd) {
       tbl->grant.privilege = SELECT_ACL;
       continue;
     }
-    fill_effective_table_privileges(thd, &tbl->grant, tbl->db,
+    fill_effective_table_privileges(*thd, &tbl->grant, tbl->db,
                                     tbl->get_table_name());
   }
   thd->set_security_context(save_security_ctx);

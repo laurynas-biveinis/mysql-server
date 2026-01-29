@@ -4499,7 +4499,7 @@ String *Item_func_get_dd_column_privileges::val_str(String *str) {
 
       auto &thd = *current_thd;
       GRANT_INFO grant_info;
-      fill_effective_table_privileges(&thd, &grant_info,
+      fill_effective_table_privileges(thd, &grant_info,
                                       schema_name_ptr->c_ptr_safe(),
                                       table_name_ptr->c_ptr_safe());
 
