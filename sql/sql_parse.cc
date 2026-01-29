@@ -4215,7 +4215,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
           /* Conditionally writes to binlog */
           res = mysql_grant(
-              thd, query_block->db, lex->users_list, lex->grant,
+              *thd, query_block->db, lex->users_list, lex->grant,
               lex->sql_command == SQLCOM_REVOKE, lex->type == TYPE_ENUM_PROXY,
               lex->dynamic_privileges, lex->all_privileges, &lex->grant_as);
         }

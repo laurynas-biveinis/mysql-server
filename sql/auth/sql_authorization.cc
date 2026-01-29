@@ -3467,7 +3467,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
   return errors;
 }
 
-bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
+bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
                  Access_bitmask rights, bool revoke_grant, bool is_proxy,
                  const List<LEX_CSTRING> &dynamic_privilege,
                  bool grant_all_current_privileges, LEX_GRANT_AS *grant_as) {
@@ -3496,19 +3496,19 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     const bool with_grant_option = ((rights & GRANT_ACL) != 0);
-    const bool grant_option = thd->lex->grant_privilege;
+    const bool grant_option = thd.lex->grant_privilege;
     if (db == nullptr && with_grant_option && (rights & ~GRANT_ACL) == 0 &&
         dynamic_privilege.elements > 0) {
       /*
@@ -3521,24 +3521,24 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
 
     dynpriv_table = tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table;
     Grant_validator grant_validator(
-        thd, db, list, rights, revoke_grant, dynamic_privilege,
+        &thd, db, list, rights, revoke_grant, dynamic_privilege,
         grant_all_current_privileges, grant_as, dynpriv_table);
     if (grant_validator.validate()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     /* go through users in user_list */
     grant_version++;
     while ((target_user = str_list++)) {
-      if (!(user = get_current_user(*thd, target_user))) {
+      if (!(user = get_current_user(thd, target_user))) {
         error = true;
         continue;
       }
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              thd, user, what_to_set, false, false,
+              &thd, user, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         error = true;
@@ -3551,11 +3551,11 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
           REVOKE ... IGNORE UNKNOWN USER with missing user account should be
           ignored.
         */
-        if (thd->lex->ignore_unknown_user &&
-            thd->lex->sql_command == SQLCOM_REVOKE) {
+        if (thd.lex->ignore_unknown_user &&
+            thd.lex->sql_command == SQLCOM_REVOKE) {
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-              ER_THD(thd, ER_USER_DOES_NOT_EXIST), user->user.str);
+              &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), user->user.str);
           continue;
         }
       }
@@ -3563,7 +3563,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
       DB_restrictions db_restrictions;
       Access_bitmask filtered_rights = rights;
       std::unique_ptr<Restrictions_aggregator> aggregator =
-          Restrictions_aggregator_factory::create(thd, this_user, db, rights,
+          Restrictions_aggregator_factory::create(&thd, this_user, db, rights,
                                                   grant_all_current_privileges);
       if (aggregator) {
         partial_revokes = true;
@@ -3579,7 +3579,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
         existing_users.insert(target_user);
       what_to_set.m_what |= ACCESS_RIGHTS_ATTR;
       if ((ret = replace_user_table(
-               thd, tables[ACL_TABLES::TABLE_USER].table, user,
+               &thd, tables[ACL_TABLES::TABLE_USER].table, user,
                (!db ? rights : 0), revoke_grant, false, what_to_set,
                &restrictions, (this_user ? this_user->m_mfa : nullptr)))) {
         error = true;
@@ -3597,7 +3597,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
                           filtered_rights))) {
         const Access_bitmask db_rights = filtered_rights & DB_ACLS;
         if (db_rights == filtered_rights) {
-          if ((ret = replace_db_table(thd, tables[ACL_TABLES::TABLE_DB].table,
+          if ((ret = replace_db_table(&thd, tables[ACL_TABLES::TABLE_DB].table,
                                       db, *user, db_rights, revoke_grant,
                                       grant_all_current_privileges))) {
             error = true;
@@ -3605,7 +3605,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
 
             continue;
           }
-          thd->add_to_binlog_accessed_dbs(db);
+          thd.add_to_binlog_accessed_dbs(db);
         } else {
           my_error(ER_WRONG_USAGE, MYF(0), "DB GRANT", "GLOBAL PRIVILEGES");
           error = true;
@@ -3613,7 +3613,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
         }
       } else if (is_proxy) {
         if ((ret = replace_proxies_priv_table(
-                 thd, tables[5].table, user, proxied_user,
+                 &thd, tables[5].table, user, proxied_user,
                  rights & GRANT_ACL ? true : false, revoke_grant))) {
           error = true;
           if (ret < 0) break;
@@ -3624,17 +3624,17 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
       if (!db &&
           (dynamic_privilege.elements > 0 || grant_all_current_privileges)) {
         LEX_CSTRING *priv;
-        Update_dynamic_privilege_table update_table(thd, dynpriv_table);
+        Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
         List<LEX_CSTRING> *privileges_to_check;
         if (grant_all_current_privileges) {
           /*
             Copy all currently available dynamic privileges to the list of
             dynamic privileges to grant.
           */
-          privileges_to_check = new (thd->mem_root) List<LEX_CSTRING>;
-          iterate_all_dynamic_privileges(thd, [&](const char *str) {
+          privileges_to_check = new (thd.mem_root) List<LEX_CSTRING>;
+          iterate_all_dynamic_privileges(&thd, [&](const char *str) {
             LEX_CSTRING *new_str = reinterpret_cast<LEX_CSTRING *>(
-                thd->alloc(sizeof(LEX_CSTRING)));
+                thd.alloc(sizeof(LEX_CSTRING)));
             new_str->str = str;
             new_str->length = strlen(str);
             privileges_to_check->push_back(new_str);
@@ -3661,7 +3661,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
               if wasn't we can assume the dynamic privilege wasn't
               registered in which case a syntax error is a reasonable response.
             */
-            if (!thd->get_stmt_da()->is_error())
+            if (!thd.get_stmt_da()->is_error())
               my_error(ER_SYNTAX_ERROR, MYF(0));
             break;
           }
@@ -3669,7 +3669,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
       }
       if (!db && grant_option) {
         bool dynamic_privileges_error = false;
-        Update_dynamic_privilege_table update_table(thd, dynpriv_table);
+        Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
         if (!revoke_grant)
           dynamic_privileges_error =
               grant_grant_option_for_all_dynamic_privileges(
@@ -3679,13 +3679,13 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
               revoke_grant_option_for_all_dynamic_privileges(
                   user->user, user->host, update_table);
         if (dynamic_privileges_error) {
-          if (!thd->get_stmt_da()->is_error())
+          if (!thd.get_stmt_da()->is_error())
             my_error(ER_SYNTAX_ERROR, MYF(0));
         }
       }
     }  // for each user
 
-    assert(!error || thd->is_error());
+    assert(!error || thd.is_error());
 
     {
       /*
@@ -3714,19 +3714,19 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
         grant_as_for_rewrite.grant_as_used = true;
 
         grant_as_for_rewrite.role_type =
-            thd->security_context()->get_active_roles()->size()
+            thd.security_context()->get_active_roles()->size()
                 ? role_enum::ROLE_NAME
                 : role_enum::ROLE_NONE;
 
-        LEX_CSTRING priv_user = thd->security_context()->priv_user();
-        LEX_CSTRING priv_host = thd->security_context()->priv_host();
+        LEX_CSTRING priv_user = thd.security_context()->priv_user();
+        LEX_CSTRING priv_host = thd.security_context()->priv_host();
         grant_as_for_rewrite.user = LEX_USER::alloc(
-            thd, (LEX_STRING *)&priv_user, (LEX_STRING *)&priv_host);
+            &thd, (LEX_STRING *)&priv_user, (LEX_STRING *)&priv_host);
 
         if (grant_as_for_rewrite.role_type == role_enum::ROLE_NAME) {
-          grant_as_for_rewrite.role_list = new (thd->mem_root) List<LEX_USER>;
-          thd->security_context()->get_active_roles(
-              thd, *grant_as_for_rewrite.role_list);
+          grant_as_for_rewrite.role_list = new (thd.mem_root) List<LEX_USER>;
+          thd.security_context()->get_active_roles(
+              &thd, *grant_as_for_rewrite.role_list);
         }
         grant_as_specified = false;
         grant_as_ptr = &grant_as_for_rewrite;
@@ -3734,7 +3734,7 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
 
       Grant_params grant_rewrite_params(grant_as_specified, grant_as_ptr);
 
-      error = log_and_commit_acl_ddl(thd, transactional_tables, nullptr,
+      error = log_and_commit_acl_ddl(&thd, transactional_tables, nullptr,
                                      &grant_rewrite_params);
     }
 
@@ -3742,10 +3742,10 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *existing_user;
       for (LEX_USER *one_user : existing_users) {
-        if ((existing_user = get_current_user(*thd, one_user)))
+        if ((existing_user = get_current_user(thd, one_user)))
           mysql_event_tracking_authentication_notify(
-              thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-              thd->is_error(), existing_user->user.str, existing_user->host.str,
+              &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+              thd.is_error(), existing_user->user.str, existing_user->host.str,
               existing_user->first_factor_auth_info.plugin.str,
               is_role_id(existing_user), nullptr, nullptr);
       }
@@ -3755,9 +3755,9 @@ bool mysql_grant(THD *thd, const char *db, List<LEX_USER> &list,
   } /* Critical section */
 
   if (!error) {
-    my_ok(*thd);
+    my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT, &list,
+    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT, &list,
                      nullptr, granted_dynamic_privs);
   }
 
