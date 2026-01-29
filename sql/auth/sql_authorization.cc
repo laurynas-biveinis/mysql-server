@@ -3120,7 +3120,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
   return result;
 }
 
-bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
+bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
                        const List<LEX_USER> *roles) {
   DBUG_TRACE;
 
@@ -3130,7 +3130,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   List_iterator<LEX_USER> users_it(const_cast<List<LEX_USER> &>(*users));
   List_iterator<LEX_USER> roles_it(const_cast<List<LEX_USER> &>(*roles));
@@ -3139,19 +3139,19 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
   TABLE *table = nullptr;
   int ret;
   bool transactional_tables;
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, *users)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, *users)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
@@ -3169,12 +3169,12 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
         std::string out;
         authid.auth_str(&out);
         /* role being revoked is set as mandatory */
-        if (thd->lex->grant_if_exists) {
-          push_warning_printf(thd, Sql_condition::SL_WARNING, ER_MANDATORY_ROLE,
-                              ER_THD(thd, ER_MANDATORY_ROLE), out.c_str());
+        if (thd.lex->grant_if_exists) {
+          push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_MANDATORY_ROLE,
+                              ER_THD(&thd, ER_MANDATORY_ROLE), out.c_str());
         } else {
           my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
-          commit_and_close_mysql_tables(thd);
+          commit_and_close_mysql_tables(&thd);
           return true;
         }
       }
@@ -3183,7 +3183,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
       roles_it.rewind();
       if (lex_user->user.str == nullptr) {
         // HACK: We're using CURRENT_USER()
-        lex_user = get_current_user(*thd, lex_user);
+        lex_user = get_current_user(thd, lex_user);
         DBUG_PRINT("note", ("current user= %s@%s", lex_user->user.str,
                             lex_user->host.str));
       }
@@ -3192,7 +3192,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
       if ((acl_user = find_acl_user(lex_user->host.str, lex_user->user.str,
                                     true)) == nullptr) {
         errors = report_missing_user_grant_message(
-            thd, false, lex_user->user.str, lex_user->host.str, nullptr,
+            &thd, false, lex_user->user.str, lex_user->host.str, nullptr,
             ER_UNKNOWN_AUTHID);
         continue;
       }
@@ -3202,10 +3202,10 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
         if ((acl_role = find_acl_user(role->host.str, role->user.str, true)) ==
             nullptr) {
           /* role being revoked does not exists */
-          if (thd->lex->grant_if_exists) {
+          if (thd.lex->grant_if_exists) {
             push_warning_printf(
-                thd, Sql_condition::SL_WARNING, ER_UNKNOWN_AUTHID,
-                ER_THD(thd, ER_UNKNOWN_AUTHID), role->user.str, role->host.str);
+                &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_AUTHID,
+                ER_THD(&thd, ER_UNKNOWN_AUTHID), role->user.str, role->host.str);
             continue;
           } else {
             my_error(ER_UNKNOWN_AUTHID, MYF(0), role->user.str, role->host.str);
@@ -3216,7 +3216,7 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
           DBUG_PRINT("info", ("User %s@%s will drop parent %s@%s",
                               acl_user->user, acl_user->host.get_host(),
                               role->user.str, role->host.str));
-          Security_context *sctx = thd->security_context();
+          Security_context *sctx = thd.security_context();
           if (sctx->can_operate_with({role}, consts::system_user)) {
             errors = true;
             break;
@@ -3224,31 +3224,31 @@ bool mysql_revoke_role(THD *thd, const List<LEX_USER> *users,
 
           Auth_id_ref from_user = create_authid_from(role);
           Auth_id_ref to_user = create_authid_from(acl_user);
-          errors = modify_role_edges_in_table(thd, table, from_user, to_user,
+          errors = modify_role_edges_in_table(&thd, table, from_user, to_user,
                                               false, true);
           if (errors) {
             my_error(ER_FAILED_REVOKE_ROLE, MYF(0), role->user.str,
                      role->host.str);
             break;
           }
-          revoke_role(thd, acl_role, acl_user);
+          revoke_role(&thd, acl_role, acl_user);
           drop_default_role_policy(
-              thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
+              &thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
               create_authid_from(acl_role), create_authid_from(acl_user));
         }
       }
     }
-    assert(!errors || thd->is_error());
+    assert(!errors || thd.is_error());
 
-    errors = log_and_commit_acl_ddl(thd, transactional_tables);
+    errors = log_and_commit_acl_ddl(&thd, transactional_tables);
 
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   if (!errors) {
-    my_ok(*thd);
+    my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(thd, SQLCOM_REVOKE, users);
+    acl_notify_htons(&thd, SQLCOM_REVOKE, users);
   }
 
   return false;
@@ -3344,7 +3344,7 @@ static bool check_if_granted_role_recursive(LEX_CSTRING start,
     @retval false The operation was successful and DA is set.
 */
 
-bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
+bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
                       const List<LEX_USER> *roles, bool with_admin_opt) {
   DBUG_TRACE;
   /*
@@ -3353,7 +3353,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   List_iterator<LEX_USER> users_it(const_cast<List<LEX_USER> &>(*users));
   bool errors = false;
@@ -3362,19 +3362,19 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
   int ret;
   bool transactional_tables;
 
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, *users)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, *users)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
@@ -3385,7 +3385,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
       LEX_USER *role;
       if (lex_user->user.str == nullptr) {
         // HACK: We're using CURRENT_USER()
-        lex_user = get_current_user(*thd, lex_user);
+        lex_user = get_current_user(thd, lex_user);
         DBUG_PRINT("note", ("current user= %s@%s", lex_user->user.str,
                             lex_user->host.str));
       } else if (lex_user->user.length == 0 || *(lex_user->user.str) == '\0') {
@@ -3423,7 +3423,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
           DBUG_PRINT("info", ("User %s@%s will inherit from %s@%s",
                               acl_user->user, acl_user->host.get_host(),
                               role->user.str, role->host.str));
-          Security_context *sctx = thd->security_context();
+          Security_context *sctx = thd.security_context();
           if (sctx->can_operate_with({role}, consts::system_user)) {
             errors = true;
             break;
@@ -3439,7 +3439,7 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
           grant_role(acl_role, acl_user, with_admin_opt);
           Auth_id_ref from_user = create_authid_from(role);
           Auth_id_ref to_user = create_authid_from(acl_user);
-          errors = modify_role_edges_in_table(thd, table, from_user, to_user,
+          errors = modify_role_edges_in_table(&thd, table, from_user, to_user,
                                               with_admin_opt, false);
           if (errors) {
             const std::string user_str = create_authid_str_from(acl_user);
@@ -3452,16 +3452,16 @@ bool mysql_grant_role(THD *thd, const List<LEX_USER> *users,
       }
     }
 
-    assert(!errors || thd->is_error());
+    assert(!errors || thd.is_error());
 
-    errors = log_and_commit_acl_ddl(thd, transactional_tables);
+    errors = log_and_commit_acl_ddl(&thd, transactional_tables);
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   if (!errors) {
-    my_ok(*thd);
+    my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(thd, SQLCOM_GRANT, users);
+    acl_notify_htons(&thd, SQLCOM_GRANT, users);
   }
 
   return errors;

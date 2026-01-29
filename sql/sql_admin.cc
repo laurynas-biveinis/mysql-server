@@ -2563,7 +2563,7 @@ bool Sql_cmd_grant_roles::execute(THD *thd) {
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
   }
-  return mysql_grant_role(thd, users, roles, this->with_admin_option);
+  return mysql_grant_role(*thd, users, roles, this->with_admin_option);
 }
 
 bool Sql_cmd_revoke_roles::execute(THD *thd) {
@@ -2573,7 +2573,7 @@ bool Sql_cmd_revoke_roles::execute(THD *thd) {
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
   }
-  return mysql_revoke_role(thd, users, roles);
+  return mysql_revoke_role(*thd, users, roles);
 }
 
 bool Sql_cmd_alter_user_default_role::execute(THD *thd) {
