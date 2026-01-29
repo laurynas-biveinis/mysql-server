@@ -4171,7 +4171,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           uint grants = lex->all_privileges
                             ? (PROC_OP_ACLS) | (lex->grant & GRANT_ACL)
                             : lex->grant;
-          if (check_grant_routine(thd, grants | GRANT_ACL, all_tables,
+          if (check_grant_routine(*thd, grants | GRANT_ACL, all_tables,
                                   lex_type_to_acl_type(lex->type), false))
             goto error;
           /* Conditionally writes to binlog */

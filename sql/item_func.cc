@@ -8934,7 +8934,7 @@ longlong Item_func_can_access_database::val_int() {
             (DB_OP_ACLS | SHOW_DB_ACL) ||
         sctx->check_db_level_access(&thd, schema_name_ptr->ptr(),
                                     schema_name_ptr->length()) ||
-        !check_grant_db(&thd, schema_name_ptr->ptr()))) {
+        !check_grant_db(thd, schema_name_ptr->ptr()))) {
     return 0;
   }
 

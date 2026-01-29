@@ -259,7 +259,7 @@ bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
 
   // Now check, if user has access on global level or to any of database/
   // table/column/routine.
-  if (!(global_db_privs & DB_OP_ACLS) && check_grant_db(thd, dst_db_name)) {
+  if (!(global_db_privs & DB_OP_ACLS) && check_grant_db(*thd, dst_db_name)) {
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0),
              thd->security_context()->priv_user().str,
              thd->security_context()->priv_host().str, dst_db_name);
@@ -1295,7 +1295,7 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
              thd, dbname ? sctx : nullptr, sctx->host().str, sctx->ip().str,
              sctx->priv_user().str, dbname, strlen(dbname)) |
          sctx->master_access(dbname ? dbname : ""));
-  if (!(db_access & DB_OP_ACLS) && check_grant_db(thd, dbname, true)) {
+  if (!(db_access & DB_OP_ACLS) && check_grant_db(*thd, dbname, true)) {
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
              sctx->host_or_ip().str, dbname);
     query_logger.general_log_print(

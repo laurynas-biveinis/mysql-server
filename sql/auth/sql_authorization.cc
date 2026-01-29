@@ -2029,7 +2029,7 @@ bool check_routine_access(THD &thd, Access_bitmask want_access, const char *db,
 
   DBUG_PRINT("info", ("Checking routine %s.%s for routine level access.", db,
                       tables->table_name));
-  return check_grant_routine(&thd, want_access, tables, routine_acl_type,
+  return check_grant_routine(thd, want_access, tables, routine_acl_type,
                              no_errors);
 }
 
@@ -4294,10 +4294,10 @@ bool has_any_routine_acl(Security_context *sctx, const LEX_CSTRING &db) {
   @retval 1 Access is denied
   @retval 0 Otherwise
 */
-bool check_grant_db(THD *thd, const char *db,
+bool check_grant_db(THD &thd, const char *db,
                     const bool check_table_grant /* = false */) {
   DBUG_TRACE;
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   const LEX_CSTRING priv_user = sctx->priv_user();
   bool error = true;
 
@@ -4314,7 +4314,7 @@ bool check_grant_db(THD *thd, const char *db,
   key.append(db);
   key.push_back('\0');
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (const auto &key_and_value : *column_priv_hash) {
@@ -4332,9 +4332,9 @@ bool check_grant_db(THD *thd, const char *db,
   if (error) {
     DBUG_PRINT("info", ("No table level acl in column_priv_hash; checking "
                         "for schema level acls"));
-    error = check_grant_db_routine(thd, db, proc_priv_hash.get()) &&
-            check_grant_db_routine(thd, db, library_priv_hash.get()) &&
-            check_grant_db_routine(thd, db, func_priv_hash.get());
+    error = check_grant_db_routine(&thd, db, proc_priv_hash.get()) &&
+            check_grant_db_routine(&thd, db, library_priv_hash.get()) &&
+            check_grant_db_routine(&thd, db, func_priv_hash.get());
   }
 
   return error;
@@ -4357,23 +4357,23 @@ bool check_grant_db(THD *thd, const char *db,
      true  Error: User did not have the requested privielges
 ****************************************************************************/
 
-bool check_grant_routine(THD *thd, Access_bitmask want_access, Table_ref *procs,
+bool check_grant_routine(THD &thd, Access_bitmask want_access, Table_ref *procs,
                          Acl_type routine_acl_type, bool no_errors) {
   assert(routine_acl_type == Acl_type::PROCEDURE ||
          routine_acl_type == Acl_type::FUNCTION ||
          routine_acl_type == Acl_type::LIBRARY);
   Table_ref *table;
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   const char *user = sctx->priv_user().str;
   const char *host = sctx->priv_host().str;
   const std::string db_name(procs->db, procs->db_length);
-  bool has_roles = thd->security_context()->get_active_roles()->size() > 0;
+  bool has_roles = thd.security_context()->get_active_roles()->size() > 0;
   DBUG_TRACE;
 
   want_access &= ~sctx->master_access(db_name);
   if (!want_access) return false;  // ok
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (table = procs; table; table = table->next_global) {

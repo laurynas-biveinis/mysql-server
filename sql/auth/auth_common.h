@@ -805,9 +805,9 @@ bool check_column_grant_in_table_ref(THD &thd, Table_ref *table_ref,
                                      Access_bitmask want_privilege);
 bool check_grant_all_columns(THD &thd, Access_bitmask want_access,
                              Field_iterator_table_ref *fields);
-bool check_grant_routine(THD *thd, Access_bitmask want_access, Table_ref *procs,
+bool check_grant_routine(THD &thd, Access_bitmask want_access, Table_ref *procs,
                          Acl_type routine_acl_type, bool no_error);
-bool check_grant_db(THD *thd, const char *db,
+bool check_grant_db(THD &thd, const char *db,
                     const bool check_table_grant = false);
 bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
                                   bool with_grant);
