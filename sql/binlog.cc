@@ -3360,27 +3360,27 @@ int log_loaded_block(IO_CACHE *file) {
 
 /* Helper function for SHOW BINLOG/RELAYLOG EVENTS */
 template <class BINLOG_FILE_READER>
-bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
-  Protocol *protocol = thd->get_protocol();
+bool show_binlog_events(THD &thd, MYSQL_BIN_LOG *binary_log) {
+  auto *protocol = thd.get_protocol();
   List<Item> field_list;
   std::string errmsg;
   Log_info linfo;
 
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_BINLOG_EVENTS ||
-         thd->lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_BINLOG_EVENTS ||
+         thd.lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
 
   if (binary_log->is_open()) {
-    LEX_SOURCE_INFO *lex_mi = &thd->lex->mi;
-    Query_expression *unit = thd->lex->unit;
+    auto *lex_mi = &thd.lex->mi;
+    auto *unit = thd.lex->unit;
     ha_rows event_count, limit_start, limit_end;
     my_off_t pos =
         max<my_off_t>(BIN_LOG_HEADER_SIZE, lex_mi->pos);  // user-friendly
     char search_file_name[FN_REFLEN], *name;
-    const char *log_file_name = lex_mi->log_file_name;
+    const auto *log_file_name = lex_mi->log_file_name;
 
-    unit->set_limit(thd, thd->lex->current_query_block());
+    unit->set_limit(&thd, thd.lex->current_query_block());
     limit_start = unit->offset_limit_cnt;
     limit_end = unit->select_limit_cnt;
 
@@ -3397,12 +3397,12 @@ bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
       goto err;
     }
 
-    linfo.thread_id = thd->thread_id();
+    linfo.thread_id = thd.thread_id();
     binary_log->register_log_info(&linfo);
 
     BINLOG_FILE_READER binlog_file_reader(
         opt_source_verify_checksum,
-        std::max(thd->variables.max_allowed_packet,
+        std::max(thd.variables.max_allowed_packet,
                  binlog_row_event_max_size + MAX_LOG_EVENT_HEADER));
 
     if (binlog_file_reader.open(linfo.log_file_name, pos)) {
@@ -3428,7 +3428,7 @@ bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
     my_off_t end_pos = binary_log->get_binlog_end_pos();
     if (!binary_log->is_active(linfo.log_file_name)) end_pos = 0;
 
-    DEBUG_SYNC(thd, "after_show_binlog_event_found_file");
+    DEBUG_SYNC(&thd, "after_show_binlog_event_found_file");
 
     binlog::Decompressing_event_object_istream istream(
         binlog_file_reader, psi_memory_resource(key_memory_show_binlog_events));
@@ -3437,7 +3437,7 @@ bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
     event_count = 0;
     std::shared_ptr<Log_event> ev;
     while (istream >> ev) {
-      DEBUG_SYNC(thd, "wait_in_show_binlog_events_loop");
+      DEBUG_SYNC(&thd, "wait_in_show_binlog_events_loop");
       if (event_count >= limit_start &&
           ev->net_send(protocol, linfo.log_file_name, pos)) {
         errmsg = "Net error";
@@ -3455,25 +3455,25 @@ bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
     if (istream.has_error()) errmsg = istream.get_error_str();
   }
   // Check that linfo is still on the function scope.
-  DEBUG_SYNC(thd, "after_show_binlog_events");
+  DEBUG_SYNC(&thd, "after_show_binlog_events");
 
 err:
   if (!errmsg.empty()) {
-    if (thd->lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS)
+    if (thd.lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS)
       my_error(ER_ERROR_WHEN_EXECUTING_COMMAND, MYF(0), "SHOW RELAYLOG EVENTS",
                errmsg.c_str());
     else
       my_error(ER_ERROR_WHEN_EXECUTING_COMMAND, MYF(0), "SHOW BINLOG EVENTS",
                errmsg.c_str());
   } else
-    my_eof(*thd);
+    my_eof(thd);
 
   binary_log->unregister_log_info(&linfo);
 
   return !errmsg.empty();
 }
 
-bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
+bool show_binlog_events(THD &thd, MYSQL_BIN_LOG *binary_log) {
   if (binary_log->is_relay_log)
     return show_binlog_events<Relaylog_file_reader>(thd, binary_log);
   return show_binlog_events<Binlog_file_reader>(thd, binary_log);
@@ -3482,21 +3482,21 @@ bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log) {
 /**
   Execute a SHOW BINLOG EVENTS statement.
 
-  @param thd Pointer to THD object for the client thread executing the
+  @param thd Reference to THD object for the client thread executing the
   statement.
 
   @retval false success
   @retval true failure
 */
-bool mysql_show_binlog_events(THD *thd) {
+bool mysql_show_binlog_events(THD &thd) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_BINLOG_EVENTS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_BINLOG_EVENTS);
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   Log_event::init_show_field_list(&field_list);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   /*
@@ -3504,7 +3504,7 @@ bool mysql_show_binlog_events(THD *thd) {
     into the binlog.  For e.g. ndb which updates the binlog asynchronously
     this is needed so that the uses sees all its own commands in the binlog
   */
-  ha_binlog_wait(*thd);
+  ha_binlog_wait(thd);
 
   return show_binlog_events(thd, &mysql_bin_log);
 }

@@ -1481,7 +1481,7 @@ bool mysql_show_relaylog_events(THD *thd) {
     goto err;
   }
 
-  res = show_binlog_events(thd, &mi->rli->relay_log);
+  res = show_binlog_events(*thd, &mi->rli->relay_log);
 
 err:
   channel_map.unlock();

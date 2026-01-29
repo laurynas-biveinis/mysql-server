@@ -318,7 +318,7 @@ bool Sql_cmd_show_binlog_events::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_binlog_events::execute_inner(THD *thd) {
-  return mysql_show_binlog_events(thd);
+  return mysql_show_binlog_events(*thd);
 }
 
 bool Sql_cmd_show_binlogs::check_privileges(THD *thd) {

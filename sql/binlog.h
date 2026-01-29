@@ -1084,8 +1084,8 @@ int log_loaded_block(IO_CACHE *file);
 bool purge_source_logs_to_file(THD &thd, const char *to_log);
 
 bool purge_source_logs_before_date(THD &thd, time_t purge_time);
-bool show_binlog_events(THD *thd, MYSQL_BIN_LOG *binary_log);
-bool mysql_show_binlog_events(THD *thd);
+bool show_binlog_events(THD &thd, MYSQL_BIN_LOG *binary_log);
+bool mysql_show_binlog_events(THD &thd);
 void check_binlog_cache_size(THD *thd);
 void check_binlog_stmt_cache_size(THD *thd);
 bool binlog_enabled();
