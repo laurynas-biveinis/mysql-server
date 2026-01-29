@@ -40,12 +40,12 @@ class mem_root_deque;
 
 enum class enum_view_create_mode;
 
-bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
+bool create_view_precheck(THD &thd, Table_ref *tables, Table_ref *view,
                           enum_view_create_mode mode);
 
-bool mysql_create_view(THD *thd, Table_ref *view, enum_view_create_mode mode);
+bool mysql_create_view(THD &thd, Table_ref *view, enum_view_create_mode mode);
 
-bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
+bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
                          bool *use_existing_view);
 
 bool mysql_drop_view(THD *thd, Table_ref *view);
@@ -73,7 +73,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref);
   @retval true      View is updatable.
   @retval false     Otherwise.
 */
-bool is_updatable_view(THD *thd, Table_ref *view);
+bool is_updatable_view(THD &thd, Table_ref *view);
 
 #define VIEW_ANY_ACL (SELECT_ACL | UPDATE_ACL | INSERT_ACL | DELETE_ACL)
 

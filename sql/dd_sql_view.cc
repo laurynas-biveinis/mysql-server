@@ -601,7 +601,7 @@ static bool open_views_and_update_metadata(
       return true;
 
     // Update view metadata in the data-dictionary tables.
-    view->updatable_view = is_updatable_view(thd, view);
+    view->updatable_view = is_updatable_view(*thd, view);
     dd::View *new_view = nullptr;
     if (thd->dd_client()->acquire_for_modification(view->db, view->table_name,
                                                    &new_view))

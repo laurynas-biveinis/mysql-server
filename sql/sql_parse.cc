@@ -4627,7 +4627,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         Note: SQLCOM_CREATE_VIEW also handles 'ALTER VIEW' commands
         as specified through the thd->lex->create_view_mode flag.
       */
-      res = mysql_create_view(thd, first_table, thd->lex->create_view_mode);
+      res = mysql_create_view(*thd, first_table, thd->lex->create_view_mode);
       break;
     }
     case SQLCOM_DROP_VIEW: {

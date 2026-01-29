@@ -332,9 +332,9 @@ static bool fill_defined_view_parts(THD &thd, Table_ref *view) {
   @retval true An error occurred.
 */
 
-bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
+bool create_view_precheck(THD &thd, Table_ref *tables, Table_ref *view,
                           enum_view_create_mode mode) {
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
   /* first table in list is target VIEW name => cut off it */
   Query_block *const query_block = lex->query_block;
   bool res = true;
@@ -357,13 +357,13 @@ bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
 
   // Allow creation of views on information_schema only during bootstrap
   if (!is_infoschema_db(view->db)) {
-    if ((check_access(thd, CREATE_VIEW_ACL, view->db, &view->grant.privilege,
+    if ((check_access(&thd, CREATE_VIEW_ACL, view->db, &view->grant.privilege,
                       &view->grant.m_internal, false, false) ||
-         check_grant(thd, CREATE_VIEW_ACL, view, false, 1, false)) ||
+         check_grant(&thd, CREATE_VIEW_ACL, view, false, 1, false)) ||
         (mode != enum_view_create_mode::VIEW_CREATE_NEW &&
-         (check_access(thd, DROP_ACL, view->db, &view->grant.privilege,
+         (check_access(&thd, DROP_ACL, view->db, &view->grant.privilege,
                        &view->grant.m_internal, false, false) ||
-          check_grant(thd, DROP_ACL, view, false, 1, false))))
+          check_grant(&thd, DROP_ACL, view, false, 1, false))))
       goto err;
   }
 
@@ -378,10 +378,10 @@ bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
       continue;
     }
 
-    if (check_some_access(thd, VIEW_ANY_ACL, tbl)) {
+    if (check_some_access(&thd, VIEW_ANY_ACL, tbl)) {
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "ANY",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->priv_host().str, tbl->table_name);
+               thd.security_context()->priv_user().str,
+               thd.security_context()->priv_host().str, tbl->table_name);
       goto err;
     }
 
@@ -390,7 +390,7 @@ bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
       TABLE::grant field. tbl->table_name will be correct name of table
       because VIEWs are not opened yet.
     */
-    fill_effective_table_privileges(thd, &tbl->grant, tbl->db,
+    fill_effective_table_privileges(&thd, &tbl->grant, tbl->db,
                                     tbl->get_table_name());
   }
 
@@ -413,7 +413,7 @@ bool create_view_precheck(THD *thd, Table_ref *tables, Table_ref *view,
   res = false;
 
 err:
-  return res || thd->is_error();
+  return res || thd.is_error();
 }
 
 /**
@@ -441,8 +441,8 @@ err:
   @retval true  An error occurred.
 */
 
-bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
-  LEX *lex = thd->lex;
+bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
+  auto *lex = thd.lex;
   bool link_to_local;
   /* first table in list is target VIEW name => cut off it */
   Table_ref *view = lex->unlink_first_table(&link_to_local);
@@ -456,7 +456,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
   bool use_existing_view = false;
 
   DBUG_TRACE;
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   /* This is ensured in the parser. */
   assert(!lex->result && !lex->param_list.elements);
@@ -468,7 +468,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     alteration of views under LOCK TABLES.
   */
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     res = true;
     goto err;
@@ -487,14 +487,14 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     wait until Table_ref::open_type is set. So we have to open
     them here instead.
   */
-  if (open_temporary_tables(thd, lex->query_tables)) {
+  if (open_temporary_tables(&thd, lex->query_tables)) {
     view = lex->unlink_first_table(&link_to_local);
     res = true;
     goto err;
   }
 
   /* Not required to lock any tables. */
-  if (open_tables_for_query(thd, lex->query_tables, 0)) {
+  if (open_tables_for_query(&thd, lex->query_tables, 0)) {
     view = lex->unlink_first_table(&link_to_local);
     res = true;
     goto err;
@@ -506,7 +506,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     Checking the existence of the database in which the view is to be created.
     Errors will be reported in dd::schema_exists().
   */
-  if (dd::schema_exists(thd, view->db, &schema_exists)) {
+  if (dd::schema_exists(&thd, view->db, &schema_exists)) {
     res = true;
     goto err;
   } else if (!schema_exists) {
@@ -516,7 +516,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
   }
 
   if (mode == enum_view_create_mode::VIEW_ALTER) {
-    if (fill_defined_view_parts(*thd, view)) {
+    if (fill_defined_view_parts(thd, view)) {
       res = true;
       goto err;
     }
@@ -567,14 +567,14 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
       If this is an ALTER VIEW then the current user should be set as
       the definer.
     */
-    Prepared_stmt_arena_holder ps_arena_holder(thd);
+    Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    lex->definer = create_default_definer(*thd);
+    lex->definer = create_default_definer(thd);
 
     if (!lex->definer) goto err;
   }
 
-  if (check_valid_definer(thd, lex->definer)) {
+  if (check_valid_definer(&thd, lex->definer)) {
     res = true;
     goto err;
   }
@@ -617,12 +617,12 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
   /* prepare select to resolve all fields */
   lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
   if (!unit->is_prepared()) {
-    Prepared_stmt_arena_holder ps_arena_holder(thd);
+    Prepared_stmt_arena_holder ps_arena_holder(&thd);
     /*
       @todo - the following code is duplicated in mysql_test_create_view.
               ensure that we have a single preparation function for create view.
     */
-    if (unit->prepare(thd, nullptr, nullptr, 0, 0)) {
+    if (unit->prepare(&thd, nullptr, nullptr, 0, 0)) {
       /*
         some errors from prepare are reported to user, if is not then
         it will be checked after err: label
@@ -655,10 +655,10 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
     }
   } else {
     lex->restore_cmd_properties();
-    bind_fields(thd->stmt_arena->item_list());
+    bind_fields(thd.stmt_arena->item_list());
   }
 
-  if (view->is_json_duality_view() && jdv::prepare(*thd, view)) {
+  if (view->is_json_duality_view() && jdv::prepare(thd, view)) {
     res = true;
     goto err;
   }
@@ -669,7 +669,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
   if (view->is_internal())
     view->set_privileges(SELECT_ACL);
   else
-    fill_effective_table_privileges(thd, &view->grant, view->db,
+    fill_effective_table_privileges(&thd, &view->grant, view->db,
                                     view->get_table_name());
 
   /*
@@ -692,7 +692,7 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
       for (Item *item : sl->visible_fields()) {
         Item_field *fld = item->field_for_view_update();
         Access_bitmask priv =
-            (get_column_grant(thd, &view->grant, view->db, view->table_name,
+            (get_column_grant(&thd, &view->grant, view->db, view->table_name,
                               item->item_name.ptr()) &
              VIEW_ANY_ACL);
 
@@ -706,8 +706,8 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
 
     if (!final_priv && report_item) {
       my_error(ER_COLUMNACCESS_DENIED_ERROR, MYF(0), "create view",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->priv_host().str,
+               thd.security_context()->priv_user().str,
+               thd.security_context()->priv_host().str,
                report_item->item_name.ptr(), view->table_name);
       res = true;
       goto err;
@@ -723,27 +723,27 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
       to make ALTER VIEW work properly. Otherwise, we would not be able to
       detect meta-data changes after ALTER VIEW.
     */
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, view->db, view->table_name, false);
+    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, view->db, view->table_name, false);
 
     // Update metadata of views referencing "view".
-    Uncommitted_tables_guard uncommited_tables(thd);
+    Uncommitted_tables_guard uncommited_tables(&thd);
     uncommited_tables.add_table(view);
-    if ((res = update_referencing_views_metadata(thd, view, false,
+    if ((res = update_referencing_views_metadata(&thd, view, false,
                                                  &uncommited_tables)))
       goto err_with_rollback;
   }
 
   // Binlog CREATE/ALTER/CREATE OR REPLACE event.
   if (mysql_bin_log.is_open() &&
-      (thd->variables.option_bits & OPTION_BIN_LOG)) {
+      (thd.variables.option_bits & OPTION_BIN_LOG)) {
     String buff;
     const LEX_CSTRING command[3] = {{STRING_WITH_LEN("CREATE ")},
                                     {STRING_WITH_LEN("ALTER ")},
                                     {STRING_WITH_LEN("CREATE OR REPLACE ")}};
 
-    buff.append(command[static_cast<int>(thd->lex->create_view_mode)].str,
-                command[static_cast<int>(thd->lex->create_view_mode)].length);
-    view_store_options(thd, views, &buff);
+    buff.append(command[static_cast<int>(thd.lex->create_view_mode)].str,
+                command[static_cast<int>(thd.lex->create_view_mode)].length);
+    view_store_options(&thd, views, &buff);
     if (lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW) {
       buff.append(STRING_WITH_LEN("JSON RELATIONAL DUALITY "));
     }
@@ -754,47 +754,47 @@ bool mysql_create_view(THD *thd, Table_ref *views, enum_view_create_mode mode) {
       buff.append(STRING_WITH_LEN("IF NOT EXISTS "));
     }
 
-    /* Test if user supplied a db (ie: we did not use thd->db) */
+    /* Test if user supplied a db (ie: we did not use thd.db) */
     if (views->db && views->db[0] &&
-        (thd->db().str == nullptr || strcmp(views->db, thd->db().str))) {
-      append_identifier(thd, &buff, views->db, views->db_length);
+        (thd.db().str == nullptr || strcmp(views->db, thd.db().str))) {
+      append_identifier(&thd, &buff, views->db, views->db_length);
       buff.append('.');
     }
-    append_identifier(thd, &buff, views->table_name, views->table_name_length);
+    append_identifier(&thd, &buff, views->table_name, views->table_name_length);
     if ((lex->create_view_type != enum_view_type::JSON_DUALITY_VIEW) &&
         view->derived_column_names()) {
       int i = 0;
       for (auto name : *view->derived_column_names()) {
         buff.append(i++ ? ", " : "(");
-        append_identifier(thd, &buff, name.str, name.length);
+        append_identifier(&thd, &buff, name.str, name.length);
       }
       buff.append(')');
     }
     buff.append(STRING_WITH_LEN(" AS "));
     buff.append(views->source.str, views->source.length);
 
-    int errcode = query_error_code(thd, true);
-    thd->add_to_binlog_accessed_dbs(views->db);
+    int errcode = query_error_code(&thd, true);
+    thd.add_to_binlog_accessed_dbs(views->db);
 
     if ((res =
-             thd->binlog_query(THD::STMT_QUERY_TYPE, buff.ptr(), buff.length(),
-                               !use_existing_view, false, false, errcode)))
+             thd.binlog_query(THD::STMT_QUERY_TYPE, buff.ptr(), buff.length(),
+                              !use_existing_view, false, false, errcode)))
       goto err_with_rollback;
   }
 
   // Commit changes to the data-dictionary and binary log.
   res = DBUG_EVALUATE_IF("simulate_create_view_failure", true, false) ||
-        trans_commit_stmt(*thd) || trans_commit(*thd);
+        trans_commit_stmt(thd) || trans_commit(thd);
   if (res) goto err_with_rollback;
 
   if (use_existing_view) {
     // This is a CREATE VIEW IF NOT EXISTS statement dealing with
     // an existing view.
-    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                        ER_THD(thd, ER_TABLE_EXISTS_ERROR), views->table_name);
+    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
+                        ER_THD(&thd, ER_TABLE_EXISTS_ERROR), views->table_name);
   }
 
-  my_ok(*thd);
+  my_ok(thd);
   lex->link_first_table_back(view, link_to_local);
   return false;
 
@@ -802,20 +802,20 @@ err_with_rollback:
   DBUG_EXECUTE_IF("simulate_create_view_failure",
                   my_error(ER_UNKNOWN_ERROR, MYF(0)););
 
-  trans_rollback_stmt(*thd);
+  trans_rollback_stmt(thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(*thd);
+  trans_rollback(thd);
 
 err:
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
   lex->link_first_table_back(view, link_to_local);
   unit->cleanup(true);
 
-  return res || thd->is_error();
+  return res || thd.is_error();
 }
 
 /*
@@ -828,9 +828,9 @@ err:
   @retval false     Otherwise.
 */
 
-bool is_updatable_view(THD *thd, Table_ref *view) {
+bool is_updatable_view(THD &thd, Table_ref *view) {
   bool updatable_view = false;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
   // Storage engine materialized views are not updatable.
   if (view->is_mv_se_materialized()) {
@@ -920,7 +920,7 @@ bool is_updatable_view(THD *thd, Table_ref *view) {
   @retval true    Error
 */
 
-bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
+bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
                          bool *use_existing_view) {
   /*
     View definition query -- a SELECT statement that fully defines view. It
@@ -948,7 +948,7 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
     View definition query is stored in the client character set.
   */
   char view_query_buff[4096];
-  String view_query(view_query_buff, sizeof(view_query_buff), thd->charset());
+  String view_query(view_query_buff, sizeof(view_query_buff), thd.charset());
 
   char is_query_buff[4096];
   String is_query(is_query_buff, sizeof(is_query_buff), system_charset_info);
@@ -960,7 +960,7 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
     A view can be merged if it is technically possible and if the user didn't
     ask that we create a temporary table instead.
   */
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   const bool can_be_merged =
       lex->unit->is_mergeable() &&
       lex->create_view_algorithm != VIEW_ALGORITHM_TEMPTABLE;
@@ -977,30 +977,30 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
   {
     // Turn off ANSI_QUOTES and other SQL modes which affect printing of
     // view definition.
-    Sql_mode_parse_guard parse_guard(thd);
+    Sql_mode_parse_guard parse_guard(&thd);
 
     lex->unit->print(
-        thd, &view_query,
+        &thd, &view_query,
         enum_query_type(QT_TO_ARGUMENT_CHARSET | QT_HIDE_ROLLUP_FUNCTIONS));
     lex->unit->print(
-        thd, &is_query,
+        &thd, &is_query,
         enum_query_type(QT_TO_SYSTEM_CHARSET | QT_WITHOUT_INTRODUCERS));
   }
   DBUG_PRINT("info",
              ("View: %*.s", (int)view_query.length(), view_query.ptr()));
 
   /* fill structure (NOTE: Table_ref::source will be removed) */
-  view->source = thd->lex->create_view_query_block;
+  view->source = thd.lex->create_view_query_block;
 
-  if (lex_string_strmake(thd->mem_root, &view->select_stmt, view_query.ptr(),
+  if (lex_string_strmake(thd.mem_root, &view->select_stmt, view_query.ptr(),
                          view_query.length())) {
     my_error(ER_OUT_OF_RESOURCES, MYF(0));
     return true;
   }
 
   if (lex->create_view_algorithm == VIEW_ALGORITHM_MERGE && !can_be_merged) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_WARN_VIEW_MERGE,
-                 ER_THD(thd, ER_WARN_VIEW_MERGE));
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_WARN_VIEW_MERGE,
+                 ER_THD(&thd, ER_WARN_VIEW_MERGE));
     lex->create_view_algorithm = VIEW_ALGORITHM_UNDEFINED;
   }
   view->algorithm = lex->create_view_algorithm;
@@ -1025,7 +1025,7 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
   /* check old definition */
   bool update_view = false;
   const dd::Abstract_table *at = nullptr;
-  if (thd->dd_client()->acquire(view->db, view->table_name, &at)) return true;
+  if (thd.dd_client()->acquire(view->db, view->table_name, &at)) return true;
 
   if (at != nullptr) {
     if (mode == enum_view_create_mode::VIEW_CREATE_NEW) {
@@ -1058,7 +1058,7 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
 
   /* Initialize view creation context from the environment. */
 
-  view->view_creation_ctx = View_creation_ctx::create(thd);
+  view->view_creation_ctx = View_creation_ctx::create(&thd);
 
   /*
     Set LEX_STRING attributes in view-structure for parser to create
@@ -1091,7 +1091,7 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
     return true;
   }
 
-  if (lex_string_strmake(thd->mem_root, &view->view_body_utf8, is_query.ptr(),
+  if (lex_string_strmake(thd.mem_root, &view->view_body_utf8, is_query.ptr(),
                          is_query.length())) {
     my_error(ER_OUT_OF_RESOURCES, MYF(0));
     return true;
@@ -1112,29 +1112,29 @@ bool mysql_register_view(THD *thd, Table_ref *view, enum_view_create_mode mode,
   // It is either ALTER or CREATE OR REPLACE of an existing view.
   if (update_view) {
     dd::View *new_view = nullptr;
-    if (thd->dd_client()->acquire_for_modification(view->db, view->table_name,
-                                                   &new_view))
+    if (thd.dd_client()->acquire_for_modification(view->db, view->table_name,
+                                                  &new_view))
       return true;
 
     assert(new_view != nullptr);
 
-    if (secondary_engine_unload_materialized_view(thd, view, new_view)) {
+    if (secondary_engine_unload_materialized_view(&thd, view, new_view)) {
       return true;
     }
 
-    return dd::update_view(thd, new_view, view);
+    return dd::update_view(&thd, new_view, view);
   }
 
   // It is either CREATE or CREATE OR REPLACE of non-existent view.
   const dd::Schema *schema = nullptr;
-  if (thd->dd_client()->acquire(view->db, &schema)) return true;
+  if (thd.dd_client()->acquire(view->db, &schema)) return true;
 
   if (schema == nullptr) {
     my_error(ER_BAD_DB_ERROR, MYF(0), view->db);
     return true;
   }
 
-  return dd::create_view(thd, *schema, view);
+  return dd::create_view(&thd, *schema, view);
 }
 
 /// RAII class to ease error handling in parse_view_definition()

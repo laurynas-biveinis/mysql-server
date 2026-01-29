@@ -1149,7 +1149,7 @@ static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
   auto *const view = lex->unlink_first_table(&link_to_local);
   auto *const tables = lex->query_tables;
 
-  if (create_view_precheck(&thd, tables, view, lex->create_view_mode)) goto err;
+  if (create_view_precheck(thd, tables, view, lex->create_view_mode)) goto err;
 
   /*
     Since we can't pre-open temporary tables for SQLCOM_CREATE_VIEW,
