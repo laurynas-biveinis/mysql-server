@@ -4841,7 +4841,7 @@ void get_privilege_access_maps(
 
   @return Success status
 */
-bool mysql_show_grants(THD *thd, LEX_USER *lex_user,
+bool mysql_show_grants(THD &thd, LEX_USER *lex_user,
                        const List_of_auth_id_refs &using_roles,
                        bool show_mandatory_roles, bool have_using_clause) {
   int error = 0;
@@ -4850,7 +4850,7 @@ bool mysql_show_grants(THD *thd, LEX_USER *lex_user,
   DBUG_TRACE;
 
   assert(initialized);
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   acl_user = find_acl_user(lex_user->host.str, lex_user->user.str, true);
@@ -4902,10 +4902,10 @@ bool mysql_show_grants(THD *thd, LEX_USER *lex_user,
   strxmov(buff, "Grants for ", lex_user->user.str, "@", lex_user->host.str,
           NullS);
   field->item_name.set(buff);
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(field);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     return true;
   }
   // aggregate over the active role and user privileges
@@ -4920,35 +4920,35 @@ bool mysql_show_grants(THD *thd, LEX_USER *lex_user,
   List_of_granted_roles granted_roles;
   Restrictions restrictions;
   Access_bitmask access;
-  table_map.set_thd(thd);
+  table_map.set_thd(&thd);
   get_privilege_access_maps(acl_user, &using_roles, &access, &db_map,
                             &db_wild_map, &table_map, &sp_map, &func_map,
                             &lib_map, &granted_roles, &with_admin_acl,
                             &dynamic_acl, restrictions);
   String output;
-  make_global_privilege_statement(thd, access, acl_user, &output);
-  Protocol *protocol = thd->get_protocol();
+  make_global_privilege_statement(&thd, access, acl_user, &output);
+  auto *protocol = thd.get_protocol();
   protocol->start_row();
   protocol->store_string(output.ptr(), output.length(), output.charset());
   protocol->end_row();
 
-  make_dynamic_privilege_statement(thd, acl_user, protocol, dynamic_acl);
-  make_database_privilege_statement(thd, acl_user, protocol, db_map,
+  make_dynamic_privilege_statement(&thd, acl_user, protocol, dynamic_acl);
+  make_database_privilege_statement(&thd, acl_user, protocol, db_map,
                                     db_wild_map, restrictions.db());
-  make_table_privilege_statement(thd, acl_user, protocol, table_map);
-  make_sp_privilege_statement(thd, acl_user, protocol, sp_map,
+  make_table_privilege_statement(&thd, acl_user, protocol, table_map);
+  make_sp_privilege_statement(&thd, acl_user, protocol, sp_map,
                               Acl_type::PROCEDURE);
-  make_sp_privilege_statement(thd, acl_user, protocol, func_map,
+  make_sp_privilege_statement(&thd, acl_user, protocol, func_map,
                               Acl_type::FUNCTION);
-  make_sp_privilege_statement(thd, acl_user, protocol, lib_map,
+  make_sp_privilege_statement(&thd, acl_user, protocol, lib_map,
                               Acl_type::LIBRARY);
-  make_proxy_privilege_statement(thd, acl_user, protocol);
-  make_roles_privilege_statement(thd, acl_user, protocol, granted_roles,
+  make_proxy_privilege_statement(&thd, acl_user, protocol);
+  make_roles_privilege_statement(&thd, acl_user, protocol, granted_roles,
                                  show_mandatory_roles);
-  make_with_admin_privilege_statement(thd, acl_user, protocol, with_admin_acl,
+  make_with_admin_privilege_statement(&thd, acl_user, protocol, with_admin_acl,
                                       granted_roles);
 
-  my_eof(*thd);
+  my_eof(thd);
   return error;
 }
 
