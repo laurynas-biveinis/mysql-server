@@ -194,11 +194,11 @@ void CollectItemsWithoutRollup(Item *root, mem_root_deque<Item *> *items) {
   distinct rows. (corresponds to SELECT DISTINCT ...)
  */
 TABLE *CreateTemporaryTableFromSelectList(
-    THD *thd, Query_block *query_block, Window *window,
+    THD &thd, Query_block *query_block, Window *window,
     Temp_table_param **temp_table_param_arg, bool after_aggregation,
     bool is_group_by = false, bool is_distinct = false) {
-  JOIN *join = query_block->join;
-  ORDER *group = (is_group_by ? join->group_list.order : nullptr);
+  auto *join = query_block->join;
+  auto *group = (is_group_by ? join->group_list.order : nullptr);
   mem_root_deque<Item *> *items_to_materialize = join->fields;
 
   assert(!(is_group_by && is_distinct));  // Both cannot be true.
@@ -214,7 +214,7 @@ TABLE *CreateTemporaryTableFromSelectList(
           items_to_materialize->cbegin(), items_to_materialize->cend(),
           [](const Item *item) { return item->has_grouping_set_dep(); })) {
     items_to_materialize =
-        new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);
+        new (thd.mem_root) mem_root_deque<Item *>(thd.mem_root);
     for (Item *item : *join->fields) {
       items_to_materialize->push_back(item);
       if (item->has_grouping_set_dep()) {
@@ -223,8 +223,7 @@ TABLE *CreateTemporaryTableFromSelectList(
     }
   }
 
-  Temp_table_param *temp_table_param =
-      new (thd->mem_root) Temp_table_param(thd->mem_root);
+  auto *temp_table_param = new (thd.mem_root) Temp_table_param(thd.mem_root);
 
   // This is for setting group_parts.
   if (group != nullptr) calc_group_buffer(join, group, temp_table_param);
@@ -244,8 +243,8 @@ TABLE *CreateTemporaryTableFromSelectList(
   temp_table_param->hidden_field_count =
       CountHiddenFields(*items_to_materialize);
 
-  TABLE *temp_table = create_tmp_table(
-      *thd, temp_table_param, *items_to_materialize, group, is_distinct,
+  auto *temp_table = create_tmp_table(
+      thd, temp_table_param, *items_to_materialize, group, is_distinct,
       /*save_sum_fields=*/after_aggregation, query_block->active_options(),
       /*rows_limit=*/HA_POS_ERROR, "<temporary>");
   if (temp_table == nullptr) return nullptr;
@@ -317,15 +316,14 @@ TABLE *CreateTemporaryTableFromSelectList(
   the top plan node.
  */
 void ReplaceSelectListWithTempTableFields(
-    THD *thd, JOIN *join, const Func_ptr_array &items_to_copy,
+    THD &thd, JOIN *join, const Func_ptr_array &items_to_copy,
     Mem_root_array<const Func_ptr_array *> *applied_replacements) {
-  auto fields = new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);
-  Func_ptr_array *agg_items_to_copy =
-      new (thd->mem_root) Func_ptr_array(thd->mem_root);
+  auto *fields = new (thd.mem_root) mem_root_deque<Item *>(thd.mem_root);
+  auto *agg_items_to_copy = new (thd.mem_root) Func_ptr_array(thd.mem_root);
 
   for (Item *item : *join->fields) {
     fields->push_back(FindReplacementOrReplaceMaterializedItems(
-        thd, item, items_to_copy,
+        &thd, item, items_to_copy,
         /*need_exact_match=*/true, agg_items_to_copy));
   }
   join->fields = fields;
@@ -377,11 +375,11 @@ bool InitTmpTableSliceRefs(THD &thd, AccessPath *path, JOIN *join) {
 
 }  // namespace
 
-void ReplaceOrderItemsWithTempTableFields(THD *thd, ORDER *order,
+void ReplaceOrderItemsWithTempTableFields(THD &thd, ORDER *order,
                                           const Func_ptr_array &items_to_copy) {
   for (; order != nullptr; order = order->next) {
-    Item *temp_field_item = FindReplacementOrReplaceMaterializedItems(
-        thd, *order->item, items_to_copy, /*need_exact_match=*/true);
+    auto *temp_field_item = FindReplacementOrReplaceMaterializedItems(
+        &thd, *order->item, items_to_copy, /*need_exact_match=*/true);
     if (temp_field_item != *order->item) {
       // *order->item points into a memory area (the “base ref slice”)
       // where HAVING might expect to find items _not_ pointing into the
@@ -392,9 +390,9 @@ void ReplaceOrderItemsWithTempTableFields(THD *thd, ORDER *order,
       //
       // TODO(sgunders): When we get rid of slices altogether,
       // we can skip this.
-      thd->change_item_tree(pointer_cast<Item **>(&order->item),
-                            pointer_cast<Item *>(new (thd->mem_root) Item *));
-      thd->change_item_tree(order->item, temp_field_item);
+      thd.change_item_tree(pointer_cast<Item **>(&order->item),
+                           pointer_cast<Item *>(new (thd.mem_root) Item *));
+      thd.change_item_tree(order->item, temp_field_item);
     }
   }
 }
@@ -532,18 +530,18 @@ Temp_table_param *GetItemsToCopy(AccessPath *path) {
 
 /// See FinalizePlanForQueryBlock().
 bool UpdateReferencesToMaterializedItems(
-    THD *thd, Query_block *query_block, AccessPath *path,
+    THD &thd, Query_block *query_block, AccessPath *path,
     bool after_aggregation,
     Mem_root_array<const Func_ptr_array *> *applied_replacements) {
-  JOIN *join = query_block->join;
-  const mem_root_deque<Item *> *original_fields = join->fields;
-  Temp_table_param *temp_table_param = GetItemsToCopy(path);
+  auto *join = query_block->join;
+  const auto *original_fields = join->fields;
+  auto *temp_table_param = GetItemsToCopy(path);
   if (temp_table_param != nullptr) {
     // Update source references in this materialization.
     for (const Func_ptr_array *earlier_replacement : *applied_replacements) {
       for (Func_ptr &func : *temp_table_param->items_to_copy) {
         func.set_func(FindReplacementOrReplaceMaterializedItems(
-            thd, func.func(), *earlier_replacement,
+            &thd, func.func(), *earlier_replacement,
             /*need_exact_match=*/true));
       }
     }
@@ -554,11 +552,11 @@ bool UpdateReferencesToMaterializedItems(
         thd, join, *temp_table_param->items_to_copy, applied_replacements);
 
     // Now that the SELECT list is updated, build tmp table slice out of it.
-    if (InitTmpTableSliceRefs(*thd, path, join)) return true;
+    if (InitTmpTableSliceRefs(thd, path, join)) return true;
 
-    if (thd->lex->sql_command == SQLCOM_INSERT_SELECT) {
+    if (thd.lex->sql_command == SQLCOM_INSERT_SELECT) {
       ReplaceUpdateValuesWithTempTableFields(
-          down_cast<Sql_cmd_insert_select *>(thd->lex->m_sql_cmd), query_block,
+          down_cast<Sql_cmd_insert_select *>(thd.lex->m_sql_cmd), query_block,
           *original_fields, *join->fields);
     }
     if (after_aggregation) {
@@ -579,7 +577,7 @@ bool UpdateReferencesToMaterializedItems(
         }
       };
       for (Item *item : *join->fields) {
-        WalkAndReplace(thd, item, replace_functor);
+        WalkAndReplace(&thd, item, replace_functor);
       }
     }
   } else if (path->type == AccessPath::SORT) {
@@ -606,14 +604,14 @@ bool UpdateReferencesToMaterializedItems(
       // see through it and don't require exact match.
       const bool need_exact_match = !after_aggregation;
       path->filter().condition = FindReplacementOrReplaceMaterializedItems(
-          thd, path->filter().condition, *earlier_replacement,
+          &thd, path->filter().condition, *earlier_replacement,
           need_exact_match);
     }
   } else if (path->type == AccessPath::REMOVE_DUPLICATES) {
     for (Item *&group_item : path->remove_duplicates().group_items()) {
       for (const Func_ptr_array *earlier_replacement : *applied_replacements) {
         group_item = FindReplacementOrReplaceMaterializedItems(
-            thd, group_item, *earlier_replacement,
+            &thd, group_item, *earlier_replacement,
             /*need_exact_match=*/true);
       }
     }
@@ -643,7 +641,7 @@ bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
     window->set_is_last(*num_windows_seen ==
                         query_block->join->m_windows.size());
     if ((path->window().temp_table = CreateTemporaryTableFromSelectList(
-             &thd, query_block, window, &path->window().temp_table_param,
+             thd, query_block, window, &path->window().temp_table_param,
              /*after_aggregation=*/true)) == nullptr)
       return true;
     path->window().temp_table_param->m_window = window;
@@ -663,7 +661,7 @@ bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
         // All other materializations are of the SELECT list.
         assert(materialized_info.param->m_operands.size() == 1);
         auto *table = CreateTemporaryTableFromSelectList(
-            &thd, query_block, nullptr,
+            thd, query_block, nullptr,
             &materialized_info.param->m_operands[0].temp_table_param,
             after_aggregation, IsMaterializePathForGroupBy(path),
             IsMaterializePathForDistinct(path));
@@ -678,7 +676,7 @@ bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
   } else if (path->type == AccessPath::STREAM) {
     if (path->stream().table == nullptr) {
       if ((path->stream().table = CreateTemporaryTableFromSelectList(
-               &thd, query_block, nullptr, &path->stream().temp_table_param,
+               thd, query_block, nullptr, &path->stream().temp_table_param,
                after_aggregation)) == nullptr)
         return true;
     }
@@ -686,7 +684,7 @@ bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
   } else if (path->type == AccessPath::TEMPTABLE_AGGREGATE) {
     if (path->temptable_aggregate().table == nullptr) {
       auto *table = CreateTemporaryTableFromSelectList(
-          &thd, query_block, nullptr,
+          thd, query_block, nullptr,
           &path->temptable_aggregate().temp_table_param, after_aggregation,
           /*is_group_by=*/true);
       if (table == nullptr) return true;
@@ -870,12 +868,12 @@ void FinalizeSortPaths(THD &thd, AccessPath *root_path, JOIN *join) {
       present its own challenges.
     - Join conditions.
  */
-bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
-  JOIN *const join = query_block->join;
+bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block) {
+  auto *const join = query_block->join;
   assert(join->needs_finalize);
   join->needs_finalize = false;
 
-  AccessPath *const root_path = join->root_access_path();
+  auto *const root_path = join->root_access_path();
   assert(root_path != nullptr);
 
   switch (root_path->type) {
@@ -898,12 +896,12 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
   // If the query is offloaded to an external executor, we don't need to create
   // the internal temporary tables or filesort objects, or rewrite the Item tree
   // to point into them.
-  if (!IteratorsAreNeeded(*thd, root_path)) {
+  if (!IteratorsAreNeeded(thd, root_path)) {
     return false;
   }
 
-  const Change_current_query_block saved_query_block{thd};
-  thd->lex->set_current_query_block(query_block);
+  const Change_current_query_block saved_query_block{&thd};
+  thd.lex->set_current_query_block(query_block);
 
   // We might have stacked multiple FILTERs on top of each other.
   // Combine these into a single FILTER:
@@ -931,19 +929,19 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
 
   // Finalize materializations. Create temporary tables and rewrite items so
   // that they reference the columns in the temporary tables.
-  Mem_root_array<const Func_ptr_array *> applied_replacements(thd->mem_root);
+  Mem_root_array<const Func_ptr_array *> applied_replacements(thd.mem_root);
   TABLE *last_window_temp_table = nullptr;
   unsigned num_windows_seen = 0;
   bool error = false;
   bool after_aggregation = false;
   WalkAccessPaths(
       root_path, join, WalkAccessPathPolicy::ENTIRE_QUERY_BLOCK,
-      [thd, query_block, join, &applied_replacements, &last_window_temp_table,
+      [&thd, query_block, join, &applied_replacements, &last_window_temp_table,
        &num_windows_seen, &error,
        &after_aggregation](AccessPath *path, const JOIN *) {
         if (error) return true;
         if (DelayedCreateTemporaryTable(
-                *thd, query_block, path, after_aggregation,
+                thd, query_block, path, after_aggregation,
                 &last_window_temp_table, &num_windows_seen)) {
           error = true;
           return true;
@@ -956,7 +954,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
           return true;
         }
         if (path->type == AccessPath::WINDOW) {
-          FinalizeWindowPath(*thd, query_block, *original_fields,
+          FinalizeWindowPath(thd, query_block, *original_fields,
                              applied_replacements, path);
         } else if (path->type == AccessPath::AGGREGATE ||
                    path->type == AccessPath::GROUP_INDEX_SKIP_SCAN ||
@@ -964,10 +962,10 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
           for (Cached_item &ci : join->group_fields) {
             for (const Func_ptr_array *earlier_replacement :
                  applied_replacements) {
-              thd->change_item_tree(
+              thd.change_item_tree(
                   ci.get_item_ptr(),
                   FindReplacementOrReplaceMaterializedItems(
-                      thd, ci.get_item(), *earlier_replacement,
+                      &thd, ci.get_item(), *earlier_replacement,
                       /*need_exact_match=*/true));
             }
           }
@@ -980,7 +978,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
             Aggregator::Aggregator_type type =
                 func->has_with_distinct() ? Aggregator::DISTINCT_AGGREGATOR
                                           : Aggregator::SIMPLE_AGGREGATOR;
-            if (func->set_aggregator(type) || func->aggregator_setup(thd)) {
+            if (func->set_aggregator(type) || func->aggregator_setup(&thd)) {
               error = true;
               return true;
             }
@@ -997,7 +995,7 @@ bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block) {
 
   if (error) return true;
 
-  FinalizeSortPaths(*thd, root_path, join);
+  FinalizeSortPaths(thd, root_path, join);
 
   return join->push_to_engines();
 }

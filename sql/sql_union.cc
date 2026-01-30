@@ -641,7 +641,7 @@ bool Query_expression::finalize(THD *thd) {
   for (Query_block *query_block = first_query_block(); query_block != nullptr;
        query_block = query_block->next_query_block()) {
     if (query_block->join != nullptr && query_block->join->needs_finalize) {
-      if (FinalizePlanForQueryBlock(thd, query_block)) {
+      if (FinalizePlanForQueryBlock(*thd, query_block)) {
         return true;
       }
     }

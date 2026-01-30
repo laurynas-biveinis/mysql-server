@@ -137,7 +137,7 @@ struct JoinHypergraph;
 AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block);
 
 // See comment in .cc file.
-bool FinalizePlanForQueryBlock(THD *thd, Query_block *query_block);
+bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block);
 
 // Exposed for unit testing only.
 void FindSargablePredicates(THD *thd, JoinHypergraph *graph);

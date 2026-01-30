@@ -651,7 +651,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
 
     m_root_access_path = FindBestQueryPlan(thd, query_block);
     if (finalize_access_paths && m_root_access_path != nullptr) {
-      if (FinalizePlanForQueryBlock(thd, query_block)) {
+      if (FinalizePlanForQueryBlock(*thd, query_block)) {
         return true;
       }
     }

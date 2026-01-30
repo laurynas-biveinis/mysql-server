@@ -1562,7 +1562,7 @@ void Window::apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
   // Item_rank looks directly into the ORDER *, so we need to update
   // that as well.
   if (m_order_by != nullptr) {
-    ReplaceOrderItemsWithTempTableFields(&thd, m_order_by->value.first,
+    ReplaceOrderItemsWithTempTableFields(thd, m_order_by->value.first,
                                          items_to_copy);
   }
   for (int i = 0; i < 2; ++i) {
