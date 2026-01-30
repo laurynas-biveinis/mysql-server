@@ -2057,7 +2057,7 @@ bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
   if (!result) {
     check_engine_type_for_acl_table(tables, false);
     if (!mdl_locked)
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(*thd);
     else
       close_thread_tables(thd);
   }
@@ -2148,7 +2148,7 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
   if (!result_acl) {
     check_acl_tables_intact(thd, tables);
     if (!mdl_locked)
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(*thd);
     else
       close_thread_tables(thd);
   }
@@ -2448,7 +2448,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
 
 end:
   if (!mdl_locked)
-    commit_and_close_mysql_tables(thd);
+    commit_and_close_mysql_tables(*thd);
   else
     close_thread_tables(thd);
   get_global_acl_cache()->increase_version();
@@ -2506,7 +2506,7 @@ bool grant_init(bool skip_grant_tables) {
            thd->get_stmt_da()->message_text());
 
   if (opt_mandatory_roles.length > 0) {
-    return_val |= check_authorization_id_string(thd, opt_mandatory_roles);
+    return_val |= check_authorization_id_string(*thd, opt_mandatory_roles);
   }
 
   thd->release_resources();
@@ -2869,7 +2869,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
 end:
   thd->variables.sql_mode = old_sql_mode;
   if (!mdl_locked)
-    commit_and_close_mysql_tables(thd);
+    commit_and_close_mysql_tables(*thd);
   else
     close_thread_tables(thd);
   return return_val;
@@ -3912,7 +3912,7 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
     if (!result)
       close_thread_tables(thd);
     else {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(*thd);
       return result;
     }
     mdl_locked = true;
@@ -3949,7 +3949,7 @@ end:
   */
   if (!save_mdl_locked) {
     close_thread_tables(thd);
-    commit_and_close_mysql_tables(thd);
+    commit_and_close_mysql_tables(*thd);
   }
   return retval;
 }

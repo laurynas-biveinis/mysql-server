@@ -240,7 +240,7 @@ bool mysql_persistent_dynamic_loader_imp::init(void *thdp) {
     }
 
     auto guard =
-        create_scope_guard([&thd]() { commit_and_close_mysql_tables(thd); });
+        create_scope_guard([&thd]() { commit_and_close_mysql_tables(*thd); });
 
     unique_ptr_destroy_only<RowIterator> iterator = init_table_iterator(
         thd, component_table, /*ignore_not_found_rows=*/false,

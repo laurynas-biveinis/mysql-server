@@ -2122,7 +2122,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
   { /* Critical section */
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -2132,7 +2132,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
         find_acl_user(lex_user->host.str, lex_user->user.str, true);
     if (acl_user == nullptr) {
       my_error(ER_PASSWORD_NO_MATCH, MYF(0));
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -2854,12 +2854,12 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
     while ((tmp_user_name = user_list++)) {
@@ -3155,14 +3155,14 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     Lock_state_list modified_user_lock_state_list;
 
     if (check_system_user_privilege(&thd, list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3177,7 +3177,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
         std::string out;
         authid.auth_str(&out);
         my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
-        commit_and_close_mysql_tables(&thd);
+        commit_and_close_mysql_tables(thd);
         return true;
       }
     }
@@ -3330,7 +3330,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
   { /* Critical section */
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3523,14 +3523,14 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     Lock_state_list modified_user_lock_state_list;
 
     if (check_system_user_privilege(&thd, list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
     is_privileged_user = is_privileged_user_for_credential_change(&thd);

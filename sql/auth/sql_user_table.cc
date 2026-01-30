@@ -506,11 +506,11 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
   @note This function also rollbacks the transaction if rollback was
         requested (e.g. as result of deadlock).
 */
-void commit_and_close_mysql_tables(THD *thd) {
+void commit_and_close_mysql_tables(THD &thd) {
   /* Transaction rollback request by SE is unlikely. Still we handle it. */
-  if (thd->transaction_rollback_request) {
-    trans_rollback_stmt(*thd);
-    trans_rollback_implicit(*thd);
+  if (thd.transaction_rollback_request) {
+    trans_rollback_stmt(thd);
+    trans_rollback_implicit(thd);
   } else {
 #ifndef NDEBUG
     const bool res =
@@ -521,11 +521,11 @@ void commit_and_close_mysql_tables(THD *thd) {
           to stay around after metadata locks are released by
           close_mysql_tables() we need to do implicit commit here.
         */
-        trans_commit_stmt(*thd) || trans_commit_implicit(*thd);
+        trans_commit_stmt(thd) || trans_commit_implicit(thd);
     assert(res == false);
   }
 
-  close_mysql_tables(thd);
+  close_mysql_tables(&thd);
 }
 
 extern bool initialized;
@@ -2372,7 +2372,7 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
                   sleep(2););
   if (check_engine_type_for_acl_table(tables, true) ||
       check_acl_tables_intact(thd, tables)) {
-    commit_and_close_mysql_tables(thd);
+    commit_and_close_mysql_tables(*thd);
     return -1;
   }
 

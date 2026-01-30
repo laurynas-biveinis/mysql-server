@@ -809,7 +809,7 @@ bool check_grant_routine(THD &thd, Access_bitmask want_access, Table_ref *procs,
                          Acl_type routine_acl_type, bool no_error);
 bool check_grant_db(THD &thd, const char *db,
                     const bool check_table_grant = false);
-bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
+bool acl_check_proxy_grant_access(THD &thd, const char *host, const char *user,
                                   bool with_grant);
 void get_privilege_desc(char *to, uint max_length, Access_bitmask access);
 void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc);
@@ -898,7 +898,7 @@ bool is_mandatory_role(LEX_CSTRING role, LEX_CSTRING role_host,
 bool check_global_access(THD &thd, Access_bitmask want_access);
 
 /* sql_user_table */
-void commit_and_close_mysql_tables(THD *thd);
+void commit_and_close_mysql_tables(THD &thd);
 bool is_acl_table_name(const char *name);
 #ifndef NDEBUG
 bool is_acl_table(const TABLE *table);
@@ -923,7 +923,7 @@ bool do_auto_cert_generation(ssl_artifacts_status auto_detection_status,
 #define DEFAULT_SSL_SERVER_KEY "server-key.pem"
 
 void update_mandatory_roles(void);
-bool check_authorization_id_string(THD *thd, LEX_STRING &mandatory_roles);
+bool check_authorization_id_string(THD &thd, LEX_STRING &mandatory_roles);
 void func_current_role(const THD *thd, String *active_role);
 
 extern uint32 global_password_history, global_password_reuse_interval;

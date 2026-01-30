@@ -2777,12 +2777,12 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
     }
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, user_list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -2990,12 +2990,12 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, user_list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3146,12 +3146,12 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, *users)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3174,7 +3174,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
                               ER_THD(&thd, ER_MANDATORY_ROLE), out.c_str());
         } else {
           my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
-          commit_and_close_mysql_tables(&thd);
+          commit_and_close_mysql_tables(thd);
           return true;
         }
       }
@@ -3369,12 +3369,12 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, *users)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3503,7 +3503,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
   { /* Critical section */
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -3524,7 +3524,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
         &thd, db, list, rights, revoke_grant, dynamic_privilege,
         grant_all_current_privileges, grant_as, dynpriv_table);
     if (grant_validator.validate()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -5215,12 +5215,12 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, list)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -5381,7 +5381,7 @@ bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
 
   Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
   if (!acl_cache_lock.lock()) {
-    commit_and_close_mysql_tables(&thd);
+    commit_and_close_mysql_tables(thd);
     return true;
   }
 
@@ -5616,14 +5616,14 @@ void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
   DBUG_PRINT("info", ("privilege 0x%" PRIx32, grant->privilege));
 }
 
-bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
+bool acl_check_proxy_grant_access(THD &thd, const char *host, const char *user,
                                   bool with_grant [[maybe_unused]]) {
   DBUG_TRACE;
   DBUG_PRINT("info",
              ("user=%s host=%s with_grant=%d", user, host, (int)with_grant));
   assert(initialized);
   /* replication slave thread can do anything */
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     DBUG_PRINT("info", ("replication slave"));
     return false;
   }
@@ -5640,24 +5640,24 @@ bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
     or revoking proxy privilege, user is expected to provide entries mentioned
     in mysql.user table.
   */
-  if (!strcmp(thd->security_context()->priv_user().str, user) &&
+  if (!strcmp(thd.security_context()->priv_user().str, user) &&
       !my_strcasecmp(system_charset_info, host,
-                     thd->security_context()->priv_host().str)) {
+                     thd.security_context()->priv_host().str)) {
     DBUG_PRINT("info", ("strcmp (%s, %s) my_casestrcmp (%s, %s) equal",
-                        thd->security_context()->priv_user().str, user, host,
-                        thd->security_context()->priv_host().str));
+                        thd.security_context()->priv_user().str, user, host,
+                        thd.security_context()->priv_host().str));
     return false;
   }
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   /* check for matching WITH PROXY rights */
   for (ACL_PROXY_USER *proxy = acl_proxy_users->begin();
        proxy != acl_proxy_users->end(); ++proxy) {
-    DEBUG_SYNC(thd, "before_proxy_matches");
-    if (proxy->matches(thd->security_context()->host().str,
-                       thd->security_context()->user().str,
-                       thd->security_context()->ip().str, user, false) &&
+    DEBUG_SYNC(&thd, "before_proxy_matches");
+    if (proxy->matches(thd.security_context()->host().str,
+                       thd.security_context()->user().str,
+                       thd.security_context()->ip().str, user, false) &&
         proxy->get_with_grant()) {
       DBUG_PRINT("info", ("found"));
       return false;
@@ -5665,8 +5665,8 @@ bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
   }
 
   my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
-           thd->security_context()->user().str,
-           thd->security_context()->host_or_ip().str);
+           thd.security_context()->user().str,
+           thd.security_context()->host_or_ip().str);
   return true;
 }
 
@@ -6505,7 +6505,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
 
   if (!table) {
     my_error(ER_OPEN_ROLE_TABLES, MYF(MY_WME));
-    commit_and_close_mysql_tables(&thd);
+    commit_and_close_mysql_tables(thd);
     return true;
   }
 
@@ -6514,12 +6514,12 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
     if (check_system_user_privilege(&thd, *users)) {
-      commit_and_close_mysql_tables(&thd);
+      commit_and_close_mysql_tables(thd);
       return true;
     }
 
@@ -7308,10 +7308,10 @@ bool assert_valid_privilege_id(const List<LEX_USER> *priv_list) {
   return true;
 }
 
-bool check_authorization_id_string(THD *thd, LEX_STRING &mandatory_roles) {
+bool check_authorization_id_string(THD &thd, LEX_STRING &mandatory_roles) {
   bool error = false;
   const std::string authid_str(mandatory_roles.str, mandatory_roles.length);
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
     error = true;
   } else {
@@ -7321,7 +7321,7 @@ bool check_authorization_id_string(THD *thd, LEX_STRING &mandatory_roles) {
           // Don't accept anonymous users. Keep in sync with mysql_grant_role()
           if (el.first == "")  // don't accept anonymous users
             error = true;
-          else if (thd->security_context()
+          else if (thd.security_context()
                        ->has_global_grant({el.first, el.second},
                                           consts::system_user, true)
                        .first) {

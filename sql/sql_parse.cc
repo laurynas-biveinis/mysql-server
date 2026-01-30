@@ -4146,7 +4146,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
            */
           if (lex->type == TYPE_ENUM_PROXY && first_user) {
             first_user = false;
-            if (acl_check_proxy_grant_access(thd, user->host.str,
+            if (acl_check_proxy_grant_access(*thd, user->host.str,
                                              user->user.str,
                                              lex->grant & GRANT_ACL))
               goto error;
