@@ -204,7 +204,7 @@ bool Table_trigger_dispatcher::create_trigger(
     return true;
   }
 
-  if (check_valid_definer(thd, lex->definer)) return true;
+  if (check_valid_definer(*thd, lex->definer)) return true;
 
   if (thd->get_stmt_da()->is_error()) return true;
 

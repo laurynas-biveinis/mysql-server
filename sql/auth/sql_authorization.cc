@@ -7651,9 +7651,9 @@ bool check_system_user_privilege(THD &thd, List<LEX_USER> list) {
   return (false);
 }
 
-bool check_valid_definer(THD *thd, LEX_USER *definer) {
+bool check_valid_definer(THD &thd, LEX_USER *definer) {
   DBUG_TRACE;
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   if ((strcmp(definer->user.str, sctx->priv_user().str) ||
        my_strcasecmp(system_charset_info, definer->host.str,
                      sctx->priv_host().str))) {
@@ -7667,7 +7667,7 @@ bool check_valid_definer(THD *thd, LEX_USER *definer) {
       return true;
   }
 
-  if (!is_acl_user(*thd, definer->host.str, definer->user.str)) {
+  if (!is_acl_user(thd, definer->host.str, definer->user.str)) {
     if (!(sctx->check_access(SUPER_ACL) ||
           sctx->has_global_grant(STRING_WITH_LEN("ALLOW_NONEXISTENT_DEFINER"))
               .first)) {
@@ -7675,8 +7675,8 @@ bool check_valid_definer(THD *thd, LEX_USER *definer) {
                "SUPER or ALLOW_NONEXISTENT_DEFINER");
       return true;
     } else
-      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
-                          ER_THD(thd, ER_NO_SUCH_USER), definer->user.str,
+      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
+                          ER_THD(&thd, ER_NO_SUCH_USER), definer->user.str,
                           definer->host.str);
   }
   return false;

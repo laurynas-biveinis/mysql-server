@@ -74,6 +74,6 @@ extern mysql_mutex_t LOCK_mandatory_roles;
   @retval false : success
   @retval true : failure
 */
-extern bool check_valid_definer(THD *thd, LEX_USER *definer);
+extern bool check_valid_definer(THD &thd, LEX_USER *definer);
 
 #endif /* SQL_AUTHORIZATION_INCLUDED */

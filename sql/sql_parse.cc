@@ -2734,7 +2734,7 @@ bool sp_process_definer(THD &thd) {
     if (thd.slave_thread && lex->sphead)
       lex->sphead->m_chistics->suid = SP_IS_NOT_SUID;
   }
-  if (check_valid_definer(&thd, lex->definer)) return true;
+  if (check_valid_definer(thd, lex->definer)) return true;
 
   return false;
 }

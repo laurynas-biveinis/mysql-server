@@ -574,7 +574,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     if (!lex->definer) goto err;
   }
 
-  if (check_valid_definer(&thd, lex->definer)) {
+  if (check_valid_definer(thd, lex->definer)) {
     res = true;
     goto err;
   }
