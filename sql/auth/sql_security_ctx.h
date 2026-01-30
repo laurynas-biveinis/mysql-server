@@ -90,7 +90,7 @@ class Security_context {
   void clear_active_roles(void);
   List_of_auth_id_refs *get_active_roles();
   size_t get_num_active_roles() const;
-  void get_active_roles(THD *, List<LEX_USER> &);
+  void get_active_roles(THD &, List<LEX_USER> &);
   void checkout_access_maps(void);
   Access_bitmask db_acl(LEX_CSTRING db, bool use_pattern_scan = true) const;
   static Access_bitmask check_db_level_access(THD *thd,

@@ -456,7 +456,7 @@ size_t Security_context::get_num_active_roles(void) const {
   @param [in]  thd  For mem_root
   @param [out] list List of active roles
 */
-void Security_context::get_active_roles(THD *thd, List<LEX_USER> &list) {
+void Security_context::get_active_roles(THD &thd, List<LEX_USER> &list) {
   List_of_granted_roles roles;
   for (const auto &role : m_active_roles) {
     roles.push_back(std::make_pair(Role_id(role.first, role.second), false));
@@ -464,13 +464,13 @@ void Security_context::get_active_roles(THD *thd, List<LEX_USER> &list) {
   if (roles.size()) std::sort(roles.begin(), roles.end());
   for (const auto &role : roles) {
     LEX_STRING user, host;
-    user.str = strmake_root(thd->mem_root, role.first.user().c_str(),
+    user.str = strmake_root(thd.mem_root, role.first.user().c_str(),
                             role.first.user().length());
     user.length = role.first.user().length();
-    host.str = strmake_root(thd->mem_root, role.first.host().c_str(),
+    host.str = strmake_root(thd.mem_root, role.first.host().c_str(),
                             role.first.host().length());
     host.length = role.first.host().length();
-    LEX_USER *user_lex = LEX_USER::alloc(thd, &user, &host);
+    auto *user_lex = LEX_USER::alloc(&thd, &user, &host);
     list.push_back(user_lex);
   }
 }

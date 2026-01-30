@@ -3723,7 +3723,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
         if (grant_as_for_rewrite.role_type == role_enum::ROLE_NAME) {
           grant_as_for_rewrite.role_list = new (thd.mem_root) List<LEX_USER>;
           thd.security_context()->get_active_roles(
-              &thd, *grant_as_for_rewrite.role_list);
+              thd, *grant_as_for_rewrite.role_list);
         }
         grant_as_specified = false;
         grant_as_ptr = &grant_as_for_rewrite;
