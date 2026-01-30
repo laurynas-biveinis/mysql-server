@@ -152,12 +152,12 @@ using std::swap;
 
 namespace {
 
-string PrintAccessPath(THD *thd, AccessPath &path, const JoinHypergraph &graph,
+string PrintAccessPath(THD &thd, AccessPath &path, const JoinHypergraph &graph,
                        const char *description_for_trace);
 void PrintJoinOrder(const AccessPath *path, string *join_order);
 
 AccessPath *CreateMaterializationPath(
-    THD *thd, const JoinHypergraph &graph, JOIN *join, AccessPath *path,
+    THD &thd, const JoinHypergraph &graph, JOIN *join, AccessPath *path,
     TABLE *temp_table, Temp_table_param *temp_table_param, bool copy_items,
     double *distinct_rows = nullptr,
     MaterializePathParameters::DedupType dedup_reason =
@@ -871,8 +871,8 @@ class CostingReceiver {
 /// Lists the current secondary engine flags in use. If there is no secondary
 /// engine, will use a default set of permissive flags suitable for
 /// non-secondary engine use.
-SecondaryEngineFlags EngineFlags(const THD *thd) {
-  if (const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+SecondaryEngineFlags EngineFlags(const THD &thd) {
+  if (const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
       secondary_engine != nullptr) {
     return secondary_engine->secondary_engine_flags;
   }
@@ -883,10 +883,10 @@ SecondaryEngineFlags EngineFlags(const THD *thd) {
 }
 
 /// Gets the secondary storage engine cost modification function, if any.
-secondary_engine_modify_view_ap_cost_t SecondaryEngineCostHook(THD *thd) {
-  const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+secondary_engine_modify_view_ap_cost_t SecondaryEngineCostHook(THD &thd) {
+  const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
   if (secondary_engine == nullptr) {
-    secondary_engine = EligibleSecondaryEngineHandlerton(thd, nullptr);
+    secondary_engine = EligibleSecondaryEngineHandlerton(&thd, nullptr);
   }
   if (secondary_engine != nullptr) {
     return secondary_engine->secondary_engine_modify_view_ap_cost;
@@ -897,11 +897,11 @@ secondary_engine_modify_view_ap_cost_t SecondaryEngineCostHook(THD *thd) {
 
 /// Gets the secondary storage engine hypergraph state hook function, if any.
 secondary_engine_check_optimizer_request_t SecondaryEngineStateCheckHook(
-    const THD *thd) {
-  const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+    const THD &thd) {
+  const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
   if (secondary_engine == nullptr) {
-    if (thd->eligible_secondary_engine_handlerton() != nullptr) {
-      return thd->eligible_secondary_engine_handlerton()
+    if (thd.eligible_secondary_engine_handlerton() != nullptr) {
+      return thd.eligible_secondary_engine_handlerton()
           ->secondary_engine_check_optimizer_request;
     }
     return nullptr;
@@ -952,15 +952,15 @@ Item_func_match *GetSargableFullTextPredicate(const Predicate &predicate) {
 }
 
 /// Is the current statement a DELETE statement?
-bool IsDeleteStatement(const THD *thd) {
-  return thd->lex->sql_command == SQLCOM_DELETE ||
-         thd->lex->sql_command == SQLCOM_DELETE_MULTI;
+bool IsDeleteStatement(const THD &thd) {
+  return thd.lex->sql_command == SQLCOM_DELETE ||
+         thd.lex->sql_command == SQLCOM_DELETE_MULTI;
 }
 
-/// Is the current statement a DELETE statement?
-bool IsUpdateStatement(const THD *thd) {
-  return thd->lex->sql_command == SQLCOM_UPDATE ||
-         thd->lex->sql_command == SQLCOM_UPDATE_MULTI;
+/// Is the current statement an UPDATE statement?
+bool IsUpdateStatement(const THD &thd) {
+  return thd.lex->sql_command == SQLCOM_UPDATE ||
+         thd.lex->sql_command == SQLCOM_UPDATE_MULTI;
 }
 
 /// Set the number of output rows after filter for an access path to a new
@@ -988,7 +988,7 @@ void CostingReceiver::TraceAccessPaths(NodeMap nodes) {
     if (!first) {
       Trace(m_thd) << ", ";
     }
-    Trace(m_thd) << PrintAccessPath(m_thd, *path, *m_graph, "");
+    Trace(m_thd) << PrintAccessPath(*m_thd, *path, *m_graph, "");
     first = false;
   }
   Trace(m_thd) << ")\n";
@@ -998,12 +998,12 @@ void CostingReceiver::TraceAccessPaths(NodeMap nodes) {
   Check if the statement is killed or an error has been raised. If it is killed,
   also make sure that the appropriate error is raised.
  */
-bool CheckKilledOrError(THD *thd) {
-  if (thd->killed != THD::NOT_KILLED) {
-    thd->send_kill_message();
-    assert(thd->is_error());
+bool CheckKilledOrError(THD &thd) {
+  if (thd.killed != THD::NOT_KILLED) {
+    thd.send_kill_message();
+    assert(thd.is_error());
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /// Returns bitsets representing that there is no applied predicate.
@@ -1412,7 +1412,7 @@ AccessPath RefAccessBuilder::MakePath(
     // EQ_REF should be safe, though. It has at most one matching row, with a
     // constant lookup value as this is the first table. So this row won't be
     // seen a second time; the iterator won't even try a second read.
-    if (path.type != AccessPath::EQ_REF && IsUpdateStatement(thd()) &&
+    if (path.type != AccessPath::EQ_REF && IsUpdateStatement(*thd()) &&
         is_key_used(m_table, m_key_idx, m_table->write_set)) {
       path.immediate_update_delete_table = -1;
     }
@@ -1744,7 +1744,7 @@ void CostingReceiver::ProposeZeroRowsAccessPath(int node_idx) {
   if there is a cost for materializing them.
  */
 bool CostingReceiver::FoundSingleNode(int node_idx) {
-  if (CheckKilledOrError(m_thd)) return true;
+  if (CheckKilledOrError(*m_thd)) return true;
 
   m_graph->secondary_engine_costing_flags &=
       ~SecondaryEngineCostingFlag::HAS_MULTIPLE_BASE_TABLES;
@@ -1939,12 +1939,12 @@ class AbsorbedFields {
                         that key part.
   @return a pair of bitsets representing the applied and subsumed fields.
  */
-AbsorbedFields FindAbsorbedFieldsForRangeScan(THD *thd, const TABLE &table,
+AbsorbedFields FindAbsorbedFieldsForRangeScan(THD &thd, const TABLE &table,
                                               const KEY &key,
                                               unsigned used_key_parts,
                                               unsigned num_exact_key_parts) {
-  MutableOverflowBitset applied_fields{thd->mem_root, table.s->fields};
-  MutableOverflowBitset subsumed_fields{thd->mem_root, table.s->fields};
+  MutableOverflowBitset applied_fields{thd.mem_root, table.s->fields};
+  MutableOverflowBitset subsumed_fields{thd.mem_root, table.s->fields};
 
   for (unsigned keypart_idx = 0; keypart_idx < used_key_parts; ++keypart_idx) {
     const KEY_PART_INFO &keyinfo = key.key_part[keypart_idx];
@@ -1978,11 +1978,11 @@ AbsorbedFields FindAbsorbedFieldsForRangeScan(THD *thd, const TABLE &table,
 // applied or subsumed predicate is allowed to reference,
 // then check each predicate against those lists.
 AbsorbedPredicates FindAbsorbedPredicatesForRangeScan(
-    THD *thd, AbsorbedFields fields, AbsorbedPredicates tree_predicates,
+    THD &thd, AbsorbedFields fields, AbsorbedPredicates tree_predicates,
     const JoinHypergraph &graph) {
-  MutableOverflowBitset applied_predicates(thd->mem_root,
+  MutableOverflowBitset applied_predicates(thd.mem_root,
                                            graph.predicates.size());
-  MutableOverflowBitset subsumed_predicates(thd->mem_root,
+  MutableOverflowBitset subsumed_predicates(thd.mem_root,
                                             graph.predicates.size());
   for (int predicate_idx : BitsSetIn(tree_predicates.applied())) {
     Item *condition = graph.predicates[predicate_idx].condition;
@@ -2013,7 +2013,7 @@ AbsorbedPredicates FindAbsorbedPredicatesForRangeScan(
 }
 
 bool CollectPossibleRangeScans(
-    THD *thd, SEL_TREE *tree, RANGE_OPT_PARAM *param,
+    THD &thd, SEL_TREE *tree, RANGE_OPT_PARAM *param,
     AbsorbedPredicates tree_predicates, const JoinHypergraph &graph,
     Mem_root_array<PossibleRangeScan> *possible_scans) {
   for (unsigned idx = 0; idx < param->keys; idx++) {
@@ -2033,7 +2033,7 @@ bool CollectPossibleRangeScans(
     // ORDER_ASC/ORDER_DESC when actually proposing the index, if that
     // yields an interesting order.
     ha_rows num_rows = check_quick_select(
-        thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
+        &thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
         ORDER_NOT_RELEVANT, /*skip_records_in_range=*/false, &mrr_flags,
         &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
     if (num_rows == HA_POS_ERROR) {
@@ -2088,7 +2088,7 @@ bool CollectPossibleRangeScans(
 // We do not take into consideration the intersect factor between
 // the rows qualified by the indexes picked as we want to be on the
 // pessimistic side for the estimates.
-ha_rows EstimateRowsFromIndexMerge(THD *thd, const SEL_IMERGE *imerge,
+ha_rows EstimateRowsFromIndexMerge(THD &thd, const SEL_IMERGE *imerge,
                                    RANGE_OPT_PARAM *param) {
   ha_rows total_rows = 0;
   // For each part of the OR condition, find the cheapest range scan
@@ -2107,7 +2107,7 @@ ha_rows EstimateRowsFromIndexMerge(THD *thd, const SEL_IMERGE *imerge,
       Cost_estimate cost;
       bool is_ror_scan, is_imerge_scan;
       ha_rows num_rows = check_quick_select(
-          thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
+          &thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
           ORDER_NOT_RELEVANT, /*skip_records_in_range=*/false, &mrr_flags,
           &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
       best_rows = std::clamp(num_rows, ha_rows{1}, best_rows);
@@ -2172,11 +2172,11 @@ ha_rows EstimateRowsFromIndexMerge(THD *thd, const SEL_IMERGE *imerge,
      Estimation of Conjunctive Predicates on CPUs and GPUs”
  */
 double EstimateOutputRowsFromRangeTree(
-    THD *thd, RANGE_OPT_PARAM &param, ha_rows total_rows,
+    THD &thd, RANGE_OPT_PARAM &param, ha_rows total_rows,
     const Mem_root_array<PossibleRangeScan> &possible_scans,
     const Mem_root_array<PossibleIndexMerge> &possible_imerges,
     const JoinHypergraph &graph, OverflowBitset predicates) {
-  MutableOverflowBitset remaining_predicates = predicates.Clone(thd->mem_root);
+  MutableOverflowBitset remaining_predicates = predicates.Clone(thd.mem_root);
   double selectivity = 1.0;
   while (!IsEmpty(remaining_predicates)) {
     const PossibleRangeScan *best_scan = nullptr;
@@ -2218,24 +2218,24 @@ double EstimateOutputRowsFromRangeTree(
       remaining_predicates.ClearBit(predicate_idx);
     }
 
-    if (TraceStarted(thd)) {
+    if (TraceStarted(&thd)) {
       const unsigned keynr = param.real_keynr[best_scan->idx];
-      KEY *key = &param.table->key_info[keynr];
-      Trace(thd) << StringPrintf(
+      auto *key = &param.table->key_info[keynr];
+      Trace(&thd) << StringPrintf(
           " - using selectivity %.3f (%llu rows) from range scan on index %s "
           "to cover ",
           best_selectivity, best_scan->num_rows, key->name);
       bool first = true;
       for (int predicate_idx : BitsSetIn(best_scan->predicates.applied())) {
         if (!first) {
-          Trace(thd) << " AND ";
+          Trace(&thd) << " AND ";
         }
         first = false;
-        Trace(thd) << "("
-                   << ItemToString(graph.predicates[predicate_idx].condition)
-                   << ")";
+        Trace(&thd) << "("
+                    << ItemToString(graph.predicates[predicate_idx].condition)
+                    << ")";
       }
-      Trace(thd) << "\n";
+      Trace(&thd) << "\n";
     }
   }
 
@@ -2255,8 +2255,8 @@ double EstimateOutputRowsFromRangeTree(
       const double merge_selectivity =
           (rows > total_rows) ? 1.0 : (rows / total_rows);
       selectivity *= merge_selectivity;
-      if (TraceStarted(thd)) {
-        Trace(thd) << StringPrintf(
+      if (TraceStarted(&thd)) {
+        Trace(&thd) << StringPrintf(
             " - using selectivity %.3f (%.3f rows) from index merge scan "
             "to cover %s\n",
             merge_selectivity, rows,
@@ -2266,8 +2266,8 @@ double EstimateOutputRowsFromRangeTree(
       break;
     }
     if (!imerge_found) {
-      if (TraceStarted(thd)) {
-        Trace(thd) << StringPrintf(
+      if (TraceStarted(&thd)) {
+        Trace(&thd) << StringPrintf(
             " - using existing selectivity %.3f from outside range scan "
             "to cover %s\n",
             graph.predicates[predicate_idx].selectivity,
@@ -2302,7 +2302,7 @@ double EstimateOutputRowsFromRangeTree(
   into account that this may affect the cost higher up, as the difference
   should be small enough that we don't want the combinatorial explosion.
  */
-AccessPath *FindCheapestIndexRangeScan(THD *thd, SEL_TREE *tree,
+AccessPath *FindCheapestIndexRangeScan(THD &thd, SEL_TREE *tree,
                                        RANGE_OPT_PARAM *param,
                                        bool prefer_clustered_primary_key_scan,
                                        bool *inexact,
@@ -2323,7 +2323,7 @@ AccessPath *FindCheapestIndexRangeScan(THD *thd, SEL_TREE *tree,
     bool is_ror_scan, is_imerge_scan;
 
     ha_rows num_rows =
-        check_quick_select(thd, param, idx, /*index_only=*/true, root,
+        check_quick_select(&thd, param, idx, /*index_only=*/true, root,
                            /*update_tbl_stats=*/true, ORDER_NOT_RELEVANT,
                            /*skip_records_in_range=*/false, &mrr_flags,
                            &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
@@ -2593,12 +2593,12 @@ bool CostingReceiver::SetUpRangeScans(
   OverflowBitset all_predicates_fixed = std::move(all_predicates);
   AbsorbedPredicates tree_predicates{std::move(tree_applied_predicates),
                                      std::move(tree_subsumed_predicates)};
-  if (CollectPossibleRangeScans(m_thd, *tree, param, tree_predicates, *m_graph,
+  if (CollectPossibleRangeScans(*m_thd, *tree, param, tree_predicates, *m_graph,
                                 possible_scans)) {
     return true;
   }
   *num_output_rows_after_filter = EstimateOutputRowsFromRangeTree(
-      m_thd, *param, table->file->stats.records, *possible_scans, *index_merges,
+      *m_thd, *param, table->file->stats.records, *possible_scans, *index_merges,
       *m_graph, all_predicates_fixed);
 
   *tree_predicates_out = tree_predicates;
@@ -2640,7 +2640,7 @@ void CostingReceiver::ProposeRangeScans(
     if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
       path.immediate_update_delete_table = node_idx;
       // Don't allow immediate update of the key that is being scanned.
-      if (IsUpdateStatement(m_thd) &&
+      if (IsUpdateStatement(*m_thd) &&
           uses_index_on_fields(&path, table->write_set)) {
         path.immediate_update_delete_table = -1;
       }
@@ -2825,9 +2825,9 @@ void CostingReceiver::ProposeAllIndexMergeScans(
   @return a pair of bitsets representing the applied and subsumed fields.
  */
 AbsorbedFields FindAbsorbedFieldsForSkipScan(
-    THD *thd, const TABLE &table, const KEY &key, const SEL_TREE &tree,
+    THD &thd, const TABLE &table, const KEY &key, const SEL_TREE &tree,
     const IndexSkipScanParameters &param) {
-  MutableOverflowBitset applied_fields{thd->mem_root, table.s->fields};
+  MutableOverflowBitset applied_fields{thd.mem_root, table.s->fields};
 
   for (const KEY_PART_INFO &keyinfo :
        std::span{key.key_part, param.eq_prefix_key_parts}) {
@@ -2845,7 +2845,7 @@ AbsorbedFields FindAbsorbedFieldsForSkipScan(
     // inexact for some. For now, err on the side of caution, and handle all of
     // them as inexact.
     return {applied_fields_fixed,
-            OverflowBitset::EmptySet(thd->mem_root, table.s->fields)};
+            OverflowBitset::EmptySet(thd.mem_root, table.s->fields)};
   }
 
   // If the tree is exact, all applied fields are subsumed.
@@ -2870,8 +2870,8 @@ void CostingReceiver::ProposeAllSkipScans(
       const KEY &key = table->key_info[param->real_keynr[path_param.index]];
 
       AbsorbedPredicates predicates = FindAbsorbedPredicatesForRangeScan(
-          m_thd,
-          FindAbsorbedFieldsForSkipScan(m_thd, *table, key, *tree,
+          *m_thd,
+          FindAbsorbedFieldsForSkipScan(*m_thd, *table, key, *tree,
                                         *path_param.param),
           tree_predicates, *m_graph);
 
@@ -3135,7 +3135,7 @@ void CostingReceiver::ProposeRowIdOrderedIntersect(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     ror_intersect_path.immediate_update_delete_table = node_idx;
     // Don't allow immediate update of any keys being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         uses_index_on_fields(&ror_intersect_path, table->write_set)) {
       ror_intersect_path.immediate_update_delete_table = -1;
     }
@@ -3271,7 +3271,7 @@ void CostingReceiver::ProposeRowIdOrderedUnion(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     ror_union_path.immediate_update_delete_table = node_idx;
     // Don't allow immediate update of any keys being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         uses_index_on_fields(&ror_union_path, table->write_set)) {
       ror_union_path.immediate_update_delete_table = -1;
     }
@@ -3377,7 +3377,7 @@ void CostingReceiver::ProposeIndexMerge(
     // one primary key.) If we end up choosing it, we will be
     // called again with allow_clustered_primary_key_scan=false.
     AccessPath *path = FindCheapestIndexRangeScan(
-        m_thd, tree, param,
+        *m_thd, tree, param,
         /*prefer_clustered_primary_key_scan=*/allow_clustered_primary_key_scan,
         &inexact, /*need_rowid_ordered_rows=*/false);
 
@@ -3398,7 +3398,7 @@ void CostingReceiver::ProposeIndexMerge(
         ror_paths.push_back(ror_path);
       } else if (tree->n_ror_scans > 0) {
         ror_path = FindCheapestIndexRangeScan(
-            m_thd, tree, param,
+            *m_thd, tree, param,
             /*prefer_clustered_primary_key_scan=*/
             allow_clustered_primary_key_scan, &inexact,
             /*need_rowid_ordered_rows=*/true);
@@ -3488,7 +3488,7 @@ void CostingReceiver::ProposeIndexMerge(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     imerge_path.immediate_update_delete_table = node_idx;
     // Don't allow immediate update of any keys being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         uses_index_on_fields(&imerge_path, table->write_set)) {
       imerge_path.immediate_update_delete_table = -1;
     }
@@ -3844,7 +3844,7 @@ bool CostingReceiver::ProposeTableScan(
     // This is a table scan, but it might be using the clustered key under the
     // cover. If so, don't allow immediate update if it's modifying the
     // primary key.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         Overlaps(table->file->ha_table_flags(), HA_PRIMARY_KEY_IN_READ_INDEX) &&
         !table->s->is_missing_primary_key() &&
         is_key_used(table, table->s->primary_key, table->write_set)) {
@@ -3940,7 +3940,7 @@ ProposeResult CostingReceiver::ProposeIndexScan(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     path.immediate_update_delete_table = node_idx;
     // Don't allow immediate update of the key that is being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         is_key_used(table, key_idx, table->write_set)) {
       path.immediate_update_delete_table = -1;
     }
@@ -3992,7 +3992,7 @@ bool CostingReceiver::ProposeDistanceIndexScan(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     path.immediate_update_delete_table = node_idx;
     // Don't allow immediate update of the key that is being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         is_key_used(table, key_idx, table->write_set)) {
       path.immediate_update_delete_table = -1;
     }
@@ -4267,7 +4267,7 @@ bool CostingReceiver::ProposeFullTextIndexScan(
   if (IsBitSet(node_idx, m_immediate_update_delete_candidates)) {
     path->immediate_update_delete_table = node_idx;
     // Don't allow immediate update of the key that is being scanned.
-    if (IsUpdateStatement(m_thd) &&
+    if (IsUpdateStatement(*m_thd) &&
         is_key_used(table, key_idx, table->write_set)) {
       path->immediate_update_delete_table = -1;
     }
@@ -4731,11 +4731,11 @@ bool CostingReceiver::evaluate_secondary_engine_optimizer_state_request() {
   TODO(khatlen): If HeatWave gets capable of processing queries with such
   conditions, this workaround should be removed.
  */
-void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
+void MoveDegenerateJoinConditionToFilter(THD &thd, JoinHypergraph &graph,
                                          Query_block *query_block,
                                          const JoinPredicate **edge,
                                          AccessPath **right_path) {
-  assert(SecondaryEngineHandlerton(thd) != nullptr);
+  assert(SecondaryEngineHandlerton(&thd) != nullptr);
   const RelationalExpression *expr = (*edge)->expr;
   assert(expr->type == RelationalExpression::LEFT_JOIN);
 
@@ -4758,32 +4758,31 @@ void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
   for (Item *cond : expr->join_conditions) {
     conds.push_back(cond);
   }
-  Item *filter_cond = CreateConjunction(&conds);
-  AccessPath *filter_path = NewFilterAccessPath(*thd, *right_path, filter_cond);
+  auto *filter_cond = CreateConjunction(&conds);
+  auto *filter_path = NewFilterAccessPath(thd, *right_path, filter_cond);
   CopyBasicProperties(**right_path, filter_path);
   filter_path->filter_predicates = (*right_path)->filter_predicates;
   filter_path->delayed_predicates = (*right_path)->delayed_predicates;
   filter_path->set_num_output_rows(filter_path->num_output_rows() *
                                    (*edge)->selectivity);
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, filter_path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, filter_path,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   filter_path->set_cost(filter_path->cost() +
-                        EstimateFilterCost(*thd,
+                        EstimateFilterCost(thd,
                                            (*right_path)->num_output_rows(),
                                            filter_cond, query_block)
                             .cost_if_not_materialized);
 
   // Build a new join predicate with no join condition.
-  RelationalExpression *new_expr =
-      new (thd->mem_root) RelationalExpression(*thd);
+  auto *new_expr = new (thd.mem_root) RelationalExpression(thd);
   new_expr->type = expr->type;
   new_expr->tables_in_subtree = expr->tables_in_subtree;
   new_expr->nodes_in_subtree = expr->nodes_in_subtree;
   new_expr->left = expr->left;
   new_expr->right = expr->right;
 
-  JoinPredicate *new_edge = new (thd->mem_root) JoinPredicate{
+  auto *new_edge = new (thd.mem_root) JoinPredicate{
       new_expr, /*selectivity=*/1.0, (*edge)->estimated_bytes_per_row,
       (*edge)->functional_dependencies, /*functional_dependencies_idx=*/{}};
 
@@ -4809,7 +4808,7 @@ void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
  */
 bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
                                         int edge_idx) {
-  if (CheckKilledOrError(m_thd)) return true;
+  if (CheckKilledOrError(*m_thd)) return true;
 
   m_graph->secondary_engine_costing_flags |=
       SecondaryEngineCostingFlag::HAS_MULTIPLE_BASE_TABLES;
@@ -5063,19 +5062,19 @@ bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
   This is used for converting semijoins to inner joins. If the grouping is
   empty, all rows are the same, and we make a simple LIMIT 1 instead.
  */
-AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
+AccessPath *DeduplicateForSemijoin(THD &thd, JoinHypergraph &graph,
                                    AccessPath *path,
                                    std::span<Item *> semijoin_group,
                                    RelationalExpression *expr) {
   AccessPath *dedup_path = nullptr;
   if (semijoin_group.empty() &&
       (expr->sj_enabled_strategies & OPTIMIZER_SWITCH_FIRSTMATCH)) {
-    dedup_path = NewLimitOffsetAccessPath(*thd, path, /*limit=*/1, /*offset=*/0,
+    dedup_path = NewLimitOffsetAccessPath(thd, path, /*limit=*/1, /*offset=*/0,
                                           /*count_all_rows=*/false,
                                           /*reject_multiple_rows=*/false,
                                           /*send_records_override=*/nullptr);
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-        thd, dedup_path, &graph};
+        &thd, dedup_path, &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   } else if (expr->sj_enabled_strategies & OPTIMIZER_SWITCH_LOOSE_SCAN) {
     /*
@@ -5096,24 +5095,24 @@ AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
         case to get a somewhat cheaper plan.
       */
       assert(!path->sort().remove_duplicates);
-      dedup_path = new (thd->mem_root) AccessPath(*path);
+      dedup_path = new (thd.mem_root) AccessPath(*path);
       dedup_path->sort().remove_duplicates = true;
 
       // Doing deduplication is likely to alter the costs.
       EstimateSortCost(
-          *thd, dedup_path,
-          EstimateDistinctRows(*thd, path->sort().child->num_output_rows(),
+          thd, dedup_path,
+          EstimateDistinctRows(thd, path->sort().child->num_output_rows(),
                                semijoin_group));
 
       return dedup_path;
     }
 
-    dedup_path = NewRemoveDuplicatesAccessPath(*thd, path, semijoin_group);
+    dedup_path = NewRemoveDuplicatesAccessPath(thd, path, semijoin_group);
     CopyBasicProperties(*path, dedup_path);
     dedup_path->set_num_output_rows(
-        EstimateDistinctRows(*thd, path->num_output_rows(), semijoin_group));
+        EstimateDistinctRows(thd, path->num_output_rows(), semijoin_group));
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-        thd, dedup_path, &graph};
+        &thd, dedup_path, &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     dedup_path->set_cost(dedup_path->cost() +
                          (kDedupOneRowCost * path->num_output_rows()));
@@ -5270,7 +5269,7 @@ void CostingReceiver::ProposeHashJoin(
 
   if (edge->expr->type == RelationalExpression::LEFT_JOIN &&
       SecondaryEngineHandlerton(m_thd) != nullptr) {
-    MoveDegenerateJoinConditionToFilter(m_thd, *m_graph, m_query_block, &edge,
+    MoveDegenerateJoinConditionToFilter(*m_thd, *m_graph, m_query_block, &edge,
                                         &right_path);
   }
 
@@ -5303,7 +5302,7 @@ void CostingReceiver::ProposeHashJoin(
     // don't have to worry about copying ordering_state etc.
     CommitBitsetsToHeap(left_path);
     join_path.hash_join().outer = DeduplicateForSemijoin(
-        m_thd, *m_graph, left_path, edge->semijoin_group, edge->expr);
+        *m_thd, *m_graph, left_path, edge->semijoin_group, edge->expr);
   }
 
   // TODO(sgunders): Consider removing redundant join conditions.
@@ -5911,7 +5910,7 @@ void CostingReceiver::ProposeNestedLoopJoin(
     // NOTE: We purposefully don't overwrite left_path here, so that we
     // don't have to worry about copying ordering_state etc.
     join_path.nested_loop_join().outer = DeduplicateForSemijoin(
-        m_thd, *m_graph, left_path, edge->semijoin_group, edge->expr);
+        *m_thd, *m_graph, left_path, edge->semijoin_group, edge->expr);
   } else if (edge->expr->type == RelationalExpression::STRAIGHT_INNER_JOIN) {
     join_path.nested_loop_join().join_type = JoinType::INNER;
   } else {
@@ -6143,7 +6142,7 @@ double CostingReceiver::FindAlreadyAppliedSelectivity(const JoinPredicate *edge,
                        left_path, right_path, left, right)) {
           if (TraceStarted(m_thd)) {
             Trace(m_thd)
-                << " - " << PrintAccessPath(m_thd, *right_path, *m_graph, "")
+                << " - " << PrintAccessPath(*m_thd, *right_path, *m_graph, "")
                 << " has a sargable predicate that is redundant with our join "
                    "predicate, skipping\n";
           }
@@ -6327,7 +6326,7 @@ bool IsMaterializationPath(const AccessPath *path) {
   }
 }
 
-string PrintAccessPath(THD *thd, AccessPath &path, const JoinHypergraph &graph,
+string PrintAccessPath(THD &thd, AccessPath &path, const JoinHypergraph &graph,
                        const char *description_for_trace) {
   string str = "{";
   string join_order;
@@ -6343,7 +6342,7 @@ string PrintAccessPath(THD *thd, AccessPath &path, const JoinHypergraph &graph,
   }
 
   str += AccessPathTypeName(path.type);
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, &path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, &path,
                                                                &graph};
   secondary_engine_nrows_params.to_update_rows = false;
   bool nrows_from_secondary_engine =
@@ -6572,7 +6571,7 @@ AccessPath *CostingReceiver::ProposeAccessPath(
   if (existing_paths->empty()) {
     if (TraceStarted(m_thd)) {
       Trace(m_thd) << " - "
-                   << PrintAccessPath(m_thd, *path, *m_graph,
+                   << PrintAccessPath(*m_thd, *path, *m_graph,
                                       description_for_trace)
                    << " is first alternative, keeping\n";
     }
@@ -6644,9 +6643,9 @@ AccessPath *CostingReceiver::ProposeAccessPath(
            other_path->num_output_rows() > path->num_output_rows() * 1.1)) {
         if (TraceStarted(m_thd)) {
           Trace(m_thd) << " - WARNING: "
-                       << PrintAccessPath(m_thd, *path, *m_graph, "")
+                       << PrintAccessPath(*m_thd, *path, *m_graph, "")
                        << " has inconsistent row counts with "
-                       << PrintAccessPath(m_thd, *other_path, *m_graph, "")
+                       << PrintAccessPath(*m_thd, *other_path, *m_graph, "")
                        << ".";
           if (has_known_row_count_inconsistency_bugs) {
             Trace(m_thd) << "\n   This is a bug, but probably a known one.\n";
@@ -6679,10 +6678,10 @@ AccessPath *CostingReceiver::ProposeAccessPath(
         result == PathComparisonResult::SECOND_DOMINATES) {
       if (TraceStarted(m_thd)) {
         Trace(m_thd) << " - "
-                     << PrintAccessPath(m_thd, *path, *m_graph,
+                     << PrintAccessPath(*m_thd, *path, *m_graph,
                                         description_for_trace)
                      << " is not better than existing path "
-                     << PrintAccessPath(m_thd, *(*existing_paths)[i], *m_graph,
+                     << PrintAccessPath(*m_thd, *(*existing_paths)[i], *m_graph,
                                         "")
                      << ", discarding\n";
       }
@@ -6712,7 +6711,7 @@ AccessPath *CostingReceiver::ProposeAccessPath(
   if (insert_position == nullptr) {
     if (TraceStarted(m_thd)) {
       Trace(m_thd) << " - "
-                   << PrintAccessPath(m_thd, *path, *m_graph,
+                   << PrintAccessPath(*m_thd, *path, *m_graph,
                                       description_for_trace)
                    << " is potential alternative, keeping\n";
     }
@@ -6730,22 +6729,22 @@ AccessPath *CostingReceiver::ProposeAccessPath(
     if (existing_paths->size() == 1) {  // Only one left.
       if (num_dominated == 1) {
         Trace(m_thd) << " - "
-                     << PrintAccessPath(m_thd, *path, *m_graph,
+                     << PrintAccessPath(*m_thd, *path, *m_graph,
                                         description_for_trace)
                      << " is better than previous "
-                     << PrintAccessPath(m_thd, *insert_position, *m_graph, "")
+                     << PrintAccessPath(*m_thd, *insert_position, *m_graph, "")
                      << ", replacing\n";
       } else {
         Trace(m_thd)
             << " - "
-            << PrintAccessPath(m_thd, *path, *m_graph, description_for_trace)
+            << PrintAccessPath(*m_thd, *path, *m_graph, description_for_trace)
             << " is better than all previous alternatives, replacing all\n";
       }
     } else {
       assert(num_dominated > 0);
       Trace(m_thd) << StringPrintf(
           " - %s is better than %d others, replacing them\n",
-          PrintAccessPath(m_thd, *path, *m_graph, description_for_trace)
+          PrintAccessPath(*m_thd, *path, *m_graph, description_for_trace)
               .c_str(),
           num_dominated);
     }
@@ -6904,9 +6903,9 @@ void CostingReceiver::ProposeAccessPathWithOrderings(
   }
 }
 
-bool CheckSupportedQuery(THD *thd) {
-  if (thd->lex->m_sql_cmd != nullptr &&
-      thd->lex->m_sql_cmd->using_secondary_storage_engine() &&
+bool CheckSupportedQuery(THD &thd) {
+  if (thd.lex->m_sql_cmd != nullptr &&
+      thd.lex->m_sql_cmd->using_secondary_storage_engine() &&
       !Overlaps(EngineFlags(thd),
                 MakeSecondaryEngineFlags(
                     SecondaryEngineFlag::SUPPORTS_HASH_JOIN,
@@ -6938,7 +6937,7 @@ bool CheckSupportedQuery(THD *thd) {
 
   The actual temporary table will be created and filled out during finalization.
  */
-AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
+AccessPath *CreateMaterializationOrStreamingPath(THD &thd,
                                                  const JoinHypergraph &graph,
                                                  JOIN *join, AccessPath *path,
                                                  bool need_rowid,
@@ -6947,7 +6946,7 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
   // Let external executors decide for themselves whether they need an
   // intermediate materialization or streaming step. Don't add it to the plan
   // for them.
-  if (!IteratorsAreNeeded(*thd, path) || IsMaterializationPath(path)) {
+  if (!IteratorsAreNeeded(thd, path) || IsMaterializationPath(path)) {
     return path;
   }
 
@@ -6964,13 +6963,13 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
       // iterator here at all.
       return path;
     }
-    AccessPath *stream_path = NewStreamingAccessPath(
-        *thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
+    auto *stream_path = NewStreamingAccessPath(
+        thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
         /*ref_slice=*/-1);
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-        thd, stream_path, &graph};
+        &thd, stream_path, &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-    EstimateStreamCost(*thd, stream_path);
+    EstimateStreamCost(thd, stream_path);
     return stream_path;
   } else {
     // Filesort needs sort by row ID, possibly because large blobs are
@@ -6984,7 +6983,7 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
   }
 }
 
-AccessPath *GetSafePathToSort(THD *thd, const JoinHypergraph &graph, JOIN *join,
+AccessPath *GetSafePathToSort(THD &thd, const JoinHypergraph &graph, JOIN *join,
                               AccessPath *path, bool need_rowid,
                               bool force_materialization) {
   if (force_materialization ||
@@ -6992,7 +6991,7 @@ AccessPath *GetSafePathToSort(THD *thd, const JoinHypergraph &graph, JOIN *join,
     // We need to materialize this path before we can sort it,
     // since it might not give us stable row IDs.
     return CreateMaterializationOrStreamingPath(
-        thd, graph, join, new (thd->mem_root) AccessPath(*path), need_rowid,
+        thd, graph, join, new (thd.mem_root) AccessPath(*path), need_rowid,
         /*copy_items=*/true);
   } else {
     return path;
@@ -7008,7 +7007,7 @@ AccessPath *GetSafePathToSort(THD *thd, const JoinHypergraph &graph, JOIN *join,
          it should be calculated here and returned through this parameter.
  */
 AccessPath *CreateMaterializationPath(
-    THD *thd, const JoinHypergraph &graph, JOIN *join, AccessPath *path,
+    THD &thd, const JoinHypergraph &graph, JOIN *join, AccessPath *path,
     TABLE *temp_table, Temp_table_param *temp_table_param, bool copy_items,
     double *distinct_rows, MaterializePathParameters::DedupType dedup_reason) {
   // For GROUP BY, we require slices to handle subqueries in HAVING clause.
@@ -7018,12 +7017,12 @@ AccessPath *CreateMaterializationPath(
                        ? REF_SLICE_TMP1
                        : -1);
 
-  AccessPath *table_path =
-      NewTableScanAccessPath(*thd, temp_table, /*count_examined_rows=*/false);
+  auto *table_path =
+      NewTableScanAccessPath(thd, temp_table, /*count_examined_rows=*/false);
 
-  AccessPath *materialize_path = NewMaterializeAccessPath(
-      *thd,
-      SingleMaterializeQueryBlock(*thd, path, /*select_number=*/-1, join,
+  auto *materialize_path = NewMaterializeAccessPath(
+      thd,
+      SingleMaterializeQueryBlock(thd, path, /*select_number=*/-1, join,
                                   copy_items, temp_table_param),
       /*invalidators=*/nullptr, temp_table, table_path, /*cte=*/nullptr,
       /*unit=*/nullptr, ref_slice,
@@ -7031,7 +7030,7 @@ AccessPath *CreateMaterializationPath(
       /*limit_rows=*/HA_POS_ERROR, /*reject_multiple_rows=*/false,
       dedup_reason);
   SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-      thd, materialize_path, &graph};
+      &thd, materialize_path, &graph};
   bool found_cached_nrows =
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   secondary_engine_nrows_params.access_path = table_path;
@@ -7049,7 +7048,7 @@ AccessPath *CreateMaterializationPath(
   if (!found_cached_nrows && distinct_rows != nullptr)
     materialize_path->set_num_output_rows(*distinct_rows);
 
-  EstimateMaterializeCost(*thd, materialize_path);
+  EstimateMaterializeCost(thd, materialize_path);
 
   // Cache the distinct row count.
   if (distinct_rows != nullptr)
@@ -8020,7 +8019,7 @@ void ApplyDistinctParameters::ProposeDistinctPaths(
   if (materialize_plan_possible) {
     receiver->ProposeAccessPath(
         CreateMaterializationPath(
-            thd, receiver->hypergraph(), query_block->join, root_path,
+            *thd, receiver->hypergraph(), query_block->join, root_path,
             /*temp_table=*/nullptr,
             /*temp_table_param=*/nullptr,
             /*copy_items=*/true, &output_rows,
@@ -8032,7 +8031,7 @@ void ApplyDistinctParameters::ProposeDistinctPaths(
   }
 
   root_path = GetSafePathToSort(
-      thd, receiver->hypergraph(), query_block->join, root_path, need_rowid,
+      *thd, receiver->hypergraph(), query_block->join, root_path, need_rowid,
       ForceMaterializationBeforeSort(*query_block, need_rowid));
 
   // We need to sort. Try all sort-ahead, not just the one directly
@@ -8179,7 +8178,7 @@ AccessPathArray ApplyOrderBy(THD &thd, const CostingReceiver &receiver,
 
     if (sort_needed) {
       root_path = GetSafePathToSort(
-          &thd, receiver.hypergraph(), join, root_path, need_rowid,
+          thd, receiver.hypergraph(), join, root_path, need_rowid,
           ForceMaterializationBeforeSort(query_block, need_rowid));
 
       AccessPath *sort_path = new (thd.mem_root) AccessPath;
@@ -8237,7 +8236,7 @@ static AccessPath *ApplyWindow(THD &thd, const JoinHypergraph &graph,
 
   // NOTE: copy_items = false, because the window iterator does the copying
   // itself.
-  return CreateMaterializationOrStreamingPath(&thd, graph, join, window_path,
+  return CreateMaterializationOrStreamingPath(thd, graph, join, window_path,
                                               need_rowid_for_window,
                                               /*copy_items=*/false);
 }
@@ -8561,7 +8560,7 @@ static AccessPathArray ApplyWindowFunctions(
   for (AccessPath *root_path : root_candidates) {
     if (TraceStarted(thd)) {
       Trace(thd) << "Considering window order on top of "
-                 << PrintAccessPath(thd, *root_path, graph, "") << "\n";
+                 << PrintAccessPath(*thd, *root_path, graph, "") << "\n";
     }
 
     // First, go through and check which windows we can do without
@@ -9067,8 +9066,8 @@ bool ApplyAggregation(
       // Skip sort plans if we want to force temp table plan.
       if (force_temptable_plan) continue;
     } else if (propose_temptable_without_aggregation) {
-      auto path = CreateMaterializationPath(
-          thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
+      auto *path = CreateMaterializationPath(
+          *thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
           /*temp_table_param=*/nullptr,
           /*copy_items=*/true, &aggregate_rows,
           MaterializePathParameters::DEDUP_FOR_GROUP_BY);
@@ -9083,7 +9082,7 @@ bool ApplyAggregation(
       if (force_temptable_plan) continue;
     }
 
-    root_path = GetSafePathToSort(thd, receiver.hypergraph(), join, root_path,
+    root_path = GetSafePathToSort(*thd, receiver.hypergraph(), join, root_path,
                                   need_rowid,
                                   /*force_materialization=*/false);
 
@@ -9189,7 +9188,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                           bool *retry,
                                           int *subgraph_pair_limit) {
   JOIN *join = query_block->join;
-  if (CheckSupportedQuery(thd)) return nullptr;
+  if (CheckSupportedQuery(*thd)) return nullptr;
 
   // The hypergraph optimizer does not do const tables,
   // nor does it evaluate subqueries during optimization.
@@ -9272,8 +9271,8 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   const bool is_topmost_query_block =
       query_block->outer_query_block() == nullptr;
-  const bool is_delete = is_topmost_query_block && IsDeleteStatement(thd);
-  const bool is_update = is_topmost_query_block && IsUpdateStatement(thd);
+  const bool is_delete = is_topmost_query_block && IsDeleteStatement(*thd);
+  const bool is_update = is_topmost_query_block && IsUpdateStatement(*thd);
 
   table_map update_delete_target_tables = 0;
   table_map immediate_update_delete_candidates = 0;
@@ -9328,16 +9327,16 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   if ((graph.nodes.size() > 5) || (thd->secondary_engine_optimization() ==
                                    Secondary_engine_optimization::SECONDARY)) {
-    secondary_engine_cost_hook = SecondaryEngineCostHook(thd);
+    secondary_engine_cost_hook = SecondaryEngineCostHook(*thd);
     secondary_engine_optimizer_request_state_hook =
-        SecondaryEngineStateCheckHook(thd);
+        SecondaryEngineStateCheckHook(*thd);
   }
 
   CostingReceiver receiver(
       thd, query_block, graph, &orderings, &sort_ahead_orderings,
       &active_indexes, &spatial_indexes, &fulltext_searches, fulltext_tables,
       sargable_fulltext_predicates, immediate_update_delete_candidates,
-      need_rowid, nodes_under_limit, EngineFlags(thd), *subgraph_pair_limit,
+      need_rowid, nodes_under_limit, EngineFlags(*thd), *subgraph_pair_limit,
       secondary_engine_cost_hook,
       secondary_engine_optimizer_request_state_hook);
   if (graph.nodes.size() == 1) {
@@ -9388,7 +9387,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
           &active_indexes, &spatial_indexes, &fulltext_searches,
           fulltext_tables, sargable_fulltext_predicates,
           immediate_update_delete_candidates, need_rowid, nodes_under_limit,
-          EngineFlags(thd), *subgraph_pair_limit, secondary_engine_cost_hook,
+          EngineFlags(*thd), *subgraph_pair_limit, secondary_engine_cost_hook,
           secondary_engine_optimizer_request_state_hook);
       // Reset the secondary engine planning flags
       graph.secondary_engine_costing_flags = {};
@@ -9501,7 +9500,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   // Apply GROUP BY, if applicable.
   const bool aggregation_is_unordered = Overlaps(
-      EngineFlags(thd),
+      EngineFlags(*thd),
       MakeSecondaryEngineFlags(SecondaryEngineFlag::AGGREGATION_IS_UNORDERED));
 
   if (ApplyAggregation(thd, &graph, receiver, group_by_ordering_idx, need_rowid,
@@ -9542,7 +9541,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
     for (AccessPath *root_path : root_candidates) {
       root_path = CreateMaterializationOrStreamingPath(
-          thd, receiver.hypergraph(), join, root_path, need_rowid,
+          *thd, receiver.hypergraph(), join, root_path, need_rowid,
           /*copy_items=*/true);
       receiver.ProposeAccessPath(root_path, all_nodes, &new_root_candidates,
                                  /*obsolete_orderings=*/0, "");
@@ -9765,7 +9764,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     // functions. (All other windows have already been materialized.)
     bool copy_items = join->m_windows.is_empty();
     root_path = CreateMaterializationPath(
-        thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
+        *thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
         /*temp_table_param=*/nullptr, copy_items);
   }
 
