@@ -1982,7 +1982,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
 
       MUTEX_LOCK(grd_secctx, &thd->LOCK_thd_security_ctx);
 
-      auth_rc = acl_authenticate(thd, COM_CHANGE_USER);
+      auth_rc = acl_authenticate(*thd, COM_CHANGE_USER);
       auth_rc |= mysql_event_tracking_connection_notify(
           thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER));
       if (auth_rc) {

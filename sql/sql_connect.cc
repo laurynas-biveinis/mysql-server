@@ -648,7 +648,7 @@ static int check_connection(THD &thd) {
     return 1;
   }
 
-  auth_rc = acl_authenticate(&thd, COM_CONNECT);
+  auth_rc = acl_authenticate(thd, COM_CONNECT);
 
   if (mysql_event_tracking_connection_notify(
           &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT))) {
