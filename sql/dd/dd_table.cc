@@ -514,8 +514,8 @@ bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
     enum_check_fields m_check_for_truncated_fields;
 
    public:
-    Context_handler(THD *thd, uchar *buf)
-        : m_thd(thd),
+    Context_handler(THD &thd, uchar *buf)
+        : m_thd(&thd),
           m_buf(buf),
           m_check_for_truncated_fields(m_thd->check_for_truncated_fields) {
       // Set to warn about wrong default values.
@@ -542,7 +542,7 @@ bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
   if (!buf) return true; /* purecov: inspected */
 
   // Use RAII to save old context and restore at function return.
-  Context_handler save_and_restore_thd_context(&thd, buf);
+  Context_handler save_and_restore_thd_context(thd, buf);
 
   // We need a fake table and share to generate the default values.
   // We prepare these once, and reuse them for all fields.
@@ -980,7 +980,7 @@ static bool is_candidate_primary_key(THD &thd, const KEY *key,
 
 /** Add index objects to dd::Table according to array of KEY structures. */
 static void fill_dd_indexes_from_keyinfo(
-    THD *thd, dd::Table *tab_obj, uint key_count, const KEY *keyinfo,
+    THD &thd, dd::Table *tab_obj, uint key_count, const KEY *keyinfo,
     const List<Create_field> &create_fields, handler *file) {
   /**
     Currently the index order type is not persisted in new DD or in .FRM. In
@@ -1118,7 +1118,7 @@ static void fill_dd_indexes_from_keyinfo(
       fill_dd_index_elements_from_key_parts() about the same.
     */
     if (primary_key_info == nullptr &&
-        is_candidate_primary_key(*thd, key, create_fields)) {
+        is_candidate_primary_key(thd, key, create_fields)) {
       primary_key_info = key;
     }
 
@@ -1979,7 +1979,7 @@ static bool fill_dd_partition_from_create_info(
   @return false on success, else true.
 */
 bool fill_dd_check_constraints(
-    THD *thd, dd::Table *tab_obj,
+    THD &thd, dd::Table *tab_obj,
     const Sql_check_constraint_spec_list *check_cons_spec) {
   if (check_cons_spec == nullptr) return false;
 
@@ -2000,7 +2000,7 @@ bool fill_dd_check_constraints(
     // Constraint clause.
     char buffer[256];
     String expr(buffer, sizeof(buffer), &my_charset_bin);
-    cc_spec->print_expr(thd, expr);
+    cc_spec->print_expr(&thd, expr);
     cc->set_check_clause(String_type(expr.c_ptr_safe()));
 
     // Prepare UTF8 expressions for INFORMATION_SCHEMA tables.
@@ -2371,11 +2371,11 @@ static bool fill_dd_table_from_create_info(
   if (engine_supports_provided_srs_id(thd, *tab_obj, file)) return true;
 
   // Add index definitions
-  fill_dd_indexes_from_keyinfo(&thd, tab_obj, keys, keyinfo, create_fields,
+  fill_dd_indexes_from_keyinfo(thd, tab_obj, keys, keyinfo, create_fields,
                                file);
 
   // Add check constraints.
-  if (fill_dd_check_constraints(&thd, tab_obj, check_cons_spec)) return true;
+  if (fill_dd_check_constraints(thd, tab_obj, check_cons_spec)) return true;
 
   // Only add foreign key definitions for engines that support it.
   if (ha_check_storage_engine_flag(create_info->db_type,

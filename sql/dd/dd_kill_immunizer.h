@@ -45,26 +45,26 @@ namespace dd {
 
 class DD_kill_immunizer {
  public:
-  DD_kill_immunizer(THD *thd)
-      : m_thd(thd), m_killed_state(THD::NOT_KILLED), m_is_active(true) {
-    MUTEX_LOCK(thd_data_lock, &thd->LOCK_thd_data);
+  DD_kill_immunizer(THD &thd)
+      : m_thd(&thd), m_killed_state(THD::NOT_KILLED), m_is_active(true) {
+    MUTEX_LOCK(thd_data_lock, &thd.LOCK_thd_data);
 
     // If DD_kill_immunizer is initialized as part of nested Transaction_ro's
     // then store reference to parent kill_immunizer else NULL value is saved in
     // m_saved_kill_immunizer.
-    m_saved_kill_immunizer = thd->kill_immunizer;
+    m_saved_kill_immunizer = thd.kill_immunizer;
 
     // Save either thd->killed value or parent kill_immunizer's m_killed_state
     // value.
-    m_saved_killed_state = thd->kill_immunizer
-                               ? thd->kill_immunizer->m_killed_state
-                               : thd->killed.load();
+    m_saved_killed_state = thd.kill_immunizer
+                               ? thd.kill_immunizer->m_killed_state
+                               : thd.killed.load();
 
     // Set current DD_kill_immunizer object to THD.
-    thd->kill_immunizer = this;
+    thd.kill_immunizer = this;
 
     // Set killed state of THD as NOT_KILLED.
-    thd->killed = THD::NOT_KILLED;
+    thd.killed = THD::NOT_KILLED;
     // No OOM error while immunizer is active.
     m_thd->m_mem_cnt.no_error_mode();
   }

@@ -138,7 +138,7 @@ Raw_table *Open_dictionary_tables_ctx::get_table(
 Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD &thd)
     : otx(thd, TL_WRITE),
       m_thd(&thd),
-      m_kill_immunizer(&thd),
+      m_kill_immunizer(thd),
       m_query_tables_list_backup(new Query_tables_list()),
       m_saved_in_sub_stmt(thd.in_sub_stmt),
       m_saved_time_zone_used(thd.time_zone_used),

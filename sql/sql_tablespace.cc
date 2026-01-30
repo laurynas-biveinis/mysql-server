@@ -891,7 +891,7 @@ static bool upgrade_lock_for_tables_in_tablespace(
   if (table_mdl_reqs->elements() == 0) return false;
 
   // Install KILL QUERY immunizer.
-  const dd::DD_kill_immunizer m_kill_immunizer(&thd);
+  const dd::DD_kill_immunizer m_kill_immunizer(thd);
 
   DEBUG_SYNC(&thd, "upgrade_lock_for_tables_in_tablespace_kill_point");
 

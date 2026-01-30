@@ -108,7 +108,7 @@ class Open_dictionary_tables_ctx {
 
   void add_table(const String_type &name);
 
-  THD *get_thd() const { return m_thd; }
+  THD &get_thd() const { return *m_thd; }
 
   /**
     Ignore global read lock when opening the tables.
@@ -132,7 +132,7 @@ class Open_dictionary_tables_ctx {
 class Transaction_ro {
  public:
   Transaction_ro(THD &thd, enum_tx_isolation isolation)
-      : otx(thd, TL_READ), m_thd(&thd), m_kill_immunizer(&thd) {
+      : otx(thd, TL_READ), m_thd(&thd), m_kill_immunizer(thd) {
     thd.begin_attachable_ro_transaction();
     thd.tx_isolation = isolation;
   }

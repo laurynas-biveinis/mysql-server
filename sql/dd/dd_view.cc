@@ -272,7 +272,7 @@ static bool fill_dd_view_columns(THD &thd, View *view_obj,
   // delete handler created for dummy table.
   class Context_handler {
    public:
-    Context_handler(THD *thd, handler *file) : m_thd(thd), m_file(file) {
+    Context_handler(THD &thd, handler *file) : m_thd(&thd), m_file(file) {
       m_sql_mode = m_thd->variables.sql_mode;
       m_thd->variables.sql_mode = 0;
     }
@@ -306,7 +306,7 @@ static bool fill_dd_view_columns(THD &thd, View *view_obj,
     return true;
   }
 
-  Context_handler ctx_handler(&thd, file);
+  Context_handler ctx_handler(thd, file);
 
   const dd::Properties &names_dict = view_obj->column_names();
 
