@@ -87,7 +87,7 @@ static const char CHECK_CONSTRAINT_NAME_SUBSTR[] = "_chk_";
   @returns Constructed dd::Table object, or nullptr in case of an error.
 */
 std::unique_ptr<dd::Table> create_dd_user_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -115,7 +115,7 @@ std::unique_ptr<dd::Table> create_dd_user_table(
   @returns Constructed dd::Table object, or nullptr in case of an error.
 */
 std::unique_ptr<dd::Table> create_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -141,7 +141,7 @@ std::unique_ptr<dd::Table> create_table(
   @returns Constructed dd::Table object, or nullptr in case of an error.
 */
 std::unique_ptr<dd::Table> create_tmp_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -168,7 +168,7 @@ std::unique_ptr<dd::Table> create_tmp_table(
   @retval false on success
   @retval true on failure
 */
-bool drop_table(THD *thd, const char *schema_name, const char *name,
+bool drop_table(THD &thd, const char *schema_name, const char *name,
                 const dd::Table &table_def);
 /**
   Check if a table or view exists

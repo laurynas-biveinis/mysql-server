@@ -588,7 +588,7 @@ bool migrate_table_to_dd(THD *thd, Ndb_dd_client *dd_client,
 
   const String_type to_table_name(table_name);
   std::unique_ptr<dd::Table> table_def = dd::create_dd_user_table(
-      thd, *schema_def, to_table_name, &create_info, alter_info.create_list,
+      *thd, *schema_def, to_table_name, &create_info, alter_info.create_list,
       key_info_buffer, key_count, Alter_info::ENABLE, nullptr, 0, nullptr,
       table.file);
   if (!table_def) {

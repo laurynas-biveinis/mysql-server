@@ -2570,7 +2570,7 @@ bool is_server_ps_table_name(const dd::String_type &schema_name,
 }
 
 std::unique_ptr<dd::Table> create_dd_user_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -2580,7 +2580,7 @@ std::unique_ptr<dd::Table> create_dd_user_table(
   assert(!dd::get_dictionary()->is_dd_table_name(sch_obj.name(), table_name));
 
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(thd));
+  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(&thd));
 
   // Mark the hidden flag.
   tab_obj->set_hidden(create_info->m_hidden ? dd::Abstract_table::HT_HIDDEN_DDL
@@ -2589,7 +2589,7 @@ std::unique_ptr<dd::Table> create_dd_user_table(
   if (is_server_ps_table_name(sch_obj.name(), table_name))
     performance_schema::set_PS_version_for_table(&tab_obj->options());
 
-  if (fill_dd_table_from_create_info(*thd, tab_obj.get(), table_name,
+  if (fill_dd_table_from_create_info(thd, tab_obj.get(), table_name,
                                      sch_obj.name(), create_info, create_fields,
                                      keyinfo, keys, keys_onoff, fk_keyinfo,
                                      fk_keys, check_cons_spec, file))
@@ -2599,18 +2599,17 @@ std::unique_ptr<dd::Table> create_dd_user_table(
 }
 
 std::unique_ptr<dd::Table> create_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
     const FOREIGN_KEY *fk_keyinfo, uint fk_keys,
     const Sql_check_constraint_spec_list *check_cons_spec, handler *file) {
-  dd::Dictionary *dict = dd::get_dictionary();
-  const dd::Object_table *dd_table =
-      dict->get_dd_table(sch_obj.name(), table_name);
+  auto *dict = dd::get_dictionary();
+  const auto *dd_table = dict->get_dd_table(sch_obj.name(), table_name);
 
   return dd_table
-             ? create_dd_system_table(*thd, sch_obj, table_name, create_info,
+             ? create_dd_system_table(thd, sch_obj, table_name, create_info,
                                       create_fields, keyinfo, keys, fk_keyinfo,
                                       fk_keys, check_cons_spec, file, *dd_table)
              : create_dd_user_table(thd, sch_obj, table_name, create_info,
@@ -2619,17 +2618,17 @@ std::unique_ptr<dd::Table> create_table(
 }
 
 std::unique_ptr<dd::Table> create_tmp_table(
-    THD *thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
+    THD &thd, const dd::Schema &sch_obj, const dd::String_type &table_name,
     HA_CREATE_INFO *create_info, const List<Create_field> &create_fields,
     const KEY *keyinfo, uint keys,
     Alter_info::enum_enable_or_disable keys_onoff,
     const Sql_check_constraint_spec_list *check_cons_spec, handler *file) {
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(thd));
+  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(&thd));
 
   tab_obj->set_is_temporary(true);
 
-  if (fill_dd_table_from_create_info(*thd, tab_obj.get(), table_name,
+  if (fill_dd_table_from_create_info(thd, tab_obj.get(), table_name,
                                      sch_obj.name(), create_info, create_fields,
                                      keyinfo, keys, keys_onoff, nullptr, 0,
                                      check_cons_spec, file))
@@ -2638,10 +2637,10 @@ std::unique_ptr<dd::Table> create_tmp_table(
   return tab_obj;
 }
 
-bool drop_table(THD *thd, const char *schema_name, const char *name,
+bool drop_table(THD &thd, const char *schema_name, const char *name,
                 const dd::Table &table_def) {
-  return thd->dd_client()->drop(&table_def) ||
-         thd->dd_client()->remove_table_dynamic_statistics(schema_name, name);
+  return thd.dd_client()->drop(&table_def) ||
+         thd.dd_client()->remove_table_dynamic_statistics(schema_name, name);
 }
 
 bool table_exists(dd::cache::Dictionary_client *client, const char *schema_name,

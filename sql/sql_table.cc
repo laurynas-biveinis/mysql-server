@@ -1012,7 +1012,7 @@ static bool rea_create_tmp_table(
   DBUG_TRACE;
 
   std::unique_ptr<dd::Table> tmp_table_ptr =
-      dd::create_tmp_table(thd, sch_obj, table_name, create_info, create_fields,
+      dd::create_tmp_table(*thd, sch_obj, table_name, create_info, create_fields,
                            key_info, keys, keys_onoff, check_cons_spec, file);
   if (!tmp_table_ptr) return true;
 
@@ -1108,7 +1108,7 @@ static bool rea_create_base_table(
   DBUG_TRACE;
 
   std::unique_ptr<dd::Table> table_def_res = dd::create_table(
-      thd, sch_obj, table_name, create_info, create_fields, key_info, keys,
+      *thd, sch_obj, table_name, create_info, create_fields, key_info, keys,
       keys_onoff, fk_key_info, fk_keys, check_cons_spec, file);
 
   if (!table_def_res) return true;
@@ -1187,7 +1187,7 @@ static bool rea_create_base_table(
         */
         if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
           const bool drop_result =
-              dd::drop_table(thd, db, table_name, *table_def);
+              dd::drop_table(*thd, db, table_name, *table_def);
           (void)trans_intermediate_ddl_commit(*thd, drop_result);
         }
 
@@ -1213,7 +1213,7 @@ static bool rea_create_base_table(
         We ignore error from dd_drop_table() as we anyway
         return 'true' failure below.
       */
-      const bool result = dd::drop_table(thd, db, table_name, *table_def);
+      const bool result = dd::drop_table(*thd, db, table_name, *table_def);
       if (!thd->is_plugin_fake_ddl())
         (void)trans_intermediate_ddl_commit(*thd, result);
     }
@@ -3207,7 +3207,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
 
   dd::Schema_MDL_locker mdl_locker(&thd);
   if (mdl_locker.ensure_locked(table->db)) return true;
-  bool result = dd::drop_table(&thd, table->db, table->table_name, *table_def);
+  bool result = dd::drop_table(thd, table->db, table->table_name, *table_def);
 
   if (!result) {
     // Notify plugins if drop was successful.
@@ -4041,7 +4041,7 @@ bool quick_rm_table(THD *thd, handlerton *base, const char *db,
   // because the DDL code will handle situations where a table is present
   // in the DD while missing from the SE, but not the opposite.
   if (!dd::get_dictionary()->is_dd_table_name(db, table_name)) {
-    bool result = dd::drop_table(thd, db, table_name, *table_def);
+    bool result = dd::drop_table(*thd, db, table_name, *table_def);
     if (!(flags & NO_DD_COMMIT))
       result = trans_intermediate_ddl_commit(*thd, result);
     if (result) {
@@ -14951,7 +14951,7 @@ cleanup2:
     if (!thd->dd_client()->acquire(alter_ctx->new_db, alter_ctx->tmp_name,
                                    &drop_table_def) &&
         (drop_table_def != nullptr)) {
-      const bool result = dd::drop_table(thd, alter_ctx->new_db,
+      const bool result = dd::drop_table(*thd, alter_ctx->new_db,
                                          alter_ctx->tmp_name, *drop_table_def);
       (void)trans_intermediate_ddl_commit(*thd, result);
     }
@@ -18394,7 +18394,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
         // Delete temporary table object from data dictionary.
-        const bool result = dd::drop_table(thd, alter_ctx.new_db,
+        const bool result = dd::drop_table(*thd, alter_ctx.new_db,
                                            alter_ctx.tmp_name, *table_def);
         (void)trans_intermediate_ddl_commit(*thd, result);
       }
@@ -19233,7 +19233,7 @@ err_new_table_cleanup:
                                        &drop_table_def)) {
           assert(drop_table_def != nullptr);
           const bool result = dd::drop_table(
-              thd, alter_ctx.new_db, alter_ctx.tmp_name, *drop_table_def);
+              *thd, alter_ctx.new_db, alter_ctx.tmp_name, *drop_table_def);
           (void)trans_intermediate_ddl_commit(*thd, result);
         }
       } else  // Remove from both DD and SE.
