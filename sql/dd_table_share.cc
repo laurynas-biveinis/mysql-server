@@ -543,7 +543,7 @@ static bool fill_tablespace_from_dd(THD &thd, TABLE_SHARE *share,
                                     const dd::Table *tab_obj) {
   DBUG_TRACE;
 
-  return dd::get_tablespace_name<dd::Table>(&thd, tab_obj, &share->tablespace,
+  return dd::get_tablespace_name<dd::Table>(thd, tab_obj, &share->tablespace,
                                             &share->mem_root);
 }
 
@@ -1771,7 +1771,7 @@ static bool setup_partition_from_dd(THD &thd, MEM_ROOT *mem_root,
 
   // Read tablespace name.
   if (dd::get_tablespace_name<dd::Partition>(
-          &thd, part_obj, &part_elem->tablespace_name, mem_root))
+          thd, part_obj, &part_elem->tablespace_name, mem_root))
     return true;
 
   if (is_subpart) {

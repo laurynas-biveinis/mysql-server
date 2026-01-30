@@ -879,7 +879,7 @@ static bool check_tables(THD &thd, std::unique_ptr<Schema> &schema,
             0) {
       Tablespace_hash_set space_names(PSI_INSTRUMENT_ME);
       if (fill_table_and_parts_tablespace_names(
-              &thd, schema->name().c_str(), table->name().c_str(), &space_names))
+              thd, schema->name().c_str(), table->name().c_str(), &space_names))
         return true;
 
       for (const std::string &name : space_names) {

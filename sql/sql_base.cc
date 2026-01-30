@@ -5576,7 +5576,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
           the information.
         */
         if (dd::fill_table_and_parts_tablespace_names(
-                thd, table->db, table->table_name, &tablespace_set))
+                *thd, table->db, table->table_name, &tablespace_set))
           return true;
       }
     }
