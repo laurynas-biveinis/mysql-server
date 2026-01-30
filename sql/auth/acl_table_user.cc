@@ -620,7 +620,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
         */
         if (m_revoke_grant) {
           const bool ret = report_missing_user_grant_message(
-              m_thd, false, m_combo->user.str, m_combo->host.str, nullptr,
+              *m_thd, false, m_combo->user.str, m_combo->host.str, nullptr,
               ER_NONEXISTING_GRANT);
           /*
             Return 1 as an indication that expected error occurred during

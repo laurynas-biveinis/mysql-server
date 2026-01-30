@@ -340,7 +340,7 @@ bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
   It is a wrapper over the  Privilege_checker class that does
   privilege checks for one user at a time.
 */
-bool check_system_user_privilege(THD *thd, List<LEX_USER> list);
+bool check_system_user_privilege(THD &thd, List<LEX_USER> list);
 
 bool read_user_application_user_metadata_from_table(LEX_CSTRING user,
                                                     LEX_CSTRING host,
@@ -348,7 +348,7 @@ bool read_user_application_user_metadata_from_table(LEX_CSTRING user,
                                                     TABLE *table,
                                                     bool mode_no_backslash);
 bool is_expected_or_transient_error(THD &thd);
-bool report_missing_user_grant_message(THD *thd, bool user_exists,
+bool report_missing_user_grant_message(THD &thd, bool user_exists,
                                        const char *user, const char *host,
                                        const char *object_name, int err_code);
 #endif /* AUTH_INTERNAL_INCLUDED */

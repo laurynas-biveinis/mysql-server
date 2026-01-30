@@ -874,7 +874,7 @@ static int compatibility_replace_db_table(THD &thd, TABLE *table,
         Return 1 as an indication that expected error occurred during
         handling of REVOKE statement for an unknown user.
       */
-      if (report_missing_user_grant_message(&thd, true, combo.user.str,
+      if (report_missing_user_grant_message(thd, true, combo.user.str,
                                             combo.host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         return 1;
@@ -1049,7 +1049,7 @@ int replace_db_table(THD *thd, TABLE *table, const char *db,
   if (revoke_grant) {
     if (all_current_privileges ? !old_row_exists : nonexisting_rights != 0) {
       /* trying to revoke nonexisting privilege */
-      if (report_missing_user_grant_message(thd, true, combo.user.str,
+      if (report_missing_user_grant_message(*thd, true, combo.user.str,
                                             combo.host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         /* error reported - return error */
@@ -1191,7 +1191,7 @@ int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
     DBUG_PRINT("info", ("Row not found"));
     if (revoke_grant) {  // no row, no revoke
       table->file->ha_index_end();
-      if (report_missing_user_grant_message(thd, true, user->user.str,
+      if (report_missing_user_grant_message(*thd, true, user->user.str,
                                             user->host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         return 1;
@@ -1357,7 +1357,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
       }
 
       if (revoke_grant) {
-        if (report_missing_user_grant_message(thd, true, combo.user.str,
+        if (report_missing_user_grant_message(*thd, true, combo.user.str,
                                               combo.host.str, table_name,
                                               ER_NONEXISTING_TABLE_GRANT))
           result = 1;
@@ -1380,7 +1380,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
          */
         if (!compatibility_mode(thd, 80300)) {
           if ((old_column_rights | column_rights) != old_column_rights &&
-              report_missing_user_grant_message(thd, true, combo.user.str,
+              report_missing_user_grant_message(*thd, true, combo.user.str,
                                                 combo.host.str, table_name,
                                                 ER_NONEXISTING_TABLE_GRANT)) {
             result = 1;
@@ -1619,7 +1619,7 @@ static int compatibility_replace_table_table(
       the user has modified the grant tables directly.
     */
     if (revoke_grant) {  // no row, no revoke
-      if (report_missing_user_grant_message(thd, true, combo.user.str,
+      if (report_missing_user_grant_message(*thd, true, combo.user.str,
                                             combo.host.str, table_name,
                                             ER_NONEXISTING_TABLE_GRANT))
         return 1;
@@ -1810,7 +1810,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
     /* column rights are already fixed in mysql_table_grant */
     if (all_current_privileges ? !old_row_exists : revoking_not_granted) {
       /* trying to revoke nonexisting privilege */
-      if (report_missing_user_grant_message(thd, true, combo.user.str,
+      if (report_missing_user_grant_message(*thd, true, combo.user.str,
                                             combo.host.str, table_name,
                                             ER_NONEXISTING_TABLE_GRANT))
         return 1;
@@ -1972,7 +1972,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
       the user has modified the grant tables directly.
     */
     if (revoke_grant) {  // no row, no revoke
-      if (report_missing_user_grant_message(thd, true, combo.user.str,
+      if (report_missing_user_grant_message(*thd, true, combo.user.str,
                                             combo.host.str, routine_name,
                                             ER_NONEXISTING_PROC_GRANT))
         return 1;
@@ -1997,7 +1997,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
       if (!compatibility_mode(thd, 80300)) {
         if (!all_current_privileges &&
             (old_rights | store_proc_rights) != old_rights &&
-            report_missing_user_grant_message(thd, true, combo.user.str,
+            report_missing_user_grant_message(*thd, true, combo.user.str,
                                               combo.host.str, routine_name,
                                               ER_NONEXISTING_PROC_GRANT)) {
           return 1;

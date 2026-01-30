@@ -363,7 +363,7 @@ bool Grant_validator::validate_and_process_grant_as() {
 */
 bool Grant_validator::validate_system_user_privileges() {
   DBUG_TRACE;
-  if (check_system_user_privilege(m_thd, m_user_list)) return true;
+  if (check_system_user_privilege(*m_thd, m_user_list)) return true;
   return false;
 }
 
@@ -2612,17 +2612,17 @@ bool has_grant_role_privilege(THD &thd, const List<LEX_USER> *roles) {
   @retval false  for warning.
   @retval true   for error.
 */
-bool report_missing_user_grant_message(THD *thd, bool user_exists,
+bool report_missing_user_grant_message(THD &thd, bool user_exists,
                                        const char *user, const char *host,
                                        const char *object_name, int err_code) {
-  if (!user_exists && thd->lex->ignore_unknown_user) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-                        ER_THD(thd, ER_USER_DOES_NOT_EXIST), user);
+  if (!user_exists && thd.lex->ignore_unknown_user) {
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+                        ER_THD(&thd, ER_USER_DOES_NOT_EXIST), user);
     return false;
   }
-  if (user_exists && thd->lex->grant_if_exists) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, err_code,
-                        ER_THD_NONCONST(thd, err_code), user, host,
+  if (user_exists && thd.lex->grant_if_exists) {
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
+                        ER_THD_NONCONST(&thd, err_code), user, host,
                         object_name);
     return false;
   }
@@ -2781,7 +2781,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, user_list)) {
+    if (check_system_user_privilege(thd, user_list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -2822,7 +2822,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
       if (!grant_table) {
         if (revoke_grant) {
           result = report_missing_user_grant_message(
-              &thd, (this_user ? true : false), Str->user.str, Str->host.str,
+              thd, (this_user ? true : false), Str->user.str, Str->host.str,
               table_list->table_name, ER_NONEXISTING_TABLE_GRANT);
           continue;
         }
@@ -2994,7 +2994,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, user_list)) {
+    if (check_system_user_privilege(thd, user_list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -3035,7 +3035,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
       if (!grant_name) {
         if (revoke_grant) {
           result = report_missing_user_grant_message(
-              &thd, (this_user ? true : false), Str->user.str, Str->host.str,
+              thd, (this_user ? true : false), Str->user.str, Str->host.str,
               table_name, ER_NONEXISTING_PROC_GRANT);
           continue;
         }
@@ -3150,7 +3150,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, *users)) {
+    if (check_system_user_privilege(thd, *users)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -3192,7 +3192,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
       if ((acl_user = find_acl_user(lex_user->host.str, lex_user->user.str,
                                     true)) == nullptr) {
         errors = report_missing_user_grant_message(
-            &thd, false, lex_user->user.str, lex_user->host.str, nullptr,
+            thd, false, lex_user->user.str, lex_user->host.str, nullptr,
             ER_UNKNOWN_AUTHID);
         continue;
       }
@@ -3373,7 +3373,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, *users)) {
+    if (check_system_user_privilege(thd, *users)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -5219,7 +5219,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
       return true;
     }
 
-    if (check_system_user_privilege(&thd, list)) {
+    if (check_system_user_privilege(thd, list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -6518,7 +6518,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, *users)) {
+    if (check_system_user_privilege(thd, *users)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -7637,14 +7637,14 @@ void update_sctx(Security_context *sctx, LEX_USER *to_user_ptr) {
     @retval true  Failed in get_current_user() OR one of the user in the
                   list has SYSTEM_USER privilege but current user does not.
 */
-bool check_system_user_privilege(THD *thd, List<LEX_USER> list) {
+bool check_system_user_privilege(THD &thd, List<LEX_USER> list) {
   LEX_USER *user, *tmp_user;
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   List_iterator<LEX_USER> user_list(list);
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(&thd));
   if (list.size() == 0) return (false);
   while ((tmp_user = user_list++)) {
-    if (!(user = get_current_user(*thd, tmp_user))) {
+    if (!(user = get_current_user(thd, tmp_user))) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
                consts::system_user.c_str());
       return (true);

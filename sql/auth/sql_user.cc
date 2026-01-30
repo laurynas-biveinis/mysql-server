@@ -2857,7 +2857,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
       return true;
     }
 
-    if (check_system_user_privilege(&thd, list)) {
+    if (check_system_user_privilege(thd, list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -3160,7 +3160,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
 
     Lock_state_list modified_user_lock_state_list;
 
-    if (check_system_user_privilege(&thd, list)) {
+    if (check_system_user_privilege(thd, list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
@@ -3296,7 +3296,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
 
     if (!acl_cache_lock.lock()) return true;
 
-    if (check_system_user_privilege(&thd, list)) return true;
+    if (check_system_user_privilege(thd, list)) return true;
 
     while ((authid = authid_list_iterator++)) {
       if (!(authid = get_current_user(thd, authid))) {
@@ -3528,7 +3528,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
 
     Lock_state_list modified_user_lock_state_list;
 
-    if (check_system_user_privilege(&thd, list)) {
+    if (check_system_user_privilege(thd, list)) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
