@@ -7934,7 +7934,7 @@ AccessPath ApplyDistinctParameters::MakeSortPathForDistinct(
   // doesn't accidentally rewrite the items in a sort on the same
   // sort-ahead ordering before the materialization.
   sort_path.sort().order = BuildSortAheadOrdering(
-      thd, orderings, ReduceFinalOrdering(thd, *orderings, ordering_idx));
+      *thd, orderings, ReduceFinalOrdering(*thd, *orderings, ordering_idx));
 
   // If the distinct grouping can be satisfied with an empty ordering,
   // we should already have elided the sort in
@@ -8068,7 +8068,7 @@ AccessPathArray ApplyDistinctParameters::ApplyDistinct() const {
   // Specifically, we want to remove elements that are constant after all
   // predicates have been applied.
   const Ordering grouping =
-      ReduceFinalOrdering(thd, *orderings, distinct_ordering_idx);
+      ReduceFinalOrdering(*thd, *orderings, distinct_ordering_idx);
 
   using ItemArray = Bounds_checked_array<Item *>;
   const ItemArray group_items{[&]() -> ItemArray {
@@ -9303,7 +9303,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   int order_by_ordering_idx = -1;
   int group_by_ordering_idx = -1;
   int distinct_ordering_idx = -1;
-  BuildInterestingOrders(thd, &graph, query_block, &orderings,
+  BuildInterestingOrders(*thd, &graph, query_block, &orderings,
                          &sort_ahead_orderings, &order_by_ordering_idx,
                          &group_by_ordering_idx, &distinct_ordering_idx,
                          &active_indexes, &spatial_indexes, &fulltext_searches);

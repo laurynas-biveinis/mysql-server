@@ -358,7 +358,7 @@ double EstimateEqualPredicateSelectivity(THD &thd,
     // Check if we can use statistics from secondary engine or histograms
     double histogram_selectivity = -1.0;
     for (const Field *field : equal_fields) {
-      const double ndv = secondary_statistics::NumDistinctValues(&thd, *field);
+      const double ndv = secondary_statistics::NumDistinctValues(thd, *field);
       const double secondary_sel = ndv > 0.0 ? 1.0 / ndv : -1.0;
       selectivity = std::max(selectivity, secondary_sel);
 
