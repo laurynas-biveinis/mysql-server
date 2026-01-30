@@ -189,13 +189,13 @@ bool Schema::update_name_key(Name_key *key, const String_type &name) {
 
 ///////////////////////////////////////////////////////////////////////////
 
-Event *Schema_impl::create_event(THD *thd) const {
+Event *Schema_impl::create_event(THD &thd) const {
   std::unique_ptr<Event> f(dd::create_object<Event>());
   f->set_schema_id(this->id());
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   f->set_created(ull_curtime);
   f->set_last_altered(ull_curtime);
@@ -205,13 +205,13 @@ Event *Schema_impl::create_event(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-Function *Schema_impl::create_function(THD *thd) const {
+Function *Schema_impl::create_function(THD &thd) const {
   std::unique_ptr<Function> f(dd::create_object<Function>());
   f->set_schema_id(this->id());
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   f->set_created(ull_curtime);
   f->set_last_altered(ull_curtime);
@@ -221,13 +221,13 @@ Function *Schema_impl::create_function(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-Procedure *Schema_impl::create_procedure(THD *thd) const {
+Procedure *Schema_impl::create_procedure(THD &thd) const {
   std::unique_ptr<Procedure> p(dd::create_object<Procedure>());
   p->set_schema_id(this->id());
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   p->set_created(ull_curtime);
   p->set_last_altered(ull_curtime);
@@ -237,13 +237,13 @@ Procedure *Schema_impl::create_procedure(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-Library *Schema_impl::create_library(THD *thd) const {
+Library *Schema_impl::create_library(THD &thd) const {
   std::unique_ptr<Library> p(dd::create_object<Library>());
   p->set_schema_id(this->id());
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   p->set_created(ull_curtime);
   p->set_last_altered(ull_curtime);
@@ -253,11 +253,11 @@ Library *Schema_impl::create_library(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-Table *Schema_impl::create_table(THD *thd) const {
+Table *Schema_impl::create_table(THD &thd) const {
 // Creating tables requires an IX meta data lock on the schema name.
 #ifndef NDEBUG
   char name_buf[NAME_LEN + 1];
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::SCHEMA,
       dd::Object_table_definition_impl::fs_name_case(name(), name_buf), "",
       MDL_INTENTION_EXCLUSIVE));
@@ -269,7 +269,7 @@ Table *Schema_impl::create_table(THD *thd) const {
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   // Set new table start time.
   t->set_created(ull_curtime);
@@ -280,11 +280,11 @@ Table *Schema_impl::create_table(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-View *Schema_impl::create_view(THD *thd) const {
+View *Schema_impl::create_view(THD &thd) const {
 // Creating views requires an IX meta data lock on the schema name.
 #ifndef NDEBUG
   char name_buf[NAME_LEN + 1];
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::SCHEMA,
       dd::Object_table_definition_impl::fs_name_case(name(), name_buf), "",
       MDL_INTENTION_EXCLUSIVE));
@@ -295,7 +295,7 @@ View *Schema_impl::create_view(THD *thd) const {
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   v->set_created(ull_curtime);
   v->set_last_altered(ull_curtime);
@@ -305,11 +305,11 @@ View *Schema_impl::create_view(THD *thd) const {
 
 ///////////////////////////////////////////////////////////////////////////
 
-View *Schema_impl::create_system_view(THD *thd [[maybe_unused]]) const {
+View *Schema_impl::create_system_view(THD &thd [[maybe_unused]]) const {
 // Creating system views requires an IX meta data lock on the schema name.
 #ifndef NDEBUG
   char name_buf[NAME_LEN + 1];
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::SCHEMA,
       dd::Object_table_definition_impl::fs_name_case(name(), name_buf), "",
       MDL_INTENTION_EXCLUSIVE));
@@ -321,7 +321,7 @@ View *Schema_impl::create_system_view(THD *thd [[maybe_unused]]) const {
 
   // Get statement start time.
   ulonglong ull_curtime =
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs());
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs());
 
   v->set_created(ull_curtime);
   v->set_last_altered(ull_curtime);

@@ -189,7 +189,7 @@ bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
   if (schema_table->hidden) return false;
 
   std::unique_ptr<dd::View> view_obj(
-      ctx->info_schema()->create_system_view(thd));
+      ctx->info_schema()->create_system_view(*thd));
 
   // Set view properties
   view_obj->set_client_collation_id(ctx->info_schema()->default_collation_id());

@@ -557,7 +557,7 @@ bool create_routine(THD &thd, const Schema &schema, sp_head *sp,
   bool error = false;
   // Create Function or Procedure object.
   if (sp->m_type == enum_sp_type::FUNCTION) {
-    std::unique_ptr<Function> func(schema.create_function(&thd));
+    std::unique_ptr<Function> func(schema.create_function(thd));
 
     // Fill stored function return type.
     fill_dd_function_return_type(thd, sp, func.get());
@@ -571,7 +571,7 @@ bool create_routine(THD &thd, const Schema &schema, sp_head *sp,
     error = thd.dd_client()->store(func.get());
     thd.check_for_truncated_fields = saved_check_for_truncated_fields;
   } else if (sp->m_type == enum_sp_type::PROCEDURE) {
-    std::unique_ptr<Procedure> proc(schema.create_procedure(&thd));
+    std::unique_ptr<Procedure> proc(schema.create_procedure(thd));
 
     // Fill routine object.
     if (fill_dd_routine_info(thd, schema, sp, proc.get(), definer)) return true;
@@ -582,7 +582,7 @@ bool create_routine(THD &thd, const Schema &schema, sp_head *sp,
     error = thd.dd_client()->store(proc.get());
     thd.check_for_truncated_fields = saved_check_for_truncated_fields;
   } else if (sp->m_type == enum_sp_type::LIBRARY) {
-    std::unique_ptr<Library> library(schema.create_library(&thd));
+    std::unique_ptr<Library> library(schema.create_library(thd));
 
     // Fill library object.
     if (fill_dd_library_info(sp, definer, thd.variables.sql_mode, library.get()))

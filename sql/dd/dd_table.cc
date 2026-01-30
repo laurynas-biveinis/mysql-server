@@ -2524,7 +2524,7 @@ static std::unique_ptr<dd::Table> create_dd_system_table(
     const Sql_check_constraint_spec_list *check_cons_spec, handler *file,
     const dd::Object_table &dd_table) {
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(system_schema.create_table(&thd));
+  std::unique_ptr<dd::Table> tab_obj(system_schema.create_table(thd));
 
   // Set to be hidden if appropriate.
   tab_obj->set_hidden(dd_table.is_hidden()
@@ -2580,7 +2580,7 @@ std::unique_ptr<dd::Table> create_dd_user_table(
   assert(!dd::get_dictionary()->is_dd_table_name(sch_obj.name(), table_name));
 
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(&thd));
+  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(thd));
 
   // Mark the hidden flag.
   tab_obj->set_hidden(create_info->m_hidden ? dd::Abstract_table::HT_HIDDEN_DDL
@@ -2624,7 +2624,7 @@ std::unique_ptr<dd::Table> create_tmp_table(
     Alter_info::enum_enable_or_disable keys_onoff,
     const Sql_check_constraint_spec_list *check_cons_spec, handler *file) {
   // Create dd::Table object.
-  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(&thd));
+  std::unique_ptr<dd::Table> tab_obj(sch_obj.create_table(thd));
 
   tab_obj->set_is_temporary(true);
 

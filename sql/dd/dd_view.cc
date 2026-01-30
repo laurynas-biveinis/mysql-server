@@ -650,13 +650,13 @@ bool create_view(THD &thd, const dd::Schema &schema, Table_ref *view) {
   std::unique_ptr<dd::View> view_obj;
   if (dd::get_dictionary()->is_system_view_name(view->db, view->table_name,
                                                 &hidden_system_view)) {
-    view_obj.reset(schema.create_system_view(&thd));
+    view_obj.reset(schema.create_system_view(thd));
 
     // Mark the internal system views as hidden from users.
     if (hidden_system_view)
       view_obj->set_hidden(dd::Abstract_table::HT_HIDDEN_SYSTEM);
   } else
-    view_obj.reset(schema.create_view(&thd));
+    view_obj.reset(schema.create_view(thd));
 
   if (fill_dd_view_definition(thd, view_obj.get(), view)) return true;
 

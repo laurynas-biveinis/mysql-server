@@ -357,7 +357,7 @@ bool create_event(THD &thd, const Schema &schema, const String_type &event_name,
                   Event_parse_data *event_data) {
   DBUG_TRACE;
 
-  std::unique_ptr<dd::Event> event(schema.create_event(&thd));
+  std::unique_ptr<dd::Event> event(schema.create_event(thd));
 
   // Set Event attributes.
   set_event_attributes(thd, schema, event.get(), event_name, event_body,

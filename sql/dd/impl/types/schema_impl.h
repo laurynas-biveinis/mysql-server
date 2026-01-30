@@ -187,19 +187,19 @@ class Schema_impl : public Entity_object_impl, public Schema {
   }
 
  public:
-  Event *create_event(THD *thd) const override;
+  Event *create_event(THD &thd) const override;
 
-  Function *create_function(THD *thd) const override;
+  Function *create_function(THD &thd) const override;
 
-  Procedure *create_procedure(THD *thd) const override;
+  Procedure *create_procedure(THD &thd) const override;
 
-  Library *create_library(THD *thd) const override;
+  Library *create_library(THD &thd) const override;
 
-  Table *create_table(THD *thd) const override;
+  Table *create_table(THD &thd) const override;
 
-  View *create_view(THD *thd) const override;
+  View *create_view(THD &thd) const override;
 
-  View *create_system_view(THD *thd) const override;
+  View *create_system_view(THD &thd) const override;
 
  public:
   void debug_print(String_type &outb) const override {

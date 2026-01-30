@@ -140,19 +140,19 @@ class Schema : virtual public Entity_object {
   virtual bool set_se_private_data(const Properties &se_private_data) = 0;
 
  public:
-  virtual Event *create_event(THD *thd) const = 0;
+  virtual Event *create_event(THD &thd) const = 0;
 
-  virtual Function *create_function(THD *thd) const = 0;
+  virtual Function *create_function(THD &thd) const = 0;
 
-  virtual Procedure *create_procedure(THD *thd) const = 0;
+  virtual Procedure *create_procedure(THD &thd) const = 0;
 
-  virtual Library *create_library(THD *thd) const = 0;
+  virtual Library *create_library(THD &thd) const = 0;
 
-  virtual Table *create_table(THD *thd) const = 0;
+  virtual Table *create_table(THD &thd) const = 0;
 
-  virtual View *create_view(THD *thd) const = 0;
+  virtual View *create_view(THD &thd) const = 0;
 
-  virtual View *create_system_view(THD *thd) const = 0;
+  virtual View *create_system_view(THD &thd) const = 0;
 
   /**
     Allocate a new object and invoke the copy constructor.
