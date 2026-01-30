@@ -3560,7 +3560,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
       DB_restrictions db_restrictions;
       Access_bitmask filtered_rights = rights;
       std::unique_ptr<Restrictions_aggregator> aggregator =
-          Restrictions_aggregator_factory::create(&thd, this_user, db, rights,
+          Restrictions_aggregator_factory::create(thd, this_user, db, rights,
                                                   grant_all_current_privileges);
       if (aggregator) {
         partial_revokes = true;
@@ -5257,7 +5257,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
       DB_restrictions db_restrictions;
       Restrictions restrictions;
       std::unique_ptr<Restrictions_aggregator> aggregator =
-          Restrictions_aggregator_factory::create(&thd, acl_user, nullptr,
+          Restrictions_aggregator_factory::create(thd, acl_user, nullptr,
                                                   rights, false);
       if (aggregator) {
         if (aggregator->generate(db_restrictions)) {

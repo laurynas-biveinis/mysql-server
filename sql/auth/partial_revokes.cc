@@ -373,7 +373,7 @@ bool DB_restrictions::has_more_restrictions(const DB_restrictions &other,
   @retval  nullptr if partial_revokes system variable is OFF
 */
 std::unique_ptr<Restrictions_aggregator>
-Restrictions_aggregator_factory::create(THD *thd, const ACL_USER *acl_user,
+Restrictions_aggregator_factory::create(THD &thd, const ACL_USER *acl_user,
                                         const char *db,
                                         const Access_bitmask rights,
                                         bool is_grant_revoke_all_on_db) {
@@ -384,8 +384,8 @@ Restrictions_aggregator_factory::create(THD *thd, const ACL_USER *acl_user,
   */
   if (mysqld_partial_revokes() == false || acl_user == nullptr)
     return aggregator;
-  const enum_sql_command command = thd->lex->sql_command;
-  const Security_context *security_context = thd->security_context();
+  const auto command = thd.lex->sql_command;
+  const auto *security_context = thd.security_context();
   /* Fetch grantor Auth_id */
   const Auth_id grantor = fetch_grantor(security_context);
   /* Fetch grantee Auth_id */
@@ -514,11 +514,11 @@ Auth_id Restrictions_aggregator_factory::fetch_grantee(
   @returns privilege access to the grantor on the specified database
 */
 Access_bitmask Restrictions_aggregator_factory::fetch_grantor_db_access(
-    THD *thd, const char *db) {
+    THD &thd, const char *db) {
   LEX_CSTRING db_str;
   db_str.str = db;
   db_str.length = sizeof(db);
-  return thd->security_context()->db_acl(db_str, false);
+  return thd.security_context()->db_acl(db_str, false);
 }
 
 /**
@@ -531,8 +531,8 @@ Access_bitmask Restrictions_aggregator_factory::fetch_grantor_db_access(
   @returns privilege access to the grantee on the specified database
 */
 Access_bitmask Restrictions_aggregator_factory::fetch_grantee_db_access(
-    THD *thd, const ACL_USER *acl_user, const char *db) {
-  return acl_get(*thd, acl_user->host.get_host(), acl_user->host.get_host(),
+    THD &thd, const ACL_USER *acl_user, const char *db) {
+  return acl_get(thd, acl_user->host.get_host(), acl_user->host.get_host(),
                  (acl_user->user ? acl_user->user : ""), db, false);
 }
 
