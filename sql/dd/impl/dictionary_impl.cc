@@ -198,11 +198,11 @@ uint Dictionary_impl::get_target_dd_version() { return dd::DD_VERSION; }
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::get_actual_dd_version(THD *thd) {
+uint Dictionary_impl::get_actual_dd_version(THD &thd) {
   bool exists = false;
   uint version = 0;
   bool error [[maybe_unused]] = tables::DD_properties::instance().get(
-      *thd, "DD_VERSION", &version, &exists);
+      thd, "DD_VERSION", &version, &exists);
   assert(!error);
   assert(exists);
   return version;
@@ -216,11 +216,11 @@ uint Dictionary_impl::get_target_I_S_version() {
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::get_actual_I_S_version(THD *thd) {
+uint Dictionary_impl::get_actual_I_S_version(THD &thd) {
   bool exists = false;
   uint version = 0;
   bool error [[maybe_unused]] = tables::DD_properties::instance().get(
-      *thd, "IS_VERSION", &version, &exists);
+      thd, "IS_VERSION", &version, &exists);
   assert(!error);
   assert(exists);
   return version;
@@ -228,8 +228,8 @@ uint Dictionary_impl::get_actual_I_S_version(THD *thd) {
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::set_I_S_version(THD *thd, uint version) {
-  return tables::DD_properties::instance().set(*thd, "IS_VERSION", version);
+uint Dictionary_impl::set_I_S_version(THD &thd, uint version) {
+  return tables::DD_properties::instance().set(thd, "IS_VERSION", version);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -238,11 +238,11 @@ uint Dictionary_impl::get_target_P_S_version() { return PFS_DD_VERSION; }
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::get_actual_P_S_version(THD *thd) {
+uint Dictionary_impl::get_actual_P_S_version(THD &thd) {
   bool exists = false;
   uint version = 0;
   bool error [[maybe_unused]] = tables::DD_properties::instance().get(
-      *thd, "PS_VERSION", &version, &exists);
+      thd, "PS_VERSION", &version, &exists);
   assert(!error);
   assert(exists);
   return version;
@@ -250,22 +250,22 @@ uint Dictionary_impl::get_actual_P_S_version(THD *thd) {
 
 ///////////////////////////////////////////////////////////////////////////
 
-bool Dictionary_impl::get_actual_ndbinfo_schema_version(THD *thd, uint *ver) {
+bool Dictionary_impl::get_actual_ndbinfo_schema_version(THD &thd, uint *ver) {
   bool exists = false;
-  tables::DD_properties::instance().get(*thd, "NDBINFO_VERSION", ver, &exists);
+  tables::DD_properties::instance().get(thd, "NDBINFO_VERSION", ver, &exists);
   return exists;
 }
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::set_ndbinfo_schema_version(THD *thd, uint version) {
-  return tables::DD_properties::instance().set(*thd, "NDBINFO_VERSION", version);
+uint Dictionary_impl::set_ndbinfo_schema_version(THD &thd, uint version) {
+  return tables::DD_properties::instance().set(thd, "NDBINFO_VERSION", version);
 }
 
 ///////////////////////////////////////////////////////////////////////////
 
-uint Dictionary_impl::set_P_S_version(THD *thd, uint version) {
-  return tables::DD_properties::instance().set(*thd, "PS_VERSION", version);
+uint Dictionary_impl::set_P_S_version(THD &thd, uint version) {
+  return tables::DD_properties::instance().set(thd, "PS_VERSION", version);
 }
 
 ///////////////////////////////////////////////////////////////////////////

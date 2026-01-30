@@ -466,11 +466,11 @@ bool create_system_views(THD *thd, bool is_non_dd_based) {
 
   // Store the target I_S version.
   if (!error && !is_non_dd_based) {
-    dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+    auto *d = dd::Dictionary_impl::instance();
     if (!opt_initialize)
       dd::bootstrap::DD_bootstrap_ctx::instance().set_actual_I_S_version(
-          d->get_actual_I_S_version(thd));
-    error = d->set_I_S_version(thd, d->get_target_I_S_version());
+          d->get_actual_I_S_version(*thd));
+    error = d->set_I_S_version(*thd, d->get_target_I_S_version());
     dd::bootstrap::DD_bootstrap_ctx::instance().set_I_S_upgrade_done();
   }
 
@@ -501,10 +501,10 @@ bool create_non_dd_based_system_views(THD *thd) {
 */
 bool update_server_I_S_metadata(THD *thd) {
   bool error = false;
-  dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+  auto *d = dd::Dictionary_impl::instance();
 
   // Stop if I_S version is same and no DD upgrade was done.
-  uint actual_version = d->get_actual_I_S_version(thd);
+  uint actual_version = d->get_actual_I_S_version(*thd);
 
   // Testing to make sure we update plugins when version changes.
   DBUG_EXECUTE_IF("test_i_s_metadata_version",

@@ -891,7 +891,7 @@ bool initialize(THD &thd) {
       initialize_dictionary(&thd, d))
     return true;
 
-  assert(d->get_target_dd_version() == d->get_actual_dd_version(&thd));
+  assert(d->get_target_dd_version() == d->get_actual_dd_version(thd));
   LogErr(INFORMATION_LEVEL, ER_DD_VERSION_INSTALLED,
          d->get_target_dd_version());
   return false;
@@ -941,7 +941,7 @@ bool restart_dictionary(THD &thd) {
   if (create_dd_schema(&thd) || initialize_dd_properties(&thd) ||
       create_tables(&thd, nullptr) || sync_meta_data(&thd) ||
       DDSE_dict_recover(&thd, DICT_RECOVERY_RESTART_SERVER,
-                        d->get_actual_dd_version(&thd)) ||
+                        d->get_actual_dd_version(thd)) ||
       upgrade::do_server_upgrade_checks(&thd) || upgrade::upgrade_tables(&thd) ||
       repopulate_charsets_and_collations(&thd) || verify_contents(&thd) ||
       update_versions(&thd)) {
@@ -960,7 +960,7 @@ bool restart_dictionary(THD &thd) {
           assert(false););
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::FINISHED);
-  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(&thd));
+  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(thd));
 
   bootstrap_error_handler.set_log_error(true);
   thd.pop_internal_handler();
@@ -985,7 +985,7 @@ bool setup_dd_objects_and_collations(THD *thd) {
   Dictionary_impl *d = dd::Dictionary_impl::instance();
   assert(d);
 
-  assert(d->get_target_dd_version() == d->get_actual_dd_version(thd));
+  assert(d->get_target_dd_version() == d->get_actual_dd_version(*thd));
 
   /*
     In this context, we initialize the target tables directly since this
@@ -998,7 +998,7 @@ bool setup_dd_objects_and_collations(THD *thd) {
   }
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::FINISHED);
-  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(thd));
+  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(*thd));
 
   return false;
 }

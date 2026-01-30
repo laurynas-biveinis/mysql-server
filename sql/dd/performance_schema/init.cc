@@ -96,10 +96,10 @@ bool create_and_use_pfs_schema(THD *thd) {
 */
 
 bool check_perf_schema_has_correct_version(THD *thd) {
-  dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+  auto *d = dd::Dictionary_impl::instance();
 
   // Stop if P_S version is same.
-  uint actual_version = d->get_actual_P_S_version(thd);
+  uint actual_version = d->get_actual_P_S_version(*thd);
 
 #ifndef NDEBUG
   // Unknown version of the current server PS schema. It is used for tests.
@@ -171,9 +171,9 @@ bool create_pfs_tables(THD *thd) {
   }
 
   if (!ret) {
-    dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
+    auto *d = dd::Dictionary_impl::instance();
 
-    ret = d->set_P_S_version(thd, d->get_target_P_S_version());
+    ret = d->set_P_S_version(*thd, d->get_target_P_S_version());
   }
 
   ret = dd::end_transaction(*thd, ret);

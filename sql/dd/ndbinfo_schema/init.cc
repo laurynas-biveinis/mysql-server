@@ -73,8 +73,8 @@ static bool create_schema(THD &thd, const char *schema_name) {
 static bool check_ndbinfo_schema_has_correct_version(THD &thd) {
   uint version;
 
-  dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
-  bool tag_exists = d->get_actual_ndbinfo_schema_version(&thd, &version);
+  auto *d = dd::Dictionary_impl::instance();
+  bool tag_exists = d->get_actual_ndbinfo_schema_version(thd, &version);
 
   return tag_exists ? (version == MYSQL_VERSION_ID) : false;
 }
@@ -160,8 +160,8 @@ static bool initialize_ndbinfo(THD &thd) {
 
   // Update the stored version number
   if (!failed) {
-    dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
-    failed = d->set_ndbinfo_schema_version(&thd, MYSQL_VERSION_ID);
+    auto *d = dd::Dictionary_impl::instance();
+    failed = d->set_ndbinfo_schema_version(thd, MYSQL_VERSION_ID);
   }
 
   ndbinfo_tables.delete_elements();
