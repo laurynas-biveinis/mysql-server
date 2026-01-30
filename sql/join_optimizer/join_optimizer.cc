@@ -8145,7 +8145,7 @@ bool ObeysIndexOrderHints(AccessPath *root_path, JOIN *join, bool grouping) {
    @param root_candidates The candidate paths.
    @returns The new root paths.
 */
-AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
+AccessPathArray ApplyOrderBy(THD &thd, const CostingReceiver &receiver,
                              const LogicalOrderings &orderings,
                              int order_by_ordering_idx,
                              const Query_block &query_block, bool need_rowid,
@@ -8154,8 +8154,8 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
   assert(join->order.order != nullptr);
   assert(!root_candidates.empty());
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "Applying sort for ORDER BY\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "Applying sort for ORDER BY\n";
   }
 
   // If we have LIMIT or OFFSET, we apply them here. This is done so that we
@@ -8179,10 +8179,10 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
 
     if (sort_needed) {
       root_path = GetSafePathToSort(
-          thd, receiver.hypergraph(), join, root_path, need_rowid,
+          &thd, receiver.hypergraph(), join, root_path, need_rowid,
           ForceMaterializationBeforeSort(query_block, need_rowid));
 
-      AccessPath *sort_path = new (thd->mem_root) AccessPath;
+      AccessPath *sort_path = new (thd.mem_root) AccessPath;
       sort_path->type = AccessPath::SORT;
       sort_path->immediate_update_delete_table =
           root_path->immediate_update_delete_table;
@@ -8197,20 +8197,20 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
       sort_path->has_group_skip_scan = root_path->has_group_skip_scan;
       sort_path->count_examined_rows = true;
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, sort_path, &receiver.hypergraph()};
+          &thd, sort_path, &receiver.hypergraph()};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-      EstimateSortCost(*thd, sort_path);
+      EstimateSortCost(thd, sort_path);
       root_path = sort_path;
     }
 
     if (offset_rows != 0 || (limit_rows != HA_POS_ERROR &&
                              (!sort_needed || !push_limit_to_filesort))) {
-      root_path = NewLimitOffsetAccessPath(*thd, root_path, limit_rows,
+      root_path = NewLimitOffsetAccessPath(thd, root_path, limit_rows,
                                            offset_rows, join->calc_found_rows,
                                            /*reject_multiple_rows=*/false,
                                            /*send_records_override=*/nullptr);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, root_path, &receiver.hypergraph()};
+          &thd, root_path, &receiver.hypergraph()};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     }
 
@@ -9630,7 +9630,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     } else {
       if (join->order.order != nullptr) {
         root_candidates =
-            ApplyOrderBy(thd, receiver, orderings, order_by_ordering_idx,
+            ApplyOrderBy(*thd, receiver, orderings, order_by_ordering_idx,
                          *query_block, need_rowid, root_candidates);
       }
     }
