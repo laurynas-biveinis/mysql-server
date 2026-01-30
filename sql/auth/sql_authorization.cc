@@ -1118,7 +1118,7 @@ void make_proxy_privilege_statement(THD &thd [[maybe_unused]], ACL_USER *user,
        ++proxy) {
     if (proxy->granted_on(user->host.get_host(), user->user)) {
       String global;
-      proxy->print_grant(&thd, &global);
+      proxy->print_grant(thd, &global);
       protocol->start_row();
       protocol->store_string(global.ptr(), global.length(), global.charset());
       protocol->end_row();

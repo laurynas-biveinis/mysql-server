@@ -637,13 +637,13 @@ bool ACL_PROXY_USER::pk_equals(ACL_PROXY_USER *grant) {
                              grant->proxied_host.get_host());
 }
 
-void ACL_PROXY_USER::print_grant(THD *thd, String *str) {
+void ACL_PROXY_USER::print_grant(THD &thd, String *str) {
   str->append(STRING_WITH_LEN("GRANT PROXY ON "));
-  append_auth_id_string(*thd, proxied_user, get_proxied_user_length(),
+  append_auth_id_string(thd, proxied_user, get_proxied_user_length(),
                         proxied_host.get_host(), proxied_host.get_host_len(),
                         str);
   str->append(STRING_WITH_LEN(" TO "));
-  append_auth_id_string(*thd, user, get_user_length(), host.get_host(),
+  append_auth_id_string(thd, user, get_user_length(), host.get_host(),
                         host.get_host_len(), str);
   if (with_grant) str->append(STRING_WITH_LEN(" WITH GRANT OPTION"));
 }
