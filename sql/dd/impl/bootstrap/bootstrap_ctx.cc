@@ -40,7 +40,7 @@ bool DD_bootstrap_ctx::is_above_minor_downgrade_threshold(THD *thd) const {
     return true.
   */
   return (!dd::tables::DD_properties::instance().get(
-              thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
+              *thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
               &exists) &&
           exists && dd::DD_VERSION >= minor_downgrade_threshold);
 }

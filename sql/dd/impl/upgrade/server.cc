@@ -1295,10 +1295,10 @@ bool upgrade_system_schemas(THD &thd) {
   bool exists_version = false;
 
   if (dd::tables::DD_properties::instance().get(
-          &thd, "MYSQLD_VERSION_UPGRADED", &server_version, &exists_version) ||
+          thd, "MYSQLD_VERSION_UPGRADED", &server_version, &exists_version) ||
       !exists_version)
     if (dd::tables::DD_properties::instance().get(
-            &thd, "MYSQLD_VERSION", &server_version, &exists_version) ||
+            thd, "MYSQLD_VERSION", &server_version, &exists_version) ||
         !exists_version)
       return true;
 
@@ -1333,7 +1333,7 @@ bool upgrade_system_schemas(THD &thd) {
                : check.check_system_schemas(&thd)) ||
           check.repair_tables(&thd) ||
           dd::tables::DD_properties::instance().set(
-              &thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID);
+              thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID);
   }
 
   remove_legacy_upgrade_info_file();

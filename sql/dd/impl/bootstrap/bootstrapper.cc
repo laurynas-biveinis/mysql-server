@@ -116,7 +116,7 @@ bool update_system_tables(THD *thd) {
   bool exists = false;
 
   if (dd::tables::DD_properties::instance().get(
-          thd, "SYSTEM_TABLES", &system_tables_props, &exists) ||
+          *thd, "SYSTEM_TABLES", &system_tables_props, &exists) ||
       !exists) {
     my_error(ER_DD_INIT_FAILED, MYF(0));
     return true;
@@ -1065,7 +1065,7 @@ bool create_dd_schema(THD *thd) {
 bool getprop(THD *thd, const char *key, uint *value, bool silent = false,
              loglevel level = ERROR_LEVEL) {
   bool exists = false;
-  if (dd::tables::DD_properties::instance().get(thd, key, value, &exists) ||
+  if (dd::tables::DD_properties::instance().get(*thd, key, value, &exists) ||
       !exists) {
     /* purecov: begin inspected */
     if (!silent) LogErr(level, ER_FAILED_GET_DD_PROPERTY, key);
@@ -1078,7 +1078,7 @@ bool getprop(THD *thd, const char *key, uint *value, bool silent = false,
 bool getprop(THD *thd, const char *key, String_type *value, bool silent = false,
              loglevel level = ERROR_LEVEL) {
   bool exists = false;
-  if (dd::tables::DD_properties::instance().get(thd, key, value, &exists) ||
+  if (dd::tables::DD_properties::instance().get(*thd, key, value, &exists) ||
       !exists) {
     /* purecov: begin inspected */
     if (!silent) LogErr(level, ER_FAILED_GET_DD_PROPERTY, key);
@@ -1089,7 +1089,7 @@ bool getprop(THD *thd, const char *key, String_type *value, bool silent = false,
 }
 
 bool setprop(THD *thd, const char *key, const uint value, bool silent = false) {
-  if (dd::tables::DD_properties::instance().set(thd, key, value)) {
+  if (dd::tables::DD_properties::instance().set(*thd, key, value)) {
     /* purecov: begin inspected */
     if (!silent) LogErr(ERROR_LEVEL, ER_FAILED_SET_DD_PROPERTY, key);
     return true;
@@ -1100,7 +1100,7 @@ bool setprop(THD *thd, const char *key, const uint value, bool silent = false) {
 
 bool setprop(THD *thd, const char *key, const String_type &value,
              bool silent = false) {
-  if (dd::tables::DD_properties::instance().set(thd, key, value)) {
+  if (dd::tables::DD_properties::instance().set(*thd, key, value)) {
     /* purecov: begin inspected */
     if (!silent) LogErr(ERROR_LEVEL, ER_FAILED_SET_DD_PROPERTY, key);
     return true;
@@ -1136,19 +1136,19 @@ bool initialize_dd_properties(THD *thd) {
     */
     bool exists = false;
     if (dd::tables::DD_properties::instance().get(
-            thd, "DD_VERSION", &actual_dd_version, &exists) ||
+            *thd, "DD_VERSION", &actual_dd_version, &exists) ||
         !exists) {
       LogErr(ERROR_LEVEL, ER_DD_NO_VERSION_FOUND);
       return true;
     }
 
     if (dd::tables::DD_properties::instance().get(
-            thd, "MYSQLD_VERSION", &actual_server_version, &exists) ||
+            *thd, "MYSQLD_VERSION", &actual_server_version, &exists) ||
         !exists)
       return true;
 
     if (dd::tables::DD_properties::instance().get(
-            thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
+            *thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
             &exists) ||
         !exists)
       upgraded_server_version = actual_server_version;
@@ -1227,7 +1227,7 @@ bool initialize_dd_properties(THD *thd) {
 
         uint minor_downgrade_threshold = 0;
         if (dd::tables::DD_properties::instance().get(
-                thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
+                *thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
                 &exists) ||
             !exists || minor_downgrade_threshold > dd::DD_VERSION) {
           LogErr(ERROR_LEVEL, ER_DD_MINOR_DOWNGRADE_VERSION_NOT_SUPPORTED,
@@ -1282,7 +1282,7 @@ bool initialize_dd_properties(THD *thd) {
     */
     uint actual_lctn = 0;
     exists = false;
-    if (dd::tables::DD_properties::instance().get(thd, "LCTN", &actual_lctn,
+    if (dd::tables::DD_properties::instance().get(*thd, "LCTN", &actual_lctn,
                                                   &exists) ||
         !exists) {
       LogErr(WARNING_LEVEL, ER_LCTN_NOT_FOUND, lower_case_table_names);
@@ -1651,14 +1651,14 @@ bool sync_meta_data(THD *thd) {
   // Get hold of the temporary actual and target schema names.
   String_type target_schema_name;
   bool target_schema_exists = false;
-  if (dd::tables::DD_properties::instance().get(thd, "UPGRADE_TARGET_SCHEMA",
+  if (dd::tables::DD_properties::instance().get(*thd, "UPGRADE_TARGET_SCHEMA",
                                                 &target_schema_name,
                                                 &target_schema_exists))
     return true;
 
   String_type actual_schema_name;
   bool actual_schema_exists = false;
-  if (dd::tables::DD_properties::instance().get(thd, "UPGRADE_ACTUAL_SCHEMA",
+  if (dd::tables::DD_properties::instance().get(*thd, "UPGRADE_ACTUAL_SCHEMA",
                                                 &actual_schema_name,
                                                 &actual_schema_exists))
     return true;
@@ -1707,11 +1707,11 @@ bool sync_meta_data(THD *thd) {
    at this stage. Go ahead and remove the schema keys.
   */
   if (actual_schema_exists)
-    (void)dd::tables::DD_properties::instance().remove(thd,
+    (void)dd::tables::DD_properties::instance().remove(*thd,
                                                        "UPGRADE_ACTUAL_SCHEMA");
 
   if (target_schema_exists)
-    (void)dd::tables::DD_properties::instance().remove(thd,
+    (void)dd::tables::DD_properties::instance().remove(*thd,
                                                        "UPGRADE_TARGET_SCHEMA");
 
   if (actual_schema_exists || target_schema_exists)
@@ -1822,7 +1822,7 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
       system_tables_props->set(dd_table->name(), tbl_props->raw_string());
     }
   }
-  if (dd::tables::DD_properties::instance().set(thd, "SYSTEM_TABLES",
+  if (dd::tables::DD_properties::instance().set(*thd, "SYSTEM_TABLES",
                                                 *system_tables_props.get()))
     return dd::end_transaction(*thd, true);
 

@@ -165,7 +165,7 @@ bool Triggers::get_trigger_table_id(THD *thd, Object_id schema_id,
                                     Object_id *oid) {
   DBUG_TRACE;
 
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<dd::Table>();
   if (trx.otx.open_tables()) return true;
 

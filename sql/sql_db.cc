@@ -330,7 +330,7 @@ static bool use_ddl_log_for_schema_ddl() {
   uint upgraded_server_version = 0;
   bool exists = false;
   if (dd::tables::DD_properties::instance().get(
-          current_thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
+          *current_thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
           &exists) ||
       !exists)
     return false;

@@ -233,7 +233,7 @@ bool Table_impl::reload_foreign_key_parents(THD *thd) {
      Use READ UNCOMMITTED isolation, so this method works correctly when
      called from the middle of atomic DDL statements.
    */
-  dd::Transaction_ro trx(thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(*thd, ISO_READ_UNCOMMITTED);
 
   // Register and open tables.
   trx.otx.register_tables<dd::Table>();

@@ -114,7 +114,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool get(THD *thd, const String_type &key, uint *value, bool *exists);
+  bool get(THD &thd, const String_type &key, uint *value, bool *exists);
 
   /**
     Set the integer value of the property key.
@@ -127,7 +127,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool set(THD *thd, const String_type &key, uint value);
+  bool set(THD &thd, const String_type &key, uint value);
 
   /**
     Get the character string value of the property key.
@@ -142,7 +142,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool get(THD *thd, const String_type &key, String_type *value, bool *exists);
+  bool get(THD &thd, const String_type &key, String_type *value, bool *exists);
 
   /**
     Set the character string value of the property key.
@@ -155,7 +155,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool set(THD *thd, const String_type &key, const String_type &value);
+  bool set(THD &thd, const String_type &key, const String_type &value);
 
   /**
     Get the properties object associated with a key.
@@ -170,7 +170,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool get(THD *thd, const String_type &key,
+  bool get(THD &thd, const String_type &key,
            std::unique_ptr<Properties> *properties, bool *exists);
 
   /**
@@ -185,7 +185,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool set(THD *thd, const String_type &key, const dd::Properties &properties);
+  bool set(THD &thd, const String_type &key, const dd::Properties &properties);
 
   /**
     Remove a property key.
@@ -195,7 +195,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool remove(THD *thd, const String_type &key);
+  bool remove(THD &thd, const String_type &key);
 
  private:
   // A cache of the table contents.
@@ -214,7 +214,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool init_cached_properties(THD *thd);
+  bool init_cached_properties(THD &thd);
 
   /**
     Flush the cached properties to disk.
@@ -223,7 +223,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool flush_cached_properties(THD *thd);
+  bool flush_cached_properties(THD &thd);
 
   /**
     Get the value of the property key.
@@ -240,7 +240,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool unchecked_get(THD *thd, const String_type &key, String_type *value,
+  bool unchecked_get(THD &thd, const String_type &key, String_type *value,
                      bool *exists);
 
   /**
@@ -257,7 +257,7 @@ class DD_properties : public Object_table_impl {
 
     @returns false on success otherwise true.
   */
-  bool unchecked_set(THD *thd, const String_type &key,
+  bool unchecked_set(THD &thd, const String_type &key,
                      const String_type &value);
 };
 

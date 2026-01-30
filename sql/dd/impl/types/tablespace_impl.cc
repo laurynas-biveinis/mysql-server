@@ -260,7 +260,7 @@ bool Tablespace_impl::is_empty(THD *thd, bool *empty) const {
       tables::Tables::create_key_by_tablespace_id(id()));
 
   // Start a read only transaction, read the set of tables.
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<Abstract_table>();
   Raw_table *table = trx.otx.get_table<Abstract_table>();
   assert(table);
@@ -410,7 +410,7 @@ bool fetch_tablespace_table_refs(THD *thd, const Tablespace &tso,
   auto &tblrefs = ref(tblrefsp);
 
   // Start a read only transaction, read the set of tables.
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<Partition_index>();
   trx.otx.register_tables<Partition>();
   trx.otx.register_tables<Index>();

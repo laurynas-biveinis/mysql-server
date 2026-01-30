@@ -76,8 +76,8 @@ class Raw_table;
 */
 class Open_dictionary_tables_ctx {
  public:
-  Open_dictionary_tables_ctx(THD *thd, thr_lock_type lock_type)
-      : m_thd(thd), m_lock_type(lock_type), m_ignore_global_read_lock(false) {}
+  Open_dictionary_tables_ctx(THD &thd, thr_lock_type lock_type)
+      : m_thd(&thd), m_lock_type(lock_type), m_ignore_global_read_lock(false) {}
 
   ~Open_dictionary_tables_ctx();
 
@@ -131,10 +131,10 @@ class Open_dictionary_tables_ctx {
 */
 class Transaction_ro {
  public:
-  Transaction_ro(THD *thd, enum_tx_isolation isolation)
-      : otx(thd, TL_READ), m_thd(thd), m_kill_immunizer(thd) {
-    thd->begin_attachable_ro_transaction();
-    thd->tx_isolation = isolation;
+  Transaction_ro(THD &thd, enum_tx_isolation isolation)
+      : otx(thd, TL_READ), m_thd(&thd), m_kill_immunizer(&thd) {
+    thd.begin_attachable_ro_transaction();
+    thd.tx_isolation = isolation;
   }
 
   ~Transaction_ro() { m_thd->end_attachable_transaction(); }
@@ -154,7 +154,7 @@ class Transaction_ro {
 */
 class Update_dictionary_tables_ctx {
  public:
-  Update_dictionary_tables_ctx(THD *thd);
+  Update_dictionary_tables_ctx(THD &thd);
 
   ~Update_dictionary_tables_ctx();
 

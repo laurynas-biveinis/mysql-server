@@ -135,15 +135,15 @@ Raw_table *Open_dictionary_tables_ctx::get_table(
 
 ///////////////////////////////////////////////////////////////////////////
 
-Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD *thd)
+Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD &thd)
     : otx(thd, TL_WRITE),
-      m_thd(thd),
-      m_kill_immunizer(thd),
+      m_thd(&thd),
+      m_kill_immunizer(&thd),
       m_query_tables_list_backup(new Query_tables_list()),
-      m_saved_in_sub_stmt(thd->in_sub_stmt),
-      m_saved_time_zone_used(thd->time_zone_used),
+      m_saved_in_sub_stmt(thd.in_sub_stmt),
+      m_saved_time_zone_used(thd.time_zone_used),
       m_saved_auto_increment_increment(
-          thd->variables.auto_increment_increment) {
+          thd.variables.auto_increment_increment) {
   m_saved_check_for_truncated_fields = m_thd->check_for_truncated_fields;
 
   m_saved_mode = m_thd->variables.sql_mode;

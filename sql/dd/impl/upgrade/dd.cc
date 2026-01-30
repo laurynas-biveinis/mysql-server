@@ -127,9 +127,9 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     Store the schema names in DD_properties and commit. The schemas will
     now be removed on next restart.
   */
-  if (dd::tables::DD_properties::instance().set(thd, "UPGRADE_TARGET_SCHEMA",
+  if (dd::tables::DD_properties::instance().set(*thd, "UPGRADE_TARGET_SCHEMA",
                                                 *target_table_schema_name) ||
-      dd::tables::DD_properties::instance().set(thd, "UPGRADE_ACTUAL_SCHEMA",
+      dd::tables::DD_properties::instance().set(*thd, "UPGRADE_ACTUAL_SCHEMA",
                                                 actual_table_schema_name)) {
     return dd::end_transaction(*thd, true);
   }

@@ -165,7 +165,7 @@ bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
     return false;
 
   // Start a DD transaction to get the object.
-  Transaction_ro trx(thd, isolation);
+  Transaction_ro trx(*thd, isolation);
   trx.otx.register_tables<T>();
 
   if (trx.otx.open_tables()) {
@@ -259,7 +259,7 @@ bool Storage_adapter::drop(THD *thd, const T *object) {
 
   // Drop the object from the dd tables. We need to switch transaction ctx to do
   // this.
-  Update_dictionary_tables_ctx ctx(thd);
+  Update_dictionary_tables_ctx ctx(*thd);
   ctx.otx.register_tables<T>();
 
   if (ctx.otx.open_tables() || object->impl()->drop(&ctx.otx)) {
@@ -326,7 +326,7 @@ bool Storage_adapter::store(THD *thd, T *object) {
 
   // Store the object into the dd tables. We need to switch transaction
   // ctx to do this.
-  Update_dictionary_tables_ctx ctx(thd);
+  Update_dictionary_tables_ctx ctx(*thd);
   ctx.otx.register_tables<T>();
   DEBUG_SYNC(thd, "before_storing_dd_object");
 

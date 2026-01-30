@@ -107,7 +107,7 @@ bool Check_constraints::check_constraint_exists(
     bool *exists) {
   DBUG_TRACE;
 
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<dd::Check_constraint>();
   if (trx.otx.open_tables()) return true;
 

@@ -379,7 +379,7 @@ bool fetch_schema_component_names_by_criteria(
       T::DD_table::create_key_by_schema_id(schema->id()));
 
   // Setup read only DD transaction.
-  dd::Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  dd::Transaction_ro trx(*thd, ISO_READ_COMMITTED);
 
   trx.otx.register_tables<T>();
   dd::Raw_table *table = trx.otx.get_table<T>();
@@ -1444,7 +1444,7 @@ static bool get_index_statistics_entries(
     Use READ UNCOMMITTED isolation, so this method works correctly when
     called from the middle of atomic ALTER TABLE statement.
   */
-  dd::Transaction_ro trx(thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(*thd, ISO_READ_UNCOMMITTED);
 
   // Open the DD tables holding dynamic table statistics.
   trx.otx.register_tables<dd::Table_stat>();
@@ -1761,7 +1761,7 @@ bool Dictionary_client::check_constraint_exists(
 template <typename T>
 bool fetch_raw_record(THD *thd,
                       std::function<bool(Raw_record *)> const &processor) {
-  Transaction_ro trx(thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
 
   trx.otx.register_tables<T>();
   Raw_table *table = trx.otx.get_table<T>();
@@ -1945,7 +1945,7 @@ bool Dictionary_client::foreach (
     const Object_key *object_key,
     std::function<bool(std::unique_ptr<Object_type> &)> const &processor)
     const {
-  Transaction_ro trx(m_thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(*m_thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<typename Object_type::Cache_partition>();
   Raw_table *table = trx.otx.get_table<typename Object_type::Cache_partition>();
   assert(table);
@@ -1974,7 +1974,7 @@ bool Dictionary_client::foreach (
       // transaction to avoid opening the same index twice, which we would
       // otherwise do for e.g. tables.
       {
-        Transaction_ro sub_trx(m_thd, ISO_READ_COMMITTED);
+        Transaction_ro sub_trx(*m_thd, ISO_READ_COMMITTED);
         sub_trx.otx.register_tables<typename Object_type::Cache_partition>();
 
         if (sub_trx.otx.open_tables()) {
@@ -2072,7 +2072,7 @@ template <typename T>
 bool Dictionary_client::is_user_definer(const LEX_USER &user,
                                         bool *is_definer) const {
   // Start RO transaction.
-  dd::Transaction_ro trx(m_thd, ISO_READ_COMMITTED);
+  dd::Transaction_ro trx(*m_thd, ISO_READ_COMMITTED);
 
   // Register and open tables.
   trx.otx.register_tables<T>();
@@ -2111,7 +2111,7 @@ bool Dictionary_client::fetch_referencing_views_object_id(
     called from the middle of atomic DROP TABLE/DATABASE or
     RENAME TABLE statements.
   */
-  dd::Transaction_ro trx(m_thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(*m_thd, ISO_READ_UNCOMMITTED);
 
   // Register View_table_usage/View_routine_usage.
   trx.otx.register_tables<T>();
@@ -2155,7 +2155,7 @@ bool Dictionary_client::fetch_fk_children_uncached(
     std::vector<String_type> *children_schemas,
     std::vector<String_type> *children_names) {
   dd::Transaction_ro trx(
-      m_thd, uncommitted ? ISO_READ_UNCOMMITTED : ISO_READ_COMMITTED);
+      *m_thd, uncommitted ? ISO_READ_UNCOMMITTED : ISO_READ_COMMITTED);
 
   trx.otx.register_tables<Foreign_key>();
   Raw_table *foreign_keys_table = trx.otx.get_table<Foreign_key>();

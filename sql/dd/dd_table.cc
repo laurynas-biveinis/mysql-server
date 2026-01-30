@@ -2460,7 +2460,7 @@ static bool get_se_private_data(THD &thd, dd::Table *tab_obj) {
   std::unique_ptr<dd::Properties> sys_tbl_props;
   bool exists = false;
   String_type tbl_prop_str;
-  if (dd::tables::DD_properties::instance().get(&thd, "SYSTEM_TABLES",
+  if (dd::tables::DD_properties::instance().get(thd, "SYSTEM_TABLES",
                                                 &sys_tbl_props, &exists) ||
       !exists || sys_tbl_props->get(tab_obj->name(), &tbl_prop_str)) {
     my_error(ER_DD_METADATA_NOT_FOUND, MYF(0), tab_obj->name().c_str());
