@@ -3048,7 +3048,7 @@ dberr_t row_table_load_foreign_constraints(trx_t *trx, const char *name,
   dict_names_t fk_tables;
   THD *thd = trx->mysql_thd;
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   dict_table_t *table = dd_table_open_on_name_in_mem(name, true);
 
@@ -4252,7 +4252,7 @@ dberr_t row_rename_table_for_mysql(const char *old_name, const char *new_name,
     dict_names_t fk_tables;
 
     THD *thd = current_thd;
-    dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
     /* If neither the old table, nor the new table is temporary, then it is a

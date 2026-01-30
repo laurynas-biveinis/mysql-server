@@ -188,7 +188,7 @@ class Dictionary {
                           upon successful lock attempt.
 
 */
-[[nodiscard]] bool acquire_shared_table_mdl(THD *thd, const char *schema_name,
+[[nodiscard]] bool acquire_shared_table_mdl(THD &thd, const char *schema_name,
                                             const char *table_name,
                                             bool no_wait,
                                             MDL_ticket **out_mdl_ticket);
@@ -205,7 +205,7 @@ class Dictionary {
   @retval   false          The thread context does not have a lock.
 */
 
-bool has_shared_table_mdl(THD *thd, const char *schema_name,
+bool has_shared_table_mdl(THD &thd, const char *schema_name,
                           const char *table_name);
 
 /**
@@ -220,7 +220,7 @@ bool has_shared_table_mdl(THD *thd, const char *schema_name,
   @retval   false          The thread context does not have a lock.
 */
 
-bool has_exclusive_table_mdl(THD *thd, const char *schema_name,
+bool has_exclusive_table_mdl(THD &thd, const char *schema_name,
                              const char *table_name);
 
 /**
@@ -241,7 +241,7 @@ bool has_exclusive_table_mdl(THD *thd, const char *schema_name,
 */
 
 [[nodiscard]] bool acquire_exclusive_tablespace_mdl(
-    THD *thd, const char *tablespace_name, bool no_wait,
+    THD &thd, const char *tablespace_name, bool no_wait,
     MDL_ticket **ticket = nullptr, bool for_trx = true);
 
 /**
@@ -260,7 +260,7 @@ bool has_exclusive_table_mdl(THD *thd, const char *schema_name,
   @retval      true           Failure, e.g. a lock wait timeout.
   @retval      false          Successful lock acquisition.
 */
-[[nodiscard]] bool acquire_shared_tablespace_mdl(THD *thd,
+[[nodiscard]] bool acquire_shared_tablespace_mdl(THD &thd,
                                                  const char *tablespace_name,
                                                  bool no_wait,
                                                  MDL_ticket **ticket = nullptr,
@@ -277,7 +277,7 @@ bool has_exclusive_table_mdl(THD *thd, const char *schema_name,
   @retval   false            The thread context does not have a lock.
 */
 
-bool has_shared_tablespace_mdl(THD *thd, const char *tablespace_name);
+bool has_shared_tablespace_mdl(THD &thd, const char *tablespace_name);
 
 /**
   Predicate to check if we have an exclusive meta data lock on the
@@ -290,7 +290,7 @@ bool has_shared_tablespace_mdl(THD *thd, const char *tablespace_name);
   @retval   false            The thread context does not have a lock.
 */
 
-bool has_exclusive_tablespace_mdl(THD *thd, const char *tablespace_name);
+bool has_exclusive_tablespace_mdl(THD &thd, const char *tablespace_name);
 
 /**
   Acquire exclusive metadata lock on the given table name with
@@ -306,7 +306,7 @@ bool has_exclusive_tablespace_mdl(THD *thd, const char *tablespace_name);
                                attempt.
 */
 
-[[nodiscard]] bool acquire_exclusive_table_mdl(THD *thd,
+[[nodiscard]] bool acquire_exclusive_table_mdl(THD &thd,
                                                const char *schema_name,
                                                const char *table_name,
                                                bool no_wait,
@@ -325,7 +325,7 @@ bool has_exclusive_tablespace_mdl(THD *thd, const char *tablespace_name);
 */
 
 [[nodiscard]] bool acquire_exclusive_table_mdl(
-    THD *thd, const char *schema_name, const char *table_name,
+    THD &thd, const char *schema_name, const char *table_name,
     unsigned long int lock_wait_timeout, MDL_ticket **out_mdl_ticket);
 
 /**
@@ -341,7 +341,7 @@ bool has_exclusive_tablespace_mdl(THD *thd, const char *tablespace_name);
                                attempt.
 */
 
-[[nodiscard]] bool acquire_exclusive_schema_mdl(THD *thd,
+[[nodiscard]] bool acquire_exclusive_schema_mdl(THD &thd,
                                                 const char *schema_name,
                                                 bool no_wait,
                                                 MDL_ticket **out_mdl_ticket);
@@ -354,10 +354,10 @@ bool has_exclusive_tablespace_mdl(THD *thd, const char *tablespace_name);
   @param mdl_ticket - Lock ticket.
 
 */
-void release_mdl(THD *thd, MDL_ticket *mdl_ticket);
+void release_mdl(THD &thd, MDL_ticket *mdl_ticket);
 
 /** Get Dictionary_client from THD object (the latter is opaque * in SEs). */
-cache::Dictionary_client *get_dd_client(THD *thd);
+cache::Dictionary_client *get_dd_client(THD &thd);
 
 /**
   Create plugin native table. The API would only write metadata to DD
@@ -370,7 +370,7 @@ cache::Dictionary_client *get_dd_client(THD *thd);
   @returns false on success, otherwise true.
 */
 
-bool create_native_table(THD *thd, const Plugin_table *pt);
+bool create_native_table(THD &thd, const Plugin_table *pt);
 
 /**
   Remove plugin native table from DD. The API would only update
@@ -383,7 +383,7 @@ bool create_native_table(THD *thd, const Plugin_table *pt);
   @returns false on success, otherwise true.
 */
 
-bool drop_native_table(THD *thd, const char *schema_name,
+bool drop_native_table(THD &thd, const char *schema_name,
                        const char *table_name);
 
 /**
@@ -411,7 +411,7 @@ bool reset_tables_and_tablespaces();
 */
 
 bool commit_or_rollback_tablespace_change(
-    THD *thd, dd::Tablespace *space, bool error,
+    THD &thd, dd::Tablespace *space, bool error,
     bool release_mdl_on_commit_only = false);
 
 /**
@@ -437,7 +437,7 @@ const Object_table &get_dd_table();
   @param src ticket for old name
   @param dst ticket for new name
 */
-void rename_tablespace_mdl_hook(THD *thd, MDL_ticket *src, MDL_ticket *dst);
+void rename_tablespace_mdl_hook(THD &thd, MDL_ticket *src, MDL_ticket *dst);
 
 /**
   Execute an ALTER TABLESPACE ... ENCRYPTION statement.
@@ -455,7 +455,7 @@ void rename_tablespace_mdl_hook(THD *thd, MDL_ticket *src, MDL_ticket *dst);
 
   @retval   false if no errors, otherwise true.
 */
-bool alter_tablespace_encryption(THD *thd, const char *tablespace_name,
+bool alter_tablespace_encryption(THD &thd, const char *tablespace_name,
                                  bool encryption);
 
 }  // namespace dd

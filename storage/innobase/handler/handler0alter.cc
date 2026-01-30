@@ -3762,7 +3762,7 @@ static dberr_t innobase_check_gis_columns(Alter_inplace_info *ha_alter_info,
 @return false Success */
 static bool prepare_inplace_change_implicit_tablespace_option(
     THD *thd, Alter_inplace_info *ha_alter_info, const dict_table_t *table) {
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Object_id space_id = table->dd_space_id;
@@ -4149,7 +4149,7 @@ template <typename Table>
     return false;
   }
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   uint64_t autoextend_size{};
@@ -6797,7 +6797,7 @@ after the changes to data dictionary tables were committed.
   dictionary cache (work around the lack of WL#6049). */
   dict_names_t fk_tables;
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(user_thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*user_thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   err =
       dd_table_load_fk(client, user_table->name.m_name, ctx->col_names,
@@ -6829,7 +6829,7 @@ after the changes to data dictionary tables were committed.
 
   while (err == DB_SUCCESS && !fk_tables.empty()) {
     dict_sys_mutex_exit();
-    dd::cache::Dictionary_client *client = dd::get_dd_client(user_thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*user_thd);
 
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
@@ -7557,7 +7557,7 @@ bool ha_innobase::commit_inplace_alter_table_impl(
 
       /* Acquire mdl lock on the temporary table name. */
       MDL_ticket *mdl_ticket = nullptr;
-      if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+      if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                           false, &mdl_ticket)) {
         return true;
       }
@@ -9052,7 +9052,7 @@ class alter_part_drop : public alter_part {
 
       /* Acquire mdl lock on the temporary table name. */
       MDL_ticket *mdl_ticket = nullptr;
-      if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+      if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                           false, &mdl_ticket)) {
         mem_heap_free(heap);
         return (HA_ERR_GENERIC);
@@ -9253,7 +9253,7 @@ int alter_part_change::try_commit(const TABLE *table [[maybe_unused]],
 
   /* Acquire mdl lock on the temporary table name. */
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, db_str.c_str(), tbl_str.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, db_str.c_str(), tbl_str.c_str(),
                                       false, &mdl_ticket)) {
     return (HA_ERR_GENERIC);
   }

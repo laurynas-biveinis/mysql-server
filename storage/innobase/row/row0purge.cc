@@ -904,7 +904,7 @@ try_again:
       if (node->table == nullptr) {
         /* Tablespace containing SDI table
         is already dropped */
-        dd::release_mdl(thd, node->mdl);
+        dd::release_mdl(*thd, node->mdl);
         node->mdl = nullptr;
       }
     }

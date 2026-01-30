@@ -3875,7 +3875,7 @@ dberr_t Validate_files::validate(const DD_tablespaces &tablespaces) {
 @retval true    on error
 @retval false   on success */
 [[nodiscard]] static bool boot_tablespaces(THD *thd) {
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
 
   using DD_tablespaces = std::vector<const dd::Tablespace *>;
   using Releaser = dd::cache::Dictionary_client::Auto_releaser;
@@ -4103,7 +4103,7 @@ static bool innobase_dict_recover(dict_recovery_mode_t dict_recovery_mode,
     case DICT_RECOVERY_INITIALIZE_SERVER:
       return (false);
     case DICT_RECOVERY_INITIALIZE_TABLESPACES: {
-      dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+      dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
       dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
       if (predefine_tablespace(client, dict_sys_t::s_temp_space_id,
@@ -7496,7 +7496,7 @@ int ha_innobase::open(const char *name, int, uint open_flags,
 
         dict_names_t fk_tables;
         dict_sys_mutex_exit();
-        dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+        dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
         dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
         dberr_t err = dd_table_load_fk(
@@ -7543,7 +7543,7 @@ int ha_innobase::open(const char *name, int, uint open_flags,
     dict_sys_mutex_exit();
 
     if (!cached) {
-      dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+      dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
       dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
       ib_table = dd_open_table(client, table, norm_name, table_def, thd);
@@ -14307,7 +14307,7 @@ int create_table_info_t::create_table_update_global_dd(Table *dd_table) {
                    m_create_info->auto_increment_value);
   }
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(m_thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*m_thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   ut_ad(m_table != nullptr);
@@ -14550,7 +14550,7 @@ int innobase_basic_ddl::delete_impl(THD *thd, const char *name,
   if (dd_tab != nullptr && dd_tab->is_persistent()) {
     dict_table_t *tab;
 
-    dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
     int err = dd_table_open_on_dd_obj(
@@ -14585,7 +14585,7 @@ int innobase_basic_ddl::delete_impl(THD *thd, const char *name,
 
     if (file_per_table) {
       dd::Object_id dd_space_id = dd_first_index(dd_tab)->tablespace_id();
-      dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+      dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
       dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
       if (dd_drop_tablespace(client, dd_space_id)) {
@@ -14637,7 +14637,7 @@ int innobase_basic_ddl::rename_impl(THD *thd, const char *from, const char *to,
 
   ++trx->will_lock;
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   int err = dd_table_open_on_dd_obj(
@@ -14738,7 +14738,7 @@ template innobase_truncate<dd::Partition>::~innobase_truncate();
 template <typename Table>
 int innobase_truncate<Table>::open_table(dict_table_t *&innodb_table) {
   if (m_dd_table->table().is_persistent()) {
-    dd::cache::Dictionary_client *client = dd::get_dd_client(m_thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*m_thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
     int error = dd_table_open_on_dd_obj(
@@ -14787,7 +14787,7 @@ int innobase_truncate<Table>::prepare() {
 
   update_create_info_from_table(&m_create_info, m_form);
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(m_thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*m_thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   /* Get the autoextend_size attribute value for the table being
@@ -15000,7 +15000,7 @@ int innobase_truncate<Table>::load_fk() {
 
   int error = 0;
   dict_names_t fk_tables;
-  dd::cache::Dictionary_client *client = dd::get_dd_client(m_thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*m_thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   ut_ad(m_table != nullptr);

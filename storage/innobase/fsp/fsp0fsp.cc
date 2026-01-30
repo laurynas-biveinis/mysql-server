@@ -4851,7 +4851,7 @@ static void resume_alter_encrypt_tablespace(THD *thd) {
     }
 
     MDL_ticket *mdl_ticket;
-    if (dd::acquire_shared_tablespace_mdl(thd, space->name, false, &mdl_ticket,
+    if (dd::acquire_shared_tablespace_mdl(*thd, space->name, false, &mdl_ticket,
                                           false)) {
       ut_error;
     }
@@ -4895,7 +4895,7 @@ static void resume_alter_encrypt_tablespace(THD *thd) {
 
     /* Call server API to resume operation */
     bool res = dd::alter_tablespace_encryption(
-        thd, space->name,
+        *thd, space->name,
         (it->get_encryption_type() == Encryption::Progress::ENCRYPTION));
     if (res) {
       ib::error(ER_IB_MSG_1280)

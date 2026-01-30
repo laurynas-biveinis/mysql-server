@@ -297,7 +297,7 @@ void dd_mdl_release(THD *thd, MDL_ticket **mdl) {
     return;
   }
 
-  dd::release_mdl(thd, *mdl);
+  dd::release_mdl(*thd, *mdl);
   *mdl = nullptr;
 }
 
@@ -516,7 +516,7 @@ static dict_table_t *dd_table_open_on_id_low(THD *thd, MDL_ticket **mdl,
   {
     const dd::Table *dd_table;
     const dd::Partition *dd_part = nullptr;
-    dd::cache::Dictionary_client *dc = dd::get_dd_client(thd);
+    dd::cache::Dictionary_client *dc = dd::get_dd_client(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(dc);
 
     /* Since we start with table se_private_id, and we do not have
@@ -1015,7 +1015,7 @@ dict_table_t *dd_table_open_on_name(THD *thd, MDL_ticket **mdl,
   dict_sys_mutex_exit();
 
   const dd::Table *dd_table = nullptr;
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   if (client->acquire(db_name.c_str(), tbl_name.c_str(), &dd_table) ||
@@ -1156,7 +1156,7 @@ static void to_lower(std::string &name) { innobase_casedn_str(name.data()); }
 dberr_t dd_update_table_and_partitions_after_dir_change(dd::Object_id object_id,
                                                         std::string path) {
   THD *thd = current_thd;
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Tablespace *dd_space;
@@ -1184,7 +1184,7 @@ dberr_t dd_update_table_and_partitions_after_dir_change(dd::Object_id object_id,
   const auto table_info = components.value();
 
   MDL_ticket *tab_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, table_info.schema_name.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, table_info.schema_name.c_str(),
                                       table_info.table_name.c_str(), false,
                                       &tab_ticket)) {
     ut_d(ut_error);
@@ -1252,7 +1252,7 @@ dberr_t dd_tablespace_rename(dd::Object_id dd_space_id, bool is_system_cs,
 #endif /* UNIV_DEBUG */
   ut_ad(srv_shutdown_state.load() < SRV_SHUTDOWN_DD);
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Tablespace *dd_space = nullptr;
@@ -1311,7 +1311,7 @@ dberr_t dd_tablespace_rename(dd::Object_id dd_space_id, bool is_system_cs,
 
   bool fail = client->update(new_space);
   DBUG_EXECUTE_IF("dictionary_client_update_fail_in_rename", fail = true;);
-  dd::rename_tablespace_mdl_hook(thd, src_ticket, dst_ticket);
+  dd::rename_tablespace_mdl_hook(*thd, src_ticket, dst_ticket);
 
   return fail ? DB_ERROR : DB_SUCCESS;
 }
@@ -4607,7 +4607,7 @@ const char *dd_table_get_space_name(const Table *dd_table) {
   DBUG_TRACE;
   ut_ad(srv_shutdown_state.load() < SRV_SHUTDOWN_DD);
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Object_id dd_space_id = (*dd_table->indexes().begin())->tablespace_id();
@@ -4644,7 +4644,7 @@ char *dd_get_first_path(mem_heap_t *heap, dict_table_t *table,
   ut_ad(srv_shutdown_state.load() < SRV_SHUTDOWN_DD);
   ut_ad(!dict_sys_mutex_own());
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   if (dd_table == nullptr) {
@@ -4918,7 +4918,7 @@ char *dd_space_get_name(mem_heap_t *heap, dict_table_t *table,
   ut_ad(srv_shutdown_state.load() < SRV_SHUTDOWN_DD);
   ut_ad(!dict_sys_mutex_own());
 
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   if (dd_table == nullptr) {
@@ -5321,7 +5321,7 @@ static void dd_open_table_one_on_name(const char *name, bool dict_locked,
       goto func_exit;
     }
 
-    dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
     if (client->acquire(db_str.c_str(), tbl_str.c_str(), &dd_table) ||
@@ -6307,7 +6307,7 @@ static bool dd_get_or_assign_fts_tablespace_id(const dict_table_t *parent_table,
                                                const dict_table_t *table,
                                                dd::Object_id &dd_space_id) {
   THD *thd = current_thd;
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   dd::Object_id space_id = parent_table->dd_space_id;
@@ -6435,7 +6435,7 @@ bool dd_create_fts_index_table(const dict_table_t *parent_table,
   /* Create dd::Table object */
   THD *thd = current_thd;
   dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   const dd::Schema *schema = nullptr;
@@ -6548,7 +6548,7 @@ bool dd_create_fts_index_table(const dict_table_t *parent_table,
   dd_write_table(dd_space_id, dd_table, table);
 
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, db_name.c_str(), table_name.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, db_name.c_str(), table_name.c_str(),
                                       false, &mdl_ticket)) {
     ut_d(ut_error);
     ut_o(return false);
@@ -6579,7 +6579,7 @@ bool dd_create_fts_common_table(const dict_table_t *parent_table,
   /* Create dd::Table object */
   THD *thd = current_thd;
   dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   const dd::Schema *schema = nullptr;
@@ -6689,7 +6689,7 @@ bool dd_create_fts_common_table(const dict_table_t *parent_table,
   dd_write_table(dd_space_id, dd_table, table);
 
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, db_name.c_str(), table_name.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, db_name.c_str(), table_name.c_str(),
                                       false, &mdl_ticket)) {
     return false;
   }
@@ -6717,11 +6717,11 @@ bool dd_drop_fts_table(const char *name, bool file_per_table) {
   /* Create dd::Table object */
   THD *thd = current_thd;
   dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, db_name.c_str(), table_name.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, db_name.c_str(), table_name.c_str(),
                                       false, &mdl_ticket)) {
     return false;
   }
@@ -6776,7 +6776,7 @@ bool dd_rename_fts_table(const dict_table_t *table, const char *old_name) {
   /* Create dd::Table object */
   THD *thd = current_thd;
   dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   const dd::Schema *to_sch = nullptr;
@@ -6785,13 +6785,13 @@ bool dd_rename_fts_table(const dict_table_t *table, const char *old_name) {
   }
 
   MDL_ticket *mdl_ticket = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, old_db.c_str(), old_table.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, old_db.c_str(), old_table.c_str(),
                                       false, &mdl_ticket)) {
     return false;
   }
 
   MDL_ticket *mdl_ticket2 = nullptr;
-  if (dd::acquire_exclusive_table_mdl(thd, new_db.c_str(), new_table.c_str(),
+  if (dd::acquire_exclusive_table_mdl(*thd, new_db.c_str(), new_table.c_str(),
                                       false, &mdl_ticket2)) {
     return false;
   }
@@ -6841,7 +6841,7 @@ void dd_tablespace_set_state(THD *thd, dd::Object_id dd_space_id,
 
   /* Get Tablespace object */
   dd::Tablespace *dd_space = nullptr;
-  Client *client = dd::get_dd_client(thd);
+  Client *client = dd::get_dd_client(*thd);
   Releaser releaser{client};
 
   if (dd_tablespace_get_mdl(space_name.c_str())) {
@@ -6873,7 +6873,7 @@ bool dd_tablespace_set_id_and_state(const char *space_name, space_id_t space_id,
   THD *thd = current_thd;
   dd::Tablespace *dd_space;
 
-  dd::cache::Dictionary_client *dc = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *dc = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser{dc};
   dd::String_type tsn{space_name};
 
@@ -6886,7 +6886,7 @@ bool dd_tablespace_set_id_and_state(const char *space_name, space_id_t space_id,
 
   dd_tablespace_set_state(dd_space, state);
 
-  return dd::commit_or_rollback_tablespace_change(thd, dd_space, dd_result);
+  return dd::commit_or_rollback_tablespace_change(*thd, dd_space, dd_result);
 }
 
 void dd_set_discarded(dd::Table &table, bool discard) {
@@ -7037,7 +7037,7 @@ bool dd_tablespace_get_mdl(const char *space_name, MDL_ticket **mdl_ticket,
   bool result = acquire_shared_backup_lock(*thd, timeout, trx_duration);
 
   if (!result) {
-    result = dd::acquire_exclusive_tablespace_mdl(thd, space_name, false,
+    result = dd::acquire_exclusive_tablespace_mdl(*thd, space_name, false,
                                                   mdl_ticket, trx_duration);
     if (result) {
       release_backup_lock(*thd);
@@ -7054,7 +7054,7 @@ bool dd_tablespace_get_mdl(const char *space_name, MDL_ticket **mdl_ticket,
 /** Release the MDL held by the given ticket.
 @param[in]  mdl_ticket  tablespace MDL ticket */
 void dd_release_mdl(MDL_ticket *mdl_ticket) {
-  dd::release_mdl(current_thd, mdl_ticket);
+  dd::release_mdl(*current_thd, mdl_ticket);
   release_backup_lock(*current_thd);
 }
 
@@ -7153,7 +7153,7 @@ bool dd_tablespace_update_cache(THD *thd) {
     return false;
   }
 
-  dd::cache::Dictionary_client *dc = dd::get_dd_client(thd);
+  dd::cache::Dictionary_client *dc = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(dc);
   std::vector<const dd::Tablespace *> tablespaces;
 
@@ -7277,7 +7277,7 @@ bool dd_is_table_in_encrypted_tablespace(const dict_table_t *table) {
     discard tablespace). In that case get tablespace flags from Data
     Dictionary/ */
     THD *thd = current_thd;
-    dd::cache::Dictionary_client *client = dd::get_dd_client(thd);
+    dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(client);
     dd::Tablespace *dd_space = nullptr;
 

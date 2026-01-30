@@ -2104,7 +2104,7 @@ bool Fixup_data::fix_one_object(THD *thd, const dd::Table *table,
     auto sg = Scope_guard{[&]() { thd->system_thread = saved_thread_type; }};
     thd->system_thread = SYSTEM_THREAD_DD_INITIALIZE;
 
-    auto *dc = dd::get_dd_client(thd);
+    auto *dc = dd::get_dd_client(*thd);
     Releaser releaser(dc);
 
     const dd::Schema *table_schema = nullptr;
@@ -2258,7 +2258,7 @@ bool fix_cloned_tables(THD *thd) {
     return (false);
   }
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   Fixup_data clone_fixup(true, false);
@@ -2382,7 +2382,7 @@ static int clone_drop_user_data(THD *thd, bool allow_threads) {
   ib::warn(ER_IB_CLONE_USER_DATA, "Started");
   Clone_handler::set_drop_data();
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
   Fixup_data clone_fixup(allow_threads, true);
 
@@ -2447,7 +2447,7 @@ static void clone_init_compression(THD *thd) {
 
   ib::info(ER_IB_CLONE_SQL) << "Clone: Started initializing compressed tables";
 
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   std::vector<dd::Object_id> dd_table_ids;
@@ -2714,7 +2714,7 @@ static int clone_init_tablespaces(THD *thd) {
   }
 
   ib::info(ER_IB_CLONE_SQL) << "Clone: Started loading tablespaces";
-  auto dc = dd::get_dd_client(thd);
+  auto dc = dd::get_dd_client(*thd);
   Releaser releaser(dc);
 
   DD_Objs<dd::Tablespace> dd_spaces;

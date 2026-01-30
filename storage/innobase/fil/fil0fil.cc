@@ -9984,7 +9984,7 @@ Fil_state fil_tablespace_path_equals(space_id_t space_id,
       table. The tablespaces alloted to each of the worker threads are
       distinct.*/
       if (!thd->is_dd_system_thread()) {
-        if (dd::acquire_shared_table_mdl(thd, table_info.schema_name.c_str(),
+        if (dd::acquire_shared_table_mdl(*thd, table_info.schema_name.c_str(),
                                          table_info.table_name.c_str(), true,
                                          &mdl_tkt)) {
           return Fil_state::COMPARE_ERROR;

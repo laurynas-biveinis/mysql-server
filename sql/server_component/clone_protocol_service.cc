@@ -144,7 +144,7 @@ using Releaser = dd::cache::Dictionary_client::Auto_releaser;
 
 DEFINE_METHOD(int, mysql_clone_get_charsets,
               (THD * thd, Mysql_Clone_Values &char_sets)) {
-  auto dc = dd::get_dd_client(thd);
+  auto *dc = dd::get_dd_client(*thd);
   const Releaser releaser(dc);
 
   /* Character set with collation */

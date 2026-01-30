@@ -14678,7 +14678,7 @@ bool do_create_native_table_for_pfs(THD *thd, const Plugin_table *t) {
 
   tdc_remove_table(thd, TDC_RT_REMOVE_ALL, schema_name, table_name, false);
 
-  if (dd::create_native_table(thd, t)) {
+  if (dd::create_native_table(*thd, t)) {
     /* Error, failed to create DD table. */
     return true;
   }

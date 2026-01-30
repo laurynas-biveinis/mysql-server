@@ -322,7 +322,7 @@ inline const char *get_row_format_name(enum row_type row_format) {
 #endif /* !_WIN32 */
   }
 
-  ret = dd::acquire_shared_table_mdl(thd, db_p, table_p, false, mdl);
+  ret = dd::acquire_shared_table_mdl(*thd, db_p, table_p, false, mdl);
 
   return (ret);
 }

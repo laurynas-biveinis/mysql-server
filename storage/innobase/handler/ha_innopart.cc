@@ -285,7 +285,7 @@ dict_table_t **Ha_innopart_share::open_table_parts(THD *thd, const TABLE *table,
   }
 
   dd::cache::Dictionary_client *client;
-  client = dd::get_dd_client(thd);
+  client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   uint i = 0;
 
@@ -2642,7 +2642,7 @@ int ha_innopart::delete_table(const char *name, const dd::Table *dd_table) {
   innobase_register_trx(ht, &thd, trx);
   TrxInInnoDB trx_in_innodb(trx);
 
-  auto *const client = dd::get_dd_client(&thd);
+  auto *const client = dd::get_dd_client(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   TABLE_SHARE ts;
@@ -2721,7 +2721,7 @@ int ha_innopart::rename_table(const char *from, const char *to,
   innobase_register_trx(ht, &thd, trx);
 
   TrxInInnoDB trx_in_innodb(trx);
-  auto *const client = dd::get_dd_client(&thd);
+  auto *const client = dd::get_dd_client(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
   TABLE_SHARE ts;

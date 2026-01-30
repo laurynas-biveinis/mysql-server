@@ -5863,7 +5863,7 @@ dberr_t dd_sdi_acquire_exclusive_mdl(THD *thd, space_id_t space_id,
     lock_wait_timeout += std::chrono::hours(27);
   }
   if (dd::acquire_exclusive_table_mdl(
-          thd, db_buf, tbl_buf, (unsigned long int)lock_wait_timeout.count(),
+          *thd, db_buf, tbl_buf, (unsigned long int)lock_wait_timeout.count(),
           sdi_mdl)) {
     /* MDL failure can happen with lower timeout
     values chosen by user */
@@ -5889,7 +5889,7 @@ dberr_t dd_sdi_acquire_shared_mdl(THD *thd, space_id_t space_id,
 
   snprintf(tbl_buf, sizeof(tbl_buf), "SDI_" SPACE_ID_PF, space_id);
 
-  if (dd::acquire_shared_table_mdl(thd, db_buf, tbl_buf, false, sdi_mdl)) {
+  if (dd::acquire_shared_table_mdl(*thd, db_buf, tbl_buf, false, sdi_mdl)) {
     /* MDL failure can happen with lower timeout
     values chosen by user */
     return (DB_LOCK_WAIT_TIMEOUT);
