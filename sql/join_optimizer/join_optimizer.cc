@@ -9184,11 +9184,11 @@ bool ApplyAggregation(
                      the subgraph pair limit to use in the next invocation if
                      "retry" returns true.
  */
-static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
+static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
                                           bool *retry,
                                           int *subgraph_pair_limit) {
-  JOIN *join = query_block->join;
-  if (CheckSupportedQuery(*thd)) return nullptr;
+  auto *join = query_block->join;
+  if (CheckSupportedQuery(thd)) return nullptr;
 
   // The hypergraph optimizer does not do const tables,
   // nor does it evaluate subqueries during optimization.
@@ -9217,27 +9217,27 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // keep.
 
   // Convert the join structures into a hypergraph.
-  JoinHypergraph graph(thd->mem_root, query_block);
-  bool where_is_always_false = false;
-  query_block->update_semijoin_strategies(thd);
-  if (MakeJoinHypergraph(*thd, &graph, &where_is_always_false)) {
+  JoinHypergraph graph(thd.mem_root, query_block);
+  auto where_is_always_false = false;
+  query_block->update_semijoin_strategies(&thd);
+  if (MakeJoinHypergraph(thd, &graph, &where_is_always_false)) {
     return nullptr;
   }
 
   if (where_is_always_false) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Skipping join order optimization because an always false "
-                    "condition "
-                    "was found in the WHERE clause.\n";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Skipping join order optimization because an always false "
+                     "condition "
+                     "was found in the WHERE clause.\n";
     }
     return CreateZeroRowsForEmptyJoin(join, "WHERE condition is always false");
   }
 
-  FindSargablePredicates(*thd, &graph);
+  FindSargablePredicates(thd, &graph);
 
   // Now that we have all join conditions, cache some properties
   // that we'd like to use many times.
-  CacheCostInfoForJoinConditions(*thd, query_block, &graph);
+  CacheCostInfoForJoinConditions(thd, query_block, &graph);
 
   // Figure out if any later sort will need row IDs.
   bool need_rowid = false;
@@ -9260,7 +9260,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   }
 
   // Find out which predicates contain subqueries.
-  MutableOverflowBitset materializable_predicates{thd->mem_root,
+  MutableOverflowBitset materializable_predicates{thd.mem_root,
                                                   graph.predicates.size()};
   for (unsigned i = 0; i < graph.predicates.size(); ++i) {
     if (ContainsSubqueries(graph.predicates[i].condition)) {
@@ -9269,10 +9269,10 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   }
   graph.materializable_predicates = std::move(materializable_predicates);
 
-  const bool is_topmost_query_block =
+  const auto is_topmost_query_block =
       query_block->outer_query_block() == nullptr;
-  const bool is_delete = is_topmost_query_block && IsDeleteStatement(*thd);
-  const bool is_update = is_topmost_query_block && IsUpdateStatement(*thd);
+  const auto is_delete = is_topmost_query_block && IsDeleteStatement(thd);
+  const auto is_update = is_topmost_query_block && IsUpdateStatement(thd);
 
   table_map update_delete_target_tables = 0;
   table_map immediate_update_delete_candidates = 0;
@@ -9294,15 +9294,15 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   // Collect interesting orders from ORDER BY, GROUP BY, semijoins and windows.
   // See BuildInterestingOrders() for more detailed information.
-  LogicalOrderings orderings(*thd);
-  Mem_root_array<SortAheadOrdering> sort_ahead_orderings(thd->mem_root);
-  Mem_root_array<ActiveIndexInfo> active_indexes(thd->mem_root);
-  Mem_root_array<SpatialDistanceScanInfo> spatial_indexes(thd->mem_root);
-  Mem_root_array<FullTextIndexInfo> fulltext_searches(thd->mem_root);
-  int order_by_ordering_idx = -1;
-  int group_by_ordering_idx = -1;
-  int distinct_ordering_idx = -1;
-  BuildInterestingOrders(*thd, &graph, query_block, &orderings,
+  LogicalOrderings orderings(thd);
+  Mem_root_array<SortAheadOrdering> sort_ahead_orderings(thd.mem_root);
+  Mem_root_array<ActiveIndexInfo> active_indexes(thd.mem_root);
+  Mem_root_array<SpatialDistanceScanInfo> spatial_indexes(thd.mem_root);
+  Mem_root_array<FullTextIndexInfo> fulltext_searches(thd.mem_root);
+  auto order_by_ordering_idx = -1;
+  auto group_by_ordering_idx = -1;
+  auto distinct_ordering_idx = -1;
+  BuildInterestingOrders(thd, &graph, query_block, &orderings,
                          &sort_ahead_orderings, &order_by_ordering_idx,
                          &group_by_ordering_idx, &distinct_ordering_idx,
                          &active_indexes, &spatial_indexes, &fulltext_searches);
@@ -9315,55 +9315,55 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // Run the actual join optimizer algorithm. This creates an access path
   // for the join as a whole (with lowest possible cost, and thus also
   // hopefully optimal execution time), with all pushable predicates applied.
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nEnumerating subplans:\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nEnumerating subplans:\n";
   }
   for (const JoinHypergraph::Node &node : graph.nodes) {
-    node.table()->init_cost_model(thd->cost_model());
+    node.table()->init_cost_model(thd.cost_model());
   }
   secondary_engine_modify_view_ap_cost_t secondary_engine_cost_hook = nullptr;
   secondary_engine_check_optimizer_request_t
       secondary_engine_optimizer_request_state_hook = nullptr;
 
-  if ((graph.nodes.size() > 5) || (thd->secondary_engine_optimization() ==
+  if ((graph.nodes.size() > 5) || (thd.secondary_engine_optimization() ==
                                    Secondary_engine_optimization::SECONDARY)) {
-    secondary_engine_cost_hook = SecondaryEngineCostHook(*thd);
+    secondary_engine_cost_hook = SecondaryEngineCostHook(thd);
     secondary_engine_optimizer_request_state_hook =
-        SecondaryEngineStateCheckHook(*thd);
+        SecondaryEngineStateCheckHook(thd);
   }
 
   CostingReceiver receiver(
-      thd, query_block, graph, &orderings, &sort_ahead_orderings,
+      &thd, query_block, graph, &orderings, &sort_ahead_orderings,
       &active_indexes, &spatial_indexes, &fulltext_searches, fulltext_tables,
       sargable_fulltext_predicates, immediate_update_delete_candidates,
-      need_rowid, nodes_under_limit, EngineFlags(*thd), *subgraph_pair_limit,
+      need_rowid, nodes_under_limit, EngineFlags(thd), *subgraph_pair_limit,
       secondary_engine_cost_hook,
       secondary_engine_optimizer_request_state_hook);
   if (graph.nodes.size() == 1) {
     // Fast path for single-table queries. No need to run the join enumeration
     // when there is no join. Just visit the only node directly.
-    if (receiver.FoundSingleNode(0) && thd->is_error()) {
+    if (receiver.FoundSingleNode(0) && thd.is_error()) {
       return nullptr;
     }
   } else if (EnumerateAllConnectedPartitions(graph.graph, &receiver) &&
-             !thd->is_error() && join->zero_result_cause == nullptr) {
-    GraphSimplifier simplifier(*thd, &graph);
+             !thd.is_error() && join->zero_result_cause == nullptr) {
+    GraphSimplifier simplifier(thd, &graph);
     do {
       *subgraph_pair_limit = receiver.subgraph_pair_limit();
       SetNumberOfSimplifications(0, &simplifier);
-      SimplifyQueryGraph(*thd, *subgraph_pair_limit, &graph, &simplifier);
-      if (TraceStarted(thd)) {
-        Trace(thd) << "Simplified hypergraph:\n"
-                   << PrintDottyHypergraph(graph)
-                   << "\nRestarting query planning with the new graph.\n";
+      SimplifyQueryGraph(thd, *subgraph_pair_limit, &graph, &simplifier);
+      if (TraceStarted(&thd)) {
+        Trace(&thd) << "Simplified hypergraph:\n"
+                    << PrintDottyHypergraph(graph)
+                    << "\nRestarting query planning with the new graph.\n";
       }
       if ((secondary_engine_optimizer_request_state_hook == nullptr) ||
           !receiver.use_secondary_engine_plan_limiting()) {
         /** ensure full enumeration is done for primary engine. */
         *subgraph_pair_limit = -1;
         DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-          if (TraceStarted(thd)) {
-            Trace(thd)
+          if (TraceStarted(&thd)) {
+            Trace(&thd)
                 << "Hypergraph full enumeration done after simplification\n";
           }
         });
@@ -9383,42 +9383,42 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
       // amount of those, it is probably good to get the second-order
       // effect as well and do a full reset.
       receiver = CostingReceiver(
-          thd, query_block, graph, &orderings, &sort_ahead_orderings,
+          &thd, query_block, graph, &orderings, &sort_ahead_orderings,
           &active_indexes, &spatial_indexes, &fulltext_searches,
           fulltext_tables, sargable_fulltext_predicates,
           immediate_update_delete_candidates, need_rowid, nodes_under_limit,
-          EngineFlags(*thd), *subgraph_pair_limit, secondary_engine_cost_hook,
+          EngineFlags(thd), *subgraph_pair_limit, secondary_engine_cost_hook,
           secondary_engine_optimizer_request_state_hook);
       // Reset the secondary engine planning flags
       graph.secondary_engine_costing_flags = {};
     } while (EnumerateAllConnectedPartitions(graph.graph, &receiver) &&
-             (join->zero_result_cause == nullptr) && (!thd->is_error()));
+             (join->zero_result_cause == nullptr) && (!thd.is_error()));
   }
-  if (thd->is_error()) return nullptr;
+  if (thd.is_error()) return nullptr;
 
   if (join->zero_result_cause != nullptr) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "The join returns zero rows. Final cost is 0.0.\n";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "The join returns zero rows. Final cost is 0.0.\n";
     }
     return CreateZeroRowsForEmptyJoin(join, join->zero_result_cause);
   }
 
-  const NodeMap all_nodes = receiver.all_nodes();
+  const auto all_nodes = receiver.all_nodes();
 
   // Get the root candidates. If there is a secondary engine cost hook, there
   // may be no candidates, as the hook may have rejected so many access paths
   // that we could not build a complete plan, or the hook may have rejected
   // the plan as not offloadable.
-  AccessPathArray root_candidates = receiver.root_candidates();
+  auto root_candidates = receiver.root_candidates();
   if (query_block->is_table_value_constructor) {
     assert(root_candidates.empty());
-    AccessPath *path = NewTableValueConstructorAccessPath(*thd, join);
+    auto *path = NewTableValueConstructorAccessPath(thd, join);
     path->set_num_output_rows(query_block->row_value_list->size());
     path->num_output_rows_before_filter = path->num_output_rows();
     path->set_cost(0.0);
     path->set_init_cost(0.0);
     path->set_cost_before_filter(0.0);
-    SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, path,
+    SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, path,
                                                                  &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     receiver.ProposeAccessPath(path, all_nodes, &root_candidates,
@@ -9428,24 +9428,24 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   if (root_candidates.empty()) {
     if (query_block->opt_hints_qb &&
         query_block->opt_hints_qb->has_join_order_hints()) {
-      if (TraceStarted(thd)) {
-        Trace(thd) << "No root candidates found. Retry optimization ignoring "
-                      "join order hints.";
+      if (TraceStarted(&thd)) {
+        Trace(&thd) << "No root candidates found. Retry optimization ignoring "
+                       "join order hints.";
       }
       // Delete all join order hints and retry optimization.
       query_block->opt_hints_qb->clear_join_order_hints();
       *retry = true;
       return nullptr;
     }
-    if (CheckFoundPlan(*thd, root_candidates,
+    if (CheckFoundPlan(thd, root_candidates,
                        secondary_engine_cost_hook != nullptr)) {
       return nullptr;
     }
   }
   assert(!root_candidates.empty());
-  thd->m_current_query_partial_plans += receiver.num_subplans();
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf(
+  thd.m_current_query_partial_plans += receiver.num_subplans();
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf(
         "\nEnumerated %zu subplans keeping a total of %zu access paths, "
         "got %zu candidate(s) to finalize:\n",
         receiver.num_subplans(), receiver.num_access_paths(),
@@ -9458,8 +9458,8 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   if (receiver.always_empty()) {
     for (AccessPath *root_path : root_candidates) {
       if (root_path->type == AccessPath::ZERO_ROWS) {
-        if (TraceStarted(thd)) {
-          Trace(thd) << "The join returns zero rows. Final cost is 0.0.\n";
+        if (TraceStarted(&thd)) {
+          Trace(&thd) << "The join returns zero rows. Final cost is 0.0.\n";
         }
         return CreateZeroRowsForEmptyJoin(join, root_path->zero_rows().cause);
       }
@@ -9490,20 +9490,20 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // paths for all predicates (not only the final ones) in the entire access
   // path tree of the candidates.
   if (std::ranges::any_of(graph.filter_predicates(), IsFinalPredicate)) {
-    ApplyFinalPredicatesAndExpandFilters(*thd, receiver, graph, orderings,
+    ApplyFinalPredicatesAndExpandFilters(thd, receiver, graph, orderings,
                                          &fd_set, &root_candidates);
   } else {
     for (AccessPath *root_path : root_candidates) {
-      ExpandFilterAccessPaths(*thd, graph, root_path, graph.join());
+      ExpandFilterAccessPaths(thd, graph, root_path, graph.join());
     }
   }
 
   // Apply GROUP BY, if applicable.
-  const bool aggregation_is_unordered = Overlaps(
-      EngineFlags(*thd),
+  const auto aggregation_is_unordered = Overlaps(
+      EngineFlags(thd),
       MakeSecondaryEngineFlags(SecondaryEngineFlag::AGGREGATION_IS_UNORDERED));
 
-  if (ApplyAggregation(*thd, &graph, receiver, group_by_ordering_idx, need_rowid,
+  if (ApplyAggregation(thd, &graph, receiver, group_by_ordering_idx, need_rowid,
                        aggregation_is_unordered, orderings,
                        sort_ahead_orderings, fd_set, query_block,
                        root_candidates)) {
@@ -9525,12 +9525,12 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // which we apply below).
   Item *having_cond;
   Item *having_cond_wf;
-  SplitHavingCondition(*thd, join->having_cond, &having_cond, &having_cond_wf);
+  SplitHavingCondition(thd, join->having_cond, &having_cond, &having_cond_wf);
   if (having_cond != nullptr) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Applying filter for HAVING\n";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Applying filter for HAVING\n";
     }
-    ApplyHavingOrQualifyCondition(*thd, having_cond, query_block,
+    ApplyHavingOrQualifyCondition(thd, having_cond, query_block,
                                   &root_candidates, &receiver);
   }
 
@@ -9541,7 +9541,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
     for (AccessPath *root_path : root_candidates) {
       root_path = CreateMaterializationOrStreamingPath(
-          *thd, receiver.hypergraph(), join, root_path, need_rowid,
+          thd, receiver.hypergraph(), join, root_path, need_rowid,
           /*copy_items=*/true);
       receiver.ProposeAccessPath(root_path, all_nodes, &new_root_candidates,
                                  /*obsolete_orderings=*/0, "");
@@ -9554,7 +9554,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     graph.secondary_engine_costing_flags |=
         SecondaryEngineCostingFlag::CONTAINS_WINDOW_ACCESSPATH;
     root_candidates = ApplyWindowFunctions(
-        *thd, receiver, orderings, fd_set, aggregation_is_unordered,
+        thd, receiver, orderings, fd_set, aggregation_is_unordered,
         order_by_ordering_idx, distinct_ordering_idx, graph,
         sort_ahead_orderings, query_block, need_rowid, root_candidates);
   }
@@ -9585,18 +9585,18 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   }();
 
   if (post_window_filter != nullptr) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Applying filter for window function ";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Applying filter for window function ";
       if (having_cond_wf != nullptr && qualify_cond != nullptr) {
-        Trace(thd) << "in2exists conditions and QUALIFY\n";
+        Trace(&thd) << "in2exists conditions and QUALIFY\n";
       } else if (having_cond_wf != nullptr) {
-        Trace(thd) << "in2exists conditions\n";
+        Trace(&thd) << "in2exists conditions\n";
       } else {
-        Trace(thd) << "QUALIFY\n";
+        Trace(&thd) << "QUALIFY\n";
       }
     }
 
-    ApplyHavingOrQualifyCondition(*thd, post_window_filter, query_block,
+    ApplyHavingOrQualifyCondition(thd, post_window_filter, query_block,
                                   &root_candidates, &receiver);
   }
 
@@ -9608,7 +9608,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   } else {
     if (join->select_distinct) {
       const ApplyDistinctParameters params{
-          .thd = thd,
+          .thd = &thd,
           .receiver = &receiver,
           .orderings = &orderings,
           .aggregation_is_unordered = aggregation_is_unordered,
@@ -9629,7 +9629,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     } else {
       if (join->order.order != nullptr) {
         root_candidates =
-            ApplyOrderBy(*thd, receiver, orderings, order_by_ordering_idx,
+            ApplyOrderBy(thd, receiver, orderings, order_by_ordering_idx,
                          *query_block, need_rowid, root_candidates);
       }
     }
@@ -9637,22 +9637,22 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   // Apply LIMIT and OFFSET, if applicable. If the query block is ordered, they
   // are already applied by ApplyOrderBy().
-  Query_expression *query_expression = join->query_expression();
+  auto *query_expression = join->query_expression();
   if (join->order.order == nullptr &&
       (query_expression->select_limit_cnt != HA_POS_ERROR ||
        query_expression->offset_limit_cnt != 0)) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Applying LIMIT\n";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Applying LIMIT\n";
     }
     AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
     for (AccessPath *root_path : root_candidates) {
-      AccessPath *limit_path = NewLimitOffsetAccessPath(
-          *thd, root_path, query_expression->select_limit_cnt,
+      auto *limit_path = NewLimitOffsetAccessPath(
+          thd, root_path, query_expression->select_limit_cnt,
           query_expression->offset_limit_cnt, join->calc_found_rows,
           /*reject_multiple_rows=*/false,
           /*send_records_override=*/nullptr);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, limit_path, &graph};
+          &thd, limit_path, &graph};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
       receiver.ProposeAccessPath(limit_path, all_nodes, &new_root_candidates,
                                  /*obsolete_orderings=*/0, "");
@@ -9671,10 +9671,10 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                .table()
                                ->pos_in_table_list->map();
       }
-      AccessPath *delete_path = NewDeleteRowsAccessPath(
-          *thd, root_path, update_delete_target_tables, immediate_tables);
+      auto *delete_path = NewDeleteRowsAccessPath(
+          thd, root_path, update_delete_target_tables, immediate_tables);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, delete_path, &graph};
+          &thd, delete_path, &graph};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
       EstimateDeleteRowsCost(delete_path);
       receiver.ProposeAccessPath(delete_path, all_nodes, &new_root_candidates,
@@ -9690,10 +9690,10 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                .table()
                                ->pos_in_table_list->map();
       }
-      AccessPath *update_path = NewUpdateRowsAccessPath(
-          *thd, root_path, update_delete_target_tables, immediate_tables);
+      auto *update_path = NewUpdateRowsAccessPath(
+          thd, root_path, update_delete_target_tables, immediate_tables);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, update_path, &graph};
+          &thd, update_path, &graph};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
 
       EstimateUpdateRowsCost(update_path);
@@ -9703,9 +9703,9 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     root_candidates = std::move(new_root_candidates);
   }
 
-  if (thd->is_error()) return nullptr;
+  if (thd.is_error()) return nullptr;
 
-  if (CheckFoundPlan(*thd, root_candidates,
+  if (CheckFoundPlan(thd, root_candidates,
                      secondary_engine_cost_hook != nullptr)) {
     return nullptr;
   }
@@ -9725,12 +9725,12 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     SecondaryEngineGraphSimplificationRequestParameters
         root_path_quality_status =
             secondary_engine_optimizer_request_state_hook(
-                thd, graph, root_path, *subgraph_pair_limit,
+                &thd, graph, root_path, *subgraph_pair_limit,
                 *subgraph_pair_limit, /*is_root_ap=*/true,
-                TraceStarted(thd) ? &secondary_trace : nullptr);
+                TraceStarted(&thd) ? &secondary_trace : nullptr);
 
-    if (TraceStarted(thd)) {
-      Trace(thd) << secondary_trace;
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << secondary_trace;
     }
 
     if (root_path_quality_status.secondary_engine_optimizer_request ==
@@ -9738,10 +9738,10 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
       *retry = true;
       *subgraph_pair_limit = root_path_quality_status.subgraph_pair_limit;
       DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-        if (TraceStarted(thd) &&
+        if (TraceStarted(&thd) &&
             root_path_quality_status.subgraph_pair_limit > 0) {
-          Trace(thd) << "Hypergraph non zero SG pairs reset requested"
-                     << "\n";
+          Trace(&thd) << "Hypergraph non zero SG pairs reset requested"
+                      << "\n";
         }
       });
       return nullptr;
@@ -9754,22 +9754,22 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // have to decide for itself whether and how to do the materialization.
   if (query_block->active_options() & OPTION_BUFFER_RESULT &&
       is_topmost_query_block && !IsMaterializationPath(root_path) &&
-      IteratorsAreNeeded(*thd, root_path)) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Adding temporary table for SQL_BUFFER_RESULT.\n";
+      IteratorsAreNeeded(thd, root_path)) {
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Adding temporary table for SQL_BUFFER_RESULT.\n";
     }
 
     // If we have windows, we may need to add a materialization for the last
     // window here, or create_tmp_table() will not create fields for its window
     // functions. (All other windows have already been materialized.)
-    bool copy_items = join->m_windows.is_empty();
+    auto copy_items = join->m_windows.is_empty();
     root_path = CreateMaterializationPath(
-        *thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
+        thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
         /*temp_table_param=*/nullptr, copy_items);
   }
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf("Final cost is %.1f.\n", root_path->cost());
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf("Final cost is %.1f.\n", root_path->cost());
   }
 
 #ifndef NDEBUG
@@ -9777,7 +9777,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
       root_path, join, WalkAccessPathPolicy::ENTIRE_QUERY_BLOCK,
       [&secondary_engine_cost_hook, &thd, &graph](AccessPath *path,
                                                   const JOIN *) {
-        if (!IsSecondaryEngineNrowsHookApplicable(path, thd, &graph)) {
+        if (!IsSecondaryEngineNrowsHookApplicable(path, &thd, &graph)) {
           assert(path->HasConsistentCostsAndRows(graph));
           // For RAPID, these row counts may not be consistent at this
           // point, see PopulateNrowsStatisticFromQkrnToAp().
@@ -9825,8 +9825,8 @@ AccessPath *FindBestQueryPlan(THD &thd, Query_block *query_block) {
   constexpr int max_attempts = 3;
   for (int i = 0; i < max_attempts; ++i) {
     bool retry = false;
-    AccessPath *root_path = FindBestQueryPlanInner(&thd, query_block, &retry,
-                                                   &next_retry_subgraph_pairs);
+    auto *root_path = FindBestQueryPlanInner(thd, query_block, &retry,
+                                             &next_retry_subgraph_pairs);
     if (retry) {
       continue;
     }
