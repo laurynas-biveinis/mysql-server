@@ -544,7 +544,7 @@ bool revoke_role_helper(THD *thd [[maybe_unused]], std::string &authid_role,
                         Role_vertex_descriptor *user_vert,
                         Role_vertex_descriptor *role_vert) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
 
   Role_index_map::iterator it = g_authid_to_vertex->find(authid_user);
   if (it == g_authid_to_vertex->end()) {
@@ -608,7 +608,7 @@ void revoke_role(THD *thd, ACL_USER *role, ACL_USER *user) {
     index.
 */
 void rebuild_vertex_index(THD &thd [[maybe_unused]]) {
-  assert(assert_acl_cache_write_lock(&thd));
+  assert(assert_acl_cache_write_lock(thd));
   for (auto &acl_user : *acl_users) {
     create_role_vertex(&acl_user);
   }
@@ -633,7 +633,7 @@ bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
   DBUG_TRACE;
   bool error = false;
   std::vector<ACL_USER> users;
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
   std::string authid_user_str = create_authid_str_from(authid_user);
   Role_index_map::iterator it;
 
@@ -909,7 +909,7 @@ void create_role_vertex(ACL_USER *role_acl_user) {
 
 bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
                          LEX_USER *user_from, LEX_USER *user_to) {
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
   ACL_USER *acl_user_to =
       find_acl_user(user_to->host.str, user_to->user.str, true);
   if (acl_user_to == nullptr) {
@@ -971,7 +971,7 @@ bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
 
 void make_global_privilege_statement(THD *thd, Access_bitmask want_access,
                                      ACL_USER *acl_user, String *global) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   global->length(0);
   global->append(STRING_WITH_LEN("GRANT "));
 
@@ -1015,7 +1015,7 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
                                        const Db_access_map &db_map,
                                        const Db_access_map &db_wild_map,
                                        const DB_restrictions &restrictions) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
 
   auto make_grant_stmts = [thd, role, protocol](const Db_access_map &map) {
     for (const Db_access_map::value_type &it : map) {
@@ -1113,7 +1113,7 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
 
 void make_proxy_privilege_statement(THD *thd [[maybe_unused]], ACL_USER *user,
                                     Protocol *protocol) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   for (ACL_PROXY_USER *proxy = acl_proxy_users->begin();
        proxy != acl_proxy_users->end(); ++proxy) {
     if (proxy->granted_on(user->host.get_host(), user->user)) {
@@ -1142,7 +1142,7 @@ void make_sp_privilege_statement(THD *thd, ACL_USER *role, Protocol *protocol,
                                  SP_access_map &sp_map, Acl_type type) {
   assert(type == Acl_type::PROCEDURE || type == Acl_type::FUNCTION ||
          type == Acl_type::LIBRARY);
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   SP_access_map::iterator it = sp_map.begin();
   for (; it != sp_map.end(); ++it) {
     Access_bitmask want_access = it->second;
@@ -1193,7 +1193,7 @@ void make_with_admin_privilege_statement(
     THD *thd, ACL_USER *acl_user, Protocol *protocol,
     const Grant_acl_set &with_admin_acl,
     const List_of_granted_roles &granted_roles) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   if (granted_roles.size() == 0) return;
   std::set<std::string> sorted_copy_of_granted_role_str;
   for (auto &rid : granted_roles) {
@@ -1230,7 +1230,7 @@ void make_with_admin_privilege_statement(
 void make_dynamic_privilege_statement(THD *thd, ACL_USER *role,
                                       Protocol *protocol,
                                       const Dynamic_privileges &dyn_priv) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   bool found = false;
   /*
     On first iteration create a statement out of all the grants which don't
@@ -1264,7 +1264,7 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
                                     Protocol *protocol,
                                     List_of_granted_roles &granted_roles,
                                     bool show_mandatory_roles) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   String global;
   global.append(STRING_WITH_LEN("GRANT "));
 
@@ -1317,7 +1317,7 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
 void make_table_privilege_statement(THD *thd, ACL_USER *role,
                                     Protocol *protocol,
                                     Table_access_map &table_map) {
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
   Table_access_map::iterator it = table_map.begin();
   for (; it != table_map.end(); ++it) {
     std::string qualified_table_name = it->first;
@@ -1390,7 +1390,7 @@ void get_sp_access_map(
     ACL_USER *acl_user, SP_access_map *sp_map,
     malloc_unordered_multimap<std::string, unique_ptr_destroy_only<GRANT_NAME>>
         *hash) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   /* Add routine access */
   for (const auto &key_and_value : *hash) {
     GRANT_NAME *grant_proc = key_and_value.second.get();
@@ -1426,7 +1426,7 @@ void get_sp_access_map(
 
 void get_table_access_map(ACL_USER *acl_user, Table_access_map *table_map) {
   DBUG_TRACE;
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   for (const auto &key_and_value : *column_priv_hash) {
     GRANT_TABLE *grant_table = key_and_value.second.get();
     const char *user, *host;
@@ -1513,7 +1513,7 @@ bool has_wildcard_characters(const LEX_CSTRING &db) {
 void get_database_access_map(ACL_USER *acl_user, Db_access_map *db_map,
                              Db_access_map *db_wild_map) {
   ACL_DB *acl_db;
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   for (acl_db = acl_dbs->begin(); acl_db != acl_dbs->end(); ++acl_db) {
     const char *acl_db_user, *acl_db_host;
     if (!(acl_db_user = acl_db->user)) acl_db_user = "";
@@ -3274,7 +3274,7 @@ static bool check_if_granted_role_recursive(LEX_CSTRING start,
                                             LEX_CSTRING start_host,
                                             LEX_CSTRING search_for,
                                             LEX_CSTRING search_for_host) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   bool visited;
 
   // A visitor to check if Auth_id is granted to another Auth_id
@@ -4244,7 +4244,7 @@ static bool check_grant_db_routine(
         *hash) {
   DBUG_TRACE;
   Security_context *sctx = thd->security_context();
-  assert(assert_acl_cache_read_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd));
 
   if (sctx->get_active_roles()->size() != 0 && db != nullptr) {
     DBUG_PRINT("info",
@@ -4705,7 +4705,7 @@ void get_privilege_access_maps(
     Grant_acl_set *with_admin_acl, Dynamic_privileges *dynamic_acl,
     Restrictions &restrictions) {
   DBUG_TRACE;
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   boost::graph_traits<Granted_roles_graph>::edge_iterator ei, ei_end;
   /* First we check the current users access control */
   // Get global access
@@ -5525,7 +5525,7 @@ static bool update_schema_privilege(THD &thd, TABLE *table, char *buff,
                                     const char *is_grantable) {
   int i = 2;
   const auto *cs = system_charset_info;
-  assert(assert_acl_cache_read_lock(&thd));
+  assert(assert_acl_cache_read_lock(thd));
   restore_record(table, s->default_values);
   table->field[0]->store(buff, strlen(buff), cs);
   table->field[1]->store(STRING_WITH_LEN("def"), cs);
@@ -6183,7 +6183,7 @@ bool check_if_granted_role(LEX_CSTRING user, LEX_CSTRING host, LEX_CSTRING role,
 bool find_if_granted_role(Role_vertex_descriptor v, LEX_CSTRING role,
                           LEX_CSTRING role_host,
                           Role_vertex_descriptor *found_vertex) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   boost::graph_traits<Granted_roles_graph>::out_edge_iterator ei, ei_end;
   boost::tie(ei, ei_end) = boost::out_edges(v, *g_granted_roles);
   /* Iterate all neighboring vertices */
@@ -6209,7 +6209,7 @@ bool find_if_granted_role(Role_vertex_descriptor v, LEX_CSTRING role,
 void get_granted_roles(Role_vertex_descriptor &v,
                        std::function<void(const Role_id &, bool)> f) {
   DBUG_TRACE;
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   boost::graph_traits<Granted_roles_graph>::out_edge_iterator ei, ei_end;
   boost::tie(ei, ei_end) = boost::out_edges(v, *g_granted_roles);
   /* Iterate all neighboring vertices */
@@ -6246,7 +6246,7 @@ void get_granted_roles(Role_vertex_descriptor &v,
 void get_granted_roles(Role_vertex_descriptor &v,
                        List_of_granted_roles *granted_roles) {
   DBUG_TRACE;
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   get_granted_roles(v, [&](const Role_id &rid, bool with_admin_opt) {
     granted_roles->push_back(std::make_pair(rid, with_admin_opt));
   });
@@ -6260,7 +6260,7 @@ void get_granted_roles(Role_vertex_descriptor &v,
 */
 void activate_all_granted_roles(const ACL_USER *acl_user,
                                 Security_context *sctx) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   const std::string key = create_authid_str_from(acl_user);
   Role_index_map::iterator it = g_authid_to_vertex->find(key);
   if (it == g_authid_to_vertex->end()) return;  // No user vertex founds
@@ -6277,7 +6277,7 @@ void activate_all_granted_roles(const ACL_USER *acl_user,
   @param  [in]  sctx     Push the activated role to security context
 */
 void activate_all_mandatory_roles(Security_context *sctx) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   std::vector<Role_id> mandatory_roles;
   get_mandatory_roles(&mandatory_roles);
   for (auto &rid : mandatory_roles) {
@@ -6413,7 +6413,7 @@ bool clear_default_roles(THD *thd, TABLE *table,
                          const Auth_id_ref &user_auth_id,
                          std::vector<Role_id> *default_roles) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
   Default_roles::iterator role_it, role_end, begin_it;
   const Role_id user_role_id(user_auth_id);
   boost::tie(begin_it, role_end) = g_default_roles->equal_range(user_role_id);
@@ -6616,7 +6616,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
 
 bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
                                       LEX_USER *user) {
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
   const std::string authid_role = create_authid_str_from(user);
   Role_index_map::iterator it = g_authid_to_vertex->find(authid_role);
   if (it == g_authid_to_vertex->end()) {
@@ -6661,7 +6661,7 @@ bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
 
 bool alter_user_set_default_roles(THD *thd, TABLE *table, LEX_USER *user,
                                   const List_of_auth_id_refs &new_auth_ids) {
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
   bool errors = false;
 
   ACL_USER *acl_user = find_acl_user(user->host.str, user->user.str, true);
@@ -7641,7 +7641,7 @@ bool check_system_user_privilege(THD &thd, List<LEX_USER> list) {
   LEX_USER *user, *tmp_user;
   auto *sctx = thd.security_context();
   List_iterator<LEX_USER> user_list(list);
-  assert(assert_acl_cache_read_lock(&thd));
+  assert(assert_acl_cache_read_lock(thd));
   if (list.size() == 0) return (false);
   while ((tmp_user = user_list++)) {
     if (!(user = get_current_user(thd, tmp_user))) {

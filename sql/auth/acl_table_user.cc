@@ -502,7 +502,7 @@ Acl_table_user_writer_status Acl_table_user_writer::driver() {
   Acl_table_user_writer_status err_return_value;
 
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(m_thd));
+  assert(assert_acl_cache_write_lock(*m_thd));
 
   /* Setup the table for writing */
   if (setup_table(error, builtin_plugin)) {
@@ -2105,7 +2105,7 @@ int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
   acl_table::Acl_table_user_writer_status return_value;
 
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(*thd));
 
   return_value = user_table.driver();
 

@@ -1226,7 +1226,7 @@ Access_bitmask Security_context::filter_access(
 std::pair<bool, bool> Security_context::fetch_global_grant(
     const ACL_USER &acl_user, const std::string &privilege,
     bool cumulative /*= false */) const {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   std::pair<bool, bool> has_privilege{false, false};
   Security_context sctx;
 

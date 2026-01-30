@@ -1128,7 +1128,7 @@ void rebuild_cached_acl_users_for_name(void) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("acl_users size: %zu", acl_users->size()));
 
-  assert(!current_thd || assert_acl_cache_write_lock(current_thd));
+  assert(!current_thd || assert_acl_cache_write_lock(*current_thd));
 
   if (name_to_userlist) {
     name_to_userlist->clear();
@@ -1178,7 +1178,7 @@ Acl_user_ptr_list *cached_acl_users_for_name(const char *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name: '%s'", name));
 
-  assert(!current_thd || assert_acl_cache_read_lock(current_thd));
+  assert(!current_thd || assert_acl_cache_read_lock(*current_thd));
 
   std::string user_name = name ? name : "";
 
@@ -1199,7 +1199,7 @@ ACL_USER *find_acl_user(const char *host, const char *user, bool exact) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("host: '%s'  user: '%s'", host, user));
 
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   if (likely(acl_users)) {
     Acl_user_ptr_list *list = cached_acl_users_for_name(user);
@@ -1336,8 +1336,8 @@ void clear_and_init_db_cache() { db_cache.clear(); }
 static void insert_entry_in_db_cache(THD &thd, acl_entry *entry) {
   DBUG_TRACE;
   /* Either have WRITE lock or none at all */
-  assert(assert_acl_cache_write_lock(&thd) ||
-         !assert_acl_cache_read_lock(&thd));
+  assert(assert_acl_cache_write_lock(thd) ||
+         !assert_acl_cache_read_lock(thd));
 
   Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
@@ -2177,7 +2177,7 @@ ACL_temporary_lock_state::ACL_temporary_lock_state(
 
 bool ACL_temporary_lock_state::is_modified(ACL_USER *acl_user) {
   assert(acl_user != nullptr);
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   return (!acl_user->password_locked_state.is_default() &&
           !acl_user->account_locked);
 }
@@ -2196,7 +2196,7 @@ bool ACL_temporary_lock_state::is_modified(ACL_USER *acl_user) {
 */
 ACL_USER *ACL_temporary_lock_state::preserve_user_lock_state(
     const char *host, const char *user, Lock_state_list &user_list) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   ACL_USER *acl_user;
   if ((acl_user = find_acl_user(host, user, true))) {
     if (ACL_temporary_lock_state::is_modified(acl_user)) {
@@ -2225,7 +2225,7 @@ ACL_USER *ACL_temporary_lock_state::preserve_user_lock_state(
 void ACL_temporary_lock_state::restore_user_lock_state(
     const char *host, const char *user, uint remaining_login_attempts,
     long daynr_locked) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   ACL_USER *acl_user;
   if ((acl_user = find_acl_user(host, user, true))) {
     acl_user->password_locked_state.set_temporary_lock_state_parameters(
@@ -2247,7 +2247,7 @@ void ACL_temporary_lock_state::restore_user_lock_state(
 void ACL_temporary_lock_state::restore_temporary_account_locking(
     Prealloced_array<ACL_USER, ACL_PREALLOC_SIZE> *old_acl_users,
     Lock_state_list *modified_user_lock_state_list) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   if (old_acl_users) {
     for (ACL_USER *old_acl_user = old_acl_users->begin();
          old_acl_user != old_acl_users->end(); ++old_acl_user) {
@@ -2456,7 +2456,7 @@ end:
 
 void acl_insert_proxy_user(ACL_PROXY_USER *new_value) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   auto upper_bound =
       std::upper_bound(acl_proxy_users->begin(), acl_proxy_users->end(),
                        *new_value, ACL_compare());
@@ -2884,7 +2884,7 @@ void acl_update_user(const char *user, const char *host, enum SSL_type ssl_type,
                      uint failed_login_attempts, int password_lock_time,
                      const I_multi_factor_auth *mfa) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   for (ACL_USER *acl_user = acl_users->begin(); acl_user != acl_users->end();
        ++acl_user) {
     if ((!acl_user->user && !user[0]) ||
@@ -3048,7 +3048,7 @@ void acl_users_add_one(const char *user, const char *host,
   DBUG_TRACE;
   ACL_USER acl_user;
 
-  assert(assert_acl_cache_write_lock(&thd));
+  assert(assert_acl_cache_write_lock(thd));
   /*
   All accounts can authenticate per default. This will change when
   we add a new field to the user table.
@@ -3178,7 +3178,7 @@ void acl_insert_user(THD &thd [[maybe_unused]], const char *user,
 
 void acl_update_proxy_user(ACL_PROXY_USER *new_value, bool is_revoke) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   for (ACL_PROXY_USER *acl_user = acl_proxy_users->begin();
        acl_user != acl_proxy_users->end(); ++acl_user) {
     if (acl_user->pk_equals(new_value)) {
@@ -3196,7 +3196,7 @@ void acl_update_proxy_user(ACL_PROXY_USER *new_value, bool is_revoke) {
 
 void acl_update_db(const char *user, const char *host, const char *db,
                    Access_bitmask privileges) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
 
   for (ACL_DB *acl_db = acl_dbs->begin(); acl_db < acl_dbs->end();) {
     if ((!acl_db->user && !user[0]) ||
@@ -3236,7 +3236,7 @@ void acl_update_db(const char *user, const char *host, const char *db,
 void acl_insert_db(const char *user, const char *host, const char *db,
                    Access_bitmask privileges) {
   ACL_DB acl_db;
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   acl_db.set_user(&global_acl_memory, user);
   acl_db.set_host(&global_acl_memory, host);
   acl_db.db = strdup_root(&global_acl_memory, db);
@@ -3827,9 +3827,9 @@ bool Acl_cache_lock_guard::already_locked() {
     @retval false   Thread does not own lock
 */
 
-bool assert_acl_cache_read_lock(THD *thd) {
-  return thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
-                                                      "", MDL_SHARED);
+bool assert_acl_cache_read_lock(THD &thd) {
+  return thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
+                                                     "", MDL_SHARED);
 }
 
 /**
@@ -3842,9 +3842,9 @@ bool assert_acl_cache_read_lock(THD *thd) {
     @retval false   Thread does not own lock
 */
 
-bool assert_acl_cache_write_lock(THD *thd) {
-  return thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
-                                                      "", MDL_EXCLUSIVE);
+bool assert_acl_cache_write_lock(THD &thd) {
+  return thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::ACL_CACHE, "",
+                                                     "", MDL_EXCLUSIVE);
 }
 
 /** Global sysvar: the number of old passwords to check in the history. */
@@ -4020,7 +4020,7 @@ Acl_restrictions::Acl_restrictions() : m_restrictions_map(key_memory_acl_mem) {}
   @param [in] acl_user The ACL_USER for whom to remove the Restrictions
 */
 void Acl_restrictions::remove_restrictions(const ACL_USER *acl_user) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   auto itr = m_restrictions_map.find(auth_id.auth_str());
   if (itr != m_restrictions_map.end()) m_restrictions_map.erase(itr);
@@ -4041,7 +4041,7 @@ void Acl_restrictions::remove_restrictions(const ACL_USER *acl_user) {
 */
 void Acl_restrictions::upsert_restrictions(const ACL_USER *acl_user,
                                            const Restrictions &restrictions) {
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   const std::string auth_str = auth_id.auth_str();
   auto restrictions_itr = m_restrictions_map.find(auth_str);
@@ -4068,7 +4068,7 @@ void Acl_restrictions::upsert_restrictions(const ACL_USER *acl_user,
 */
 Restrictions Acl_restrictions::find_restrictions(
     const ACL_USER *acl_user) const {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   const Auth_id auth_id(acl_user);
   auto restrictions_itr = m_restrictions_map.find(auth_id.auth_str());
   if (restrictions_itr != m_restrictions_map.end())
@@ -4110,7 +4110,7 @@ bool is_partial_revoke_exists(THD &thd) {
 bool is_acl_inited() { return acl_cache_initialized; }
 
 size_t acl_users_size() {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   size_t size = (acl_users != nullptr) ? acl_users->size() : 0;
 
@@ -4118,7 +4118,7 @@ size_t acl_users_size() {
 }
 
 void acl_users_accept(ACL_USER_visitor *visitor) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
 
   if (acl_users != nullptr) {
     for (ACL_USER *acl_user = acl_users->begin(); acl_user != acl_users->end();

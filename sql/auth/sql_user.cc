@@ -1367,7 +1367,7 @@ bool set_and_validate_user_attributes(
 
   what_to_set.m_what = NONE_ATTR;
   what_to_set.m_user_attributes = acl_table::USER_ATTRIBUTE_NONE;
-  assert(assert_acl_cache_read_lock(thd) || assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_read_lock(*thd) || assert_acl_cache_write_lock(*thd));
 
   if (history_check_done) *history_check_done = false;
   /* update plugin,auth str attributes */
@@ -2356,7 +2356,7 @@ static int handle_grant_struct(enum enum_acl_lists struct_no, bool drop,
     return match;
   };
 
-  assert(assert_acl_cache_write_lock(current_thd));
+  assert(assert_acl_cache_write_lock(*current_thd));
 
   switch (struct_no) {
     case USER_ACL:

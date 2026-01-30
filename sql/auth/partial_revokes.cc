@@ -556,7 +556,7 @@ void Restrictions_aggregator_factory::fetch_grantor_access(
 void Restrictions_aggregator_factory::fetch_grantee_access(
     const ACL_USER *grantee, Access_bitmask &global_access,
     Restrictions &restrictions) {
-  assert(assert_acl_cache_read_lock(current_thd));
+  assert(assert_acl_cache_read_lock(*current_thd));
   global_access = grantee->access;
   restrictions = acl_restrictions->find_restrictions(grantee);
 }
