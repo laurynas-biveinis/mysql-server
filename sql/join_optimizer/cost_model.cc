@@ -1315,7 +1315,7 @@ double EstimateDistinctRowsFromStatistics(THD *thd, TermArray terms,
 
       // Check if we can use statistics from secondary engine
       double distinct_values =
-          secondary_statistics::NumDistinctValues(thd, *field);
+          secondary_statistics::NumDistinctValues(*thd, *field);
 
       if (distinct_values <= 0.0) {
         // Try histogram

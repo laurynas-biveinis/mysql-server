@@ -2798,7 +2798,7 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
     // 2. Histogram (based on estimate for number of distinct values)
     // 3. Other indexes that contain this field
     const double ndv =
-        secondary_statistics::NumDistinctValues(thd, *fld->field);
+        secondary_statistics::NumDistinctValues(*thd, *fld->field);
     if (ndv > 0.0) {
       return 1.0 - (1.0 / std::ceil(ndv));
     }
@@ -2878,7 +2878,7 @@ static double GetEqualSelectivity(THD &thd, Item_eq_base *equal,
     // 2. Histogram (based on estimate for number of distinct values)
     // 3. Other indexes that contain this field
     const double ndv =
-        secondary_statistics::NumDistinctValues(&thd, *field.field);
+        secondary_statistics::NumDistinctValues(thd, *field.field);
     if (ndv > 0.0) return 1.0 / std::ceil(ndv);
 
     if (histogram_selectivity == kNotComputed) {

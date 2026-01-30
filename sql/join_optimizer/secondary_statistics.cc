@@ -34,26 +34,26 @@
 
 namespace secondary_statistics {
 
-double NumDistinctValues(THD *thd, const Field &field) {
-  if (!thd->variables.enable_secondary_engine_statistics) return -1.0;
+double NumDistinctValues(THD &thd, const Field &field) {
+  if (!thd.variables.enable_secondary_engine_statistics) return -1.0;
   const TABLE_SHARE *ts = field.table->s;
   if (!ts->secondary_load) return -1.0;
 
   const handlerton *secondary_engine =
-      EligibleSecondaryEngineHandlerton(thd, &ts->secondary_engine);
+      EligibleSecondaryEngineHandlerton(&thd, &ts->secondary_engine);
   if (secondary_engine != nullptr &&
       secondary_engine->get_column_statistics != nullptr) {
     const auto rows_in_table =
         static_cast<double>(field.table->file->stats.records);
     auto column_stats = secondary_engine->get_column_statistics(
-        thd, field.table->s->db.str, field.table->s->table_name.str,
+        &thd, field.table->s->db.str, field.table->s->table_name.str,
         field.field_name, rows_in_table);
     if (column_stats.has_value() && column_stats->num_distinct_values > 0) {
       const double distinct_values = column_stats->num_distinct_values;
-      if (TraceStarted(thd)) {
-        Trace(thd) << " - Getting secondary statistics (NDV) for "
-                   << field.table->s->table_name.str << '.' << field.field_name
-                   << ": " << std::to_string(distinct_values) << '\n';
+      if (TraceStarted(&thd)) {
+        Trace(&thd) << " - Getting secondary statistics (NDV) for "
+                    << field.table->s->table_name.str << '.' << field.field_name
+                    << ": " << std::to_string(distinct_values) << '\n';
       }
       return distinct_values;
     }
