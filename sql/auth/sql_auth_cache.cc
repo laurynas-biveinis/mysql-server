@@ -725,9 +725,8 @@ void ACL_DB::set_host(MEM_ROOT *mem, const char *host_arg) {
   @param [in]       acl_user ACL User to retrieve the user information
   @param [in, out]  str      The string in which authID is suffixed
 */
-void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str) {
-  assert(thd);
-  append_auth_id_string(*thd, acl_user->user, acl_user->get_username_length(),
+void append_auth_id(const THD &thd, ACL_USER *acl_user, String *str) {
+  append_auth_id_string(thd, acl_user->user, acl_user->get_username_length(),
                         acl_user->host.get_host(),
                         acl_user->host.get_host_len(), str);
 }
