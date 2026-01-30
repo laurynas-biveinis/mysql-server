@@ -1129,7 +1129,7 @@ bool upgrade_tables(THD &thd) {
     table). The table creation is done by executing DDL statements that are
     auto committed.
   */
-  if (create_tables(&thd, &create_set)) return true;
+  if (create_tables(thd, &create_set)) return true;
 
   /*
     Loop over all DD tables and migrate the meta data. We may do version
@@ -1178,12 +1178,12 @@ bool upgrade_tables(THD &thd) {
     - Finally, update the version numbers and commit. In update_versions(),
       the atomic switch will either be committed.
   */
-  if (update_properties(&thd, &create_set, &remove_set,
+  if (update_properties(thd, &create_set, &remove_set,
                         target_table_schema_name) ||
       update_object_ids(thd, create_set, remove_set, mysql_schema_id,
                         target_table_schema_id, target_table_schema_name,
                         actual_table_schema_id) ||
-      update_versions(&thd))
+      update_versions(thd))
     return true;
 
   LogErr(SYSTEM_LEVEL, ER_DD_UPGRADE_COMPLETED,
@@ -1239,9 +1239,9 @@ bool upgrade_tables(THD &thd) {
   */
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::STARTED);
 
-  store_predefined_tablespace_metadata(&thd);
-  if (create_dd_schema(&thd) || initialize_dd_properties(&thd) ||
-      create_tables(&thd, nullptr) || sync_meta_data(&thd)) {
+  store_predefined_tablespace_metadata(thd);
+  if (create_dd_schema(thd) || initialize_dd_properties(thd) ||
+      create_tables(thd, nullptr) || sync_meta_data(thd)) {
     return true;
   }
 

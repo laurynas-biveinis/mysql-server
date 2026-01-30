@@ -81,11 +81,11 @@ using namespace dd;
 namespace {
 
 // Initialize recovery in the DDSE.
-bool DDSE_dict_recover(THD *thd, dict_recovery_mode_t dict_recovery_mode,
+bool DDSE_dict_recover(THD &thd, dict_recovery_mode_t dict_recovery_mode,
                        uint version) {
   if (!opt_initialize)
     sysd::notify("STATUS=InnoDB crash recovery in progress\n");
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->dict_recover == nullptr) return true;
 
   bool error = ddse->dict_recover(dict_recovery_mode, version);
@@ -98,7 +98,7 @@ bool DDSE_dict_recover(THD *thd, dict_recovery_mode_t dict_recovery_mode,
     case, tablespace meta data is added.
   */
   if (dict_recovery_mode == DICT_RECOVERY_INITIALIZE_TABLESPACES)
-    return dd::end_transaction(*thd, error);
+    return dd::end_transaction(thd, error);
 
   return error;
 }
@@ -111,12 +111,12 @@ bool DDSE_dict_recover(THD *thd, dict_recovery_mode_t dict_recovery_mode,
   DD_properties indeed have a corresponding entry in the System_tables
   registry.
 */
-bool update_system_tables(THD *thd) {
+bool update_system_tables(THD &thd) {
   std::unique_ptr<dd::Properties> system_tables_props;
   bool exists = false;
 
   if (dd::tables::DD_properties::instance().get(
-          *thd, "SYSTEM_TABLES", &system_tables_props, &exists) ||
+          thd, "SYSTEM_TABLES", &system_tables_props, &exists) ||
       !exists) {
     my_error(ER_DD_INIT_FAILED, MYF(0));
     return true;
@@ -178,7 +178,7 @@ bool update_system_tables(THD *thd) {
 }
 
 // Create a DD table using the target table definition.
-bool create_target_table(THD *thd, const Object_table *object_table) {
+bool create_target_table(THD &thd, const Object_table *object_table) {
   assert(object_table != nullptr);
 
   /*
@@ -188,19 +188,18 @@ bool create_target_table(THD *thd, const Object_table *object_table) {
   if (object_table->is_abandoned()) return false;
 
   String_type target_ddl_statement("");
-  const Object_table_definition *target_table_def =
-      object_table->target_table_definition();
+  const auto *target_table_def = object_table->target_table_definition();
 
   assert(target_table_def != nullptr);
   target_ddl_statement = target_table_def->get_ddl();
   assert(!target_ddl_statement.empty());
 
-  return dd::execute_query(*thd, target_ddl_statement);
+  return dd::execute_query(thd, target_ddl_statement);
 }
 
 // Create a DD table using the actual table definition.
 /* purecov: begin inspected */
-bool create_actual_table(THD *thd, const Object_table *object_table) {
+bool create_actual_table(THD &thd, const Object_table *object_table) {
   /*
     For minor downgrade, tables might have been added in the upgraded
     server that we do not have any Object_table instance for. In that
@@ -212,8 +211,7 @@ bool create_actual_table(THD *thd, const Object_table *object_table) {
   }
 
   String_type actual_ddl_statement("");
-  const Object_table_definition *actual_table_def =
-      object_table->actual_table_definition();
+  const auto *actual_table_def = object_table->actual_table_definition();
 
   /*
     The actual definition may not be present. This will happen during
@@ -225,7 +223,7 @@ bool create_actual_table(THD *thd, const Object_table *object_table) {
   actual_ddl_statement = actual_table_def->get_ddl();
   assert(!actual_ddl_statement.empty());
 
-  return dd::execute_query(*thd, actual_ddl_statement);
+  return dd::execute_query(thd, actual_ddl_statement);
 }
 /* purecov: end */
 
@@ -233,7 +231,7 @@ bool create_actual_table(THD *thd, const Object_table *object_table) {
   Acquire exclusive meta data locks for the DD schema, tablespace and
   table names.
 */
-bool acquire_exclusive_mdl(THD *thd) {
+bool acquire_exclusive_mdl(THD &thd) {
   // All MDL requests.
   MDL_request_list mdl_requests;
 
@@ -250,12 +248,12 @@ bool acquire_exclusive_mdl(THD *thd) {
   mdl_requests.push_front(&tablespace_request);
 
   // Prepare MDL requests for all tables names.
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end(); ++it) {
     // Skip extraneous tables during minor downgrade.
     if ((*it)->entity() == nullptr) continue;
 
-    MDL_request *table_request = new (thd->mem_root) MDL_request;
+    auto *table_request = new (thd.mem_root) MDL_request;
     if (table_request == nullptr) return true;
     MDL_REQUEST_INIT(table_request, MDL_key::TABLE, MYSQL_SCHEMA_NAME.str,
                      (*it)->entity()->name().c_str(), MDL_EXCLUSIVE,
@@ -264,15 +262,15 @@ bool acquire_exclusive_mdl(THD *thd) {
   }
 
   // Finally, acquire all the MDL locks.
-  return (thd->mdl_context.acquire_locks(&mdl_requests,
-                                         thd->variables.lock_wait_timeout));
+  return (thd.mdl_context.acquire_locks(&mdl_requests,
+                                        thd.variables.lock_wait_timeout));
 }
 
 /*
   Acquire the DD schema, tablespace and table objects. Clone the objects,
   reset ID, store persistently, and update the storage adapter.
 */
-bool flush_meta_data(THD *thd) {
+bool flush_meta_data(THD &thd) {
   // Acquire exclusive meta data locks for the relevant DD objects.
   if (acquire_exclusive_mdl(thd)) return true;
 
@@ -281,7 +279,7 @@ bool flush_meta_data(THD *thd) {
       Use a scoped auto releaser to make sure the cached objects are released
       before the shared cache is reset.
     */
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
     /*
       First, we acquire the DD schema and tablespace and keep them in
@@ -297,11 +295,11 @@ bool flush_meta_data(THD *thd) {
     std::vector<const Table_impl *> dd_tables;  // Owned by the shared cache.
     std::vector<std::unique_ptr<Table_impl>> dd_table_clones;
 
-    if (thd->dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
-                                  &dd_schema) ||
-        thd->dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
-                                  &dd_tspace))
-      return dd::end_transaction(*thd, true);
+    if (thd.dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
+                                 &dd_schema) ||
+        thd.dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
+                                 &dd_tspace))
+      return dd::end_transaction(thd, true);
 
     std::unique_ptr<Schema_impl> dd_schema_clone(
         dynamic_cast<Schema_impl *>(dd_schema->clone()));
@@ -309,7 +307,7 @@ bool flush_meta_data(THD *thd) {
     std::unique_ptr<Tablespace_impl> dd_tspace_clone(
         dynamic_cast<Tablespace_impl *>(dd_tspace->clone()));
 
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end(); ++it) {
       /*
         We add nullptr to the dd_tables vector for abandoned
@@ -319,9 +317,9 @@ bool flush_meta_data(THD *thd) {
       */
       const dd::Table *dd_table = nullptr;
       if ((*it)->property() != System_tables::Types::SYSTEM &&
-          thd->dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
-                                    (*it)->entity()->name(), &dd_table))
-        return dd::end_transaction(*thd, true);
+          thd.dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
+                                   (*it)->entity()->name(), &dd_table))
+        return dd::end_transaction(thd, true);
 
       dd_tables.push_back(dynamic_cast<const Table_impl *>(dd_table));
 
@@ -373,10 +371,10 @@ bool flush_meta_data(THD *thd) {
     dd_schema_clone->set_id(INVALID_OBJECT_ID);
     dd_tspace_clone->set_id(INVALID_OBJECT_ID);
     if (dd::cache::Storage_adapter::instance()->store(
-            thd, static_cast<Schema *>(dd_schema_clone.get())) ||
+            &thd, static_cast<Schema *>(dd_schema_clone.get())) ||
         dd::cache::Storage_adapter::instance()->store(
-            thd, static_cast<Tablespace *>(dd_tspace_clone.get())))
-      return dd::end_transaction(*thd, true);
+            &thd, static_cast<Tablespace *>(dd_tspace_clone.get())))
+      return dd::end_transaction(thd, true);
 
     /*
       Now, the DD schema and DD tablespace are stored persistently. We will
@@ -385,9 +383,8 @@ bool flush_meta_data(THD *thd) {
       and avoid using a partially update core registry for e.g. object
       acquisition.
     */
-    std::vector<std::unique_ptr<Table_impl>>::iterator clone_it =
-        dd_table_clones.begin();
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    auto clone_it = dd_table_clones.begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end() &&
          clone_it != dd_table_clones.end();
          ++it, ++clone_it) {
@@ -410,8 +407,8 @@ bool flush_meta_data(THD *thd) {
       (*clone_it)->set_schema_id(dd_schema_clone->id());
       (*clone_it)->set_tablespace_id(dd_tspace_clone->id());
       if (dd::cache::Storage_adapter::instance()->store(
-              thd, static_cast<Table *>((*clone_it).get())))
-        return dd::end_transaction(*thd, true);
+              &thd, static_cast<Table *>((*clone_it).get())))
+        return dd::end_transaction(thd, true);
     }
 
     /*
@@ -419,15 +416,14 @@ bool flush_meta_data(THD *thd) {
       has already been stored above, so we iterate only over the tablespaces
       of type PREDEFINED_DDSE.
     */
-    for (System_tablespaces::Const_iterator it =
-             System_tablespaces::instance()->begin(
-                 System_tablespaces::Types::PREDEFINED_DDSE);
+    for (auto it = System_tablespaces::instance()->begin(
+             System_tablespaces::Types::PREDEFINED_DDSE);
          it != System_tablespaces::instance()->end();
          it = System_tablespaces::instance()->next(
              it, System_tablespaces::Types::PREDEFINED_DDSE)) {
       const dd::Tablespace *tspace = nullptr;
-      if (thd->dd_client()->acquire((*it)->key().second, &tspace))
-        return dd::end_transaction(*thd, true);
+      if (thd.dd_client()->acquire((*it)->key().second, &tspace))
+        return dd::end_transaction(thd, true);
 
       std::unique_ptr<Tablespace_impl> tspace_clone(
           dynamic_cast<Tablespace_impl *>(tspace->clone()));
@@ -435,15 +431,15 @@ bool flush_meta_data(THD *thd) {
       // We must set the ID to INVALID to enable storing the object.
       tspace_clone->set_id(INVALID_OBJECT_ID);
       if (dd::cache::Storage_adapter::instance()->store(
-              thd, static_cast<Tablespace *>(tspace_clone.get())))
-        return dd::end_transaction(*thd, true);
+              &thd, static_cast<Tablespace *>(tspace_clone.get())))
+        return dd::end_transaction(thd, true);
 
       /*
         Only the DD tablespace is needed to handle cache misses, so we can
         just drop the predefined tablespaces from the core registry now that
         it has been persisted.
       */
-      dd::cache::Storage_adapter::instance()->core_drop(thd, tspace);
+      dd::cache::Storage_adapter::instance()->core_drop(&thd, tspace);
     }
 
     /*
@@ -453,13 +449,13 @@ bool flush_meta_data(THD *thd) {
       objects. First, we update the core registry with the persisted DD
       schema and tablespace.
      */
-    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_schema);
+    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_schema);
     dd::cache::Storage_adapter::instance()->core_store(
-        thd, static_cast<Schema *>(dd_schema_clone.get()));
+        &thd, static_cast<Schema *>(dd_schema_clone.get()));
 
-    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_tspace);
+    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_tspace);
     dd::cache::Storage_adapter::instance()->core_store(
-        thd, static_cast<Tablespace *>(dd_tspace_clone.get()));
+        &thd, static_cast<Tablespace *>(dd_tspace_clone.get()));
 
     // Make sure the IDs after storing are as expected.
     assert(dd_schema_clone->id() == 1);
@@ -469,9 +465,8 @@ bool flush_meta_data(THD *thd) {
       Finally, we update the core registry of the DD tables. This must be
       done in two loops to avoid issues related to overlapping ID sequences.
     */
-    std::vector<const Table_impl *>::const_iterator table_it =
-        dd_tables.begin();
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    auto table_it = dd_tables.begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end() && table_it != dd_tables.end();
          ++it, ++table_it) {
       // Skip abandoned tables and system tables.
@@ -481,11 +476,11 @@ bool flush_meta_data(THD *thd) {
 
       assert((*it)->entity()->name() == (*table_it)->name());
       dd::cache::Storage_adapter::instance()->core_drop(
-          thd, static_cast<const Table *>(*table_it));
+          &thd, static_cast<const Table *>(*table_it));
     }
 
     clone_it = dd_table_clones.begin();
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end() &&
          clone_it != dd_table_clones.end();
          ++it, ++clone_it) {
@@ -497,7 +492,7 @@ bool flush_meta_data(THD *thd) {
       if ((*it)->property() == System_tables::Types::CORE) {
         assert((*it)->entity()->name() == (*clone_it)->name());
         dd::cache::Storage_adapter::instance()->core_store(
-            thd, static_cast<Table *>((*clone_it).get()));
+            &thd, static_cast<Table *>((*clone_it).get()));
       }
     }
   }
@@ -508,7 +503,7 @@ bool flush_meta_data(THD *thd) {
   */
   dd::cache::Shared_dictionary_cache::instance()->reset(true);
 
-  if (dd::end_transaction(*thd, false)) {
+  if (dd::end_transaction(thd, false)) {
     return true;
   }
 
@@ -517,37 +512,37 @@ bool flush_meta_data(THD *thd) {
     writing, FK parent information reload, and DD property storage are
     released.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // Acquire the DD tablespace and write SDI
   const Tablespace *dd_tspace = nullptr;
-  if (thd->dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
-                                &dd_tspace) ||
-      dd::sdi::store(*thd, dd_tspace)) {
-    return dd::end_transaction(*thd, true);
+  if (thd.dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
+                               &dd_tspace) ||
+      dd::sdi::store(thd, dd_tspace)) {
+    return dd::end_transaction(thd, true);
   }
 
   // Acquire the DD schema and write SDI
   const Schema *dd_schema = nullptr;
-  if (thd->dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
-                                &dd_schema) ||
-      dd::sdi::store(*thd, dd_schema)) {
-    return dd::end_transaction(*thd, true);
+  if (thd.dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
+                               &dd_schema) ||
+      dd::sdi::store(thd, dd_schema)) {
+    return dd::end_transaction(thd, true);
   }
 
   /*
     Acquire the DD table objects and write SDI for them. Also sync from
     the DD tables in order to get the FK parent information reloaded.
   */
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end(); ++it) {
     // Skip system tables.
     if ((*it)->property() == System_tables::Types::SYSTEM) continue;
 
     const dd::Table *dd_table = nullptr;
-    if (thd->dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
-                                  (*it)->entity()->name(), &dd_table)) {
-      return dd::end_transaction(*thd, true);
+    if (thd.dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
+                                 (*it)->entity()->name(), &dd_table)) {
+      return dd::end_transaction(thd, true);
     }
 
     // Skip abandoned tables.
@@ -563,18 +558,18 @@ bool flush_meta_data(THD *thd) {
                                     dd_table->name());
     const dd::Abstract_table *persisted_dd_table = nullptr;
     if (dd::cache::Storage_adapter::instance()->get(
-            thd, table_key, ISO_READ_COMMITTED, true, &persisted_dd_table) ||
+            &thd, table_key, ISO_READ_COMMITTED, true, &persisted_dd_table) ||
         persisted_dd_table == nullptr ||
-        dd::sdi::store(*thd, dynamic_cast<const Table *>(persisted_dd_table))) {
+        dd::sdi::store(thd, dynamic_cast<const Table *>(persisted_dd_table))) {
       if (persisted_dd_table != nullptr) delete persisted_dd_table;
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     if ((*it)->property() == System_tables::Types::CORE) {
-      dd::cache::Storage_adapter::instance()->core_drop(thd, dd_table);
+      dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_table);
       dd::cache::Storage_adapter::instance()->core_store(
-          thd, dynamic_cast<Table *>(
-                   const_cast<Abstract_table *>(persisted_dd_table)));
+          &thd, dynamic_cast<Table *>(
+                    const_cast<Abstract_table *>(persisted_dd_table)));
     }
 
     if (persisted_dd_table != nullptr) delete persisted_dd_table;
@@ -582,36 +577,35 @@ bool flush_meta_data(THD *thd) {
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::SYNCED);
 
-  return dd::end_transaction(*thd, false);
+  return dd::end_transaction(thd, false);
 }
 
 // Insert additional data into the DD tables.
-bool populate_tables(THD *thd) {
+bool populate_tables(THD &thd) {
   // Iterate over DD tables, populate tables.
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end(); ++it) {
     // Skip system tables.
     if ((*it)->property() == System_tables::Types::SYSTEM) continue;
 
     // Retrieve list of SQL statements to execute.
-    const Object_table_definition *table_def =
-        (*it)->entity()->target_table_definition();
+    const auto *table_def = (*it)->entity()->target_table_definition();
 
     // Skip abandoned tables.
     if (table_def == nullptr) continue;
 
     bool error = false;
-    std::vector<dd::String_type> stmt = table_def->get_dml();
-    for (std::vector<dd::String_type>::iterator stmt_it = stmt.begin();
-         stmt_it != stmt.end() && !error; ++stmt_it)
-      error = dd::execute_query(*thd, *stmt_it);
+    auto stmt = table_def->get_dml();
+    for (auto stmt_it = stmt.begin(); stmt_it != stmt.end() && !error;
+         ++stmt_it)
+      error = dd::execute_query(thd, *stmt_it);
 
     // Commit the statement based population.
-    if (dd::end_transaction(*thd, error)) return true;
+    if (dd::end_transaction(thd, error)) return true;
 
     // If no error, call the low level table population method, and commit it.
-    error = (*it)->entity()->populate(*thd);
-    if (dd::end_transaction(*thd, error)) return true;
+    error = (*it)->entity()->populate(thd);
+    if (dd::end_transaction(thd, error)) return true;
   }
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
@@ -621,14 +615,14 @@ bool populate_tables(THD *thd) {
 }
 
 // Re-populate character sets and collations upon normal restart.
-bool repopulate_charsets_and_collations(THD *thd) {
+bool repopulate_charsets_and_collations(THD &thd) {
   /*
     We must check if the DDSE is started in a way that makes the DD
     read only. For now, we only support InnoDB as SE for the DD. The call
     to retrieve the handlerton for the DDSE should be replaced by a more
     generic mechanism.
   */
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->is_dict_readonly && ddse->is_dict_readonly()) {
     LogErr(WARNING_LEVEL, ER_DD_NO_WRITES_NO_REPOPULATION, "InnoDB", " ");
     return false;
@@ -639,16 +633,16 @@ bool repopulate_charsets_and_collations(THD *thd) {
     The FK checks must be turned off since the collations and
     character sets reference each other.
   */
-  bool error = dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0") ||
-               tables::Collations::instance().populate(*thd) ||
-               tables::Character_sets::instance().populate(*thd);
+  bool error = dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 0") ||
+               tables::Collations::instance().populate(thd) ||
+               tables::Character_sets::instance().populate(thd);
 
   /*
     We must commit the re-population before executing a new query, which
     expects the transaction to be empty, and finally, turn FK checks back on.
   */
-  error |= dd::end_transaction(*thd, error);
-  error |= dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 1");
+  error |= dd::end_transaction(thd, error);
+  error |= dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 1");
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::POPULATED);
 
@@ -659,17 +653,17 @@ bool repopulate_charsets_and_collations(THD *thd) {
   Verify that the storage adapter contains the core DD objects and
   nothing else.
 */
-bool verify_contents(THD *thd) {
+bool verify_contents(THD &thd) {
   // Verify that the DD schema is present, and that its id == 1.
   Schema::Name_key schema_key;
   Schema::update_name_key(&schema_key, MYSQL_SCHEMA_NAME.str);
-  Object_id dd_schema_id =
+  auto dd_schema_id =
       cache::Storage_adapter::instance()->core_get_id<Schema>(schema_key);
 
   assert(dd_schema_id == MYSQL_SCHEMA_DD_ID);
   if (dd_schema_id == INVALID_OBJECT_ID) {
     LogErr(ERROR_LEVEL, ER_DD_SCHEMA_NOT_FOUND, MYSQL_SCHEMA_NAME.str);
-    return dd::end_transaction(*thd, true);
+    return dd::end_transaction(thd, true);
   }
   assert(cache::Storage_adapter::instance()->core_size<Schema>() == 1);
 
@@ -677,8 +671,7 @@ bool verify_contents(THD *thd) {
 #ifndef NDEBUG
   size_t n_core_tables = 0;
 #endif
-  for (System_tables::Const_iterator it =
-           System_tables::instance()->begin(System_tables::Types::CORE);
+  for (auto it = System_tables::instance()->begin(System_tables::Types::CORE);
        it != System_tables::instance()->end();
        it = System_tables::instance()->next(it, System_tables::Types::CORE)) {
     // Skip extraneous tables for minor downgrade.
@@ -690,14 +683,14 @@ bool verify_contents(THD *thd) {
 
     Table::Name_key table_key;
     Table::update_name_key(&table_key, dd_schema_id, (*it)->entity()->name());
-    Object_id dd_table_id =
+    auto dd_table_id =
         cache::Storage_adapter::instance()->core_get_id<Table>(table_key);
 
     assert(dd_table_id != INVALID_OBJECT_ID);
     if (dd_table_id == INVALID_OBJECT_ID) {
       LogErr(ERROR_LEVEL, ER_DD_TABLE_NOT_FOUND,
              (*it)->entity()->name().c_str());
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
   }
   assert(cache::Storage_adapter::instance()->core_size<Abstract_table>() ==
@@ -706,17 +699,17 @@ bool verify_contents(THD *thd) {
   // Verify that the dictionary tablespace is present and that its id == 1.
   Tablespace::Name_key tspace_key;
   Tablespace::update_name_key(&tspace_key, MYSQL_TABLESPACE_NAME.str);
-  Object_id dd_tspace_id =
+  auto dd_tspace_id =
       cache::Storage_adapter::instance()->core_get_id<Tablespace>(tspace_key);
 
   assert(dd_tspace_id == MYSQL_TABLESPACE_DD_ID);
   if (dd_tspace_id == INVALID_OBJECT_ID) {
     LogErr(ERROR_LEVEL, ER_DD_TABLESPACE_NOT_FOUND, MYSQL_TABLESPACE_NAME.str);
-    return dd::end_transaction(*thd, true);
+    return dd::end_transaction(thd, true);
   }
   assert(cache::Storage_adapter::instance()->core_size<Tablespace>() == 1);
 
-  return dd::end_transaction(*thd, false);
+  return dd::end_transaction(thd, false);
 }
 
 }  // namespace
@@ -730,8 +723,8 @@ namespace bootstrap {
   Do the necessary DD-related initialization in the DDSE, and get the
   predefined tables and tablespaces.
 */
-bool DDSE_dict_init(THD *thd, dict_init_mode_t dict_init_mode, uint version) {
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+bool DDSE_dict_init(THD &thd, dict_init_mode_t dict_init_mode, uint version) {
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
 
   /*
     The lists with element wrappers are mem root allocated. The wrapped
@@ -834,7 +827,7 @@ bool DDSE_dict_init(THD *thd, dict_init_mode_t dict_init_mode, uint version) {
 }
 
 // Initialize the data dictionary.
-bool initialize_dictionary(THD *thd, Dictionary_impl *d) {
+bool initialize_dictionary(THD &thd, Dictionary_impl *d) {
   store_predefined_tablespace_metadata(thd);
   if (create_dd_schema(thd) || initialize_dd_properties(thd) ||
       create_tables(thd, nullptr))
@@ -853,10 +846,10 @@ bool initialize_dictionary(THD *thd, Dictionary_impl *d) {
 
   DBUG_EXECUTE_IF(
       "schema_read_only",
-      if (dd::execute_query(*thd, "CREATE SCHEMA schema_read_only") ||
-          dd::execute_query(*thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
-          dd::execute_query(*thd, "CREATE TABLE schema_read_only.t(i INT)") ||
-          dd::execute_query(*thd, "DROP SCHEMA schema_read_only"))
+      if (dd::execute_query(thd, "CREATE SCHEMA schema_read_only") ||
+          dd::execute_query(thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
+          dd::execute_query(thd, "CREATE TABLE schema_read_only.t(i INT)") ||
+          dd::execute_query(thd, "DROP SCHEMA schema_read_only"))
           assert(false););
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::FINISHED);
@@ -887,8 +880,8 @@ bool initialize(THD &thd) {
     operations in the "populate()" methods). Thus, there is no need to
     commit explicitly here.
   */
-  if (DDSE_dict_init(&thd, DICT_INIT_CREATE_FILES, d->get_target_dd_version()) ||
-      initialize_dictionary(&thd, d))
+  if (DDSE_dict_init(thd, DICT_INIT_CREATE_FILES, d->get_target_dd_version()) ||
+      initialize_dictionary(thd, d))
     return true;
 
   assert(d->get_target_dd_version() == d->get_actual_dd_version(thd));
@@ -904,7 +897,7 @@ bool restart_dictionary(THD &thd) {
   assert(d);
   cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (bootstrap::DDSE_dict_init(&thd, DICT_INIT_CHECK_FILES,
+  if (bootstrap::DDSE_dict_init(thd, DICT_INIT_CHECK_FILES,
                                 d->get_target_dd_version())) {
     LogErr(ERROR_LEVEL, ER_DD_SE_INIT_FAILED);
     return true;
@@ -936,15 +929,15 @@ bool restart_dictionary(THD &thd) {
   // Set explicit_defaults_for_timestamp variable for dictionary creation
   thd.variables.explicit_defaults_for_timestamp = true;
 
-  store_predefined_tablespace_metadata(&thd);
+  store_predefined_tablespace_metadata(thd);
 
-  if (create_dd_schema(&thd) || initialize_dd_properties(&thd) ||
-      create_tables(&thd, nullptr) || sync_meta_data(&thd) ||
-      DDSE_dict_recover(&thd, DICT_RECOVERY_RESTART_SERVER,
+  if (create_dd_schema(thd) || initialize_dd_properties(thd) ||
+      create_tables(thd, nullptr) || sync_meta_data(thd) ||
+      DDSE_dict_recover(thd, DICT_RECOVERY_RESTART_SERVER,
                         d->get_actual_dd_version(thd)) ||
       upgrade::do_server_upgrade_checks(thd) || upgrade::upgrade_tables(thd) ||
-      repopulate_charsets_and_collations(&thd) || verify_contents(&thd) ||
-      update_versions(&thd)) {
+      repopulate_charsets_and_collations(thd) || verify_contents(thd) ||
+      update_versions(thd)) {
     bootstrap_error_handler.set_log_error(true);
     thd.pop_internal_handler();
     return true;
@@ -968,7 +961,7 @@ bool restart_dictionary(THD &thd) {
   return false;
 }
 
-bool setup_dd_objects_and_collations(THD *thd) {
+bool setup_dd_objects_and_collations(THD &thd) {
   // Continue with server startup.
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::CREATED_TABLES);
@@ -977,15 +970,15 @@ bool setup_dd_objects_and_collations(THD *thd) {
     Set tx_read_only to false to allow installing DD tables even
     if the server is started with --transaction-read-only=true.
   */
-  thd->variables.transaction_read_only = false;
-  thd->tx_read_only = false;
+  thd.variables.transaction_read_only = false;
+  thd.tx_read_only = false;
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
-  Dictionary_impl *d = dd::Dictionary_impl::instance();
+  auto *d = dd::Dictionary_impl::instance();
   assert(d);
 
-  assert(d->get_target_dd_version() == d->get_actual_dd_version(*thd));
+  assert(d->get_target_dd_version() == d->get_actual_dd_version(thd));
 
   /*
     In this context, we initialize the target tables directly since this
@@ -998,24 +991,23 @@ bool setup_dd_objects_and_collations(THD *thd) {
   }
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::FINISHED);
-  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(*thd));
+  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(thd));
 
   return false;
 }
 
 }  // namespace bootstrap
 
-void store_predefined_tablespace_metadata(THD *thd) {
+void store_predefined_tablespace_metadata(THD &thd) {
   /*
     Create dd::Tablespace objects and store them (which will add their meta
     data to the storage adapter registry of DD entities). The tablespaces
     are already created physically in the DDSE, so we only need to create
     the corresponding meta data.
   */
-  for (System_tablespaces::Const_iterator it =
-           System_tablespaces::instance()->begin();
+  for (auto it = System_tablespaces::instance()->begin();
        it != System_tablespaces::instance()->end(); ++it) {
-    const Plugin_tablespace *tablespace_def = (*it)->entity();
+    const auto *tablespace_def = (*it)->entity();
 
     // Create the dd::Tablespace object.
     std::unique_ptr<Tablespace> tablespace(dd::create_object<Tablespace>());
@@ -1025,13 +1017,12 @@ void store_predefined_tablespace_metadata(THD *thd) {
     tablespace->set_engine(tablespace_def->get_engine());
 
     // Loop over the tablespace files, create dd::Tablespace_file objects.
-    List<const Plugin_tablespace::Plugin_tablespace_file> files =
-        tablespace_def->get_files();
+    auto files = tablespace_def->get_files();
     List_iterator<const Plugin_tablespace::Plugin_tablespace_file> file_it(
         files);
     const Plugin_tablespace::Plugin_tablespace_file *file = nullptr;
     while ((file = file_it++)) {
-      Tablespace_file *space_file = tablespace->add_file();
+      auto *space_file = tablespace->add_file();
       space_file->set_filename(file->get_name());
       space_file->set_se_private_data(file->get_se_private_data());
     }
@@ -1046,26 +1037,26 @@ void store_predefined_tablespace_metadata(THD *thd) {
       DD cache usage during bootstrap. Thus, we call the storage adapter
       directly instead of going through the dictionary client.
     */
-    dd::cache::Storage_adapter::instance()->store(thd, tablespace.get());
+    dd::cache::Storage_adapter::instance()->store(&thd, tablespace.get());
   }
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::CREATED_TABLESPACES);
 }
 
-bool create_dd_schema(THD *thd) {
+bool create_dd_schema(THD &thd) {
   return dd::execute_query(
-             *thd, dd::String_type("CREATE SCHEMA ") +
+             thd, dd::String_type("CREATE SCHEMA ") +
                       dd::String_type(MYSQL_SCHEMA_NAME.str) +
                       dd::String_type(" DEFAULT COLLATE ") +
                       dd::String_type(default_charset_info->m_coll_name)) ||
-         dd::execute_query(*thd, dd::String_type("USE ") +
+         dd::execute_query(thd, dd::String_type("USE ") +
                                     dd::String_type(MYSQL_SCHEMA_NAME.str));
 }
 
-bool getprop(THD *thd, const char *key, uint *value, bool silent = false,
+bool getprop(THD &thd, const char *key, uint *value, bool silent = false,
              loglevel level = ERROR_LEVEL) {
   bool exists = false;
-  if (dd::tables::DD_properties::instance().get(*thd, key, value, &exists) ||
+  if (dd::tables::DD_properties::instance().get(thd, key, value, &exists) ||
       !exists) {
     /* purecov: begin inspected */
     if (!silent) LogErr(level, ER_FAILED_GET_DD_PROPERTY, key);
@@ -1075,10 +1066,10 @@ bool getprop(THD *thd, const char *key, uint *value, bool silent = false,
   return false;
 }
 
-bool getprop(THD *thd, const char *key, String_type *value, bool silent = false,
+bool getprop(THD &thd, const char *key, String_type *value, bool silent = false,
              loglevel level = ERROR_LEVEL) {
   bool exists = false;
-  if (dd::tables::DD_properties::instance().get(*thd, key, value, &exists) ||
+  if (dd::tables::DD_properties::instance().get(thd, key, value, &exists) ||
       !exists) {
     /* purecov: begin inspected */
     if (!silent) LogErr(level, ER_FAILED_GET_DD_PROPERTY, key);
@@ -1088,8 +1079,8 @@ bool getprop(THD *thd, const char *key, String_type *value, bool silent = false,
   return false;
 }
 
-bool setprop(THD *thd, const char *key, const uint value, bool silent = false) {
-  if (dd::tables::DD_properties::instance().set(*thd, key, value)) {
+bool setprop(THD &thd, const char *key, const uint value, bool silent = false) {
+  if (dd::tables::DD_properties::instance().set(thd, key, value)) {
     /* purecov: begin inspected */
     if (!silent) LogErr(ERROR_LEVEL, ER_FAILED_SET_DD_PROPERTY, key);
     return true;
@@ -1098,9 +1089,9 @@ bool setprop(THD *thd, const char *key, const uint value, bool silent = false) {
   return false;
 }
 
-bool setprop(THD *thd, const char *key, const String_type &value,
+bool setprop(THD &thd, const char *key, const String_type &value,
              bool silent = false) {
-  if (dd::tables::DD_properties::instance().set(*thd, key, value)) {
+  if (dd::tables::DD_properties::instance().set(thd, key, value)) {
     /* purecov: begin inspected */
     if (!silent) LogErr(ERROR_LEVEL, ER_FAILED_SET_DD_PROPERTY, key);
     return true;
@@ -1109,11 +1100,11 @@ bool setprop(THD *thd, const char *key, const String_type &value,
   return false;
 }
 
-bool initialize_dd_properties(THD *thd) {
+bool initialize_dd_properties(THD &thd) {
   // Create the dd_properties table.
-  const Object_table_definition *dd_properties_def =
+  const auto *dd_properties_def =
       dd::tables::DD_properties::instance().target_table_definition();
-  if (dd::execute_query(*thd, dd_properties_def->get_ddl())) return true;
+  if (dd::execute_query(thd, dd_properties_def->get_ddl())) return true;
 
   /*
     We can now decide which version number we will use for the DD, and
@@ -1136,19 +1127,19 @@ bool initialize_dd_properties(THD *thd) {
     */
     bool exists = false;
     if (dd::tables::DD_properties::instance().get(
-            *thd, "DD_VERSION", &actual_dd_version, &exists) ||
+            thd, "DD_VERSION", &actual_dd_version, &exists) ||
         !exists) {
       LogErr(ERROR_LEVEL, ER_DD_NO_VERSION_FOUND);
       return true;
     }
 
     if (dd::tables::DD_properties::instance().get(
-            *thd, "MYSQLD_VERSION", &actual_server_version, &exists) ||
+            thd, "MYSQLD_VERSION", &actual_server_version, &exists) ||
         !exists)
       return true;
 
     if (dd::tables::DD_properties::instance().get(
-            *thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
+            thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
             &exists) ||
         !exists)
       upgraded_server_version = actual_server_version;
@@ -1227,7 +1218,7 @@ bool initialize_dd_properties(THD *thd) {
 
         uint minor_downgrade_threshold = 0;
         if (dd::tables::DD_properties::instance().get(
-                *thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
+                thd, "MINOR_DOWNGRADE_THRESHOLD", &minor_downgrade_threshold,
                 &exists) ||
             !exists || minor_downgrade_threshold > dd::DD_VERSION) {
           LogErr(ERROR_LEVEL, ER_DD_MINOR_DOWNGRADE_VERSION_NOT_SUPPORTED,
@@ -1282,7 +1273,7 @@ bool initialize_dd_properties(THD *thd) {
     */
     uint actual_lctn = 0;
     exists = false;
-    if (dd::tables::DD_properties::instance().get(*thd, "LCTN", &actual_lctn,
+    if (dd::tables::DD_properties::instance().get(thd, "LCTN", &actual_lctn,
                                                   &exists) ||
         !exists) {
       LogErr(WARNING_LEVEL, ER_LCTN_NOT_FOUND, lower_case_table_names);
@@ -1356,9 +1347,9 @@ bool is_non_inert_dd_or_ddse_table(System_tables::Types table_type) {
          table_type == System_tables::Types::DDSE_PROTECTED;
 }
 
-bool create_tables(THD *thd, const std::set<String_type> *create_set) {
+bool create_tables(THD &thd, const std::set<String_type> *create_set) {
   // Turn off FK checks, this is needed since we have cyclic FKs.
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0")) return true;
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 0")) return true;
 
   /*
     Decide whether we should create actual or target tables. For plain
@@ -1381,7 +1372,7 @@ bool create_tables(THD *thd, const std::set<String_type> *create_set) {
     order to get hold of e.g. version information.
   */
   bool error = false;
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end() && !error; ++it) {
     if (is_non_inert_dd_or_ddse_table((*it)->property())) {
       /*
@@ -1403,7 +1394,7 @@ bool create_tables(THD *thd, const std::set<String_type> *create_set) {
   }
 
   // Turn FK checks back on.
-  if (error || dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 1")) return true;
+  if (error || dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 1")) return true;
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::CREATED_TABLES);
@@ -1411,7 +1402,7 @@ bool create_tables(THD *thd, const std::set<String_type> *create_set) {
   return false;
 }
 
-bool sync_meta_data(THD *thd) {
+bool sync_meta_data(THD &thd) {
   // Acquire exclusive meta data locks for the relevant DD objects.
   if (acquire_exclusive_mdl(thd)) return true;
 
@@ -1420,7 +1411,7 @@ bool sync_meta_data(THD *thd) {
       Use a scoped auto releaser to make sure the cached objects are released
       before the shared cache is reset.
     */
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
     /*
       First, we acquire the DD schema and tablespace and keep them in
@@ -1435,22 +1426,22 @@ bool sync_meta_data(THD *thd) {
 
     const Schema *dd_schema = nullptr;
     const Tablespace *dd_tspace = nullptr;
-    if (thd->dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
-                                  &dd_schema) ||
-        thd->dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
-                                  &dd_tspace))
-      return dd::end_transaction(*thd, true);
+    if (thd.dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
+                                 &dd_schema) ||
+        thd.dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
+                                 &dd_tspace))
+      return dd::end_transaction(thd, true);
 
     std::vector<Table *> dd_tables;  // Owned by the shared cache.
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end(); ++it) {
       // Skip extraneous tables during minor downgrade.
       if ((*it)->entity() == nullptr) continue;
 
       const dd::Table *dd_table = nullptr;
-      if (thd->dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
-                                    (*it)->entity()->name(), &dd_table))
-        return dd::end_transaction(*thd, true);
+      if (thd.dd_client()->acquire(MYSQL_SCHEMA_NAME.str,
+                                   (*it)->entity()->name(), &dd_table))
+        return dd::end_transaction(thd, true);
       dd_tables.push_back(const_cast<Table *>(dd_table));
     }
 
@@ -1464,10 +1455,10 @@ bool sync_meta_data(THD *thd) {
     const Tablespace *tmp_tspace = nullptr;
 
     if (dd::cache::Storage_adapter::instance()->get(
-            thd, schema_key, ISO_READ_COMMITTED, true, &tmp_schema) ||
+            &thd, schema_key, ISO_READ_COMMITTED, true, &tmp_schema) ||
         dd::cache::Storage_adapter::instance()->get(
-            thd, tspace_key, ISO_READ_COMMITTED, true, &tmp_tspace))
-      return dd::end_transaction(*thd, true);
+            &thd, tspace_key, ISO_READ_COMMITTED, true, &tmp_tspace))
+      return dd::end_transaction(thd, true);
 
     assert(tmp_schema != nullptr && tmp_tspace != nullptr);
     std::unique_ptr<Schema> persisted_dd_schema(
@@ -1487,7 +1478,7 @@ bool sync_meta_data(THD *thd) {
 
     // Get the persisted DD table objects into a vector.
     std::vector<std::unique_ptr<Table_impl>> persisted_dd_tables;
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end(); ++it) {
       // Skip extraneous tables during minor downgrade.
       if ((*it)->entity() == nullptr) continue;
@@ -1498,8 +1489,8 @@ bool sync_meta_data(THD *thd) {
                                       (*it)->entity()->name());
 
       if (dd::cache::Storage_adapter::instance()->get(
-              thd, table_key, ISO_READ_COMMITTED, true, &dd_table))
-        return dd::end_transaction(*thd, true);
+              &thd, table_key, ISO_READ_COMMITTED, true, &dd_table))
+        return dd::end_transaction(thd, true);
 
       std::unique_ptr<Table_impl> persisted_dd_table(
           dynamic_cast<Table_impl *>(const_cast<Abstract_table *>(dd_table)));
@@ -1507,15 +1498,14 @@ bool sync_meta_data(THD *thd) {
     }
 
     // Drop the tablespaces with type PREDEFINED_DDSE from the storage adapter.
-    for (System_tablespaces::Const_iterator it =
-             System_tablespaces::instance()->begin(
-                 System_tablespaces::Types::PREDEFINED_DDSE);
+    for (auto it = System_tablespaces::instance()->begin(
+             System_tablespaces::Types::PREDEFINED_DDSE);
          it != System_tablespaces::instance()->end();
          it = System_tablespaces::instance()->next(
              it, System_tablespaces::Types::PREDEFINED_DDSE)) {
       const Tablespace *tspace = nullptr;
-      if (thd->dd_client()->acquire((*it)->entity()->get_name(), &tspace))
-        return dd::end_transaction(*thd, true);
+      if (thd.dd_client()->acquire((*it)->entity()->get_name(), &tspace))
+        return dd::end_transaction(thd, true);
 
       /*
         There is a possibility of the InnoDB system tablespace being extended by
@@ -1532,8 +1522,9 @@ bool sync_meta_data(THD *thd) {
       const Tablespace *predef_tspace = nullptr;
 
       if (dd::cache::Storage_adapter::instance()->get(
-              thd, predef_tspace_key, ISO_READ_COMMITTED, true, &predef_tspace))
-        return dd::end_transaction(*thd, true);
+              &thd, predef_tspace_key, ISO_READ_COMMITTED, true,
+              &predef_tspace))
+        return dd::end_transaction(thd, true);
 
       std::unique_ptr<Tablespace> predef_tspace_persist(
           const_cast<Tablespace *>(predef_tspace));
@@ -1562,12 +1553,12 @@ bool sync_meta_data(THD *thd) {
           }
         }
         dd::cache::Storage_adapter::instance()->store(
-            thd, predef_tspace_persist.get());
+            &thd, predef_tspace_persist.get());
         DBUG_PRINT("info", ("Persisted metadata for additional datafile(s) "
                             "added to the predefined tablespace %s",
                             predef_tspace_persist->name().c_str()));
       }
-      dd::cache::Storage_adapter::instance()->core_drop(thd, tspace);
+      dd::cache::Storage_adapter::instance()->core_drop(&thd, tspace);
     }
     /*
       We have now populated the shared cache with the core objects. The
@@ -1586,13 +1577,13 @@ bool sync_meta_data(THD *thd) {
       match the persisted objects. First, we update the core registry with
       the persisted DD schema and tablespace.
     */
-    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_schema);
+    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_schema);
     dd::cache::Storage_adapter::instance()->core_store(
-        thd, persisted_dd_schema.get());
+        &thd, persisted_dd_schema.get());
 
-    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_tspace);
+    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_tspace);
     dd::cache::Storage_adapter::instance()->core_store(
-        thd, persisted_dd_tspace.get());
+        &thd, persisted_dd_tspace.get());
 
     // Make sure the IDs after storing are as expected.
     assert(persisted_dd_schema->id() == 1);
@@ -1602,8 +1593,8 @@ bool sync_meta_data(THD *thd) {
       Finally, we update the core registry of the DD tables. This must be
       done in two loops to avoid issues related to overlapping ID sequences.
     */
-    std::vector<Table *>::const_iterator table_it = dd_tables.begin();
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    auto table_it = dd_tables.begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end() && table_it != dd_tables.end();
          ++it, ++table_it) {
       /*
@@ -1613,13 +1604,12 @@ bool sync_meta_data(THD *thd) {
       */
       if ((*table_it) != nullptr) {
         assert((*it)->entity()->name() == (*table_it)->name());
-        dd::cache::Storage_adapter::instance()->core_drop(thd, *table_it);
+        dd::cache::Storage_adapter::instance()->core_drop(&thd, *table_it);
       }
     }
 
-    std::vector<std::unique_ptr<Table_impl>>::const_iterator persisted_it =
-        persisted_dd_tables.begin();
-    for (System_tables::Const_iterator it = System_tables::instance()->begin();
+    auto persisted_it = persisted_dd_tables.begin();
+    for (auto it = System_tables::instance()->begin();
          it != System_tables::instance()->end() &&
          persisted_it != persisted_dd_tables.end();
          ++it, ++persisted_it) {
@@ -1632,7 +1622,7 @@ bool sync_meta_data(THD *thd) {
 
       if ((*it)->property() == System_tables::Types::CORE) {
         dd::cache::Storage_adapter::instance()->core_store(
-            thd, static_cast<Table *>((*persisted_it).get()));
+            &thd, static_cast<Table *>((*persisted_it).get()));
       }
     }
   }
@@ -1645,29 +1635,29 @@ bool sync_meta_data(THD *thd) {
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::SYNCED);
 
   // Commit and flush tables to force re-opening using the refreshed meta data.
-  if (dd::end_transaction(*thd, false) || dd::execute_query(*thd, "FLUSH TABLES"))
+  if (dd::end_transaction(thd, false) || dd::execute_query(thd, "FLUSH TABLES"))
     return true;
 
   // Get hold of the temporary actual and target schema names.
   String_type target_schema_name;
   bool target_schema_exists = false;
-  if (dd::tables::DD_properties::instance().get(*thd, "UPGRADE_TARGET_SCHEMA",
+  if (dd::tables::DD_properties::instance().get(thd, "UPGRADE_TARGET_SCHEMA",
                                                 &target_schema_name,
                                                 &target_schema_exists))
     return true;
 
   String_type actual_schema_name;
   bool actual_schema_exists = false;
-  if (dd::tables::DD_properties::instance().get(*thd, "UPGRADE_ACTUAL_SCHEMA",
+  if (dd::tables::DD_properties::instance().get(thd, "UPGRADE_ACTUAL_SCHEMA",
                                                 &actual_schema_name,
                                                 &actual_schema_exists))
     return true;
 
   // Reset the DDSE local dictionary cache.
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->dict_cache_reset == nullptr) return true;
 
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end(); ++it) {
     // Skip extraneous tables during minor downgrade.
     if ((*it)->entity() == nullptr) continue;
@@ -1693,13 +1683,13 @@ bool sync_meta_data(THD *thd) {
   if (target_schema_exists && !target_schema_name.empty()) {
     std::stringstream ss;
     ss << "DROP SCHEMA IF EXISTS " << target_schema_name;
-    if (dd::execute_query(*thd, ss.str().c_str())) return true;
+    if (dd::execute_query(thd, ss.str().c_str())) return true;
   }
 
   if (actual_schema_exists && !actual_schema_name.empty()) {
     std::stringstream ss;
     ss << "DROP SCHEMA IF EXISTS " << actual_schema_name;
-    if (dd::execute_query(*thd, ss.str().c_str())) return true;
+    if (dd::execute_query(thd, ss.str().c_str())) return true;
   }
 
   /*
@@ -1707,20 +1697,20 @@ bool sync_meta_data(THD *thd) {
    at this stage. Go ahead and remove the schema keys.
   */
   if (actual_schema_exists)
-    (void)dd::tables::DD_properties::instance().remove(*thd,
+    (void)dd::tables::DD_properties::instance().remove(thd,
                                                        "UPGRADE_ACTUAL_SCHEMA");
 
   if (target_schema_exists)
-    (void)dd::tables::DD_properties::instance().remove(*thd,
+    (void)dd::tables::DD_properties::instance().remove(thd,
                                                        "UPGRADE_TARGET_SCHEMA");
 
   if (actual_schema_exists || target_schema_exists)
-    return dd::end_transaction(*thd, false);
+    return dd::end_transaction(thd, false);
 
   return false;
 }
 
-bool update_properties(THD *thd, const std::set<String_type> *create_set,
+bool update_properties(THD &thd, const std::set<String_type> *create_set,
                        const std::set<String_type> *remove_set,
                        const String_type &target_table_schema_name) {
   /*
@@ -1730,8 +1720,8 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
   std::unique_ptr<dd::Properties> system_tables_props(
       dd::Properties::parse_properties(""));
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  for (System_tables::Const_iterator it = System_tables::instance()->begin();
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  for (auto it = System_tables::instance()->begin();
        it != System_tables::instance()->end(); ++it) {
     if (is_non_inert_dd_or_ddse_table((*it)->property())) {
       /*
@@ -1739,8 +1729,7 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
         will have a corresponding Object_table.
       */
       assert((*it)->entity() != nullptr);
-      const Object_table_definition *table_def =
-          (*it)->entity()->target_table_definition();
+      const auto *table_def = (*it)->entity()->target_table_definition();
 
       // May be null for abandoned tables, which should be skipped.
       if (table_def == nullptr) {
@@ -1773,9 +1762,9 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
         Note that we must acquire it from the appropriate schema.
       */
       const dd::Table *dd_table = nullptr;
-      if (thd->dd_client()->acquire(table_schema_name, (*it)->entity()->name(),
-                                    &dd_table))
-        return dd::end_transaction(*thd, true);
+      if (thd.dd_client()->acquire(table_schema_name, (*it)->entity()->name(),
+                                   &dd_table))
+        return dd::end_transaction(thd, true);
 
       // All non-abandoned tables should have a table object present.
       assert(dd_table != nullptr);
@@ -1822,9 +1811,9 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
       system_tables_props->set(dd_table->name(), tbl_props->raw_string());
     }
   }
-  if (dd::tables::DD_properties::instance().set(*thd, "SYSTEM_TABLES",
+  if (dd::tables::DD_properties::instance().set(thd, "SYSTEM_TABLES",
                                                 *system_tables_props.get()))
-    return dd::end_transaction(*thd, true);
+    return dd::end_transaction(thd, true);
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::STORED_DD_META_DATA);
@@ -1833,7 +1822,7 @@ bool update_properties(THD *thd, const std::set<String_type> *create_set,
   return false;
 }
 
-bool update_versions(THD *thd) {
+bool update_versions(THD &thd) {
   /*
     During initialize, store the DD version number, the LCTN used, and the
     mysqld server version.
@@ -1851,7 +1840,7 @@ bool update_versions(THD *thd) {
         setprop(thd, "MYSQLD_VERSION_LO", MYSQL_VERSION_ID) ||
         setprop(thd, "MYSQLD_VERSION_HI", MYSQL_VERSION_ID) ||
         setprop(thd, "MYSQLD_VERSION", MYSQL_VERSION_ID))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     if (setprop(thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID)) return true;
     bootstrap::DD_bootstrap_ctx::instance().set_upgraded_server_version(
@@ -1865,7 +1854,7 @@ bool update_versions(THD *thd) {
     if (getprop(thd, "MYSQLD_VERSION_LO", &mysqld_version_lo) ||
         getprop(thd, "MYSQLD_VERSION_HI", &mysqld_version_hi) ||
         getprop(thd, "MYSQLD_VERSION", &mysqld_version))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     if (getprop(thd, "MYSQLD_VERSION_UPGRADED", &upgraded_server_version,
                 true)) {
@@ -1885,7 +1874,7 @@ bool update_versions(THD *thd) {
           setprop(thd, "SERVER_DOWNGRADE_THRESHOLD",
                   SERVER_DOWNGRADE_THRESHOLD) ||
           setprop(thd, "SERVER_UPGRADE_THRESHOLD", SERVER_UPGRADE_THRESHOLD))))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     /*
       Update the SDI version number in case of upgrade.
@@ -1895,7 +1884,7 @@ bool update_versions(THD *thd) {
     if (getprop(thd, "SDI_VERSION", &stored_sdi_version) ||
         (stored_sdi_version < dd::SDI_VERSION &&
          setprop(thd, "SDI_VERSION", dd::SDI_VERSION)))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     /*
       Update the DD version number in case of upgrade.
@@ -1905,7 +1894,7 @@ bool update_versions(THD *thd) {
     if (getprop(thd, "DD_VERSION", &dd_version) ||
         (dd_version < dd::DD_VERSION &&
          setprop(thd, "DD_VERSION", dd::DD_VERSION)))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     /*
       Update the minor downgrade threshold in case of upgrade.
@@ -1915,7 +1904,7 @@ bool update_versions(THD *thd) {
     if (dd_version < dd::DD_VERSION &&
         setprop(thd, "MINOR_DOWNGRADE_THRESHOLD",
                 dd::DD_VERSION_MINOR_DOWNGRADE_THRESHOLD))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
   }
 
   /*
@@ -1925,13 +1914,13 @@ bool update_versions(THD *thd) {
     back in case of an abort, so this better be the last step we
     do before committing.
   */
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade() ||
       bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade()) {
     if (ddse->dict_set_server_version == nullptr ||
         ddse->dict_set_server_version()) {
       LogErr(ERROR_LEVEL, ER_CANNOT_SET_SERVER_VERSION_IN_TABLESPACE_HEADER);
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
   }
 
@@ -1957,7 +1946,7 @@ bool update_versions(THD *thd) {
   /*
     During upgrade, this will commit the swap of the old and new DD tables.
   */
-  return dd::end_transaction(*thd, false);
+  return dd::end_transaction(thd, false);
 }
 
 }  // namespace dd
