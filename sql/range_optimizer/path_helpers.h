@@ -456,13 +456,13 @@ inline void trace_basic_info(THD &thd, const AccessPath *path,
       trace_basic_info_index_range_scan(thd, path, param, trace_object);
       break;
     case AccessPath::INDEX_MERGE:
-      trace_basic_info_index_merge(&thd, path, param, trace_object);
+      trace_basic_info_index_merge(thd, path, param, trace_object);
       break;
     case AccessPath::ROWID_INTERSECTION:
-      trace_basic_info_rowid_intersection(&thd, path, param, trace_object);
+      trace_basic_info_rowid_intersection(thd, path, param, trace_object);
       break;
     case AccessPath::ROWID_UNION:
-      trace_basic_info_rowid_union(&thd, path, param, trace_object);
+      trace_basic_info_rowid_union(thd, path, param, trace_object);
       break;
     case AccessPath::INDEX_SKIP_SCAN:
       trace_basic_info_index_skip_scan(thd, path, param, trace_object);
