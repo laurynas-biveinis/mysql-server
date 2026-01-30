@@ -4176,7 +4176,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             goto error;
           /* Conditionally writes to binlog */
           res = mysql_routine_grant(
-              thd, all_tables, lex_type_to_acl_type(lex->type), lex->users_list,
+              *thd, all_tables, lex_type_to_acl_type(lex->type), lex->users_list,
               grants, lex->sql_command == SQLCOM_REVOKE, true,
               lex->all_privileges);
           if (!res) my_ok(*thd);

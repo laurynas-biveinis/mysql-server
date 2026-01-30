@@ -2944,7 +2944,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
   @retval true An error occurred.
 */
 
-bool mysql_routine_grant(THD *thd, Table_ref *table_list,
+bool mysql_routine_grant(THD &thd, Table_ref *table_list,
                          Acl_type routine_acl_type, List<LEX_USER> &user_list,
                          Access_bitmask rights, bool revoke_grant,
                          bool write_to_binlog, bool all_current_privileges) {
@@ -2971,7 +2971,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
   }
 
   if (!revoke_grant) {
-    if (sp_exist_routines(*thd, table_list,
+    if (sp_exist_routines(thd, table_list,
                           acl_type_to_enum_sp_type(routine_acl_type)))
       return true;
   }
@@ -2982,25 +2982,25 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, user_list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, user_list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    MEM_ROOT *old_root = thd->mem_root;
-    thd->mem_root = &memex;
+    MEM_ROOT *old_root = thd.mem_root;
+    thd.mem_root = &memex;
 
     DBUG_PRINT("info", ("now time to iterate and add users"));
 
@@ -3008,14 +3008,14 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
       int error;
       GRANT_NAME *grant_name;
 
-      if (!(Str = get_current_user(*thd, tmp_Str))) {
+      if (!(Str = get_current_user(thd, tmp_Str))) {
         result = true;
         continue;
       }
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              thd, Str, what_to_set, false, false,
+              &thd, Str, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         result = true;
@@ -3027,7 +3027,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
         existing_users.insert(tmp_Str);
 
       db_name = table_list->db;
-      if (write_to_binlog) thd->add_to_binlog_accessed_dbs(db_name);
+      if (write_to_binlog) thd.add_to_binlog_accessed_dbs(db_name);
       table_name = table_list->table_name;
       grant_name =
           routine_hash_search(Str->host.str, NullS, db_name, Str->user.str,
@@ -3035,11 +3035,11 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
       if (!grant_name) {
         if (revoke_grant) {
           result = report_missing_user_grant_message(
-              thd, (this_user ? true : false), Str->user.str, Str->host.str,
+              &thd, (this_user ? true : false), Str->user.str, Str->host.str,
               table_name, ER_NONEXISTING_PROC_GRANT);
           continue;
         }
-        grant_name = new (thd->mem_root) GRANT_NAME(
+        grant_name = new (thd.mem_root) GRANT_NAME(
             Str->host.str, db_name, Str->user.str, table_name, rights, true);
         if (!grant_name) {
           result = true;
@@ -3059,7 +3059,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
               unique_ptr_destroy_only<GRANT_NAME>(grant_name));
       }
 
-      if ((error = replace_routine_table(thd, grant_name, tables[4].table, *Str,
+      if ((error = replace_routine_table(&thd, grant_name, tables[4].table, *Str,
                                          db_name, table_name, routine_acl_type,
                                          rights, revoke_grant,
                                          all_current_privileges))) {
@@ -3069,7 +3069,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
         continue;
       }
     }
-    thd->mem_root = old_root;
+    thd.mem_root = old_root;
 
     /*
       mysql_routine_grant can be called in following scenarios:
@@ -3089,21 +3089,21 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
 
       So assert for the same.
     */
-    assert(!result || thd->is_error() ||
-           thd->lex->sql_command == SQLCOM_CREATE_PROCEDURE ||
-           thd->lex->sql_command == SQLCOM_CREATE_SPFUNCTION);
+    assert(!result || thd.is_error() ||
+           thd.lex->sql_command == SQLCOM_CREATE_PROCEDURE ||
+           thd.lex->sql_command == SQLCOM_CREATE_SPFUNCTION);
 
-    result = log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
+    result = log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
                                     result, write_to_binlog);
 
     {
       /* Notify audit plugin. We will ignore the return value. */
       for (LEX_USER *one_user : existing_users) {
         LEX_USER *existing_user;
-        if ((existing_user = get_current_user(*thd, one_user)))
+        if ((existing_user = get_current_user(thd, one_user)))
           mysql_event_tracking_authentication_notify(
-              thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-              thd->is_error(), existing_user->user.str, existing_user->host.str,
+              &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+              thd.is_error(), existing_user->user.str, existing_user->host.str,
               existing_user->first_factor_auth_info.plugin.str,
               is_role_id(existing_user), nullptr, nullptr);
       }
@@ -3113,7 +3113,7 @@ bool mysql_routine_grant(THD *thd, Table_ref *table_list,
 
   /* Notify storage engines */
   if (write_to_binlog && !result) {
-    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
+    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
                      &user_list);
   }
 
@@ -5511,7 +5511,7 @@ bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,
     as all errors will be handled later.
   */
   thd.push_internal_handler(&error_handler);
-  result = mysql_routine_grant(&thd, tables, routine_acl_type, user_list,
+  result = mysql_routine_grant(thd, tables, routine_acl_type, user_list,
                                DEFAULT_CREATE_PROC_ACLS, false, false, false);
   thd.pop_internal_handler();
 end:
