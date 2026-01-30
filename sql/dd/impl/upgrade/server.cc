@@ -447,11 +447,11 @@ class MySQL_check {
   }
 };
 
-bool ignore_error_and_execute(THD *thd, const char *query_ptr,
+bool ignore_error_and_execute(THD &thd, const char *query_ptr,
                               bool print_err = true) {
-  Ed_connection con(thd);
+  Ed_connection con(&thd);
   LEX_STRING str;
-  lex_string_strmake(thd->mem_root, &str, query_ptr, strlen(query_ptr));
+  lex_string_strmake(thd.mem_root, &str, query_ptr, strlen(query_ptr));
 
   // These are the same errors ignored in the mysql_upgrade client
   if (con.execute_direct(str) &&
@@ -477,9 +477,9 @@ bool ignore_error_and_execute(THD *thd, const char *query_ptr,
  */
 static bool reinstall_firewall_procedures(THD &thd, const char *drop_query,
                                           const char *fw_proc[]) {
-  if (!ignore_error_and_execute(&thd, drop_query, false))
+  if (!ignore_error_and_execute(thd, drop_query, false))
     for (auto query = fw_proc; *query != nullptr; query++)
-      if (ignore_error_and_execute(&thd, *query)) return true;
+      if (ignore_error_and_execute(thd, *query)) return true;
 
   return false;
 }
@@ -551,7 +551,7 @@ static bool switch_to_firewall_schema(THD &thd, std::string &fw_schema) {
   command.append(fw_schema);  // forms USE <schema>
 
   if (strcmp("mysql", fw_schema.c_str()))
-    if (ignore_error_and_execute(&thd, command.c_str())) return true;
+    if (ignore_error_and_execute(thd, command.c_str())) return true;
 
   return false;
 }
@@ -595,12 +595,12 @@ static bool upgrade_firewall(THD &thd) {
     // we might have switched to another schema during fw upgrade
     // go back to mysql
     if (fw_schema != "mysql")
-      error |= ignore_error_and_execute(&thd, "USE mysql");
+      error |= ignore_error_and_execute(thd, "USE mysql");
   }
   return error;
 }
 
-bool fix_sys_schema(THD *thd) {
+bool fix_sys_schema(THD &thd) {
   /*
     Re-create SYS schema if:
 
@@ -613,11 +613,11 @@ bool fix_sys_schema(THD *thd) {
     unless it does not exist. This is in line with the old behavior of the
     SYS schema versioning and upgrade.
   */
-  Schema_MDL_locker mdl_handler(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  Schema_MDL_locker mdl_handler(&thd);
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch = nullptr;
   if (mdl_handler.ensure_locked("sys") ||
-      thd->dd_client()->acquire("sys", &sch))
+      thd.dd_client()->acquire("sys", &sch))
     return true;
 
   if (sch != nullptr &&
@@ -640,22 +640,22 @@ bool fix_sys_schema(THD *thd) {
           "CREATE DEFINER = 'mysql.sys'@'localhost' EVENT sys_test_event ON "
           "SCHEDULE EVERY 1 MINUTE ENABLE DO SELECT 1");
       ignore_error_and_execute(thd, "DROP EVENT sys_test_event"););
-  thd->mem_root->Clear();
+  thd.mem_root->Clear();
   return false;
 }
 
-bool fix_mysql_tables(THD *thd) {
+bool fix_mysql_tables(THD &thd) {
   /* Keep system tables as is for LTS downgrade. */
   if (bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade())
     return false;
 
   DBUG_EXECUTE_IF(
       "schema_read_only",
-      if (dd::execute_query(*thd, "CREATE SCHEMA schema_read_only") ||
-          dd::execute_query(*thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
-          dd::execute_query(*thd, "CREATE TABLE schema_read_only.t(i INT)") ||
-          dd::execute_query(*thd, "DROP SCHEMA schema_read_only") ||
-          dd::execute_query(*thd, "CREATE TABLE IF NOT EXISTS S.upgrade(i INT)"))
+      if (dd::execute_query(thd, "CREATE SCHEMA schema_read_only") ||
+          dd::execute_query(thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
+          dd::execute_query(thd, "CREATE TABLE schema_read_only.t(i INT)") ||
+          dd::execute_query(thd, "DROP SCHEMA schema_read_only") ||
+          dd::execute_query(thd, "CREATE TABLE IF NOT EXISTS S.upgrade(i INT)"))
           assert(false););
 
   if (ignore_error_and_execute(thd, "USE mysql")) {
@@ -663,7 +663,7 @@ bool fix_mysql_tables(THD *thd) {
     return true;
   }
 
-  if (upgrade_firewall(*thd)) return true;
+  if (upgrade_firewall(thd)) return true;
 
   LogErr(INFORMATION_LEVEL, ER_SERVER_UPGRADE_MYSQL_TABLES);
   const char **query_ptr;
@@ -679,12 +679,12 @@ bool fix_mysql_tables(THD *thd) {
   return false;
 }
 
-bool upgrade_help_tables(THD *thd) {
+bool upgrade_help_tables(THD &thd) {
   // know if it's upgrade or downgrade
   bool is_downgrade =
       dd::bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade();
 
-  if (dd::execute_query(*thd, "USE mysql")) {
+  if (dd::execute_query(thd, "USE mysql")) {
     LogErr(ERROR_LEVEL, ER_DD_UPGRADE_FAILED_FIND_VALID_DATA_DIR);
     return true;
   }
@@ -696,7 +696,7 @@ bool upgrade_help_tables(THD *thd) {
 
   for (const char **query_ptr = &fill_help_tables[0]; *query_ptr != nullptr;
        query_ptr++)
-    if (dd::execute_query(*thd, *query_ptr)) {
+    if (dd::execute_query(thd, *query_ptr)) {
       LogErr(ERROR_LEVEL,
              is_downgrade ? ER_SERVER_DOWNGRADE_HELP_TABLE_STATUS
                           : ER_SERVER_UPGRADE_HELP_TABLE_STATUS,
@@ -1317,7 +1317,7 @@ bool upgrade_system_schemas(THD &thd) {
 
   bootstrap_error_handler.set_log_error(false);
   bool err =
-      fix_mysql_tables(&thd) || fix_sys_schema(&thd) || upgrade_help_tables(&thd);
+      fix_mysql_tables(thd) || fix_sys_schema(thd) || upgrade_help_tables(thd);
   if (!err) {
     /*
       Initialize structures necessary for federated server from mysql.servers
