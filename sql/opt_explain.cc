@@ -2131,7 +2131,7 @@ static bool ExplainIterator(THD &ethd, const THD &query_thd,
   }
 
   {
-    const auto explain = PrintQueryPlan(&ethd, &query_thd, unit);
+    const auto explain = PrintQueryPlan(ethd, query_thd, unit);
     if (explain.empty()) {
       my_error(ER_INTERNAL_ERROR, MYF(0), "Failed to print query plan");
       return true;

@@ -2205,7 +2205,7 @@ static std::string GetQueryType(THD::Query_plan const *query_plan) {
   }
 }
 
-std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
+std::string PrintQueryPlan(THD &ethd, const THD &query_thd,
                            Query_expression *unit) {
   JOIN *join = nullptr;
   bool is_root_of_join = (unit != nullptr ? !unit->is_union() : false);
@@ -2218,7 +2218,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
 
   /* Create a Json object for the plan */
   unique_ptr<Json_object> query_plan_obj =
-      ExplainQueryPlan(path, &query_thd->query_plan, join, is_root_of_join);
+      ExplainQueryPlan(path, &query_thd.query_plan, join, is_root_of_join);
   if (query_plan_obj == nullptr) return "";
 
   unique_ptr<Json_object> obj = create_dom_ptr<Json_object>();
@@ -2227,16 +2227,16 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
 
   // Append the (rewritten) query string, if any.
   // Skip this if applicable. See print_query_for_explain() comments.
-  if (ethd == query_thd) {
+  if (&ethd == &query_thd) {
     StringBuffer<1024> str;
-    print_query_for_explain(query_thd, unit, &str);
+    print_query_for_explain(&query_thd, unit, &str);
     if (!str.is_empty()) {
       if (AddMemberToObject<Json_string>(obj, "query", str.ptr(), str.length()))
         return "";
     }
   }
 
-  string query_type = GetQueryType(&query_thd->query_plan);
+  string query_type = GetQueryType(&query_thd.query_plan);
   if (!query_type.empty()) {
     AddMemberToObject<Json_string>(obj, "query_type", query_type);
   }
@@ -2269,7 +2269,7 @@ std::string PrintQueryPlan(THD *ethd, const THD *query_thd,
     Output should be either in json format, or a tree format, depending on
     the specified format
    */
-  return ethd->lex->explain_format->ExplainJsonToString(obj.get());
+  return ethd.lex->explain_format->ExplainJsonToString(obj.get());
 }
 
 /* PrintQueryPlan()
