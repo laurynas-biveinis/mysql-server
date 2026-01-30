@@ -4981,7 +4981,7 @@ bool Table_ref::prepare_view_security_context(THD *thd) {
   if (view_suid) {
     DBUG_PRINT("info", ("This table is suid view => load contest"));
     assert(view && view_sctx);
-    if (acl_getroot(thd, view_sctx, definer.user.str, definer.host.str,
+    if (acl_getroot(*thd, view_sctx, definer.user.str, definer.host.str,
                     definer.host.str, thd->db().str)) {
       if ((thd->lex->sql_command == SQLCOM_SHOW_CREATE) ||
           (thd->lex->sql_command == SQLCOM_SHOW_FIELDS)) {

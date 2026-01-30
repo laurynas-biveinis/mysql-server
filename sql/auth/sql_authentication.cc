@@ -2177,8 +2177,8 @@ static bool send_auth_next_factor_packet(MPVIO_EXT *mpvio, const uchar *data,
 
 /* Return true if there is no users that can match the given host */
 
-bool acl_check_host(THD *thd, const char *host, const char *ip) {
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+bool acl_check_host(THD &thd, const char *host, const char *ip) {
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   if (allow_all_hosts) return false;

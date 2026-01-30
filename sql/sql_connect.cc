@@ -607,7 +607,7 @@ static int check_connection(THD &thd) {
                      ? thd.m_main_security_ctx.host().str
                      : "unknown host"),
                 (main_sctx_ip.length ? main_sctx_ip.str : "unknown ip")));
-    if (acl_check_host(&thd, thd.m_main_security_ctx.host().str,
+    if (acl_check_host(thd, thd.m_main_security_ctx.host().str,
                        main_sctx_ip.str)) {
       /* HOST_CACHE stats updated by acl_check_host(). */
       my_error(ER_HOST_NOT_PRIVILEGED, MYF(0),

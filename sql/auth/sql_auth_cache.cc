@@ -1376,7 +1376,7 @@ static void insert_entry_in_db_cache(THD &thd, acl_entry *entry) {
   @return Database ACL
 */
 
-Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
+Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
                        const char *user, const char *db, bool db_is_pattern) {
   Access_bitmask host_access = ~(Access_bitmask)0, db_access = 0;
   size_t key_length, copy_length;
@@ -1392,7 +1392,7 @@ Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
     Make sure that my_stpcpy() operations do not result in buffer overflow.
   */
   if (copy_length >= ACL_KEY_LENGTH) return 0;
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return db_access;
 
   end = my_stpcpy(
@@ -1446,7 +1446,7 @@ exit:
     entry->length = key_length;
     memcpy((uchar *)entry->key, key, key_length);
     acl_cache_lock.unlock();
-    insert_entry_in_db_cache(*thd, entry);
+    insert_entry_in_db_cache(thd, entry);
   }
   DBUG_PRINT("exit", ("access: 0x%" PRIx32, db_access & host_access));
   return db_access & host_access;
@@ -1531,7 +1531,7 @@ void rebuild_check_host(void) {
     true   Error
 */
 
-bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
+bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db) {
   int res = 1;
   ACL_USER *acl_user = nullptr;
@@ -1558,7 +1558,7 @@ bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
   sctx->assign_priv_user("", 0);
   sctx->assign_priv_host("", 0);
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   /*

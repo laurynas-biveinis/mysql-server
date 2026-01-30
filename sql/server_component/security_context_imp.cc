@@ -179,7 +179,7 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
       if (!tmp_thd) return true;
     }
 
-    retval = acl_getroot(tmp_thd ? tmp_thd : current_thd,
+    retval = acl_getroot(*(tmp_thd ? tmp_thd : current_thd),
                          reinterpret_cast<Security_context *>(ctx), user, host,
                          ip, db)
                  ? true

@@ -118,7 +118,7 @@ bool Role_activation::activate_role_none() {
     checking if user is granted access to current db directly
   */
   const Access_bitmask new_db_access =
-      acl_get(m_thd, m_sctx->host().str, m_sctx->ip().str,
+      acl_get(*m_thd, m_sctx->host().str, m_sctx->ip().str,
               m_sctx->priv_user().str, m_thd->db().str, false);
   m_sctx->cache_current_db_access(new_db_access);
   return false;
@@ -186,7 +186,7 @@ bool Role_activation::activate_role_default() {
   } else {
     m_sctx->checkout_access_maps();
     acl_cache_lock.unlock();
-    new_db_access = acl_get(m_thd, m_sctx->host().str, m_sctx->ip().str,
+    new_db_access = acl_get(*m_thd, m_sctx->host().str, m_sctx->ip().str,
                             m_sctx->priv_user().str, m_thd->db().str, false);
   }
   m_sctx->cache_current_db_access(new_db_access);

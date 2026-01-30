@@ -3242,7 +3242,7 @@ Relay_log_info::initialize_security_context(THD &thd) {
     return enum_priv_checks_status::USER_DATA_CORRUPTED;
 
   if (this->m_privilege_checks_username.length() != 0) {
-    if (acl_getroot(&thd, &thd.m_main_security_ctx,
+    if (acl_getroot(thd, &thd.m_main_security_ctx,
                     this->m_privilege_checks_username.data(),
                     this->m_privilege_checks_hostname.data(), nullptr,
                     nullptr)) {

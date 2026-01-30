@@ -532,7 +532,7 @@ Access_bitmask Restrictions_aggregator_factory::fetch_grantor_db_access(
 */
 Access_bitmask Restrictions_aggregator_factory::fetch_grantee_db_access(
     THD *thd, const ACL_USER *acl_user, const char *db) {
-  return acl_get(thd, acl_user->host.get_host(), acl_user->host.get_host(),
+  return acl_get(*thd, acl_user->host.get_host(), acl_user->host.get_host(),
                  (acl_user->user ? acl_user->user : ""), db, false);
 }
 

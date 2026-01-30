@@ -293,7 +293,7 @@ bool Security_context::change_security_context(
        my_strcasecmp(system_charset_info, definer_host.str,
                      thd->security_context()->priv_host().str));
   if (needs_change || force) {
-    if (acl_getroot(thd, this, definer_user.str, definer_host.str,
+    if (acl_getroot(*thd, this, definer_user.str, definer_host.str,
                     definer_host.str, db)) {
       my_error(ER_NO_SUCH_USER, MYF(0), definer_user.str, definer_host.str);
       return true;
@@ -561,7 +561,7 @@ Access_bitmask Security_context::check_db_level_access(
                         "ACL: %" PRIu32,
                         db, db_access));
   } else {
-    db_access = acl_get(thd, host, ip, user, db, db_is_pattern);
+    db_access = acl_get(*thd, host, ip, user, db, db_is_pattern);
   }
   return db_access;
 }

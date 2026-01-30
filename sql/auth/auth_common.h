@@ -715,7 +715,7 @@ void acl_log_connect(const char *user, const char *host, const char *auth_as,
                      const char *db, THD *thd,
                      enum enum_server_command command);
 int acl_authenticate(THD *thd, enum_server_command command);
-bool acl_check_host(THD *thd, const char *host, const char *ip);
+bool acl_check_host(THD &thd, const char *host, const char *ip);
 
 /*
   User Attributes are the once which are defined during CREATE/ALTER/GRANT
@@ -766,10 +766,10 @@ void grant_free(void);
 bool reload_acl_caches(THD *thd, bool mdl_locked,
                        bool preserve_temporary_account_locking,
                        Lock_state_list *modified_user_lock_state_list);
-Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
+Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
                        const char *user, const char *db, bool db_is_pattern);
 bool is_acl_user(THD &thd, const char *host, const char *user);
-bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
+bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db);
 bool check_acl_tables_intact(THD *thd, bool mdl_locked);
 bool check_acl_tables_intact(THD *thd, Table_ref *tables);
