@@ -2651,7 +2651,7 @@ bool report_missing_user_grant_message(THD *thd, bool user_exists,
     true  error
 */
 
-int mysql_table_grant(THD *thd, Table_ref *table_list,
+int mysql_table_grant(THD &thd, Table_ref *table_list,
                       List<LEX_USER> &user_list, List<LEX_COLUMN> &columns,
                       Access_bitmask rights, bool revoke_grant,
                       bool all_current_privileges) {
@@ -2680,24 +2680,24 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
       class LEX_COLUMN *column;
       List_iterator<LEX_COLUMN> column_iter(columns);
 
-      if (open_tables_for_query(thd, table_list, 0)) return true;
+      if (open_tables_for_query(&thd, table_list, 0)) return true;
 
       if (table_list->is_view() &&
           !table_list->derived_query_expression()->is_prepared()) {
-        const Prepared_stmt_arena_holder ps_arena_holder(thd);
+        const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-        if (table_list->resolve_derived(thd, false))
+        if (table_list->resolve_derived(&thd, false))
           return true; /* purecov: inspected */
 
         // Prepare a readonly (materialized) view for access to columns
-        if (table_list->setup_materialized_derived(thd))
+        if (table_list->setup_materialized_derived(&thd))
           return true; /* purecov: inspected */
       }
       while ((column = column_iter++)) {
         Field *field;
         Find_field_result found;
         if (find_field_in_table_ref(
-                thd, table_list, column->column.ptr(), column->column.length(),
+                &thd, table_list, column->column.ptr(), column->column.length(),
                 column->column.ptr(), nullptr, nullptr,
                 // check that we have the to-be-granted privilege:
                 column->rights, false, &found, &field, nullptr)) {
@@ -2712,7 +2712,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
         assert(field != nullptr);
         column_priv |= column->rights;
       }
-      close_mysql_tables(thd);
+      close_mysql_tables(&thd);
     } else {
       if (!(rights & CREATE_ACL)) {
         // We need at least a shared MDL lock on the table to be allowed
@@ -2720,12 +2720,12 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
         MDL_request mdl_request;
         MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, table_list->db,
                          table_list->table_name, MDL_SHARED, MDL_TRANSACTION);
-        if (thd->mdl_context.acquire_lock(&mdl_request,
-                                          thd->variables.lock_wait_timeout))
+        if (thd.mdl_context.acquire_lock(&mdl_request,
+                                         thd.variables.lock_wait_timeout))
           return true;
 
         bool exists;
-        if (dd::table_exists(thd->dd_client(), table_list->db,
+        if (dd::table_exists(thd.dd_client(), table_list->db,
                              table_list->table_name, &exists))
           return true;
 
@@ -2740,8 +2740,8 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
         char command[128];
         get_privilege_desc(command, sizeof(command), missing_privilege);
         my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), command,
-                 thd->security_context()->priv_user().str,
-                 thd->security_context()->host_or_ip().str, table_list->alias);
+                 thd.security_context()->priv_user().str,
+                 thd.security_context()->host_or_ip().str, table_list->alias);
         return true;
       }
     }
@@ -2753,55 +2753,55 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   /*
     The lock api is depending on the thd->lex variable which needs to be
     re-initialized.
   */
   Query_tables_list backup;
-  thd->lex->reset_n_backup_query_tables_list(&backup);
+  thd.lex->reset_n_backup_query_tables_list(&backup);
   /*
     Restore Query_tables_list::sql_command value, which was reset
     above, as the code writing query to the binary log assumes that
     this value corresponds to the statement being executed.
   */
-  thd->lex->sql_command = backup.sql_command;
+  thd.lex->sql_command = backup.sql_command;
 
   { /* Critical Section */
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
-    if ((ret = open_grant_tables(thd, tables, &transactional_tables))) {
-      thd->lex->restore_backup_query_tables_list(&backup);
+    if ((ret = open_grant_tables(&thd, tables, &transactional_tables))) {
+      thd.lex->restore_backup_query_tables_list(&backup);
       return ret != 1; /* purecov: deadcode */
     }
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    if (check_system_user_privilege(thd, user_list)) {
-      commit_and_close_mysql_tables(thd);
+    if (check_system_user_privilege(&thd, user_list)) {
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
-    MEM_ROOT *old_root = thd->mem_root;
-    thd->mem_root = &memex;
+    MEM_ROOT *old_root = thd.mem_root;
+    thd.mem_root = &memex;
     grant_version++;
 
     while ((tmp_Str = str_list++)) {
       int error;
       GRANT_TABLE *grant_table;
 
-      if (!(Str = get_current_user(*thd, tmp_Str))) {
+      if (!(Str = get_current_user(thd, tmp_Str))) {
         result = true;
         continue;
       }
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              thd, Str, what_to_set, false, false,
+              &thd, Str, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         result = true;
@@ -2813,7 +2813,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
         existing_users.insert(tmp_Str);
 
       db_name = table_list->get_db_name();
-      thd->add_to_binlog_accessed_dbs(db_name);  // collecting db:s for MTS
+      thd.add_to_binlog_accessed_dbs(db_name);  // collecting db:s for MTS
       table_name = table_list->get_table_name();
 
       /* Find/create cached table grant */
@@ -2822,14 +2822,14 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
       if (!grant_table) {
         if (revoke_grant) {
           result = report_missing_user_grant_message(
-              thd, (this_user ? true : false), Str->user.str, Str->host.str,
+              &thd, (this_user ? true : false), Str->user.str, Str->host.str,
               table_list->table_name, ER_NONEXISTING_TABLE_GRANT);
           continue;
         }
 
         DBUG_EXECUTE_IF("mysql_table_grant_out_of_memory",
                         DBUG_SET("+d,simulate_out_of_memory"););
-        grant_table = new (thd->mem_root)
+        grant_table = new (thd.mem_root)
             GRANT_TABLE(Str->host.str, db_name, Str->user.str, table_name,
                         rights, column_priv);
         DBUG_EXECUTE_IF("mysql_table_grant_out_of_memory",
@@ -2874,7 +2874,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
           deleted_grant_table;
 
       if ((error = replace_table_table(
-               thd, grant_table, &deleted_grant_table,
+               &thd, grant_table, &deleted_grant_table,
                tables[ACL_TABLES::TABLE_TABLES_PRIV].table, *Str, db_name,
                table_name, rights, column_priv, revoke_grant,
                all_current_privileges))) {
@@ -2886,7 +2886,7 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
 
       if (tables[3].table) {
         if ((error = replace_column_table(
-                 thd, grant_table, tables[ACL_TABLES::TABLE_COLUMNS_PRIV].table,
+                 &thd, grant_table, tables[ACL_TABLES::TABLE_COLUMNS_PRIV].table,
                  *Str, columns, db_name, table_name, rights, revoke_grant))) {
           result = true;
           if (error < 0) break;
@@ -2895,20 +2895,20 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
         }
       }
     }
-    thd->mem_root = old_root;
+    thd.mem_root = old_root;
 
-    assert(!result || thd->is_error());
+    assert(!result || thd.is_error());
 
-    result = log_and_commit_acl_ddl(thd, transactional_tables);
+    result = log_and_commit_acl_ddl(&thd, transactional_tables);
 
     {
       /* Notify audit plugin. We will ignore the return value. */
       LEX_USER *existing_user;
       for (LEX_USER *one_user : existing_users) {
-        if ((existing_user = get_current_user(*thd, one_user)))
+        if ((existing_user = get_current_user(thd, one_user)))
           mysql_event_tracking_authentication_notify(
-              thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-              thd->is_error(), existing_user->user.str, existing_user->host.str,
+              &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+              thd.is_error(), existing_user->user.str, existing_user->host.str,
               existing_user->first_factor_auth_info.plugin.str,
               is_role_id(existing_user), nullptr, nullptr);
       }
@@ -2917,14 +2917,14 @@ int mysql_table_grant(THD *thd, Table_ref *table_list,
   } /* Critical section */
 
   if (!result) {
-    my_ok(*thd);
+    my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
+    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
                      &user_list);
   }
 
-  thd->lex->restore_backup_query_tables_list(&backup);
-  DEBUG_SYNC(thd, "after_table_grant_revoke");
+  thd.lex->restore_backup_query_tables_list(&backup);
+  DEBUG_SYNC(&thd, "after_table_grant_revoke");
   return result;
 }
 

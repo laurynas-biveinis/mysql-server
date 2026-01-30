@@ -792,7 +792,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table, Acl_type routine_acl_type,
                          List<LEX_USER> &user_list, Access_bitmask rights,
                          bool revoke, bool write_to_binlog,
                          bool all_current_privileges);
-int mysql_table_grant(THD *thd, Table_ref *table, List<LEX_USER> &user_list,
+int mysql_table_grant(THD &thd, Table_ref *table, List<LEX_USER> &user_list,
                       List<LEX_COLUMN> &column_list, Access_bitmask rights,
                       bool revoke, bool all_current_privileges);
 bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
