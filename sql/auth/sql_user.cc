@@ -2203,7 +2203,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
     authentication_plugin.assign(combo->first_factor_auth_info.plugin.str);
     thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
-    ret = replace_user_table(&thd, table, combo, 0, false, false, what_to_set,
+    ret = replace_user_table(thd, table, combo, 0, false, false, what_to_set,
                              nullptr, acl_user->m_mfa);
     thd.variables.sql_mode = old_sql_mode;
 
@@ -2932,7 +2932,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
         continue;
       }
 
-      ret = replace_user_table(&thd, tables[ACL_TABLES::TABLE_USER].table,
+      ret = replace_user_table(thd, tables[ACL_TABLES::TABLE_USER].table,
                                user_name, 0, false, true, what_to_update,
                                nullptr, mfa);
 
@@ -3632,7 +3632,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       }
 
       /* update the mysql.user table */
-      ret = replace_user_table(&thd, tables[ACL_TABLES::TABLE_USER].table,
+      ret = replace_user_table(thd, tables[ACL_TABLES::TABLE_USER].table,
                                user_from, 0, false, false, what_to_alter,
                                nullptr, mfa);
       if (ret) {

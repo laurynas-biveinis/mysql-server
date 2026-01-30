@@ -36,7 +36,7 @@ class Table_ref;
 
 typedef std::unordered_set<std::string> Dynamic_privilege_register;
 
-bool populate_dynamic_privilege_caches(THD *thd, Table_ref *tablelst);
+bool populate_dynamic_privilege_caches(THD &thd, Table_ref *tablelst);
 bool modify_dynamic_privileges_in_table(THD *thd, TABLE *table,
                                         const Auth_id_ref &auth_id,
                                         const LEX_CSTRING &privilege,

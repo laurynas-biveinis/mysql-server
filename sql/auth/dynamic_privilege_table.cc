@@ -107,11 +107,11 @@ bool is_dynamic_privilege_deprecated(const std::string &str) {
     @retval false Success
 */
 
-bool populate_dynamic_privilege_caches(THD *thd, Table_ref *tablelst) {
+bool populate_dynamic_privilege_caches(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
   bool error = false;
-  assert(assert_acl_cache_write_lock(*thd));
-  Acl_table_intact table_intact(thd);
+  assert(assert_acl_cache_write_lock(thd));
+  Acl_table_intact table_intact(&thd);
 
   if (table_intact.check(tablelst[0].table, ACL_TABLES::TABLE_DYNAMIC_PRIV))
     return true;
@@ -119,7 +119,7 @@ bool populate_dynamic_privilege_caches(THD *thd, Table_ref *tablelst) {
   TABLE *table = tablelst[0].table;
   table->use_all_columns();
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) {
     my_error(ER_TABLE_CORRUPT, MYF(0), table->s->db.str,

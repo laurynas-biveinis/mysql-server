@@ -3576,7 +3576,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
         existing_users.insert(target_user);
       what_to_set.m_what |= ACCESS_RIGHTS_ATTR;
       if ((ret = replace_user_table(
-               &thd, tables[ACL_TABLES::TABLE_USER].table, user,
+               thd, tables[ACL_TABLES::TABLE_USER].table, user,
                (!db ? rights : 0), revoke_grant, false, what_to_set,
                &restrictions, (this_user ? this_user->m_mfa : nullptr)))) {
         error = true;
@@ -5271,7 +5271,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
       }
       if (acl_user &&
           (ret = replace_user_table(
-               &thd, tables[ACL_TABLES::TABLE_USER].table, lex_user, rights,
+               thd, tables[ACL_TABLES::TABLE_USER].table, lex_user, rights,
                true, false, what_to_update, &restrictions, acl_user->m_mfa))) {
         result = true;
         if (ret < 0) break;

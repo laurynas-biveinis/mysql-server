@@ -2072,25 +2072,27 @@ Password_lock::Password_lock(Password_lock &&other) {
                   processing subsequent user specified in the ACL statement.
 */
 
-int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
+int replace_user_table(THD &thd, TABLE *table, LEX_USER *combo,
                        Access_bitmask rights, bool revoke_grant,
                        bool can_create_user,
                        acl_table::Pod_user_what_to_update &what_to_update,
                        Restrictions *restrictions /*= nullptr*/,
                        I_multi_factor_auth *mfa /*= nullptr*/) {
   acl_table::Acl_table_user_writer user_table(
-      thd, table, combo, rights, revoke_grant, can_create_user, what_to_update,
+      &thd, table, combo, rights, revoke_grant, can_create_user, what_to_update,
       restrictions, mfa);
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   if (lex->alter_user_attribute !=
       enum_alter_user_attribute::ALTER_USER_COMMENT_NOT_USED) {
     std::string json_blob;
     json_blob.append(lex->alter_user_comment_text.str,
                      lex->alter_user_comment_text.length);
 
-    user_table.replace_user_application_user_metadata([=](TABLE *table_inner) {
-      assert(!thd->is_error());
+    user_table.replace_user_application_user_metadata([&thd, json_blob,
+                                                       lex](TABLE *table_inner) {
+      assert(!thd.is_error());
+      (void)thd;
       if (replace_user_metadata(json_blob,
                                 lex->alter_user_attribute ==
                                     enum_alter_user_attribute::
@@ -2105,7 +2107,7 @@ int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
   acl_table::Acl_table_user_writer_status return_value;
 
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(*thd));
+  assert(assert_acl_cache_write_lock(thd));
 
   return_value = user_table.driver();
 
@@ -2123,7 +2125,7 @@ int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
     MYSQL_TIME password_change_time;
 
     if (builtin_plugin && (update_password || !old_row_exists))
-      thd->variables.time_zone->gmt_sec_to_TIME(
+      thd.variables.time_zone->gmt_sec_to_TIME(
           &password_change_time,
           (my_time_t)return_value.password_change_timestamp.m_tv_sec);
     else
@@ -2140,7 +2142,7 @@ int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
           return_value.password_lock.password_lock_time_days,
           return_value.multi_factor);
     } else
-      acl_insert_user(*thd, combo->user.str, combo->host.str, lex->ssl_type,
+      acl_insert_user(thd, combo->user.str, combo->host.str, lex->ssl_type,
                       lex->ssl_cipher, lex->x509_issuer, lex->x509_subject,
                       &lex->mqh, return_value.updated_rights,
                       combo->first_factor_auth_info.plugin,

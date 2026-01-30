@@ -1979,7 +1979,7 @@ static bool acl_load(THD &thd, Table_ref *tables) {
 
   /* Load dynamic privileges */
   if (tables[3].table) {
-    if (populate_dynamic_privilege_caches(&thd, &tables[3])) {
+    if (populate_dynamic_privilege_caches(thd, &tables[3])) {
       return_val = true;
       goto end;
     }
