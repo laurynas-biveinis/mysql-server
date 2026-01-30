@@ -7529,14 +7529,14 @@ bool IsFinalPredicate(const Predicate &predicate) {
   FILTER access paths for all predicates (not only the final ones) in the entire
   access path tree of the candidates.
  */
-void ApplyFinalPredicatesAndExpandFilters(THD *thd,
+void ApplyFinalPredicatesAndExpandFilters(THD &thd,
                                           const CostingReceiver &receiver,
                                           const JoinHypergraph &graph,
                                           const LogicalOrderings &orderings,
                                           FunctionalDependencySet *fd_set,
                                           AccessPathArray *root_candidates) {
-  if (TraceStarted(thd)) {
-    Trace(thd) << "Adding final predicates\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "Adding final predicates\n";
   }
 
   // Add any functional dependencies that are activated by the predicate.
@@ -7555,7 +7555,7 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
       double init_once_cost = 0.0;
 
       MutableOverflowBitset filter_predicates =
-          path.filter_predicates.Clone(thd->mem_root);
+          path.filter_predicates.Clone(thd.mem_root);
 
       // Apply any predicates that don't belong to any
       // specific table, or which are nondeterministic.
@@ -7564,7 +7564,7 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
         if (IsFinalPredicate(predicate)) {
           filter_predicates.SetBit(i);
           FilterCost cost =
-              EstimateFilterCost(*thd, root_path->num_output_rows(),
+              EstimateFilterCost(thd, root_path->num_output_rows(),
                                  predicate.contained_subqueries);
           if (materialize_subqueries) {
             path.set_cost(path.cost() + cost.cost_if_materialized);
@@ -7585,7 +7585,7 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
       // Now that we have decided on a full plan, expand all the applied filter
       // maps into proper FILTER nodes for execution. This is a no-op in the
       // second iteration.
-      ExpandFilterAccessPaths(*thd, graph, &path, graph.join());
+      ExpandFilterAccessPaths(thd, graph, &path, graph.join());
 
       if (materialize_subqueries) {
         assert(path.type == AccessPath::FILTER);
@@ -9491,7 +9491,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // paths for all predicates (not only the final ones) in the entire access
   // path tree of the candidates.
   if (std::ranges::any_of(graph.filter_predicates(), IsFinalPredicate)) {
-    ApplyFinalPredicatesAndExpandFilters(thd, receiver, graph, orderings,
+    ApplyFinalPredicatesAndExpandFilters(*thd, receiver, graph, orderings,
                                          &fd_set, &root_candidates);
   } else {
     for (AccessPath *root_path : root_candidates) {
