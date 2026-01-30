@@ -95,11 +95,11 @@ Character_sets::Character_sets() {
 // The table is populated when the server is started, unless it is
 // started in read only mode.
 
-bool Character_sets::populate(THD *thd) const {
+bool Character_sets::populate(THD &thd) const {
   // Obtain a list of the previously stored charsets.
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   std::vector<const Charset *> prev_cset;
-  if (thd->dd_client()->fetch_global_components(&prev_cset)) return true;
+  if (thd.dd_client()->fetch_global_components(&prev_cset)) return true;
 
   std::set<Object_id> prev_cset_ids;
   for (const Charset *cset : prev_cset) prev_cset_ids.insert(cset->id());
@@ -140,7 +140,7 @@ bool Character_sets::populate(THD *thd) const {
       // If the charset exists, it will be updated; otherwise,
       // it will be inserted.
       error = cache::Storage_adapter::instance()->store(
-          thd, static_cast<Charset *>(new_charset));
+          &thd, static_cast<Charset *>(new_charset));
     }
   }
   delete new_charset;
@@ -150,10 +150,10 @@ bool Character_sets::populate(THD *thd) const {
   for (std::set<Object_id>::const_iterator del_it = prev_cset_ids.begin();
        del_it != prev_cset_ids.end(); ++del_it) {
     const Charset *del_cset = nullptr;
-    if (thd->dd_client()->acquire(*del_it, &del_cset)) return true;
+    if (thd.dd_client()->acquire(*del_it, &del_cset)) return true;
 
     assert(del_cset);
-    if (thd->dd_client()->drop(del_cset)) return true;
+    if (thd.dd_client()->drop(del_cset)) return true;
   }
 
   return error;

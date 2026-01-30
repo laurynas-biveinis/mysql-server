@@ -610,7 +610,7 @@ bool populate_tables(THD *thd) {
     if (dd::end_transaction(*thd, error)) return true;
 
     // If no error, call the low level table population method, and commit it.
-    error = (*it)->entity()->populate(thd);
+    error = (*it)->entity()->populate(*thd);
     if (dd::end_transaction(*thd, error)) return true;
   }
 
@@ -640,8 +640,8 @@ bool repopulate_charsets_and_collations(THD *thd) {
     character sets reference each other.
   */
   bool error = dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0") ||
-               tables::Collations::instance().populate(thd) ||
-               tables::Character_sets::instance().populate(thd);
+               tables::Collations::instance().populate(*thd) ||
+               tables::Character_sets::instance().populate(*thd);
 
   /*
     We must commit the re-population before executing a new query, which

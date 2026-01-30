@@ -117,7 +117,7 @@ class Object_table_impl : virtual public Object_table {
 
   int field_number(const String_type &field_label) const override;
 
-  bool populate(THD *) const override { return false; }
+  bool populate(THD &) const override { return false; }
 
   bool is_hidden() const override { return m_hidden; }
 

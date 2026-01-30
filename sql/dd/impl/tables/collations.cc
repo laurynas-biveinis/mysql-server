@@ -93,11 +93,11 @@ Collations::Collations() {
 // The table is populated when the server is started, unless it is
 // started in read only mode.
 
-bool Collations::populate(THD *thd) const {
+bool Collations::populate(THD &thd) const {
   // Obtain a list of the previously stored collations.
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   std::vector<const Collation *> prev_coll;
-  if (thd->dd_client()->fetch_global_components(&prev_coll)) return true;
+  if (thd.dd_client()->fetch_global_components(&prev_coll)) return true;
 
   std::set<Object_id> prev_coll_ids;
   for (const Collation *coll : prev_coll) prev_coll_ids.insert(coll->id());
@@ -152,7 +152,7 @@ bool Collations::populate(THD *thd) const {
           // If the collation exists, it will be updated; otherwise,
           // it will be inserted.
           error = cache::Storage_adapter::instance()->store(
-              thd, static_cast<Collation *>(new_collation));
+              &thd, static_cast<Collation *>(new_collation));
         }
       }
     }
@@ -164,10 +164,10 @@ bool Collations::populate(THD *thd) const {
   for (std::set<Object_id>::const_iterator del_it = prev_coll_ids.begin();
        del_it != prev_coll_ids.end(); ++del_it) {
     const Collation *del_coll = nullptr;
-    if (thd->dd_client()->acquire(*del_it, &del_coll)) return true;
+    if (thd.dd_client()->acquire(*del_it, &del_coll)) return true;
 
     assert(del_coll);
-    if (thd->dd_client()->drop(del_coll)) return true;
+    if (thd.dd_client()->drop(del_coll)) return true;
   }
 
   return error;

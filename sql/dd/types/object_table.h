@@ -156,7 +156,7 @@ class Object_table {
 
     @return Boolean operation outcome, false if success.
   */
-  virtual bool populate(THD *thd) const = 0;
+  virtual bool populate(THD &thd) const = 0;
 
   /**
     Check if the table should be hidden.
