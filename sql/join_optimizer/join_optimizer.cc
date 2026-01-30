@@ -6755,7 +6755,7 @@ AccessPath *CostingReceiver::ProposeAccessPath(
   return insert_position;
 }
 
-AccessPath MakeSortPathWithoutFilesort(THD *thd, const JoinHypergraph &graph,
+AccessPath MakeSortPathWithoutFilesort(THD &thd, const JoinHypergraph &graph,
                                        AccessPath *child, ORDER *order,
                                        int ordering_state) {
   assert(order != nullptr);
@@ -6773,10 +6773,10 @@ AccessPath MakeSortPathWithoutFilesort(THD *thd, const JoinHypergraph &graph,
   sort_path.sort().force_sort_rowids = false;
   sort_path.has_group_skip_scan = child->has_group_skip_scan;
   sort_path.count_examined_rows = true;
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, &sort_path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, &sort_path,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-  EstimateSortCost(*thd, &sort_path);
+  EstimateSortCost(thd, &sort_path);
   return sort_path;
 }
 
@@ -6871,7 +6871,7 @@ void CostingReceiver::ProposeAccessPathWithOrderings(
     }
 
     AccessPath sort_path = MakeSortPathWithoutFilesort(
-        m_thd, *m_graph, path, sort_ahead_ordering.order, new_state);
+        *m_thd, *m_graph, path, sort_ahead_ordering.order, new_state);
 
     sort_path.applied_sargable_join_predicates() =
         ClearFilterPredicates(path->applied_sargable_join_predicates(),
@@ -7484,19 +7484,19 @@ AccessPath *CreateZeroRowsForEmptyJoin(JOIN *join, const char *cause) {
          need to recalculate it, or kUnknownRowCount if unknown.
   @returns The AGGREGATE AccessPath.
  */
-AccessPath CreateStreamingAggregationPath(THD *thd, const JoinHypergraph &graph,
+AccessPath CreateStreamingAggregationPath(THD &thd, const JoinHypergraph &graph,
                                           AccessPath *path, JOIN *join,
                                           olap_type olap, double row_estimate) {
   AccessPath *child_path = path;
   const Query_block *query_block = join->query_block;
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, path,
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, path,
                                                                &graph};
   // Create a streaming node, if one is needed. It is needed for aggregation of
   // some full-text queries, because AggregateIterator doesn't preserve the
   // position of the underlying scans.
   if (join->contains_non_aggregated_fts()) {
     child_path = NewStreamingAccessPath(
-        *thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
+        thd, path, join, /*temp_table_param=*/nullptr, /*table=*/nullptr,
         /*ref_slice=*/-1);
     secondary_engine_nrows_params.access_path = child_path;
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -7512,7 +7512,7 @@ AccessPath CreateStreamingAggregationPath(THD *thd, const JoinHypergraph &graph,
   secondary_engine_nrows_params.access_path = &aggregate_path;
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   aggregate_path.has_group_skip_scan = child_path->has_group_skip_scan;
-  EstimateAggregateCost(*thd, &aggregate_path, query_block);
+  EstimateAggregateCost(thd, &aggregate_path, query_block);
   return aggregate_path;
 }
 
@@ -8415,7 +8415,7 @@ AccessPath *MakeSortPathAndApplyWindows(
     int single_window_idx, Bounds_checked_array<bool> finished_windows,
     int *num_windows_left) {
   AccessPath sort_path =
-      MakeSortPathWithoutFilesort(thd, graph, root_path, order,
+      MakeSortPathWithoutFilesort(*thd, graph, root_path, order,
                                   /*ordering_state=*/0);
   sort_path.ordering_state =
       orderings.ApplyFDs(orderings.SetOrder(ordering_idx), fd_set);
@@ -9042,7 +9042,7 @@ bool ApplyAggregation(
     // need sorting, so that we get *only* temp table plans to choose from.
     if (!group_needs_sort && !force_temptable_plan) {
       AccessPath aggregate_path = CreateStreamingAggregationPath(
-          thd, receiver.hypergraph(), root_path, join, query_block->olap,
+          *thd, receiver.hypergraph(), root_path, join, query_block->olap,
           aggregate_rows);
       aggregate_rows = aggregate_path.num_output_rows();
       receiver.ProposeAccessPath(&aggregate_path, receiver.all_nodes(),
@@ -9124,7 +9124,7 @@ bool ApplyAggregation(
       }
 
       AccessPath aggregate_path = CreateStreamingAggregationPath(
-          thd, receiver.hypergraph(), sort_path, join, query_block->olap,
+          *thd, receiver.hypergraph(), sort_path, join, query_block->olap,
           aggregate_rows);
       aggregate_rows = aggregate_path.num_output_rows();
       receiver.ProposeAccessPath(&aggregate_path, receiver.all_nodes(),
