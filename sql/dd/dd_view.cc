@@ -629,39 +629,39 @@ static bool fill_dd_view_definition(THD &thd, View *view_obj, Table_ref *view) {
   return false;
 }
 
-bool update_view(THD *thd, dd::View *new_view, Table_ref *view) {
+bool update_view(THD &thd, dd::View *new_view, Table_ref *view) {
   // Clear the columns, tables and routines since it will be added later.
   new_view->remove_children();
 
   // Get statement start time.
   // Set last altered time.
   new_view->set_last_altered(
-      dd::my_time_t_to_ull_datetime(thd->query_start_in_secs()));
+      dd::my_time_t_to_ull_datetime(thd.query_start_in_secs()));
 
-  if (fill_dd_view_definition(*thd, new_view, view)) return true;
+  if (fill_dd_view_definition(thd, new_view, view)) return true;
 
   // Update DD tables.
-  return thd->dd_client()->update(new_view);
+  return thd.dd_client()->update(new_view);
 }
 
-bool create_view(THD *thd, const dd::Schema &schema, Table_ref *view) {
+bool create_view(THD &thd, const dd::Schema &schema, Table_ref *view) {
   // Create dd::View object.
   bool hidden_system_view = false;
   std::unique_ptr<dd::View> view_obj;
   if (dd::get_dictionary()->is_system_view_name(view->db, view->table_name,
                                                 &hidden_system_view)) {
-    view_obj.reset(schema.create_system_view(thd));
+    view_obj.reset(schema.create_system_view(&thd));
 
     // Mark the internal system views as hidden from users.
     if (hidden_system_view)
       view_obj->set_hidden(dd::Abstract_table::HT_HIDDEN_SYSTEM);
   } else
-    view_obj.reset(schema.create_view(thd));
+    view_obj.reset(schema.create_view(&thd));
 
-  if (fill_dd_view_definition(*thd, view_obj.get(), view)) return true;
+  if (fill_dd_view_definition(thd, view_obj.get(), view)) return true;
 
   // Store info in DD views table.
-  return thd->dd_client()->store(view_obj.get());
+  return thd.dd_client()->store(view_obj.get());
 }
 
 bool read_view(Table_ref *view, const dd::View &view_obj, MEM_ROOT *mem_root) {
@@ -765,10 +765,10 @@ bool read_view(Table_ref *view, const dd::View &view_obj, MEM_ROOT *mem_root) {
   return false;
 }
 
-bool update_view_status(THD *thd, const char *schema_name,
+bool update_view_status(THD &thd, const char *schema_name,
                         const char *view_name, bool status,
                         bool commit_dd_changes) {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
   dd::View *new_view = nullptr;
   if (client->acquire_for_modification(schema_name, view_name, &new_view))
@@ -776,21 +776,21 @@ bool update_view_status(THD *thd, const char *schema_name,
   if (new_view == nullptr) return false;
 
   // Update view error status.
-  dd::Properties *view_options = &new_view->options();
+  auto *view_options = &new_view->options();
   view_options->set("view_valid", status);
 
-  Implicit_substatement_state_guard substatement_guard(thd);
+  Implicit_substatement_state_guard substatement_guard(&thd);
 
   // Update DD tables.
   if (client->update(new_view)) {
     if (commit_dd_changes) {
-      trans_rollback_stmt(*thd);
-      trans_rollback(*thd);
+      trans_rollback_stmt(thd);
+      trans_rollback(thd);
     }
     return true;
   }
 
-  return commit_dd_changes && (trans_commit_stmt(*thd) || trans_commit(*thd));
+  return commit_dd_changes && (trans_commit_stmt(thd) || trans_commit(thd));
 }
 
 }  // namespace dd

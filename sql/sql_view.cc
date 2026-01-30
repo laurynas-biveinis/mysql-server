@@ -1122,7 +1122,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
       return true;
     }
 
-    return dd::update_view(&thd, new_view, view);
+    return dd::update_view(thd, new_view, view);
   }
 
   // It is either CREATE or CREATE OR REPLACE of non-existent view.
@@ -1134,7 +1134,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
     return true;
   }
 
-  return dd::create_view(&thd, *schema, view);
+  return dd::create_view(thd, *schema, view);
 }
 
 /// RAII class to ease error handling in parse_view_definition()

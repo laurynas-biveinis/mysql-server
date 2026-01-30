@@ -411,7 +411,7 @@ static bool mark_all_views_invalid(THD &thd, const char *db,
 
     // Update Table.options.view_valid as false(invalid).
     if (update_status &&
-        dd::update_view_status(&thd, view->get_db_name(), view->get_table_name(),
+        dd::update_view_status(thd, view->get_db_name(), view->get_table_name(),
                                false, commit_dd_changes))
       return true;
   }
@@ -519,7 +519,7 @@ static bool open_views_and_update_metadata(
       if (error_handler.is_view_invalid()) {
         if (view->mdl_request.ticket != nullptr) {
           // Update view status in tables.options.view_valid.
-          if (dd::update_view_status(thd, view->get_db_name(),
+          if (dd::update_view_status(*thd, view->get_db_name(),
                                      view->get_table_name(), false,
                                      commit_dd_changes))
             return true;
@@ -556,7 +556,7 @@ static bool open_views_and_update_metadata(
       // Please refer comments in the view open error handling block above.
       if (error_handler.is_view_invalid()) {
         // Update view status in tables.options.view_valid.
-        if (dd::update_view_status(thd, view->get_db_name(),
+        if (dd::update_view_status(*thd, view->get_db_name(),
                                    view->get_table_name(), false,
                                    commit_dd_changes))
           return true;
@@ -607,7 +607,7 @@ static bool open_views_and_update_metadata(
                                                    &new_view))
       return true;
     assert(new_view != nullptr);
-    bool res = dd::update_view(thd, new_view, view);
+    bool res = dd::update_view(*thd, new_view, view);
 
     if (commit_dd_changes) {
       Implicit_substatement_state_guard substatement_guard(thd);
