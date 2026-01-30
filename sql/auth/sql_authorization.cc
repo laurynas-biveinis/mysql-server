@@ -969,9 +969,9 @@ bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
 
 */
 
-void make_global_privilege_statement(THD *thd, Access_bitmask want_access,
+void make_global_privilege_statement(THD &thd, Access_bitmask want_access,
                                      ACL_USER *acl_user, String *global) {
-  assert(assert_acl_cache_read_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd));
   global->length(0);
   global->append(STRING_WITH_LEN("GRANT "));
 
@@ -992,7 +992,7 @@ void make_global_privilege_statement(THD *thd, Access_bitmask want_access,
     }
   }
   global->append(STRING_WITH_LEN(" ON *.* TO "));
-  append_auth_id(*thd, acl_user, global);
+  append_auth_id(thd, acl_user, global);
   if (want_access & GRANT_ACL)
     global->append(STRING_WITH_LEN(" WITH GRANT OPTION"));
 }
@@ -1010,17 +1010,17 @@ void make_global_privilege_statement(THD *thd, Access_bitmask want_access,
          restrictions for the ACL_USER.
 */
 
-void make_database_privilege_statement(THD *thd, ACL_USER *role,
+void make_database_privilege_statement(THD &thd, ACL_USER *role,
                                        Protocol *protocol,
                                        const Db_access_map &db_map,
                                        const Db_access_map &db_wild_map,
                                        const DB_restrictions &restrictions) {
-  assert(assert_acl_cache_read_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd));
 
-  auto make_grant_stmts = [thd, role, protocol](const Db_access_map &map) {
-    for (const Db_access_map::value_type &it : map) {
-      Access_bitmask want_access = it.second;
-      const std::string &db_name = it.first;
+  auto make_grant_stmts = [&thd, role, protocol](const Db_access_map &map) {
+    for (const auto &it : map) {
+      auto want_access = it.second;
+      const auto &db_name = it.first;
 
       String db;
       db.length(0);
@@ -1043,9 +1043,9 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
         }
       }
       db.append(STRING_WITH_LEN(" ON "));
-      append_identifier(thd, &db, db_name.c_str(), db_name.length());
+      append_identifier(&thd, &db, db_name.c_str(), db_name.length());
       db.append(STRING_WITH_LEN(".* TO "));
-      append_auth_id(*thd, role, &db);
+      append_auth_id(thd, role, &db);
       if (want_access & GRANT_ACL)
         db.append(STRING_WITH_LEN(" WITH GRANT OPTION"));
       protocol->start_row();
@@ -1053,7 +1053,7 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
       protocol->end_row();
     }
   };
-  auto make_partial_db_revoke_stmts = [thd, protocol,
+  auto make_partial_db_revoke_stmts = [&thd, protocol,
                                        restrictions](ACL_USER *acl_user) {
     if (mysqld_partial_revokes() && !restrictions.is_empty()) {
       /*
@@ -1061,7 +1061,7 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
        Send the sorted partial revokes to the client.
       */
       Mem_root_array<std::pair<std::string, Access_bitmask>> restrictions_array(
-          thd->mem_root);
+          thd.mem_root);
       for (const auto &rl_itr : restrictions.get()) {
         restrictions_array.push_back({rl_itr.first, rl_itr.second});
       }
@@ -1085,10 +1085,10 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
         }
 
         db.append(STRING_WITH_LEN(" ON "));
-        append_identifier(thd, &db, rl_itr.first.c_str(),
+        append_identifier(&thd, &db, rl_itr.first.c_str(),
                           rl_itr.first.length());
         db.append(STRING_WITH_LEN(".* FROM "));
-        append_auth_id(*thd, acl_user, &db);
+        append_auth_id(thd, acl_user, &db);
         protocol->start_row();
         protocol->store_string(db.ptr(), db.length(), db.charset());
         protocol->end_row();
@@ -1111,14 +1111,14 @@ void make_database_privilege_statement(THD *thd, ACL_USER *role,
 
 */
 
-void make_proxy_privilege_statement(THD *thd [[maybe_unused]], ACL_USER *user,
+void make_proxy_privilege_statement(THD &thd [[maybe_unused]], ACL_USER *user,
                                     Protocol *protocol) {
-  assert(assert_acl_cache_read_lock(*thd));
-  for (ACL_PROXY_USER *proxy = acl_proxy_users->begin();
-       proxy != acl_proxy_users->end(); ++proxy) {
+  assert(assert_acl_cache_read_lock(thd));
+  for (auto *proxy = acl_proxy_users->begin(); proxy != acl_proxy_users->end();
+       ++proxy) {
     if (proxy->granted_on(user->host.get_host(), user->user)) {
       String global;
-      proxy->print_grant(thd, &global);
+      proxy->print_grant(&thd, &global);
       protocol->start_row();
       protocol->store_string(global.ptr(), global.length(), global.charset());
       protocol->end_row();
@@ -1138,15 +1138,14 @@ void make_proxy_privilege_statement(THD *thd [[maybe_unused]], ACL_USER *user,
 
 */
 
-void make_sp_privilege_statement(THD *thd, ACL_USER *role, Protocol *protocol,
+void make_sp_privilege_statement(THD &thd, ACL_USER *role, Protocol *protocol,
                                  SP_access_map &sp_map, Acl_type type) {
   assert(type == Acl_type::PROCEDURE || type == Acl_type::FUNCTION ||
          type == Acl_type::LIBRARY);
-  assert(assert_acl_cache_read_lock(*thd));
-  SP_access_map::iterator it = sp_map.begin();
-  for (; it != sp_map.end(); ++it) {
-    Access_bitmask want_access = it->second;
-    std::string sp_name = it->first;
+  assert(assert_acl_cache_read_lock(thd));
+  for (auto it = sp_map.begin(); it != sp_map.end(); ++it) {
+    auto want_access = it->second;
+    auto sp_name = it->first;
 
     String db;
     db.length(0);
@@ -1159,7 +1158,7 @@ void make_sp_privilege_statement(THD *thd, ACL_USER *role, Protocol *protocol,
     else {
       int found = 0, cnt;
       Access_bitmask j;
-      const Access_bitmask test_access = want_access & ~GRANT_ACL;
+      const auto test_access = want_access & ~GRANT_ACL;
       for (cnt = 0, j = SELECT_ACL; j <= DB_OP_ACLS; cnt++, j <<= 1) {
         if (test_access & j) {
           if (found) db.append(STRING_WITH_LEN(", "));
@@ -1180,7 +1179,7 @@ void make_sp_privilege_statement(THD *thd, ACL_USER *role, Protocol *protocol,
       assert(false);
     db.append(sp_name.c_str(), sp_name.length());
     db.append(STRING_WITH_LEN(" TO "));
-    append_auth_id(*thd, role, &db);
+    append_auth_id(thd, role, &db);
     if (want_access & GRANT_ACL)
       db.append(STRING_WITH_LEN(" WITH GRANT OPTION"));
     protocol->start_row();
@@ -1190,10 +1189,10 @@ void make_sp_privilege_statement(THD *thd, ACL_USER *role, Protocol *protocol,
 }
 
 void make_with_admin_privilege_statement(
-    THD *thd, ACL_USER *acl_user, Protocol *protocol,
+    THD &thd, ACL_USER *acl_user, Protocol *protocol,
     const Grant_acl_set &with_admin_acl,
     const List_of_granted_roles &granted_roles) {
-  assert(assert_acl_cache_read_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd));
   if (granted_roles.size() == 0) return;
   std::set<std::string> sorted_copy_of_granted_role_str;
   for (auto &rid : granted_roles) {
@@ -1207,7 +1206,7 @@ void make_with_admin_privilege_statement(
   }
 
   if (sorted_copy_of_granted_role_str.size() == 0) return;
-  std::set<std::string>::iterator it = sorted_copy_of_granted_role_str.begin();
+  auto it = sorted_copy_of_granted_role_str.begin();
   String global;
   global.append(STRING_WITH_LEN("GRANT "));
   bool found = false;
@@ -1218,7 +1217,7 @@ void make_with_admin_privilege_statement(
   }
   if (found) {
     global.append(STRING_WITH_LEN(" TO "));
-    append_auth_id(*thd, acl_user, &global);
+    append_auth_id(thd, acl_user, &global);
     global.append(" WITH ADMIN OPTION");
 
     protocol->start_row();
@@ -1227,10 +1226,10 @@ void make_with_admin_privilege_statement(
   }
 }
 
-void make_dynamic_privilege_statement(THD *thd, ACL_USER *role,
+void make_dynamic_privilege_statement(THD &thd, ACL_USER *role,
                                       Protocol *protocol,
                                       const Dynamic_privileges &dyn_priv) {
-  assert(assert_acl_cache_read_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd));
   bool found = false;
   /*
     On first iteration create a statement out of all the grants which don't
@@ -1250,7 +1249,7 @@ void make_dynamic_privilege_statement(THD *thd, ACL_USER *role,
     if (found) {
       /* Dynamic privileges are always applied on global level */
       global.append(STRING_WITH_LEN(" ON *.* TO "));
-      append_auth_id(*thd, role, &global);
+      append_auth_id(thd, role, &global);
       if (grant_option) global.append(" WITH GRANT OPTION");
       protocol->start_row();
       protocol->store_string(global.ptr(), global.length(), global.charset());
@@ -1260,11 +1259,11 @@ void make_dynamic_privilege_statement(THD *thd, ACL_USER *role,
   }  // end for
 }
 
-void make_roles_privilege_statement(THD *thd, ACL_USER *role,
+void make_roles_privilege_statement(THD &thd, ACL_USER *role,
                                     Protocol *protocol,
                                     List_of_granted_roles &granted_roles,
                                     bool show_mandatory_roles) {
-  assert(assert_acl_cache_read_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd));
   String global;
   global.append(STRING_WITH_LEN("GRANT "));
 
@@ -1280,15 +1279,15 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
   if (granted_roles.size() == 0 && mandatory_roles.size() == 0) return;
   /* First list granted roles which doesn't have WITH ADMIN */
   std::sort(granted_roles.begin(), granted_roles.end());
-  List_of_granted_roles::iterator it = granted_roles.begin();
-  std::vector<Role_id>::iterator it2 = mandatory_roles.begin();
+  auto it = granted_roles.begin();
+  auto it2 = mandatory_roles.begin();
   bool got_more_mandatory_roles = (it2 != mandatory_roles.end());
   bool got_more_granted_roles = (it != granted_roles.end());
   while (got_more_mandatory_roles || got_more_granted_roles) {
     if (got_more_granted_roles && !it->second &&
         !(got_more_mandatory_roles && *it2 < it->first)) {
       if (found) global.append(',');
-      append_auth_id_string(*thd, it->first.user().c_str(),
+      append_auth_id_string(thd, it->first.user().c_str(),
                             it->first.user().length(), it->first.host().c_str(),
                             it->first.host().length(), &global);
       found = true;
@@ -1296,7 +1295,7 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
       ++it;
     } else if (got_more_mandatory_roles) {
       if (found) global.append(',');
-      append_auth_id_string(*thd, it2->user().c_str(), it2->user().length(),
+      append_auth_id_string(thd, it2->user().c_str(), it2->user().length(),
                             it2->host().c_str(), it2->host().length(), &global);
       found = true;
       ++it2;
@@ -1307,24 +1306,22 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
   }  // end while
   if (found) {
     global.append(STRING_WITH_LEN(" TO "));
-    append_auth_id(*thd, role, &global);
+    append_auth_id(thd, role, &global);
     protocol->start_row();
     protocol->store_string(global.ptr(), global.length(), global.charset());
     protocol->end_row();
   }
 }
 
-void make_table_privilege_statement(THD *thd, ACL_USER *role,
+void make_table_privilege_statement(THD &thd, ACL_USER *role,
                                     Protocol *protocol,
                                     Table_access_map &table_map) {
-  assert(assert_acl_cache_read_lock(*thd));
-  Table_access_map::iterator it = table_map.begin();
-  for (; it != table_map.end(); ++it) {
-    std::string qualified_table_name = it->first;
-    Grant_table_aggregate agg = it->second;
+  assert(assert_acl_cache_read_lock(thd));
+  for (auto it = table_map.begin(); it != table_map.end(); ++it) {
+    auto qualified_table_name = it->first;
+    auto agg = it->second;
     String global;
-    const Access_bitmask test_access =
-        (agg.table_access | agg.cols) & ~GRANT_ACL;
+    const auto test_access = (agg.table_access | agg.cols) & ~GRANT_ACL;
 
     global.length(0);
     global.append(STRING_WITH_LEN("GRANT "));
@@ -1348,8 +1345,8 @@ void make_table_privilege_statement(THD *thd, ACL_USER *role,
 
           if (agg.cols) {
             uint found_col = 0;
-            Column_map::iterator col_it = agg.columns.begin();
-            for (; col_it != agg.columns.end(); ++col_it) {
+            for (auto col_it = agg.columns.begin(); col_it != agg.columns.end();
+                 ++col_it) {
               if (col_it->second & j) {
                 if (!found_col) {
                   found_col = 1;
@@ -1365,7 +1362,7 @@ void make_table_privilege_statement(THD *thd, ACL_USER *role,
                   global.append(STRING_WITH_LEN(" ("));
                 } else
                   global.append(STRING_WITH_LEN(", "));
-                append_identifier(thd, &global, col_it->first.c_str(),
+                append_identifier(&thd, &global, col_it->first.c_str(),
                                   col_it->first.length());
               }
             }
@@ -1377,7 +1374,7 @@ void make_table_privilege_statement(THD *thd, ACL_USER *role,
     global.append(STRING_WITH_LEN(" ON "));
     global.append(qualified_table_name.c_str(), qualified_table_name.length());
     global.append(STRING_WITH_LEN(" TO "));
-    append_auth_id(*thd, role, &global);
+    append_auth_id(thd, role, &global);
     if (agg.table_access & GRANT_ACL)
       global.append(STRING_WITH_LEN(" WITH GRANT OPTION"));
     protocol->start_row();
@@ -4926,26 +4923,26 @@ bool mysql_show_grants(THD &thd, LEX_USER *lex_user,
                             &lib_map, &granted_roles, &with_admin_acl,
                             &dynamic_acl, restrictions);
   String output;
-  make_global_privilege_statement(&thd, access, acl_user, &output);
+  make_global_privilege_statement(thd, access, acl_user, &output);
   auto *protocol = thd.get_protocol();
   protocol->start_row();
   protocol->store_string(output.ptr(), output.length(), output.charset());
   protocol->end_row();
 
-  make_dynamic_privilege_statement(&thd, acl_user, protocol, dynamic_acl);
-  make_database_privilege_statement(&thd, acl_user, protocol, db_map,
+  make_dynamic_privilege_statement(thd, acl_user, protocol, dynamic_acl);
+  make_database_privilege_statement(thd, acl_user, protocol, db_map,
                                     db_wild_map, restrictions.db());
-  make_table_privilege_statement(&thd, acl_user, protocol, table_map);
-  make_sp_privilege_statement(&thd, acl_user, protocol, sp_map,
+  make_table_privilege_statement(thd, acl_user, protocol, table_map);
+  make_sp_privilege_statement(thd, acl_user, protocol, sp_map,
                               Acl_type::PROCEDURE);
-  make_sp_privilege_statement(&thd, acl_user, protocol, func_map,
+  make_sp_privilege_statement(thd, acl_user, protocol, func_map,
                               Acl_type::FUNCTION);
-  make_sp_privilege_statement(&thd, acl_user, protocol, lib_map,
+  make_sp_privilege_statement(thd, acl_user, protocol, lib_map,
                               Acl_type::LIBRARY);
-  make_proxy_privilege_statement(&thd, acl_user, protocol);
-  make_roles_privilege_statement(&thd, acl_user, protocol, granted_roles,
+  make_proxy_privilege_statement(thd, acl_user, protocol);
+  make_roles_privilege_statement(thd, acl_user, protocol, granted_roles,
                                  show_mandatory_roles);
-  make_with_admin_privilege_statement(&thd, acl_user, protocol, with_admin_acl,
+  make_with_admin_privilege_statement(thd, acl_user, protocol, with_admin_acl,
                                       granted_roles);
 
   my_eof(thd);
@@ -6314,14 +6311,14 @@ void get_granted_roles(LEX_USER *user, List_of_granted_roles *granted_roles) {
   @param thd The thread handler
   @param roles [out] A list of Role_id granted to the current user.
 */
-void get_active_roles(const THD *thd, List_of_granted_roles *roles) {
+void get_active_roles(const THD &thd, List_of_granted_roles *roles) {
   /*
     We need the order of the current roles to stay consistent across platforms
     so we copy the list of active roles here and sort the list.
     Copying is crucial as the std::sort algorithms operates on pointers and
     not on values which cause all references to become invalid.
   */
-  for (auto &ref : *thd->security_context()->get_active_roles()) {
+  for (auto &ref : *thd.security_context()->get_active_roles()) {
     roles->push_back(std::make_pair(Role_id(ref.first, ref.second), false));
   }
 }
@@ -6334,7 +6331,7 @@ void get_active_roles(const THD *thd, List_of_granted_roles *roles) {
 
 void func_current_role(const THD &thd, String *active_role) {
   List_of_granted_roles roles;
-  get_active_roles(&thd, &roles);
+  get_active_roles(thd, &roles);
   if (roles.size() == 0) {
     active_role->set_ascii("NONE", 4);
     return;
