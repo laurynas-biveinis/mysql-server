@@ -1824,7 +1824,7 @@ bool acl_init(bool dont_read_acl_tables) {
     will be freed there are global static objects and thus are initialized
     by zeros at startup.
   */
-  return_val |= acl_reload(thd, false, false, nullptr);
+  return_val |= acl_reload(*thd, false, false, nullptr);
   notify_flush_event(*thd);
   /*
     Turn ON the system variable '@@partial_revokes' during server
@@ -2290,7 +2290,7 @@ void ACL_temporary_lock_state::restore_temporary_account_locking(
     true   Failure
 */
 
-bool acl_reload(THD *thd, bool mdl_locked,
+bool acl_reload(THD &thd, bool mdl_locked,
                 bool preserve_temporary_account_locking,
                 Lock_state_list *modified_user_lock_state_list) {
   assert(preserve_temporary_account_locking || !modified_user_lock_state_list);
@@ -2307,7 +2307,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
   Granted_roles_graph *old_granted_roles = nullptr;
   Default_roles *old_default_roles = nullptr;
   Role_index_map *old_authid_to_vertex = nullptr;
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
   User_to_dynamic_privileges_map *old_dyn_priv_map;
   unique_ptr<Acl_restrictions> old_acl_restrictions = nullptr;
   DBUG_TRACE;
@@ -2359,7 +2359,7 @@ bool acl_reload(THD *thd, bool mdl_locked,
   tables[3].open_strategy = tables[4].open_strategy = tables[5].open_strategy =
       Table_ref::OPEN_IF_EXISTS;
 
-  if (open_and_lock_tables(thd, tables, flags)) {
+  if (open_and_lock_tables(&thd, tables, flags)) {
     /*
       Execution might have been interrupted; only print the error message
       if a user error condition has been raised. Also do not print expected/
@@ -2367,9 +2367,9 @@ bool acl_reload(THD *thd, bool mdl_locked,
       FLUSH PRIVILEGES under LOCK TABLES) and MDL deadlocks. These errors
       can't occur at start-up and will be reported to user anyway.
     */
-    if (!is_expected_or_transient_error(*thd)) {
+    if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     goto end;
   }
@@ -2406,9 +2406,9 @@ bool acl_reload(THD *thd, bool mdl_locked,
     cache failed. We do this because roles caches maintain the shallow
     copies of the ACL_USER(s).
   */
-  if ((return_val = acl_load(*thd, tables)) ||
+  if ((return_val = acl_load(thd, tables)) ||
       (return_val = reload_roles_cache(
-           *thd, (tables + 4)))) {  // Error. Revert to old list
+           thd, (tables + 4)))) {  // Error. Revert to old list
     DBUG_PRINT("error", ("Reverting to old privileges"));
     acl_free(); /* purecov: inspected */
     acl_users = old_acl_users;
@@ -2447,11 +2447,11 @@ bool acl_reload(THD *thd, bool mdl_locked,
 
 end:
   if (!mdl_locked)
-    commit_and_close_mysql_tables(*thd);
+    commit_and_close_mysql_tables(thd);
   else
-    close_thread_tables(thd);
+    close_thread_tables(&thd);
   get_global_acl_cache()->increase_version();
-  DEBUG_SYNC(thd, "after_acl_reload");
+  DEBUG_SYNC(&thd, "after_acl_reload");
   return return_val;
 }
 
@@ -2498,7 +2498,7 @@ bool grant_init(bool skip_grant_tables) {
   thd->thread_stack = (char *)&thd;
   thd->store_globals();
 
-  return_val = grant_reload(thd, false);
+  return_val = grant_reload(*thd, false);
 
   if (return_val && thd->get_stmt_da()->is_error())
     LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_INIT_GRANT_SUBSYSTEM,
@@ -2791,21 +2791,21 @@ static bool grant_reload_procs_priv(Table_ref *table) {
     @retval true  Error
 */
 
-bool grant_reload(THD *thd, bool mdl_locked) {
+bool grant_reload(THD &thd, bool mdl_locked) {
   DBUG_EXECUTE_IF("enable_debug_sync_before_grant_reload",
-                  { DEBUG_SYNC(thd, "before_grant_reload"); };);
+                  { DEBUG_SYNC(&thd, "before_grant_reload"); };);
   MEM_ROOT old_mem;
   bool return_val = true;
   const uint flags = mdl_locked
                          ? MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
                                MYSQL_OPEN_IGNORE_FLUSH
                          : MYSQL_LOCK_IGNORE_TIMEOUT;
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
 
   DBUG_TRACE;
 
-  thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+  thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
   Table_ref tables[3] = {
 
@@ -2824,10 +2824,10 @@ bool grant_reload(THD *thd, bool mdl_locked) {
   tables[0].open_type = tables[1].open_type = tables[2].open_type =
       OT_BASE_ONLY;
 
-  if (open_and_lock_tables(thd, tables, flags)) {
-    if (!is_expected_or_transient_error(*thd)) {
+  if (open_and_lock_tables(&thd, tables, flags)) {
+    if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     }
     goto end;
   }
@@ -2849,7 +2849,7 @@ bool grant_reload(THD *thd, bool mdl_locked) {
       tables[2].table i.e. procs_priv can be null if we are working with
       pre 4.1 privilege tables
     */
-    if ((return_val = (grant_load(*thd, tables) ||
+    if ((return_val = (grant_load(thd, tables) ||
                        grant_reload_procs_priv(
                            &tables[2])))) {  // Error. Revert to old hash
       DBUG_PRINT("error", ("Reverting to old privileges"));
@@ -2866,11 +2866,11 @@ bool grant_reload(THD *thd, bool mdl_locked) {
   }
 
 end:
-  thd->variables.sql_mode = old_sql_mode;
+  thd.variables.sql_mode = old_sql_mode;
   if (!mdl_locked)
-    commit_and_close_mysql_tables(*thd);
+    commit_and_close_mysql_tables(thd);
   else
-    close_thread_tables(thd);
+    close_thread_tables(&thd);
   return return_val;
 }
 
@@ -3920,9 +3920,9 @@ bool reload_acl_caches(THD &thd, bool mdl_locked,
 
   if (check_engine_type_for_acl_table(thd, mdl_locked) ||
       check_acl_tables_intact(thd, mdl_locked) ||
-      acl_reload(&thd, mdl_locked, preserve_temporary_account_locking,
+      acl_reload(thd, mdl_locked, preserve_temporary_account_locking,
                  modified_user_lock_state_list) ||
-      grant_reload(&thd, mdl_locked)) {
+      grant_reload(thd, mdl_locked)) {
     goto end;
   }
   // If there exists at least a partial revoke then update the sys variable

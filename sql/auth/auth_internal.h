@@ -172,10 +172,10 @@ bool do_update_sctx(Security_context *sctx, LEX_USER *from_user);
 void update_sctx(Security_context *sctx, LEX_USER *to_user);
 
 void clear_and_init_db_cache();
-bool acl_reload(THD *thd, bool mdl_locked,
+bool acl_reload(THD &thd, bool mdl_locked,
                 bool preserve_temporary_account_locking,
                 Lock_state_list *modified_user_lock_state_list);
-bool grant_reload(THD *thd, bool mdl_locked);
+bool grant_reload(THD &thd, bool mdl_locked);
 void clean_user_cache();
 bool set_user_salt(ACL_USER *acl_user);
 void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str);
