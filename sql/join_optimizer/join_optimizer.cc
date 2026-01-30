@@ -3891,7 +3891,7 @@ bool CostingReceiver::ProposeTableScan(
       bool applied_nrows_hook =
           ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
       if (materialize_path->type == AccessPath::MATERIALIZE) {
-        EstimateMaterializeCost(m_thd, materialize_path);
+        EstimateMaterializeCost(*m_thd, materialize_path);
         materialize_path->materialize().table_path->signature =
             materialize_path->signature;
         if (applied_nrows_hook) {
@@ -7049,7 +7049,7 @@ AccessPath *CreateMaterializationPath(
   if (!found_cached_nrows && distinct_rows != nullptr)
     materialize_path->set_num_output_rows(*distinct_rows);
 
-  EstimateMaterializeCost(thd, materialize_path);
+  EstimateMaterializeCost(*thd, materialize_path);
 
   // Cache the distinct row count.
   if (distinct_rows != nullptr)

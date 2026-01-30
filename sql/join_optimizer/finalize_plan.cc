@@ -670,7 +670,7 @@ bool DelayedCreateTemporaryTable(THD &thd, Query_block *query_block,
             materialized_info.table_path->table_scan().table = table;
       }
 
-      EstimateMaterializeCost(&thd, path);
+      EstimateMaterializeCost(thd, path);
     }
     *last_window_temp_table = nullptr;
   } else if (path->type == AccessPath::STREAM) {

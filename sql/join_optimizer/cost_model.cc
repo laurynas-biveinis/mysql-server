@@ -878,7 +878,7 @@ static void AccummulateOutputRowsAndSubqueryCosts(AccessPath *path,
   - There is no aggregation involved in this path. Aggregation with temp table
     uses a different Access path.
 */
-void EstimateMaterializeCost(THD *thd, AccessPath *path) {
+void EstimateMaterializeCost(THD &thd, AccessPath *path) {
   AccessPath *table_path = path->materialize().table_path;
   double &subquery_cost = path->materialize().subquery_cost;
 
@@ -905,7 +905,7 @@ void EstimateMaterializeCost(THD *thd, AccessPath *path) {
   // We support hypergraph model for deduplication unless it's for SET
   // operations.
   bool use_old_cost_model =
-      !thd->lex->using_hypergraph_optimizer() ||
+      !thd.lex->using_hypergraph_optimizer() ||
       (path->materialize().param->cte != nullptr &&
        path->materialize().param->cte->recursive) ||
       (!is_distinct_or_group_by &&  // we support new model for DISTINCT
@@ -923,7 +923,7 @@ void EstimateMaterializeCost(THD *thd, AccessPath *path) {
     AccummulateOutputRowsAndSubqueryCosts(path, &subquery_cost,
                                           &cost_for_cacheable);
   } else {
-    SetDistinctGroupByOutputRowsAndSubqueryCosts(thd, path, &subquery_cost,
+    SetDistinctGroupByOutputRowsAndSubqueryCosts(&thd, path, &subquery_cost,
                                                  &cost_for_cacheable);
   }
 
@@ -964,7 +964,7 @@ void EstimateMaterializeCost(THD *thd, AccessPath *path) {
     table_path->set_init_once_cost(cost_for_cacheable);
 
     table_scan_cost =
-        TempTableScanCost(*thd, table_path, path->num_output_rows());
+        TempTableScanCost(thd, table_path, path->num_output_rows());
     table_path->set_cost(table_path->init_cost() + table_scan_cost);
   } else {
     // The table_path is assumed to have updated cost figures.

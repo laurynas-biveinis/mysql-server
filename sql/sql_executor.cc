@@ -1607,7 +1607,7 @@ static void RecalculateTablePathCost(THD &thd, AccessPath *path,
       break;
 
     case AccessPath::MATERIALIZE:
-      EstimateMaterializeCost(&thd, path);
+      EstimateMaterializeCost(thd, path);
       break;
 
     case AccessPath::WINDOW:
@@ -1644,7 +1644,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
         // We found our real bottom.
         path->materialize().table_path = sub_path;
         if (explain) {
-          EstimateMaterializeCost(thd, path);
+          EstimateMaterializeCost(*thd, path);
         }
         return true;
       case AccessPath::SAMPLE_SCAN: /* LCOV_EXCL_LINE */
@@ -1666,7 +1666,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
       return bottom_of_table_path;
     }
     if (explain) {
-      EstimateMaterializeCost(thd, path);
+      EstimateMaterializeCost(*thd, path);
     }
 
     // This isn't strictly accurate, but helps propagate information
@@ -1812,7 +1812,7 @@ AccessPath *GetAccessPathForDerivedTable(
           query_expression->offset_limit_cnt == 0
               ? query_expression->m_reject_multiple_rows
               : false);
-      EstimateMaterializeCost(thd, path);
+      EstimateMaterializeCost(*thd, path);
       path = MoveCompositeIteratorsFromTablePath(
           thd, path, *query_expression->outer_query_block());
       if (query_expression->offset_limit_cnt != 0) {
@@ -1856,7 +1856,7 @@ AccessPath *GetAccessPathForDerivedTable(
           query_expression,
           /*ref_slice=*/-1, rematerialize, tmp_table_param->end_write_records,
           query_expression->m_reject_multiple_rows);
-      EstimateMaterializeCost(thd, path);
+      EstimateMaterializeCost(*thd, path);
       path = MoveCompositeIteratorsFromTablePath(
           thd, path, *query_expression->outer_query_block());
     }
@@ -1977,7 +1977,7 @@ static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
         /*ref_slice=*/-1, qep_tab->rematerialize,
         sjm->table_param.end_write_records,
         /*reject_multiple_rows=*/false);
-    EstimateMaterializeCost(&thd, table_path);
+    EstimateMaterializeCost(thd, table_path);
     table_path = MoveCompositeIteratorsFromTablePath(
         &thd, table_path, *qep_tab->join()->query_block);
 
@@ -3203,7 +3203,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
             /*cte=*/nullptr, query_expression(), qep_tab->ref_item_slice,
             /*rematerialize=*/true, qep_tab->tmp_table_param->end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     }
   } else {
@@ -3387,7 +3387,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
             /*ref_slice=*/-1,
             /*rematerialize=*/true, tmp_table_param.end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     } else if (qep_tab->op_type == QEP_TAB::OT_AGGREGATE_INTO_TMP_TABLE) {
       path = NewTemptableAggregateAccessPath(
@@ -3433,7 +3433,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
             /*cte=*/nullptr, query_expression(), qep_tab->ref_item_slice,
             /*rematerialize=*/true, qep_tab->tmp_table_param->end_write_records,
             /*reject_multiple_rows=*/false);
-        EstimateMaterializeCost(thd, path);
+        EstimateMaterializeCost(*thd, path);
       }
     }
 

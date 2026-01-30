@@ -154,7 +154,7 @@ inline FilterCost EstimateFilterCost(
 void EstimateSortCost(THD *thd, AccessPath *path,
                       double distinct_rows = kUnknownRowCount);
 
-void EstimateMaterializeCost(THD *thd, AccessPath *path);
+void EstimateMaterializeCost(THD &thd, AccessPath *path);
 
 /// Array of aggregation terms.
 using TermArray = std::span<const Item *const>;

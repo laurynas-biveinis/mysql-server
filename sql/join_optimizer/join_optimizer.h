@@ -143,6 +143,6 @@ bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block);
 void FindSargablePredicates(THD &thd, JoinHypergraph *graph);
 
 void EstimateAggregateCost(AccessPath *path);
-void EstimateMaterializeCost(THD *thd, AccessPath *path);
+void EstimateMaterializeCost(THD &thd, AccessPath *path);
 
 #endif  // SQL_JOIN_OPTIMIZER_JOIN_OPTIMIZER_H

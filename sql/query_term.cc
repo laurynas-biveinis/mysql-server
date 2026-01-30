@@ -340,7 +340,7 @@ static AccessPath *add_materialized_access_path(
                                   /*ref_slice=*/-1,
                                   /*rematerialize=*/true, limit,
                                   /*reject_multiple_rows=*/false);
-  EstimateMaterializeCost(thd, path);
+  EstimateMaterializeCost(*thd, path);
   return MoveCompositeIteratorsFromTablePath(thd, path, *qt->query_block());
 }
 
