@@ -7639,7 +7639,7 @@ static AccessPath *CreateTemptableAggregationPath(THD &thd,
 // function, the HAVING condition may include parts that refer to window
 // functions. (This cannot happen in standard SQL, but we add such conditions
 // as part of in2exists processing.) Split them here.
-void SplitHavingCondition(THD *thd, Item *cond, Item **having_cond,
+void SplitHavingCondition(THD &thd, Item *cond, Item **having_cond,
                           Item **having_cond_wf) {
   if (cond == nullptr || !cond->has_wf()) {
     *having_cond = cond;
@@ -7654,7 +7654,7 @@ void SplitHavingCondition(THD *thd, Item *cond, Item **having_cond,
   // all of them.
   const bool delay_all_in2exists = cond->has_wf();
 
-  Mem_root_array<Item *> cond_parts(thd->mem_root);
+  Mem_root_array<Item *> cond_parts(thd.mem_root);
   ExtractConditions(cond, &cond_parts);
 
   List<Item> cond_parts_wf;
@@ -7671,13 +7671,13 @@ void SplitHavingCondition(THD *thd, Item *cond, Item **having_cond,
   *having_cond_wf = CreateConjunction(&cond_parts_wf);
 }
 
-void ApplyHavingOrQualifyCondition(THD *thd, Item *having_cond,
+void ApplyHavingOrQualifyCondition(THD &thd, Item *having_cond,
                                    Query_block *query_block,
                                    AccessPathArray *root_candidates,
                                    CostingReceiver *receiver) {
   assert(having_cond != nullptr);
   const double selectivity =
-      EstimateSelectivity(*thd, having_cond, CompanionSet());
+      EstimateSelectivity(thd, having_cond, CompanionSet());
 
   AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
   for (AccessPath *root_path : *root_candidates) {
@@ -7690,10 +7690,10 @@ void ApplyHavingOrQualifyCondition(THD *thd, Item *having_cond,
     filter_path.filter().materialize_subqueries = false;
     filter_path.set_num_output_rows(root_path->num_output_rows() * selectivity);
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-        thd, &filter_path, &receiver->hypergraph()};
+        &thd, &filter_path, &receiver->hypergraph()};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     const FilterCost filter_cost = EstimateFilterCost(
-        *thd, root_path->num_output_rows(), having_cond, query_block);
+        thd, root_path->num_output_rows(), having_cond, query_block);
 
     filter_path.set_init_cost(root_path->init_cost() +
                               filter_cost.init_cost_if_not_materialized);
@@ -9526,12 +9526,12 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   // which we apply below).
   Item *having_cond;
   Item *having_cond_wf;
-  SplitHavingCondition(thd, join->having_cond, &having_cond, &having_cond_wf);
+  SplitHavingCondition(*thd, join->having_cond, &having_cond, &having_cond_wf);
   if (having_cond != nullptr) {
     if (TraceStarted(thd)) {
       Trace(thd) << "Applying filter for HAVING\n";
     }
-    ApplyHavingOrQualifyCondition(thd, having_cond, query_block,
+    ApplyHavingOrQualifyCondition(*thd, having_cond, query_block,
                                   &root_candidates, &receiver);
   }
 
@@ -9597,7 +9597,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
       }
     }
 
-    ApplyHavingOrQualifyCondition(thd, post_window_filter, query_block,
+    ApplyHavingOrQualifyCondition(*thd, post_window_filter, query_block,
                                   &root_candidates, &receiver);
   }
 
