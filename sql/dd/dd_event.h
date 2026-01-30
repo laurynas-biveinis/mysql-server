@@ -86,7 +86,7 @@ interval_type get_old_interval_type(Event::enum_interval_field interval_field);
    @retval true  Event creation failed.
    @retval false Event creation succeeded.
 */
-bool create_event(THD *thd, const Schema &schema, const String_type &event_name,
+bool create_event(THD &thd, const Schema &schema, const String_type &event_name,
                   const String_type &event_body,
                   const String_type &event_body_utf8, const LEX_USER *definer,
                   Event_parse_data *event_data);
@@ -109,7 +109,7 @@ bool create_event(THD *thd, const Schema &schema, const String_type &event_name,
   @retval true  Event updation failed.
   @retval false Event updation succeeded.
 */
-bool update_event(THD *thd, Event *event, const dd::Schema &schema,
+bool update_event(THD &thd, Event *event, const dd::Schema &schema,
                   const dd::Schema *new_schema,
                   const String_type &new_event_name,
                   const String_type &new_event_body,
@@ -127,7 +127,7 @@ bool update_event(THD *thd, Event *event, const dd::Schema &schema,
   @retval true  true if update failed.
   @retval false false if update succeeded.
 */
-bool update_event_time_and_status(THD *thd, Event *event,
+bool update_event_time_and_status(THD &thd, Event *event,
                                   my_time_t last_executed, ulonglong status);
 
 }  // namespace dd

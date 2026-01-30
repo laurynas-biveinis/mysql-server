@@ -908,7 +908,7 @@ bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
   }
 
   // Create a stored routine.
-  if (dd::create_routine(&thd, *schema, sp, definer))
+  if (dd::create_routine(thd, *schema, sp, definer))
     goto err_report_with_rollback;
 
   // Update referencing views metadata.
@@ -1210,7 +1210,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
 
   // Alter stored routine.
   if (DBUG_EVALUATE_IF("simulate_alter_routine_failure", true, false) ||
-      dd::alter_routine(&thd, routine, chistics))
+      dd::alter_routine(thd, routine, chistics))
     goto err_report_with_rollback;
 
   // Log update statement.

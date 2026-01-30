@@ -100,7 +100,7 @@ bool Event_db_repository::create_event(THD &thd, Event_parse_data *parse_data,
     return true;
   }
 
-  return dd::create_event(&thd, *schema, parse_data->name.str, sp->m_body.str,
+  return dd::create_event(thd, *schema, parse_data->name.str, sp->m_body.str,
                           sp->m_body_utf8.str, thd.lex->definer, parse_data);
 }
 
@@ -185,8 +185,7 @@ bool Event_db_repository::update_event(THD &thd, Event_parse_data *parse_data,
 
   // Update Event in the data dictionary with altered event object attributes.
   bool ret = dd::update_event(
-      &thd, event, *schema, new_schema,
-      new_name != nullptr ? new_name->str : "",
+      thd, event, *schema, new_schema, new_name != nullptr ? new_name->str : "",
       (parse_data->body_changed) ? sp->m_body.str : event->definition(),
       (parse_data->body_changed) ? sp->m_body_utf8.str
                                  : event->definition_utf8(),
@@ -355,7 +354,7 @@ bool Event_db_repository::update_timing_fields_for_event(
     return true;
   if (event == nullptr) return true;
 
-  if (dd::update_event_time_and_status(&thd, event, last_executed, status)) {
+  if (dd::update_event_time_and_status(thd, event, last_executed, status)) {
     trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
     trans_rollback(thd);

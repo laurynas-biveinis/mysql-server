@@ -248,7 +248,7 @@ bool resourcegroups::Sql_cmd_create_resource_group::execute(THD *thd) {
   if (resource_group_ptr == nullptr) return true;
 
   Disable_autocommit_guard autocommit_guard(thd);
-  if (dd::create_resource_group(thd, *resource_group_ptr)) {
+  if (dd::create_resource_group(*thd, *resource_group_ptr)) {
     Resource_group_mgr::instance()->remove_resource_group(
         std::string(m_name.str));
     return true;
@@ -387,7 +387,7 @@ bool resourcegroups::Sql_cmd_alter_resource_group::execute(THD *thd) {
   // Update on-disk resource group.
   Disable_autocommit_guard autocommit_guard(thd);
   dd::String_type name(m_name.str);
-  if (update_resource_group(thd, name, *resource_group)) return true;
+  if (dd::update_resource_group(*thd, name, *resource_group)) return true;
 
   /*
     Reapply controls on threads if there was some change in
@@ -471,7 +471,7 @@ bool resourcegroups::Sql_cmd_drop_resource_group::execute(THD *thd) {
 
   // Remove from on-disk resource group.
   Disable_autocommit_guard autocommit_guard(thd);
-  if (dd::drop_resource_group(thd, m_name.str)) return true;
+  if (dd::drop_resource_group(*thd, m_name.str)) return true;
 
   // Remove from in-memory hash the resource group.
   if (resource_group != nullptr)

@@ -129,8 +129,8 @@ static inline bool persist_resource_group(
 
   Disable_autocommit_guard autocommit_guard(thd);
   dd::String_type name(resource_group.name().c_str());
-  bool res = update ? dd::update_resource_group(thd, name, resource_group)
-                    : dd::create_resource_group(thd, resource_group);
+  bool res = update ? dd::update_resource_group(*thd, name, resource_group)
+                    : dd::create_resource_group(*thd, resource_group);
 
   if (res) {
     LogErr(ERROR_LEVEL, ER_FAILED_TO_PERSIST_RESOURCE_GROUP_METADATA,
@@ -190,7 +190,7 @@ static bool deserialize_resource_groups(THD &thd) {
       resource_group_ptr->set_enabled(false);
       // Update the resource group on-disk.
       Disable_autocommit_guard autocommit_guard(&thd);
-      if (dd::update_resource_group(&thd, resource_group_ptr->name().c_str(),
+      if (dd::update_resource_group(thd, resource_group_ptr->name().c_str(),
                                     *resource_group_ptr)) {
         LogErr(WARNING_LEVEL, ER_FAILED_TO_UPDATE_RESOURCE_GROUP,
                resource_group_ptr->name().c_str());

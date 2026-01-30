@@ -351,22 +351,22 @@ static void set_event_attributes(THD &thd, const dd::Schema &schema,
   event->set_schema_collation_id(db_cl->number);
 }
 
-bool create_event(THD *thd, const Schema &schema, const String_type &event_name,
+bool create_event(THD &thd, const Schema &schema, const String_type &event_name,
                   const String_type &event_body,
                   const String_type &event_body_utf8, const LEX_USER *definer,
                   Event_parse_data *event_data) {
   DBUG_TRACE;
 
-  std::unique_ptr<dd::Event> event(schema.create_event(thd));
+  std::unique_ptr<dd::Event> event(schema.create_event(&thd));
 
   // Set Event attributes.
-  set_event_attributes(*thd, schema, event.get(), event_name, event_body,
+  set_event_attributes(thd, schema, event.get(), event_name, event_body,
                        event_body_utf8, definer, event_data, false);
 
-  return thd->dd_client()->store(event.get());
+  return thd.dd_client()->store(event.get());
 }
 
-bool update_event(THD *thd, Event *event, const dd::Schema &schema,
+bool update_event(THD &thd, Event *event, const dd::Schema &schema,
                   const dd::Schema *new_schema,
                   const String_type &new_event_name,
                   const String_type &new_event_body,
@@ -375,7 +375,7 @@ bool update_event(THD *thd, Event *event, const dd::Schema &schema,
   DBUG_TRACE;
 
   // Check whether alter event was given dates that are in the past.
-  if (event_data->check_dates(*thd,
+  if (event_data->check_dates(thd,
                               static_cast<Event_parse_data::enum_on_completion>(
                                   event->on_completion())))
     return true;
@@ -385,14 +385,14 @@ bool update_event(THD *thd, Event *event, const dd::Schema &schema,
 
   // Set the altered event attributes.
   set_event_attributes(
-      *thd, (new_schema != nullptr) ? *new_schema : schema, event,
+      thd, (new_schema != nullptr) ? *new_schema : schema, event,
       new_event_name != "" ? new_event_name : event->name(), new_event_body,
       new_event_body_utf8, definer, event_data, true);
 
-  return thd->dd_client()->update(event);
+  return thd.dd_client()->update(event);
 }
 
-bool update_event_time_and_status(THD *thd, Event *event,
+bool update_event_time_and_status(THD &thd, Event *event,
                                   my_time_t last_executed, ulonglong status) {
   DBUG_TRACE;
 
@@ -401,7 +401,7 @@ bool update_event_time_and_status(THD *thd, Event *event,
   event->set_last_executed_null(false);
   event->set_last_executed(last_executed);
 
-  return thd->dd_client()->update(event);
+  return thd.dd_client()->update(event);
 }
 
 }  // namespace dd
