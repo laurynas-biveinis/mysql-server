@@ -241,7 +241,7 @@ bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
     col_obj->set_collation_id(system_charset_info->number);
 
     col_obj->set_column_type_utf8(dd::get_sql_type_by_field_info(
-        thd, ft, fl, 0, col_obj->is_nullable(), col_obj->is_unsigned(), cs));
+        *thd, ft, fl, 0, col_obj->is_nullable(), col_obj->is_unsigned(), cs));
 
     col_obj->set_default_value_utf8(dd::String_type(STRING_WITH_LEN("")));
   }

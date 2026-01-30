@@ -500,7 +500,7 @@ static dd::String_type now_with_opt_decimals(uint decimals) {
   objects.
 */
 
-bool fill_dd_columns_from_create_fields(THD *thd, dd::Abstract_table *tab_obj,
+bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
                                         const List<Create_field> &create_fields,
                                         handler *file) {
   // Helper class which takes care of restoration of
@@ -542,14 +542,14 @@ bool fill_dd_columns_from_create_fields(THD *thd, dd::Abstract_table *tab_obj,
   if (!buf) return true; /* purecov: inspected */
 
   // Use RAII to save old context and restore at function return.
-  Context_handler save_and_restore_thd_context(thd, buf);
+  Context_handler save_and_restore_thd_context(&thd, buf);
 
   // We need a fake table and share to generate the default values.
   // We prepare these once, and reuse them for all fields.
   TABLE table;
   TABLE_SHARE share;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
   table.s->db_low_byte_first = file->low_byte_first();
 
   //
@@ -611,7 +611,7 @@ bool fill_dd_columns_from_create_fields(THD *thd, dd::Abstract_table *tab_obj,
       char buffer[128];
       String default_val_expr(buffer, sizeof(buffer), &my_charset_bin);
       // Convert the expression from Item* to text
-      field.m_default_val_expr->print_expr(thd, &default_val_expr);
+      field.m_default_val_expr->print_expr(&thd, &default_val_expr);
       col_obj->set_default_option(
           dd::String_type(default_val_expr.ptr(), default_val_expr.length()));
     }
@@ -628,7 +628,7 @@ bool fill_dd_columns_from_create_fields(THD *thd, dd::Abstract_table *tab_obj,
       char buffer[128];
       String gc_expr(buffer, sizeof(buffer), &my_charset_bin);
       col_obj->set_virtual(!field.stored_in_db);
-      field.gcol_info->print_expr(thd, &gc_expr);
+      field.gcol_info->print_expr(&thd, &gc_expr);
       col_obj->set_generation_expression(
           dd::String_type(gc_expr.ptr(), gc_expr.length()));
 
@@ -759,7 +759,7 @@ bool fill_dd_columns_from_create_fields(THD *thd, dd::Abstract_table *tab_obj,
 
     // Reset the buffer and assign the column's default value.
     memset(buf, 0, bufsize);
-    if (prepare_default_value(thd, buf, &table, field, col_obj)) return true;
+    if (prepare_default_value(&thd, buf, &table, field, col_obj)) return true;
 
     /**
       Storing default value specified for column in
@@ -2085,7 +2085,7 @@ static bool engine_supports_provided_srs_id(THD &thd, const dd::Table &table,
   return false;
 }
 
-bool invalid_tablespace_usage(THD *thd, const dd::String_type &schema_name,
+bool invalid_tablespace_usage(THD &thd, const dd::String_type &schema_name,
                               const dd::String_type &table_name,
                               const HA_CREATE_INFO *create_info) {
   assert(create_info);
@@ -2106,7 +2106,7 @@ bool invalid_tablespace_usage(THD *thd, const dd::String_type &schema_name,
   */
   if (dd::get_dictionary()->is_dd_table_name(schema_name, table_name) ||
       (type != nullptr && *type == System_tables::Types::SYSTEM) ||
-      thd->is_dd_system_thread() ||
+      thd.is_dd_system_thread() ||
       (schema_name == dd::String_type(MYSQL_SCHEMA_NAME.str) &&
        strstr(table_name.c_str(), tmp_file_prefix))) {
     /*
@@ -2125,9 +2125,9 @@ bool invalid_tablespace_usage(THD *thd, const dd::String_type &schema_name,
   if (create_info->tablespace &&
       strcmp(create_info->tablespace, MYSQL_TABLESPACE_NAME.str) == 0) {
     rsrvd_tablespace = true;
-  } else if (thd->lex->part_info) {
+  } else if (thd.lex->part_info) {
     // Traverse through all partitions.
-    List_iterator<partition_element> part_it(thd->lex->part_info->partitions);
+    List_iterator<partition_element> part_it(thd.lex->part_info->partitions);
     partition_element *part_elem;
     while ((part_elem = part_it++) && !rsrvd_tablespace) {
       if (part_elem->tablespace_name &&
@@ -2360,7 +2360,7 @@ static bool fill_dd_table_from_create_info(
   //       expensive table rebuilds by ALTER TABLE.
 
   // Add field definitions
-  if (fill_dd_columns_from_create_fields(&thd, tab_obj, create_fields, file))
+  if (fill_dd_columns_from_create_fields(thd, tab_obj, create_fields, file))
     return true;
 
   /*
@@ -2390,7 +2390,7 @@ static bool fill_dd_table_from_create_info(
           create_info->options & HA_LEX_CREATE_TMP_TABLE))
     return true;
 
-  if (invalid_tablespace_usage(&thd, schema_name, table_name, create_info))
+  if (invalid_tablespace_usage(thd, schema_name, table_name, create_info))
     return true;
 
   /*
@@ -2691,7 +2691,7 @@ static bool is_foreign_key_name_locked(THD &thd, const char *db,
 }
 #endif
 
-bool rename_foreign_keys(THD *thd [[maybe_unused]],
+bool rename_foreign_keys(THD &thd [[maybe_unused]],
                          const char *old_db [[maybe_unused]],
                          const char *old_table_name, handlerton *hton,
                          const char *new_db [[maybe_unused]],
@@ -2716,7 +2716,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
       if foreign key name is not generated and we are not moving
       table between databases) however it holds.
     */
-    assert(is_foreign_key_name_locked(*thd, old_db, fk->name().c_str()));
+    assert(is_foreign_key_name_locked(thd, old_db, fk->name().c_str()));
 
     if (is_generated_foreign_key_name(old_table_name_norm,
                                       old_table_name_norm_len, hton, *fk)) {
@@ -2734,7 +2734,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
       }
 
       // We should have lock on the new name as well.
-      assert(is_foreign_key_name_locked(*thd, new_db, new_name.c_str()));
+      assert(is_foreign_key_name_locked(thd, new_db, new_name.c_str()));
 
       fk->set_name(new_name);
     }
@@ -2744,7 +2744,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
         If we are moving table between databases we should have lock on
         the foreign key name in new database.
       */
-      assert(is_foreign_key_name_locked(*thd, new_db, fk->name().c_str()));
+      assert(is_foreign_key_name_locked(thd, new_db, fk->name().c_str()));
     }
 #endif
   }
@@ -2753,7 +2753,7 @@ bool rename_foreign_keys(THD *thd [[maybe_unused]],
 
 // Only used by NDB
 /* purecov: begin deadcode */
-bool table_legacy_db_type(THD *thd, const char *schema_name,
+bool table_legacy_db_type(THD &thd, const char *schema_name,
                           const char *table_name,
                           enum legacy_db_type *db_type) {
   DBUG_TRACE;
@@ -2774,10 +2774,10 @@ bool table_legacy_db_type(THD *thd, const char *schema_name,
   // However long-term we need some better solution. Perhaps this function
   // might turn out unnecessary after discussions with Cluster team.
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   // Get hold of the dd::Table object.
   const dd::Table *table = nullptr;
-  if (thd->dd_client()->acquire(schema_name, table_name, &table)) {
+  if (thd.dd_client()->acquire(schema_name, table_name, &table)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }
@@ -2789,7 +2789,7 @@ bool table_legacy_db_type(THD *thd, const char *schema_name,
 
   // Get engine by name
   plugin_ref tmp_plugin =
-      ha_resolve_by_name_raw(thd, lex_cstring_handle(table->engine()));
+      ha_resolve_by_name_raw(&thd, lex_cstring_handle(table->engine()));
 
   // Return DB_TYPE_UNKNOWN and no error if engine is not loaded.
   *db_type = ha_legacy_type(tmp_plugin ? plugin_data<handlerton *>(tmp_plugin)
@@ -2800,14 +2800,14 @@ bool table_legacy_db_type(THD *thd, const char *schema_name,
 /* purecov: end */
 
 template <typename T>
-bool table_storage_engine(THD *thd, const T *obj, handlerton **hton) {
+bool table_storage_engine(THD &thd, const T *obj, handlerton **hton) {
   DBUG_TRACE;
 
   assert(hton);
 
   // Get engine by name
   plugin_ref tmp_plugin =
-      ha_resolve_by_name_raw(thd, lex_cstring_handle(obj->engine()));
+      ha_resolve_by_name_raw(&thd, lex_cstring_handle(obj->engine()));
   if (!tmp_plugin) {
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), obj->engine().c_str());
     return true;
@@ -2819,22 +2819,22 @@ bool table_storage_engine(THD *thd, const T *obj, handlerton **hton) {
   return false;
 }
 
-template bool table_storage_engine<dd::Table>(THD *, const dd::Table *,
+template bool table_storage_engine<dd::Table>(THD &, const dd::Table *,
                                               handlerton **);
-template bool table_storage_engine<dd::Tablespace>(THD *,
+template bool table_storage_engine<dd::Tablespace>(THD &,
                                                    const dd::Tablespace *,
                                                    handlerton **);
 
-bool recreate_table(THD *thd, const char *schema_name, const char *table_name) {
+bool recreate_table(THD &thd, const char *schema_name, const char *table_name) {
   // There should be an exclusive metadata lock on the table
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, schema_name, table_name, MDL_EXCLUSIVE));
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification(schema_name, table_name,
-                                                 &table_def))
+  if (thd.dd_client()->acquire_for_modification(schema_name, table_name,
+                                                &table_def))
     return true;
 
   // Table must exist.
@@ -2847,8 +2847,8 @@ bool recreate_table(THD *thd, const char *schema_name, const char *table_name) {
   build_table_filename(path, sizeof(path) - 1, schema_name, table_name, "", 0);
 
   // Attempt to reconstruct the table
-  return ha_create_table(thd, path, schema_name, table_name, &create_info, true,
-                         false, table_def);
+  return ha_create_table(&thd, path, schema_name, table_name, &create_info,
+                         true, false, table_def);
 }
 
 /**
@@ -2867,7 +2867,7 @@ bool recreate_table(THD *thd, const char *schema_name, const char *table_name) {
   @return dd::String_type representing column type.
 */
 
-dd::String_type get_sql_type_by_field_info(THD *thd,
+dd::String_type get_sql_type_by_field_info(THD &thd,
                                            enum_field_types field_type,
                                            uint32 field_length, uint32 decimals,
                                            bool maybe_null, bool is_unsigned,
@@ -2877,7 +2877,7 @@ dd::String_type get_sql_type_by_field_info(THD *thd,
   TABLE_SHARE share;
   TABLE table;
   table.s = &share;
-  table.in_use = thd;
+  table.in_use = &thd;
 
   Create_field field;
   // Initializing field using field_type and field_length.
@@ -2888,12 +2888,12 @@ dd::String_type get_sql_type_by_field_info(THD *thd,
   return get_sql_type_by_create_field(&table, field);
 }
 
-bool fix_row_type(THD *thd, dd::Table *table_def, row_type correct_row_type) {
+bool fix_row_type(THD &thd, dd::Table *table_def, row_type correct_row_type) {
   assert(table_def != nullptr);
 
   table_def->set_row_format(dd_get_new_row_format(correct_row_type));
 
-  return thd->dd_client()->update(table_def);
+  return thd.dd_client()->update(table_def);
 }
 
 inline void report_error_as_tablespace_missing(Object_id id) {
@@ -2916,17 +2916,17 @@ inline void report_error_as_tablespace_missing(const String_type name) {
   @returns true for failure, false for success.
 */
 template <typename KEY>
-bool is_general_tablespace_and_encrypted(const KEY k, THD *thd,
+bool is_general_tablespace_and_encrypted(const KEY k, THD &thd,
                                          bool *is_encrypted_tablespace,
                                          bool *is_general_tablespace) {
   *is_encrypted_tablespace = false;
   *is_general_tablespace = false;
 
   // Acquire the tablespace object.
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const Tablespace *tsp = nullptr;
-  DEBUG_SYNC(thd, "before_acquire_in_read_tablespace_encryption");
-  if (thd->dd_client()->acquire(k, &tsp)) {
+  DEBUG_SYNC(&thd, "before_acquire_in_read_tablespace_encryption");
+  if (thd.dd_client()->acquire(k, &tsp)) {
     return true;
   }
 
@@ -2976,7 +2976,7 @@ bool is_general_tablespace_and_encrypted(const KEY k, THD *thd,
    @returns {false, true} if at least one tablespace is encrypted
    @returns {false, false} if no tablespace is encrypted
  */
-Encrypt_result is_tablespace_encrypted(THD *thd, const Table &t,
+Encrypt_result is_tablespace_encrypted(THD &thd, const Table &t,
                                        bool *is_general_tablespace) {
   std::vector<Object_id> tspids;
   visit_tablespace_id_owners(t, [&](const auto &tsh) {
@@ -3104,7 +3104,7 @@ static void copy_tablespace_names(const HA_CREATE_INFO *ci, partition_info *pi,
    @returns {false, true} if at least one tablespace is encrypted
    @returns {false, false} if no tablespace is encrypted
  */
-Encrypt_result is_tablespace_encrypted(THD *thd, const HA_CREATE_INFO *ci,
+Encrypt_result is_tablespace_encrypted(THD &thd, const HA_CREATE_INFO *ci,
                                        bool *is_general_tablespace) {
   // If SE does not support encrypted tablespace, stop here.
   if (!(ci->db_type->flags & HTON_SUPPORTS_TABLE_ENCRYPTION)) {
@@ -3114,7 +3114,7 @@ Encrypt_result is_tablespace_encrypted(THD *thd, const HA_CREATE_INFO *ci,
 
   // Copy all tablespace names.
   std::vector<String_type> ts_names;
-  copy_tablespace_names(ci, thd->work_part_info, std::back_inserter(ts_names));
+  copy_tablespace_names(ci, thd.work_part_info, std::back_inserter(ts_names));
 
   Tablespace_type tt;
   if (ci->db_type->get_tablespace_type_by_name(ci->tablespace, &tt)) {
@@ -3267,7 +3267,7 @@ bool prefix_key_partition_exists(const char *schema_name,
   return false;
 }
 
-bool get_implicit_tablespace_options(THD *thd, const Table *table,
+bool get_implicit_tablespace_options(THD &thd, const Table *table,
                                      ulonglong *autoextend_size) {
   assert(table->engine() == "InnoDB");
 
@@ -3327,7 +3327,7 @@ bool get_implicit_tablespace_options(THD *thd, const Table *table,
 
   // Find the tablespace with the given space_id
   if (space_id != INVALID_OBJECT_ID &&
-      !thd->dd_client()->acquire_uncached<Tablespace>(space_id, &tbsp) &&
+      !thd.dd_client()->acquire_uncached<Tablespace>(space_id, &tbsp) &&
       tbsp != nullptr) {
     const Properties &p = tbsp->options();
 
@@ -3346,12 +3346,12 @@ bool get_implicit_tablespace_options(THD *thd, const Table *table,
   return false;
 }
 
-bool check_non_standard_key_exists_in_fk(THD *thd, const Table *table) {
+bool check_non_standard_key_exists_in_fk(THD &thd, const Table *table) {
   for (const dd::Foreign_key *fk : table->foreign_keys()) {
     const dd::Table *parent_table_def = nullptr;
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
-    if (thd->dd_client()->acquire(fk->referenced_table_schema_name(),
+        thd.dd_client());
+    if (thd.dd_client()->acquire(fk->referenced_table_schema_name(),
                                   fk->referenced_table_name(),
                                   &parent_table_def))
       return true;

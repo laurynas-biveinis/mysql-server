@@ -528,7 +528,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     }
   }
 
-  if (dd::table_storage_engine(thd, table_def, &hton)) {
+  if (dd::table_storage_engine(*thd, table_def, &hton)) {
     return;
   }
   assert(hton != nullptr);

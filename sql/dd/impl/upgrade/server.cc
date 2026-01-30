@@ -870,7 +870,7 @@ static bool check_tables(THD &thd, std::unique_ptr<Schema> &schema,
             schema->name().c_str(), table->name().c_str(), table.get(), true))
       return true;
 
-    dd::check_non_standard_key_exists_in_fk(&thd, table.get());
+    dd::check_non_standard_key_exists_in_fk(thd, table.get());
 
     // Check for partitioned innodb tables using shared spaces.
     if (!shared_spaces->empty() &&

@@ -612,7 +612,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       handlerton *hton = nullptr;
       dd::Table *from_table = dynamic_cast<dd::Table *>(from_at);
       // If the engine is not found, my_error() has already been called
-      if (dd::table_storage_engine(&thd, from_table, &hton)) return true;
+      if (dd::table_storage_engine(thd, from_table, &hton)) return true;
 
       if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && (hton->post_ddl))
         post_ddl_htons->insert(hton);
@@ -638,7 +638,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       bool is_general_tablespace = false;
       bool is_table_encrypted = false;
       const dd::Encrypt_result new_er =
-          dd::is_tablespace_encrypted(&thd, *from_table, &is_general_tablespace);
+          dd::is_tablespace_encrypted(thd, *from_table, &is_general_tablespace);
       if (new_er.error) {
         return true;
       }

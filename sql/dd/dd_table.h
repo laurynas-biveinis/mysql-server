@@ -199,7 +199,7 @@ bool table_exists(dd::cache::Dictionary_client *client, const char *schema_name,
   @retval  true         Invalid usage (error has been reported).
   @retval  false        Success, no invalid usage.
 */
-bool invalid_tablespace_usage(THD *thd, const dd::String_type &schema_name,
+bool invalid_tablespace_usage(THD &thd, const dd::String_type &schema_name,
                               const dd::String_type &table_name,
                               const HA_CREATE_INFO *create_info);
 
@@ -236,7 +236,7 @@ bool is_generated_foreign_key_name(const char *table_name,
   @returns true if error, false otherwise.
 */
 
-bool rename_foreign_keys(THD *thd, const char *old_db,
+bool rename_foreign_keys(THD &thd, const char *old_db,
                          const char *old_table_name, handlerton *hton,
                          const char *new_db, dd::Table *new_tab);
 
@@ -262,7 +262,7 @@ bool rename_foreign_keys(THD *thd, const char *old_db,
                               undefined.
   @retval     false           Success
 */
-bool table_legacy_db_type(THD *thd, const char *schema_name,
+bool table_legacy_db_type(THD &thd, const char *schema_name,
                           const char *table_name, enum legacy_db_type *db_type);
 
 /**
@@ -279,7 +279,7 @@ bool table_legacy_db_type(THD *thd, const char *schema_name,
   @retval     false           Success
 */
 template <typename T>
-bool table_storage_engine(THD *thd, const T *obj, handlerton **hton);
+bool table_storage_engine(THD &thd, const T *obj, handlerton **hton);
 
 /**
   Regenerate a metadata locked table.
@@ -296,13 +296,13 @@ bool table_storage_engine(THD *thd, const T *obj, handlerton **hton);
   @retval       false       Success
   @retval       true        Error
 */
-bool recreate_table(THD *thd, const char *schema_name, const char *table_name);
+bool recreate_table(THD &thd, const char *schema_name, const char *table_name);
 
 /**
   Function prepares string representing columns data type.
   This is required for IS implementation which uses views on DD tables
 */
-String_type get_sql_type_by_field_info(THD *thd, enum_field_types field_type,
+String_type get_sql_type_by_field_info(THD &thd, enum_field_types field_type,
                                        uint32 field_length, uint32 decimals,
                                        bool maybe_null, bool is_unsigned,
                                        const CHARSET_INFO *field_charset);
@@ -332,7 +332,7 @@ enum_column_types get_new_field_type(enum_field_types type);
   @retval       false       Success
   @retval       true        Error
 */
-bool fix_row_type(THD *thd, dd::Table *table, row_type correct_row_type);
+bool fix_row_type(THD &thd, dd::Table *table, row_type correct_row_type);
 
 /**
   Add column objects to dd::Abstract_table objects according to the
@@ -348,7 +348,7 @@ bool fix_row_type(THD *thd, dd::Table *table, row_type correct_row_type);
   @retval  true             On error.
 */
 
-bool fill_dd_columns_from_create_fields(THD *thd, Abstract_table *tab_obj,
+bool fill_dd_columns_from_create_fields(THD &thd, Abstract_table *tab_obj,
                                         const List<Create_field> &create_fields,
                                         handler *file);
 
@@ -428,11 +428,11 @@ inline bool is_encrypted(const LEX_STRING &type) {
 }
 
 using Encrypt_result = ResultType<bool>;
-Encrypt_result is_tablespace_encrypted(THD *thd, const dd::Table &t,
+Encrypt_result is_tablespace_encrypted(THD &thd, const dd::Table &t,
                                        bool *found_tablespace);
 
 using Encrypt_result = ResultType<bool>;
-Encrypt_result is_tablespace_encrypted(THD *thd, const HA_CREATE_INFO *ci,
+Encrypt_result is_tablespace_encrypted(THD &thd, const HA_CREATE_INFO *ci,
                                        bool *found_tablespace);
 
 /**
@@ -505,7 +505,7 @@ bool prefix_key_partition_exists(const char *schema_name,
   @return true  - On failure
   @return false - On success
 */
-bool get_implicit_tablespace_options(THD *thd, const Table *table,
+bool get_implicit_tablespace_options(THD &thd, const Table *table,
                                      ulonglong *autoextend_size);
 
 /**
@@ -515,7 +515,7 @@ bool get_implicit_tablespace_options(THD *thd, const Table *table,
   @param  thd             Thread handle.
   @param  table           dd::Table instance of referenced table
 */
-bool check_non_standard_key_exists_in_fk(THD *thd, const Table *table);
+bool check_non_standard_key_exists_in_fk(THD &thd, const Table *table);
 
 /**
   Check whether a table has constraints, virtual columns,

@@ -307,7 +307,7 @@ bool Sql_cmd_load_table::validate_table_for_bulk_load(
     handlerton **hton) {
   // Table belongs to engine supporting bulk load.
   (*hton) = nullptr;
-  if (dd::table_storage_engine(thd, table_def, hton)) {
+  if (dd::table_storage_engine(*thd, table_def, hton)) {
     /* Error is already raised. */
     return true;
   }

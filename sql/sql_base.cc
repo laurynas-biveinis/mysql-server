@@ -4103,7 +4103,7 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
                                     thd.mem_root, share->db_type());
     if (file != nullptr) {
       const row_type correct_row_type = file->get_real_row_type(&create_info);
-      bool result = dd::fix_row_type(&thd, table_def, correct_row_type);
+      bool result = dd::fix_row_type(thd, table_def, correct_row_type);
       ::destroy_at(file);
 
       if (result) {

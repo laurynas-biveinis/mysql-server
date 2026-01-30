@@ -2216,7 +2216,7 @@ static bool rm_table_sort_into_groups(THD &thd, Drop_tables_ctx *drop_ctx,
           dynamic_cast<const dd::Table *>(abstract_table_def);
 
       handlerton *hton{nullptr};
-      if (dd::table_storage_engine(&thd, table_def, &hton)) return true;
+      if (dd::table_storage_engine(thd, table_def, &hton)) return true;
 
       /*
         We don't have SEs which support FKs and don't support atomic DDL.
@@ -2985,7 +2985,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
     return true; /* purecov: inspected */
 
   handlerton *hton{nullptr};
-  if (dd::table_storage_engine(&thd, table_def, &hton)) {
+  if (dd::table_storage_engine(thd, table_def, &hton)) {
     assert(false);
     return true;
   }
@@ -7153,7 +7153,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
 
       handlerton *parent_hton = nullptr;
       if (parent_table_def != nullptr &&
-          dd::table_storage_engine(&thd, parent_table_def, &parent_hton))
+          dd::table_storage_engine(thd, parent_table_def, &parent_hton))
         return true;
 
       if (parent_table_def == nullptr || create_info->db_type != parent_hton) {
@@ -7481,7 +7481,7 @@ static bool prepare_preexisting_foreign_key(
 
       handlerton *parent_hton = nullptr;
       if (parent_table_def != nullptr &&
-          dd::table_storage_engine(thd, parent_table_def, &parent_hton))
+          dd::table_storage_engine(*thd, parent_table_def, &parent_hton))
         return true;
 
       if (parent_table_def != nullptr && create_info->db_type == parent_hton) {
@@ -9919,7 +9919,7 @@ static bool validate_table_encryption(THD &thd, HA_CREATE_INFO *create_info) {
   bool uses_general_tablespace = false;
   bool uses_encrypted_tablespace = false;
   dd::Encrypt_result result =
-      dd::is_tablespace_encrypted(&thd, create_info, &uses_general_tablespace);
+      dd::is_tablespace_encrypted(thd, create_info, &uses_general_tablespace);
   if (result.error) return true;
 
   if (uses_general_tablespace) {
@@ -11566,7 +11566,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     (as they have table_name<SE-specific or default suffix>#### format).
   */
   if (!(flags & NO_FK_RENAME) &&
-      dd::rename_foreign_keys(thd, old_db, old_fk_name, base, new_db,
+      dd::rename_foreign_keys(*thd, old_db, old_fk_name, base, new_db,
                               to_table_def))
     return true;
 
@@ -16284,7 +16284,7 @@ bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
   if (src_table && src_table->engine() == "InnoDB") {
     ulonglong autoextend_size{};
 
-    dd::get_implicit_tablespace_options(thd, src_table, &autoextend_size);
+    dd::get_implicit_tablespace_options(*thd, src_table, &autoextend_size);
 
     if (!create_info->m_implicit_tablespace_autoextend_size_change) {
       create_info->m_implicit_tablespace_autoextend_size = autoextend_size;
@@ -16817,7 +16817,7 @@ static bool simple_rename_or_index_change(
       bool is_general_tablespace{false};
       bool is_table_encrypted{false};
       dd::Encrypt_result result =
-          dd::is_tablespace_encrypted(thd, *table_def, &is_general_tablespace);
+          dd::is_tablespace_encrypted(*thd, *table_def, &is_general_tablespace);
       if (result.error) {
         return true;
       }
@@ -17326,7 +17326,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   THD_STAGE_INFO(thd, stage_init);
 
   // Reject invalid usage of the 'mysql' tablespace.
-  if (dd::invalid_tablespace_usage(thd, table_list->db, table_list->table_name,
+  if (dd::invalid_tablespace_usage(*thd, table_list->db, table_list->table_name,
                                    create_info))
     return true;
 
@@ -18202,7 +18202,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     bool destination_encrytion_type{false};
 
     // Determine source tablespace type and encryption type.
-    old_er = dd::is_tablespace_encrypted(thd, *old_table_def,
+    old_er = dd::is_tablespace_encrypted(*thd, *old_table_def,
                                          &source_is_general_tablespace);
     if (old_er.error) {
       goto err_new_table_cleanup;
@@ -18217,7 +18217,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
 
     // Determine destination tablespace type and encryption type.
-    new_er = dd::is_tablespace_encrypted(thd, *table_def,
+    new_er = dd::is_tablespace_encrypted(*thd, *table_def,
                                          &destination_is_general_tablespace);
     if (new_er.error) {
       goto err_new_table_cleanup;

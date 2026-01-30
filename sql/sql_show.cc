@@ -2842,7 +2842,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     } else if (!share->tmp_table && table_obj &&
                table_obj->engine() == "InnoDB") {
       /* Get the AUTOEXTEND_SIZE if the tablespace is an implicit tablespace. */
-      dd::get_implicit_tablespace_options(thd, table_obj, &autoextend_size);
+      dd::get_implicit_tablespace_options(*thd, table_obj, &autoextend_size);
     }
 
     /* Print autoextend_size attribute if it is set to a non-zero value */

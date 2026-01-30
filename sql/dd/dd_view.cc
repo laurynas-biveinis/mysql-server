@@ -417,7 +417,7 @@ static bool fill_dd_view_columns(THD &thd, View *view_obj,
   }
 
   // Fill view columns information from the Create_field objects.
-  return fill_dd_columns_from_create_fields(&thd, view_obj, create_fields, file);
+  return fill_dd_columns_from_create_fields(thd, view_obj, create_fields, file);
 }
 
 /**
