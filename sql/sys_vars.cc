@@ -1225,7 +1225,7 @@ static Sys_var_bool Sys_password_require_current(
   @param setv the SET operations metadata
 */
 static bool check_partial_revokes(sys_var *self, THD *thd, set_var *setv) {
-  if (is_partial_revoke_exists(thd) && setv->save_result.ulonglong_value == 0) {
+  if (is_partial_revoke_exists(*thd) && setv->save_result.ulonglong_value == 0) {
     my_error(ER_PARTIAL_REVOKES_EXIST, MYF(0), self->name.str);
     return true;
   }

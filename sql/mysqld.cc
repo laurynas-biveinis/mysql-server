@@ -14779,7 +14779,7 @@ void set_mysqld_partial_revokes(bool value) {
     @retval false Partial revokes does not exist.
 */
 bool check_and_update_partial_revokes_sysvar(THD *thd) {
-  if (is_partial_revoke_exists(thd)) {
+  if (is_partial_revoke_exists(*thd)) {
     MUTEX_LOCK(lock, &LOCK_partial_revokes);
     set_mysqld_partial_revokes(true);
     opt_partial_revokes = true;

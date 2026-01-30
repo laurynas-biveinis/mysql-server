@@ -2550,8 +2550,8 @@ bool Sql_cmd_set_role::execute(THD *thd) {
     Do the same for the CONNECTION_ADMIN user privilege flag.
   */
   if (!ret) {
-    set_system_user_flag(thd, true);
-    set_connection_admin_flag(thd, true);
+    set_system_user_flag(*thd, true);
+    set_connection_admin_flag(*thd, true);
   }
   return ret;
 }

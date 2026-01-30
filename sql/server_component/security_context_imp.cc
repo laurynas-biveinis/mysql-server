@@ -74,10 +74,10 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::set,
       in_sctx->set_thd(&thd);
 
       // Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege
-      set_system_user_flag(&thd);
+      set_system_user_flag(thd);
       // Update the flag in THD based on if the user is granted CONNECTION_ADMIN
       // privilege
-      set_connection_admin_flag(&thd);
+      set_connection_admin_flag(thd);
     }
     return false;
   } catch (...) {
@@ -192,8 +192,8 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
     Security_context *sctx = reinterpret_cast<Security_context *>(ctx);
     THD *sctx_thd = sctx->get_thd();
     if (sctx_thd) {
-      set_system_user_flag(sctx_thd);
-      set_connection_admin_flag(sctx_thd);
+      set_system_user_flag(*sctx_thd);
+      set_connection_admin_flag(*sctx_thd);
     }
 
     if (tmp_thd) {

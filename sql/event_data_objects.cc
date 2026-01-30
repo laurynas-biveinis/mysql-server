@@ -1060,8 +1060,8 @@ bool Event_job_data::execute(THD &thd, bool drop) {
     context is restored.
   */
   if (save_sctx) {
-    set_system_user_flag(&thd);
-    set_connection_admin_flag(&thd);
+    set_system_user_flag(thd);
+    set_connection_admin_flag(thd);
   }
 
   if (check_access(thd, EVENT_ACL, m_schema_name.str, nullptr, nullptr, false,
@@ -1215,8 +1215,8 @@ end:
   if (save_sctx) {
     event_sctx.restore_security_context(&thd, save_sctx);
     /* Restore the original values in THD */
-    set_system_user_flag(&thd);
-    set_connection_admin_flag(&thd);
+    set_system_user_flag(thd);
+    set_connection_admin_flag(thd);
   }
 
   thd.lex->cleanup(true);

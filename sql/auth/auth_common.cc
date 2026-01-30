@@ -163,14 +163,13 @@ std::string get_one_priv(Access_bitmask &revoke_privs) {
                                           security context is same as main
                                           security context.
 */
-void set_system_user_flag(THD *thd,
+void set_system_user_flag(THD &thd,
                           bool check_for_main_security_ctx /*= false*/) {
-  assert(thd);
-  Security_context *sctx = thd->security_context();
-  if (check_for_main_security_ctx == false || sctx == &thd->m_main_security_ctx)
-    thd->set_system_user(sctx->has_global_grant(consts::system_user.c_str(),
-                                                consts::system_user.length())
-                             .first);
+  auto *sctx = thd.security_context();
+  if (check_for_main_security_ctx == false || sctx == &thd.m_main_security_ctx)
+    thd.set_system_user(sctx->has_global_grant(consts::system_user.c_str(),
+                                               consts::system_user.length())
+                            .first);
 }
 
 /**
@@ -186,12 +185,11 @@ void set_system_user_flag(THD *thd,
                                           security context is same as main
                                           security context.
 */
-void set_connection_admin_flag(THD *thd,
+void set_connection_admin_flag(THD &thd,
                                bool check_for_main_security_ctx /*= false*/) {
-  assert(thd);
-  Security_context *sctx = thd->security_context();
-  if (check_for_main_security_ctx == false || sctx == &thd->m_main_security_ctx)
-    thd->set_connection_admin(
+  auto *sctx = thd.security_context();
+  if (check_for_main_security_ctx == false || sctx == &thd.m_main_security_ctx)
+    thd.set_connection_admin(
         sctx->has_global_grant(consts::connection_admin.c_str(),
                                consts::connection_admin.length())
             .first ||

@@ -4094,10 +4094,9 @@ size_t Acl_restrictions::size() const { return m_restrictions_map.size(); }
   @retval  true  Partial revokes exists
   @retval  false Otherwise
 */
-bool is_partial_revoke_exists(THD *thd) {
+bool is_partial_revoke_exists(THD &thd) {
   bool partial_revoke = false;
-  assert(thd);
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   // In case of failure assume that partial revokes exists to be on safe side.
   if (!acl_cache_lock.lock(false)) {
     return true;

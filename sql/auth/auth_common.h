@@ -1065,9 +1065,9 @@ class Grant_temporary_static_privileges
 };
 
 bool operator==(const LEX_CSTRING &a, const LEX_CSTRING &b);
-bool is_partial_revoke_exists(THD *thd);
-void set_system_user_flag(THD *thd, bool check_for_main_security_ctx = false);
-void set_connection_admin_flag(THD *thd,
+bool is_partial_revoke_exists(THD &thd);
+void set_system_user_flag(THD &thd, bool check_for_main_security_ctx = false);
+void set_connection_admin_flag(THD &thd,
                                bool check_for_main_security_ctx = false);
 
 /**

@@ -4465,10 +4465,10 @@ int acl_authenticate(THD *thd, enum_server_command command) {
       Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege.
       We must set the flag after all required roles are activated.
     */
-    set_system_user_flag(thd);
+    set_system_user_flag(*thd);
     // Update the flag in THD based on if the user is granted CONNECTION_ADMIN
     // privilege
-    set_connection_admin_flag(thd);
+    set_connection_admin_flag(*thd);
   }
   ret = 0;
 end:
