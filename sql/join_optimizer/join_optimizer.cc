@@ -8407,24 +8407,24 @@ static int FindBestOrderingForWindow(
 }
 
 AccessPath *MakeSortPathAndApplyWindows(
-    THD *thd, const JoinHypergraph &graph, JOIN *join, AccessPath *root_path,
+    THD &thd, const JoinHypergraph &graph, JOIN *join, AccessPath *root_path,
     int ordering_idx, ORDER *order, const LogicalOrderings &orderings,
     Bounds_checked_array<bool> windows_this_iteration,
     FunctionalDependencySet fd_set, bool need_rowid_for_window,
     int single_window_idx, Bounds_checked_array<bool> finished_windows,
     int *num_windows_left) {
   AccessPath sort_path =
-      MakeSortPathWithoutFilesort(*thd, graph, root_path, order,
+      MakeSortPathWithoutFilesort(thd, graph, root_path, order,
                                   /*ordering_state=*/0);
   sort_path.ordering_state =
       orderings.ApplyFDs(orderings.SetOrder(ordering_idx), fd_set);
-  root_path = new (thd->mem_root) AccessPath(sort_path);
-  SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, root_path,
+  root_path = new (thd.mem_root) AccessPath(sort_path);
+  SecondaryEngineNrowsParameters secondary_engine_nrows_params{&thd, root_path,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   if (single_window_idx >= 0) {
     root_path =
-        ApplyWindow(*thd, graph, root_path, join->m_windows[single_window_idx],
+        ApplyWindow(thd, graph, root_path, join->m_windows[single_window_idx],
                     join, need_rowid_for_window);
     finished_windows[single_window_idx] = true;
     --(*num_windows_left);
@@ -8435,7 +8435,7 @@ AccessPath *MakeSortPathAndApplyWindows(
     if (!windows_this_iteration[window_idx]) {
       continue;
     }
-    root_path = ApplyWindow(*thd, graph, root_path, join->m_windows[window_idx],
+    root_path = ApplyWindow(thd, graph, root_path, join->m_windows[window_idx],
                             join, need_rowid_for_window);
     finished_windows[window_idx] = true;
     --(*num_windows_left);
@@ -8515,19 +8515,19 @@ bool CheckFoundPlan(THD &thd, const AccessPathArray &candidates,
   parameters later.
  */
 static AccessPathArray ApplyWindowFunctions(
-    THD *thd, const CostingReceiver &receiver,
+    THD &thd, const CostingReceiver &receiver,
     const LogicalOrderings &orderings, FunctionalDependencySet fd_set,
     bool aggregation_is_unordered, int order_by_ordering_idx,
     int distinct_ordering_idx, const JoinHypergraph &graph,
     const Mem_root_array<SortAheadOrdering> &sort_ahead_orderings,
     Query_block *query_block, bool need_rowid,
     const AccessPathArray &root_candidates) {
-  JOIN *join = query_block->join;
+  auto *join = query_block->join;
 
   // Figure out if windows need row IDs or not; we won't create
   // the temporary tables before later (since the optimal ordering
   // of windows is cost-based), so this is a conservative check.
-  bool need_rowid_for_window = need_rowid;
+  auto need_rowid_for_window = need_rowid;
   if (!need_rowid) {
     for (Item *item : *join->fields) {
       if (item->m_is_window_function && item->is_blob_field()) {
@@ -8539,28 +8539,28 @@ static AccessPathArray ApplyWindowFunctions(
 
   // Windows we're done processing, or have reserved for the last block.
   auto finished_windows =
-      Bounds_checked_array<bool>::Alloc(thd->mem_root, join->m_windows.size());
+      Bounds_checked_array<bool>::Alloc(thd.mem_root, join->m_windows.size());
 
   // Windows we've reserved for the last block (see function comment).
   auto reserved_windows =
-      Bounds_checked_array<bool>::Alloc(thd->mem_root, join->m_windows.size());
+      Bounds_checked_array<bool>::Alloc(thd.mem_root, join->m_windows.size());
 
   // Temporary space for FindBestOrderingForWindow().
   auto tmp =
-      Bounds_checked_array<bool>::Alloc(thd->mem_root, join->m_windows.size());
+      Bounds_checked_array<bool>::Alloc(thd.mem_root, join->m_windows.size());
 
   // Windows we're doing in this pass.
   auto included_windows =
-      Bounds_checked_array<bool>::Alloc(thd->mem_root, join->m_windows.size());
+      Bounds_checked_array<bool>::Alloc(thd.mem_root, join->m_windows.size());
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\n";
   }
   AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
   for (AccessPath *root_path : root_candidates) {
-    if (TraceStarted(thd)) {
-      Trace(thd) << "Considering window order on top of "
-                 << PrintAccessPath(*thd, *root_path, graph, "") << "\n";
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << "Considering window order on top of "
+                  << PrintAccessPath(thd, *root_path, graph, "") << "\n";
     }
 
     // First, go through and check which windows we can do without
@@ -8568,15 +8568,15 @@ static AccessPathArray ApplyWindowFunctions(
     int num_windows_left = join->m_windows.size();
     for (size_t window_idx = 0; window_idx < join->m_windows.size();
          ++window_idx) {
-      Window *window = join->m_windows[window_idx];
+      auto *window = join->m_windows[window_idx];
       if (window->m_ordering_idx == -1 || join->implicit_grouping ||
           orderings.DoesFollowOrder(root_path->ordering_state,
                                     window->m_ordering_idx)) {
-        if (TraceStarted(thd)) {
-          Trace(thd) << std::string(" - window ") << window->printable_name()
-                     << " does not need further sorting\n";
+        if (TraceStarted(&thd)) {
+          Trace(&thd) << std::string(" - window ") << window->printable_name()
+                      << " does not need further sorting\n";
         }
-        root_path = ApplyWindow(*thd, graph, root_path, window, join,
+        root_path = ApplyWindow(thd, graph, root_path, window, join,
                                 need_rowid_for_window);
         finished_windows[window_idx] = true;
         --num_windows_left;
@@ -8649,7 +8649,7 @@ static AccessPathArray ApplyWindowFunctions(
       root_path = MakeSortPathAndApplyWindows(
           thd, receiver.hypergraph(), join, root_path,
           join->m_windows[window_idx]->m_ordering_idx,
-          clone(thd, join->m_windows[window_idx]->sorting_order(thd)),
+          clone(&thd, join->m_windows[window_idx]->sorting_order(&thd)),
           orderings, windows_this_iteration, fd_set, need_rowid_for_window,
           window_idx, finished_windows, &num_windows_left);
     }
@@ -8659,8 +8659,8 @@ static AccessPathArray ApplyWindowFunctions(
                                &new_root_candidates,
                                /*obsolete_orderings=*/0, "");
   }
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\n";
   }
   return new_root_candidates;
 }
@@ -8717,7 +8717,7 @@ static const CachedPropertiesForPredicate *GetCachedJoinConditionProperties(
      only for join conditions.
  */
 static void PossiblyAddSargableCondition(
-    THD *thd, Item *item, const TABLE *force_table, int predicate_index,
+    THD &thd, Item *item, const TABLE *force_table, int predicate_index,
     const RelationalExpression *join_condition_for, JoinHypergraph *graph) {
   // Try to add field=other_side (or field <=> other_side) as a sargable
   // condition. Return 'true'  if we know that we should not check the mirror
@@ -8771,12 +8771,12 @@ static void PossiblyAddSargableCondition(
       return true;
     }
 
-    if (TraceStarted(thd)) {
+    if (TraceStarted(&thd)) {
       if (join_condition_for != nullptr) {
-        Trace(thd) << "Found sargable join condition " << ItemToString(item)
-                   << " on " << node->table()->alias << "\n";
+        Trace(&thd) << "Found sargable join condition " << ItemToString(item)
+                    << " on " << node->table()->alias << "\n";
       } else {
-        Trace(thd) << "Found sargable condition " << ItemToString(item) << "\n";
+        Trace(&thd) << "Found sargable condition " << ItemToString(item) << "\n";
       }
     }
 
@@ -8797,8 +8797,8 @@ static void PossiblyAddSargableCondition(
                                  graph->table_num_to_node_num);
       p.total_eligibility_set =
           ~0;  // Should never be applied as a WHERE predicate.
-      p.functional_dependencies_idx.init(thd->mem_root);
-      p.contained_subqueries.init(thd->mem_root);  // Empty.
+      p.functional_dependencies_idx.init(thd.mem_root);
+      p.contained_subqueries.init(thd.mem_root);  // Empty.
       graph->predicates.push_back(std::move(p));
       predicate_index = graph->predicates.size() - 1;
       graph->AddSargableJoinPredicate(eq_item, predicate_index);
@@ -8843,7 +8843,7 @@ static void PossiblyAddSargableCondition(
     case Item_func::ISNULL_FUNC:
       if (args[0]->type() == Item::FIELD_ITEM) {
         add_condition(nullptr, down_cast<Item_field *>(args[0])->field,
-                      new (thd->mem_root) Item_null);
+                      new (thd.mem_root) Item_null);
       }
       break;
 
@@ -8867,7 +8867,7 @@ void FindSargablePredicates(THD &thd, JoinHypergraph *graph) {
 
   for (unsigned i = 0; i < graph->num_where_predicates; ++i) {
     if (has_single_bit(graph->predicates[i].total_eligibility_set)) {
-      PossiblyAddSargableCondition(&thd, graph->predicates[i].condition,
+      PossiblyAddSargableCondition(thd, graph->predicates[i].condition,
                                    /*force_table=*/nullptr, i,
                                    /*join_condition_for=*/nullptr, graph);
     }
@@ -8878,7 +8878,7 @@ void FindSargablePredicates(THD &thd, JoinHypergraph *graph) {
         const int predicate_index{
             graph->FindSargableJoinPredicate(pushable.cond)};
 
-        PossiblyAddSargableCondition(&thd, pushable.cond, node.table(),
+        PossiblyAddSargableCondition(thd, pushable.cond, node.table(),
                                      predicate_index, pushable.from, graph);
       }
     }
@@ -8967,13 +8967,13 @@ static bool IsAlreadyAggregated(const AccessPath *root_path) {
 }
 
 bool ApplyAggregation(
-    THD *thd, JoinHypergraph *graph, CostingReceiver &receiver,
+    THD &thd, JoinHypergraph *graph, CostingReceiver &receiver,
     int group_by_ordering_idx, bool need_rowid, bool aggregation_is_unordered,
     const LogicalOrderings &orderings,
     const Mem_root_array<SortAheadOrdering> &sort_ahead_orderings,
     FunctionalDependencySet fd_set, Query_block *query_block,
     AccessPathArray &root_candidates) {
-  JOIN *join = query_block->join;
+  auto *join = query_block->join;
   // Apply GROUP BY, if applicable. We do this either by temp table aggregation
   // or by sorting first and then using streaming aggregation.
 
@@ -8985,8 +8985,8 @@ bool ApplyAggregation(
   graph->secondary_engine_costing_flags |=
       SecondaryEngineCostingFlag::CONTAINS_AGGREGATION_ACCESSPATH;
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "Applying aggregation for GROUP BY\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "Applying aggregation for GROUP BY\n";
   }
 
   // AggregateIterator and EstimateAggregateRows() need join->group_fields to
@@ -9041,7 +9041,7 @@ bool ApplyAggregation(
     // need sorting, so that we get *only* temp table plans to choose from.
     if (!group_needs_sort && !force_temptable_plan) {
       AccessPath aggregate_path = CreateStreamingAggregationPath(
-          *thd, receiver.hypergraph(), root_path, join, query_block->olap,
+          thd, receiver.hypergraph(), root_path, join, query_block->olap,
           aggregate_rows);
       aggregate_rows = aggregate_path.num_output_rows();
       receiver.ProposeAccessPath(&aggregate_path, receiver.all_nodes(),
@@ -9058,7 +9058,7 @@ bool ApplyAggregation(
 
     if (propose_temptable_aggregation) {
       auto *const path = CreateTemptableAggregationPath(
-          *thd, receiver.hypergraph(), query_block, root_path, &aggregate_rows);
+          thd, receiver.hypergraph(), query_block, root_path, &aggregate_rows);
       receiver.ProposeAccessPath(path, receiver.all_nodes(),
                                  &new_root_candidates, /*obsolete_orderings=*/0,
                                  "temp table aggregate");
@@ -9067,12 +9067,12 @@ bool ApplyAggregation(
       if (force_temptable_plan) continue;
     } else if (propose_temptable_without_aggregation) {
       auto *path = CreateMaterializationPath(
-          *thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
+          thd, receiver.hypergraph(), join, root_path, /*temp_table=*/nullptr,
           /*temp_table_param=*/nullptr,
           /*copy_items=*/true, &aggregate_rows,
           MaterializePathParameters::DEDUP_FOR_GROUP_BY);
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
-          thd, path, &receiver.hypergraph()};
+          &thd, path, &receiver.hypergraph()};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
       receiver.ProposeAccessPath(path, receiver.all_nodes(),
                                  &new_root_candidates, /*obsolete_orderings=*/0,
@@ -9082,7 +9082,7 @@ bool ApplyAggregation(
       if (force_temptable_plan) continue;
     }
 
-    root_path = GetSafePathToSort(*thd, receiver.hypergraph(), join, root_path,
+    root_path = GetSafePathToSort(thd, receiver.hypergraph(), join, root_path,
                                   need_rowid,
                                   /*force_materialization=*/false);
 
@@ -9101,7 +9101,7 @@ bool ApplyAggregation(
         continue;
       }
 
-      AccessPath *sort_path = new (thd->mem_root) AccessPath;
+      auto *sort_path = new (thd.mem_root) AccessPath;
       sort_path->type = AccessPath::SORT;
       sort_path->sort().child = root_path;
       sort_path->sort().filesort = nullptr;
@@ -9112,18 +9112,18 @@ bool ApplyAggregation(
       sort_path->sort().order = sort_ahead_ordering.order;
       sort_path->has_group_skip_scan = root_path->has_group_skip_scan;
       sort_path->count_examined_rows = true;
-      EstimateSortCost(*thd, sort_path);
+      EstimateSortCost(thd, sort_path);
       assert(!aggregation_is_unordered);
       sort_path->ordering_state = ordering_state;
 
       char description[256];
-      if (TraceStarted(thd)) {
+      if (TraceStarted(&thd)) {
         snprintf(description, sizeof(description), "sort(%d)",
                  sort_ahead_ordering.ordering_idx);
       }
 
       AccessPath aggregate_path = CreateStreamingAggregationPath(
-          *thd, receiver.hypergraph(), sort_path, join, query_block->olap,
+          thd, receiver.hypergraph(), sort_path, join, query_block->olap,
           aggregate_rows);
       aggregate_rows = aggregate_path.num_output_rows();
       receiver.ProposeAccessPath(&aggregate_path, receiver.all_nodes(),
@@ -9503,7 +9503,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
       EngineFlags(*thd),
       MakeSecondaryEngineFlags(SecondaryEngineFlag::AGGREGATION_IS_UNORDERED));
 
-  if (ApplyAggregation(thd, &graph, receiver, group_by_ordering_idx, need_rowid,
+  if (ApplyAggregation(*thd, &graph, receiver, group_by_ordering_idx, need_rowid,
                        aggregation_is_unordered, orderings,
                        sort_ahead_orderings, fd_set, query_block,
                        root_candidates)) {
@@ -9554,7 +9554,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     graph.secondary_engine_costing_flags |=
         SecondaryEngineCostingFlag::CONTAINS_WINDOW_ACCESSPATH;
     root_candidates = ApplyWindowFunctions(
-        thd, receiver, orderings, fd_set, aggregation_is_unordered,
+        *thd, receiver, orderings, fd_set, aggregation_is_unordered,
         order_by_ordering_idx, distinct_ordering_idx, graph,
         sort_ahead_orderings, query_block, need_rowid, root_candidates);
   }
