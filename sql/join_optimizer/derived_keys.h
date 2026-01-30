@@ -36,7 +36,7 @@ struct AccessPath;
    @param thd The current thread.
    @param join The current join.
 */
-bool MakeDerivedKeys(THD *thd, JOIN *join);
+bool MakeDerivedKeys(THD &thd, JOIN *join);
 
 /**
    Remove any unused keys on derived tables. Update the key number in any
@@ -46,7 +46,7 @@ bool MakeDerivedKeys(THD *thd, JOIN *join);
    @param query_block The current Query_block.
    @param root_path The root path of 'query_block'.
 */
-void FinalizeDerivedKeys(THD *thd, const Query_block &query_block,
+void FinalizeDerivedKeys(THD &thd, const Query_block &query_block,
                          AccessPath *root_path);
 
 #endif

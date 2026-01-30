@@ -142,16 +142,16 @@ static bool AddKeyFieldsFromMultiEqual(THD &thd, const Query_block *query_block,
   return false;
 }
 
-bool MakeDerivedKeys(THD *thd, JOIN *join) {
+bool MakeDerivedKeys(THD &thd, JOIN *join) {
   assert(join->query_block->materialized_derived_table_count);
 
   auto extract_keys{[&](Item *item) {
     if (is_function_of_type(item, Item_func::Functype::EQ_FUNC)) {
-      return AddKeyFieldsFromEqual(*thd, join->query_block,
+      return AddKeyFieldsFromEqual(thd, join->query_block,
                                    down_cast<const Item_func_eq *>(item));
 
     } else if (is_function_of_type(item, Item_func::Functype::MULTI_EQ_FUNC)) {
-      return AddKeyFieldsFromMultiEqual(*thd, join->query_block,
+      return AddKeyFieldsFromMultiEqual(thd, join->query_block,
                                         down_cast<Item_multi_eq *>(item));
     } else {
       return false;
@@ -238,17 +238,17 @@ static TableShareInfo *FindTableShareInfo(TableShareInfoCollection *collection,
      use.
 */
 static void FindUsedDerivedKeys(
-    THD *thd, const Query_block &query_block, const AccessPath *root_path,
+    THD &thd, const Query_block &query_block, const AccessPath *root_path,
     TableShareInfoCollection *share_info_collection) {
   // Collect all keys used by AccessPath objects.
   auto examine_path{[&](const AccessPath *path, const JOIN *) {
     const std::optional<GetDerivedKeyResult> path_key{GetDerivedKey(*path)};
     if (path_key.has_value()) {
-      TableShareInfo *const share_info{
-          FindTableShareInfo(share_info_collection, path_key.value().share)};
+      auto *const share_info =
+          FindTableShareInfo(share_info_collection, path_key.value().share);
 
       if (share_info == nullptr) {
-        KeyMap map{thd->mem_root, path_key.value().share->keys};
+        KeyMap map{thd.mem_root, path_key.value().share->keys};
         for (uint i = 0; i < path_key.value().share->first_unused_tmp_key;
              i++) {
           map.SetBit(i);
@@ -275,7 +275,7 @@ static void FindUsedDerivedKeys(
      use.
 */
 static void FindUniqueAndHashKeys(
-    THD *thd, const Query_block &query_block,
+    THD &thd, const Query_block &query_block,
     TableShareInfoCollection *share_info_collection) {
   for (const Table_ref *table_ref{query_block.leaf_tables};
        table_ref != nullptr; table_ref = table_ref->next_leaf) {
@@ -292,7 +292,7 @@ static void FindUniqueAndHashKeys(
 
             if (share_info == nullptr) {
               share_info_collection->emplace_back(TableShareInfo{
-                  derived_tab->s, KeyMap{thd->mem_root, derived_tab->s->keys}});
+                  derived_tab->s, KeyMap{thd.mem_root, derived_tab->s->keys}});
 
               return share_info_collection->back().used_keys;
             } else {
@@ -414,7 +414,7 @@ static void TraceDerivedKeys(THD &thd, const Table_ref *table_ref) {
   }
 }
 
-void FinalizeDerivedKeys(THD *thd, const Query_block &query_block,
+void FinalizeDerivedKeys(THD &thd, const Query_block &query_block,
                          AccessPath *root_path) {
   // Find used keys.
   TableShareInfoCollection share_info_collection{PSI_NOT_INSTRUMENTED};
@@ -432,8 +432,8 @@ void FinalizeDerivedKeys(THD *thd, const Query_block &query_block,
         table_ref->table->s->keys > 0 &&
         std::find(processed_shares.cbegin(), processed_shares.cend(),
                   table_ref->table->s) == processed_shares.cend()) {
-      if (TraceStarted(thd)) {
-        TraceDerivedKeys(*thd, table_ref);
+      if (TraceStarted(&thd)) {
+        TraceDerivedKeys(thd, table_ref);
       }
 
       RemoveUnusedKeys(query_block, &share_info_collection, table_ref);

@@ -9819,7 +9819,7 @@ AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block) {
       static_cast<int>(thd->variables.optimizer_max_subgraph_pairs);
 
   if (query_block->materialized_derived_table_count > 0 &&
-      MakeDerivedKeys(thd, query_block->join)) {
+      MakeDerivedKeys(*thd, query_block->join)) {
     return nullptr;
   }
 
@@ -9834,7 +9834,7 @@ AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block) {
 
     if (root_path != nullptr &&
         query_block->materialized_derived_table_count > 0) {
-      FinalizeDerivedKeys(thd, *query_block, root_path);
+      FinalizeDerivedKeys(*thd, *query_block, root_path);
     }
 
     return root_path;
