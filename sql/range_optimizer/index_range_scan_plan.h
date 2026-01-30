@@ -132,7 +132,7 @@ void dbug_dump_range(int indent, bool verbose, TABLE *table, int index,
                      Bounds_checked_array<QUICK_RANGE *> ranges);
 #endif
 
-void trace_basic_info_index_range_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_range_scan(THD &thd, const AccessPath *path,
                                        const RANGE_OPT_PARAM *param,
                                        Opt_trace_object *trace_object);
 

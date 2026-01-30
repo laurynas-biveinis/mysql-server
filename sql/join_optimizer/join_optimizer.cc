@@ -2864,7 +2864,7 @@ void CostingReceiver::ProposeAllSkipScans(
   if (tree != nullptr && allow_skip_scan) {
     // Propose all index skip scans.
     for (AccessPath *skip_scan_path :
-         get_all_skip_scans(m_thd, param, tree, ORDER_NOT_RELEVANT,
+         get_all_skip_scans(*m_thd, param, tree, ORDER_NOT_RELEVANT,
                             /*skip_records_in_range=*/false, allow_skip_scan)) {
       const auto &path_param = skip_scan_path->index_skip_scan();
       const KEY &key = table->key_info[param->real_keynr[path_param.index]];
@@ -2887,7 +2887,7 @@ void CostingReceiver::ProposeAllSkipScans(
       // scan. Collect and propose all group skip scans
       Cost_estimate cost_est = table->file->table_scan_cost();
       Mem_root_array<AccessPath *> skip_scan_paths = get_all_group_skip_scans(
-          m_thd, param, tree, ORDER_NOT_RELEVANT,
+          *m_thd, param, tree, ORDER_NOT_RELEVANT,
           /*skip_records_in_range=*/false, cost_est.total_cost());
       for (AccessPath *group_skip_scan_path : skip_scan_paths) {
         ProposeIndexSkipScan(
@@ -2906,7 +2906,7 @@ void CostingReceiver::ProposeAllSkipScans(
         OverflowBitset::EmptySet(m_thd->mem_root, m_graph->predicates.size())};
     Cost_estimate cost_est = table->file->table_scan_cost();
     Mem_root_array<AccessPath *> group_skip_scan_paths =
-        get_all_group_skip_scans(m_thd, param, tree, ORDER_NOT_RELEVANT,
+        get_all_group_skip_scans(*m_thd, param, tree, ORDER_NOT_RELEVANT,
                                  /*skip_records_in_range=*/false,
                                  cost_est.total_cost());
     for (AccessPath *group_skip_scan_path : group_skip_scan_paths) {

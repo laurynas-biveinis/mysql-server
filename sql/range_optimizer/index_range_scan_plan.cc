@@ -793,20 +793,20 @@ bool get_ranges_from_tree(MEM_ROOT *return_mem_root, TABLE *table,
   return false;
 }
 
-void trace_basic_info_index_range_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_index_range_scan(THD &thd, const AccessPath *path,
                                        const RANGE_OPT_PARAM *param,
                                        Opt_trace_object *trace_object) {
   assert(param->using_real_indexes);
-  const uint keynr_in_table = path->index_range_scan().index;
+  const auto keynr_in_table = path->index_range_scan().index;
 
-  const KEY &cur_key = param->table->key_info[keynr_in_table];
-  const KEY_PART_INFO *key_part = cur_key.key_part;
+  const auto &cur_key = param->table->key_info[keynr_in_table];
+  const auto *key_part = cur_key.key_part;
 
   trace_object->add_alnum("type", "range_scan")
       .add_utf8("index", cur_key.name)
       .add("rows", path->num_output_rows());
 
-  Opt_trace_array trace_range(&thd->opt_trace, "ranges");
+  Opt_trace_array trace_range(&thd.opt_trace, "ranges");
 
   String range_info;
   range_info.set_charset(system_charset_info);

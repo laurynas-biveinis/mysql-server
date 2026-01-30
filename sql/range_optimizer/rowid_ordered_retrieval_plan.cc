@@ -119,23 +119,23 @@ void trace_basic_info_rowid_intersection(THD *thd, const AccessPath *path,
       .add("clustered_pk_scan",
            path->rowid_intersection().cpk_child != nullptr);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd->opt_trace;
   Opt_trace_array ota(trace, "intersect_of");
   for (AccessPath *child : *path->rowid_intersection().children) {
     Opt_trace_object trace_isect_idx(trace);
-    trace_basic_info(thd, child, param, &trace_isect_idx);
+    trace_basic_info(*thd, child, param, &trace_isect_idx);
   }
 }
 
 void trace_basic_info_rowid_union(THD *thd, const AccessPath *path,
                                   const RANGE_OPT_PARAM *param,
                                   Opt_trace_object *trace_object) {
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd->opt_trace;
   trace_object->add_alnum("type", "index_roworder_union");
   Opt_trace_array ota(trace, "union_of");
   for (AccessPath *child : *path->rowid_union().children) {
     Opt_trace_object path_info(trace);
-    ::trace_basic_info(thd, child, param, &path_info);
+    ::trace_basic_info(*thd, child, param, &path_info);
   }
 }
 

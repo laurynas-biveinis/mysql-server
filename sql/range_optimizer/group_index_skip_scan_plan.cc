@@ -77,11 +77,10 @@ using std::min;
 static bool add_range(MEM_ROOT *return_mem_root, SEL_ARG *sel_range,
                       uint key_length, Quick_ranges *range_array);
 
-void trace_basic_info_group_index_skip_scan(THD *thd, const AccessPath *path,
+void trace_basic_info_group_index_skip_scan(THD &thd, const AccessPath *path,
                                             const RANGE_OPT_PARAM *,
                                             Opt_trace_object *trace_object) {
-  const GroupIndexSkipScanParameters *param =
-      +path->group_index_skip_scan().param;
+  const auto *param = +path->group_index_skip_scan().param;
 
   trace_object->add_alnum("type", "index_group")
       .add_utf8("index", param->index_info->name);
@@ -96,8 +95,8 @@ void trace_basic_info_group_index_skip_scan(THD *thd, const AccessPath *path,
       .add("rows", path->num_output_rows())
       .add("cost", path->cost());
 
-  const KEY_PART_INFO *key_part = param->index_info->key_part;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  const auto *key_part = param->index_info->key_part;
+  auto *const trace = &thd.opt_trace;
   {
     Opt_trace_array trace_keyparts(trace, "key_parts_used_for_access");
     for (uint partno = 0;
@@ -143,7 +142,7 @@ static void cost_group_skip_scan(TABLE *table, uint key, uint used_key_parts,
                                  bool single_group);
 
 void collect_group_skip_scans(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     enum_order order_direction, bool skip_records_in_range,
     Mem_root_array<GroupIndexSkipScanInfo *> *possible_group_skip_scans,
     bool &have_min, bool &have_max);
@@ -152,7 +151,7 @@ GroupIndexSkipScanInfo *select_best_group_skip_scan(
     Mem_root_array<GroupIndexSkipScanInfo *> *possible_group_skip_scans);
 
 AccessPath *make_group_skip_scan_path(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     GroupIndexSkipScanInfo *group_skip_scan_info, double cost_est,
     bool have_min, bool have_max);
 
@@ -306,7 +305,7 @@ AccessPath *make_group_skip_scan_path(
    @retval NULL  Group index skip scan not applicable or mem_root == NULL
    @retval !NULL Group index skip scan table read plan
 */
-AccessPath *get_best_group_skip_scan(THD *thd, RANGE_OPT_PARAM *param,
+AccessPath *get_best_group_skip_scan(THD &thd, RANGE_OPT_PARAM *param,
                                      SEL_TREE *tree, enum_order order_direction,
                                      bool skip_records_in_range,
                                      double cost_est) {
@@ -348,12 +347,12 @@ AccessPath *get_best_group_skip_scan(THD *thd, RANGE_OPT_PARAM *param,
   @param  have_max  Set to true if MAX() function is present
 */
 void collect_group_skip_scans(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     enum_order order_direction, bool skip_records_in_range,
     Mem_root_array<GroupIndexSkipScanInfo *> *possible_group_skip_scans,
     bool &have_min, bool &have_max) {
-  JOIN *join = param->query_block->join;
-  TABLE *table = param->table;
+  auto *join = param->query_block->join;
+  auto *table = param->table;
 
   if (Overlaps(table->file->ha_table_flags(), HA_NO_INDEX_ACCESS)) return;
 
@@ -365,7 +364,7 @@ void collect_group_skip_scans(
   bool is_agg_distinct;
   Cost_estimate best_read_cost;
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
 
   DBUG_TRACE;
 
@@ -576,7 +575,7 @@ void collect_group_skip_scans(
           part of 'cur_index'
         */
         if (bitmap_is_set(table->read_set, cur_field->field_index()) &&
-            !cur_field->is_part_of_actual_key(thd, cur_index, cur_index_info)) {
+            !cur_field->is_part_of_actual_key(&thd, cur_index, cur_index_info)) {
           cause = "not_covering";
           goto next_index;  // Field was not part of key
         }
@@ -841,7 +840,7 @@ void collect_group_skip_scans(
       uint mrr_bufsize = 0;
       bool is_ror_scan, is_imerge_scan;
       cur_quick_prefix_records = check_quick_select(
-          thd, param, cur_param_idx, false /*don't care*/, cur_index_tree, true,
+          &thd, param, cur_param_idx, false /*don't care*/, cur_index_tree, true,
           order_direction, skip_records_in_range, &mrr_flags, &mrr_bufsize,
           &dummy_cost, &is_ror_scan, &is_imerge_scan);
       if (unlikely(cur_index_tree && trace->is_started())) {
@@ -939,7 +938,7 @@ GroupIndexSkipScanInfo *select_best_group_skip_scan(
   @retval Mem_root_array of candidate GROUP_INDEX_SKIP_SCAN AccessPaths.
 */
 Mem_root_array<AccessPath *> get_all_group_skip_scans(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     enum_order order_direction, bool skip_records_in_range, double cost_est) {
   bool have_min = false; /* true if there is a MIN function. */
   bool have_max = false; /* true if there is a MAX function. */
@@ -986,12 +985,12 @@ Mem_root_array<AccessPath *> get_all_group_skip_scans(
   @param  have_max  Set to true if MAX() function is present
 */
 AccessPath *make_group_skip_scan_path(
-    THD *thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
+    THD &thd, RANGE_OPT_PARAM *param, SEL_TREE *tree,
     GroupIndexSkipScanInfo *group_skip_scan_info, double cost_est,
     bool have_min, bool have_max) {
   if (group_skip_scan_info == nullptr) return nullptr;
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   DBUG_TRACE;
   Opt_trace_object trace_group_skip(trace, "make_group_skip_scan_path",
                                     Opt_trace_context::RANGE_OPTIMIZER);

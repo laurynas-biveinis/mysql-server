@@ -630,7 +630,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Notice that it can be constructed no matter if there is a range tree.
   */
   AccessPath *group_path = get_best_group_skip_scan(
-      thd, &param, tree, interesting_order, skip_records_in_range, best_cost);
+      *thd, &param, tree, interesting_order, skip_records_in_range, best_cost);
   if (group_path) {
     DBUG_EXECUTE_IF("force_lis_for_group_by", group_path->set_cost(0.0););
     param.table->quick_condition_rows =
@@ -638,7 +638,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Opt_trace_object grp_summary(trace, "best_group_range_summary",
                                  Opt_trace_context::RANGE_OPTIMIZER);
     if (unlikely(trace->is_started()))
-      trace_basic_info(thd, group_path, &param, &grp_summary);
+      trace_basic_info(*thd, group_path, &param, &grp_summary);
     if (group_path->cost() < best_cost) {
       grp_summary.add("chosen", true);
       best_path = group_path;
@@ -652,7 +652,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
 
   if (thd->optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
     AccessPath *skip_scan_path =
-        get_best_skip_scan(thd, &param, tree, interesting_order,
+        get_best_skip_scan(*thd, &param, tree, interesting_order,
                            skip_records_in_range, force_skip_scan);
     if (skip_scan_path) {
       param.table->quick_condition_rows = min<double>(
@@ -660,7 +660,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       Opt_trace_object summary(trace, "best_skip_scan_summary",
                                Opt_trace_context::RANGE_OPTIMIZER);
       if (unlikely(trace->is_started()))
-        trace_basic_info(thd, skip_scan_path, &param, &summary);
+        trace_basic_info(*thd, skip_scan_path, &param, &summary);
 
       if (skip_scan_path->cost() < best_cost || force_skip_scan) {
         summary.add("chosen", true);
@@ -766,7 +766,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Opt_trace_object trace_range_summary(trace, "chosen_range_access_summary");
     {
       Opt_trace_object trace_range_plan(trace, "range_access_plan");
-      trace_basic_info(thd, best_path, &param, &trace_range_plan);
+      trace_basic_info(*thd, best_path, &param, &trace_range_plan);
     }
     trace_range_summary.add("rows_for_plan", best_path->num_output_rows())
         .add("cost_for_plan", best_path->cost())
@@ -808,7 +808,7 @@ static AccessPath *get_ror_union_path(
          tree_it++, cur_child++, cur_roru_plan++) {
       Opt_trace_object path(trace);
       if (unlikely(trace->is_started()))
-        trace_basic_info(thd, *cur_child, param, &path);
+        trace_basic_info(*thd, *cur_child, param, &path);
 
       const auto &child_param = (*cur_child)->index_range_scan();
 
