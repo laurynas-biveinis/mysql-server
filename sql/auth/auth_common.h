@@ -763,7 +763,7 @@ void acl_free(bool end = false);
 bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked);
 bool grant_init(bool skip_grant_tables);
 void grant_free(void);
-bool reload_acl_caches(THD *thd, bool mdl_locked,
+bool reload_acl_caches(THD &thd, bool mdl_locked,
                        bool preserve_temporary_account_locking,
                        Lock_state_list *modified_user_lock_state_list);
 Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
@@ -775,7 +775,7 @@ bool check_acl_tables_intact(THD &thd, bool mdl_locked);
 bool check_acl_tables_intact(THD &thd, Table_ref *tables);
 void notify_flush_event(THD &thd);
 bool wildcard_db_grant_exists();
-void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
+void append_auth_id_string(const THD &thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str);
 
 /* sql_authorization */
@@ -924,7 +924,7 @@ bool do_auto_cert_generation(ssl_artifacts_status auto_detection_status,
 
 void update_mandatory_roles(void);
 bool check_authorization_id_string(THD &thd, LEX_STRING &mandatory_roles);
-void func_current_role(const THD *thd, String *active_role);
+void func_current_role(const THD &thd, String *active_role);
 
 extern uint32 global_password_history, global_password_reuse_interval;
 

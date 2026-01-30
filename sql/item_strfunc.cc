@@ -5233,7 +5233,7 @@ String *Item_func_current_role::val_str(String *) {
 
 void Item_func_current_role::set_current_role(THD *thd) {
   if (!value_cache_set) {
-    func_current_role(thd, &value_cache);
+    func_current_role(*thd, &value_cache);
     value_cache_set = true;
   }
 }

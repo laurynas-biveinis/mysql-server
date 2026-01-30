@@ -207,7 +207,7 @@ void append_auth_id_identifier(const THD *thd, const LEX_USER *user, bool comma,
                                String *str) {
   assert(thd);
   if (comma) str->append(',');
-  append_auth_id_string(thd, user->user.str, user->user.length, user->host.str,
+  append_auth_id_string(*thd, user->user.str, user->user.length, user->host.str,
                         user->host.length, str);
 }
 

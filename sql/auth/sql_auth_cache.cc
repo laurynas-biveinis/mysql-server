@@ -639,11 +639,11 @@ bool ACL_PROXY_USER::pk_equals(ACL_PROXY_USER *grant) {
 
 void ACL_PROXY_USER::print_grant(THD *thd, String *str) {
   str->append(STRING_WITH_LEN("GRANT PROXY ON "));
-  append_auth_id_string(thd, proxied_user, get_proxied_user_length(),
+  append_auth_id_string(*thd, proxied_user, get_proxied_user_length(),
                         proxied_host.get_host(), proxied_host.get_host_len(),
                         str);
   str->append(STRING_WITH_LEN(" TO "));
-  append_auth_id_string(thd, user, get_user_length(), host.get_host(),
+  append_auth_id_string(*thd, user, get_user_length(), host.get_host(),
                         host.get_host_len(), str);
   if (with_grant) str->append(STRING_WITH_LEN(" WITH GRANT OPTION"));
 }
@@ -727,7 +727,7 @@ void ACL_DB::set_host(MEM_ROOT *mem, const char *host_arg) {
 */
 void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str) {
   assert(thd);
-  append_auth_id_string(thd, acl_user->user, acl_user->get_username_length(),
+  append_auth_id_string(*thd, acl_user->user, acl_user->get_username_length(),
                         acl_user->host.get_host(),
                         acl_user->host.get_host_len(), str);
 }
@@ -742,12 +742,11 @@ void append_auth_id(const THD *thd, ACL_USER *acl_user, String *str) {
   @param [in]       host_len Length of hostname
   @param [in, out]  str      The string in which authID is suffixed
 */
-void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
+void append_auth_id_string(const THD &thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str) {
-  assert(thd);
-  append_identifier(thd, str, user, user_len);
+  append_identifier(&thd, str, user, user_len);
   str->append(STRING_WITH_LEN("@"));
-  append_identifier(thd, str, host, host_len);
+  append_identifier(&thd, str, host, host_len);
 }
 
 /**
@@ -3875,7 +3874,7 @@ uint32 global_password_reuse_interval = 0;
     @retval true Error
 */
 
-bool reload_acl_caches(THD *thd, bool mdl_locked,
+bool reload_acl_caches(THD &thd, bool mdl_locked,
                        bool preserve_temporary_account_locking,
                        Lock_state_list *modified_user_lock_state_list) {
   DBUG_TRACE;
@@ -3884,7 +3883,7 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
   uint flags = MYSQL_LOCK_IGNORE_TIMEOUT;
 
   DBUG_EXECUTE_IF("wl14084_simulate_flush_privileges_timeout", flags = 0;);
-  DEBUG_SYNC(thd, "wl14084_flush_privileges_before_table_locks");
+  DEBUG_SYNC(&thd, "wl14084_flush_privileges_before_table_locks");
   /*
     If mdl_locked is false, it implies we are here as a part
     of FLUSH PRIVILEGES. In such situation, it is useful to
@@ -3908,26 +3907,26 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
       instead and make sure that proper cleanup is done in case we encounter
       an error.
     */
-    const bool result = open_and_lock_tables(thd, tables, flags);
+    const bool result = open_and_lock_tables(&thd, tables, flags);
     if (!result)
-      close_thread_tables(thd);
+      close_thread_tables(&thd);
     else {
-      commit_and_close_mysql_tables(*thd);
+      commit_and_close_mysql_tables(thd);
       return result;
     }
     mdl_locked = true;
-    DEBUG_SYNC(thd, "wl14084_flush_privileges_after_table_locks");
+    DEBUG_SYNC(&thd, "wl14084_flush_privileges_after_table_locks");
   }
 
-  if (check_engine_type_for_acl_table(*thd, mdl_locked) ||
-      check_acl_tables_intact(*thd, mdl_locked) ||
-      acl_reload(thd, mdl_locked, preserve_temporary_account_locking,
+  if (check_engine_type_for_acl_table(thd, mdl_locked) ||
+      check_acl_tables_intact(thd, mdl_locked) ||
+      acl_reload(&thd, mdl_locked, preserve_temporary_account_locking,
                  modified_user_lock_state_list) ||
-      grant_reload(thd, mdl_locked)) {
+      grant_reload(&thd, mdl_locked)) {
     goto end;
   }
   // If there exists at least a partial revoke then update the sys variable
-  check_and_update_partial_revokes_sysvar(thd);
+  check_and_update_partial_revokes_sysvar(&thd);
   retval = false;
   DBUG_EXECUTE_IF("wl14084_trigger_acl_ddl_timeout", sleep(2););
 
@@ -3948,8 +3947,8 @@ end:
     reload caches, we would also have to commit the transaction.
   */
   if (!save_mdl_locked) {
-    close_thread_tables(thd);
-    commit_and_close_mysql_tables(*thd);
+    close_thread_tables(&thd);
+    commit_and_close_mysql_tables(thd);
   }
   return retval;
 }

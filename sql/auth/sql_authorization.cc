@@ -1288,7 +1288,7 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
     if (got_more_granted_roles && !it->second &&
         !(got_more_mandatory_roles && *it2 < it->first)) {
       if (found) global.append(',');
-      append_auth_id_string(thd, it->first.user().c_str(),
+      append_auth_id_string(*thd, it->first.user().c_str(),
                             it->first.user().length(), it->first.host().c_str(),
                             it->first.host().length(), &global);
       found = true;
@@ -1296,7 +1296,7 @@ void make_roles_privilege_statement(THD *thd, ACL_USER *role,
       ++it;
     } else if (got_more_mandatory_roles) {
       if (found) global.append(',');
-      append_auth_id_string(thd, it2->user().c_str(), it2->user().length(),
+      append_auth_id_string(*thd, it2->user().c_str(), it2->user().length(),
                             it2->host().c_str(), it2->host().length(), &global);
       found = true;
       ++it2;
@@ -6332,9 +6332,9 @@ void get_active_roles(const THD *thd, List_of_granted_roles *roles) {
   @param active_role [out] Comma separated list of auth ids
  */
 
-void func_current_role(const THD *thd, String *active_role) {
+void func_current_role(const THD &thd, String *active_role) {
   List_of_granted_roles roles;
-  get_active_roles(thd, &roles);
+  get_active_roles(&thd, &roles);
   if (roles.size() == 0) {
     active_role->set_ascii("NONE", 4);
     return;
@@ -6347,10 +6347,10 @@ void func_current_role(const THD *thd, String *active_role) {
     } else {
       first = false;
     }
-    append_identifier(thd, active_role, rid.first.user().c_str(),
+    append_identifier(&thd, active_role, rid.first.user().c_str(),
                       rid.first.user().length());
     active_role->append("@");
-    append_identifier(thd, active_role, rid.first.host().c_str(),
+    append_identifier(&thd, active_role, rid.first.host().c_str(),
                       rid.first.host().length());
   }
   return;

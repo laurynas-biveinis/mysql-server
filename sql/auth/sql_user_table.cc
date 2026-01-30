@@ -654,7 +654,7 @@ static bool acl_end_trans_and_close_tables(
     */
     DBUG_EXECUTE_IF("wl14084_acl_ddl_error_before_cache_reload_trigger_timeout",
                     sleep(2););
-    reload_acl_caches(thd, true, true, modified_user_lock_state_list);
+    reload_acl_caches(*thd, true, true, modified_user_lock_state_list);
     close_thread_tables(thd);
   }
   thd->mdl_context.release_transactional_locks();
