@@ -123,7 +123,7 @@
   @param comma   If true, append a ',' before the the user.
   @param reason for the failure
  */
-void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
+void log_user(THD &thd, String *str, LEX_USER *user, bool comma,
               const char *reason) {
   const String from_user(user->user.str, user->user.length,
                          system_charset_info);
@@ -137,9 +137,9 @@ void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
                          system_charset_info);
 
   if (comma) str->append(',');
-  append_query_string(thd, system_charset_info, &from_user, str);
+  append_query_string(&thd, system_charset_info, &from_user, str);
   str->append(STRING_WITH_LEN("@"));
-  append_query_string(thd, system_charset_info, &from_host, str);
+  append_query_string(&thd, system_charset_info, &from_host, str);
   if (reason) {
     str->append(STRING_WITH_LEN(" ("));
     str->append(reason);
@@ -316,7 +316,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
   if (!(acl_user =
             find_acl_user(user_name->host.str, user_name->user.str, true))) {
     String wrong_users;
-    log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+    log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
              "User account does not exist");
     my_error(ER_CANNOT_USER, MYF(0), "SHOW CREATE USER",
              wrong_users.c_ptr_safe());
@@ -1451,7 +1451,7 @@ bool set_and_validate_user_attributes(
         */
         if (!thd->is_error()) {
           String error_user;
-          log_user(thd, &error_user, Str, false,
+          log_user(*thd, &error_user, Str, false,
                    "The authentication plugin failed to generate an "
                    "authentication string, but "
                    "returned no specific error");
@@ -1804,7 +1804,7 @@ bool set_and_validate_user_attributes(
       */
       if (!thd->is_error()) {
         String error_user;
-        log_user(thd, &error_user, Str, false, nullptr);
+        log_user(*thd, &error_user, Str, false, nullptr);
         my_error(ER_CANNOT_USER, MYF(0), cmd, error_user.c_ptr_safe());
       }
       return (true);
@@ -2716,7 +2716,7 @@ end:
 static bool stop_if_orphaned_definer(THD &thd, const LEX_USER *user_name,
                                      const std::string &object_type) {
   String wrong_user;
-  log_user(&thd, &wrong_user, const_cast<LEX_USER *>(user_name), false,
+  log_user(thd, &wrong_user, const_cast<LEX_USER *>(user_name), false,
            nullptr);  // a specific error is used
   if (!thd.security_context()
            ->has_global_grant(STRING_WITH_LEN("ALLOW_NONEXISTENT_DEFINER"))
@@ -2870,7 +2870,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
       */
       if (!(user_name = get_current_user(thd, tmp_user_name))) {
         result = 1;
-        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                  "User account already exists");
         continue;
       }
@@ -2879,7 +2879,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], &history_check_done,
               "CREATE USER", generated_passwords, &mfa, if_not_exists)) {
         result = 1;
-        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                  nullptr);  // no specific error data at this point
         continue;
       }
@@ -2912,7 +2912,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
         }
         if (if_not_exists) {
           String warn_user;
-          log_user(&thd, &warn_user, user_name, false,
+          log_user(thd, &warn_user, user_name, false,
                    nullptr);  // a specific warning issued
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
@@ -2926,7 +2926,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
           }
           continue;
         } else {
-          log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+          log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                    "User account already exists");
           result = 1;
         }
@@ -2941,7 +2941,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
         result = 1;
         if (ret < 0) break;
 
-        log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+        log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                  "Failed to update the user table");
 
         continue;
@@ -3205,13 +3205,13 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
         }
         if (if_exists) {
           String warn_user;
-          log_user(&thd, &warn_user, user_name, false,
+          log_user(thd, &warn_user, user_name, false,
                    nullptr);  // a specific error message
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
               ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
         } else {
-          log_user(&thd, &wrong_users, user_name, wrong_users.length() > 0,
+          log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }
@@ -3361,7 +3361,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
         List_of_granted_roles granted_roles;
         get_granted_roles(user_from, &granted_roles);
         if (!granted_roles.empty()) {
-          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account is renamed to anonymous user, but roles are "
                    "granted to it");
           result = 1;
@@ -3382,7 +3382,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
         }
 
         log_user(
-            &thd, &wrong_users, user_from, wrong_users.length() > 0,
+            thd, &wrong_users, user_from, wrong_users.length() > 0,
             nullptr);  // at this point we don't have a more concrete reason
         result = 1;
         continue;
@@ -3397,7 +3397,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
         }
 
         log_user(
-            &thd, &wrong_users, user_from, wrong_users.length() > 0,
+            thd, &wrong_users, user_from, wrong_users.length() > 0,
             nullptr);  // the concrete reason is hidden by handle_grant_data
         result = 1;
         continue;
@@ -3552,7 +3552,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       }
       /* add the defaults where needed */
       if (!(user_from = get_current_user(thd, tmp_user_from))) {
-        log_user(&thd, &wrong_users, tmp_user_from, wrong_users.length() > 0,
+        log_user(thd, &wrong_users, tmp_user_from, wrong_users.length() > 0,
                  nullptr);  // should not happen
         result = 1;
         continue;
@@ -3612,7 +3612,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
 
         if (if_exists) {
           String warn_user;
-          log_user(&thd, &warn_user, user_from, false,
+          log_user(thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
@@ -3625,7 +3625,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
                    warn_user.c_ptr_safe());
           }
         } else {
-          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }
@@ -3643,7 +3643,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
         }
         if (if_exists) {
           String warn_user;
-          log_user(&thd, &warn_user, user_from, false,
+          log_user(thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
@@ -3656,7 +3656,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
                    warn_user.c_ptr_safe());
           }
         } else {
-          log_user(&thd, &wrong_users, user_from, wrong_users.length() > 0,
+          log_user(thd, &wrong_users, user_from, wrong_users.length() > 0,
                    "User account does not exist");
           result = 1;
         }

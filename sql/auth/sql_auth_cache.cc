@@ -1243,13 +1243,13 @@ ACL_USER *find_acl_user(const char *host, const char *user, bool exact) {
    true   there are such user
 */
 
-bool is_acl_user(THD *thd, const char *host, const char *user) {
+bool is_acl_user(THD &thd, const char *host, const char *user) {
   bool res = true;
 
   /* --skip-grants */
   if (!initialized) return res;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return res;
 
   res = find_acl_user(host, user, true) != nullptr;
@@ -3249,10 +3249,10 @@ void acl_insert_db(const char *user, const char *host, const char *db,
   acl_dbs->insert(upper_bound, acl_db);
 }
 
-void get_mqh(THD *thd, const char *user, const char *host, USER_CONN *uc) {
-  ACL_USER *acl_user;
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc) {
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
 
+  ACL_USER *acl_user;
   if (initialized && acl_cache_lock.lock(false) &&
       (acl_user = find_acl_user(host, user, false)))
     uc->user_resources = acl_user->user_resource;

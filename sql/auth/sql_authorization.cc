@@ -7670,7 +7670,7 @@ bool check_valid_definer(THD *thd, LEX_USER *definer) {
       return true;
   }
 
-  if (!is_acl_user(thd, definer->host.str, definer->user.str)) {
+  if (!is_acl_user(*thd, definer->host.str, definer->user.str)) {
     if (!(sctx->check_access(SUPER_ACL) ||
           sctx->has_global_grant(STRING_WITH_LEN("ALLOW_NONEXISTENT_DEFINER"))
               .first)) {

@@ -356,7 +356,7 @@ void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
     if (it != hash_user_connections->end()) {
       USER_CONN *uc = it->second.get();
       uc->questions = 0;
-      get_mqh(thd, temp_user, &temp_user[lu->user.length + 1], uc);
+      get_mqh(*thd, temp_user, &temp_user[lu->user.length + 1], uc);
       uc->updates = 0;
       uc->conn_per_hour = 0;
     }
@@ -364,7 +364,7 @@ void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
     /* for FLUSH PRIVILEGES and FLUSH USER_RESOURCES */
     for (const auto &key_and_value : *hash_user_connections) {
       USER_CONN *uc = key_and_value.second.get();
-      if (get_them) get_mqh(thd, uc->user, uc->host, uc);
+      if (get_them) get_mqh(*thd, uc->user, uc->host, uc);
       uc->questions = 0;
       uc->updates = 0;
       uc->conn_per_hour = 0;

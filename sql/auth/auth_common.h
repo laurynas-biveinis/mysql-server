@@ -736,7 +736,7 @@ bool acl_check_host(THD *thd, const char *host, const char *ip);
 #define USER_ATTRIBUTES (1L << 8) /* Request to update user attributes */
 
 /* sql_user */
-void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
+void log_user(THD &thd, String *str, LEX_USER *user, bool comma,
               const char *reason);
 bool check_change_password(THD &thd, const char *host, const char *user,
                            bool retain_current_password);
@@ -768,7 +768,7 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
                        Lock_state_list *modified_user_lock_state_list);
 Access_bitmask acl_get(THD *thd, const char *host, const char *ip,
                        const char *user, const char *db, bool db_is_pattern);
-bool is_acl_user(THD *thd, const char *host, const char *user);
+bool is_acl_user(THD &thd, const char *host, const char *user);
 bool acl_getroot(THD *thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db);
 bool check_acl_tables_intact(THD *thd, bool mdl_locked);
@@ -812,7 +812,7 @@ bool check_grant_db(THD &thd, const char *db,
 bool acl_check_proxy_grant_access(THD *thd, const char *host, const char *user,
                                   bool with_grant);
 void get_privilege_desc(char *to, uint max_length, Access_bitmask access);
-void get_mqh(THD *thd, const char *user, const char *host, USER_CONN *uc);
+void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc);
 Access_bitmask get_table_grant(THD &thd, Table_ref *table);
 Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
                                 const char *db_name, const char *table_name,
