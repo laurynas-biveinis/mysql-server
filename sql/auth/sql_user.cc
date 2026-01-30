@@ -985,17 +985,17 @@ void generate_random_password(std::string *password, uint32_t length) {
 */
 
 bool send_password_result_set(
-    THD *thd, const Userhostpassword_list &generated_passwords) {
-  mem_root_deque<Item *> meta_data(thd->mem_root);
+    THD &thd, const Userhostpassword_list &generated_passwords) {
+  mem_root_deque<Item *> meta_data(thd.mem_root);
   meta_data.push_back(new Item_string("user", 4, system_charset_info));
   meta_data.push_back(new Item_string("host", 4, system_charset_info));
   meta_data.push_back(
       new Item_string("generated password", 18, system_charset_info));
   meta_data.push_back(new Item_uint(NAME_STRING("auth_factor"), 1, 12));
-  mem_root_deque<Item *> item_list(thd->mem_root);
+  mem_root_deque<Item *> item_list(thd.mem_root);
   Query_result_send output;
   if (output.send_result_set_metadata(
-          thd, meta_data, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+          &thd, meta_data, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
   for (auto password : generated_passwords) {
     Item *item = new Item_string(password.user.c_str(), password.user.length(),
@@ -1009,13 +1009,13 @@ bool send_password_result_set(
     item_list.push_back(item);
     item = new Item_uint(password.authentication_factor);
     item_list.push_back(item);
-    if (output.send_data(thd, item_list)) {
+    if (output.send_data(&thd, item_list)) {
       return true;
     }
     // items clean themselves up when THD dies.
     item_list.clear();
   }
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 }
 
@@ -1028,21 +1028,20 @@ bool send_password_result_set(
   @retval false registration successful
   @retval true  error
 */
-bool turn_off_sandbox_mode(THD *thd, LEX_USER *user) {
-  Acl_cache_lock_guard acl_cache_lock{thd, Acl_cache_lock_mode::READ_MODE};
+bool turn_off_sandbox_mode(THD &thd, LEX_USER *user) {
+  Acl_cache_lock_guard acl_cache_lock{&thd, Acl_cache_lock_mode::READ_MODE};
   if (!acl_cache_lock.lock(false)) return true;
-  ACL_USER *acl_user = find_acl_user(user->host.str, user->user.str, true);
+  auto *acl_user = find_acl_user(user->host.str, user->user.str, true);
   bool should_sandbox_mode_be_on = false;
   if (acl_user->m_mfa) {
-    Multi_factor_auth_list *acl_factor =
-        acl_user->m_mfa->get_multi_factor_auth_list();
+    auto *acl_factor = acl_user->m_mfa->get_multi_factor_auth_list();
 
     for (auto m_it : acl_factor->get_mfa_list()) {
-      Multi_factor_auth_info *af = m_it->get_multi_factor_auth_info();
+      auto *af = m_it->get_multi_factor_auth_info();
       should_sandbox_mode_be_on |= af->get_requires_registration();
     }
   }
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   const bool is_self [[maybe_unused]] =
       !strcmp(sctx->user().str, user->user.str) &&
       !my_strcasecmp(system_charset_info, user->host.str,
@@ -3087,7 +3086,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
   if (result == 0) {
     if (generated_passwords.size() == 0) {
       my_ok(thd);
-    } else if (send_password_result_set(&thd, generated_passwords)) {
+    } else if (send_password_result_set(thd, generated_passwords)) {
       result = 1;
     }
   }  // end if
@@ -3756,7 +3755,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       my_ok(thd);
     } else {
       if (generated_passwords.size() &&
-          send_password_result_set(&thd, generated_passwords)) {
+          send_password_result_set(thd, generated_passwords)) {
         result = 1;
       } else if (server_challenge.size()) {
         mem_root_deque<Item *> field_list(thd.mem_root);

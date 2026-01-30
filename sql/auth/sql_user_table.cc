@@ -2371,7 +2371,7 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
   DBUG_EXECUTE_IF("wl14084_acl_ddl_after_table_lock_trigger_timeout",
                   sleep(2););
   if (check_engine_type_for_acl_table(tables, true) ||
-      check_acl_tables_intact(thd, tables)) {
+      check_acl_tables_intact(*thd, tables)) {
     commit_and_close_mysql_tables(*thd);
     return -1;
   }

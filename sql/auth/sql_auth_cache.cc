@@ -1812,13 +1812,13 @@ bool acl_init(bool dont_read_acl_tables) {
     statements do their own checks and refuse to operate if privilege
     tables are using unsupported SE.
   */
-  return_val = check_engine_type_for_acl_table(thd, false);
+  return_val = check_engine_type_for_acl_table(*thd, false);
 
   /*
     Check all the ACL tables are intact and output warning message in
     case any of the ACL tables are corrupted.
   */
-  check_acl_tables_intact(thd, false);
+  check_acl_tables_intact(*thd, false);
 
   /*
     It is safe to call acl_reload() since acl_* arrays and hashes which
@@ -2037,7 +2037,7 @@ void acl_free(bool end /*= false*/) {
   global_acl_memory.Clear();
 }
 
-bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
+bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   const uint flags = mdl_locked
                          ? MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
@@ -2052,14 +2052,14 @@ bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked) {
   */
 
   acl_tables_setup_for_read(tables);
-  const bool result = open_and_lock_tables(thd, tables, flags);
+  const bool result = open_and_lock_tables(&thd, tables, flags);
 
   if (!result) {
     check_engine_type_for_acl_table(tables, false);
     if (!mdl_locked)
-      commit_and_close_mysql_tables(*thd);
+      commit_and_close_mysql_tables(thd);
     else
-      close_thread_tables(thd);
+      close_thread_tables(&thd);
   }
 
   return result;
@@ -2099,8 +2099,8 @@ class Acl_ignore_error_handler : public Internal_error_handler {
     false       OK.
     true        Error.
 */
-bool check_acl_tables_intact(THD *thd, Table_ref *tables) {
-  Acl_table_intact table_intact(thd, WARNING_LEVEL);
+bool check_acl_tables_intact(THD &thd, Table_ref *tables) {
+  Acl_table_intact table_intact(&thd, WARNING_LEVEL);
   bool result_acl = false;
 
   assert(tables);
@@ -2133,7 +2133,7 @@ bool check_acl_tables_intact(THD *thd, Table_ref *tables) {
     false       OK.
     true        Unable to open the table(s).
 */
-bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
+bool check_acl_tables_intact(THD &thd, bool mdl_locked) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   Acl_ignore_error_handler acl_ignore_handler;
   const uint flags = mdl_locked
@@ -2142,17 +2142,17 @@ bool check_acl_tables_intact(THD *thd, bool mdl_locked) {
                          : MYSQL_LOCK_IGNORE_TIMEOUT;
 
   acl_tables_setup_for_read(tables);
-  const bool result_acl = open_and_lock_tables(thd, tables, flags);
+  const bool result_acl = open_and_lock_tables(&thd, tables, flags);
 
-  thd->push_internal_handler(&acl_ignore_handler);
+  thd.push_internal_handler(&acl_ignore_handler);
   if (!result_acl) {
     check_acl_tables_intact(thd, tables);
     if (!mdl_locked)
-      commit_and_close_mysql_tables(*thd);
+      commit_and_close_mysql_tables(thd);
     else
-      close_thread_tables(thd);
+      close_thread_tables(&thd);
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return result_acl;
 }
@@ -3919,8 +3919,8 @@ bool reload_acl_caches(THD *thd, bool mdl_locked,
     DEBUG_SYNC(thd, "wl14084_flush_privileges_after_table_locks");
   }
 
-  if (check_engine_type_for_acl_table(thd, mdl_locked) ||
-      check_acl_tables_intact(thd, mdl_locked) ||
+  if (check_engine_type_for_acl_table(*thd, mdl_locked) ||
+      check_acl_tables_intact(*thd, mdl_locked) ||
       acl_reload(thd, mdl_locked, preserve_temporary_account_locking,
                  modified_user_lock_state_list) ||
       grant_reload(thd, mdl_locked)) {

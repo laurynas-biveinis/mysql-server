@@ -760,7 +760,7 @@ bool hostname_requires_resolving(const char *hostname);
 bool acl_init(bool dont_read_acl_tables);
 bool is_acl_inited();
 void acl_free(bool end = false);
-bool check_engine_type_for_acl_table(THD *thd, bool mdl_locked);
+bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked);
 bool grant_init(bool skip_grant_tables);
 void grant_free(void);
 bool reload_acl_caches(THD *thd, bool mdl_locked,
@@ -771,8 +771,8 @@ Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
 bool is_acl_user(THD &thd, const char *host, const char *user);
 bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
                  const char *host, const char *ip, const char *db);
-bool check_acl_tables_intact(THD *thd, bool mdl_locked);
-bool check_acl_tables_intact(THD *thd, Table_ref *tables);
+bool check_acl_tables_intact(THD &thd, bool mdl_locked);
+bool check_acl_tables_intact(THD &thd, Table_ref *tables);
 void notify_flush_event(THD &thd);
 bool wildcard_db_grant_exists();
 void append_auth_id_string(const THD *thd, const char *user, size_t user_len,
@@ -1134,11 +1134,11 @@ struct random_password_info {
 
 void generate_random_password(std::string *password, uint32_t);
 typedef std::list<random_password_info> Userhostpassword_list;
-bool send_password_result_set(THD *thd,
+bool send_password_result_set(THD &thd,
                               const Userhostpassword_list &generated_passwords);
 bool lock_and_get_mandatory_roles(std::vector<Role_id> *mandatory_roles);
 /* helper method to check if sandbox mode should be turned off or not */
-bool turn_off_sandbox_mode(THD *thd, LEX_USER *user);
+bool turn_off_sandbox_mode(THD &thd, LEX_USER *user);
 
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
 bool decrypt_RSA_private_key(uchar *pkt, int cipher_length,

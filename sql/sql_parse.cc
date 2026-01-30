@@ -3885,7 +3885,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
         }
         if (generated_passwords.size() > 0) {
-          if (send_password_result_set(thd, generated_passwords)) goto error;
+          if (send_password_result_set(*thd, generated_passwords)) goto error;
         }  // end if generated_passwords
         if (generated_passwords.size() == 0) my_ok(*thd);
       } else {
@@ -4891,7 +4891,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       */
       tmp_user = lex->users_list[0];
       if (!res && is_self && finish_reg) {
-        if (turn_off_sandbox_mode(thd, tmp_user)) return true;
+        if (turn_off_sandbox_mode(*thd, tmp_user)) return true;
       }
       break;
     }
