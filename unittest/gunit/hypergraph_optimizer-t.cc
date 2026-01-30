@@ -8380,7 +8380,7 @@ std::pair<size_t, size_t> CountTreesAndPlans(
           for (RelationalExpression *op : join_ops) {
             op->conflict_rules.clear();
           }
-          MakeJoinGraphFromRelationalExpression(thd, expr, &graph);
+          MakeJoinGraphFromRelationalExpression(*thd, expr, &graph);
           CountingReceiver receiver(graph, num_relations);
           ASSERT_FALSE(EnumerateAllConnectedPartitions(graph.graph, &receiver));
           ++num_trees;

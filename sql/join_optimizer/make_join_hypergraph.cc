@@ -103,9 +103,9 @@ bool IsTableFunction(const RelationalExpression *expr) {
 }
 
 RelationalExpression *MakeRelationalExpressionFromJoinList(
-    THD *thd, const Query_block *query_block,
+    THD &thd, const Query_block *query_block,
     const mem_root_deque<Table_ref *> &join_list, bool toplevel = false);
-bool EarlyNormalizeConditions(THD *thd, const RelationalExpression *join,
+bool EarlyNormalizeConditions(THD &thd, const RelationalExpression *join,
                               Mem_root_array<Item *> *conditions,
                               bool *always_false);
 
@@ -316,7 +316,7 @@ Item *EarlyExpandMultipleEquals(Item *condition, table_map tables_in_subtree) {
       });
 }
 
-RelationalExpression *MakeRelationalExpression(THD *thd,
+RelationalExpression *MakeRelationalExpression(THD &thd,
                                                const Query_block *query_block,
                                                const Table_ref *tl) {
   if (tl == nullptr) {
@@ -324,7 +324,7 @@ RelationalExpression *MakeRelationalExpression(THD *thd,
     return nullptr;
   } else if (tl->nested_join == nullptr) {
     // A single table.
-    RelationalExpression *ret = new (thd->mem_root) RelationalExpression(thd);
+    auto *ret = new (thd.mem_root) RelationalExpression(&thd);
     ret->type = RelationalExpression::TABLE;
     ret->table = tl;
     ret->tables_in_subtree = tl->map();
@@ -353,7 +353,7 @@ RelationalExpression *MakeRelationalExpression(THD *thd,
   @return              RelationalExpression for all tables in join
 */
 RelationalExpression *MakeRelationalExpressionFromJoinList(
-    THD *thd, const Query_block *query_block,
+    THD &thd, const Query_block *query_block,
     const mem_root_deque<Table_ref *> &join_list_arg, bool toplevel) {
   assert(!join_list_arg.empty());
   bool join_order_hinted = false;
@@ -363,20 +363,20 @@ RelationalExpression *MakeRelationalExpressionFromJoinList(
       query_block->opt_hints_qb->has_join_order_hints()) {
     join_order_hinted = true;
     join_list = query_block->opt_hints_qb->sort_tables_in_join_order(
-        *thd, join_list_arg, toplevel);
+        thd, join_list_arg, toplevel);
   }
 
   RelationalExpression *ret = nullptr;
   for (auto it = join_list->rbegin(); it != join_list->rend();
        ++it) {  // The list goes backwards.
-    const Table_ref *tl = *it;
+    const auto *tl = *it;
     if (ret == nullptr) {
       // The first table in the list.
       ret = MakeRelationalExpression(thd, query_block, tl);
       continue;
     }
 
-    RelationalExpression *join = new (thd->mem_root) RelationalExpression(thd);
+    auto *join = new (thd.mem_root) RelationalExpression(&thd);
     join->left = ret;
     if (tl->is_sj_or_aj_nest()) {
       join->right = MakeRelationalExpressionFromJoinList(
@@ -402,7 +402,7 @@ RelationalExpression *MakeRelationalExpressionFromJoinList(
                      join->right, join->left, join_list)) {
         std::swap(join->left, join->right);
         join->type = RelationalExpression::STRAIGHT_INNER_JOIN;
-      } else if (thd->secondary_engine_optimization() ==
+      } else if (thd.secondary_engine_optimization() ==
                      Secondary_engine_optimization::SECONDARY &&
                  IsTableFunction(join->right) &&
                  Overlaps(join->left->tables_in_subtree,
@@ -418,7 +418,7 @@ RelationalExpression *MakeRelationalExpressionFromJoinList(
       assert(tl->join_cond_optim() != nullptr);
     }
     if (tl->join_cond_optim() != nullptr) {
-      Item *join_cond = EarlyExpandMultipleEquals(tl->join_cond_optim(),
+      auto *join_cond = EarlyExpandMultipleEquals(tl->join_cond_optim(),
                                                   join->tables_in_subtree);
       ExtractConditions(join_cond, &join->join_conditions);
       bool always_false = false;
@@ -1297,20 +1297,20 @@ Item *CanonicalizeCondition(Item *condition, table_map visible_tables,
 // Split any conditions that have been transformed into a conjunction (typically
 // by expansion of multiple equalities or removal of constant subconditions).
 Mem_root_array<Item *> ResplitConditions(
-    THD *thd, const Mem_root_array<Item *> &conditions) {
-  Mem_root_array<Item *> new_conditions(thd->mem_root);
-  for (Item *condition : conditions) {
+    THD &thd, const Mem_root_array<Item *> &conditions) {
+  Mem_root_array<Item *> new_conditions(thd.mem_root);
+  for (auto *condition : conditions) {
     ExtractConditions(condition, &new_conditions);
   }
   return new_conditions;
 }
 
 // Calls CanonicalizeCondition() for each condition in the given array.
-bool CanonicalizeConditions(THD *thd, table_map visible_tables,
+bool CanonicalizeConditions(THD &thd, table_map visible_tables,
                             table_map all_tables,
                             Mem_root_array<Item *> *conditions) {
   bool need_resplit = false;
-  for (Item *&condition : *conditions) {
+  for (auto *&condition : *conditions) {
     condition = CanonicalizeCondition(condition, visible_tables, all_tables);
     if (condition == nullptr) {
       return true;
@@ -1351,7 +1351,7 @@ bool CanonicalizeConditions(THD *thd, table_map visible_tables,
   This function works recursively, and returns true if the condition
   was pushed.
  */
-bool AddJoinConditionPossiblyWithRewrite(THD *thd, RelationalExpression *expr,
+bool AddJoinConditionPossiblyWithRewrite(THD &thd, RelationalExpression *expr,
                                          Item *cond,
                                          AssociativeRewritesAllowed allowed,
                                          bool used_commutativity,
@@ -1371,8 +1371,8 @@ bool AddJoinConditionPossiblyWithRewrite(THD *thd, RelationalExpression *expr,
     }
 
     expr->join_conditions.push_back(cond);
-    if (TraceStarted(thd) && allowed != AssociativeRewritesAllowed::ANY) {
-      Trace(thd) << StringPrintf(
+    if (TraceStarted(&thd) && allowed != AssociativeRewritesAllowed::ANY) {
+      Trace(&thd) << StringPrintf(
           "- applied associativity%s to better push condition %s\n",
           used_commutativity ? " and commutativity" : "",
           ItemToString(cond).c_str());
@@ -1529,7 +1529,7 @@ bool AddJoinConditionPossiblyWithRewrite(THD *thd, RelationalExpression *expr,
   (e.g., because it hit an outer join), we will resolve it at the latest
   in CanonicalizeCondition().
  */
-void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
+void PushDownCondition(THD &thd, Item *cond, RelationalExpression *expr,
                        bool is_join_condition_for_expr,
                        const CompanionSetCollection &companion_collection,
                        Mem_root_array<Item *> *table_filters,
@@ -1773,8 +1773,8 @@ void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
       if (IsMultipleEquals(cond)) {
         // Some of these may induce cycles and some may not.
         // We need to split and push them separately.
-        if (TraceStarted(thd)) {
-          Trace(thd) << StringPrintf(
+        if (TraceStarted(&thd)) {
+          Trace(&thd) << StringPrintf(
               "- condition %s may induce hypergraph cycles, splitting\n",
               ItemToString(cond).c_str());
         }
@@ -1789,8 +1789,8 @@ void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
                             cycle_inducing_edges, remaining_parts);
         }
       } else {
-        if (TraceStarted(thd)) {
-          Trace(thd) << StringPrintf(
+        if (TraceStarted(&thd)) {
+          Trace(&thd) << StringPrintf(
               "- condition %s induces a hypergraph cycle\n",
               ItemToString(cond).c_str());
         }
@@ -1802,8 +1802,8 @@ void PushDownCondition(THD *thd, Item *cond, RelationalExpression *expr,
       }
       return;
     }
-    if (TraceStarted(thd)) {
-      Trace(thd) << StringPrintf(
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << StringPrintf(
           "- condition %s makes join reference more relations, "
           "but could not do anything about it\n",
           ItemToString(cond).c_str());
@@ -1898,13 +1898,13 @@ void PushDownToSargableCondition(
   in the tree (otherwise, they might get lost).
  */
 Mem_root_array<Item *> PushDownAsMuchAsPossible(
-    THD *thd, Mem_root_array<Item *> conditions, RelationalExpression *expr,
+    THD &thd, Mem_root_array<Item *> conditions, RelationalExpression *expr,
     bool is_join_condition_for_expr,
     const CompanionSetCollection &companion_collection,
     Mem_root_array<Item *> *table_filters,
     Mem_root_array<Item *> *cycle_inducing_edges) {
-  Mem_root_array<Item *> remaining_parts(thd->mem_root);
-  for (Item *item : conditions) {
+  Mem_root_array<Item *> remaining_parts(thd.mem_root);
+  for (auto *item : conditions) {
     if (popcount(item->used_tables() & ~PSEUDO_TABLE_BITS) < 2 &&
         !is_join_condition_for_expr) {
       // Simple filters will stay in WHERE; we go through them with
@@ -1966,7 +1966,7 @@ Mem_root_array<Item *> PushDownAsMuchAsPossible(
   the WHERE. When this function is called on the said join, it will push the
   join condition down again.
  */
-void PushDownJoinConditions(THD *thd, RelationalExpression *expr,
+void PushDownJoinConditions(THD &thd, RelationalExpression *expr,
                             const CompanionSetCollection &companion_collection,
                             Mem_root_array<Item *> *table_filters,
                             Mem_root_array<Item *> *cycle_inducing_edges) {
@@ -1982,7 +1982,7 @@ void PushDownJoinConditions(THD *thd, RelationalExpression *expr,
         table_filters, cycle_inducing_edges);
   }
   if (expr->type == RelationalExpression::MULTI_INNER_JOIN) {
-    for (RelationalExpression *child : expr->multi_children) {
+    for (auto *child : expr->multi_children) {
       PushDownJoinConditions(thd, child, companion_collection, table_filters,
                              cycle_inducing_edges);
     }
@@ -2004,13 +2004,14 @@ void PushDownJoinConditions(THD *thd, RelationalExpression *expr,
   multiple targets and generally are more complicated. It is much simpler
   to wait until they are concretized.)
  */
-void PushDownJoinConditionsForSargable(THD *thd, RelationalExpression *expr) {
+void PushDownJoinConditionsForSargable(THD &thd [[maybe_unused]],
+                                       RelationalExpression *expr) {
   if (expr->type == RelationalExpression::TABLE) {
     return;
   }
   assert(expr->equijoin_conditions
              .empty());  // MakeHashJoinConditions() has not run yet.
-  for (Item *item : expr->join_conditions) {
+  for (auto *item : expr->join_conditions) {
     // These are the same conditions as PushDownAsMuchAsPossible();
     // not filters (which shouldn't be here anyway), and not tables
     // outside the subtree.
@@ -2041,14 +2042,15 @@ void PushDownJoinConditionsForSargable(THD *thd, RelationalExpression *expr) {
   degenerate or within more complex expressions; CanonicalizeJoinConditions()
   will deal with them.
  */
-void LateConcretizeMultipleEqualities(THD *thd, RelationalExpression *expr) {
+void LateConcretizeMultipleEqualities(THD &thd [[maybe_unused]],
+                                      RelationalExpression *expr) {
   if (expr->type == RelationalExpression::TABLE) {
     return;
   }
   assert(expr->equijoin_conditions
              .empty());  // MakeHashJoinConditions() has not run yet.
 
-  for (Item *&item : expr->join_conditions) {
+  for (auto *&item : expr->join_conditions) {
     if (IsMultipleEquals(item) &&
         Overlaps(item->used_tables(), expr->left->tables_in_subtree) &&
         Overlaps(item->used_tables(), expr->right->tables_in_subtree)) {
@@ -2185,7 +2187,7 @@ void ExtractCycleMultipleEqualitiesFromJoinConditions(
   optimizer. Non-join predicates are done near the start in
   MakeJoinHypergraph().
  */
-bool CanonicalizeJoinConditions(THD *thd, RelationalExpression *expr) {
+bool CanonicalizeJoinConditions(THD &thd, RelationalExpression *expr) {
   if (expr->type == RelationalExpression::TABLE) {
     return false;
   }
@@ -2197,14 +2199,14 @@ bool CanonicalizeJoinConditions(THD *thd, RelationalExpression *expr) {
     return true;
   }
 
-  // Find out if any of the conditions are plain “false”.
+  // Find out if any of the conditions are plain "false".
   // Note that we don't actually try to remove any of the other conditions
   // if so (although they may have been optimized away earlier);
   // Cartesian products make for very restrictive join edges, so it's actually
   // more flexible to leave them be, until after the hypergraph construction
   // (in ClearImpossibleJoinConditions(), where we also propagate this
   // property up the tree).
-  for (Item *cond : expr->join_conditions) {
+  for (auto *cond : expr->join_conditions) {
     if (cond->has_subquery() || cond->cost().IsExpensive()) {
       continue;
     }
@@ -2213,7 +2215,7 @@ bool CanonicalizeJoinConditions(THD *thd, RelationalExpression *expr) {
       break;
     }
   }
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     // val_int() above failed.
     return true;
   }
@@ -2234,20 +2236,20 @@ bool CanonicalizeJoinConditions(THD *thd, RelationalExpression *expr) {
 
   The function recurses down the join tree.
  */
-void MakeHashJoinConditions(THD *thd, RelationalExpression *expr) {
+void MakeHashJoinConditions(THD &thd, RelationalExpression *expr) {
   if (expr->type == RelationalExpression::TABLE) {
     return;
   }
   if (!expr->join_conditions.empty()) {
     assert(expr->equijoin_conditions.empty());
-    Mem_root_array<Item *> extra_conditions(thd->mem_root);
+    Mem_root_array<Item *> extra_conditions(thd.mem_root);
 
-    for (Item *item : expr->join_conditions) {
+    for (auto *item : expr->join_conditions) {
       // See if this is a (non-degenerate) equijoin condition.
       if (item->type() == Item::FUNC_ITEM) {
-        Item_func *func_item = down_cast<Item_func *>(item);
+        auto *func_item = down_cast<Item_func *>(item);
         if (func_item->contains_only_equi_join_condition()) {
-          Item_eq_base *join_condition = down_cast<Item_eq_base *>(func_item);
+          auto *join_condition = down_cast<Item_eq_base *>(func_item);
           if (IsHashEquijoinCondition(join_condition,
                                       expr->left->tables_in_subtree,
                                       expr->right->tables_in_subtree)) {
@@ -2265,7 +2267,8 @@ void MakeHashJoinConditions(THD *thd, RelationalExpression *expr) {
   MakeHashJoinConditions(thd, expr->right);
 }
 
-void FindConditionsUsedTables(THD *thd, RelationalExpression *expr) {
+void FindConditionsUsedTables(THD &thd [[maybe_unused]],
+                              RelationalExpression *expr) {
   if (expr->type == RelationalExpression::TABLE) {
     return;
   }
@@ -2277,10 +2280,10 @@ void FindConditionsUsedTables(THD *thd, RelationalExpression *expr) {
 /**
   Run simple CSE on all conditions (see CommonSubexpressionElimination()).
  */
-void CSEConditions(THD *thd, Mem_root_array<Item *> *conditions) {
+void CSEConditions(THD &thd, Mem_root_array<Item *> *conditions) {
   bool need_resplit = false;
-  for (Item *&item : *conditions) {
-    Item *new_item = CommonSubexpressionElimination(item);
+  for (auto *&item : *conditions) {
+    auto *new_item = CommonSubexpressionElimination(item);
     if (new_item != item) {
       need_resplit = true;
       item = new_item;
@@ -2433,7 +2436,7 @@ Item *PropagateEqualities(Item *cond, const RelationalExpression *join) {
   Do some equality and constant propagation, conversion/folding work needed
   for correctness and performance.
  */
-bool EarlyNormalizeConditions(THD *thd, const RelationalExpression *join,
+bool EarlyNormalizeConditions(THD &thd, const RelationalExpression *join,
                               Mem_root_array<Item *> *conditions,
                               bool *always_false) {
   CSEConditions(thd, conditions);
@@ -2466,9 +2469,9 @@ bool EarlyNormalizeConditions(THD *thd, const RelationalExpression *join,
       *it = PropagateEqualities(*it, join);
     }
 
-    const Item *const old_item = *it;
+    const auto *const old_item = *it;
     Item::cond_result res;
-    if (remove_eq_conds(*thd, *it, &*it, &res)) {
+    if (remove_eq_conds(thd, *it, &*it, &res)) {
       return true;
     }
 
@@ -2855,12 +2858,12 @@ NodeMap AbsorbConflictRulesIntoTES(
   we diverge somewhat from the paper, which doesn't discuss hyperedges in
   the presence of such cases.
  */
-Hyperedge FindHyperedgeAndJoinConflicts(THD *thd, NodeMap used_nodes,
+Hyperedge FindHyperedgeAndJoinConflicts(THD &thd, NodeMap used_nodes,
                                         RelationalExpression *expr,
                                         const JoinHypergraph *graph) {
   assert(expr->type != RelationalExpression::TABLE);
 
-  Mem_root_array<ConflictRule> conflict_rules(thd->mem_root);
+  Mem_root_array<ConflictRule> conflict_rules(thd.mem_root);
   ForEachJoinOperator(
       expr->left, [expr, graph, &conflict_rules](RelationalExpression *child) {
         if (!OperatorsAreAssociative(*child, *expr)) {
@@ -3008,7 +3011,7 @@ void SortPredicates(Predicate *begin, Predicate *end) {
   Add the given predicate to the list of WHERE predicates, doing some
   bookkeeping that such predicates need.
  */
-int AddPredicate(THD *thd, Item *condition,
+int AddPredicate(THD &thd, Item *condition,
                  const RelationalExpression *was_join_condition_for,
                  int source_multiple_equality_idx,
                  const RelationalExpression *root, JoinHypergraph *graph) {
@@ -3041,7 +3044,7 @@ int AddPredicate(THD *thd, Item *condition,
   // hypergraph has been constructed.
   pred.selectivity = was_join_condition_for != nullptr
                          ? kUnknownSelectivity
-                         : EstimateSelectivity(*thd, condition, CompanionSet());
+                         : EstimateSelectivity(thd, condition, CompanionSet());
 
   pred.was_join_condition = was_join_condition_for != nullptr;
   pred.possibly_null_complemented_later =
@@ -3049,11 +3052,11 @@ int AddPredicate(THD *thd, Item *condition,
       IsSubset(was_join_condition_for->nodes_in_subtree,
                graph->nodes_inner_to_outer_join);
   pred.source_multiple_equality_idx = source_multiple_equality_idx;
-  pred.functional_dependencies_idx.init(thd->mem_root);
+  pred.functional_dependencies_idx.init(thd.mem_root);
 
   // Cache information about which subqueries are contained in this
   // predicate, if any.
-  pred.contained_subqueries.init(thd->mem_root);
+  pred.contained_subqueries.init(thd.mem_root);
   FindContainedSubqueries(condition, graph->query_block(),
                           [&pred](const ContainedSubquery &subquery) {
                             pred.contained_subqueries.push_back(subquery);
@@ -3061,19 +3064,19 @@ int AddPredicate(THD *thd, Item *condition,
 
   graph->predicates.push_back(std::move(pred));
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf("Total eligibility set for %s: {",
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf("Total eligibility set for %s: {",
                                ItemToString(condition).c_str());
     bool first = true;
-    for (Table_ref *tl = graph->query_block()->leaf_tables; tl != nullptr;
+    for (auto *tl = graph->query_block()->leaf_tables; tl != nullptr;
          tl = tl->next_leaf) {
       if (tl->map() & total_eligibility_set) {
-        if (!first) Trace(thd) << ',';
-        Trace(thd) << tl->alias;
+        if (!first) Trace(&thd) << ',';
+        Trace(&thd) << tl->alias;
         first = false;
       }
     }
-    Trace(thd) << "}\n";
+    Trace(&thd) << "}\n";
   }
 
   return graph->predicates.size() - 1;
@@ -3159,10 +3162,10 @@ bool IsPartOfCycle(const JoinHypergraph *graph, int edge_idx) {
   For each of the given join conditions, add a cycle-inducing edge to the
   hypergraph.
  */
-void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
+void AddCycleEdges(THD &thd, const Mem_root_array<Item *> &cycle_inducing_edges,
                    CompanionSetCollection &companion_collection,
                    table_map pruned_tables, JoinHypergraph *graph) {
-  for (Item *const cond : cycle_inducing_edges) {
+  for (auto *const cond : cycle_inducing_edges) {
     const table_map used_tables = cond->used_tables();
     // Pseudo tables are not accepted by IsCandidateForCycle(), so we can safely
     // assume that the join condition references regular tables only.
@@ -3183,7 +3186,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
 
     // See if we already have a suitable edge.
     for (size_t edge_idx = 0; edge_idx < graph->edges.size(); ++edge_idx) {
-      Hyperedge edge = graph->graph.edges[edge_idx * 2];
+      auto edge = graph->graph.edges[edge_idx * 2];
       if ((edge.left | edge.right) == used_nodes &&
           graph->edges[edge_idx].expr->type ==
               RelationalExpression::INNER_JOIN) {
@@ -3195,7 +3198,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
     if (expr == nullptr) {
       graph->graph.AddEdge(left, right);
 
-      expr = new (thd->mem_root) RelationalExpression(thd);
+      expr = new (thd.mem_root) RelationalExpression(&thd);
       expr->type = RelationalExpression::INNER_JOIN;
       expr->tables_in_subtree = used_tables;
       expr->nodes_in_subtree = used_nodes;
@@ -3215,7 +3218,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
       // Skip this item if it is a duplicate (this can
       // happen with multiple equalities in particular).
       bool dup = false;
-      for (Item *other_cond : expr->equijoin_conditions) {
+      for (auto *other_cond : expr->equijoin_conditions) {
         if (other_cond->eq(cond)) {
           dup = true;
           break;
@@ -3224,7 +3227,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
       if (dup) {
         continue;
       }
-      for (Item *other_cond : expr->join_conditions) {
+      for (auto *other_cond : expr->join_conditions) {
         if (other_cond->eq(cond)) {
           dup = true;
           break;
@@ -3238,7 +3241,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
         down_cast<Item_func *>(cond)->contains_only_equi_join_condition()) {
       auto *eq_item = down_cast<Item_eq_base *>(cond);
       expr->equijoin_conditions.push_back(eq_item);
-      expr->companion_set->AddEquijoinCondition(thd, *eq_item);
+      expr->companion_set->AddEquijoinCondition(&thd, *eq_item);
     } else {
       expr->join_conditions.push_back(cond);
     }
@@ -3276,7 +3279,7 @@ void AddCycleEdges(THD *thd, const Mem_root_array<Item *> &cycle_inducing_edges,
   is a separate use.
  */
 void PromoteCycleJoinPredicates(
-    THD *thd, const RelationalExpression *root,
+    THD &thd, const RelationalExpression *root,
     const Mem_root_array<Item_multi_eq *> &multiple_equalities,
     JoinHypergraph *graph) {
   for (size_t edge_idx = 0; edge_idx < graph->graph.edges.size();
@@ -3284,14 +3287,14 @@ void PromoteCycleJoinPredicates(
     if (!IsPartOfCycle(graph, edge_idx)) {
       continue;
     }
-    RelationalExpression *expr = graph->edges[edge_idx / 2].expr;
+    auto *expr = graph->edges[edge_idx / 2].expr;
     expr->join_predicate_first = graph->predicates.size();
-    for (Item *condition : expr->equijoin_conditions) {
+    for (auto *condition : expr->equijoin_conditions) {
       AddPredicate(thd, condition, expr,
                    FindSourceMultipleEquality(condition, multiple_equalities),
                    root, graph);
     }
-    for (Item *condition : expr->join_conditions) {
+    for (auto *condition : expr->join_conditions) {
       AddPredicate(thd, condition, expr,
                    FindSourceMultipleEquality(condition, multiple_equalities),
                    root, graph);
@@ -3311,11 +3314,11 @@ void PromoteCycleJoinPredicates(
   and then defers the actual conflict detection logic to
   FindHyperedgeAndJoinConflicts().
  */
-void MakeJoinGraphFromRelationalExpression(THD *thd, RelationalExpression *expr,
+void MakeJoinGraphFromRelationalExpression(THD &thd, RelationalExpression *expr,
                                            JoinHypergraph *graph) {
   if (expr->type == RelationalExpression::TABLE) {
-    const Table_ref *const table_ref = expr->table;
-    TABLE *const table = table_ref->table;
+    const auto *const table_ref = expr->table;
+    auto *const table = table_ref->table;
 
     // The read set width of the table is costly to calculate, so we cache it in
     // the node to avoid recalculating it. It is used for estimating hash join
@@ -3325,17 +3328,17 @@ void MakeJoinGraphFromRelationalExpression(THD *thd, RelationalExpression *expr,
                                        : 0;
 
     graph->graph.AddNode();
-    graph->nodes.emplace_back(thd->mem_root, table, read_set_width);
+    graph->nodes.emplace_back(thd.mem_root, table, read_set_width);
 
-    JoinHypergraph::Node &node = graph->nodes.back();
-    for (const PushableJoinCondition &pushable : expr->pushable_conditions()) {
+    auto &node = graph->nodes.back();
+    for (const auto &pushable : expr->pushable_conditions()) {
       node.AddPushable(pushable.cond, pushable.from);
     }
 
     // Estimate and cache the number of bytes to read per row for this table, so
     // that we don't need to recalculate it every time it is needed.
     table->set_bytes_per_row(
-        new (thd->mem_root) BytesPerTableRow{EstimateBytesPerRowTable(table)});
+        new (thd.mem_root) BytesPerTableRow{EstimateBytesPerRowTable(table)});
 
     assert(table_ref->tableno() < MAX_TABLES);
     const size_t node_num = graph->nodes.size() - 1;
@@ -3355,8 +3358,7 @@ void MakeJoinGraphFromRelationalExpression(THD *thd, RelationalExpression *expr,
   const NodeMap used_nodes = GetNodeMapFromTableMap(
       used_tables & ~PSEUDO_TABLE_BITS, graph->table_num_to_node_num);
 
-  const Hyperedge edge =
-      FindHyperedgeAndJoinConflicts(thd, used_nodes, expr, graph);
+  const auto edge = FindHyperedgeAndJoinConflicts(thd, used_nodes, expr, graph);
   graph->graph.AddEdge(edge.left, edge.right);
 
   // Figure out whether we have two left joins that are associatively
@@ -3402,7 +3404,7 @@ NodeMap GetNodeMapFromTableMap(
 
 namespace {
 
-void AddMultipleEqualityPredicate(THD *thd,
+void AddMultipleEqualityPredicate(THD &thd,
                                   CompanionSetCollection &companion_collection,
                                   Item_multi_eq *item_equal,
                                   Item_field *left_field, int left_table_idx,
@@ -3434,7 +3436,7 @@ void AddMultipleEqualityPredicate(THD *thd,
     // There was none, so create a new one.
     graph->graph.AddEdge(TableBitmap(left_node_idx),
                          TableBitmap(right_node_idx));
-    expr = new (thd->mem_root) RelationalExpression(thd);
+    expr = new (thd.mem_root) RelationalExpression(&thd);
     expr->type = RelationalExpression::INNER_JOIN;
 
     // TODO(sgunders): This does not really make much sense, but
@@ -3457,7 +3459,7 @@ void AddMultipleEqualityPredicate(THD *thd,
          .estimated_bytes_per_row = estimated_bytes_per_row});
   }
 
-  Item_func_eq *eq_item = MakeEqItem(left_field, right_field, item_equal);
+  auto *eq_item = MakeEqItem(left_field, right_field, item_equal);
   expr->equijoin_conditions.push_back(
       eq_item);  // NOTE: We run after MakeHashJoinConditions().
 
@@ -3475,10 +3477,10 @@ void AddMultipleEqualityPredicate(THD *thd,
   trivial conditions have been removed.
  */
 void CompleteFullMeshForMultipleEqualities(
-    THD *thd, const Mem_root_array<Item_multi_eq *> &multiple_equalities,
+    THD &thd, const Mem_root_array<Item_multi_eq *> &multiple_equalities,
     CompanionSetCollection &companion_collection, table_map pruned_tables,
     JoinHypergraph *graph) {
-  for (Item_multi_eq *item_equal : multiple_equalities) {
+  for (auto *item_equal : multiple_equalities) {
     const table_map used_tables = item_equal->used_tables();
     if (IsSubset(used_tables, pruned_tables)) {
       // This part of the join tree is pruned away, so considering more join
@@ -3486,9 +3488,9 @@ void CompleteFullMeshForMultipleEqualities(
       continue;
     }
 
-    for (Item_field &left_field : item_equal->get_fields()) {
+    for (auto &left_field : item_equal->get_fields()) {
       const int left_table_idx = left_field.m_table_ref->tableno();
-      for (Item_field &right_field : item_equal->get_fields()) {
+      for (auto &right_field : item_equal->get_fields()) {
         const int right_table_idx = right_field.m_table_ref->tableno();
         if (right_table_idx <= left_table_idx) {
           continue;
@@ -3511,29 +3513,29 @@ void CompleteFullMeshForMultipleEqualities(
   per join condition and that all relevant selectivities are available for
   costing and optimization.
  */
-void EstimateJoinConditionSelectivities(THD *thd, JoinHypergraph *graph) {
-  for (JoinPredicate &edge : graph->edges) {
-    RelationalExpression &expr = *edge.expr;
-    if (TraceStarted(thd)) {
-      Trace(thd) << StringPrintf("Selectivity of join %s:\n",
+void EstimateJoinConditionSelectivities(THD &thd, JoinHypergraph *graph) {
+  for (auto &edge : graph->edges) {
+    auto &expr = *edge.expr;
+    if (TraceStarted(&thd)) {
+      Trace(&thd) << StringPrintf("Selectivity of join %s:\n",
                                  GenerateExpressionLabel(&expr).c_str());
     }
     double join_selectivity = 1.0;
-    expr.properties_for_equijoin_conditions.init(thd->mem_root);
+    expr.properties_for_equijoin_conditions.init(thd.mem_root);
     expr.properties_for_equijoin_conditions.reserve(
         expr.equijoin_conditions.size());
-    for (Item_eq_base *cond : expr.equijoin_conditions) {
+    for (auto *cond : expr.equijoin_conditions) {
       const double selectivity =
-          EstimateSelectivity(*thd, cond, *expr.companion_set);
+          EstimateSelectivity(thd, cond, *expr.companion_set);
       join_selectivity *= selectivity;
       expr.properties_for_equijoin_conditions.push_back(
           {.selectivity = selectivity});
     }
 
-    expr.properties_for_join_conditions.init(thd->mem_root);
+    expr.properties_for_join_conditions.init(thd.mem_root);
     expr.properties_for_join_conditions.reserve(expr.join_conditions.size());
-    for (Item *cond : expr.join_conditions) {
-      const double selectivity = EstimateSelectivity(*thd, cond, CompanionSet());
+    for (auto *cond : expr.join_conditions) {
+      const double selectivity = EstimateSelectivity(thd, cond, CompanionSet());
       join_selectivity *= selectivity;
       expr.properties_for_join_conditions.push_back(
           {.selectivity = selectivity});
@@ -3547,13 +3549,13 @@ void EstimateJoinConditionSelectivities(THD *thd, JoinHypergraph *graph) {
       int pred_idx = expr.join_predicate_first;
       for (size_t i = 0; i < expr.properties_for_equijoin_conditions.size();
            ++i) {
-        Predicate &predicate = graph->predicates[pred_idx++];
+        auto &predicate = graph->predicates[pred_idx++];
         assert(predicate.condition == expr.equijoin_conditions[i]);
         predicate.selectivity =
             expr.properties_for_equijoin_conditions[i].selectivity;
       }
       for (size_t i = 0; i < expr.properties_for_join_conditions.size(); ++i) {
-        Predicate &predicate = graph->predicates[pred_idx++];
+        auto &predicate = graph->predicates[pred_idx++];
         assert(predicate.condition == expr.join_conditions[i]);
         predicate.selectivity =
             expr.properties_for_join_conditions[i].selectivity;
@@ -3644,13 +3646,13 @@ bool ExpandMultipleEqualsForSingleTable(Item_multi_eq *equal,
   when there is only a single table (no need to consider that they should be
   pushable to joins). Normalization will also be performed if necessary.
  */
-bool ExtractWhereConditionsForSingleTable(THD *thd, Item *condition,
+bool ExtractWhereConditionsForSingleTable(THD &thd, Item *condition,
                                           Mem_root_array<Item *> *conditions,
                                           bool *where_is_always_false) {
   bool need_normalization = false;
   if (WalkConjunction(condition, [conditions, &need_normalization](Item *cond) {
         if (IsMultipleEquals(cond)) {
-          Item_multi_eq *equal = down_cast<Item_multi_eq *>(cond);
+          auto *equal = down_cast<Item_multi_eq *>(cond);
           if (equal->const_item()) {
             // This equality is known to evaluate to a constant value. Don't
             // expand it, but rather let constant folding remove it. Flag that
@@ -3686,12 +3688,11 @@ bool ExtractWhereConditionsForSingleTable(THD *thd, Item *condition,
 
 /// Fast path for MakeJoinHypergraph() when the query accesses a single table or
 /// no table.
-bool MakeSingleTableHypergraph(THD *thd, const Query_block *query_block,
+bool MakeSingleTableHypergraph(THD &thd, const Query_block *query_block,
                                JoinHypergraph *graph,
                                bool *where_is_always_false) {
   RelationalExpression *root = nullptr;
-  if (Table_ref *const table_ref = query_block->leaf_tables;
-      table_ref != nullptr) {
+  if (auto *const table_ref = query_block->leaf_tables; table_ref != nullptr) {
     assert(table_ref->next_leaf == nullptr);
     if (const int error = table_ref->fetch_number_of_rows(kRowEstimateFallback);
         error) {
@@ -3702,15 +3703,15 @@ bool MakeSingleTableHypergraph(THD *thd, const Query_block *query_block,
     MakeJoinGraphFromRelationalExpression(thd, root, graph);
   }
 
-  if (Item *const where_cond = query_block->join->where_cond;
+  if (auto *const where_cond = query_block->join->where_cond;
       where_cond != nullptr) {
-    Mem_root_array<Item *> where_conditions(thd->mem_root);
+    Mem_root_array<Item *> where_conditions(thd.mem_root);
     if (ExtractWhereConditionsForSingleTable(thd, where_cond, &where_conditions,
                                              where_is_always_false)) {
       return true;
     }
 
-    for (Item *item : where_conditions) {
+    for (auto *item : where_conditions) {
       AddPredicate(thd, item, /*was_join_condition_for=*/nullptr,
                    /*source_multiple_equality_idx=*/-1, root, graph);
     }
@@ -3719,8 +3720,8 @@ bool MakeSingleTableHypergraph(THD *thd, const Query_block *query_block,
     SortPredicates(graph->predicates.begin(), graph->predicates.end());
   }
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
   }
 
   return false;
@@ -3771,42 +3772,41 @@ void FindLateralDependencies(JoinHypergraph *graph,
 /**
  * Attempt to use the secondary engine for cardinality estimation.
  */
-void SecondaryEngineCardinalityHook(THD *thd, JoinHypergraph *graph) {
-  if (!thd->variables.enable_secondary_engine_statistics ||
-      thd->parsing_system_view || default_secondary_engine_name == nullptr) {
+void SecondaryEngineCardinalityHook(THD &thd, JoinHypergraph *graph) {
+  if (!thd.variables.enable_secondary_engine_statistics ||
+      thd.parsing_system_view || default_secondary_engine_name == nullptr) {
     return;
   }
 
   LEX_CSTRING secondary_engine_name =
       to_lex_cstring(default_secondary_engine_name);
-  const handlerton *hton =
-      EligibleSecondaryEngineHandlerton(thd, &secondary_engine_name);
+  const auto *hton =
+      EligibleSecondaryEngineHandlerton(&thd, &secondary_engine_name);
   if (hton == nullptr) {
     return;
   }
 
-  cardinality_estimation_hook_t cardinality_estimation_hook =
-      hton->cardinality_estimation_hook;
+  auto cardinality_estimation_hook = hton->cardinality_estimation_hook;
   if (cardinality_estimation_hook == nullptr) {
     return;
   }
 
-  cardinality_estimation_hook(thd, graph);
+  cardinality_estimation_hook(&thd, graph);
 }
 
 }  // namespace
 
 const JOIN *JoinHypergraph::join() const { return m_query_block->join; }
 
-bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
+bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
                         bool *where_is_always_false) {
-  const Query_block *query_block = graph->query_block();
+  const auto *query_block = graph->query_block();
 
-  if (TraceStarted(thd)) {
+  if (TraceStarted(&thd)) {
     // TODO(sgunders): Do we want to keep this in the trace indefinitely?
     // It's only useful for debugging, not as much for understanding what's
     // going on.
-    Trace(thd) << "Join list after simplification:\n"
+    Trace(&thd) << "Join list after simplification:\n"
                << PrintJoinList(query_block->m_table_nest, /*level=*/0) << "\n";
   }
 
@@ -3823,28 +3823,28 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
                                      where_is_always_false);
   }
 
-  RelationalExpression *root = MakeRelationalExpressionFromJoinList(
+  auto *root = MakeRelationalExpressionFromJoinList(
       thd, query_block, query_block->m_table_nest, /*toplevel=*/true);
 
-  CompanionSetCollection companion_collection(thd, root);
+  CompanionSetCollection companion_collection(&thd, root);
   FlattenInnerJoins(root);
 
-  const JOIN *join = query_block->join;
-  if (TraceStarted(thd)) {
+  const auto *join = query_block->join;
+  if (TraceStarted(&thd)) {
     // TODO(sgunders): Same question as above; perhaps the version after
     // pushdown is sufficient.
-    Trace(thd) << StringPrintf(
+    Trace(&thd) << StringPrintf(
                       "Made this relational tree; WHERE condition is %s:\n",
                       ItemToString(join->where_cond).c_str())
                << PrintRelationalExpression(root, 0) << "\n";
   }
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf("Pushing conditions down.\n");
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf("Pushing conditions down.\n");
   }
 
-  Mem_root_array<Item *> table_filters(thd->mem_root);
-  Mem_root_array<Item *> cycle_inducing_edges(thd->mem_root);
+  Mem_root_array<Item *> table_filters(thd.mem_root);
+  Mem_root_array<Item *> cycle_inducing_edges(thd.mem_root);
   PushDownJoinConditions(thd, root, companion_collection, &table_filters,
                          &cycle_inducing_edges);
 
@@ -3854,9 +3854,9 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   // Note that we do this after pushing down join conditions, so that we
   // don't push down WHERE conditions to join conditions and then re-process
   // them later.
-  Mem_root_array<Item *> where_conditions(thd->mem_root);
+  Mem_root_array<Item *> where_conditions(thd.mem_root);
   if (join->where_cond != nullptr) {
-    Item *where_cond = EarlyExpandMultipleEquals(join->where_cond,
+    auto *where_cond = EarlyExpandMultipleEquals(join->where_cond,
                                                  /*tables_in_subtree=*/~0);
     if (ExtractConditions(where_cond, &where_conditions)) {
       return true;
@@ -3906,8 +3906,8 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   FindConditionsUsedTables(thd, root);
   MakeHashJoinConditions(thd, root);
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf(
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf(
                       "\nAfter pushdown; remaining WHERE conditions are %s, "
                       "table filters are %s:\n",
                       ItemsToString(where_conditions).c_str(),
@@ -3920,7 +3920,7 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   // which determines selectivities that are in part based on it.
   // NOTE: ha_archive breaks without this call! (That is probably a bug in
   // ha_archive, though.)
-  for (Table_ref *tl = graph->query_block()->leaf_tables; tl != nullptr;
+  for (auto *tl = graph->query_block()->leaf_tables; tl != nullptr;
        tl = tl->next_leaf) {
     if (const int error = tl->fetch_number_of_rows(kRowEstimateFallback);
         error) {
@@ -3932,26 +3932,25 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   // Build sets of equal fields in each CompanionSet.
   ForEachOperator(root, [&](RelationalExpression *expr) {
     if (expr->type == RelationalExpression::TABLE) {
-      for (const PushableJoinCondition &pushable :
-           expr->pushable_conditions()) {
+      for (const auto &pushable : expr->pushable_conditions()) {
         if (is_function_of_type(pushable.cond, Item_func::EQ_FUNC) ||
             is_function_of_type(pushable.cond, Item_func::EQUAL_FUNC)) {
           expr->companion_set->AddEquijoinCondition(
-              thd, down_cast<const Item_eq_base &>(*pushable.cond));
+              &thd, down_cast<const Item_eq_base &>(*pushable.cond));
         }
       }
     } else {
-      for (const Item_eq_base *condition : expr->equijoin_conditions) {
+      for (const auto *condition : expr->equijoin_conditions) {
         if (condition->functype() == Item_func::EQ_FUNC ||
             condition->functype() == Item_func::EQUAL_FUNC) {
-          expr->companion_set->AddEquijoinCondition(thd, *condition);
+          expr->companion_set->AddEquijoinCondition(&thd, *condition);
         }
       }
     }
   });
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << companion_collection.ToString();
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << companion_collection.ToString();
   }
 
   // Construct the hypergraph from the relational expression.
@@ -3970,7 +3969,7 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
 
   // Secondary engine need to track table function to allow only nested loop
   // join when table function as its right child.
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
       Secondary_engine_optimization::SECONDARY) {
     SetNodesForTableFunction(graph, root);
   }
@@ -3986,7 +3985,7 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   // conditions extracted, go ahead and extract all the multiple
   // equalities that are in actual use, and present as part of the base
   // conjunctions (ie., not OR-ed with anything).
-  Mem_root_array<Item_multi_eq *> multiple_equalities(thd->mem_root);
+  Mem_root_array<Item_multi_eq *> multiple_equalities(thd.mem_root);
   ExtractCycleMultipleEqualitiesFromJoinConditions(root, companion_collection,
                                                    &multiple_equalities);
   ExtractCycleMultipleEqualities(where_conditions, companion_collection,
@@ -4033,7 +4032,7 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   }
 
   // Table filters should be applied at the bottom, without extending the TES.
-  for (Item *condition : table_filters) {
+  for (auto *condition : table_filters) {
     const table_map used_tables = condition->used_tables();
     Predicate pred;
     pred.condition = condition;
@@ -4044,8 +4043,8 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
     pred.possibly_null_complemented_later =
         Overlaps(pred.used_nodes, graph->nodes_inner_to_outer_join);
     pred.selectivity = EstimateSelectivity(
-        *thd, condition, *companion_collection.Find(used_tables));
-    pred.functional_dependencies_idx.init(thd->mem_root);
+        thd, condition, *companion_collection.Find(used_tables));
+    pred.functional_dependencies_idx.init(thd.mem_root);
     graph->predicates.push_back(std::move(pred));
   }
 
@@ -4064,19 +4063,19 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
   SortPredicates(graph->predicates.begin() + num_cycle_predicates,
                  graph->predicates.end());
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
 
     if (DEBUGGING_DPHYP) {
       // DPhyp printouts talk mainly about R1, R2, etc., so if debugging
       // the algorithm, it is useful to have a link to the table names.
-      Trace(thd) << "Node mappings, for reference:\n";
+      Trace(&thd) << "Node mappings, for reference:\n";
       for (size_t i = 0; i < graph->nodes.size(); ++i) {
-        Trace(thd) << StringPrintf("  R%zu = %s\n", i + 1,
+        Trace(&thd) << StringPrintf("  R%zu = %s\n", i + 1,
                                    graph->nodes[i].table()->alias);
       }
     }
-    Trace(thd) << "\n";
+    Trace(&thd) << "\n";
   }
 
   return false;
