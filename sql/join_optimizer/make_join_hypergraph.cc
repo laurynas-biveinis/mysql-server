@@ -3041,7 +3041,7 @@ int AddPredicate(THD *thd, Item *condition,
   // hypergraph has been constructed.
   pred.selectivity = was_join_condition_for != nullptr
                          ? kUnknownSelectivity
-                         : EstimateSelectivity(thd, condition, CompanionSet());
+                         : EstimateSelectivity(*thd, condition, CompanionSet());
 
   pred.was_join_condition = was_join_condition_for != nullptr;
   pred.possibly_null_complemented_later =
@@ -3524,7 +3524,7 @@ void EstimateJoinConditionSelectivities(THD *thd, JoinHypergraph *graph) {
         expr.equijoin_conditions.size());
     for (Item_eq_base *cond : expr.equijoin_conditions) {
       const double selectivity =
-          EstimateSelectivity(thd, cond, *expr.companion_set);
+          EstimateSelectivity(*thd, cond, *expr.companion_set);
       join_selectivity *= selectivity;
       expr.properties_for_equijoin_conditions.push_back(
           {.selectivity = selectivity});
@@ -3533,7 +3533,7 @@ void EstimateJoinConditionSelectivities(THD *thd, JoinHypergraph *graph) {
     expr.properties_for_join_conditions.init(thd->mem_root);
     expr.properties_for_join_conditions.reserve(expr.join_conditions.size());
     for (Item *cond : expr.join_conditions) {
-      const double selectivity = EstimateSelectivity(thd, cond, CompanionSet());
+      const double selectivity = EstimateSelectivity(*thd, cond, CompanionSet());
       join_selectivity *= selectivity;
       expr.properties_for_join_conditions.push_back(
           {.selectivity = selectivity});
@@ -4044,7 +4044,7 @@ bool MakeJoinHypergraph(THD *thd, JoinHypergraph *graph,
     pred.possibly_null_complemented_later =
         Overlaps(pred.used_nodes, graph->nodes_inner_to_outer_join);
     pred.selectivity = EstimateSelectivity(
-        thd, condition, *companion_collection.Find(used_tables));
+        *thd, condition, *companion_collection.Find(used_tables));
     pred.functional_dependencies_idx.init(thd->mem_root);
     graph->predicates.push_back(std::move(pred));
   }

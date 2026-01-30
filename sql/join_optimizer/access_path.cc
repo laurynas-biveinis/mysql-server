@@ -1776,7 +1776,7 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
               .cost_if_not_materialized;
       if (!filter_rows_from_secondary) {
         filter_rows *=
-            EstimateSelectivity(thd, condition, *expr->companion_set);
+            EstimateSelectivity(*thd, condition, *expr->companion_set);
       }
     }
     for (Item *condition : expr->join_conditions) {
@@ -1786,7 +1786,7 @@ void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
               .cost_if_not_materialized;
       if (!filter_rows_from_secondary) {
         filter_rows *=
-            EstimateSelectivity(thd, condition, *expr->companion_set);
+            EstimateSelectivity(*thd, condition, *expr->companion_set);
       }
     }
     assert(!items.is_empty());

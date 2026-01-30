@@ -7677,7 +7677,7 @@ void ApplyHavingOrQualifyCondition(THD *thd, Item *having_cond,
                                    CostingReceiver *receiver) {
   assert(having_cond != nullptr);
   const double selectivity =
-      EstimateSelectivity(thd, having_cond, CompanionSet());
+      EstimateSelectivity(*thd, having_cond, CompanionSet());
 
   AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
   for (AccessPath *root_path : *root_candidates) {
