@@ -3468,7 +3468,7 @@ bool ExecuteExistsQuery(THD &thd, Query_expression *qe, RowIterator *iterator,
   // execution.
   if (!qe->is_executed()) {
     const auto *const join = qe->first_query_block()->join;
-    CollectStatusVariables(&thd, join, *join->root_access_path());
+    CollectStatusVariables(thd, join, *join->root_access_path());
   }
 
   auto *const trace = &thd.opt_trace;

@@ -4465,7 +4465,7 @@ void CostingReceiver::ApplyPredicatesForBaseTable(
 
   if (materialize_subqueries) {
     CommitBitsetsToHeap(path);
-    ExpandSingleFilterAccessPath(m_thd, *m_graph, path, m_query_block->join);
+    ExpandSingleFilterAccessPath(*m_thd, *m_graph, path, m_query_block->join);
     assert(path->type == AccessPath::FILTER);
     path->filter().materialize_subqueries = true;
     path->set_cost(path->cost() +
@@ -5595,7 +5595,7 @@ void CostingReceiver::ApplyDelayedPredicatesAfterJoin(
 
   if (materialize_subqueries) {
     CommitBitsetsToHeap(join_path);
-    ExpandSingleFilterAccessPath(m_thd, *m_graph, join_path,
+    ExpandSingleFilterAccessPath(*m_thd, *m_graph, join_path,
                                  m_query_block->join);
     assert(join_path->type == AccessPath::FILTER);
     join_path->filter().materialize_subqueries = true;
@@ -7585,7 +7585,7 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
       // Now that we have decided on a full plan, expand all the applied filter
       // maps into proper FILTER nodes for execution. This is a no-op in the
       // second iteration.
-      ExpandFilterAccessPaths(thd, graph, &path, graph.join());
+      ExpandFilterAccessPaths(*thd, graph, &path, graph.join());
 
       if (materialize_subqueries) {
         assert(path.type == AccessPath::FILTER);
@@ -9495,7 +9495,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
                                          &fd_set, &root_candidates);
   } else {
     for (AccessPath *root_path : root_candidates) {
-      ExpandFilterAccessPaths(thd, graph, root_path, graph.join());
+      ExpandFilterAccessPaths(*thd, graph, root_path, graph.join());
     }
   }
 

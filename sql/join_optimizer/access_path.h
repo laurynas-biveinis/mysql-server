@@ -1979,7 +1979,7 @@ table_map GetUsedTableMap(const AccessPath *path, bool include_pruned_tables);
   Find the list of all tables used by this root, stopping at materializations.
   Used for knowing which tables to sort.
  */
-Mem_root_array<TABLE *> CollectTables(THD *thd, AccessPath *root_path);
+Mem_root_array<TABLE *> CollectTables(THD &thd, AccessPath *root_path);
 
 /**
   For each access path in the (sub)tree rooted at “path”, expand any use of
@@ -1990,7 +1990,7 @@ Mem_root_array<TABLE *> CollectTables(THD *thd, AccessPath *root_path);
 
   “join” is the join that “path” is part of.
  */
-void ExpandFilterAccessPaths(THD *thd, const JoinHypergraph &graph,
+void ExpandFilterAccessPaths(THD &thd, const JoinHypergraph &graph,
                              AccessPath *path, const JOIN *join);
 
 /**
@@ -2002,8 +2002,8 @@ Item *ConditionFromFilterPredicates(const Mem_root_array<Predicate> &predicates,
                                     int num_where_predicates);
 
 /// Like ExpandFilterAccessPaths(), but expands only the single access path
-/// at “path”.
-void ExpandSingleFilterAccessPath(THD *thd, const JoinHypergraph &graph,
+/// at "path".
+void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
                                   AccessPath *path, const JOIN *join);
 
 /**
@@ -2061,7 +2061,7 @@ const Mem_root_array<Item *> *GetExtraHashJoinConditions(
   In addition, the performance schema statement events NO_INDEX_USED and
   NO_GOOD_INDEX_USED are updated, if appropriate.
  */
-void CollectStatusVariables(THD *thd, const JOIN *top_join,
+void CollectStatusVariables(THD &thd, const JOIN *top_join,
                             const AccessPath &top_path);
 
 #endif  // SQL_JOIN_OPTIMIZER_ACCESS_PATH_H

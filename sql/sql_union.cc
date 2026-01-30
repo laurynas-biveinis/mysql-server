@@ -1186,7 +1186,7 @@ bool Query_expression::execute(THD *thd) {
 
   // Collect information about the chosen query plan.
   if (!is_executed()) {
-    CollectStatusVariables(thd, query_term()->query_block()->join,
+    CollectStatusVariables(*thd, query_term()->query_block()->join,
                            *root_access_path());
   }
 
