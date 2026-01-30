@@ -286,11 +286,11 @@ void get_privilege_access_maps(
     SP_access_map *lib_map, List_of_granted_roles *granted_roles,
     Grant_acl_set *with_admin_acl, Dynamic_privileges *dynamic_acl,
     Restrictions &restrictions);
-bool clear_default_roles(THD *thd, TABLE *table,
+bool clear_default_roles(THD &thd, TABLE *table,
                          const Auth_id_ref &user_auth_id,
                          std::vector<Role_id> *default_roles);
 void get_granted_roles(LEX_USER *user, List_of_granted_roles *granted_roles);
-bool drop_default_role_policy(THD *thd, TABLE *table,
+bool drop_default_role_policy(THD &thd, TABLE *table,
                               const Auth_id_ref &default_role_policy,
                               const Auth_id_ref &user);
 void revoke_role(THD &thd, ACL_USER *role, ACL_USER *user);
@@ -329,10 +329,10 @@ void activate_all_granted_and_mandatory_roles(const ACL_USER *acl_user,
                                               Security_context *sctx);
 extern void activate_all_mandatory_roles(Security_context *sctx);
 
-bool alter_user_set_default_roles(THD *thd, TABLE *table, LEX_USER *user,
+bool alter_user_set_default_roles(THD &thd, TABLE *table, LEX_USER *user,
                                   const List_of_auth_id_refs &new_auth_ids);
 
-bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
+bool alter_user_set_default_roles_all(THD &thd, TABLE *def_role_table,
                                       LEX_USER *user);
 /*
   Checks if any of the users has SYSTEM_USER privilege then current user

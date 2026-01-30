@@ -3033,7 +3033,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
         /* Make granted roles default */
         if (result == 0)
           result = alter_user_set_default_roles(
-              &thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, tmp_user_name,
+              thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, tmp_user_name,
               default_roles);
       }
 

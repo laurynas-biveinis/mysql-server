@@ -711,7 +711,7 @@ bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
     }
   }
   // Remove all default role policies assigned to this authid.
-  clear_default_roles(&thd, defaults_table, authid_user, nullptr);
+  clear_default_roles(thd, defaults_table, authid_user, nullptr);
   // Remove all default role policies in which this authid is a default role.
   std::vector<Default_roles::iterator> delete_policies;
   for (auto policy = g_default_roles->begin(); policy != g_default_roles->end();
@@ -919,13 +919,13 @@ bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
   /* Update default roles */
   std::vector<Role_id> old_roles;
   auto authid_user_from = create_authid_from(user_from);
-  clear_default_roles(&thd, defaults_table, authid_user_from, &old_roles);
+  clear_default_roles(thd, defaults_table, authid_user_from, &old_roles);
   List_of_auth_id_refs new_default_role_ref;
   for (auto &&role : old_roles) {
     auto authid = create_authid_from(role);
     new_default_role_ref.push_back(authid);
   }
-  bool ret = alter_user_set_default_roles(&thd, defaults_table, user_to,
+  bool ret = alter_user_set_default_roles(thd, defaults_table, user_to,
                                           new_default_role_ref);
 
   if (ret) {
@@ -3230,7 +3230,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
           }
           revoke_role(thd, acl_role, acl_user);
           drop_default_role_policy(
-              &thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
+              thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
               create_authid_from(acl_role), create_authid_from(acl_user));
         }
       }
@@ -6406,11 +6406,11 @@ bool lock_and_get_mandatory_roles(std::vector<Role_id> *mandatory_roles) {
   @retval true An error occurred.
   @retval false Success
 */
-bool clear_default_roles(THD *thd, TABLE *table,
+bool clear_default_roles(THD &thd, TABLE *table,
                          const Auth_id_ref &user_auth_id,
                          std::vector<Role_id> *default_roles) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(*thd));
+  assert(assert_acl_cache_write_lock(thd));
   Default_roles::iterator role_it, role_end, begin_it;
   const Role_id user_role_id(user_auth_id);
   boost::tie(begin_it, role_end) = g_default_roles->equal_range(user_role_id);
@@ -6420,8 +6420,8 @@ bool clear_default_roles(THD *thd, TABLE *table,
     if (default_roles != nullptr) {
       default_roles->push_back(role_it->second);
     }
-    Auth_id_ref role_auth_id = create_authid_from(role_it->second);
-    error = modify_default_roles_in_table(thd, table, user_auth_id,
+    auto role_auth_id = create_authid_from(role_it->second);
+    error = modify_default_roles_in_table(&thd, table, user_auth_id,
                                           role_auth_id, true);
   }
   g_default_roles->erase(begin_it, role_end);
@@ -6442,7 +6442,7 @@ bool clear_default_roles(THD *thd, TABLE *table,
     @retval false Success
 */
 
-bool drop_default_role_policy(THD *thd, TABLE *table,
+bool drop_default_role_policy(THD &thd, TABLE *table,
                               const Auth_id_ref &default_role_policy,
                               const Auth_id_ref &user) {
   Role_id id(user);
@@ -6450,7 +6450,7 @@ bool drop_default_role_policy(THD *thd, TABLE *table,
   for (; range.first != range.second; ++range.first) {
     if (range.first->second == default_role_policy) {
       g_default_roles->erase(range.first);
-      return modify_default_roles_in_table(thd, table, user,
+      return modify_default_roles_in_table(&thd, table, user,
                                            default_role_policy, true);
     }
   }
@@ -6574,11 +6574,11 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
       if (!ret) {
         if (role_type == role_enum::ROLE_NONE) {
           authid = create_authid_from(user);
-          ret = clear_default_roles(&thd, table, authid, nullptr);
+          ret = clear_default_roles(thd, table, authid, nullptr);
         } else if (role_type == role_enum::ROLE_ALL) {
-          ret = alter_user_set_default_roles_all(&thd, table, user);
+          ret = alter_user_set_default_roles_all(thd, table, user);
         } else if (role_type == role_enum::ROLE_NAME) {
-          ret = alter_user_set_default_roles(&thd, table, user, authids);
+          ret = alter_user_set_default_roles(thd, table, user, authids);
         }
 
         if (ret) {
@@ -6611,11 +6611,11 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
   @retval false Successful
 */
 
-bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
+bool alter_user_set_default_roles_all(THD &thd, TABLE *def_role_table,
                                       LEX_USER *user) {
-  assert(assert_acl_cache_write_lock(*thd));
-  const std::string authid_role = create_authid_str_from(user);
-  Role_index_map::iterator it = g_authid_to_vertex->find(authid_role);
+  assert(assert_acl_cache_write_lock(thd));
+  const auto authid_role = create_authid_str_from(user);
+  auto it = g_authid_to_vertex->find(authid_role);
   if (it == g_authid_to_vertex->end()) {
     /* No such user */
     my_error(ER_UNKNOWN_AUTHID, MYF(MY_WME), user->user.str, user->host.str);
@@ -6625,13 +6625,13 @@ bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
   get_granted_roles(it->second, &granted_roles);
   List_of_auth_id_refs new_default_role_ref;
   for (auto &&role : granted_roles) {
-    Auth_id_ref authid = create_authid_from(role.first);
+    auto authid = create_authid_from(role.first);
     new_default_role_ref.push_back(authid);
   }
   std::vector<Role_id> mandatory_roles;
   get_mandatory_roles(&mandatory_roles);
   for (auto &role : mandatory_roles) {
-    Auth_id_ref authid = create_authid_from(role);
+    auto authid = create_authid_from(role);
     auto res = std::find(new_default_role_ref.begin(),
                          new_default_role_ref.end(), authid);
     if (res == new_default_role_ref.end()) {
@@ -6656,33 +6656,33 @@ bool alter_user_set_default_roles_all(THD *thd, TABLE *def_role_table,
   @retval false Operation was successful.
 */
 
-bool alter_user_set_default_roles(THD *thd, TABLE *table, LEX_USER *user,
+bool alter_user_set_default_roles(THD &thd, TABLE *table, LEX_USER *user,
                                   const List_of_auth_id_refs &new_auth_ids) {
-  assert(assert_acl_cache_write_lock(*thd));
+  assert(assert_acl_cache_write_lock(thd));
   bool errors = false;
 
-  ACL_USER *acl_user = find_acl_user(user->host.str, user->user.str, true);
+  auto *acl_user = find_acl_user(user->host.str, user->user.str, true);
   if (acl_user == nullptr) return true;
 
   if (new_auth_ids.size() != 0) {
     Default_roles::iterator role_it, role_end;
-    Auth_id_ref user_auth_id = create_authid_from(user);
+    auto user_auth_id = create_authid_from(user);
     Role_id user_role_id(user_auth_id);
     boost::tie(role_it, role_end) = g_default_roles->equal_range(user_role_id);
     for (; role_it != role_end && !errors; ++role_it) {
       if (std::find(new_auth_ids.begin(), new_auth_ids.end(),
                     role_it->second) == new_auth_ids.end()) {
-        Auth_id_ref role_auth_id = create_authid_from(role_it->second);
-        errors = modify_default_roles_in_table(thd, table, user_auth_id,
+        auto role_auth_id = create_authid_from(role_it->second);
+        errors = modify_default_roles_in_table(&thd, table, user_auth_id,
                                                role_auth_id, true);
       }
     }
-    List_of_auth_id_refs::const_iterator it = new_auth_ids.begin();
+    auto it = new_auth_ids.begin();
     boost::tie(role_it, role_end) = g_default_roles->equal_range(user_role_id);
     for (; it != new_auth_ids.end() && !errors; ++it) {
       if (find(role_it, role_end, *it) == role_end) {
         errors =
-            modify_default_roles_in_table(thd, table, user_auth_id, *it, false);
+            modify_default_roles_in_table(&thd, table, user_auth_id, *it, false);
       }
     }
     boost::tie(role_it, role_end) = g_default_roles->equal_range(user_role_id);
