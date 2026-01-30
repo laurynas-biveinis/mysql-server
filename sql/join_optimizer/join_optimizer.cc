@@ -4776,7 +4776,7 @@ void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
 
   // Build a new join predicate with no join condition.
   RelationalExpression *new_expr =
-      new (thd->mem_root) RelationalExpression(thd);
+      new (thd->mem_root) RelationalExpression(*thd);
   new_expr->type = expr->type;
   new_expr->tables_in_subtree = expr->tables_in_subtree;
   new_expr->nodes_in_subtree = expr->nodes_in_subtree;

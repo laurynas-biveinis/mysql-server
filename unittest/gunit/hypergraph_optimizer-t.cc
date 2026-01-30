@@ -117,7 +117,7 @@ static AccessPath *FindBestQueryPlanAndFinalize(THD *thd,
   AccessPath *path = FindBestQueryPlan(thd, query_block);
   if (path != nullptr) {
     query_block->join->set_root_access_path(path);
-    EXPECT_FALSE(FinalizePlanForQueryBlock(thd, query_block));
+    EXPECT_FALSE(FinalizePlanForQueryBlock(*thd, query_block));
   }
   return path;
 }
@@ -291,7 +291,7 @@ TEST_F(MakeHypergraphTest, SingleTable) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -314,7 +314,7 @@ TEST_F(MakeHypergraphTest, InnerJoin) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -355,7 +355,7 @@ TEST_F(MakeHypergraphTest, OuterJoin) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -395,7 +395,7 @@ TEST_F(MakeHypergraphTest, OuterJoinNonNullRejecting) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -437,7 +437,7 @@ TEST_F(MakeHypergraphTest, SemiJoin) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -478,7 +478,7 @@ TEST_F(MakeHypergraphTest, AntiJoin) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -520,7 +520,7 @@ TEST_F(MakeHypergraphTest, Predicates) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -562,7 +562,7 @@ TEST_F(MakeHypergraphTest, PushdownFromOuterJoinCondition) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -615,7 +615,7 @@ TEST_F(MakeHypergraphTest, AssociativeRewriteToImprovePushdown) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -666,7 +666,7 @@ TEST_F(MakeHypergraphTest, Cycle) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -746,7 +746,7 @@ TEST_F(MakeHypergraphTest, NoCycleBelowOuterJoin) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -790,7 +790,7 @@ TEST_F(MakeHypergraphTest, CyclePushedFromOuterJoinCondition) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -854,7 +854,7 @@ TEST_F(MakeHypergraphTest, CycleWithNullSafeEqual) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -886,7 +886,7 @@ TEST_F(MakeHypergraphTest, PushNonEqualitiesToExistingCycleEdges) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -920,7 +920,7 @@ TEST_F(MakeHypergraphTest, MultipleEqualitiesCauseCycle) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -971,7 +971,7 @@ TEST_F(MakeHypergraphTest, CyclesGetConsistentSelectivities) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -998,7 +998,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateAppliedOnce) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1055,7 +1055,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateNoRedundantJoinCondition) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1108,7 +1108,7 @@ TEST_F(MakeHypergraphTest, MultiEqualityPredicateNoRedundantJoinCondition2) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1172,7 +1172,7 @@ TEST_F(MakeHypergraphTest, ConflictRulesWithManyTables) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1210,7 +1210,7 @@ TEST_F(MakeHypergraphTest, HyperpredicatesDoNotBlockExtraCycleEdges) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1263,7 +1263,7 @@ TEST_F(MakeHypergraphTest, Flattening) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1328,7 +1328,7 @@ TEST_F(MakeHypergraphTest, PredicatePromotionOnMultipleEquals) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1409,7 +1409,7 @@ TEST_F(MakeHypergraphTest, MultipleEqualityPushedFromJoinConditions) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1462,7 +1462,7 @@ TEST_F(MakeHypergraphTest, UnpushableMultipleEqualityCausesCycle) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1546,7 +1546,7 @@ TEST_F(MakeHypergraphTest, UnpushableMultipleEqualityWithSameTableTwice) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1613,7 +1613,7 @@ TEST_F(MakeHypergraphTest, EqualityPropagationExpandsTopConjunction) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1657,7 +1657,7 @@ TEST_F(MakeHypergraphTest, PartialPushdownOfNonDeterministicPredicate) {
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -1734,7 +1734,7 @@ TEST_P(MakeHypergraphMultipleEqualParamTest,
   JoinHypergraph graph(m_thd->mem_root, query_block);
   TraceGuard trace(m_thd);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
 
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
@@ -3197,7 +3197,7 @@ TEST_P(HypergraphOptimizerCyclePredicatesSargableTest,
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   JoinHypergraph graph(m_thd->mem_root, query_block);
   bool always_false = false;
-  EXPECT_FALSE(MakeJoinHypergraph(m_thd, &graph, &always_false));
+  EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
   FindSargablePredicates(m_thd, &graph);
 
@@ -8195,7 +8195,7 @@ struct CountingReceiver {
 RelationalExpression *CloneRelationalExpr(THD *thd,
                                           const RelationalExpression *expr) {
   RelationalExpression *new_expr =
-      new (thd->mem_root) RelationalExpression(thd);
+      new (thd->mem_root) RelationalExpression(*thd);
   new_expr->type = expr->type;
   new_expr->tables_in_subtree = expr->tables_in_subtree;
   new_expr->companion_set = expr->companion_set;
@@ -8228,7 +8228,7 @@ vector<RelationalExpression *> GenerateAllCompleteBinaryTrees(
     table->alias = sql_strdup(name);
     table->pos_in_table_list->alias = table->alias;
 
-    RelationalExpression *expr = new (thd->mem_root) RelationalExpression(thd);
+    RelationalExpression *expr = new (thd->mem_root) RelationalExpression(*thd);
     expr->type = RelationalExpression::TABLE;
     expr->table = table->pos_in_table_list;
     expr->tables_in_subtree = table->pos_in_table_list->map();
@@ -8248,7 +8248,7 @@ vector<RelationalExpression *> GenerateAllCompleteBinaryTrees(
     for (size_t i = 0; i < left.size(); ++i) {
       for (size_t j = 0; j < right.size(); ++j) {
         RelationalExpression *expr =
-            new (thd->mem_root) RelationalExpression(thd);
+            new (thd->mem_root) RelationalExpression(*thd);
         expr->type = RelationalExpression::INNER_JOIN;
         expr->left = CloneRelationalExpr(thd, left[i]);
         expr->right = CloneRelationalExpr(thd, right[j]);
@@ -8667,7 +8667,7 @@ static void BM_FindBestQueryPlanPointSelect(size_t num_iterations) {
       query_block->join->set_root_access_path(path);
 
       [[maybe_unused]] const bool error =
-          FinalizePlanForQueryBlock(thd, query_block);
+          FinalizePlanForQueryBlock(*thd, query_block);
       assert(!error);
 
       query_block->cleanup(/*full=*/false);

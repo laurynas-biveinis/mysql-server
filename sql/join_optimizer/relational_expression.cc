@@ -68,7 +68,7 @@ class StringJoiner final {
 
 }  // Anonymous namespace.
 
-void CompanionSet::AddEquijoinCondition(THD *thd, const Item_eq_base &eq) {
+void CompanionSet::AddEquijoinCondition(THD &thd, const Item_eq_base &eq) {
   const auto contains_field = [](const EqualTerm *term, const Field *field) {
     return std::find(term->fields->cbegin(), term->fields->cend(), field) !=
            term->fields->cend();
@@ -99,7 +99,7 @@ void CompanionSet::AddEquijoinCondition(THD *thd, const Item_eq_base &eq) {
 
   if (left_term == right_term) {
     if (left_term == m_equal_terms.cend()) {  // Both fields unknown.
-      FieldArray *fields = new (thd->mem_root) FieldArray(thd->mem_root);
+      FieldArray *fields = new (thd.mem_root) FieldArray(thd.mem_root);
       fields->push_back(left->field);
       fields->push_back(right->field);
       const table_map tables = left->used_tables() | right->used_tables();
@@ -151,10 +151,10 @@ std::string CompanionSet::ToString() const {
   return "{" + set_joiner.GetResult() + "}";
 }
 
-void CompanionSetCollection::Compute(THD *thd, RelationalExpression *expr,
+void CompanionSetCollection::Compute(THD &thd, RelationalExpression *expr,
                                      CompanionSet *current_set) {
   if (current_set == nullptr) {
-    current_set = new (thd->mem_root) CompanionSet(thd);
+    current_set = new (thd.mem_root) CompanionSet(thd);
   }
 
   expr->companion_set = current_set;

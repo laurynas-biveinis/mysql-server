@@ -324,7 +324,7 @@ RelationalExpression *MakeRelationalExpression(THD &thd,
     return nullptr;
   } else if (tl->nested_join == nullptr) {
     // A single table.
-    auto *ret = new (thd.mem_root) RelationalExpression(&thd);
+    auto *ret = new (thd.mem_root) RelationalExpression(thd);
     ret->type = RelationalExpression::TABLE;
     ret->table = tl;
     ret->tables_in_subtree = tl->map();
@@ -376,7 +376,7 @@ RelationalExpression *MakeRelationalExpressionFromJoinList(
       continue;
     }
 
-    auto *join = new (thd.mem_root) RelationalExpression(&thd);
+    auto *join = new (thd.mem_root) RelationalExpression(thd);
     join->left = ret;
     if (tl->is_sj_or_aj_nest()) {
       join->right = MakeRelationalExpressionFromJoinList(
@@ -464,7 +464,7 @@ void CreateInnerJoinFromChildList(
     children.pop_back();
 
     RelationalExpression *left =
-        new (current_thd->mem_root) RelationalExpression(current_thd);
+        new (current_thd->mem_root) RelationalExpression(*current_thd);
     left->type = RelationalExpression::MULTI_INNER_JOIN;
     left->tables_in_subtree = 0;
     left->nodes_in_subtree = 0;
@@ -603,7 +603,7 @@ RelationalExpression *PartiallyUnflattenJoinForCondition(
   }
 
   RelationalExpression *new_expr =
-      new (current_thd->mem_root) RelationalExpression(current_thd);
+      new (current_thd->mem_root) RelationalExpression(*current_thd);
   new_expr->companion_set = expr->companion_set;
   CreateInnerJoinFromChildList(std::move(affected_children), new_expr);
 
@@ -3198,7 +3198,7 @@ void AddCycleEdges(THD &thd, const Mem_root_array<Item *> &cycle_inducing_edges,
     if (expr == nullptr) {
       graph->graph.AddEdge(left, right);
 
-      expr = new (thd.mem_root) RelationalExpression(&thd);
+      expr = new (thd.mem_root) RelationalExpression(thd);
       expr->type = RelationalExpression::INNER_JOIN;
       expr->tables_in_subtree = used_tables;
       expr->nodes_in_subtree = used_nodes;
@@ -3241,7 +3241,7 @@ void AddCycleEdges(THD &thd, const Mem_root_array<Item *> &cycle_inducing_edges,
         down_cast<Item_func *>(cond)->contains_only_equi_join_condition()) {
       auto *eq_item = down_cast<Item_eq_base *>(cond);
       expr->equijoin_conditions.push_back(eq_item);
-      expr->companion_set->AddEquijoinCondition(&thd, *eq_item);
+      expr->companion_set->AddEquijoinCondition(thd, *eq_item);
     } else {
       expr->join_conditions.push_back(cond);
     }
@@ -3436,7 +3436,7 @@ void AddMultipleEqualityPredicate(THD &thd,
     // There was none, so create a new one.
     graph->graph.AddEdge(TableBitmap(left_node_idx),
                          TableBitmap(right_node_idx));
-    expr = new (thd.mem_root) RelationalExpression(&thd);
+    expr = new (thd.mem_root) RelationalExpression(thd);
     expr->type = RelationalExpression::INNER_JOIN;
 
     // TODO(sgunders): This does not really make much sense, but
@@ -3826,7 +3826,7 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
   auto *root = MakeRelationalExpressionFromJoinList(
       thd, query_block, query_block->m_table_nest, /*toplevel=*/true);
 
-  CompanionSetCollection companion_collection(&thd, root);
+  CompanionSetCollection companion_collection(thd, root);
   FlattenInnerJoins(root);
 
   const auto *join = query_block->join;
@@ -3936,14 +3936,14 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
         if (is_function_of_type(pushable.cond, Item_func::EQ_FUNC) ||
             is_function_of_type(pushable.cond, Item_func::EQUAL_FUNC)) {
           expr->companion_set->AddEquijoinCondition(
-              &thd, down_cast<const Item_eq_base &>(*pushable.cond));
+              thd, down_cast<const Item_eq_base &>(*pushable.cond));
         }
       }
     } else {
       for (const auto *condition : expr->equijoin_conditions) {
         if (condition->functype() == Item_func::EQ_FUNC ||
             condition->functype() == Item_func::EQUAL_FUNC) {
-          expr->companion_set->AddEquijoinCondition(&thd, *condition);
+          expr->companion_set->AddEquijoinCondition(thd, *condition);
         }
       }
     }

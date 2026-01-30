@@ -96,7 +96,7 @@ static void AddEdge(THD *thd, RelationalExpression::Type join_type,
                     MEM_ROOT *mem_root, JoinHypergraph *graph) {
   JoinPredicate pred;
   pred.selectivity = selectivity;
-  pred.expr = new (mem_root) RelationalExpression(thd);
+  pred.expr = new (mem_root) RelationalExpression(*thd);
   pred.expr->type = join_type;
   pred.expr->nodes_in_subtree = left | right;
   pred.estimated_bytes_per_row = 0;  // To keep the compiler happy.

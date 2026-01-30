@@ -2257,7 +2257,7 @@ static AccessPath *CreateHashJoinAccessPath(
   // entire result set anyways.
   const bool allow_spill_to_disk = !has_limit || has_grouping || has_order_by;
 
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(thd);
+  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(*thd);
   expr->left = expr->right =
       nullptr;  // Only used in the hypergraph join optimizer.
   switch (join_type) {

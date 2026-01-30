@@ -1717,7 +1717,7 @@ static void MoveFilterPredicatesIntoHashJoinCondition(
   for (Item *item : param.join_predicate->expr->join_conditions) {
     join_conditions.push_back(item);
   }
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(thd);
+  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(*thd);
   expr->type = param.join_predicate->expr->type;
   expr->equijoin_conditions = std::move(equijoin_conditions);
   expr->join_conditions = std::move(join_conditions);
