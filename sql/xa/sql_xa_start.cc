@@ -39,7 +39,7 @@ enum_sql_command Sql_cmd_xa_start::sql_command_code() const {
 }
 
 bool Sql_cmd_xa_start::execute(THD *thd) {
-  bool st = trans_xa_start(thd);
+  bool st = trans_xa_start(*thd);
 
   if (!st) {
     thd->rpl_detach_engine_ha_data();
@@ -49,8 +49,8 @@ bool Sql_cmd_xa_start::execute(THD *thd) {
   return st;
 }
 
-bool Sql_cmd_xa_start::trans_xa_start(THD *thd) {
-  XID_STATE *xid_state = thd->get_transaction()->xid_state();
+bool Sql_cmd_xa_start::trans_xa_start(THD &thd) {
+  auto *xid_state = thd.get_transaction()->xid_state();
   DBUG_TRACE;
 
   if (xid_state->has_state(XID_STATE::XA_IDLE) && m_xa_opt == XA_RESUME) {
@@ -60,8 +60,8 @@ bool Sql_cmd_xa_start::trans_xa_start(THD *thd) {
     else {
       xid_state->set_state(XID_STATE::XA_ACTIVE);
       MYSQL_SET_TRANSACTION_XA_STATE(
-          thd->m_transaction_psi,
-          (int)thd->get_transaction()->xid_state()->get_state());
+          thd.m_transaction_psi,
+          (int)thd.get_transaction()->xid_state()->get_state());
     }
     return not_equal;
   }
@@ -71,18 +71,18 @@ bool Sql_cmd_xa_start::trans_xa_start(THD *thd) {
     my_error(ER_XAER_INVAL, MYF(0));
   else if (!xid_state->has_state(XID_STATE::XA_NOTR))
     my_error(ER_XAER_RMFAIL, MYF(0), xid_state->state_name());
-  else if (thd->locked_tables_mode || thd->in_active_multi_stmt_transaction())
+  else if (thd.locked_tables_mode || thd.in_active_multi_stmt_transaction())
     my_error(ER_XAER_OUTSIDE, MYF(0));
-  else if (!trans_begin(*thd)) {
+  else if (!trans_begin(thd)) {
     xid_state->start_normal_xa(m_xid);
-    MYSQL_SET_TRANSACTION_XID(thd->m_transaction_psi,
+    MYSQL_SET_TRANSACTION_XID(thd.m_transaction_psi,
                               (const void *)xid_state->get_xid(),
                               (int)xid_state->get_state());
-    if (xa::Transaction_cache::insert(m_xid, thd->get_transaction())) {
+    if (xa::Transaction_cache::insert(m_xid, thd.get_transaction())) {
       xid_state->reset();
-      trans_rollback(*thd);
+      trans_rollback(thd);
     }
   }
 
-  return thd->is_error() || !xid_state->has_state(XID_STATE::XA_ACTIVE);
+  return thd.is_error() || !xid_state->has_state(XID_STATE::XA_ACTIVE);
 }

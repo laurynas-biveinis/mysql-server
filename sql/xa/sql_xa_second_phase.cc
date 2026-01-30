@@ -34,11 +34,11 @@
 Sql_cmd_xa_second_phase::Sql_cmd_xa_second_phase(xid_t *xid_arg)
     : m_xid(xid_arg) {}
 
-bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD *thd) {
+bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD &thd) {
   // XID_STATE object used in the TC_LOG/handler execution stack
-  auto thd_xs = thd->get_transaction()->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
   this->m_detached_trx_context =
-      find_trn_for_recover_and_check_its_state(*thd, this->m_xid, thd_xs);
+      find_trn_for_recover_and_check_its_state(thd, this->m_xid, thd_xs);
 
   if (this->m_detached_trx_context == nullptr) return (this->m_result = true);
 
@@ -47,10 +47,10 @@ bool Sql_cmd_xa_second_phase::find_and_initialize_xa_context(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
+bool Sql_cmd_xa_second_phase::acquire_locks(THD &thd) {
   assert(this->m_detached_trx_context != nullptr);
-  auto thd_xs = thd->get_transaction()->xid_state();
-  auto detached_xs = this->m_detached_trx_context->xid_state();
+  auto *thd_xs = thd.get_transaction()->xid_state();
+  auto *detached_xs = this->m_detached_trx_context->xid_state();
 
   /*
     Metadata locks taken during XA COMMIT should be released when
@@ -62,9 +62,9 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     status of metadata locks i.e. rollback to savepoint, before the retry
     attempt to ensure order for applier threads.
   */
-  this->m_mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  this->m_mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
-  DEBUG_SYNC(thd, "detached_xa_commit_before_acquire_xa_lock");
+  DEBUG_SYNC(&thd, "detached_xa_commit_before_acquire_xa_lock");
   /*
     Acquire XID_STATE::m_xa_lock to prevent concurrent running of two
     XA COMMIT/XA ROLLBACK statements. Without acquiring this lock an attempt
@@ -87,11 +87,11 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     ROLLBACK statement being executed concurrently from parallel session with
     the same xid value.
   */
-  if (find_trn_for_recover_and_check_its_state(*thd, this->m_xid, thd_xs) ==
+  if (find_trn_for_recover_and_check_its_state(thd, this->m_xid, thd_xs) ==
       nullptr)
     return (this->m_result = true);
 
-  if (acquire_mandatory_metadata_locks(*thd, this->m_xid)) {
+  if (acquire_mandatory_metadata_locks(thd, this->m_xid)) {
     /*
       We can't rollback an XA transaction on lock failure due to
       Innodb redo log and bin log update is involved in rollback.
@@ -101,7 +101,7 @@ bool Sql_cmd_xa_second_phase::acquire_locks(THD *thd) {
     return (this->m_result = true);
   }
 
-  DEBUG_SYNC(thd, "detached_xa_commit_after_acquire_commit_lock");
+  DEBUG_SYNC(&thd, "detached_xa_commit_after_acquire_commit_lock");
 
   return false;
 }

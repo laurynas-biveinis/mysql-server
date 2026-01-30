@@ -80,7 +80,7 @@ class Sql_cmd_xa_end : public Sql_cmd {
     @retval false  Success
     @retval true   Failure
   */
-  bool trans_xa_end(THD *thd);
+  bool trans_xa_end(THD &thd);
 };
 
 #endif  // XA_SQL_CMD_XA_END

@@ -62,7 +62,7 @@ enum_sql_command Sql_cmd_xa_commit::sql_command_code() const {
 enum xa_option_words Sql_cmd_xa_commit::get_xa_opt() const { return m_xa_opt; }
 
 bool Sql_cmd_xa_commit::execute(THD *thd) {
-  bool st = trans_xa_commit(thd);
+  bool st = trans_xa_commit(*thd);
 
   if (!st) {
     thd->mdl_context.release_transactional_locks();
@@ -77,14 +77,14 @@ bool Sql_cmd_xa_commit::execute(THD *thd) {
   return st;
 }
 
-bool Sql_cmd_xa_commit::trans_xa_commit(THD *thd) {
-  auto xid_state = thd->get_transaction()->xid_state();
+bool Sql_cmd_xa_commit::trans_xa_commit(THD &thd) {
+  auto *xid_state = thd.get_transaction()->xid_state();
 
-  assert(!thd->slave_thread || xid_state->get_xid()->is_null() ||
+  assert(!thd.slave_thread || xid_state->get_xid()->is_null() ||
          m_xa_opt == XA_ONE_PHASE);
 
   /* Inform clone handler of XA operation. */
-  Clone_handler::XA_Operation xa_guard(thd);
+  Clone_handler::XA_Operation xa_guard(&thd);
 
   if (!xid_state->has_same_xid(this->m_xid)) {
     return this->process_detached_xa_commit(thd);
@@ -92,11 +92,11 @@ bool Sql_cmd_xa_commit::trans_xa_commit(THD *thd) {
   return this->process_attached_xa_commit(thd);
 }
 
-bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
+bool Sql_cmd_xa_commit::process_attached_xa_commit(THD &thd) const {
   DBUG_TRACE;
   bool res = false;
   bool gtid_error = false, need_clear_owned_gtid = false;
-  auto xid_state = thd->get_transaction()->xid_state();
+  auto *xid_state = thd.get_transaction()->xid_state();
 
   if (xid_state->xa_trans_rolled_back()) {
     /*
@@ -107,11 +107,11 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
        the transaction is waiting to get a lock, this is only reached before the
        XA prepare. So it is correct to rollback here.
     */
-    xa_trans_force_rollback(*thd);
-    res = thd->is_error();
+    xa_trans_force_rollback(thd);
+    res = thd.is_error();
   } else if (xid_state->has_state(XID_STATE::XA_IDLE) &&
              m_xa_opt == XA_ONE_PHASE) {
-    int r = ha_commit_trans(*thd, true);
+    int r = ha_commit_trans(thd, true);
     if ((res = r)) my_error(r == 1 ? ER_XA_RBROLLBACK : ER_XAER_RMERR, MYF(0));
   } else if (xid_state->has_state(XID_STATE::XA_PREPARED) &&
              m_xa_opt == XA_NONE) {
@@ -126,8 +126,8 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
     */
     MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "",
                      MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
-    if (thd->mdl_context.acquire_lock(&mdl_request,
-                                      thd->variables.lock_wait_timeout)) {
+    if (thd.mdl_context.acquire_lock(&mdl_request,
+                                     thd.variables.lock_wait_timeout)) {
       /*
         We can't rollback an XA transaction on lock failure due to
         Innodb redo log and bin log update are involved in rollback.
@@ -137,7 +137,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
       return true;
     }
 
-    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
+    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(&thd, true);
     if (gtid_error) {
       res = true;
       /*
@@ -152,18 +152,18 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
                     Rationale: there's no consistency concern after rollback,
                     unlike what XAER_RMERR suggests.
       */
-      ha_rollback_trans(*thd, true);
+      ha_rollback_trans(thd, true);
       my_error(ER_XAER_RMERR, MYF(0));
     } else {
       CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_commit_xa_trx");
-      DEBUG_SYNC(thd, "trans_xa_commit_after_acquire_commit_lock");
+      DEBUG_SYNC(&thd, "trans_xa_commit_after_acquire_commit_lock");
 
       DBUG_EXECUTE_IF("simulate_xa_commit_log_failure", { res = true; });
 
       if (tc_log == nullptr) {
-        res = res || ha_commit_low(*thd, /* all */ true);
+        res = res || ha_commit_low(thd, /* all */ true);
         if (res) {
-          gtid_state_commit_or_rollback(thd, true, false);
+          gtid_state_commit_or_rollback(&thd, true, false);
           my_error(ER_XA_RETRY, MYF(0));
           return true;
         }
@@ -173,13 +173,13 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
             Since we don't call ha_commit_trans() for prepared transactions,
             we need to explicitly mark the transaction as committed.
           */
-          MYSQL_COMMIT_TRANSACTION(thd->m_transaction_psi);
+          MYSQL_COMMIT_TRANSACTION(thd.m_transaction_psi);
         }
 #endif
       } else {
         TC_LOG::enum_result result =
             (res ? TC_LOG::enum_result::RESULT_ABORTED
-                 : tc_log->commit(*thd, /* all */ true));
+                 : tc_log->commit(thd, /* all */ true));
         switch (result) {
           case TC_LOG::enum_result::RESULT_SUCCESS: {
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
@@ -187,7 +187,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
               Since we don't call ha_commit_trans() for prepared transactions,
               we need to explicitly mark the transaction as committed.
             */
-            MYSQL_COMMIT_TRANSACTION(thd->m_transaction_psi);
+            MYSQL_COMMIT_TRANSACTION(thd.m_transaction_psi);
 #endif
             break;
           }
@@ -198,14 +198,14 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
                it should be up to the user to either retry
                or rollback the transaction on their own.
              */
-            gtid_state_commit_or_rollback(thd, true, false);
+            gtid_state_commit_or_rollback(&thd, true, false);
             my_error(ER_XA_RETRY, MYF(0));
             return true;
           }
         }
       }
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-      thd->m_transaction_psi = nullptr;
+      thd.m_transaction_psi = nullptr;
 #endif
     }
   } else {
@@ -213,18 +213,18 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD *thd) const {
     return true;
   }
 
-  gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !gtid_error);
-  cleanup_trans_state(*thd);
+  gtid_state_commit_or_rollback(&thd, need_clear_owned_gtid, !gtid_error);
+  cleanup_trans_state(thd);
 
   xid_state->set_state(XID_STATE::XA_NOTR);
   xid_state->unset_binlogged();
-  trans_track_end_trx(*thd);
+  trans_track_end_trx(thd);
   /* The transaction should be marked as complete in P_S. */
-  assert(thd->m_transaction_psi == nullptr || res);
+  assert(thd.m_transaction_psi == nullptr || res);
   return res;
 }
 
-bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
+bool Sql_cmd_xa_commit::process_detached_xa_commit(THD &thd) {
   DBUG_TRACE;
 
   raii::Sentry<> dispose_guard{[this]() -> void { this->dispose(); }};
@@ -232,21 +232,21 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
   if (this->acquire_locks(thd)) return true;
   raii::Sentry<> acquired_locks_guard{
       [this]() -> void { this->release_locks(); }};
-  this->setup_thd_context(*thd);
-  if (this->enter_commit_order(*thd)) return true;
+  this->setup_thd_context(thd);
+  if (this->enter_commit_order(thd)) return true;
 
   TC_LOG::enum_result result = TC_LOG::enum_result::RESULT_SUCCESS;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_commit_xa_trx");
-  this->assign_xid_to_thd(*thd);
+  this->assign_xid_to_thd(thd);
 
   if (!this->m_result) {
     if (tc_log == nullptr) {
-      this->m_result = trx_coordinator::commit_detached_by_xid(*thd);
+      this->m_result = trx_coordinator::commit_detached_by_xid(thd);
       result = (this->m_result ? TC_LOG::enum_result::RESULT_ABORTED
                                : TC_LOG::enum_result::RESULT_SUCCESS);
     } else {
-      result = tc_log->commit(*thd, /* all */ true);
+      result = tc_log->commit(thd, /* all */ true);
       switch (result) {
         case TC_LOG::enum_result::RESULT_SUCCESS: {
           this->m_result = false;
@@ -258,24 +258,24 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD *thd) {
           // it should be up to the user to either retry
           // or rollback the transaction on their own.
           this->m_result = true;
-          gtid_state_commit_or_rollback(thd, true, false);
+          gtid_state_commit_or_rollback(&thd, true, false);
           my_error(ER_XA_RETRY, MYF(0));
           break;
         }
       }
     }
   } else {
-    ::force_rollback(*thd);
+    ::force_rollback(thd);
     result = TC_LOG::enum_result::RESULT_SUCCESS;
   }
 
-  this->exit_commit_order(*thd);
+  this->exit_commit_order(thd);
 
   if (result == TC_LOG::enum_result::RESULT_SUCCESS) {
     assert(this->m_detached_trx_context != nullptr);
     xa::Transaction_cache::remove(this->m_detached_trx_context.get());
   }
-  this->cleanup_context(*thd);
+  this->cleanup_context(thd);
 
   return this->m_result;
 }

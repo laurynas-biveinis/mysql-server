@@ -78,7 +78,7 @@ class Sql_cmd_xa_prepare : public Sql_cmd {
     @retval false  Success
     @retval true   Failure
   */
-  bool trans_xa_prepare(THD *thd);
+  bool trans_xa_prepare(THD &thd);
 };
 
 #endif  // XA_SQL_CMD_XA_PREPARE

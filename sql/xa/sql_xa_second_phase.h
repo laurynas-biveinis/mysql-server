@@ -102,7 +102,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
     @return false if the transaction context was successfully initialized,
             true otherwise.
    */
-  bool find_and_initialize_xa_context(THD *thd);
+  bool find_and_initialize_xa_context(THD &thd);
   /**
     Tries to acquire the locks necessary to finalize the underlying
     detached XA transaction. By function exit, all locks have been acquired
@@ -124,7 +124,7 @@ class Sql_cmd_xa_second_phase : public Sql_cmd {
 
     @return false if all necessary locks were acquired, true otherwise.
    */
-  bool acquire_locks(THD *thd);
+  bool acquire_locks(THD &thd);
   /**
     Release any locks acquires in `acquire_locks` still needing
     to be released.

@@ -99,7 +99,7 @@ enum_sql_command Sql_cmd_xa_prepare::sql_command_code() const {
 }
 
 bool Sql_cmd_xa_prepare::execute(THD *thd) {
-  bool st = trans_xa_prepare(thd);
+  bool st = trans_xa_prepare(*thd);
 
   if (!st) {
     if (!thd->is_engine_ha_data_detached() ||
@@ -110,11 +110,11 @@ bool Sql_cmd_xa_prepare::execute(THD *thd) {
   return st;
 }
 
-bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
+bool Sql_cmd_xa_prepare::trans_xa_prepare(THD &thd) {
   DBUG_TRACE;
 
-  auto tran = thd->get_transaction();
-  auto xid_state = tran->xid_state();
+  auto *tran = thd.get_transaction();
+  auto *xid_state = tran->xid_state();
 
   DBUG_PRINT("xa", ("trans_xa_prepare: formatID:%ld",
                     xid_state->get_xid()->get_format_id()));
@@ -129,7 +129,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
     return true;
   }
 
-  if (thd->slave_thread && is_transaction_empty(*thd)) {
+  if (thd.slave_thread && is_transaction_empty(thd)) {
     my_error(ER_XA_REPLICATION_FILTERS,
              MYF(0));  // Empty XA transactions not allowed
     return true;
@@ -137,14 +137,14 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
 
   auto rollback_xa_tran = create_scope_guard([&]() {
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-    assert(thd->m_transaction_psi == nullptr);
+    assert(thd.m_transaction_psi == nullptr);
 #endif
 
     // Reset rm_error in case ha_xa_prepare() returned error,
     // so thd->transaction.xid structure gets reset
     // by THD::transaction::cleanup().
     xid_state->reset_error();
-    cleanup_trans_state(*thd);
+    cleanup_trans_state(thd);
     xid_state->reset();
     tran->cleanup();
     my_error(ER_XA_RBROLLBACK, MYF(0));
@@ -160,35 +160,35 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD *thd) {
   MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
   if (DBUG_EVALUATE_IF("xaprep_mdl_fail", true, false) ||
-      thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+      thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     // Rollback the transaction if lock failed.
-    ha_rollback_trans(*thd, true);
+    ha_rollback_trans(thd, true);
     return true;
   }
 
   // For ha_xa_prepare() failure scenarios, transaction is already
   // rolled back by ha_xa_prepare().
   if (DBUG_EVALUATE_IF("xaprep_ha_xa_prepare_fail",
-                       (ha_rollback_trans(*thd, true), true), false) ||
-      ::process_xa_prepare(*thd))
+                       (ha_rollback_trans(thd, true), true), false) ||
+      ::process_xa_prepare(thd))
     return true;
 
   xid_state->set_state(XID_STATE::XA_PREPARED);
-  MYSQL_SET_TRANSACTION_XA_STATE(thd->m_transaction_psi,
+  MYSQL_SET_TRANSACTION_XA_STATE(thd.m_transaction_psi,
                                  (int)xid_state->get_state());
-  if (thd->rpl_thd_ctx.session_gtids_ctx().notify_after_xa_prepare(*thd))
+  if (thd.rpl_thd_ctx.session_gtids_ctx().notify_after_xa_prepare(thd))
     LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
 
   // Use old style prepare unless xa_detach_on_prepare==true
-  if (!is_xa_tran_detached_on_prepare(thd)) {
+  if (!is_xa_tran_detached_on_prepare(&thd)) {
     rollback_xa_tran.release();
-    return thd->is_error();
+    return thd.is_error();
   }
   // If xa_detach_on_prepare==true, detach the transaction and clean-up session
-  if (::detach_xa_transaction(*thd)) return true;
+  if (::detach_xa_transaction(thd)) return true;
   rollback_xa_tran.release();
-  ::reset_xa_connection(*thd);
+  ::reset_xa_connection(thd);
 
   return false;
 }
