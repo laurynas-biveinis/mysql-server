@@ -148,7 +148,7 @@ Object_key *Table_partitions::create_se_private_key(const String_type &engine,
 
 ///////////////////////////////////////////////////////////////////////////
 
-bool Table_partitions::get_partition_table_id(THD *thd,
+bool Table_partitions::get_partition_table_id(THD &thd,
                                               const String_type &engine,
                                               ulonglong se_private_id,
                                               Object_id *oid) {
@@ -157,7 +157,7 @@ bool Table_partitions::get_partition_table_id(THD *thd,
   assert(oid);
   *oid = INVALID_OBJECT_ID;
 
-  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<dd::Table>();
   if (trx.otx.open_tables()) return true;
 

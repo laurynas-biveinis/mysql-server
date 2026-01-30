@@ -1411,7 +1411,7 @@ bool Dictionary_client::acquire_uncached_table_by_partition_se_private_id(
   // Read record directly from the tables.
   Object_id table_id;
   if (tables::Table_partitions::get_partition_table_id(
-          m_thd, engine, se_partition_id, &table_id)) {
+          *m_thd, engine, se_partition_id, &table_id)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -1671,7 +1671,7 @@ bool Dictionary_client::get_table_name_by_trigger_name(
 
   // Read record directly from the tables.
   Object_id table_id;
-  if (tables::Triggers::get_trigger_table_id(m_thd, schema.id(), trigger_name,
+  if (tables::Triggers::get_trigger_table_id(*m_thd, schema.id(), trigger_name,
                                              &table_id)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
@@ -1725,7 +1725,7 @@ bool Dictionary_client::check_foreign_key_exists(
 
   // Get info directly from the tables.
   if (tables::Foreign_keys::check_foreign_key_exists(
-          m_thd, schema.id(), foreign_key_name, exists)) {
+          *m_thd, schema.id(), foreign_key_name, exists)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }
@@ -1750,7 +1750,7 @@ bool Dictionary_client::check_constraint_exists(
 
   // Get info directly from the tables.
   if (tables::Check_constraints::check_constraint_exists(
-          m_thd, schema.id(), check_cons_name, exists)) {
+          *m_thd, schema.id(), check_cons_name, exists)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }

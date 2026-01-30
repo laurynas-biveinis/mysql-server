@@ -103,11 +103,11 @@ Object_key *Check_constraints::create_key_by_check_constraint_name(
 ///////////////////////////////////////////////////////////////////////////
 
 bool Check_constraints::check_constraint_exists(
-    THD *thd, Object_id schema_id, const String_type &check_cons_name,
+    THD &thd, Object_id schema_id, const String_type &check_cons_name,
     bool *exists) {
   DBUG_TRACE;
 
-  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<dd::Check_constraint>();
   if (trx.otx.open_tables()) return true;
 
