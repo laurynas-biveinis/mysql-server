@@ -654,9 +654,9 @@ bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
     auto modify_role_edges = [&thd, &edge_table, &error,
                               &source_user](const ACL_USER &target_acl_user) {
       auto target_user = create_authid_from(&target_acl_user);
-      error = modify_role_edges_in_table(&thd, edge_table, source_user,
+      error = modify_role_edges_in_table(thd, edge_table, source_user,
                                          target_user, false, true);
-      error |= modify_role_edges_in_table(&thd, edge_table, target_user,
+      error |= modify_role_edges_in_table(thd, edge_table, target_user,
                                           source_user, false, true);
     };
 
@@ -721,7 +721,7 @@ bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
     }
   }
   for (auto &&policy : delete_policies) {
-    modify_default_roles_in_table(&thd, defaults_table,
+    modify_default_roles_in_table(thd, defaults_table,
                                   create_authid_from(policy->first),
                                   create_authid_from(policy->second), true);
     g_default_roles->erase(policy);
@@ -781,7 +781,7 @@ bool revoke_all_granted_roles(THD &thd, TABLE *table, LEX_USER *user_from,
     ref.first.auth_str(&role_id_str);
     auto user_from_str = create_authid_str_from(user_from);
     auto role_id = create_authid_from(ref.first);
-    errors = modify_role_edges_in_table(&thd, table, role_id,
+    errors = modify_role_edges_in_table(thd, table, role_id,
                                         {user_from->user, user_from->host},
                                         ref.second, true);
     if (errors) break;
@@ -951,7 +951,7 @@ bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
       grant_role(acl_role, acl_user_to, ref.second);
       auto authid_role = create_authid_from(acl_role);
       auto authid_user = create_authid_from(acl_user_to);
-      ret = modify_role_edges_in_table(&thd, edge_table, authid_role,
+      ret = modify_role_edges_in_table(thd, edge_table, authid_role,
                                        authid_user, ref.second, false);
       if (ret) break;
     }
@@ -3221,7 +3221,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
 
           Auth_id_ref from_user = create_authid_from(role);
           Auth_id_ref to_user = create_authid_from(acl_user);
-          errors = modify_role_edges_in_table(&thd, table, from_user, to_user,
+          errors = modify_role_edges_in_table(thd, table, from_user, to_user,
                                               false, true);
           if (errors) {
             my_error(ER_FAILED_REVOKE_ROLE, MYF(0), role->user.str,
@@ -3436,7 +3436,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
           grant_role(acl_role, acl_user, with_admin_opt);
           Auth_id_ref from_user = create_authid_from(role);
           Auth_id_ref to_user = create_authid_from(acl_user);
-          errors = modify_role_edges_in_table(&thd, table, from_user, to_user,
+          errors = modify_role_edges_in_table(thd, table, from_user, to_user,
                                               with_admin_opt, false);
           if (errors) {
             const std::string user_str = create_authid_str_from(acl_user);
@@ -6421,7 +6421,7 @@ bool clear_default_roles(THD &thd, TABLE *table,
       default_roles->push_back(role_it->second);
     }
     auto role_auth_id = create_authid_from(role_it->second);
-    error = modify_default_roles_in_table(&thd, table, user_auth_id,
+    error = modify_default_roles_in_table(thd, table, user_auth_id,
                                           role_auth_id, true);
   }
   g_default_roles->erase(begin_it, role_end);
@@ -6450,7 +6450,7 @@ bool drop_default_role_policy(THD &thd, TABLE *table,
   for (; range.first != range.second; ++range.first) {
     if (range.first->second == default_role_policy) {
       g_default_roles->erase(range.first);
-      return modify_default_roles_in_table(&thd, table, user,
+      return modify_default_roles_in_table(thd, table, user,
                                            default_role_policy, true);
     }
   }
@@ -6673,7 +6673,7 @@ bool alter_user_set_default_roles(THD &thd, TABLE *table, LEX_USER *user,
       if (std::find(new_auth_ids.begin(), new_auth_ids.end(),
                     role_it->second) == new_auth_ids.end()) {
         auto role_auth_id = create_authid_from(role_it->second);
-        errors = modify_default_roles_in_table(&thd, table, user_auth_id,
+        errors = modify_default_roles_in_table(thd, table, user_auth_id,
                                                role_auth_id, true);
       }
     }
@@ -6682,7 +6682,7 @@ bool alter_user_set_default_roles(THD &thd, TABLE *table, LEX_USER *user,
     for (; it != new_auth_ids.end() && !errors; ++it) {
       if (find(role_it, role_end, *it) == role_end) {
         errors =
-            modify_default_roles_in_table(&thd, table, user_auth_id, *it, false);
+            modify_default_roles_in_table(thd, table, user_auth_id, *it, false);
       }
     }
     boost::tie(role_it, role_end) = g_default_roles->equal_range(user_role_id);

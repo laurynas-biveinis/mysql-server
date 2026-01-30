@@ -298,7 +298,7 @@ bool revoke_all_roles_from_user(THD &thd, TABLE *edge_table,
                                 TABLE *defaults_table, LEX_USER *user);
 bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                const Auth_id_ref &authid_user);
-bool modify_role_edges_in_table(THD *thd, TABLE *table,
+bool modify_role_edges_in_table(THD &thd, TABLE *table,
                                 const Auth_id_ref &from_user,
                                 const Auth_id_ref &to_user,
                                 bool with_admin_option, bool delete_option);

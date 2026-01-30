@@ -3022,7 +3022,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
               Auth_id_ref from_user = create_authid_from(role);
               Auth_id_ref to_user = create_authid_from(tmp_user_name);
               result = modify_role_edges_in_table(
-                  &thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table, from_user,
+                  thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table, from_user,
                   to_user, false, false);
             }
           }  // end if !is_granted_role()
