@@ -3044,11 +3044,11 @@ void acl_users_add_one(const char *user, const char *host,
                        const LEX_ALTER &password_life, bool add_role_vertex,
                        Restrictions &restrictions, uint failed_login_attempts,
                        int password_lock_time, const I_multi_factor_auth *mfa,
-                       THD *thd [[maybe_unused]]) {
+                       THD &thd [[maybe_unused]]) {
   DBUG_TRACE;
   ACL_USER acl_user;
 
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(&thd));
   /*
   All accounts can authenticate per default. This will change when
   we add a new field to the user table.
@@ -3147,7 +3147,7 @@ void acl_users_add_one(const char *user, const char *host,
   }
 }
 
-void acl_insert_user(THD *thd [[maybe_unused]], const char *user,
+void acl_insert_user(THD &thd [[maybe_unused]], const char *user,
                      const char *host, enum SSL_type ssl_type,
                      const char *ssl_cipher, const char *x509_issuer,
                      const char *x509_subject, USER_RESOURCES *mqh,

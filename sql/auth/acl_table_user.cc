@@ -1943,7 +1943,7 @@ void Acl_table_user_reader::add_row_to_acl_users(ACL_USER &user) {
                     &user.user_resource, user.access, user.plugin, auth,
                     second_auth, user.password_last_changed, password_life,
                     false, *m_restrictions, password_life.failed_login_attempts,
-                    password_life.password_lock_time, user.m_mfa, m_thd);
+                    password_life.password_lock_time, user.m_mfa, *m_thd);
 }
 
 /**
@@ -2140,7 +2140,7 @@ int replace_user_table(THD *thd, TABLE *table, LEX_USER *combo,
           return_value.password_lock.password_lock_time_days,
           return_value.multi_factor);
     } else
-      acl_insert_user(thd, combo->user.str, combo->host.str, lex->ssl_type,
+      acl_insert_user(*thd, combo->user.str, combo->host.str, lex->ssl_type,
                       lex->ssl_cipher, lex->x509_issuer, lex->x509_subject,
                       &lex->mqh, return_value.updated_rights,
                       combo->first_factor_auth_info.plugin,

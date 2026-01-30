@@ -150,8 +150,8 @@ void acl_users_add_one(const char *user, const char *host,
                        const LEX_ALTER &password_life, bool add_role_vertex,
                        Restrictions &restrictions, uint failed_login_attempts,
                        int password_lock_time, const I_multi_factor_auth *mfa,
-                       THD *thd [[maybe_unused]]);
-void acl_insert_user(THD *thd, const char *user, const char *host,
+                       THD &thd [[maybe_unused]]);
+void acl_insert_user(THD &thd, const char *user, const char *host,
                      enum SSL_type ssl_type, const char *ssl_cipher,
                      const char *x509_issuer, const char *x509_subject,
                      USER_RESOURCES *mqh, Access_bitmask privileges,
