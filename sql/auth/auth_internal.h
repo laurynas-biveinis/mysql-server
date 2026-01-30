@@ -210,12 +210,12 @@ void acl_tables_setup_for_read(Table_ref *tables);
 void acl_print_ha_error(int handler_error);
 bool check_engine_type_for_acl_table(Table_ref *tables, bool report_error);
 bool log_and_commit_acl_ddl(
-    THD *thd, bool transactional_tables,
+    THD &thd, bool transactional_tables,
     std::set<LEX_USER *> *extra_users = nullptr,
     Rewrite_params *rewrite_params = nullptr, bool extra_error = false,
     bool log_to_binlog = true,
     Lock_state_list *modified_user_lock_state_list = nullptr);
-void acl_notify_htons(THD *thd, enum_sql_command operation,
+void acl_notify_htons(THD &thd, enum_sql_command operation,
                       const List<LEX_USER> *users,
                       std::set<LEX_USER *> *rewrite_users = nullptr,
                       const List<LEX_CSTRING> *dynamic_privs = nullptr);

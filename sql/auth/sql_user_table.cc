@@ -584,15 +584,15 @@ Acl_change_notification::Acl_change_notification(
       rewrite_user_params(rewrite_users),
       dynamic_privs(dynamic_privs ? *dynamic_privs : empty_dynamic_privs) {}
 
-void acl_notify_htons(THD *thd, enum_sql_command operation,
+void acl_notify_htons(THD &thd, enum_sql_command operation,
                       const List<LEX_USER> *users,
                       std::set<LEX_USER *> *rewrite_users,
                       const List<LEX_CSTRING> *dynamic_privs) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("db: %s query: '%s'", thd->db().str, thd->query().str));
-  Acl_change_notification notice(thd, operation, users, rewrite_users,
+  DBUG_PRINT("enter", ("db: %s query: '%s'", thd.db().str, thd.query().str));
+  Acl_change_notification notice(&thd, operation, users, rewrite_users,
                                  dynamic_privs);
-  ha_acl_notify(thd, &notice);
+  ha_acl_notify(&thd, &notice);
 }
 
 /**
@@ -688,7 +688,7 @@ static bool acl_end_trans_and_close_tables(
 */
 
 bool log_and_commit_acl_ddl(
-    THD *thd, bool transactional_tables,
+    THD &thd, bool transactional_tables,
     std::set<LEX_USER *> *extra_users,                /* = NULL */
     Rewrite_params *rewrite_params,                   /* = NULL */
     bool extra_error,                                 /* = false */
@@ -696,8 +696,7 @@ bool log_and_commit_acl_ddl(
     Lock_state_list *modified_user_lock_state_list) { /* = nullptr */
   bool result = false;
   DBUG_TRACE;
-  assert(thd);
-  result = thd->is_error() || extra_error || thd->transaction_rollback_request;
+  result = thd.is_error() || extra_error || thd.transaction_rollback_request;
   /* Write to binlog and textlogs only if there is no error */
   if (!result) {
     String rlb;
@@ -705,23 +704,23 @@ bool log_and_commit_acl_ddl(
       We're requesting a rewrite with instrumentation. This will change
       the value on the THD and those seen in instrumentation.
     */
-    mysql_rewrite_acl_query(thd, rlb, Consumer_type::BINLOG, rewrite_params);
+    mysql_rewrite_acl_query(&thd, rlb, Consumer_type::BINLOG, rewrite_params);
     if (write_to_binlog) {
       LEX_CSTRING query;
       enum_sql_command command;
       size_t num_extra_users = extra_users ? extra_users->size() : 0;
-      command = thd->lex->sql_command;
+      command = thd.lex->sql_command;
       if (mysql_bin_log.is_open()) {
-        query.str = thd->rewritten_query().length()
-                        ? thd->rewritten_query().ptr()
-                        : thd->query().str;
+        query.str = thd.rewritten_query().length()
+                        ? thd.rewritten_query().ptr()
+                        : thd.query().str;
 
-        query.length = thd->rewritten_query().length()
-                           ? thd->rewritten_query().length()
-                           : thd->query().length;
+        query.length = thd.rewritten_query().length()
+                           ? thd.rewritten_query().length()
+                           : thd.query().length;
 
         /* Write to binary log */
-        result = (write_bin_log(*thd, false, query.str, query.length,
+        result = (write_bin_log(thd, false, query.str, query.length,
                                 transactional_tables) != 0)
                      ? true
                      : false;
@@ -746,7 +745,7 @@ bool log_and_commit_acl_ddl(
                 (command == SQLCOM_CREATE_USER ||
                  extra_user->first_factor_auth_info
                      .uses_identified_by_clause)) {
-              log_user(*thd, &warn_user, extra_user, comma,
+              log_user(thd, &warn_user, extra_user, comma,
                        "No IDENTIFIED WITH clause used");
               comma = true;
               log_warning = true;
@@ -774,10 +773,10 @@ bool log_and_commit_acl_ddl(
       We're requesting a rewrite with instrumentation. This will change
       (back) the value on the THD and those seen in instrumentation.
     */
-    mysql_rewrite_acl_query(thd, rlb, Consumer_type::TEXTLOG, rewrite_params);
+    mysql_rewrite_acl_query(&thd, rlb, Consumer_type::TEXTLOG, rewrite_params);
   }
 
-  if (acl_end_trans_and_close_tables(thd, result,
+  if (acl_end_trans_and_close_tables(&thd, result,
                                      modified_user_lock_state_list)) {
     result = true;
   }

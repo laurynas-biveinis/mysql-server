@@ -2231,7 +2231,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
   end:
 
     User_params user_params(&users);
-    commit_result = log_and_commit_acl_ddl(&thd, transactional_tables, &users,
+    commit_result = log_and_commit_acl_ddl(thd, transactional_tables, &users,
                                            &user_params, false, !result);
 
     mysql_event_tracking_authentication_notify(
@@ -2244,7 +2244,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
   if (!(result || commit_result)) {
     List<LEX_USER> user_list;
     user_list.push_back(lex_user);
-    acl_notify_htons(&thd, SQLCOM_SET_PASSWORD, &user_list, &users);
+    acl_notify_htons(thd, SQLCOM_SET_PASSWORD, &user_list, &users);
   }
 
   return result || commit_result;
@@ -3053,7 +3053,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
     }
 
     User_params user_params(&extra_users);
-    result = log_and_commit_acl_ddl(&thd, transactional_tables, &extra_users,
+    result = log_and_commit_acl_ddl(thd, transactional_tables, &extra_users,
                                     &user_params);
   } /* Critical section */
 
@@ -3080,7 +3080,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
       }
     }
     /* Notify storage engines */
-    acl_notify_htons(&thd, SQLCOM_CREATE_USER, &list);
+    acl_notify_htons(thd, SQLCOM_CREATE_USER, &list);
   }
 
   if (result == 0) {
@@ -3239,7 +3239,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
           populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
     result =
-        log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
+        log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
                                false, true, &modified_user_lock_state_list);
 
     {
@@ -3258,7 +3258,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(&thd, SQLCOM_DROP_USER, &list);
+    acl_notify_htons(thd, SQLCOM_DROP_USER, &list);
   }
 
   thd.variables.sql_mode = old_sql_mode;
@@ -3443,7 +3443,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
     current_sctx->restore_security_context(&thd, orig_sctx.get());
 
     result =
-        log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
+        log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
                                false, true, &modified_user_lock_state_list);
 
     /* Restore the updated security context */
@@ -3468,7 +3468,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(&thd, SQLCOM_RENAME_USER, &list);
+    acl_notify_htons(thd, SQLCOM_RENAME_USER, &list);
   }
 
   return result;
@@ -3702,7 +3702,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     }
 
     User_params user_params(&extra_users);
-    result = log_and_commit_acl_ddl(&thd, transactional_tables, &extra_users,
+    result = log_and_commit_acl_ddl(thd, transactional_tables, &extra_users,
                                     &user_params, false, write_to_binlog,
                                     &modified_user_lock_state_list);
     /* Notify audit plugin. We will ignore the return value. */
@@ -3747,7 +3747,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       }
     }
     /* Notify storage engines (including rewrite list) */
-    acl_notify_htons(&thd, SQLCOM_ALTER_USER, &list, &extra_users);
+    acl_notify_htons(thd, SQLCOM_ALTER_USER, &list, &extra_users);
   }
 
   if (result == 0) {

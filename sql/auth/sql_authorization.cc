@@ -2899,7 +2899,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
 
     assert(!result || thd.is_error());
 
-    result = log_and_commit_acl_ddl(&thd, transactional_tables);
+    result = log_and_commit_acl_ddl(thd, transactional_tables);
 
     {
       /* Notify audit plugin. We will ignore the return value. */
@@ -2919,7 +2919,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
   if (!result) {
     my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
+    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
                      &user_list);
   }
 
@@ -3093,7 +3093,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
            thd.lex->sql_command == SQLCOM_CREATE_PROCEDURE ||
            thd.lex->sql_command == SQLCOM_CREATE_SPFUNCTION);
 
-    result = log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
+    result = log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
                                     result, write_to_binlog);
 
     {
@@ -3113,7 +3113,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
 
   /* Notify storage engines */
   if (write_to_binlog && !result) {
-    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
+    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT,
                      &user_list);
   }
 
@@ -3240,7 +3240,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
     }
     assert(!errors || thd.is_error());
 
-    errors = log_and_commit_acl_ddl(&thd, transactional_tables);
+    errors = log_and_commit_acl_ddl(thd, transactional_tables);
 
     get_global_acl_cache()->increase_version();
   } /* Critical section */
@@ -3248,7 +3248,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
   if (!errors) {
     my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(&thd, SQLCOM_REVOKE, users);
+    acl_notify_htons(thd, SQLCOM_REVOKE, users);
   }
 
   return false;
@@ -3454,14 +3454,14 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
 
     assert(!errors || thd.is_error());
 
-    errors = log_and_commit_acl_ddl(&thd, transactional_tables);
+    errors = log_and_commit_acl_ddl(thd, transactional_tables);
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   if (!errors) {
     my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(&thd, SQLCOM_GRANT, users);
+    acl_notify_htons(thd, SQLCOM_GRANT, users);
   }
 
   return errors;
@@ -3734,7 +3734,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
 
       Grant_params grant_rewrite_params(grant_as_specified, grant_as_ptr);
 
-      error = log_and_commit_acl_ddl(&thd, transactional_tables, nullptr,
+      error = log_and_commit_acl_ddl(thd, transactional_tables, nullptr,
                                      &grant_rewrite_params);
     }
 
@@ -3757,7 +3757,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
   if (!error) {
     my_ok(thd);
     /* Notify storage engines */
-    acl_notify_htons(&thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT, &list,
+    acl_notify_htons(thd, revoke_grant ? SQLCOM_REVOKE : SQLCOM_GRANT, &list,
                      nullptr, granted_dynamic_privs);
   }
 
@@ -5303,13 +5303,13 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
 
     if (result && !thd.is_error()) my_error(ER_REVOKE_GRANTS, MYF(0));
 
-    result = log_and_commit_acl_ddl(&thd, transactional_tables);
+    result = log_and_commit_acl_ddl(thd, transactional_tables);
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   /* Notify storage engines */
   if (!result) {
-    acl_notify_htons(&thd, SQLCOM_REVOKE_ALL, &list);
+    acl_notify_htons(thd, SQLCOM_REVOKE_ALL, &list);
   }
 
   return result;
@@ -5437,7 +5437,7 @@ bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
   } while (revoked);
 
   /* We don't want to write to binlog or notify htons about this. */
-  result |= log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
+  result |= log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
                                    result, false);
 
   thd.pop_internal_handler();
@@ -6590,13 +6590,13 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
       }
     }
 
-    ret = log_and_commit_acl_ddl(&thd, transactional_tables);
+    ret = log_and_commit_acl_ddl(thd, transactional_tables);
     get_global_acl_cache()->increase_version();
   } /* Critical section */
 
   /* Notify storage engines */
   if (!ret) {
-    acl_notify_htons(&thd, SQLCOM_ALTER_USER, users);
+    acl_notify_htons(thd, SQLCOM_ALTER_USER, users);
   }
 
   return ret;
