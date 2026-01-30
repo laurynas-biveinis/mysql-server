@@ -188,7 +188,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   // Downgrade failing delete_file errors to warning, and
   // allow the transaction to commit.
   dd::sdi_utils::handle_errors(
-      thd,
+      *thd,
       [](uint, const char *, Sql_condition::enum_severity_level *level,
          const char *) {
         (*level) = Sql_condition::SL_WARNING;

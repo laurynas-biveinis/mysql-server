@@ -57,7 +57,7 @@ namespace sdi_tablespace {
   Looks up the relevant tablespaces for the table and stores the
   table SDI in each.
  */
-bool store_tbl_sdi(THD *thd, handlerton *hton, const Sdi_type &sdi,
+bool store_tbl_sdi(THD &thd, handlerton *hton, const Sdi_type &sdi,
                    const Table &table, const dd::Schema &schema);
 
 /**
@@ -75,7 +75,7 @@ bool store_tsp_sdi(handlerton *hton, const Sdi_type &sdi,
   problem as the schema SDIs are small (they only contain the default
   charset for the schema).
  */
-bool drop_tbl_sdi(THD *thd, const handlerton &hton, const Table &table,
+bool drop_tbl_sdi(THD &thd, const handlerton &hton, const Table &table,
                   const Schema &schema [[maybe_unused]]);
 
 /**
@@ -84,7 +84,7 @@ bool drop_tbl_sdi(THD *thd, const handlerton &hton, const Table &table,
   with SDI_TYPE_TABLESPACE are only deleted if their tablespace id does not
   match the current tablespace id of the tablespace being deleted from.
 */
-bool drop_all_sdi(THD *, const handlerton &, const Table &);
+bool drop_all_sdi(THD &, const handlerton &, const Table &);
 
 /**
   Deletes all SDIs with SDI_TYPE_TABLE from the partition tablespace, or
@@ -92,7 +92,7 @@ bool drop_all_sdi(THD *, const handlerton &, const Table &);
   with SDI_TYPE_TABLESPACE are only deleted if their tablespace id does not
   match the current tablespace id of the tablespace being deleted from.
 */
-bool drop_all_sdi(THD *, const handlerton &, const Partition &);
+bool drop_all_sdi(THD &, const handlerton &, const Partition &);
 /** @} End of group sdi_tablespace */
 }  // namespace sdi_tablespace
 }  // namespace dd

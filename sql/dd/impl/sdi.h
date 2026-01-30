@@ -131,7 +131,7 @@ Sdi_type serialize(const Schema &schema);
   @return sdi (as json string).
 
 */
-Sdi_type serialize(THD *thd, const Table &table,
+Sdi_type serialize(THD &thd, const Table &table,
                    const String_type &schema_name);
 
 /**
@@ -154,7 +154,7 @@ using SdiCompatibilityChecker = std::function<bool(const RJ_Document &)>;
 
 bool CheckDefaultCompatibility(const RJ_Document &);
 
-bool deserialize(THD *thd, const Sdi_type &sdi, Table *table,
+bool deserialize(THD &thd, const Sdi_type &sdi, Table *table,
                  SdiCompatibilityChecker comp_checker,
                  String_type *deser_schema_name = nullptr);
 
@@ -176,13 +176,13 @@ bool deserialize(THD *thd, const Sdi_type &sdi, Table *table,
     @retval false if successful
     @retval true otherwise
 */
-inline bool deserialize(THD *thd, const Sdi_type &sdi, Table *table,
+inline bool deserialize(THD &thd, const Sdi_type &sdi, Table *table,
                         String_type *deser_schema_name = nullptr) {
   return deserialize(thd, sdi, table, CheckDefaultCompatibility,
                      deser_schema_name);
 }
 
-bool deserialize(THD *thd, const Sdi_type &sdi, Tablespace *tablespace,
+bool deserialize(THD &thd, const Sdi_type &sdi, Tablespace *tablespace,
                  SdiCompatibilityChecker comp_checker);
 
 /**
@@ -203,7 +203,7 @@ bool deserialize(THD *thd, const Sdi_type &sdi, Tablespace *tablespace,
     @retval false if successful
     @retval true otherwise
 */
-inline bool deserialize(THD *thd, const Sdi_type &sdi, Tablespace *tablespace) {
+inline bool deserialize(THD &thd, const Sdi_type &sdi, Tablespace *tablespace) {
   return deserialize(thd, sdi, tablespace, CheckDefaultCompatibility);
 }
 
@@ -232,7 +232,7 @@ namespace sdi {
  */
 
 template <class DDT>
-inline bool store(THD *thd [[maybe_unused]], const DDT *ddo [[maybe_unused]]) {
+inline bool store(THD &thd [[maybe_unused]], const DDT *ddo [[maybe_unused]]) {
   return false;
 }
 
@@ -253,7 +253,7 @@ inline bool store(THD *thd [[maybe_unused]], const DDT *ddo [[maybe_unused]]) {
     @retval true otherwise
 */
 
-bool store(THD *thd, const Table *t);
+bool store(THD &thd, const Table *t);
 
 /**
   Stores the SDI for a table space.
@@ -270,7 +270,7 @@ bool store(THD *thd, const Table *t);
     @retval true otherwise
 */
 
-bool store(THD *thd, const Tablespace *ts);
+bool store(THD &thd, const Tablespace *ts);
 
 /**
   Generic noop for all types that don't have a specific overload. No
@@ -282,7 +282,7 @@ bool store(THD *thd, const Tablespace *ts);
  */
 
 template <class DDT>
-inline bool drop(THD *thd [[maybe_unused]], const DDT *) {
+inline bool drop(THD &thd [[maybe_unused]], const DDT *) {
   return false;
 }
 
@@ -301,7 +301,7 @@ inline bool drop(THD *thd [[maybe_unused]], const DDT *) {
     @retval true otherwise
 */
 
-bool drop(THD *thd, const Table *t);
+bool drop(THD &thd, const Table *t);
 
 // Note that there is NO drop() overload for Tablespace. Dropping a
 // tablespace implies that all sdis in it are dropped also.
@@ -318,7 +318,7 @@ bool drop(THD *thd, const Table *t);
  */
 
 template <class DDT>
-inline bool drop_after_update(THD *thd [[maybe_unused]],
+inline bool drop_after_update(THD &thd [[maybe_unused]],
                               const DDT *old_ddo [[maybe_unused]],
                               const DDT *new_ddo [[maybe_unused]]) {
   return false;
@@ -344,7 +344,7 @@ inline bool drop_after_update(THD *thd [[maybe_unused]],
     @retval true otherwise
 */
 
-bool drop_after_update(THD *thd, const Table *old_t, const Table *new_t);
+bool drop_after_update(THD &thd, const Table *old_t, const Table *new_t);
 
 /** @} End of group sdi_storage_ops */
 }  // namespace sdi

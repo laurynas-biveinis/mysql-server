@@ -253,7 +253,7 @@ bool Storage_adapter::drop(THD *thd, const T *object) {
     return true;
   }
 
-  if (sdi::drop(thd, object)) {
+  if (sdi::drop(*thd, object)) {
     return true;
   }
 
@@ -343,7 +343,7 @@ bool Storage_adapter::store(THD *thd, T *object) {
   // dictionary entry during upgrade.
   if (bootstrap::DD_bootstrap_ctx::instance().get_stage() >
           bootstrap::Stage::CREATED_TABLES &&
-      sdi::store(thd, object))
+      sdi::store(*thd, object))
     return true;
 
   return false;

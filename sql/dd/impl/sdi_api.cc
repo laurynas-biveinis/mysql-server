@@ -92,7 +92,7 @@ bool Import_target::load(THD *thd, String_type *shared_buffer) {
     return true;
   }
 
-  if (dd::deserialize(thd, *shared_buffer, m_table_object.get(),
+  if (dd::deserialize(*thd, *shared_buffer, m_table_object.get(),
                       &m_schema_name_in_sdi)) {
     return true;
   }
@@ -198,7 +198,7 @@ bool Import_target::store_in_dd(THD *thd) const {
   // fail import here, but rather give the user a chance to repair the
   // table.
   dd::sdi_utils::handle_errors(
-      thd,
+      *thd,
       [](uint, const char *, Sql_condition::enum_severity_level *level,
          const char *) {
         (*level) = Sql_condition::SL_WARNING;

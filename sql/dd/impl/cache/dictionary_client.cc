@@ -2485,7 +2485,7 @@ bool Dictionary_client::update(T *new_object) {
     does not depend on the name and the store is a transactional
     update).
   */
-  if (sdi::drop_after_update(m_thd, old_object, new_object)) {
+  if (sdi::drop_after_update(*m_thd, old_object, new_object)) {
     return true;
   }
 

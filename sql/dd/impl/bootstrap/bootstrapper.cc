@@ -523,7 +523,7 @@ bool flush_meta_data(THD *thd) {
   const Tablespace *dd_tspace = nullptr;
   if (thd->dd_client()->acquire(dd::String_type(MYSQL_TABLESPACE_NAME.str),
                                 &dd_tspace) ||
-      dd::sdi::store(thd, dd_tspace)) {
+      dd::sdi::store(*thd, dd_tspace)) {
     return dd::end_transaction(*thd, true);
   }
 
@@ -531,7 +531,7 @@ bool flush_meta_data(THD *thd) {
   const Schema *dd_schema = nullptr;
   if (thd->dd_client()->acquire(dd::String_type(MYSQL_SCHEMA_NAME.str),
                                 &dd_schema) ||
-      dd::sdi::store(thd, dd_schema)) {
+      dd::sdi::store(*thd, dd_schema)) {
     return dd::end_transaction(*thd, true);
   }
 
@@ -565,7 +565,7 @@ bool flush_meta_data(THD *thd) {
     if (dd::cache::Storage_adapter::instance()->get(
             thd, table_key, ISO_READ_COMMITTED, true, &persisted_dd_table) ||
         persisted_dd_table == nullptr ||
-        dd::sdi::store(thd, dynamic_cast<const Table *>(persisted_dd_table))) {
+        dd::sdi::store(*thd, dynamic_cast<const Table *>(persisted_dd_table))) {
       if (persisted_dd_table != nullptr) delete persisted_dd_table;
       return dd::end_transaction(*thd, true);
     }

@@ -96,14 +96,14 @@ dd::Object_id fetch_first_tablespace_id(const DDT &t) {
  */
 
 ReturnValueOrError<const dd::Tablespace *> fetch_tablespace(
-    THD *thd, dd::Object_id tsid) {
+    THD &thd, dd::Object_id tsid) {
   if (tsid == dd::INVALID_OBJECT_ID) {
     return {nullptr, false};
   }
   // The tablespace object may not have MDL
   // Need to use acquire_uncached_uncommitted to get name for MDL
   std::unique_ptr<dd::Tablespace> tblspc_;
-  if (thd->dd_client()->acquire_uncached_uncommitted(tsid, &tblspc_)) {
+  if (thd.dd_client()->acquire_uncached_uncommitted(tsid, &tblspc_)) {
     return {nullptr, true};
   }
   if (tblspc_ == nullptr) {
@@ -123,7 +123,7 @@ ReturnValueOrError<const dd::Tablespace *> fetch_tablespace(
 
   // Re-acquire after getting lock to make sure it is still there...
   const dd::Tablespace *tblspc = nullptr;
-  if (thd->dd_client()->acquire(tsid, &tblspc)) {
+  if (thd.dd_client()->acquire(tsid, &tblspc)) {
     return {nullptr, true};
   }
   return {tblspc, false};
@@ -132,7 +132,7 @@ ReturnValueOrError<const dd::Tablespace *> fetch_tablespace(
 
 namespace dd {
 namespace sdi_tablespace {
-bool store_tbl_sdi(THD *thd, handlerton *hton, const dd::Sdi_type &sdi,
+bool store_tbl_sdi(THD &thd, handlerton *hton, const dd::Sdi_type &sdi,
                    const dd::Table &table,
                    const dd::Schema &schema [[maybe_unused]]) {
   auto res = fetch_tablespace(thd, fetch_first_tablespace_id(table));
@@ -166,7 +166,7 @@ bool store_tsp_sdi(handlerton *hton, const Sdi_type &sdi,
   return false;
 }
 
-bool drop_tbl_sdi(THD *thd, const handlerton &hton, const Table &table,
+bool drop_tbl_sdi(THD &thd, const handlerton &hton, const Table &table,
                   const Schema &schema [[maybe_unused]]) {
   DBUG_PRINT("ddsdi",
              ("drop_tbl_sdi(Schema" ENTITY_FMT ", Table" ENTITY_FMT ")",
@@ -209,7 +209,7 @@ bool drop_tbl_sdi(THD *thd, const handlerton &hton, const Table &table,
 }
 
 template <typename DDT>
-bool drop_all_sdi_impl(THD *thd, const handlerton &hton, const DDT &t) {
+bool drop_all_sdi_impl(THD &thd, const handlerton &hton, const DDT &t) {
   return visit_tablespace_id_owners(t, [&](auto &tsp_id_owner) {
     dd::Object_id tid = tsp_id_owner.tablespace_id();
     DBUG_PRINT("ddsdi", ("Checking %s '%s'", ge_type(tsp_id_owner),
@@ -248,11 +248,11 @@ bool drop_all_sdi_impl(THD *thd, const handlerton &hton, const DDT &t) {
   });  // visitor lambda
 }
 
-bool drop_all_sdi(THD *thd, const handlerton &hton, const Table &t) {
+bool drop_all_sdi(THD &thd, const handlerton &hton, const Table &t) {
   return drop_all_sdi_impl(thd, hton, t);
 }
 
-bool drop_all_sdi(THD *thd, const handlerton &hton, const Partition &p) {
+bool drop_all_sdi(THD &thd, const handlerton &hton, const Partition &p) {
   return drop_all_sdi_impl(thd, hton, p);
 }
 }  // namespace sdi_tablespace

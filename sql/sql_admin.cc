@@ -699,13 +699,13 @@ static Check_result check_for_upgrade(THD &thd, dd::String_type &sname,
   }
 
   // Need IX on schema for acquire_for_modification()
-  if (dd::sdi_utils::mdl_lock(&thd, MDL_key::SCHEMA, sname, "",
+  if (dd::sdi_utils::mdl_lock(thd, MDL_key::SCHEMA, sname, "",
                               MDL_INTENTION_EXCLUSIVE)) {
     return error;
   }
 
   // Need X on table so that the last_checked version can be updated
-  if (dd::sdi_utils::mdl_lock(&thd, MDL_key::TABLE, sname, tname)) {
+  if (dd::sdi_utils::mdl_lock(thd, MDL_key::TABLE, sname, tname)) {
     return error;
   }
 

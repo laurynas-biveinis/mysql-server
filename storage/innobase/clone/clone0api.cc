@@ -2115,7 +2115,7 @@ bool Fixup_data::fix_one_object(THD *thd, const dd::Table *table,
 
     /* For performance schema drop the SDI table. */
     if (is_drop() && is_performance_schema(table_schema->name().c_str())) {
-      dd::sdi::drop(thd, table);
+      dd::sdi::drop(*thd, table);
     }
 
     /* Copy the schema name so that it will outlive the dd::Schema object */

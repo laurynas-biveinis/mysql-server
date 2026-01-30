@@ -477,8 +477,8 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     (void)thd->locked_tables_list.reopen_tables(thd);
     return true;
   } else {
-    bool drop_sdi_res = dd::sdi::drop_all_for_table(thd, swap_table_def) ||
-                        dd::sdi::drop_all_for_table(thd, part_table_def);
+    bool drop_sdi_res = dd::sdi::drop_all_for_table(*thd, swap_table_def) ||
+                        dd::sdi::drop_all_for_table(*thd, part_table_def);
 
     if (part_table->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) {
       handlerton *hton = part_table->file->ht;

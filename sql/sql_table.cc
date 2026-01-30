@@ -12275,7 +12275,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
                       lp->name().c_str(), pa_id,
                       pi.is_partition_used(pa_id) ? "true" : "false"));
           if (pi.is_partition_used(pa_id) &&
-              dd::sdi::drop_all_for_part(thd, lp)) {
+              dd::sdi::drop_all_for_part(*thd, lp)) {
             error = 1;
             break;
           }
@@ -12286,7 +12286,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
         // We get here when we have imported a table tablespace, or all
         // partition tablespaces. In this case, we remove SDIs from all
         // tablespaces associated with the table.
-        if (dd::sdi::drop_all_for_table(thd, table_def)) {
+        if (dd::sdi::drop_all_for_table(*thd, table_def)) {
           error = 1;
         }
       }
