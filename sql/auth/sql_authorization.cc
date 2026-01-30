@@ -607,8 +607,8 @@ void revoke_role(THD *thd, ACL_USER *role, ACL_USER *user) {
     has changed. As a consequence we now need to rebuild the authid_to_vertex
     index.
 */
-void rebuild_vertex_index(THD *thd [[maybe_unused]]) {
-  assert(assert_acl_cache_write_lock(thd));
+void rebuild_vertex_index(THD &thd [[maybe_unused]]) {
+  assert(assert_acl_cache_write_lock(&thd));
   for (auto &acl_user : *acl_users) {
     create_role_vertex(&acl_user);
   }
@@ -5945,12 +5945,12 @@ err:
   return error;
 }
 
-bool is_privileged_user_for_credential_change(THD *thd) {
-  if (thd->slave_thread) return true;
-  return (!check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+bool is_privileged_user_for_credential_change(THD &thd) {
+  if (thd.slave_thread) return true;
+  return (!check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                         nullptr, true, true) ||
-          thd->security_context()->check_access(CREATE_USER_ACL,
-                                                consts::mysql.c_str(), false));
+          thd.security_context()->check_access(CREATE_USER_ACL,
+                                               consts::mysql.c_str(), false));
 }
 
 /**

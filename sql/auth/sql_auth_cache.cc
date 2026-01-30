@@ -1747,7 +1747,7 @@ static bool reload_roles_cache(THD &thd, Table_ref *tablelst) {
     default_roles tables exist.
   */
   if ((tablelst[0].table) && (tablelst[1].table) &&
-      populate_roles_caches(&thd, tablelst)) {
+      populate_roles_caches(thd, tablelst)) {
     thd.variables.sql_mode = old_sql_mode;
     return true;
   }

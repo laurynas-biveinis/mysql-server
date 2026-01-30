@@ -197,9 +197,9 @@ bool modify_default_roles_in_table(THD *thd, TABLE *table,
     @retval true failure
 */
 
-bool populate_roles_caches(THD *thd, Table_ref *tablelst) {
+bool populate_roles_caches(THD &thd, Table_ref *tablelst) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(thd));
+  assert(assert_acl_cache_write_lock(&thd));
   unique_ptr_destroy_only<RowIterator> iterator;
   TABLE *roles_edges_table = tablelst[0].table;
   TABLE *default_role_table = tablelst[1].table;
@@ -212,7 +212,7 @@ bool populate_roles_caches(THD *thd, Table_ref *tablelst) {
 
   {
     roles_edges_table->use_all_columns();
-    iterator = init_table_iterator(thd, roles_edges_table,
+    iterator = init_table_iterator(&thd, roles_edges_table,
                                    /*ignore_not_found_rows=*/false,
                                    /*count_examined_rows=*/false);
     if (iterator == nullptr) {
@@ -271,7 +271,7 @@ bool populate_roles_caches(THD *thd, Table_ref *tablelst) {
 
     default_role_table->use_all_columns();
 
-    iterator = init_table_iterator(thd, default_role_table,
+    iterator = init_table_iterator(&thd, default_role_table,
                                    /*ignore_not_found_rows=*/false,
                                    /*count_examined_rows=*/false);
     DBUG_EXECUTE_IF("dbug_fail_in_role_cache_reinit", iterator = nullptr;);

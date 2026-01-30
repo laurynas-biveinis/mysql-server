@@ -2174,7 +2174,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
     thd.lex->alter_password.cleanup();
 
     const bool is_privileged_user =
-        is_privileged_user_for_credential_change(&thd);
+        is_privileged_user_for_credential_change(thd);
     /*
       Change_password() only sets the password for one user at a time and
       it does not support the generation of random passwords. Instead it's
@@ -3236,7 +3236,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
 
     if (!thd.is_error())
       result =
-          populate_roles_caches(&thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
+          populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
     result =
         log_and_commit_acl_ddl(&thd, transactional_tables, nullptr, nullptr,
@@ -3432,7 +3432,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
 
     if (!thd.is_error())
       result =
-          populate_roles_caches(&thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
+          populate_roles_caches(thd, (tables + ACL_TABLES::TABLE_ROLE_EDGES));
 
     /*
       Restore the original security context temporarily because binlog must
@@ -3532,7 +3532,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       commit_and_close_mysql_tables(thd);
       return true;
     }
-    is_privileged_user = is_privileged_user_for_credential_change(&thd);
+    is_privileged_user = is_privileged_user_for_credential_change(thd);
 
     while ((tmp_user_from = user_list++)) {
       int ret;

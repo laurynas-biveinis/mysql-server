@@ -221,8 +221,8 @@ void acl_notify_htons(THD *thd, enum_sql_command operation,
                       const List<LEX_CSTRING> *dynamic_privs = nullptr);
 
 /* sql_authorization */
-bool is_privileged_user_for_credential_change(THD *thd);
-void rebuild_vertex_index(THD *thd);
+bool is_privileged_user_for_credential_change(THD &thd);
+void rebuild_vertex_index(THD &thd);
 void default_roles_init(void);
 void default_roles_delete(void);
 void roles_graph_init(void);
@@ -318,7 +318,7 @@ typedef std::unordered_multimap<Role_id, Grant_privilege, role_id_hash>
 User_to_dynamic_privileges_map *get_dynamic_privileges_map();
 User_to_dynamic_privileges_map *swap_dynamic_privileges_map(
     User_to_dynamic_privileges_map *map);
-bool populate_roles_caches(THD *thd, Table_ref *tablelst);
+bool populate_roles_caches(THD &thd, Table_ref *tablelst);
 void grant_role(ACL_USER *role, const ACL_USER *user, bool with_admin_opt);
 void get_mandatory_roles(std::vector<Role_id> *mandatory_roles);
 extern std::vector<Role_id> *g_mandatory_roles;
