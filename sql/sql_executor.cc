@@ -1577,7 +1577,7 @@ static void RecalculateTablePathCost(THD &thd, AccessPath *path,
       path->set_init_cost(child.init_cost());
 
       const FilterCost filterCost =
-          EstimateFilterCost(&thd, path->num_output_rows(),
+          EstimateFilterCost(thd, path->num_output_rows(),
                              path->filter().condition, &outer_query_block);
 
       path->set_cost(child.cost() +
@@ -1587,7 +1587,7 @@ static void RecalculateTablePathCost(THD &thd, AccessPath *path,
     } break;
 
     case AccessPath::SORT:
-      EstimateSortCost(&thd, path);
+      EstimateSortCost(thd, path);
       break;
 
     case AccessPath::LIMIT_OFFSET:
@@ -1603,7 +1603,7 @@ static void RecalculateTablePathCost(THD &thd, AccessPath *path,
       break;
 
     case AccessPath::STREAM:
-      EstimateStreamCost(&thd, path);
+      EstimateStreamCost(thd, path);
       break;
 
     case AccessPath::MATERIALIZE:
@@ -3144,7 +3144,7 @@ static AccessPath *add_filter_access_path(THD &thd, AccessPath *path,
     // as on repeated execution of a prepared query, the condition may contain
     // references to subqueries that are destroyed and not re-optimized yet.
     const auto filter_cost = EstimateFilterCost(
-        &thd, filter_path->num_output_rows(), condition, query_block);
+        thd, filter_path->num_output_rows(), condition, query_block);
     filter_path->set_cost(filter_path->cost() +
                           filter_cost.cost_if_not_materialized);
     filter_path->set_init_cost(filter_path->init_cost() +
@@ -3245,7 +3245,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       // see below. We won't be aggregating twice, though.)
       if (!qep_tab->tmp_table_param->precomputed_group_by) {
         path = NewAggregateAccessPath(*thd, path, query_block->olap);
-        EstimateAggregateCost(thd, path, query_block);
+        EstimateAggregateCost(*thd, path, query_block);
       }
     }
 
@@ -3488,7 +3488,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
 #endif
     if (!tmp_table_param.precomputed_group_by) {
       path = NewAggregateAccessPath(*thd, path, query_block->olap);
-      EstimateAggregateCost(thd, path, query_block);
+      EstimateAggregateCost(*thd, path, query_block);
     }
   }
 

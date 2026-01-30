@@ -4411,7 +4411,7 @@ void CostingReceiver::ApplyPredicatesForBaseTable(
     // #33477822.
     if (total_eligibility_set == my_map) {
       filter_predicates.SetBit(i);
-      FilterCost cost = EstimateFilterCost(m_thd, path->num_output_rows(),
+      FilterCost cost = EstimateFilterCost(*m_thd, path->num_output_rows(),
                                            predicate.contained_subqueries);
       if (materialize_subqueries) {
         path->set_cost(path->cost() + cost.cost_if_materialized);
@@ -4769,7 +4769,7 @@ void MoveDegenerateJoinConditionToFilter(THD *thd, JoinHypergraph &graph,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   filter_path->set_cost(filter_path->cost() +
-                        EstimateFilterCost(thd,
+                        EstimateFilterCost(*thd,
                                            (*right_path)->num_output_rows(),
                                            filter_cond, query_block)
                             .cost_if_not_materialized);
@@ -5101,8 +5101,8 @@ AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
 
       // Doing deduplication is likely to alter the costs.
       EstimateSortCost(
-          thd, dedup_path,
-          EstimateDistinctRows(thd, path->sort().child->num_output_rows(),
+          *thd, dedup_path,
+          EstimateDistinctRows(*thd, path->sort().child->num_output_rows(),
                                semijoin_group));
 
       return dedup_path;
@@ -5111,7 +5111,7 @@ AccessPath *DeduplicateForSemijoin(THD *thd, JoinHypergraph &graph,
     dedup_path = NewRemoveDuplicatesAccessPath(*thd, path, semijoin_group);
     CopyBasicProperties(*path, dedup_path);
     dedup_path->set_num_output_rows(
-        EstimateDistinctRows(thd, path->num_output_rows(), semijoin_group));
+        EstimateDistinctRows(*thd, path->num_output_rows(), semijoin_group));
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
         thd, dedup_path, &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
@@ -5329,7 +5329,7 @@ void CostingReceiver::ProposeHashJoin(
     }
 
     num_output_rows =
-        FindOutputRowsForJoin(m_thd, outer_input_rows, inner_input_rows, edge);
+        FindOutputRowsForJoin(*m_thd, outer_input_rows, inner_input_rows, edge);
   }
 
   // left_path and join_path.hash_join().outer are intentionally different if
@@ -5374,7 +5374,7 @@ void CostingReceiver::ProposeHashJoin(
   }()};
 
   const HashJoinCost join_cost{
-      m_thd,
+      *m_thd,
       HashJoinMetrics{.build_rows = right_path->num_output_rows(),
                       .build_row_size =
                           static_cast<double>(GetJoinRowWidth(right, *m_graph)),
@@ -5543,7 +5543,7 @@ void CostingReceiver::ApplyDelayedPredicatesAfterJoin(
                     multiple_equality_bitmap)) {
         if (!subsumed) {
           FilterCost cost = EstimateFilterCost(
-              m_thd, join_path->num_output_rows(), pred.contained_subqueries);
+              *m_thd, join_path->num_output_rows(), pred.contained_subqueries);
           if (materialize_subqueries) {
             join_path->set_cost(join_path->cost() + cost.cost_if_materialized);
             materialize_cost += cost.cost_to_materialize;
@@ -5981,7 +5981,7 @@ void CostingReceiver::ProposeNestedLoopJoin(
           AlreadyAppliedAsSargable(condition, left_path, right_path);
       if (!subsumed) {
         equijoin_predicates.SetBit(join_cond_idx);
-        filter_cost += EstimateFilterCost(m_thd, rows_after_filtering,
+        filter_cost += EstimateFilterCost(*m_thd, rows_after_filtering,
                                           properties.contained_subqueries)
                            .cost_if_not_materialized;
         rows_after_filtering *= properties.selectivity;
@@ -5989,7 +5989,7 @@ void CostingReceiver::ProposeNestedLoopJoin(
     }
     for (const CachedPropertiesForPredicate &properties :
          edge->expr->properties_for_join_conditions) {
-      filter_cost += EstimateFilterCost(m_thd, rows_after_filtering,
+      filter_cost += EstimateFilterCost(*m_thd, rows_after_filtering,
                                         properties.contained_subqueries)
                          .cost_if_not_materialized;
       rows_after_filtering *= properties.selectivity;
@@ -6024,7 +6024,7 @@ void CostingReceiver::ProposeNestedLoopJoin(
     }
 
     join_path.num_output_rows_before_filter =
-        FindOutputRowsForJoin(m_thd, outer_input_rows, inner_input_rows, edge);
+        FindOutputRowsForJoin(*m_thd, outer_input_rows, inner_input_rows, edge);
     join_path.set_num_output_rows(join_path.num_output_rows_before_filter);
   }
 
@@ -6776,7 +6776,7 @@ AccessPath MakeSortPathWithoutFilesort(THD *thd, const JoinHypergraph &graph,
   SecondaryEngineNrowsParameters secondary_engine_nrows_params{thd, &sort_path,
                                                                &graph};
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-  EstimateSortCost(thd, &sort_path);
+  EstimateSortCost(*thd, &sort_path);
   return sort_path;
 }
 
@@ -6880,7 +6880,7 @@ void CostingReceiver::ProposeAccessPathWithOrderings(
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
         m_thd, &sort_path, m_graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-    EstimateSortCost(m_thd, &sort_path);
+    EstimateSortCost(*m_thd, &sort_path);
     char buf[256];
     if (TraceStarted(m_thd)) {
       if (description_for_trace[0] == '\0') {
@@ -6970,7 +6970,7 @@ AccessPath *CreateMaterializationOrStreamingPath(THD *thd,
     SecondaryEngineNrowsParameters secondary_engine_nrows_params{
         thd, stream_path, &graph};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-    EstimateStreamCost(thd, stream_path);
+    EstimateStreamCost(*thd, stream_path);
     return stream_path;
   } else {
     // Filesort needs sort by row ID, possibly because large blobs are
@@ -7512,7 +7512,7 @@ AccessPath CreateStreamingAggregationPath(THD *thd, const JoinHypergraph &graph,
   secondary_engine_nrows_params.access_path = &aggregate_path;
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
   aggregate_path.has_group_skip_scan = child_path->has_group_skip_scan;
-  EstimateAggregateCost(thd, &aggregate_path, query_block);
+  EstimateAggregateCost(*thd, &aggregate_path, query_block);
   return aggregate_path;
 }
 
@@ -7564,7 +7564,7 @@ void ApplyFinalPredicatesAndExpandFilters(THD *thd,
         if (IsFinalPredicate(predicate)) {
           filter_predicates.SetBit(i);
           FilterCost cost =
-              EstimateFilterCost(thd, root_path->num_output_rows(),
+              EstimateFilterCost(*thd, root_path->num_output_rows(),
                                  predicate.contained_subqueries);
           if (materialize_subqueries) {
             path.set_cost(path.cost() + cost.cost_if_materialized);
@@ -7628,7 +7628,7 @@ static AccessPath *CreateTemptableAggregationPath(THD &thd,
   secondary_engine_nrows_params.access_path = table_path;
   secondary_engine_nrows_params.extra_sig = &aggregate_path->signature;
   ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-  EstimateTemptableAggregateCost(&thd, aggregate_path, query_block);
+  EstimateTemptableAggregateCost(thd, aggregate_path, query_block);
   // Cache the row count.
   *aggregate_rows = aggregate_path->num_output_rows();
 
@@ -7693,7 +7693,7 @@ void ApplyHavingOrQualifyCondition(THD *thd, Item *having_cond,
         thd, &filter_path, &receiver->hypergraph()};
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     const FilterCost filter_cost = EstimateFilterCost(
-        thd, root_path->num_output_rows(), having_cond, query_block);
+        *thd, root_path->num_output_rows(), having_cond, query_block);
 
     filter_path.set_init_cost(root_path->init_cost() +
                               filter_cost.init_cost_if_not_materialized);
@@ -7941,7 +7941,7 @@ AccessPath ApplyDistinctParameters::MakeSortPathForDistinct(
   // ApplyDistinctParameters::ProposeDistinctPaths(), so we expect that the
   // reduced ordering is always non-empty here.
   assert(sort_path.sort().order != nullptr);
-  EstimateSortCost(thd, &sort_path, output_rows);
+  EstimateSortCost(*thd, &sort_path, output_rows);
   return sort_path;
 }
 
@@ -8094,7 +8094,7 @@ AccessPathArray ApplyDistinctParameters::ApplyDistinct() const {
       ++iter;
     }
 
-    return EstimateDistinctRows(thd, (*iter)->num_output_rows(), group_items);
+    return EstimateDistinctRows(*thd, (*iter)->num_output_rows(), group_items);
   }()};
 
   AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
@@ -8199,7 +8199,7 @@ AccessPathArray ApplyOrderBy(THD *thd, const CostingReceiver &receiver,
       SecondaryEngineNrowsParameters secondary_engine_nrows_params{
           thd, sort_path, &receiver.hypergraph()};
       ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
-      EstimateSortCost(thd, sort_path);
+      EstimateSortCost(*thd, sort_path);
       root_path = sort_path;
     }
 
@@ -9113,7 +9113,7 @@ bool ApplyAggregation(
       sort_path->sort().order = sort_ahead_ordering.order;
       sort_path->has_group_skip_scan = root_path->has_group_skip_scan;
       sort_path->count_examined_rows = true;
-      EstimateSortCost(thd, sort_path);
+      EstimateSortCost(*thd, sort_path);
       assert(!aggregation_is_unordered);
       sort_path->ordering_state = ordering_state;
 

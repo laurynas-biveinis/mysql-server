@@ -114,15 +114,15 @@ struct FilterCost {
 };
 
 /// Used internally by EstimateFilterCost() only.
-void AddCost(THD *thd, const ContainedSubquery &subquery, double num_rows,
+void AddCost(THD &thd, const ContainedSubquery &subquery, double num_rows,
              FilterCost *cost);
 
 /**
-  Estimate the cost of evaluating “condition”, “num_rows” times.
+  Estimate the cost of evaluating "condition", "num_rows" times.
   This is a fairly rudimentary estimation, _but_ it includes the cost
   of any subqueries that may be present and that need evaluation.
  */
-FilterCost EstimateFilterCost(THD *thd, double num_rows, Item *condition,
+FilterCost EstimateFilterCost(THD &thd, double num_rows, Item *condition,
                               const Query_block *outer_query_block);
 
 /**
@@ -132,7 +132,7 @@ FilterCost EstimateFilterCost(THD *thd, double num_rows, Item *condition,
   computed by FindContainedSubqueries().
  */
 inline FilterCost EstimateFilterCost(
-    THD *thd, double num_rows,
+    THD &thd, double num_rows,
     const Mem_root_array<ContainedSubquery> &contained_subqueries) {
   FilterCost cost;
   cost.cost_if_not_materialized = num_rows * kApplyOneFilterCost;
@@ -151,7 +151,7 @@ inline FilterCost EstimateFilterCost(
   @param distinct_rows An estimate of the number of distinct rows, if
      remove_duplicates==true and we have an estimate already.
 */
-void EstimateSortCost(THD *thd, AccessPath *path,
+void EstimateSortCost(THD &thd, AccessPath *path,
                       double distinct_rows = kUnknownRowCount);
 
 void EstimateMaterializeCost(THD &thd, AccessPath *path);
@@ -168,14 +168,14 @@ using TermArray = std::span<const Item *const>;
                 combinations.
    @returns The estimated number of output rows.
 */
-double EstimateDistinctRows(THD *thd, double child_rows, TermArray terms);
+double EstimateDistinctRows(THD &thd, double child_rows, TermArray terms);
 /**
    Estimate costs and result row count for an aggregate operation.
    @param[in,out] thd The current thread.
    @param[in,out] path The AGGREGATE path.
    @param[in] query_block The Query_block to which 'path' belongs.
  */
-void EstimateAggregateCost(THD *thd, AccessPath *path,
+void EstimateAggregateCost(THD &thd, AccessPath *path,
                            const Query_block *query_block);
 
 /**
@@ -204,7 +204,7 @@ void EstimateDeleteRowsCost(AccessPath *path);
 void EstimateUpdateRowsCost(AccessPath *path);
 
 /// Estimate the costs and row count for a STREAM AccessPath.
-void EstimateStreamCost(THD *thd, AccessPath *path);
+void EstimateStreamCost(THD &thd, AccessPath *path);
 
 /**
    Estimate the costs and row count for a WINDOW AccessPath. As described in
@@ -214,7 +214,7 @@ void EstimateStreamCost(THD *thd, AccessPath *path);
 void EstimateLimitOffsetCost(AccessPath *path);
 
 /// Estimate the costs and row count for a Temp table Aggregate AccessPath.
-void EstimateTemptableAggregateCost(THD *thd, AccessPath *path,
+void EstimateTemptableAggregateCost(THD &thd, AccessPath *path,
                                     const Query_block *query_block);
 
 /// Estimate the costs and row count for a WINDOW AccessPath.
@@ -256,7 +256,7 @@ void EstimateWindowCost(AccessPath *path);
    @param edge Join edge.
    @returns fan out.
  */
-double EstimateSemijoinFanOut(THD *thd, double right_rows,
+double EstimateSemijoinFanOut(THD &thd, double right_rows,
                               const JoinPredicate &edge);
 
 /**
@@ -266,7 +266,7 @@ double EstimateSemijoinFanOut(THD *thd, double right_rows,
    @param right_rows Number of rows in the right hand relation.
    @param edge The join between the two relations.
 */
-inline double FindOutputRowsForJoin(THD *thd, double left_rows,
+inline double FindOutputRowsForJoin(THD &thd, double left_rows,
                                     double right_rows,
                                     const JoinPredicate *edge) {
   switch (edge->expr->type) {
@@ -764,7 +764,7 @@ struct HashJoinMetrics final {
 */
 class HashJoinCost final {
  public:
-  HashJoinCost(THD *thd, const HashJoinMetrics &metrics);
+  HashJoinCost(THD &thd, const HashJoinMetrics &metrics);
 
   double spill_to_disk_probability() const {
     return m_spill_to_disk_probability;

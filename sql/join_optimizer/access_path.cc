@@ -1772,7 +1772,7 @@ void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
       Item *condition = expr->equijoin_conditions[filter_idx];
       items.push_back(condition);
       filter_cost +=
-          EstimateFilterCost(&thd, filter_rows, condition, join->query_block)
+          EstimateFilterCost(thd, filter_rows, condition, join->query_block)
               .cost_if_not_materialized;
       if (!filter_rows_from_secondary) {
         filter_rows *=
@@ -1782,7 +1782,7 @@ void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
     for (Item *condition : expr->join_conditions) {
       items.push_back(condition);
       filter_cost +=
-          EstimateFilterCost(&thd, filter_rows, condition, join->query_block)
+          EstimateFilterCost(thd, filter_rows, condition, join->query_block)
               .cost_if_not_materialized;
       if (!filter_rows_from_secondary) {
         filter_rows *=

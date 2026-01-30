@@ -293,7 +293,7 @@ RelationMetrics GetMetrics(THD &thd, NodeMap tables_to_join,
   auto func = [&](int left_component, int right_component,
                   const JoinPredicate &pred, int num_changed [[maybe_unused]]) {
     double cardinality =
-        FindOutputRowsForJoin(&thd, component_cardinality[left_component],
+        FindOutputRowsForJoin(thd, component_cardinality[left_component],
                               component_cardinality[right_component], &pred);
 
     // Mark off which multiple equalities we've seen.
@@ -357,7 +357,7 @@ RelationMetrics GetMetricsSingleJoin(THD &thd, NodeMap left, NodeMap right,
                                      const JoinHypergraph &graph,
                                      const JoinPredicate &pred) {
   assert(!Overlaps(left, right));
-  double cardinality = FindOutputRowsForJoin(&thd, left_rows, right_rows, &pred);
+  double cardinality = FindOutputRowsForJoin(thd, left_rows, right_rows, &pred);
 
   // Mark off which multiple equalities we've seen.
   uint64_t multiple_equality_bitmap = 0;
@@ -485,14 +485,14 @@ struct JoinStatus {
 JoinStatus SimulateJoin(THD &thd, JoinStatus left, JoinStatus right,
                         const JoinPredicate &pred) {
   const double num_output_rows{
-      FindOutputRowsForJoin(&thd, left.metrics.rows, right.metrics.rows, &pred)};
+      FindOutputRowsForJoin(thd, left.metrics.rows, right.metrics.rows, &pred)};
 
   const double key_size{
       std::clamp(std::min(left.metrics.row_size, right.metrics.row_size) / 10.0,
                  16.0, 64.0)};
 
   const HashJoinCost join_cost(
-      &thd, HashJoinMetrics{.build_rows = right.metrics.rows,
+      thd, HashJoinMetrics{.build_rows = right.metrics.rows,
                             .build_row_size = right.metrics.row_size,
                             .key_size = key_size,
                             .probe_rows = left.metrics.rows,
@@ -501,7 +501,7 @@ JoinStatus SimulateJoin(THD &thd, JoinStatus left, JoinStatus right,
 
   if (OperatorIsCommutative(*pred.expr)) {
     const HashJoinCost reverse_join_cost(
-        &thd, HashJoinMetrics{.build_rows = left.metrics.rows,
+        thd, HashJoinMetrics{.build_rows = left.metrics.rows,
                               .build_row_size = left.metrics.row_size,
                               .key_size = key_size,
                               .probe_rows = right.metrics.rows,
