@@ -752,7 +752,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
       }
       mysql_mutex_unlock(&LOCK_open);
 
-      if (dd::mdl_lock_schema(thd, db, MDL_TRANSACTION)) {
+      if (dd::mdl_lock_schema(*thd, db, MDL_TRANSACTION)) {
         // Lock LOCK_open again to preserve function contract
         mysql_mutex_lock(&LOCK_open);
         return nullptr;

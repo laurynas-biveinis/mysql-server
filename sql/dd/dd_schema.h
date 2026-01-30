@@ -43,10 +43,10 @@ namespace dd {
   @param  [out]  exists      true if schema exists, else false.
   @return        false if success, true if error.
 */
-bool schema_exists(THD *thd, const char *schema_name, bool *exists);
+bool schema_exists(THD &thd, const char *schema_name, bool *exists);
 
 /** Create a schema record into dd.schemata. */
-bool create_schema(THD *thd, const char *schema_name,
+bool create_schema(THD &thd, const char *schema_name,
                    const CHARSET_INFO *charset_info,
                    const bool default_encryption);
 
@@ -59,7 +59,7 @@ bool create_schema(THD *thd, const char *schema_name,
   (default: nullptr, no ticket pointer will be stored)
   @return        false if success, true if error.
 */
-bool mdl_lock_schema(THD *thd, const char *schema_name,
+bool mdl_lock_schema(THD &thd, const char *schema_name,
                      enum_mdl_duration duration, MDL_ticket **ticket = nullptr);
 
 /**

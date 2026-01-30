@@ -566,7 +566,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
   if (store_in_dd) {
     set_db_default_charset(thd, create_info);
 
-    if (dd::create_schema(&thd, db, create_info->default_table_charset,
+    if (dd::create_schema(thd, db, create_info->default_table_charset,
                           encrypt_schema)) {
       /*
         We could be here due an deadlock or some error reported

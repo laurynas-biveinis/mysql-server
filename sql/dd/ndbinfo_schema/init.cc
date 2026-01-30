@@ -50,7 +50,7 @@ static bool forced_upgrade{false};
 
 static bool create_schema(THD &thd, const char *schema_name) {
   bool exists = false;
-  if (dd::schema_exists(&thd, schema_name, &exists)) return true;
+  if (dd::schema_exists(thd, schema_name, &exists)) return true;
 
   if (exists) return false;
 

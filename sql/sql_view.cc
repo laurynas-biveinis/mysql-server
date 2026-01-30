@@ -506,7 +506,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     Checking the existence of the database in which the view is to be created.
     Errors will be reported in dd::schema_exists().
   */
-  if (dd::schema_exists(&thd, view->db, &schema_exists)) {
+  if (dd::schema_exists(thd, view->db, &schema_exists)) {
     res = true;
     goto err;
   } else if (!schema_exists) {

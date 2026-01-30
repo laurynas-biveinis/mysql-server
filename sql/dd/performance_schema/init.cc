@@ -316,7 +316,7 @@ namespace performance_schema {
 
 bool create_pfs_schema(THD *thd) {
   bool exists = false;
-  if (dd::schema_exists(thd, PERFORMANCE_SCHEMA_DB_NAME.str, &exists))
+  if (dd::schema_exists(*thd, PERFORMANCE_SCHEMA_DB_NAME.str, &exists))
     return true;
 
   if (exists) return false;

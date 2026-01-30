@@ -279,7 +279,7 @@ bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
     return true;
 
   bool exists = false;
-  if (dd::schema_exists(thd, lex_str_db.str, &exists)) return true;
+  if (dd::schema_exists(*thd, lex_str_db.str, &exists)) return true;
 
   if (!exists) {
     my_error(ER_BAD_DB_ERROR, MYF(0), lex->query_block->db);

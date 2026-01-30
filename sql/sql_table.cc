@@ -3371,7 +3371,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
   */
   if (thd->db().str != nullptr) {
     bool exists = false;
-    if (dd::schema_exists(thd, thd->db().str, &exists)) return true;
+    if (dd::schema_exists(*thd, thd->db().str, &exists)) return true;
     default_db_doesnt_exist = !exists;
   }
 
