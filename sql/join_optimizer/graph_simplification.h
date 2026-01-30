@@ -95,7 +95,7 @@ struct RelationMetrics final {
 // Exposed for unit testing.
 class GraphSimplifier {
  public:
-  GraphSimplifier(THD *thd, JoinHypergraph *graph);
+  GraphSimplifier(THD &thd, JoinHypergraph *graph);
 
   // Do a single simplification step. The return enum is mostly for unit tests;
   // general code only needs to care about whether it returned
@@ -314,7 +314,7 @@ void SetNumberOfSimplifications(int num_simplifications,
                                 GraphSimplifier *simplifier);
 
 // See comment in .cc file.
-void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
+void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
                         JoinHypergraph *graph, GraphSimplifier *simplifier);
 
 #endif  // SQL_JOIN_OPTIMIZER_GRAPH_SIMPLIFICATION_H_

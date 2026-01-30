@@ -234,7 +234,7 @@ void ConnectComponentsThroughJoins(const JoinHypergraph &graph,
   tables_to_join, as many of the hyperedges will share endpoints, but it does
   not seem to be worth it (based on the microbenchmark profiles).
  */
-RelationMetrics GetMetrics(THD *thd, NodeMap tables_to_join,
+RelationMetrics GetMetrics(THD &thd, NodeMap tables_to_join,
                            const JoinHypergraph &graph,
                            const OnlineCycleFinder &cycles) {
   NodeMap components[MAX_TABLES];  // Which tables belong to each component.
@@ -293,7 +293,7 @@ RelationMetrics GetMetrics(THD *thd, NodeMap tables_to_join,
   auto func = [&](int left_component, int right_component,
                   const JoinPredicate &pred, int num_changed [[maybe_unused]]) {
     double cardinality =
-        FindOutputRowsForJoin(thd, component_cardinality[left_component],
+        FindOutputRowsForJoin(&thd, component_cardinality[left_component],
                               component_cardinality[right_component], &pred);
 
     // Mark off which multiple equalities we've seen.
@@ -352,12 +352,12 @@ RelationMetrics GetMetrics(THD *thd, NodeMap tables_to_join,
   predicates; this allows it to just make a single pass over those predicates
   and do no other work.
  */
-RelationMetrics GetMetricsSingleJoin(THD *thd, NodeMap left, NodeMap right,
+RelationMetrics GetMetricsSingleJoin(THD &thd, NodeMap left, NodeMap right,
                                      double left_rows, double right_rows,
                                      const JoinHypergraph &graph,
                                      const JoinPredicate &pred) {
   assert(!Overlaps(left, right));
-  double cardinality = FindOutputRowsForJoin(thd, left_rows, right_rows, &pred);
+  double cardinality = FindOutputRowsForJoin(&thd, left_rows, right_rows, &pred);
 
   // Mark off which multiple equalities we've seen.
   uint64_t multiple_equality_bitmap = 0;
@@ -444,7 +444,7 @@ OnlineCycleFinder FindJoinDependencies(const Hypergraph &graph,
 
 // Check if the given hypergraph has fewer than “subgraph_pair_limit”
 // subgraph pairs, by simply running DPhyp over it.
-bool IsQueryGraphSimpleEnough(THD *thd [[maybe_unused]],
+bool IsQueryGraphSimpleEnough(THD &thd [[maybe_unused]],
                               const JoinHypergraph &graph,
                               int subgraph_pair_limit, MEM_ROOT *mem_root,
                               int *seen_subgraph_pairs) {
@@ -452,7 +452,7 @@ bool IsQueryGraphSimpleEnough(THD *thd [[maybe_unused]],
   {
     TrivialReceiver counting_receiver(graph, mem_root, subgraph_pair_limit);
     error = EnumerateAllConnectedPartitions(graph.graph, &counting_receiver);
-    assert(!thd->is_error());
+    assert(!thd.is_error());
     if (!error) {
       *seen_subgraph_pairs = counting_receiver.seen_subgraph_pairs;
     }
@@ -482,31 +482,31 @@ struct JoinStatus {
 
   NOTE: Keep this in sync with the cost estimation in ProposeHashJoin().
  */
-JoinStatus SimulateJoin(THD *thd, JoinStatus left, JoinStatus right,
+JoinStatus SimulateJoin(THD &thd, JoinStatus left, JoinStatus right,
                         const JoinPredicate &pred) {
   const double num_output_rows{
-      FindOutputRowsForJoin(thd, left.metrics.rows, right.metrics.rows, &pred)};
+      FindOutputRowsForJoin(&thd, left.metrics.rows, right.metrics.rows, &pred)};
 
   const double key_size{
       std::clamp(std::min(left.metrics.row_size, right.metrics.row_size) / 10.0,
                  16.0, 64.0)};
 
   const HashJoinCost join_cost(
-      thd, HashJoinMetrics{.build_rows = right.metrics.rows,
-                           .build_row_size = right.metrics.row_size,
-                           .key_size = key_size,
-                           .probe_rows = left.metrics.rows,
-                           .probe_row_size = left.metrics.row_size,
-                           .result_rows = num_output_rows});
+      &thd, HashJoinMetrics{.build_rows = right.metrics.rows,
+                            .build_row_size = right.metrics.row_size,
+                            .key_size = key_size,
+                            .probe_rows = left.metrics.rows,
+                            .probe_row_size = left.metrics.row_size,
+                            .result_rows = num_output_rows});
 
   if (OperatorIsCommutative(*pred.expr)) {
     const HashJoinCost reverse_join_cost(
-        thd, HashJoinMetrics{.build_rows = left.metrics.rows,
-                             .build_row_size = left.metrics.row_size,
-                             .key_size = key_size,
-                             .probe_rows = right.metrics.rows,
-                             .probe_row_size = right.metrics.row_size,
-                             .result_rows = num_output_rows});
+        &thd, HashJoinMetrics{.build_rows = left.metrics.rows,
+                              .build_row_size = left.metrics.row_size,
+                              .key_size = key_size,
+                              .probe_rows = right.metrics.rows,
+                              .probe_row_size = right.metrics.row_size,
+                              .result_rows = num_output_rows});
 
     if (reverse_join_cost.cost() < join_cost.cost()) {
       return {
@@ -522,17 +522,17 @@ JoinStatus SimulateJoin(THD *thd, JoinStatus left, JoinStatus right,
 // Helper overloads to call SimulateJoin() for base cases,
 // where we don't really care about the cost that went into them
 // (they are assumed to be zero).
-JoinStatus SimulateJoin(THD *thd, RelationMetrics left, JoinStatus right,
+JoinStatus SimulateJoin(THD &thd, RelationMetrics left, JoinStatus right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, JoinStatus{0.0, left}, right, pred);
 }
 
-JoinStatus SimulateJoin(THD *thd, JoinStatus left, RelationMetrics right,
+JoinStatus SimulateJoin(THD &thd, JoinStatus left, RelationMetrics right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, left, JoinStatus{0.0, right}, pred);
 }
 
-JoinStatus SimulateJoin(THD *thd, RelationMetrics left, RelationMetrics right,
+JoinStatus SimulateJoin(THD &thd, RelationMetrics left, RelationMetrics right,
                         const JoinPredicate &pred) {
   return SimulateJoin(thd, JoinStatus{0.0, left}, JoinStatus{0.0, right}, pred);
 }
@@ -588,8 +588,8 @@ bool GraphIsJoinable(const JoinHypergraph &graph,
 
 }  // namespace
 
-GraphSimplifier::GraphSimplifier(THD *thd, JoinHypergraph *graph)
-    : m_thd(thd),
+GraphSimplifier::GraphSimplifier(THD &thd, JoinHypergraph *graph)
+    : m_thd(&thd),
       m_done_steps(m_thd->mem_root),
       m_undone_steps(m_thd->mem_root),
       m_edge_metrics(Bounds_checked_array<EdgeMetrics>::Alloc(
@@ -602,9 +602,9 @@ GraphSimplifier::GraphSimplifier(THD *thd, JoinHypergraph *graph)
            {Mem_root_allocator<NeighborCache *>{m_thd->mem_root}}) {
   for (size_t edge_idx = 0; edge_idx < graph->edges.size(); ++edge_idx) {
     m_edge_metrics[edge_idx].left = GetMetrics(
-        m_thd, graph->graph.edges[edge_idx * 2].left, *graph, m_cycles);
+        *m_thd, graph->graph.edges[edge_idx * 2].left, *graph, m_cycles);
     m_edge_metrics[edge_idx].right = GetMetrics(
-        m_thd, graph->graph.edges[edge_idx * 2].right, *graph, m_cycles);
+        *m_thd, graph->graph.edges[edge_idx * 2].right, *graph, m_cycles);
     m_cache[edge_idx].best_step.benefit = -HUGE_VAL;
   }
 
@@ -769,30 +769,30 @@ bool GraphSimplifier::EdgesAreNeighboring(
     // for overall quality of the simplifications.
     const RelationMetrics common = combine(e1l, e2l);
     cost_e1_before_e2 =
-        SimulateJoin(m_thd, SimulateJoin(m_thd, common, e1r, j1), e2r, j2).cost;
+        SimulateJoin(*m_thd, SimulateJoin(*m_thd, common, e1r, j1), e2r, j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(m_thd, SimulateJoin(m_thd, common, e2r, j2), e1r, j1).cost;
+        SimulateJoin(*m_thd, SimulateJoin(*m_thd, common, e2r, j2), e1r, j1).cost;
   } else if (IsSubset(e1.left, e2.right) || IsSubset(e2.right, e1.left)) {
     // Analogous to the case above, but e1's left meets e2's right.
     const RelationMetrics common = combine(e1l, e2r);
     cost_e1_before_e2 =
-        SimulateJoin(m_thd, e2l, SimulateJoin(m_thd, common, e1r, j1), j2).cost;
+        SimulateJoin(*m_thd, e2l, SimulateJoin(*m_thd, common, e1r, j1), j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(m_thd, SimulateJoin(m_thd, e2l, common, j2), e1r, j1).cost;
+        SimulateJoin(*m_thd, SimulateJoin(*m_thd, e2l, common, j2), e1r, j1).cost;
   } else if (IsSubset(e1.right, e2.right) || IsSubset(e2.right, e1.right)) {
     // Meets in their right endpoints.
     const RelationMetrics common = combine(e1r, e2r);
     cost_e1_before_e2 =
-        SimulateJoin(m_thd, e2l, SimulateJoin(m_thd, e1l, common, j1), j2).cost;
+        SimulateJoin(*m_thd, e2l, SimulateJoin(*m_thd, e1l, common, j1), j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(m_thd, e1l, SimulateJoin(m_thd, e2l, common, j2), j1).cost;
+        SimulateJoin(*m_thd, e1l, SimulateJoin(*m_thd, e2l, common, j2), j1).cost;
   } else if (IsSubset(e1.right, e2.left) || IsSubset(e2.left, e1.right)) {
     // e1's right meets e2's left.
     const RelationMetrics common = combine(e1r, e2l);
     cost_e1_before_e2 =
-        SimulateJoin(m_thd, SimulateJoin(m_thd, e1l, common, j1), e2r, j2).cost;
+        SimulateJoin(*m_thd, SimulateJoin(*m_thd, e1l, common, j1), e2r, j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(m_thd, e1l, SimulateJoin(m_thd, common, e2r, j2), j1).cost;
+        SimulateJoin(*m_thd, e1l, SimulateJoin(*m_thd, common, e2r, j2), j1).cost;
   } else {
     // Not neighboring.
     return false;
@@ -831,7 +831,7 @@ GraphSimplifier::ConcretizeSimplificationStep(
       IsSubset(e1.right, e2.left) || IsSubset(e2.left, e1.right)) {
     if (!Overlaps(e2.right, e1.left | e1.right)) {
       m_edge_metrics[step.after_edge_idx].left =
-          GetMetricsSingleJoin(m_thd, e1.left, e1.right,
+          GetMetricsSingleJoin(*m_thd, e1.left, e1.right,
                                m_edge_metrics[step.before_edge_idx].left.rows,
                                m_edge_metrics[step.before_edge_idx].right.rows,
                                *m_graph, m_graph->edges[step.before_edge_idx]);
@@ -843,14 +843,14 @@ GraphSimplifier::ConcretizeSimplificationStep(
       NodeMap nodes_to_add = (e1.left | e1.right) & ~e2.right;
       full_step.new_edge.left |= nodes_to_add;
       m_edge_metrics[step.after_edge_idx].left =
-          GetMetrics(m_thd, full_step.new_edge.left, *m_graph, m_cycles);
+          GetMetrics(*m_thd, full_step.new_edge.left, *m_graph, m_cycles);
     }
   } else {
     assert(IsSubset(e1.left, e2.right) || IsSubset(e2.right, e1.left) ||
            IsSubset(e1.right, e2.right) || IsSubset(e2.right, e1.right));
     if (!Overlaps(e2.left, e1.left | e1.right)) {
       m_edge_metrics[step.after_edge_idx].right =
-          GetMetricsSingleJoin(m_thd, e1.left, e1.right,
+          GetMetricsSingleJoin(*m_thd, e1.left, e1.right,
                                m_edge_metrics[step.before_edge_idx].left.rows,
                                m_edge_metrics[step.before_edge_idx].right.rows,
                                *m_graph, m_graph->edges[step.before_edge_idx]);
@@ -862,7 +862,7 @@ GraphSimplifier::ConcretizeSimplificationStep(
       NodeMap nodes_to_add = (e1.left | e1.right) & ~e2.left;
       full_step.new_edge.right |= nodes_to_add;
       m_edge_metrics[step.after_edge_idx].right =
-          GetMetrics(m_thd, full_step.new_edge.right, *m_graph, m_cycles);
+          GetMetrics(*m_thd, full_step.new_edge.right, *m_graph, m_cycles);
     }
   }
   assert(!Overlaps(full_step.new_edge.left, full_step.new_edge.right));
@@ -988,11 +988,11 @@ void SetNumberOfSimplifications(int num_simplifications,
   we set the graph to the latter, and the actual query planning will start
   afresh.
  */
-void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
+void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
                         JoinHypergraph *graph, GraphSimplifier *simplifier) {
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nQuery became too complicated, doing heuristic graph "
-                  "simplification.\n";
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nQuery became too complicated, doing heuristic graph "
+                   "simplification.\n";
   }
 
   MEM_ROOT counting_mem_root;
@@ -1010,8 +1010,8 @@ void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
           // If this happens, the user has set the limit way too low. The query
           // will run with all the simplifications we have found, but the number
           // of subgraph pairs is still above the limit.
-          if (TraceStarted(thd)) {
-            Trace(thd)
+          if (TraceStarted(&thd)) {
+            Trace(&thd)
                 << "Cannot do any more simplification steps, just running "
                    "the query as-is.\n";
           }
@@ -1044,7 +1044,7 @@ void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
     assert(upper_bound <= 1000000);  // Should never get this high.
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // Now binary search between the lower and upper bounds to find the least
   // number of simplifications we need to get below the wanted limit.
@@ -1066,8 +1066,8 @@ void SimplifyQueryGraph(THD *thd, int subgraph_pair_limit,
   // Now upper_bound is the correct number of steps to use.
   SetNumberOfSimplifications(upper_bound, simplifier);
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << StringPrintf(
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << StringPrintf(
         "After %d simplification steps, the query graph contains %d "
         "subgraph pairs, which is below the limit.\n",
         upper_bound, num_subgraph_pairs_upper);

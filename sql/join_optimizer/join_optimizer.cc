@@ -9348,11 +9348,11 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     }
   } else if (EnumerateAllConnectedPartitions(graph.graph, &receiver) &&
              !thd->is_error() && join->zero_result_cause == nullptr) {
-    GraphSimplifier simplifier(thd, &graph);
+    GraphSimplifier simplifier(*thd, &graph);
     do {
       *subgraph_pair_limit = receiver.subgraph_pair_limit();
       SetNumberOfSimplifications(0, &simplifier);
-      SimplifyQueryGraph(thd, *subgraph_pair_limit, &graph, &simplifier);
+      SimplifyQueryGraph(*thd, *subgraph_pair_limit, &graph, &simplifier);
       if (TraceStarted(thd)) {
         Trace(thd) << "Simplified hypergraph:\n"
                    << PrintDottyHypergraph(graph)
