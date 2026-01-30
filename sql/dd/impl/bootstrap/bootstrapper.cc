@@ -942,7 +942,7 @@ bool restart_dictionary(THD &thd) {
       create_tables(&thd, nullptr) || sync_meta_data(&thd) ||
       DDSE_dict_recover(&thd, DICT_RECOVERY_RESTART_SERVER,
                         d->get_actual_dd_version(thd)) ||
-      upgrade::do_server_upgrade_checks(&thd) || upgrade::upgrade_tables(&thd) ||
+      upgrade::do_server_upgrade_checks(thd) || upgrade::upgrade_tables(thd) ||
       repopulate_charsets_and_collations(&thd) || verify_contents(&thd) ||
       update_versions(&thd)) {
     bootstrap_error_handler.set_log_error(true);

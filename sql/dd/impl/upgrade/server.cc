@@ -172,9 +172,8 @@ std::set<uint> Bootstrap_error_handler::m_allowlist_errors;
  * Routine_event_context_guard implementation
  ***************************************************************************/
 
-Routine_event_context_guard::Routine_event_context_guard(THD *thd)
-    : m_thd(thd) {
-  m_thd = thd;
+Routine_event_context_guard::Routine_event_context_guard(THD &thd)
+    : m_thd(&thd) {
   m_sql_mode = m_thd->variables.sql_mode;
   m_client_cs = m_thd->variables.character_set_client;
   m_connection_cl = m_thd->variables.collation_connection;
@@ -863,7 +862,7 @@ static bool check_tables(THD &thd, std::unique_ptr<Schema> &schema,
       dd::Table::DD_table::create_key_by_schema_id(schema->id()));
 
   auto process_table = [&](std::unique_ptr<dd::Table> &table) {
-    invalid_triggers(&thd, schema->name().c_str(), *table);
+    invalid_triggers(thd, schema->name().c_str(), *table);
 
     // Check for usage of prefix key index in PARTITION BY KEY() function.
     if (dd::prefix_key_partition_exists(
@@ -917,10 +916,10 @@ static bool check_events(THD &thd, std::unique_ptr<Schema> &schema,
 
   auto process_event = [&](std::unique_ptr<dd::Event> &event) {
     dd::String_type sql;
-    if (build_event_sp(&thd, event->name().c_str(), event->name().size(),
+    if (build_event_sp(thd, event->name().c_str(), event->name().size(),
                        event->definition().c_str(), event->definition().size(),
                        &sql) ||
-        invalid_sql(&thd, schema->name().c_str(), sql))
+        invalid_sql(thd, schema->name().c_str(), sql))
       LogErr(ERROR_LEVEL, ER_UPGRADE_PARSE_ERROR, "Event",
              schema->name().c_str(), event->name().c_str(),
              Syntax_error_handler::error_message());
@@ -936,7 +935,7 @@ static bool check_routines(THD &thd, std::unique_ptr<Schema> &schema,
       dd::Routine::DD_table::create_key_by_schema_id(schema->id()));
 
   auto process_routine = [&](std::unique_ptr<dd::Routine> &routine) {
-    if (invalid_routine(&thd, *schema, *routine))
+    if (invalid_routine(thd, *schema, *routine))
       LogErr(ERROR_LEVEL, ER_UPGRADE_PARSE_ERROR, "Routine",
              schema->name().c_str(), routine->name().c_str(),
              Syntax_error_handler::error_message());
@@ -953,7 +952,7 @@ static bool check_views(THD &thd, std::unique_ptr<Schema> &schema,
       dd::View::DD_table::create_key_by_schema_id(schema->id()));
 
   auto process_view = [&](std::unique_ptr<dd::View> &view) {
-    if (invalid_sql(&thd, schema->name().c_str(), view->definition()))
+    if (invalid_sql(thd, schema->name().c_str(), view->definition()))
       LogErr(ERROR_LEVEL, ER_UPGRADE_PARSE_ERROR, "View",
              schema->name().c_str(), view->name().c_str(),
              Syntax_error_handler::error_message());
@@ -1107,7 +1106,7 @@ void update_upgrade_history_file(bool initialize) {
   sure that the database is ready to be upgraded to a newer version. New checks
   can be added as required. Returns false if the database can be upgraded.
 */
-bool do_server_upgrade_checks(THD *thd) {
+bool do_server_upgrade_checks(THD &thd) {
   if (!dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_after(
           bootstrap::SERVER_VERSION_50700))
     return false;
@@ -1118,12 +1117,12 @@ bool do_server_upgrade_checks(THD *thd) {
     first collect the shared tablespace names into a set, then this set is
     checked when analyzing tables below.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   std::set<dd::String_type> shared_spaces;
   if (dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_before(
           bootstrap::SERVER_VERSION_80013) &&
-      get_shared_tablespace_names(thd, &shared_spaces))
-    return dd::end_transaction(*thd, true);
+      get_shared_tablespace_names(&thd, &shared_spaces))
+    return dd::end_transaction(thd, true);
 
   /*
     For any server upgrade, we will analyze events, routines, views and
@@ -1140,20 +1139,20 @@ bool do_server_upgrade_checks(THD *thd) {
   */
   Upgrade_error_counter error_count;
   Syntax_error_handler error_handler(&error_count);
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
 
   auto process_schema = [&](std::unique_ptr<Schema> &schema) {
-    return check_tables(*thd, schema, &shared_spaces, &error_count) ||
-           check_events(*thd, schema, &error_count) ||
-           check_routines(*thd, schema, &error_count) ||
-           check_views(*thd, schema, &error_count) ||
-           check_table_funs(*thd, schema, &error_count);
+    return check_tables(thd, schema, &shared_spaces, &error_count) ||
+           check_events(thd, schema, &error_count) ||
+           check_routines(thd, schema, &error_count) ||
+           check_views(thd, schema, &error_count) ||
+           check_table_funs(thd, schema, &error_count);
   };
 
-  if (thd->dd_client()->foreach<dd::Schema>(nullptr, process_schema) ||
+  if (thd.dd_client()->foreach<dd::Schema>(nullptr, process_schema) ||
       error_count.has_errors()) {
-    thd->pop_internal_handler();
-    return dd::end_transaction(*thd, true);
+    thd.pop_internal_handler();
+    return dd::end_transaction(thd, true);
   }
   ulong non_std_key_cnt = deprecated_use_fk_on_non_standard_key_count;
   if (non_std_key_cnt != 0) {
@@ -1161,33 +1160,33 @@ bool do_server_upgrade_checks(THD *thd) {
            "foreign key referring to a non-unique or partial key",
            std::to_string(non_std_key_cnt).c_str(), "during upgrade");
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   return false;
 }
 
 /**
   Validate a dd::Routine object.
 */
-bool invalid_routine(THD *thd, const dd::Schema &schema,
+bool invalid_routine(THD &thd, const dd::Schema &schema,
                      const dd::Routine &routine) {
   Routine_event_context_guard guard(thd);
   sp_head *sp = nullptr;
   st_sp_chistics chistics;
-  prepare_sp_chistics_from_dd_routine(*thd, &routine, &chistics);
+  prepare_sp_chistics_from_dd_routine(thd, &routine, &chistics);
 
   dd::String_type return_type_str;
-  prepare_return_type_string_from_dd_routine(*thd, &routine, &return_type_str);
+  prepare_return_type_string_from_dd_routine(thd, &routine, &return_type_str);
 
   // Create SP creation context to be used in db_load_routine()
-  Stored_program_creation_ctx *creation_ctx =
+  auto *creation_ctx =
       Stored_routine_creation_ctx::create_routine_creation_ctx(&routine);
 
-  thd->variables.character_set_client = creation_ctx->get_client_cs();
-  thd->variables.collation_connection = creation_ctx->get_connection_cl();
-  thd->update_charset();
+  thd.variables.character_set_client = creation_ctx->get_client_cs();
+  thd.variables.collation_connection = creation_ctx->get_connection_cl();
+  thd.update_charset();
 
   auto error = db_load_routine(
-      *thd,
+      thd,
       routine.type() == dd::Routine::RT_FUNCTION ? enum_sp_type::FUNCTION
                                                  : enum_sp_type::PROCEDURE,
       schema.name().c_str(), schema.name().size(), routine.name().c_str(),
@@ -1200,30 +1199,30 @@ bool invalid_routine(THD *thd, const dd::Schema &schema,
   if (sp != nullptr)  // To be safe
     sp_head::destroy(sp);
 
-  if (error) return (thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
-  thd->clear_error();
+  if (error) return (thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
+  thd.clear_error();
   return false;
 }
 
 /**
   Validate all the triggers of the given table.
 */
-bool invalid_triggers(THD *thd, const char *schema_name,
+bool invalid_triggers(THD &thd, const char *schema_name,
                       const dd::Table &table) {
   if (!table.has_trigger()) return false;
   List<::Trigger> triggers;
-  if (dd::load_triggers(*thd, thd->mem_root, schema_name, table.name().c_str(),
+  if (dd::load_triggers(thd, thd.mem_root, schema_name, table.name().c_str(),
                         table, &triggers))
     return true;
   for (auto &t : triggers) {
-    if (t.parse(*thd, false) || t.has_parse_error()) {
+    if (t.parse(thd, false) || t.has_parse_error()) {
       LogEvent()
           .type(LOG_TYPE_ERROR)
           .subsys(LOG_SUBSYSTEM_TAG)
           .prio(ERROR_LEVEL)
           .errcode(ER_UPGRADE_PARSE_ERROR)
           .verbatim(t.get_parse_error_message());
-      thd->clear_error();
+      thd.clear_error();
     }
     sp_head::destroy(t.get_sp());
     if (Syntax_error_handler::has_too_many_errors()) return true;
@@ -1231,31 +1230,31 @@ bool invalid_triggers(THD *thd, const char *schema_name,
   return Syntax_error_handler::has_errors();
 }
 
-bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql) {
+bool invalid_sql(THD &thd, const char *dbname, const dd::String_type &sql) {
   bool error = false;
-  Parser_state *old = thd->m_parser_state;
+  auto *old = thd.m_parser_state;
   Parser_state parser_state;
 
-  if (parser_state.init(thd, sql.c_str(), sql.size())) return true;
+  if (parser_state.init(&thd, sql.c_str(), sql.size())) return true;
 
-  LEX_CSTRING old_db = thd->db();
-  LEX lex, *lex_saved = thd->lex;
+  auto old_db = thd.db();
+  LEX lex, *lex_saved = thd.lex;
 
-  thd->reset_db(to_lex_cstring(dbname));
-  thd->lex = &lex;
-  lex_start(thd);
+  thd.reset_db(to_lex_cstring(dbname));
+  thd.lex = &lex;
+  lex_start(&thd);
 
-  thd->m_parser_state = &parser_state;
+  thd.m_parser_state = &parser_state;
   parser_state.m_lip.m_digest = nullptr;
 
-  if (thd->sql_parser())
-    error = (thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
+  if (thd.sql_parser())
+    error = (thd.get_stmt_da()->mysql_errno() == ER_PARSE_ERROR);
 
-  lex_end(thd->lex);
-  thd->lex = lex_saved;
-  thd->reset_db(old_db);
-  thd->m_parser_state = old;
-  thd->clear_error();
+  lex_end(thd.lex);
+  thd.lex = lex_saved;
+  thd.reset_db(old_db);
+  thd.m_parser_state = old;
+  thd.clear_error();
 
   return error;
 }
@@ -1263,7 +1262,7 @@ bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql) {
 /**
   Helper function to create a stored procedure from an event body.
 */
-bool build_event_sp(const THD *thd, const char *name, size_t name_len,
+bool build_event_sp(const THD &thd, const char *name, size_t name_len,
                     const char *body, size_t body_len,
                     dd::String_type *sp_sql) {
   const uint STATIC_SQL_LENGTH = 44;
@@ -1272,7 +1271,7 @@ bool build_event_sp(const THD *thd, const char *name, size_t name_len,
   temp.append(STRING_WITH_LEN("CREATE "));
   temp.append(STRING_WITH_LEN("PROCEDURE "));
 
-  append_identifier(thd, &temp, name, name_len);
+  append_identifier(&thd, &temp, name, name_len);
 
   temp.append(STRING_WITH_LEN("() SQL SECURITY INVOKER "));
   temp.append(body, body_len);

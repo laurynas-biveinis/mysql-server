@@ -145,7 +145,7 @@ class Routine_event_context_guard {
   const CHARSET_INFO *m_connection_cl;
 
  public:
-  Routine_event_context_guard(THD *thd);
+  Routine_event_context_guard(THD &thd);
   ~Routine_event_context_guard();
 };
 
@@ -170,7 +170,7 @@ void update_upgrade_history_file(bool initialize);
 
   @return       Upon failure, return true, otherwise false.
  */
-bool do_server_upgrade_checks(THD *thd);
+bool do_server_upgrade_checks(THD &thd);
 
 /**
  * @brief Validate the SQL string provided.
@@ -181,7 +181,7 @@ bool do_server_upgrade_checks(THD *thd);
  * @return true
  * @return false
  */
-bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql);
+bool invalid_sql(THD &thd, const char *dbname, const dd::String_type &sql);
 
 /**
   Validate all the triggers of the given table.
@@ -193,7 +193,7 @@ bool invalid_sql(THD *thd, const char *dbname, const dd::String_type &sql);
   @retval false  ON SUCCESS
   @retval true   ON FAILURE
 */
-bool invalid_triggers(THD *thd, const char *schema_name,
+bool invalid_triggers(THD &thd, const char *schema_name,
                       const dd::Table &table);
 
 /**
@@ -206,7 +206,7 @@ bool invalid_triggers(THD *thd, const char *schema_name,
   @retval false  ON SUCCESS
   @retval true   ON FAILURE
 */
-bool invalid_routine(THD *thd, const dd::Schema &schema,
+bool invalid_routine(THD &thd, const dd::Schema &schema,
                      const dd::Routine &routine);
 
 /**
@@ -222,7 +222,7 @@ bool invalid_routine(THD *thd, const dd::Schema &schema,
   @retval false  ON SUCCESS
   @retval true   ON FAILURE
 */
-bool build_event_sp(const THD *thd, const char *name, size_t name_len,
+bool build_event_sp(const THD &thd, const char *name, size_t name_len,
                     const char *body, size_t body_len, dd::String_type *sp_sql);
 }  // namespace upgrade
 

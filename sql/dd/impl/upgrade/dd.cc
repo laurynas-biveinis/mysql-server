@@ -64,7 +64,7 @@ namespace {
   Create the temporary schemas needed during upgrade, and fetch their ids.
 */
 /* purecov: begin inspected */
-bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
+bool create_temporary_schemas(THD &thd, Object_id *mysql_schema_id,
                               Object_id *target_table_schema_id,
                               String_type *target_table_schema_name,
                               Object_id *actual_table_schema_id) {
@@ -72,7 +72,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     Find an unused target schema name. Prepare a base name, and append
     a counter, increment until a non-existing name is found
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   std::stringstream ss;
 
@@ -82,7 +82,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   String_type tmp_schema_name_base{ss.str().c_str()};
   int count = 0;
   do {
-    if (thd->dd_client()->acquire(ss.str().c_str(), &schema)) return true;
+    if (thd.dd_client()->acquire(ss.str().c_str(), &schema)) return true;
     if (schema == nullptr) {
       *target_table_schema_name = ss.str().c_str();
       break;
@@ -108,7 +108,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   tmp_schema_name_base = String_type(ss.str().c_str());
   count = 0;
   do {
-    if (thd->dd_client()->acquire(ss.str().c_str(), &schema)) return true;
+    if (thd.dd_client()->acquire(ss.str().c_str(), &schema)) return true;
     if (schema == nullptr) {
       actual_table_schema_name = ss.str().c_str();
       break;
@@ -127,24 +127,24 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     Store the schema names in DD_properties and commit. The schemas will
     now be removed on next restart.
   */
-  if (dd::tables::DD_properties::instance().set(*thd, "UPGRADE_TARGET_SCHEMA",
+  if (dd::tables::DD_properties::instance().set(thd, "UPGRADE_TARGET_SCHEMA",
                                                 *target_table_schema_name) ||
-      dd::tables::DD_properties::instance().set(*thd, "UPGRADE_ACTUAL_SCHEMA",
+      dd::tables::DD_properties::instance().set(thd, "UPGRADE_ACTUAL_SCHEMA",
                                                 actual_table_schema_name)) {
-    return dd::end_transaction(*thd, true);
+    return dd::end_transaction(thd, true);
   }
 
-  if (dd::end_transaction(*thd, false)) return true;
+  if (dd::end_transaction(thd, false)) return true;
 
   if (dd::execute_query(
-          *thd, dd::String_type("CREATE SCHEMA ") + actual_table_schema_name +
+          thd, dd::String_type("CREATE SCHEMA ") + actual_table_schema_name +
                    dd::String_type(" DEFAULT COLLATE '") +
                    dd::String_type(default_charset_info->m_coll_name) + "'") ||
       dd::execute_query(
-          *thd, dd::String_type("CREATE SCHEMA ") + *target_table_schema_name +
+          thd, dd::String_type("CREATE SCHEMA ") + *target_table_schema_name +
                    dd::String_type(" DEFAULT COLLATE '") +
                    dd::String_type(default_charset_info->m_coll_name) + "'") ||
-      dd::execute_query(*thd,
+      dd::execute_query(thd,
                         dd::String_type("USE ") + *target_table_schema_name)) {
     return true;
   }
@@ -154,7 +154,7 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
     temporary actual schema, and the mysql schema. These are needed
     later in various situations in the upgrade execution.
   */
-  if (thd->dd_client()->acquire(MYSQL_SCHEMA_NAME.str, &schema) ||
+  if (thd.dd_client()->acquire(MYSQL_SCHEMA_NAME.str, &schema) ||
       schema == nullptr)
     return true;
 
@@ -162,14 +162,14 @@ bool create_temporary_schemas(THD *thd, Object_id *mysql_schema_id,
   *mysql_schema_id = schema->id();
   assert(*mysql_schema_id == 1);
 
-  if (thd->dd_client()->acquire(*target_table_schema_name, &schema) ||
+  if (thd.dd_client()->acquire(*target_table_schema_name, &schema) ||
       schema == nullptr)
     return true;
 
   assert(target_table_schema_id != nullptr);
   *target_table_schema_id = schema->id();
 
-  if (thd->dd_client()->acquire(actual_table_schema_name, &schema) ||
+  if (thd.dd_client()->acquire(actual_table_schema_name, &schema) ||
       schema == nullptr)
     return true;
 
@@ -296,12 +296,12 @@ void establish_table_name_sets(std::set<String_type> *create_set,
   @returns false if success. otherwise true.
 */
 /* purecov: begin inspected */
-bool update_meta_data(THD *thd) {
+bool update_meta_data(THD &thd) {
   /*
     Turn off foreign key checks while migrating the meta data.
   */
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 0"))
+    return dd::end_transaction(thd, true);
 
   /* Version dependent migration of meta data can be added here. */
 
@@ -312,14 +312,14 @@ bool update_meta_data(THD *thd) {
   */
   if (bootstrap::DD_bootstrap_ctx::instance().is_dd_upgrade_from_before(
           bootstrap::DD_VERSION_80012)) {
-    if (dd::execute_query(*thd,
+    if (dd::execute_query(thd,
                           "UPDATE mysql.tables SET last_altered = "
                           "CURRENT_TIMESTAMP WHERE last_altered = 0"))
-      return dd::end_transaction(*thd, true);
-    if (dd::execute_query(*thd,
+      return dd::end_transaction(thd, true);
+    if (dd::execute_query(thd,
                           "UPDATE mysql.tables SET created = CURRENT_TIMESTAMP "
                           "WHERE created = 0"))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
   }
 
   /* Upgrade from 80015. */
@@ -335,27 +335,27 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tablespaces::NUMBER_OF_FIELDS == 7,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tablespaces ts "
             "SET ts.options=REMOVE_DD_PROPERTY_KEY(ts.options, 'encryption') "
             "WHERE ts.engine!='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') IS NOT "
             "NULL")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     // Remove ENCRYPTION clause for non-InnoDB tables.
     static_assert(dd::tables::Tables::NUMBER_OF_FIELDS == 37,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tables tbl "
             "SET tbl.options=REMOVE_DD_PROPERTY_KEY(tbl.options, "
             "'encrypt_type') "
             "WHERE tbl.tablespace_id IS NULL AND tbl.engine!='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(tbl.options,'encrypt_type') IS NOT "
             "NULL")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     // B) UPDATE MYSQL.TABLESPACES.OPTIONS 'ENCRYPTION' KEY FOR INNODB SE.
@@ -382,7 +382,7 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Indexes::NUMBER_OF_FIELDS == 17,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.index_partitions ip "
             "JOIN mysql.tablespaces ts ON ts.id = ip.tablespace_id "
             "JOIN mysql.table_partitions p ON p.id = ip.partition_id "
@@ -396,7 +396,7 @@ bool update_meta_data(THD *thd) {
             "GET_DD_PROPERTY_KEY_VALUE(t.options,'encrypt_type') IS NOT NULL "
             "AND "
             "GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') IS NULL ")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /*
@@ -419,7 +419,7 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tables::NUMBER_OF_FIELDS == 37,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.indexes i "
             "JOIN mysql.tablespaces ts ON ts.id = i.tablespace_id "
             "JOIN mysql.tables t ON t.id = i.table_id "
@@ -428,7 +428,7 @@ bool update_meta_data(THD *thd) {
             ", 'encryption=Y;','encryption=N;')) "
             "WHERE ts.engine='InnoDB' AND t.tablespace_id IS NULL "
             "AND GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') IS NULL")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /*
@@ -438,13 +438,13 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tablespaces::NUMBER_OF_FIELDS == 7,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tablespaces ts "
             "SET ts.options=CONCAT(IFNULL(REMOVE_DD_PROPERTY_KEY(ts.options, "
             "'encryption'),''), 'encryption=N;') "
             "WHERE ts.engine='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') = ''")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /*
@@ -454,12 +454,12 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tablespaces::NUMBER_OF_FIELDS == 7,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tablespaces ts "
             "SET ts.options=CONCAT(IFNULL(ts.options,''), 'encryption=N;') "
             "WHERE ts.engine='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') IS NULL ")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     // C) UPDATE MYSQL.TABLES.OPTIONS 'ENCRYPT_TYPE' KEY FOR INNODB TABLES.
@@ -475,7 +475,7 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tablespaces::NUMBER_OF_FIELDS == 7,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tables t "
             "JOIN mysql.tablespaces ts ON ts.id = t.tablespace_id "
             "SET t.options=CONCAT(IFNULL(t.options,''), "
@@ -485,7 +485,7 @@ bool update_meta_data(THD *thd) {
             "GET_DD_PROPERTY_KEY_VALUE(ts.options,'encryption') IS NOT NULL "
             "AND GET_DD_PROPERTY_KEY_VALUE(t.options,'encrypt_type') IS "
             "NULL")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /*
@@ -495,12 +495,12 @@ bool update_meta_data(THD *thd) {
     static_assert(dd::tables::Tables::NUMBER_OF_FIELDS == 37,
                   "SQL statements rely on a specific table definition");
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tables t "
             "SET t.options=CONCAT(IFNULL(t.options,''), 'encrypt_type=N;') "
             "WHERE t.tablespace_id IS NULL AND t.engine='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(t.options,'encrypt_type') IS NULL")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
   }
   /* Upgrade from 8.0.20 or previous. */
@@ -543,7 +543,7 @@ bool update_meta_data(THD *thd) {
       Use mysql.index_partitions to find all partitions
     */
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.tables tbl "
             "JOIN mysql.table_partitions tp ON tp.table_id = tbl.id "
             "JOIN mysql.index_partitions ip ON ip.partition_id = tp.id "
@@ -553,7 +553,7 @@ bool update_meta_data(THD *thd) {
             "WHERE tbl.engine='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(tbl.se_private_data, 'discard') IS NOT "
             "NULL ")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /*
@@ -565,7 +565,7 @@ bool update_meta_data(THD *thd) {
       partitions. Such upgrade would add discard attribute to
       mysql.table_partitions
     */
-    if (dd::execute_query(*thd,
+    if (dd::execute_query(thd,
                           "UPDATE mysql.table_partitions tp "
                           "SET "
                           "tp.se_private_data=NULLIF(REMOVE_DD_PROPERTY_KEY(tp."
@@ -573,13 +573,13 @@ bool update_meta_data(THD *thd) {
                           "WHERE tp.engine='InnoDB' AND "
                           "GET_DD_PROPERTY_KEY_VALUE(tp.se_private_data, "
                           "'discard') IS NOT NULL ")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
 
     /* Set discard attribute for all leaf_partitions by looking at its
      * Tablespace state. mysql.index_partitions is used to access Tablespaces */
     if (dd::execute_query(
-            *thd,
+            thd,
             "UPDATE mysql.table_partitions tp "
             "JOIN mysql.index_partitions ip ON ip.partition_id = tp.id "
             "JOIN mysql.tablespaces ts ON ip.tablespace_id = ts.id "
@@ -588,7 +588,7 @@ bool update_meta_data(THD *thd) {
             "WHERE tp.engine='InnoDB' AND "
             "GET_DD_PROPERTY_KEY_VALUE(ts.se_private_data, "
             "'state')='discarded' ")) {
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
     }
   }
 
@@ -598,17 +598,17 @@ bool update_meta_data(THD *thd) {
   */
   if (bootstrap::DD_bootstrap_ctx::instance().is_dd_upgrade_from_before(
           bootstrap::DD_VERSION_80300)) {
-    if (dd::execute_query(*thd,
+    if (dd::execute_query(thd,
                           "UPDATE mysql.column_statistics SET histogram = "
                           "json_set(histogram, '$.\"auto-update\"', false)"))
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
   }
 
   /*
     Turn foreign key checks back on and commit explicitly.
   */
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 1"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 1"))
+    return dd::end_transaction(thd, true);
 
   return false;
 }
@@ -627,7 +627,7 @@ bool update_meta_data(THD *thd) {
 
   ...
   migrated_set.insert("schemata");
-  if (dd::execute_query(*thd, "INSERT INTO schemata "
+  if (dd::execute_query(thd, "INSERT INTO schemata "
          "SELECT id, catalog_id, name, default_collation_id, 1, "
          "       created, last_altered, options FROM mysql.schemata"))
   ...
@@ -642,13 +642,13 @@ bool update_meta_data(THD *thd) {
   @returns false if success. otherwise true.
 */
 /* purecov: begin inspected */
-bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
+bool migrate_meta_data(THD &thd, const std::set<String_type> &create_set,
                        const std::set<String_type> &remove_set) {
   /*
     Turn off foreign key checks while migrating the meta data.
   */
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 0"))
+    return dd::end_transaction(thd, true);
 
   /*
     Explicitly migrate meta data for each table which has been modified.
@@ -670,8 +670,8 @@ bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
     /* A table must be migrated only once. */
     assert(migrated_set.find(name) == migrated_set.end());
     migrated_set.insert(name);
-    if (dd::execute_query(*thd, stmt)) {
-      return dd::end_transaction(*thd, true);
+    if (dd::execute_query(thd, stmt)) {
+      return dd::end_transaction(thd, true);
     }
     return false;
   };
@@ -888,16 +888,16 @@ bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
       std::stringstream ss;
       ss << "INSERT INTO " << (*it) << " SELECT * FROM "
          << MYSQL_SCHEMA_NAME.str << "." << (*it);
-      if (dd::execute_query(*thd, ss.str().c_str()))
-        return dd::end_transaction(*thd, true);
+      if (dd::execute_query(thd, ss.str().c_str()))
+        return dd::end_transaction(thd, true);
     }
   }
 
   /*
     Turn foreign key checks back on and commit explicitly.
   */
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 1"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 1"))
+    return dd::end_transaction(thd, true);
 
   return false;
 }
@@ -950,14 +950,14 @@ bool migrate_meta_data(THD *thd, const std::set<String_type> &create_set,
   @returns false if success, true otherwise.
 */
 /* purecov: begin inspected */
-bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
+bool update_object_ids(THD &thd, const std::set<String_type> &create_set,
                        const std::set<String_type> &remove_set,
                        Object_id mysql_schema_id,
                        Object_id target_table_schema_id,
                        const String_type &target_table_schema_name,
                        Object_id actual_table_schema_id) {
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 0"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 0"))
+    return dd::end_transaction(thd, true);
 
   /*
     If mysql.tables has been modified, do the change on the copy, otherwise
@@ -983,8 +983,8 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
        << " WHERE schema_id= " << mysql_schema_id << " AND name LIKE '" << (*it)
        << "'";
 
-    if (dd::execute_query(*thd, ss.str().c_str()))
-      return dd::end_transaction(*thd, true);
+    if (dd::execute_query(thd, ss.str().c_str()))
+      return dd::end_transaction(thd, true);
   }
 
   /*
@@ -995,19 +995,19 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
   for (std::set<String_type>::const_iterator it = create_set.begin();
        it != create_set.end(); ++it) {
     // Get the corresponding Object_table instance.
-    String_type hidden{""};
+    auto *hidden{""};
     if (System_tables::instance()
             ->find_table(MYSQL_SCHEMA_NAME.str, (*it))
             ->is_hidden())
-      hidden = String_type(", hidden= 'System'");
+      hidden = ", hidden= 'System'";
 
     std::stringstream ss;
     ss << "UPDATE " << tables_table << " SET schema_id= " << mysql_schema_id
        << hidden << " WHERE schema_id= " << target_table_schema_id
        << " AND name LIKE '" << (*it) << "'";
 
-    if (dd::execute_query(*thd, ss.str().c_str()))
-      return dd::end_transaction(*thd, true);
+    if (dd::execute_query(thd, ss.str().c_str()))
+      return dd::end_transaction(thd, true);
   }
 
   /*
@@ -1054,9 +1054,9 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
        << "   WHERE table_id= (SELECT id FROM " << tables_table
        << "     WHERE name LIKE '" << (*it) << "' AND "
        << "     schema_id= " << actual_table_schema_id << "))";
-    if (dd::execute_query(*thd, ss.str().c_str()))
+    if (dd::execute_query(thd, ss.str().c_str()))
 
-      return dd::end_transaction(*thd, true);
+      return dd::end_transaction(thd, true);
 
     ss.str("");
     ss.clear();
@@ -1064,8 +1064,8 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
        << "   WHERE table_id= (SELECT id FROM " << tables_table
        << "     WHERE name LIKE '" << (*it) << "' AND "
        << "     schema_id= " << actual_table_schema_id << ")";
-    if (dd::execute_query(*thd, ss.str().c_str()))
-      return dd::end_transaction(*thd, true);
+    if (dd::execute_query(thd, ss.str().c_str()))
+      return dd::end_transaction(thd, true);
   }
 
   /*
@@ -1083,11 +1083,11 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
      << "       AND referenced_table_schema= '" << target_table_schema_name
      << "'";
 
-  if (dd::execute_query(*thd, ss.str().c_str()))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, ss.str().c_str()))
+    return dd::end_transaction(thd, true);
 
-  if (dd::execute_query(*thd, "SET FOREIGN_KEY_CHECKS= 1"))
-    return dd::end_transaction(*thd, true);
+  if (dd::execute_query(thd, "SET FOREIGN_KEY_CHECKS= 1"))
+    return dd::end_transaction(thd, true);
 
   // Delay commit in the case of success, since we need to do this atomically.
   return false;
@@ -1099,7 +1099,7 @@ bool update_object_ids(THD *thd, const std::set<String_type> &create_set,
 namespace upgrade {
 // Create the target tables for upgrade and migrate the meta data.
 /* purecov: begin inspected */
-bool upgrade_tables(THD *thd) {
+bool upgrade_tables(THD &thd) {
   if (!bootstrap::DD_bootstrap_ctx::instance().is_dd_upgrade()) return false;
 
   /*
@@ -1129,7 +1129,7 @@ bool upgrade_tables(THD *thd) {
     table). The table creation is done by executing DDL statements that are
     auto committed.
   */
-  if (create_tables(thd, &create_set)) return true;
+  if (create_tables(&thd, &create_set)) return true;
 
   /*
     Loop over all DD tables and migrate the meta data. We may do version
@@ -1178,12 +1178,12 @@ bool upgrade_tables(THD *thd) {
     - Finally, update the version numbers and commit. In update_versions(),
       the atomic switch will either be committed.
   */
-  if (update_properties(thd, &create_set, &remove_set,
+  if (update_properties(&thd, &create_set, &remove_set,
                         target_table_schema_name) ||
       update_object_ids(thd, create_set, remove_set, mysql_schema_id,
                         target_table_schema_id, target_table_schema_name,
                         actual_table_schema_id) ||
-      update_versions(thd))
+      update_versions(&thd))
     return true;
 
   LogErr(SYSTEM_LEVEL, ER_DD_UPGRADE_COMPLETED,
@@ -1206,7 +1206,7 @@ bool upgrade_tables(THD *thd) {
     Flush tables, reset the shared dictionary cache and the storage adapter.
     Start over DD bootstrap from the beginning.
   */
-  if (dd::execute_query(*thd, "FLUSH TABLES")) return true;
+  if (dd::execute_query(thd, "FLUSH TABLES")) return true;
 
   dd::cache::Shared_dictionary_cache::instance()->reset(false);
 
@@ -1218,7 +1218,7 @@ bool upgrade_tables(THD *thd) {
   Object_table_definition_impl::set_dd_tablespace_encrypted(false);
 
   // Reset the DDSE local dictionary cache.
-  handlerton *ddse = ha_resolve_by_legacy_type(thd, DB_TYPE_INNODB);
+  auto *ddse = ha_resolve_by_legacy_type(&thd, DB_TYPE_INNODB);
   if (ddse->dict_cache_reset == nullptr) return true;
 
   for (System_tables::Const_iterator it =
@@ -1239,9 +1239,9 @@ bool upgrade_tables(THD *thd) {
   */
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::STARTED);
 
-  store_predefined_tablespace_metadata(thd);
-  if (create_dd_schema(thd) || initialize_dd_properties(thd) ||
-      create_tables(thd, nullptr) || sync_meta_data(thd)) {
+  store_predefined_tablespace_metadata(&thd);
+  if (create_dd_schema(&thd) || initialize_dd_properties(&thd) ||
+      create_tables(&thd, nullptr) || sync_meta_data(&thd)) {
     return true;
   }
 
