@@ -2527,7 +2527,7 @@ static int handle_grant_data(THD &thd, Table_ref *tables, bool drop,
       index 7 := mysql.default_roles
     */
     if (revoke_all_roles_from_user(
-            &thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
+            thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
             tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table, user_from)) {
       return -1;
     }
@@ -3409,7 +3409,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
         result = 1;
         break;
       }
-      roles_rename_authid(&thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
+      roles_rename_authid(thd, tables[ACL_TABLES::TABLE_ROLE_EDGES].table,
                           tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
                           user_from, user_to);
       /* Update the security context if user renames self */

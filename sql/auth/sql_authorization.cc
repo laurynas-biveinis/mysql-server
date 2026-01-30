@@ -539,14 +539,14 @@ void get_granted_roles(Role_vertex_descriptor &v,
     @retval false User was removed
 */
 
-bool revoke_role_helper(THD *thd [[maybe_unused]], std::string &authid_role,
+bool revoke_role_helper(THD &thd [[maybe_unused]], std::string &authid_role,
                         std::string &authid_user,
                         Role_vertex_descriptor *user_vert,
                         Role_vertex_descriptor *role_vert) {
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(*thd));
+  assert(assert_acl_cache_write_lock(thd));
 
-  Role_index_map::iterator it = g_authid_to_vertex->find(authid_user);
+  auto it = g_authid_to_vertex->find(authid_user);
   if (it == g_authid_to_vertex->end()) {
     // No such user
     return true;
@@ -591,9 +591,9 @@ void static update_role_flag_of_acl_user(
  @param user The user who will get its role revoked
 
 */
-void revoke_role(THD *thd, ACL_USER *role, ACL_USER *user) {
-  std::string authid_role = create_authid_str_from(role);
-  std::string authid_user = create_authid_str_from(user);
+void revoke_role(THD &thd, ACL_USER *role, ACL_USER *user) {
+  auto authid_role = create_authid_str_from(role);
+  auto authid_user = create_authid_str_from(user);
   Role_vertex_descriptor user_vert;
   Role_vertex_descriptor role_vert;
   if (!revoke_role_helper(thd, authid_role, authid_user, &user_vert,
@@ -628,22 +628,22 @@ void rebuild_vertex_index(THD &thd [[maybe_unused]]) {
   }
 }
 
-bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                const Auth_id_ref &authid_user) {
   DBUG_TRACE;
   bool error = false;
   std::vector<ACL_USER> users;
-  assert(assert_acl_cache_write_lock(*thd));
-  std::string authid_user_str = create_authid_str_from(authid_user);
+  assert(assert_acl_cache_write_lock(thd));
+  auto authid_user_str = create_authid_str_from(authid_user);
   Role_index_map::iterator it;
 
   if ((it = g_authid_to_vertex->find(authid_user_str)) !=
       g_authid_to_vertex->end()) {
     /* Fetch source vertex details */
-    ACL_USER source_acl_user = boost::get(
+    auto source_acl_user = boost::get(
         boost::vertex_acl_user_t(),
         *g_granted_roles)[boost::vertex(it->second, *g_granted_roles)];
-    Auth_id_ref source_user = create_authid_from(&source_acl_user);
+    auto source_user = create_authid_from(&source_acl_user);
 
     /*
       Lambda function that drops all adjacent edges (if exists) from the
@@ -653,10 +653,10 @@ bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
     */
     auto modify_role_edges = [&thd, &edge_table, &error,
                               &source_user](const ACL_USER &target_acl_user) {
-      Auth_id_ref target_user = create_authid_from(&target_acl_user);
-      error = modify_role_edges_in_table(thd, edge_table, source_user,
+      auto target_user = create_authid_from(&target_acl_user);
+      error = modify_role_edges_in_table(&thd, edge_table, source_user,
                                          target_user, false, true);
-      error |= modify_role_edges_in_table(thd, edge_table, target_user,
+      error |= modify_role_edges_in_table(&thd, edge_table, target_user,
                                           source_user, false, true);
     };
 
@@ -711,7 +711,7 @@ bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
     }
   }
   // Remove all default role policies assigned to this authid.
-  clear_default_roles(thd, defaults_table, authid_user, nullptr);
+  clear_default_roles(&thd, defaults_table, authid_user, nullptr);
   // Remove all default role policies in which this authid is a default role.
   std::vector<Default_roles::iterator> delete_policies;
   for (auto policy = g_default_roles->begin(); policy != g_default_roles->end();
@@ -721,7 +721,7 @@ bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
     }
   }
   for (auto &&policy : delete_policies) {
-    modify_default_roles_in_table(thd, defaults_table,
+    modify_default_roles_in_table(&thd, defaults_table,
                                   create_authid_from(policy->first),
                                   create_authid_from(policy->second), true);
     g_default_roles->erase(policy);
@@ -739,11 +739,11 @@ bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
   @retval true An error occurred
   @retval false Success
 */
-bool revoke_all_roles_from_user(THD *thd, TABLE *edge_table,
+bool revoke_all_roles_from_user(THD &thd, TABLE *edge_table,
                                 TABLE *defaults_table, LEX_USER *user_name) {
   List_of_granted_roles granted_roles;
   get_granted_roles(user_name, &granted_roles);
-  Auth_id_ref user_name_authid = create_authid_from(user_name);
+  auto user_name_authid = create_authid_from(user_name);
   bool error = drop_role(thd, edge_table, defaults_table, user_name_authid);
   return error;
 }
@@ -761,10 +761,10 @@ bool revoke_all_roles_from_user(THD *thd, TABLE *edge_table,
     @retval true En error occurred
     @retval false Successful
 */
-bool revoke_all_granted_roles(THD *thd, TABLE *table, LEX_USER *user_from,
+bool revoke_all_granted_roles(THD &thd, TABLE *table, LEX_USER *user_from,
                               List_of_granted_roles *granted_roles) {
   DBUG_TRACE;
-  std::string authid_user = create_authid_str_from(user_from);
+  auto authid_user = create_authid_str_from(user_from);
   Role_index_map::iterator it;
   if ((it = g_authid_to_vertex->find(authid_user)) ==
       g_authid_to_vertex->end()) {
@@ -779,9 +779,9 @@ bool revoke_all_granted_roles(THD *thd, TABLE *table, LEX_USER *user_from,
   for (auto &&ref : *granted_roles) {
     std::string role_id_str;
     ref.first.auth_str(&role_id_str);
-    std::string user_from_str = create_authid_str_from(user_from);
-    Auth_id_ref role_id = create_authid_from(ref.first);
-    errors = modify_role_edges_in_table(thd, table, role_id,
+    auto user_from_str = create_authid_str_from(user_from);
+    auto role_id = create_authid_from(ref.first);
+    errors = modify_role_edges_in_table(&thd, table, role_id,
                                         {user_from->user, user_from->host},
                                         ref.second, true);
     if (errors) break;
@@ -791,8 +791,8 @@ bool revoke_all_granted_roles(THD *thd, TABLE *table, LEX_USER *user_from,
     */
     if (!revoke_role_helper(thd, role_id_str, user_from_str, &user_vert,
                             &role_vert)) {
-      ACL_USER *acl_role = find_acl_user(ref.first.host().c_str(),
-                                         ref.first.user().c_str(), ref.second);
+      auto *acl_role = find_acl_user(ref.first.host().c_str(),
+                                     ref.first.user().c_str(), ref.second);
       assert(acl_role != nullptr);
       update_role_flag_of_acl_user(role_vert, acl_role);
     }
@@ -907,10 +907,10 @@ void create_role_vertex(ACL_USER *role_acl_user) {
   @retval false Success
 */
 
-bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                          LEX_USER *user_from, LEX_USER *user_to) {
-  assert(assert_acl_cache_write_lock(*thd));
-  ACL_USER *acl_user_to =
+  assert(assert_acl_cache_write_lock(thd));
+  auto *acl_user_to =
       find_acl_user(user_to->host.str, user_to->user.str, true);
   if (acl_user_to == nullptr) {
     /* The target user doesn't exist yet? */
@@ -918,21 +918,21 @@ bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
   }
   /* Update default roles */
   std::vector<Role_id> old_roles;
-  Auth_id_ref authid_user_from = create_authid_from(user_from);
-  clear_default_roles(thd, defaults_table, authid_user_from, &old_roles);
+  auto authid_user_from = create_authid_from(user_from);
+  clear_default_roles(&thd, defaults_table, authid_user_from, &old_roles);
   List_of_auth_id_refs new_default_role_ref;
   for (auto &&role : old_roles) {
-    Auth_id_ref authid = create_authid_from(role);
+    auto authid = create_authid_from(role);
     new_default_role_ref.push_back(authid);
   }
-  bool ret = alter_user_set_default_roles(thd, defaults_table, user_to,
+  bool ret = alter_user_set_default_roles(&thd, defaults_table, user_to,
                                           new_default_role_ref);
 
   if (ret) {
     String warning;
-    append_identifier(thd, &warning, user_from->user.str,
+    append_identifier(&thd, &warning, user_from->user.str,
                       user_from->user.length);
-    append_identifier(thd, &warning, user_from->host.str,
+    append_identifier(&thd, &warning, user_from->host.str,
                       user_from->host.length);
     LogErr(WARNING_LEVEL, ER_SQL_AUTHOR_DEFAULT_ROLES_FAIL, warning.c_ptr());
     ret = false;
@@ -942,16 +942,16 @@ bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
   ret = revoke_all_granted_roles(thd, edge_table, user_from, &granted_roles);
   if (!ret) {
     for (auto &&ref : granted_roles) {
-      ACL_USER *acl_role = find_acl_user(ref.first.host().c_str(),
-                                         ref.first.user().c_str(), ref.second);
+      auto *acl_role = find_acl_user(ref.first.host().c_str(),
+                                     ref.first.user().c_str(), ref.second);
       if (acl_role == nullptr) {
         /* An invalid reference was encountered; just ignore it. */
         continue;
       }
       grant_role(acl_role, acl_user_to, ref.second);
-      Auth_id_ref authid_role = create_authid_from(acl_role);
-      Auth_id_ref authid_user = create_authid_from(acl_user_to);
-      ret = modify_role_edges_in_table(thd, edge_table, authid_role,
+      auto authid_role = create_authid_from(acl_role);
+      auto authid_user = create_authid_from(acl_user_to);
+      ret = modify_role_edges_in_table(&thd, edge_table, authid_role,
                                        authid_user, ref.second, false);
       if (ret) break;
     }
@@ -3228,7 +3228,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
                      role->host.str);
             break;
           }
-          revoke_role(&thd, acl_role, acl_user);
+          revoke_role(thd, acl_role, acl_user);
           drop_default_role_policy(
               &thd, tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table,
               create_authid_from(acl_role), create_authid_from(acl_user));

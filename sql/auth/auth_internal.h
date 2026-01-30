@@ -293,10 +293,10 @@ void get_granted_roles(LEX_USER *user, List_of_granted_roles *granted_roles);
 bool drop_default_role_policy(THD *thd, TABLE *table,
                               const Auth_id_ref &default_role_policy,
                               const Auth_id_ref &user);
-void revoke_role(THD *thd, ACL_USER *role, ACL_USER *user);
-bool revoke_all_roles_from_user(THD *thd, TABLE *edge_table,
+void revoke_role(THD &thd, ACL_USER *role, ACL_USER *user);
+bool revoke_all_roles_from_user(THD &thd, TABLE *edge_table,
                                 TABLE *defaults_table, LEX_USER *user);
-bool drop_role(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool drop_role(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                const Auth_id_ref &authid_user);
 bool modify_role_edges_in_table(THD *thd, TABLE *table,
                                 const Auth_id_ref &from_user,
@@ -305,7 +305,7 @@ bool modify_role_edges_in_table(THD *thd, TABLE *table,
 Auth_id_ref create_authid_from(const Role_id &user);
 Auth_id_ref create_authid_from(const LEX_CSTRING &user,
                                const LEX_CSTRING &host);
-bool roles_rename_authid(THD *thd, TABLE *edge_table, TABLE *defaults_table,
+bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                          LEX_USER *user_from, LEX_USER *user_to);
 bool set_and_validate_user_attributes(
     THD *thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
