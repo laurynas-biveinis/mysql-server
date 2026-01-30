@@ -182,24 +182,24 @@ void append_auth_id(const THD &thd, ACL_USER *acl_user, String *str);
 
 /* sql_user_table */
 Access_bitmask get_access(TABLE *form, uint fieldnr, uint *next_field);
-int replace_db_table(THD *thd, TABLE *table, const char *db,
+int replace_db_table(THD &thd, TABLE *table, const char *db,
                      const LEX_USER &combo, Access_bitmask rights,
                      bool revoke_grant, bool all_current_privileges);
-int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
+int replace_proxies_priv_table(THD &thd, TABLE *table, const LEX_USER *user,
                                const LEX_USER *proxied_user,
                                bool with_grant_arg, bool revoke_grant);
-int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
+int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
                          const LEX_USER &combo, List<LEX_COLUMN> &columns,
                          const char *db, const char *table_name,
                          Access_bitmask rights, bool revoke_grant);
-int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
+int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
                         std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
                             *deleted_grant_table,
                         TABLE *table, const LEX_USER &combo, const char *db,
                         const char *table_name, Access_bitmask rights,
                         Access_bitmask col_rights, bool revoke_grant,
                         bool all_current_privileges);
-int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
+int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
                           const LEX_USER &combo, const char *db,
                           const char *routine_name, Acl_type routine_acl_type,
                           Access_bitmask rights, bool revoke_grant,

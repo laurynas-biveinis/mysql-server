@@ -327,7 +327,7 @@ class ACL_USER : public ACL_ACCESS {
                                              long daynr_locked);
     void set_parameters(int password_lock_time_days,
                         uint failed_login_attempts);
-    bool update(THD *thd, bool successful_login, long *ret_days_remaining);
+    bool update(THD &thd, bool successful_login, long *ret_days_remaining);
     Password_locked_state()
         : m_password_lock_time_days(0),
           m_failed_login_attempts(0),

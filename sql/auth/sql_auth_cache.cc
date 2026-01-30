@@ -421,7 +421,7 @@ void ACL_USER::Password_locked_state::set_parameters(
   @retval false account not locked
   @retval true account locked
 */
-bool ACL_USER::Password_locked_state::update(THD *thd, bool successful_login,
+bool ACL_USER::Password_locked_state::update(THD &thd, bool successful_login,
                                              long *ret_days_remaining) {
   /* stop if the user is not tracking failed logins */
   if (!is_active()) return false;
@@ -443,7 +443,7 @@ bool ACL_USER::Password_locked_state::update(THD *thd, bool successful_login,
   long now_day;
   /* fetch the current day */
   MYSQL_TIME tm_now;
-  thd->time_zone()->gmt_sec_to_TIME(&tm_now, thd->query_start_timeval_trunc(6));
+  thd.time_zone()->gmt_sec_to_TIME(&tm_now, thd.query_start_timeval_trunc(6));
   now_day = calc_daynr(tm_now.year, tm_now.month, tm_now.day);
 
   DBUG_EXECUTE_IF("account_lock_daynr_add_one", { now_day += 1; });

@@ -3945,7 +3945,7 @@ static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD &thd,
     long days_remaining = 0;
     assert(acl_user_ptr != nullptr);
     if (acl_user_ptr && acl_user_ptr->password_locked_state.update(
-                            &thd, res == CR_OK, &days_remaining)) {
+                            thd, res == CR_OK, &days_remaining)) {
       const uint failed_logins =
           acl_user_ptr->password_locked_state.get_failed_login_attempts();
       const int blocked_for_days =

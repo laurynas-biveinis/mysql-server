@@ -981,7 +981,7 @@ inline bool compatibility_mode(const THD *thd, uint32_t fix_version) {
     @retval  < 0  Error.
 */
 
-int replace_db_table(THD *thd, TABLE *table, const char *db,
+int replace_db_table(THD &thd, TABLE *table, const char *db,
                      const LEX_USER &combo, Access_bitmask rights,
                      bool revoke_grant, bool all_current_privileges) {
   uint i;
@@ -991,14 +991,14 @@ int replace_db_table(THD *thd, TABLE *table, const char *db,
   int error;
   const char what = (revoke_grant) ? 'N' : 'Y';
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
 
   /* The backward compatibility support, needed as fix of Bug#33897859 (pushed
    * to Mysql 8.3) modifies behavior. To be removed with the next
    * major release.
    */
-  if (compatibility_mode(thd, 80300))
-    return compatibility_replace_db_table(*thd, table, db, combo, rights,
+  if (compatibility_mode(&thd, 80300))
+    return compatibility_replace_db_table(thd, table, db, combo, rights,
                                           revoke_grant);
 
   DBUG_TRACE;
@@ -1048,7 +1048,7 @@ int replace_db_table(THD *thd, TABLE *table, const char *db,
   if (revoke_grant) {
     if (all_current_privileges ? !old_row_exists : nonexisting_rights != 0) {
       /* trying to revoke nonexisting privilege */
-      if (report_missing_user_grant_message(*thd, true, combo.user.str,
+      if (report_missing_user_grant_message(thd, true, combo.user.str,
                                             combo.host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         /* error reported - return error */
@@ -1140,7 +1140,7 @@ table_error:
   @retval  < 0  Error.
 */
 
-int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
+int replace_proxies_priv_table(THD &thd, TABLE *table, const LEX_USER *user,
                                const LEX_USER *proxied_user,
                                bool with_grant_arg, bool revoke_grant) {
   bool old_row_exists = false;
@@ -1148,7 +1148,7 @@ int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
   uchar user_key[MAX_KEY_LENGTH];
   ACL_PROXY_USER new_grant;
   char grantor[USER_HOST_BUFF_SIZE];
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
 
   DBUG_TRACE;
   assert(initialized);
@@ -1167,7 +1167,7 @@ int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
   key_copy(user_key, table->record[0], table->key_info,
            table->key_info->key_length);
 
-  get_grantor(*thd, grantor);
+  get_grantor(thd, grantor);
   error = table->file->ha_index_init(0, true);
   DBUG_EXECUTE_IF("wl7158_replace_proxies_priv_table_1",
                   table->file->ha_index_end();
@@ -1190,7 +1190,7 @@ int replace_proxies_priv_table(THD *thd, TABLE *table, const LEX_USER *user,
     DBUG_PRINT("info", ("Row not found"));
     if (revoke_grant) {  // no row, no revoke
       table->file->ha_index_end();
-      if (report_missing_user_grant_message(*thd, true, user->user.str,
+      if (report_missing_user_grant_message(thd, true, user->user.str,
                                             user->host.str, nullptr,
                                             ER_NONEXISTING_GRANT))
         return 1;
@@ -1288,7 +1288,7 @@ table_error:
                   processing subsequent user specified in the ACL statement.
 */
 
-int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
+int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
                          const LEX_USER &combo, List<LEX_COLUMN> &columns,
                          const char *db, const char *table_name,
                          Access_bitmask rights, bool revoke_grant) {
@@ -1296,7 +1296,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
   int error;
   uchar key[MAX_KEY_LENGTH];
   uint key_prefix_length;
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   DBUG_TRACE;
 
   if (table_intact.check(table, ACL_TABLES::TABLE_COLUMNS_PRIV)) return -1;
@@ -1356,7 +1356,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
       }
 
       if (revoke_grant) {
-        if (report_missing_user_grant_message(*thd, true, combo.user.str,
+        if (report_missing_user_grant_message(thd, true, combo.user.str,
                                               combo.host.str, table_name,
                                               ER_NONEXISTING_TABLE_GRANT))
           result = 1;
@@ -1377,9 +1377,9 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
          * Mysql 8.3) modifies behavior. To be removed with the next
          * major release.
          */
-        if (!compatibility_mode(thd, 80300)) {
+        if (!compatibility_mode(&thd, 80300)) {
           if ((old_column_rights | column_rights) != old_column_rights &&
-              report_missing_user_grant_message(*thd, true, combo.user.str,
+              report_missing_user_grant_message(thd, true, combo.user.str,
                                                 combo.host.str, table_name,
                                                 ER_NONEXISTING_TABLE_GRANT)) {
             result = 1;
@@ -1394,7 +1394,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
     }
 
     my_timeval tm;
-    tm = thd->query_start_timeval_trunc(0);
+    tm = thd.query_start_timeval_trunc(0);
     table->field[5]->store_timestamp(&tm);
 
     table->field[6]->store((longlong)get_rights_for_column(column_rights),
@@ -1445,7 +1445,7 @@ int replace_column_table(THD *thd, GRANT_TABLE *g_t, TABLE *table,
         goto end;
       }
       grant_column =
-          new (thd->mem_root) GRANT_COLUMN(column->column, column_rights);
+          new (thd.mem_root) GRANT_COLUMN(column->column, column_rights);
       g_t->hash_columns.emplace(
           grant_column->column,
           unique_ptr_destroy_only<GRANT_COLUMN>(grant_column));
@@ -1565,7 +1565,7 @@ end:
 */
 
 static int compatibility_replace_table_table(
-    THD *thd, GRANT_TABLE *grant_table,
+    THD &thd, GRANT_TABLE *grant_table,
     std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
         *deleted_grant_table,
     TABLE *table, const LEX_USER &combo, const char *db, const char *table_name,
@@ -1575,14 +1575,14 @@ static int compatibility_replace_table_table(
   int error = 0;
   Access_bitmask store_table_rights, store_col_rights;
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   DBUG_TRACE;
 
-  assert(thd->variables.original_server_version < 80300);
+  assert(thd.variables.original_server_version < 80300);
 
   if (table_intact.check(table, ACL_TABLES::TABLE_TABLES_PRIV)) return -1;
 
-  get_grantor(*thd, grantor);
+  get_grantor(thd, grantor);
   /*
     The following should always succeed as new users are created before
     this function is called!
@@ -1618,7 +1618,7 @@ static int compatibility_replace_table_table(
       the user has modified the grant tables directly.
     */
     if (revoke_grant) {  // no row, no revoke
-      if (report_missing_user_grant_message(*thd, true, combo.user.str,
+      if (report_missing_user_grant_message(thd, true, combo.user.str,
                                             combo.host.str, table_name,
                                             ER_NONEXISTING_TABLE_GRANT))
         return 1;
@@ -1649,7 +1649,7 @@ static int compatibility_replace_table_table(
   table->field[4]->store(grantor, strlen(grantor), system_charset_info);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[5]->store_timestamp(&tm);
 
   table->field[6]->store((longlong)store_table_rights, true);
@@ -1729,7 +1729,7 @@ table_error:
 
 */
 
-int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
+int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
                         std::unique_ptr<GRANT_TABLE, Destroy_only<GRANT_TABLE>>
                             *deleted_grant_table,
                         TABLE *table, const LEX_USER &combo, const char *db,
@@ -1742,13 +1742,13 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
   Access_bitmask store_table_rights, store_col_rights;
   Access_bitmask old_table_rights, old_col_rights;
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
 
   /* The backward compatibility support, needed as fix of Bug#34063709 (pushed
    * to Mysql 8.3) modifies behavior. To be removed with the next
    * major release.
    */
-  if (compatibility_mode(thd, 80300))
+  if (compatibility_mode(&thd, 80300))
     return compatibility_replace_table_table(
         thd, grant_table, deleted_grant_table, table, combo, db, table_name,
         rights, col_rights, revoke_grant);
@@ -1756,7 +1756,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
 
   if (table_intact.check(table, ACL_TABLES::TABLE_TABLES_PRIV)) return -1;
 
-  get_grantor(*thd, grantor);
+  get_grantor(thd, grantor);
   /*
     The following should always succeed as new users are created before
     this function is called!
@@ -1809,7 +1809,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
     /* column rights are already fixed in mysql_table_grant */
     if (all_current_privileges ? !old_row_exists : revoking_not_granted) {
       /* trying to revoke nonexisting privilege */
-      if (report_missing_user_grant_message(*thd, true, combo.user.str,
+      if (report_missing_user_grant_message(thd, true, combo.user.str,
                                             combo.host.str, table_name,
                                             ER_NONEXISTING_TABLE_GRANT))
         return 1;
@@ -1823,7 +1823,7 @@ int replace_table_table(THD *thd, GRANT_TABLE *grant_table,
   table->field[4]->store(grantor, strlen(grantor), system_charset_info);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[5]->store_timestamp(&tm);
 
   table->field[6]->store((longlong)store_table_rights, true);
@@ -1901,7 +1901,7 @@ table_error:
   continue processing subsequent user specified in the ACL statement.
 */
 
-int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
+int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
                           const LEX_USER &combo, const char *db,
                           const char *routine_name, Acl_type routine_acl_type,
                           Access_bitmask rights, bool revoke_grant,
@@ -1913,7 +1913,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
   int old_row_exists = 1;
   int error = 0;
   Access_bitmask store_proc_rights;
-  Acl_table_intact table_intact(thd);
+  Acl_table_intact table_intact(&thd);
   uchar user_key[MAX_KEY_LENGTH];
   DBUG_TRACE;
 
@@ -1924,7 +1924,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
 
   if (table_intact.check(table, ACL_TABLES::TABLE_PROCS_PRIV)) return -1;
 
-  get_grantor(*thd, grantor);
+  get_grantor(thd, grantor);
   /*
     New users are created before this function is called.
 
@@ -1971,7 +1971,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
       the user has modified the grant tables directly.
     */
     if (revoke_grant) {  // no row, no revoke
-      if (report_missing_user_grant_message(*thd, true, combo.user.str,
+      if (report_missing_user_grant_message(thd, true, combo.user.str,
                                             combo.host.str, routine_name,
                                             ER_NONEXISTING_PROC_GRANT))
         return 1;
@@ -1993,10 +1993,10 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
        * support, needed as fix of Bug#34063709 (pushed to Mysql 8.3)
        * modifies behavior. To be removed with the next major release.
        */
-      if (!compatibility_mode(thd, 80300)) {
+      if (!compatibility_mode(&thd, 80300)) {
         if (!all_current_privileges &&
             (old_rights | store_proc_rights) != old_rights &&
-            report_missing_user_grant_message(*thd, true, combo.user.str,
+            report_missing_user_grant_message(thd, true, combo.user.str,
                                               combo.host.str, routine_name,
                                               ER_NONEXISTING_PROC_GRANT)) {
           return 1;
@@ -2013,7 +2013,7 @@ int replace_routine_table(THD *thd, GRANT_NAME *grant_name, TABLE *table,
   table->field[6]->store((longlong)store_proc_rights, true);
 
   my_timeval tm;
-  tm = thd->query_start_timeval_trunc(0);
+  tm = thd.query_start_timeval_trunc(0);
   table->field[7]->store_timestamp(&tm);
 
   rights = fix_rights_for_procedure(store_proc_rights);
