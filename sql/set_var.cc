@@ -2041,7 +2041,7 @@ set_var_password::~set_var_password() {
 */
 int set_var_password::check(THD *thd) {
   /* Returns 1 as the function sends error to client */
-  return check_change_password(thd, user->host.str, user->user.str,
+  return check_change_password(*thd, user->host.str, user->user.str,
                                retain_current_password)
              ? 1
              : 0;
@@ -2064,7 +2064,7 @@ int set_var_password::update(THD *thd) {
     str_generated_password = thd->mem_strdup(generated_password.c_str());
   }
   /* Returns 1 as the function sends error to client */
-  auto res = change_password(thd, user, password, current_password,
+  auto res = change_password(*thd, user, password, current_password,
                              retain_current_password)
                  ? 1
                  : 0;

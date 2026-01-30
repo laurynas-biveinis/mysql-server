@@ -738,9 +738,9 @@ bool acl_check_host(THD *thd, const char *host, const char *ip);
 /* sql_user */
 void log_user(THD *thd, String *str, LEX_USER *user, bool comma,
               const char *reason);
-bool check_change_password(THD *thd, const char *host, const char *user,
+bool check_change_password(THD &thd, const char *host, const char *user,
                            bool retain_current_password);
-bool change_password(THD *thd, LEX_USER *user, const char *password,
+bool change_password(THD &thd, LEX_USER *user, const char *password,
                      const char *current_password,
                      bool retain_current_password);
 bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
@@ -749,7 +749,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists);
 bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
                      bool drop_role);
 bool mysql_rename_user(THD &thd, List<LEX_USER> &list);
-bool acl_can_access_user(THD *thd, LEX_USER *user);
+bool acl_can_access_user(THD &thd, LEX_USER *user);
 
 /* sql_auth_cache */
 void init_acl_memory();

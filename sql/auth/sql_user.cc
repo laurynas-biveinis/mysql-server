@@ -162,19 +162,18 @@ enum enum_acl_lists {
   LIB_PRIVILEGES_HASH,
 };
 
-bool check_change_password(THD *thd, const char *host, const char *user,
+bool check_change_password(THD &thd, const char *host, const char *user,
                            bool retain_current_password) {
-  Security_context *sctx;
   assert(initialized);
-  sctx = thd->security_context();
-  if (!thd->slave_thread &&
+  auto *sctx = thd.security_context();
+  if (!thd.slave_thread &&
       (strcmp(sctx->user().str, user) ||
        my_strcasecmp(system_charset_info, host, sctx->priv_host().str))) {
     if (sctx->password_expired()) {
       my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
       return true;
     }
-    if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+    if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                      true, false))
       return true;
 
@@ -182,7 +181,7 @@ bool check_change_password(THD *thd, const char *host, const char *user,
   }
 
   if (retain_current_password) {
-    if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+    if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                      true, true) &&
         !(sctx->check_access(CREATE_USER_ACL, consts::mysql)) &&
         !(sctx->has_global_grant(STRING_WITH_LEN("APPLICATION_PASSWORD_ADMIN"))
@@ -193,8 +192,8 @@ bool check_change_password(THD *thd, const char *host, const char *user,
     }
   }
 
-  if (!thd->slave_thread && likely((get_server_state() == SERVER_OPERATING)) &&
-      !strcmp(thd->security_context()->priv_user().str, "")) {
+  if (!thd.slave_thread && likely((get_server_state() == SERVER_OPERATING)) &&
+      !strcmp(thd.security_context()->priv_user().str, "")) {
     my_error(ER_PASSWORD_ANONYMOUS_USER, MYF(0));
     return true;
   }
@@ -214,19 +213,19 @@ bool check_change_password(THD *thd, const char *host, const char *user,
 
   @sa @ref Item_func_can_access_user, @ref dd::system_views::User_attributes
 */
-bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
+bool acl_can_access_user(THD &thd, LEX_USER *user_arg) {
   /* if ACL is not initialized show everything */
   if (!initialized) return true;
 
   /* show everything if slave thread */
-  if (thd->slave_thread) return true;
+  if (thd.slave_thread) return true;
 
-  LEX_USER *user = get_current_user(*thd, user_arg);
+  auto *user = get_current_user(thd, user_arg);
 
   /* hide the rows whose user can't be inited */
   if (!user) return false;
 
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   /* show if it's the same user */
   if (!strcmp(sctx->priv_user().str, user->user.str) &&
@@ -235,12 +234,12 @@ bool acl_can_access_user(THD *thd, LEX_USER *user_arg) {
     return true;
 
   /* show if the current user has UPDATE on mysql.* */
-  if (!check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
+  if (!check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr, nullptr,
                     true, true))
     return true;
 
   /* show if the current user has SELECT on mysql.* */
-  if (!check_access(*thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr,
+  if (!check_access(thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr,
                     true, true))
     return true;
 
@@ -2080,7 +2079,7 @@ bool set_and_validate_user_attributes(
    @retval 1 ERROR; In this case the error is sent to the client.
 */
 
-bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
+bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
                      const char *current_password,
                      bool retain_current_password) {
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
@@ -2095,7 +2094,7 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
   std::string authentication_plugin;
   bool is_role;
   int ret;
-  const sql_mode_t old_sql_mode = thd->variables.sql_mode;
+  const sql_mode_t old_sql_mode = thd.variables.sql_mode;
 
   DBUG_TRACE;
   assert(lex_user && lex_user->host.str);
@@ -2108,39 +2107,39 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
                             retain_current_password))
     return true;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
 
     if (!acl_cache_lock.lock()) {
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     table = tables[ACL_TABLES::TABLE_USER].table;
 
-    ACL_USER *acl_user =
+    auto *acl_user =
         find_acl_user(lex_user->host.str, lex_user->user.str, true);
     if (acl_user == nullptr) {
       my_error(ER_PASSWORD_NO_MATCH, MYF(0));
-      commit_and_close_mysql_tables(thd);
+      commit_and_close_mysql_tables(&thd);
       return true;
     }
 
     assert(acl_user->plugin.length != 0);
     is_role = acl_user->is_role;
 
-    if (!(combo = (LEX_USER *)LEX_USER::alloc(thd))) return true;
+    if (!(combo = (LEX_USER *)LEX_USER::alloc(&thd))) return true;
 
     combo->user.str = lex_user->user.str;
     combo->host.str = lex_user->host.str;
@@ -2149,11 +2148,11 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     combo->first_factor_auth_info.plugin.str = acl_user->plugin.str;
     combo->first_factor_auth_info.plugin.length = acl_user->plugin.length;
 
-    lex_string_strmake(thd->mem_root, &combo->user, combo->user.str,
+    lex_string_strmake(thd.mem_root, &combo->user, combo->user.str,
                        strlen(combo->user.str));
-    lex_string_strmake(thd->mem_root, &combo->host, combo->host.str,
+    lex_string_strmake(thd.mem_root, &combo->host, combo->host.str,
                        strlen(combo->host.str));
-    lex_string_strmake(thd->mem_root, &combo->first_factor_auth_info.plugin,
+    lex_string_strmake(thd.mem_root, &combo->first_factor_auth_info.plugin,
                        combo->first_factor_auth_info.plugin.str,
                        strlen(combo->first_factor_auth_info.plugin.str));
     optimize_plugin_compare_by_pointer(&combo->first_factor_auth_info.plugin);
@@ -2171,12 +2170,12 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     combo->first_factor_auth_info.has_password_generator = false;
 
     /* set default values */
-    thd->lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
-    memset(&(thd->lex->mqh), 0, sizeof(thd->lex->mqh));
-    thd->lex->alter_password.cleanup();
+    thd.lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
+    memset(&(thd.lex->mqh), 0, sizeof(thd.lex->mqh));
+    thd.lex->alter_password.cleanup();
 
     const bool is_privileged_user =
-        is_privileged_user_for_credential_change(thd);
+        is_privileged_user_for_credential_change(&thd);
     /*
       Change_password() only sets the password for one user at a time and
       it does not support the generation of random passwords. Instead it's
@@ -2189,7 +2188,7 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     */
     Userhostpassword_list dummy;
     if (set_and_validate_user_attributes(
-            thd, combo, what_to_set, is_privileged_user, false,
+            &thd, combo, what_to_set, is_privileged_user, false,
             &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
             "SET PASSWORD", dummy)) {
       authentication_plugin.assign(combo->first_factor_auth_info.plugin.str);
@@ -2201,20 +2200,20 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
     // unless the password was randomly generated in which case the
     // plain text password will live on in the calling function for the
     // purpose of returning it to the client.
-    thd->lex->contains_plaintext_password = false;
+    thd.lex->contains_plaintext_password = false;
     authentication_plugin.assign(combo->first_factor_auth_info.plugin.str);
-    thd->variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
+    thd.variables.sql_mode &= ~MODE_PAD_CHAR_TO_FULL_LENGTH;
 
-    ret = replace_user_table(thd, table, combo, 0, false, false, what_to_set,
+    ret = replace_user_table(&thd, table, combo, 0, false, false, what_to_set,
                              nullptr, acl_user->m_mfa);
-    thd->variables.sql_mode = old_sql_mode;
+    thd.variables.sql_mode = old_sql_mode;
 
     if (ret) {
       result = true;
       goto end;
     }
-    if (!update_sctx_cache(thd->security_context(), acl_user, false) &&
-        thd->security_context()->password_expired()) {
+    if (!update_sctx_cache(thd.security_context(), acl_user, false) &&
+        thd.security_context()->password_expired()) {
       /* the current user is not the same as the user we operate on */
       my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
       result = true;
@@ -2233,12 +2232,12 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
   end:
 
     User_params user_params(&users);
-    commit_result = log_and_commit_acl_ddl(thd, transactional_tables, &users,
+    commit_result = log_and_commit_acl_ddl(&thd, transactional_tables, &users,
                                            &user_params, false, !result);
 
     mysql_event_tracking_authentication_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
-        thd->is_error() || result, lex_user->user.str, lex_user->host.str,
+        &thd, AUDIT_EVENT(EVENT_TRACKING_AUTHENTICATION_CREDENTIAL_CHANGE),
+        thd.is_error() || result, lex_user->user.str, lex_user->host.str,
         authentication_plugin.c_str(), is_role, nullptr, nullptr);
   } /* Critical section */
 
@@ -2246,7 +2245,7 @@ bool change_password(THD *thd, LEX_USER *lex_user, const char *new_password,
   if (!(result || commit_result)) {
     List<LEX_USER> user_list;
     user_list.push_back(lex_user);
-    acl_notify_htons(thd, SQLCOM_SET_PASSWORD, &user_list, &users);
+    acl_notify_htons(&thd, SQLCOM_SET_PASSWORD, &user_list, &users);
   }
 
   return result || commit_result;
