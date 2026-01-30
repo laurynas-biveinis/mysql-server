@@ -2348,7 +2348,7 @@ static bool fill_triggers_from_dd(THD &thd, TABLE_SHARE *share,
   if (tab_obj->has_trigger()) {
     share->triggers = new (&share->mem_root) List<Trigger>;
     if (share->triggers == nullptr) return true;  // OOM
-    if (dd::load_triggers(&thd, &share->mem_root, share->db.str,
+    if (dd::load_triggers(thd, &share->mem_root, share->db.str,
                           share->table_name.str, *tab_obj, share->triggers))
       return true;  // OOM.
   }

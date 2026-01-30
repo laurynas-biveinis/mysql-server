@@ -1212,7 +1212,7 @@ bool invalid_triggers(THD *thd, const char *schema_name,
                       const dd::Table &table) {
   if (!table.has_trigger()) return false;
   List<::Trigger> triggers;
-  if (dd::load_triggers(thd, thd->mem_root, schema_name, table.name().c_str(),
+  if (dd::load_triggers(*thd, thd->mem_root, schema_name, table.name().c_str(),
                         table, &triggers))
     return true;
   for (auto &t : triggers) {

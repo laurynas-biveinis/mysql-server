@@ -259,7 +259,7 @@ bool Table_trigger_dispatcher::create_trigger(
     return true;
   }
 
-  return dd::create_trigger(thd, t, lex->sphead->m_trg_chistics.ordering_clause,
+  return dd::create_trigger(*thd, t, lex->sphead->m_trg_chistics.ordering_clause,
                             lex->sphead->m_trg_chistics.anchor_trigger_name);
 }
 
