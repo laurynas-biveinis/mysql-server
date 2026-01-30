@@ -131,7 +131,7 @@ static Item *FindReplacementItem(Item *item,
 }
 
 Item *FindReplacementOrReplaceMaterializedItems(
-    THD *thd, Item *item, const Func_ptr_array &items_to_copy,
+    THD &thd, Item *item, const Func_ptr_array &items_to_copy,
     bool need_exact_match, Func_ptr_array *agg_items_to_copy) {
   Item *replacement =
       FindReplacementItem(item, items_to_copy, need_exact_match);
@@ -184,18 +184,18 @@ Item *FindReplacementOrReplaceMaterializedItems(
   return item;
 }
 
-void ReplaceMaterializedItems(THD *thd, Item *item,
+void ReplaceMaterializedItems(THD &thd, Item *item,
                               const Func_ptr_array &items_to_copy,
                               bool need_exact_match, bool window_frame_buffer) {
   bool modified = false;
   const auto replace_functor =
-      [thd, &modified, &items_to_copy, need_exact_match,
+      [&thd, &modified, &items_to_copy, need_exact_match,
        window_frame_buffer](Item *sub_item) -> ReplaceResult {
     Item *replacement = FindReplacementItem(sub_item->real_item(),
                                             items_to_copy, need_exact_match);
     if (replacement != nullptr) {
       if (window_frame_buffer) {
-        replacement = possibly_outerize_replacement(*thd, sub_item, replacement);
+        replacement = possibly_outerize_replacement(thd, sub_item, replacement);
       }
       modified = true;
       // We want to avoid losing the was_null information for items having
@@ -204,7 +204,7 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
       if (sub_item->type() == Item::REF_ITEM) {
         if (Item_ref *ref_item = down_cast<Item_ref *>(sub_item);
             ref_item->ref_type() == Item_ref::NULL_HELPER_REF) {
-          Item **ref_replacement = new (thd->mem_root)(Item *);
+          Item **ref_replacement = new (thd.mem_root)(Item *);
           *ref_replacement = replacement;
           Item_ref_null_helper *null_helper =
               down_cast<Item_ref_null_helper *>(ref_item);
@@ -218,10 +218,10 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
   };
 
   if (window_frame_buffer) {
-    LEX::Splitting_window_expression s(thd->lex, true);
-    WalkAndReplace(thd, item, std::move(replace_functor));
+    LEX::Splitting_window_expression s(thd.lex, true);
+    WalkAndReplace(&thd, item, std::move(replace_functor));
   } else {
-    WalkAndReplace(thd, item, std::move(replace_functor));
+    WalkAndReplace(&thd, item, std::move(replace_functor));
   }
 
   // If the item was modified to reference temporary tables, we need to update
@@ -231,12 +231,12 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
   }
 }
 
-Item *ReplaceSetVarItem(THD *thd, Item *item, Item *new_item) {
+Item *ReplaceSetVarItem(THD &thd, Item *item, Item *new_item) {
   Item_func_set_user_var *suv =
-      new Item_func_set_user_var(thd, (Item_func_set_user_var *)item);
+      new Item_func_set_user_var(&thd, (Item_func_set_user_var *)item);
 
   if (!suv || !new_item) return nullptr;  // Memory issue.
-  mem_root_deque<Item *> list(thd->mem_root);
+  mem_root_deque<Item *> list(thd.mem_root);
   if (list.push_back(new_item)) return nullptr;
   if (suv->set_arguments(&list, true)) return nullptr;
   return suv;

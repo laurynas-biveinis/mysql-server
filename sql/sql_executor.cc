@@ -4491,7 +4491,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
           We do not perform the special handling for tmp tables used for
           windowing, though.
         */
-        new_item = ReplaceSetVarItem(&thd, item, new Item_field(field));
+        new_item = ReplaceSetVarItem(thd, item, new Item_field(field));
         if (new_item == nullptr) return true;
       } else
         new_item = item;

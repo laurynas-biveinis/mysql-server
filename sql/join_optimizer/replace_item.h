@@ -61,7 +61,7 @@ using Func_ptr_array = Mem_root_array<Func_ptr>;
 
  */
 Item *FindReplacementOrReplaceMaterializedItems(
-    THD *thd, Item *item, const Func_ptr_array &items_to_copy,
+    THD &thd, Item *item, const Func_ptr_array &items_to_copy,
     bool need_exact_match, Func_ptr_array *agg_items_to_copy = nullptr);
 
 /**
@@ -70,7 +70,7 @@ Item *FindReplacementOrReplaceMaterializedItems(
   ie., we are replacing source items in items_to_copy and don't want to
   replace an item with its own output.
  */
-void ReplaceMaterializedItems(THD *thd, Item *item,
+void ReplaceMaterializedItems(THD &thd, Item *item,
                               const Func_ptr_array &items_to_copy,
                               bool need_exact_match,
                               bool window_frame_buffer = false);
@@ -94,6 +94,6 @@ void ReplaceMaterializedItems(THD *thd, Item *item,
   TODO: remove this function cf. deprecated setting of variable in
   expressions when it is finally disallowed.
  */
-Item *ReplaceSetVarItem(THD *thd, Item *item, Item *new_item);
+Item *ReplaceSetVarItem(THD &thd, Item *item, Item *new_item);
 
 #endif  // SQL_JOIN_OPTIMIZER_REPLACE_ITEM_H

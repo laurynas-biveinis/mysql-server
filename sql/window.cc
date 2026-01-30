@@ -1553,7 +1553,7 @@ void Window::apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
        {&m_partition_items, &m_order_by_items}) {
     for (Cached_item *&ci : *cached_items) {
       auto *item = FindReplacementOrReplaceMaterializedItems(
-          &thd, unwrap(ci->get_item()), items_to_copy,
+          thd, unwrap(ci->get_item()), items_to_copy,
           /*need_exact_match=*/true);
       thd.change_item_tree(ci->get_item_ptr(), item);
     }
@@ -1569,13 +1569,13 @@ void Window::apply_temp_table(THD &thd, const Func_ptr_array &items_to_copy,
     for (Arg_comparator &cmp : m_comparators[i]) {
       auto **left_ptr = cmp.get_left_ptr();
       auto *new_item = FindReplacementOrReplaceMaterializedItems(
-          &thd, unwrap(*left_ptr), items_to_copy,
+          thd, unwrap(*left_ptr), items_to_copy,
           /*need_exact_match=*/true);
       thd.change_item_tree(left_ptr, new_item);
 
       auto *cache = FindCacheInComparator(cmp);
       auto *new_cache_item = FindReplacementOrReplaceMaterializedItems(
-          &thd, unwrap(cache->get_example()), items_to_copy,
+          thd, unwrap(cache->get_example()), items_to_copy,
           /*need_exact_match=*/true);
       thd.change_item_tree(cache->get_example_ptr(), new_cache_item);
     }

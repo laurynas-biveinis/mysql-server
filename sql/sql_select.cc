@@ -4414,7 +4414,7 @@ bool CreateFramebufferTable(
   // 1 + SUM(<temporary>.x) OVER w.
   for (Func_ptr &ptr : *mapping_from_source_to_window_output) {
     if (ptr.func()->has_wf()) {
-      ReplaceMaterializedItems(thd, ptr.func(),
+      ReplaceMaterializedItems(*thd, ptr.func(),
                                *mapping_from_source_to_window_output,
                                /*need_exact_match=*/false,
                                /*window_frame_buffer*/ true);

@@ -323,7 +323,7 @@ void ReplaceSelectListWithTempTableFields(
 
   for (Item *item : *join->fields) {
     fields->push_back(FindReplacementOrReplaceMaterializedItems(
-        &thd, item, items_to_copy,
+        thd, item, items_to_copy,
         /*need_exact_match=*/true, agg_items_to_copy));
   }
   join->fields = fields;
@@ -379,7 +379,7 @@ void ReplaceOrderItemsWithTempTableFields(THD &thd, ORDER *order,
                                           const Func_ptr_array &items_to_copy) {
   for (; order != nullptr; order = order->next) {
     auto *temp_field_item = FindReplacementOrReplaceMaterializedItems(
-        &thd, *order->item, items_to_copy, /*need_exact_match=*/true);
+        thd, *order->item, items_to_copy, /*need_exact_match=*/true);
     if (temp_field_item != *order->item) {
       // *order->item points into a memory area (the “base ref slice”)
       // where HAVING might expect to find items _not_ pointing into the
@@ -541,7 +541,7 @@ bool UpdateReferencesToMaterializedItems(
     for (const Func_ptr_array *earlier_replacement : *applied_replacements) {
       for (Func_ptr &func : *temp_table_param->items_to_copy) {
         func.set_func(FindReplacementOrReplaceMaterializedItems(
-            &thd, func.func(), *earlier_replacement,
+            thd, func.func(), *earlier_replacement,
             /*need_exact_match=*/true));
       }
     }
@@ -604,14 +604,14 @@ bool UpdateReferencesToMaterializedItems(
       // see through it and don't require exact match.
       const bool need_exact_match = !after_aggregation;
       path->filter().condition = FindReplacementOrReplaceMaterializedItems(
-          &thd, path->filter().condition, *earlier_replacement,
+          thd, path->filter().condition, *earlier_replacement,
           need_exact_match);
     }
   } else if (path->type == AccessPath::REMOVE_DUPLICATES) {
     for (Item *&group_item : path->remove_duplicates().group_items()) {
       for (const Func_ptr_array *earlier_replacement : *applied_replacements) {
         group_item = FindReplacementOrReplaceMaterializedItems(
-            &thd, group_item, *earlier_replacement,
+            thd, group_item, *earlier_replacement,
             /*need_exact_match=*/true);
       }
     }
@@ -729,7 +729,7 @@ void FinalizeWindowPath(
       // this replacement, or a less strict version, is done in
       // CreateFramebufferTable().)
       if (func.should_copy(CFT_HAS_WF) || func.should_copy(CFT_WF)) {
-        ReplaceMaterializedItems(&thd, func.func(),
+        ReplaceMaterializedItems(thd, func.func(),
                                  *temp_table_param->items_to_copy,
                                  /*need_exact_match=*/true);
       }
@@ -965,7 +965,7 @@ bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block) {
               thd.change_item_tree(
                   ci.get_item_ptr(),
                   FindReplacementOrReplaceMaterializedItems(
-                      &thd, ci.get_item(), *earlier_replacement,
+                      thd, ci.get_item(), *earlier_replacement,
                       /*need_exact_match=*/true));
             }
           }
