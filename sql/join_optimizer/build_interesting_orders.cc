@@ -108,7 +108,7 @@ static int AddFunctionalDependencyFromCondition(
     fd.tail = orderings->GetHandle(isnull->arguments()[0]);
     fd.always_active = always_active;
 
-    return orderings->AddFunctionalDependency(&thd, fd);
+    return orderings->AddFunctionalDependency(thd, fd);
   }
 
   if (down_cast<Item_func *>(condition)->functype() != Item_func::EQ_FUNC) {
@@ -143,7 +143,7 @@ static int AddFunctionalDependencyFromCondition(
     fd.tail = orderings->GetHandle(left);
     fd.always_active = always_active;
 
-    return orderings->AddFunctionalDependency(&thd, fd);
+    return orderings->AddFunctionalDependency(thd, fd);
   } else if (!equality_has_no_implicit_casts(eq, left, right)) {
     // This is not a true equivalence; there is an implicit cast involved
     // that is potentially information-losing, so ordering by one will not
@@ -162,7 +162,7 @@ static int AddFunctionalDependencyFromCondition(
     fd.always_active = always_active;
 
     // Takes a copy if needed, so the stack reference is safe.
-    return orderings->AddFunctionalDependency(&thd, fd);
+    return orderings->AddFunctionalDependency(thd, fd);
   }
 }
 
@@ -303,7 +303,7 @@ static void CollectFunctionalDependenciesFromUniqueIndexes(
         Field *field = table->field[field_idx];
         if (!field->part_of_key_not_extended.is_set(key_idx)) {
           fd.tail = orderings->GetHandle(field);
-          orderings->AddFunctionalDependency(&thd, fd);
+          orderings->AddFunctionalDependency(thd, fd);
         }
       }
     }
@@ -363,7 +363,7 @@ static int AddOrdering(THD &thd, Ordering ordering, bool used_at_end,
     return 0;
   }
 
-  return orderings->AddOrdering(&thd, ordering, /*interesting=*/true,
+  return orderings->AddOrdering(thd, ordering, /*interesting=*/true,
                                 used_at_end, homogenize_tables);
 }
 
@@ -486,7 +486,7 @@ static void CollectOrderingsFromSpatialIndex(
             Ordering::Elements elements{&order_element, 1};
 
             index_info.forward_order = orderings->AddOrdering(
-                &thd, Ordering(elements, Ordering::Kind::kOrder),
+                thd, Ordering(elements, Ordering::Kind::kOrder),
                 /*interesting=*/false,
                 /*used_at_end=*/true, /*homogenize_tables=*/0);
             spatial_indexes->push_back(index_info);
@@ -709,7 +709,7 @@ void BuildInterestingOrders(
       Trace(&thd) << "\nNo interesting orders found. Not collecting functional "
                      "dependencies.\n\n";
     }
-    orderings->Build(&thd);
+    orderings->Build(thd);
     return;
   }
 
@@ -750,7 +750,7 @@ void BuildInterestingOrders(
                                                             : ORDER_ASC;
     }
     index_info.forward_order = orderings->AddOrdering(
-        &thd, Ordering(elements, Ordering::Kind::kOrder), /*interesting=*/false,
+        thd, Ordering(elements, Ordering::Kind::kOrder), /*interesting=*/false,
         /*used_at_end=*/true, /*homogenize_tables=*/0);
 
     // And now the reverse, if the index allows it.
@@ -766,7 +766,7 @@ void BuildInterestingOrders(
         }
       }
       index_info.reverse_order = orderings->AddOrdering(
-          &thd, Ordering(elements, Ordering::Kind::kOrder),
+          thd, Ordering(elements, Ordering::Kind::kOrder),
           /*interesting=*/false,
           /*used_at_end=*/true, /*homogenize_tables=*/0);
 
@@ -781,7 +781,7 @@ void BuildInterestingOrders(
       } else {
         index_info.reverse_order_without_extended_key_parts =
             orderings->AddOrdering(
-                &thd,
+                thd,
                 Ordering(elements.prefix(user_defined_key_parts),
                          Ordering::Kind::kOrder),
                 /*interesting=*/false,
@@ -807,7 +807,7 @@ void BuildInterestingOrders(
     OrderElement order_element{item, ORDER_DESC};
     Ordering::Elements elements{&order_element, 1};
     info.order = orderings->AddOrdering(
-        &thd, Ordering(elements, Ordering::Kind::kOrder), /*interesting=*/false,
+        thd, Ordering(elements, Ordering::Kind::kOrder), /*interesting=*/false,
         /*used_at_end=*/true,
         /*homogenize_tables=*/0);
   }
@@ -849,7 +849,7 @@ void BuildInterestingOrders(
   }
   orderings->SetRollup(join->rollup_state != JOIN::RollupState::NONE);
 
-  orderings->Build(&thd);
+  orderings->Build(thd);
 
   if (*order_by_ordering_idx != -1) {
     *order_by_ordering_idx =

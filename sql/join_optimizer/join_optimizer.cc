@@ -9295,7 +9295,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
 
   // Collect interesting orders from ORDER BY, GROUP BY, semijoins and windows.
   // See BuildInterestingOrders() for more detailed information.
-  LogicalOrderings orderings(thd);
+  LogicalOrderings orderings(*thd);
   Mem_root_array<SortAheadOrdering> sort_ahead_orderings(thd->mem_root);
   Mem_root_array<ActiveIndexInfo> active_indexes(thd->mem_root);
   Mem_root_array<SpatialDistanceScanInfo> spatial_indexes(thd->mem_root);

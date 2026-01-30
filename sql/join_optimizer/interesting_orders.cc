@@ -190,14 +190,14 @@ bool Ordering::Valid() const {
   return false;
 }
 
-LogicalOrderings::LogicalOrderings(THD *thd)
-    : m_items(thd->mem_root),
-      m_orderings(thd->mem_root),
-      m_fds(thd->mem_root),
-      m_states(thd->mem_root),
-      m_dfsm_states(thd->mem_root),
-      m_dfsm_edges(thd->mem_root),
-      m_elements_pool(thd->mem_root) {
+LogicalOrderings::LogicalOrderings(THD &thd)
+    : m_items(thd.mem_root),
+      m_orderings(thd.mem_root),
+      m_fds(thd.mem_root),
+      m_states(thd.mem_root),
+      m_dfsm_states(thd.mem_root),
+      m_dfsm_edges(thd.mem_root),
+      m_elements_pool(thd.mem_root) {
   GetHandle(static_cast<Item *>(nullptr));  // Always has the zero handle.
 
   // Add the empty ordering/grouping.
@@ -212,7 +212,7 @@ LogicalOrderings::LogicalOrderings(THD *thd)
   m_fds.push_back(decay_fd);
 }
 
-int LogicalOrderings::AddOrderingInternal(THD *thd, Ordering order,
+int LogicalOrderings::AddOrderingInternal(THD &thd, Ordering order,
                                           OrderingWithInfo::Type type,
                                           bool used_at_end,
                                           table_map homogenize_tables) {
@@ -260,14 +260,14 @@ int LogicalOrderings::AddOrderingInternal(THD *thd, Ordering order,
     }
   }
 
-  m_orderings.push_back(OrderingWithInfo{order.Clone(thd->mem_root), type,
+  m_orderings.push_back(OrderingWithInfo{order.Clone(thd.mem_root), type,
                                          used_at_end, homogenize_tables});
   m_longest_ordering = std::max<int>(m_longest_ordering, order.size());
 
   return m_orderings.size() - 1;
 }
 
-int LogicalOrderings::AddFunctionalDependency(THD *thd,
+int LogicalOrderings::AddFunctionalDependency(THD &thd,
                                               FunctionalDependency fd) {
   assert(!m_built);
 
@@ -293,25 +293,25 @@ int LogicalOrderings::AddFunctionalDependency(THD *thd,
     }
   }
 
-  fd.head = fd.head.Clone(thd->mem_root);
+  fd.head = fd.head.Clone(thd.mem_root);
   m_fds.push_back(fd);
   return m_fds.size() - 1;
 }
 
-void LogicalOrderings::Build(THD *thd) {
+void LogicalOrderings::Build(THD &thd) {
   // If we have no interesting orderings or groupings, just create a DFSM
   // directly with a single state for the empty ordering.
   if (m_orderings.size() == 1) {
     m_dfsm_states.reserve(1);
     m_dfsm_states.emplace_back();
     DFSMState &initial = m_dfsm_states.back();
-    initial.nfsm_states.init(thd->mem_root);
+    initial.nfsm_states.init(thd.mem_root);
     initial.nfsm_states.reserve(1);
     initial.nfsm_states.push_back(0);
     initial.next_state =
-        Bounds_checked_array<int>::Alloc(thd->mem_root, m_fds.size());
+        Bounds_checked_array<int>::Alloc(thd.mem_root, m_fds.size());
     m_optimized_ordering_mapping =
-        Bounds_checked_array<int>::Alloc(thd->mem_root, 1);
+        Bounds_checked_array<int>::Alloc(thd.mem_root, 1);
     m_built = true;
     return;
   }
@@ -325,33 +325,33 @@ void LogicalOrderings::Build(THD *thd) {
   CreateOrderingsFromGroupings(thd);
   CreateHomogenizedOrderings(thd);
   PruneFDs(thd);
-  if (TraceStarted(thd)) {
-    PrintFunctionalDependencies(&Trace(thd));
+  if (TraceStarted(&thd)) {
+    PrintFunctionalDependencies(&Trace(&thd));
   }
   FindElementsThatCanBeAddedByFDs();
   PruneUninterestingOrders(thd);
-  if (TraceStarted(thd)) {
-    PrintInterestingOrders(&Trace(thd));
+  if (TraceStarted(&thd)) {
+    PrintInterestingOrders(&Trace(&thd));
   }
   BuildNFSM(thd);
-  if (TraceStarted(thd)) {
-    Trace(thd) << "NFSM for interesting orders, before pruning:\n";
-    PrintNFSMDottyGraph(&Trace(thd));
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "NFSM for interesting orders, before pruning:\n";
+    PrintNFSMDottyGraph(&Trace(&thd));
     if (m_states.size() >= kMaxNFSMStates) {
-      Trace(thd) << "NOTE: NFSM is incomplete, because it became too big.\n";
+      Trace(&thd) << "NOTE: NFSM is incomplete, because it became too big.\n";
     }
   }
   PruneNFSM(thd);
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nNFSM for interesting orders, after pruning:\n";
-    PrintNFSMDottyGraph(&Trace(thd));
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nNFSM for interesting orders, after pruning:\n";
+    PrintNFSMDottyGraph(&Trace(&thd));
   }
   ConvertNFSMToDFSM(thd);
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\nDFSM for interesting orders:\n";
-    PrintDFSMDottyGraph(&Trace(thd));
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\nDFSM for interesting orders:\n";
+    PrintDFSMDottyGraph(&Trace(&thd));
     if (m_dfsm_states.size() >= kMaxDFSMStates) {
-      Trace(thd) << "NOTE: DFSM does not contain all NFSM states, because it "
+      Trace(&thd) << "NOTE: DFSM does not contain all NFSM states, because it "
                     "became too "
                     "big.\n";
     }
@@ -392,9 +392,9 @@ LogicalOrderings::StateIndex LogicalOrderings::ApplyFDs(
   This step is the only one that can move orderings around, and thus also
   populates m_optimized_ordering_mapping.
  */
-void LogicalOrderings::PruneUninterestingOrders(THD *thd) {
+void LogicalOrderings::PruneUninterestingOrders(THD &thd) {
   m_optimized_ordering_mapping =
-      Bounds_checked_array<int>::Alloc(thd->mem_root, m_orderings.size());
+      Bounds_checked_array<int>::Alloc(thd.mem_root, m_orderings.size());
   int new_length = 0;
   for (size_t ordering_idx = 0; ordering_idx < m_orderings.size();
        ++ordering_idx) {
@@ -451,7 +451,7 @@ void LogicalOrderings::PruneUninterestingOrders(THD *thd) {
   m_orderings.erase(m_orderings.begin() + new_length, m_orderings.end());
 }
 
-void LogicalOrderings::PruneFDs(THD *thd) {
+void LogicalOrderings::PruneFDs(THD &thd) {
   // The definition of prunable FDs in the papers seems to be very abstract
   // and not practically realizable, so we use a simple heuristic instead:
   // A FD is useful iff it produces an item that is part of some ordering.
@@ -468,7 +468,7 @@ void LogicalOrderings::PruneFDs(THD *thd) {
   // is useless. These are caught by this heuristic.
 
   m_optimized_fd_mapping =
-      Bounds_checked_array<int>::Alloc(thd->mem_root, m_fds.size());
+      Bounds_checked_array<int>::Alloc(thd.mem_root, m_fds.size());
   size_t old_length = m_fds.size();
 
   // We always need to keep the decay FD, so start at 1.
@@ -582,7 +582,7 @@ void LogicalOrderings::RecanonicalizeGroupings() {
 // clause, so we need to add both to the functional dependency's head.
 // The order of elements is arbitrary.
 Bounds_checked_array<ItemHandle>
-LogicalOrderings::CollectHeadForStaticWindowFunction(THD *thd,
+LogicalOrderings::CollectHeadForStaticWindowFunction(THD &thd,
                                                      ItemHandle argument_item,
                                                      Window *window) {
   const PT_order_list *partition_by = window->effective_partition_by();
@@ -594,7 +594,7 @@ LogicalOrderings::CollectHeadForStaticWindowFunction(THD *thd,
     }
   }
   auto head =
-      Bounds_checked_array<ItemHandle>::Alloc(thd->mem_root, partition_len + 1);
+      Bounds_checked_array<ItemHandle>::Alloc(thd.mem_root, partition_len + 1);
   if (partition_by != nullptr) {
     for (ORDER *order = partition_by->value.first; order != nullptr;
          order = order->next) {
@@ -623,7 +623,7 @@ LogicalOrderings::CollectHeadForStaticWindowFunction(THD *thd,
   adding the intermediate item (e.g., for {a} → b and {b} → c, we won't extend
   (a) to (ac), only to (abc)), we extend any existing FDs here when needed.
  */
-void LogicalOrderings::AddFDsFromComputedItems(THD *thd) {
+void LogicalOrderings::AddFDsFromComputedItems(THD &thd) {
   int num_original_items = m_items.size();
   int num_original_fds = m_fds.size();
   for (int item_idx = 0; item_idx < num_original_items; ++item_idx) {
@@ -736,7 +736,7 @@ void LogicalOrderings::AddFDsFromComputedItems(THD *thd) {
   semantics. See if that is illegal, and thus, if we need to test-execute them
   at least once somehow (ideally not during optimization).
  */
-void LogicalOrderings::AddFDsFromConstItems(THD *thd) {
+void LogicalOrderings::AddFDsFromConstItems(THD &thd) {
   int num_original_items = m_items.size();
   for (int item_idx = 0; item_idx < num_original_items; ++item_idx) {
     // We only care about items that are used in some ordering,
@@ -759,7 +759,7 @@ void LogicalOrderings::AddFDsFromConstItems(THD *thd) {
   }
 }
 
-void LogicalOrderings::AddFDsFromAggregateItems(THD *thd) {
+void LogicalOrderings::AddFDsFromAggregateItems(THD &thd) {
   // If ROLLUP is active, and we have nullable GROUP BY expressions, we could
   // get two different NULL groups with different aggregates; one for the actual
   // NULL value, and one for the rollup group. If so, these FDs no longer hold,
@@ -892,14 +892,14 @@ bool LogicalOrderings::ImpliedByEarlierElements(ItemHandle item,
 
   Note that this could make the empty ordering interesting after merging.
  */
-void LogicalOrderings::PreReduceOrderings(THD *thd) {
+void LogicalOrderings::PreReduceOrderings(THD &thd) {
   for (OrderingWithInfo &ordering : m_orderings) {
-    OrderingElementsGuard tmp_guard(this, thd->mem_root);
+    OrderingElementsGuard tmp_guard(this, thd.mem_root);
     Ordering reduced_ordering =
         ReduceOrdering(ordering.ordering,
                        /*all_fds=*/false, tmp_guard.Get());
     if (reduced_ordering.size() < ordering.ordering.size()) {
-      ordering.ordering = reduced_ordering.Clone(thd->mem_root);
+      ordering.ordering = reduced_ordering.Clone(thd.mem_root);
     }
   }
 }
@@ -932,8 +932,8 @@ void LogicalOrderings::PreReduceOrderings(THD *thd) {
   We don't consider equivalences here; perhaps we should, at least
   for at-end groupings.
  */
-void LogicalOrderings::CreateOrderingsFromGroupings(THD *thd) {
-  OrderingElementsGuard tmp_guard(this, thd->mem_root);
+void LogicalOrderings::CreateOrderingsFromGroupings(THD &thd) {
+  OrderingElementsGuard tmp_guard(this, thd.mem_root);
   Ordering::Elements &tmp = tmp_guard.Get();
   int num_original_orderings = m_orderings.size();
   for (int grouping_idx = 1; grouping_idx < num_original_orderings;
@@ -1020,7 +1020,7 @@ void LogicalOrderings::CreateOrderingsFromGroupings(THD *thd) {
   Neumann et al do not talk much about this, so this comes from the Simmen
   paper, where it is called “Homogenize Order”.
  */
-void LogicalOrderings::CreateHomogenizedOrderings(THD *thd) {
+void LogicalOrderings::CreateHomogenizedOrderings(THD &thd) {
   // Collect all tables we have seen referred to in items. (Actually, we could
   // limit ourselves to the ones we've seen in functional dependencies, but this
   // is simpler.)
@@ -1041,7 +1041,7 @@ void LogicalOrderings::CreateHomogenizedOrderings(THD *thd) {
   // Build a reverse table of canonical items to items,
   // and sort it, so that we can fairly efficiently make lookups into it.
   auto reverse_canonical =
-      Bounds_checked_array<pair<ItemHandle, ItemHandle>>::Alloc(thd->mem_root,
+      Bounds_checked_array<pair<ItemHandle, ItemHandle>>::Alloc(thd.mem_root,
                                                                 m_items.size());
   for (size_t item_idx = 0; item_idx < m_items.size(); ++item_idx) {
     reverse_canonical[item_idx].first = m_items[item_idx].canonical_item;
@@ -1066,7 +1066,7 @@ void LogicalOrderings::CreateHomogenizedOrderings(THD *thd) {
       continue;
     }
 
-    OrderingElementsGuard tmp_guard(this, thd->mem_root);
+    OrderingElementsGuard tmp_guard(this, thd.mem_root);
     const Ordering &reduced_ordering = ReduceOrdering(
         m_orderings[ordering_idx].ordering,
         /*all_fds=*/m_orderings[ordering_idx].used_at_end, tmp_guard.Get());
@@ -1117,9 +1117,9 @@ Ordering LogicalOrderings::ReduceOrdering(Ordering ordering, bool all_fds,
 
 /// Helper function for CreateHomogenizedOrderings().
 void LogicalOrderings::AddHomogenizedOrderingIfPossible(
-    THD *thd, const Ordering &reduced_ordering, bool used_at_end, int table_idx,
+    THD &thd, const Ordering &reduced_ordering, bool used_at_end, int table_idx,
     Bounds_checked_array<pair<ItemHandle, ItemHandle>> reverse_canonical) {
-  OrderingElementsGuard tmp_guard(this, thd->mem_root);
+  OrderingElementsGuard tmp_guard(this, thd.mem_root);
   Ordering::Elements &tmp = tmp_guard.Get();
   const table_map available_tables = table_map{1} << table_idx;
   int length = 0;
@@ -1301,7 +1301,7 @@ bool LogicalOrderings::CouldBecomeInterestingOrdering(
   return false;
 }
 
-int LogicalOrderings::AddArtificialState(THD *thd, const Ordering &ordering) {
+int LogicalOrderings::AddArtificialState(THD &thd, const Ordering &ordering) {
   for (size_t i = 0; i < m_states.size(); ++i) {
     if (m_states[i].satisfied_ordering == ordering) {
       return i;
@@ -1309,15 +1309,15 @@ int LogicalOrderings::AddArtificialState(THD *thd, const Ordering &ordering) {
   }
 
   NFSMState state;
-  state.satisfied_ordering = ordering.Clone(thd->mem_root);
+  state.satisfied_ordering = ordering.Clone(thd.mem_root);
   state.satisfied_ordering_idx = -1;  // Irrelevant, but placate the compiler.
-  state.outgoing_edges.init(thd->mem_root);
+  state.outgoing_edges.init(thd.mem_root);
   state.type = NFSMState::ARTIFICIAL;
   m_states.push_back(std::move(state));
   return m_states.size() - 1;
 }
 
-void LogicalOrderings::AddEdge(THD *thd, int state_idx, int required_fd_idx,
+void LogicalOrderings::AddEdge(THD &thd, int state_idx, int required_fd_idx,
                                const Ordering &ordering) {
   NFSMEdge edge;
   edge.required_fd_idx = required_fd_idx;
@@ -1406,7 +1406,7 @@ class LogicalOrderings::OrderWithElementInserted final {
   }
 
   /// Add any potentially interesting orders.
-  void AddPotentiallyInterestingOrders(THD *thd);
+  void AddPotentiallyInterestingOrders(THD &thd);
 
  private:
   /// The enclosing  LogicalOrderings instance.
@@ -1433,7 +1433,7 @@ class LogicalOrderings::OrderWithElementInserted final {
 };
 
 void LogicalOrderings::OrderWithElementInserted::
-    AddPotentiallyInterestingOrders(THD *thd) {
+    AddPotentiallyInterestingOrders(THD &thd) {
   assert(m_direction == ORDER_NOT_RELEVANT ||
          m_old_ordering.GetKind() != Ordering::Kind::kGroup);
 
@@ -1464,7 +1464,7 @@ void LogicalOrderings::OrderWithElementInserted::
       }
     }
 
-    OrderingElementsGuard tmp_guard(m_context, thd->mem_root);
+    OrderingElementsGuard tmp_guard(m_context, thd.mem_root);
     Ordering::Elements &tmp = tmp_guard.Get();
     const Ordering::Kind kind =
         m_old_ordering.GetKind() == Ordering::Kind::kEmpty
@@ -1494,13 +1494,13 @@ void LogicalOrderings::OrderWithElementInserted::
   }
 }
 
-void LogicalOrderings::BuildNFSM(THD *thd) {
+void LogicalOrderings::BuildNFSM(THD &thd) {
   // Add a state for each producible ordering.
   for (size_t i = 0; i < m_orderings.size(); ++i) {
     NFSMState state;
     state.satisfied_ordering = m_orderings[i].ordering;
     state.satisfied_ordering_idx = i;
-    state.outgoing_edges.init(thd->mem_root);
+    state.outgoing_edges.init(thd.mem_root);
     state.type = m_orderings[i].type == OrderingWithInfo::INTERESTING
                      ? NFSMState::INTERESTING
                      : NFSMState::ARTIFICIAL;
@@ -1587,7 +1587,7 @@ void LogicalOrderings::BuildNFSM(THD *thd) {
       ItemHandle item_to_add = fd.tail;
 
       // On a = b, try to replace a with b or b with a.
-      OrderingElementsGuard tmp_guard(this, thd->mem_root);
+      OrderingElementsGuard tmp_guard(this, thd.mem_root);
       Ordering::Elements &tmp = tmp_guard.Get();
       Ordering base_ordering;
 
@@ -1678,10 +1678,10 @@ void LogicalOrderings::BuildNFSM(THD *thd) {
   }
 }
 
-void LogicalOrderings::AddGroupingFromOrder(THD *thd, int state_idx,
+void LogicalOrderings::AddGroupingFromOrder(THD &thd, int state_idx,
                                             const Ordering &ordering) {
   assert(ordering.GetKind() == Ordering::Kind::kOrder);
-  OrderingElementsGuard tmp_guard(this, thd->mem_root);
+  OrderingElementsGuard tmp_guard(this, thd.mem_root);
   Ordering::Elements &tmp = tmp_guard.Get();
 
   std::copy(ordering.GetElements().cbegin(), ordering.GetElements().cend(),
@@ -1701,7 +1701,7 @@ void LogicalOrderings::AddGroupingFromOrder(THD *thd, int state_idx,
           Ordering(tmp.prefix(ordering.size()), Ordering::Kind::kGroup));
 }
 
-void LogicalOrderings::AddGroupingFromRollup(THD *thd, int state_idx,
+void LogicalOrderings::AddGroupingFromRollup(THD &thd, int state_idx,
                                              const Ordering &ordering) {
   assert(ordering.GetKind() == Ordering::Kind::kRollup);
   assert(std::all_of(
@@ -1711,7 +1711,7 @@ void LogicalOrderings::AddGroupingFromRollup(THD *thd, int state_idx,
         return m_items[m_items[elem.item].canonical_item].used_in_grouping;
       }));
 
-  OrderingElementsGuard tmp_guard(this, thd->mem_root);
+  OrderingElementsGuard tmp_guard(this, thd.mem_root);
   Ordering::Elements &tmp = tmp_guard.Get();
   std::copy(ordering.GetElements().cbegin(), ordering.GetElements().cend(),
             tmp.begin());
@@ -1721,11 +1721,11 @@ void LogicalOrderings::AddGroupingFromRollup(THD *thd, int state_idx,
           Ordering(tmp.prefix(ordering.size()), Ordering::Kind::kGroup));
 }
 
-void LogicalOrderings::AddRollupFromOrder(THD *thd, int state_idx,
+void LogicalOrderings::AddRollupFromOrder(THD &thd, int state_idx,
                                           const Ordering &ordering) {
   assert(m_rollup);
   assert(ordering.GetKind() == Ordering::Kind::kOrder);
-  OrderingElementsGuard tmp_guard(this, thd->mem_root);
+  OrderingElementsGuard tmp_guard(this, thd.mem_root);
   Ordering::Elements &tmp = tmp_guard.Get();
   std::copy(ordering.GetElements().cbegin(), ordering.GetElements().cend(),
             tmp.begin());
@@ -1781,7 +1781,7 @@ static void FindAllReachable(Bounds_checked_array<bool *> reachable) {
 
   This also sets the can_reach_interesting_order bitmap on each NFSM node.
  */
-void LogicalOrderings::PruneNFSM(THD *thd) {
+void LogicalOrderings::PruneNFSM(THD &thd) {
   // Find the transitive closure of the NFSM; ie., whether state A can reach
   // state B, either directly or through some other state (possibly many).
   // We use the standard Floyd-Warshall algorithm, which is O(n³); if n gets
@@ -1795,9 +1795,9 @@ void LogicalOrderings::PruneNFSM(THD *thd) {
   // performance of the inner loop in Floyd-Warshall. reachable[i][j] == true
   // means that state j is reachable from state i.
   const size_t N_aligned = ALIGN_SIZE(m_states.size());
-  auto reachable = Bounds_checked_array<bool *>::Alloc(thd->mem_root, N);
+  auto reachable = Bounds_checked_array<bool *>::Alloc(thd.mem_root, N);
   auto reachable_buffer =
-      Bounds_checked_array<bool>::Alloc(thd->mem_root, N * N_aligned);
+      Bounds_checked_array<bool>::Alloc(thd.mem_root, N * N_aligned);
   for (int i = 0; i < N; ++i) {
     reachable[i] = reachable_buffer.data() + i * N_aligned;
   }
@@ -1912,7 +1912,7 @@ bool LogicalOrderings::AlwaysActiveFD(int fd_idx) {
   return fd_idx >= 0 && m_fds[fd_idx].always_active;
 }
 
-void LogicalOrderings::FinalizeDFSMState(THD *thd, int state_idx) {
+void LogicalOrderings::FinalizeDFSMState(THD &thd, int state_idx) {
   LogicalOrderings::DFSMState &state = m_dfsm_states[state_idx];
   for (int nfsm_state_idx : state.nfsm_states) {
     int ordering_idx = m_states[nfsm_state_idx].satisfied_ordering_idx;
@@ -1925,7 +1925,7 @@ void LogicalOrderings::FinalizeDFSMState(THD *thd, int state_idx) {
         m_states[nfsm_state_idx].can_reach_interesting_order;
   }
   state.next_state =
-      Bounds_checked_array<int>::Alloc(thd->mem_root, m_fds.size());
+      Bounds_checked_array<int>::Alloc(thd.mem_root, m_fds.size());
   fill(state.next_state.begin(), state.next_state.end(), state_idx);
 }
 
@@ -1973,7 +1973,7 @@ void LogicalOrderings::ExpandThroughAlwaysActiveFDs(
   This means we get fewer DFSM states and fewer FDs to follow. See
   FunctionalDependency::always_active.
  */
-void LogicalOrderings::ConvertNFSMToDFSM(THD *thd) {
+void LogicalOrderings::ConvertNFSMToDFSM(THD &thd) {
   // See NFSMState::seen.
   int generation = 0;
 
@@ -1981,14 +1981,14 @@ void LogicalOrderings::ConvertNFSMToDFSM(THD *thd) {
   // state we created for that set.
   mem_root_unordered_set<int, DFSMStateHash<DFSMState>,
                          DFSMStateEqual<DFSMState>>
-      constructed_states(thd->mem_root,
+      constructed_states(thd.mem_root,
                          DFSMStateHash<DFSMState>{&m_dfsm_states},
                          DFSMStateEqual<DFSMState>{&m_dfsm_states});
 
   // Create the initial DFSM state. It consists of everything in the initial
   // NFSM state, and everything reachable from it with only always-active FDs.
   DFSMState initial;
-  initial.nfsm_states.init(thd->mem_root);
+  initial.nfsm_states.init(thd.mem_root);
   initial.nfsm_states.push_back(0);
   ExpandThroughAlwaysActiveFDs(&initial.nfsm_states, &generation,
                                /*extra_allowed_fd_idx=*/0);
@@ -2003,8 +2003,8 @@ void LogicalOrderings::ConvertNFSMToDFSM(THD *thd) {
   m_dfsm_states[0].can_reach_interesting_order.reset();
 
   // Used in iteration below.
-  Mem_root_array<int> nfsm_states(thd->mem_root);
-  Mem_root_array<NFSMEdge> nfsm_edges(thd->mem_root);
+  Mem_root_array<int> nfsm_states(thd.mem_root);
+  Mem_root_array<NFSMEdge> nfsm_edges(thd.mem_root);
 
   for (size_t dfsm_state_idx = 0; dfsm_state_idx < m_dfsm_states.size();
        ++dfsm_state_idx) {
@@ -2043,7 +2043,7 @@ void LogicalOrderings::ConvertNFSMToDFSM(THD *thd) {
     }
 
     // For each relevant FD, find out which set of m_states we could reach.
-    m_dfsm_states[dfsm_state_idx].outgoing_edges.init(thd->mem_root);
+    m_dfsm_states[dfsm_state_idx].outgoing_edges.init(thd.mem_root);
     nfsm_states.clear();
     for (size_t edge_idx = 0; edge_idx < nfsm_edges.size(); ++edge_idx) {
       nfsm_states.push_back(nfsm_edges[edge_idx].state_idx);

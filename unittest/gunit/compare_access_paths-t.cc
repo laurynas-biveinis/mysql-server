@@ -68,8 +68,8 @@ TEST(CompareAccessPathsTest, CompareAccessPaths) {
   m_initializer.SetUp();
   THD *thd = m_initializer.thd();
   my_testing::TraceGuard trace(thd);
-  LogicalOrderings orderings(thd);
-  orderings.Build(thd);
+  LogicalOrderings orderings(*thd);
+  orderings.Build(*thd);
   OrderingSet obsolete_orderings;
 
   // Shorthand for comparing two access paths in all dimensions.
