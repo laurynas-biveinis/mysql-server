@@ -2325,7 +2325,7 @@ static bool acl_tables_setup_for_write_and_acquire_mdl(THD &thd,
          this function.
 */
 
-int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
+int open_grant_tables(THD &thd, Table_ref *tables, bool *transactional_tables) {
   DBUG_TRACE;
 
   if (!initialized) {
@@ -2335,24 +2335,24 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
 
   *transactional_tables = false;
 
-  DEBUG_SYNC(thd, "wl14084_acl_ddl_before_mdl_acquisition");
+  DEBUG_SYNC(&thd, "wl14084_acl_ddl_before_mdl_acquisition");
 
-  if (acl_tables_setup_for_write_and_acquire_mdl(*thd, tables)) return -1;
+  if (acl_tables_setup_for_write_and_acquire_mdl(thd, tables)) return -1;
 
   /*
     GRANT and REVOKE are applied the slave in/exclusion rules as they are
     some kind of updates to the mysql.% tables.
   */
-  if (thd->slave_thread && thd->rli_slave->rpl_filter->is_on()) {
+  if (thd.slave_thread && thd.rli_slave->rpl_filter->is_on()) {
     /*
       The tables must be marked "updating" so that tables_ok() takes them into
       account in tests.
     */
     for (auto i = 0; i < ACL_TABLES::LAST_ENTRY; i++) tables[i].updating = true;
 
-    if (!(thd->sp_runtime_ctx ||
-          thd->rli_slave->rpl_filter->tables_ok(nullptr, tables))) {
-      thd->mdl_context.release_transactional_locks();
+    if (!(thd.sp_runtime_ctx ||
+          thd.rli_slave->rpl_filter->tables_ok(nullptr, tables))) {
+      thd.mdl_context.release_transactional_locks();
       return 1;
     }
 
@@ -2362,17 +2362,17 @@ int open_grant_tables(THD *thd, Table_ref *tables, bool *transactional_tables) {
 
   const uint flags = MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
                      MYSQL_OPEN_IGNORE_FLUSH;
-  if (open_and_lock_tables(thd, tables,
+  if (open_and_lock_tables(&thd, tables,
                            flags)) {  // This should never happen
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     return -1;
   }
-  DEBUG_SYNC(thd, "wl14084_after_table_locks");
+  DEBUG_SYNC(&thd, "wl14084_after_table_locks");
   DBUG_EXECUTE_IF("wl14084_acl_ddl_after_table_lock_trigger_timeout",
                   sleep(2););
   if (check_engine_type_for_acl_table(tables, true) ||
-      check_acl_tables_intact(*thd, tables)) {
-    commit_and_close_mysql_tables(*thd);
+      check_acl_tables_intact(thd, tables)) {
+    commit_and_close_mysql_tables(thd);
     return -1;
   }
 

@@ -2771,7 +2771,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
   { /* Critical Section */
     Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
 
-    if ((ret = open_grant_tables(&thd, tables, &transactional_tables))) {
+    if ((ret = open_grant_tables(thd, tables, &transactional_tables))) {
       thd.lex->restore_backup_query_tables_list(&backup);
       return ret != 1; /* purecov: deadcode */
     }
@@ -2983,7 +2983,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
     values when we are out of this function scope
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
-  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
@@ -3139,7 +3139,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
   TABLE *table = nullptr;
   int ret;
   bool transactional_tables;
-  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
@@ -3362,7 +3362,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
   int ret;
   bool transactional_tables;
 
-  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
@@ -3497,7 +3497,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
     values when we are out of this function scope
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
-  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
@@ -5208,7 +5208,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
     values when we are out of this function scope
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
-  if ((ret = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
   { /* Critical section */
@@ -5376,7 +5376,7 @@ bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
   bool transactional_tables;
   DBUG_TRACE;
 
-  if (0 != (int_result = open_grant_tables(&thd, tables, &transactional_tables)))
+  if (0 != (int_result = open_grant_tables(thd, tables, &transactional_tables)))
     return int_result != 1;
 
   Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
@@ -6498,7 +6498,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
   */
   const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
-  if ((result = open_grant_tables(&thd, tables, &transactional_tables)))
+  if ((result = open_grant_tables(thd, tables, &transactional_tables)))
     return result != 1;
 
   TABLE *table = tables[ACL_TABLES::TABLE_DEFAULT_ROLES].table;
