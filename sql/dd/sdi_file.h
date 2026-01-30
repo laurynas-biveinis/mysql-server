@@ -104,7 +104,7 @@ bool drop_tbl_sdi(const dd::Table &table, const dd::Schema &schema);
   @retval true if an error occurs
   @retval false otherwise
 */
-bool load(THD *thd, const dd::String_type &fname, dd::String_type *buf);
+bool load(THD &thd, const dd::String_type &fname, dd::String_type *buf);
 
 /**
   Instantiation of std::pair to represent the full path to an sdi
@@ -130,7 +130,7 @@ typedef Prealloced_array<Path_type, 3> Paths_type;
   @retval true if an error occurs
   @retval false otherwise
 */
-bool expand_pattern(THD *thd, const MYSQL_LEX_STRING &pattern,
+bool expand_pattern(THD &thd, const MYSQL_LEX_STRING &pattern,
                     Paths_type *paths);
 
 /**

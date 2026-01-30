@@ -82,7 +82,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   paths.reserve(m_sdi_patterns.size());
   for (auto &pattern : m_sdi_patterns) {
     if (thd->charset() == files_charset_info) {
-      if (dd::sdi_file::expand_pattern(thd, pattern, &paths)) {
+      if (dd::sdi_file::expand_pattern(*thd, pattern, &paths)) {
         return true;
       }
       continue;
@@ -94,7 +94,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
       return true;
     }
 
-    if (dd::sdi_file::expand_pattern(thd, converted, &paths)) {
+    if (dd::sdi_file::expand_pattern(*thd, converted, &paths)) {
       return true;
     }
   }
@@ -117,15 +117,15 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   dd::String_type shared_buffer;
   MDL_request_list mdl_requests;
   for (auto &t : targets) {
-    if (t.load(thd, &shared_buffer)) {
+    if (t.load(*thd, &shared_buffer)) {
       return true;
     }
 
-    if (check_privileges(thd, t)) {
+    if (dd::sdi::check_privileges(*thd, t)) {
       return true;
     }
 
-    mdl_requests.push_front(mdl_request(t, thd->mem_root));
+    mdl_requests.push_front(dd::sdi::mdl_request(t, thd->mem_root));
   }
   // Table objects and their schema names have been loaded, privileges
   // checked and EXCLUSIVE MDL requests for the tables been added to
@@ -177,7 +177,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   // Now we have MDL on all schemas and tables involved
 
   for (auto &t : targets) {
-    if (t.store_in_dd(thd)) {
+    if (t.store_in_dd(*thd)) {
       return true;
     }
   }

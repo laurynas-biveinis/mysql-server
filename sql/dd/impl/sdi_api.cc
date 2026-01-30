@@ -87,18 +87,18 @@ const dd::String_type *Import_target::can_schema_name() const {
   return m_lc_sname ? m_lc_sname.get() : &m_schema_name_in_sdi;
 }
 
-bool Import_target::load(THD *thd, String_type *shared_buffer) {
+bool Import_target::load(THD &thd, String_type *shared_buffer) {
   if (dd::sdi_file::load(thd, m_path, shared_buffer)) {
     return true;
   }
 
-  if (dd::deserialize(*thd, *shared_buffer, m_table_object.get(),
+  if (dd::deserialize(thd, *shared_buffer, m_table_object.get(),
                       &m_schema_name_in_sdi)) {
     return true;
   }
 
   if (!dd::has_primary_key(*m_table_object) &&
-      thd->variables.sql_require_primary_key) {
+      thd.variables.sql_require_primary_key) {
     my_error(ER_TABLE_WITHOUT_PK, MYF(0));
     return true;
   }
@@ -142,8 +142,8 @@ Table_ref Import_target::make_table_ref() const {
                    TL_IGNORE);
 }
 
-bool Import_target::store_in_dd(THD *thd) const {
-  dd::cache::Dictionary_client &dc = *thd->dd_client();
+bool Import_target::store_in_dd(THD &thd) const {
+  dd::cache::Dictionary_client &dc = *thd.dd_client();
   const Schema *schema = nullptr;
 
   if (dc.acquire(m_schema_name_in_sdi, &schema)) {
@@ -187,8 +187,8 @@ bool Import_target::store_in_dd(THD *thd) const {
   //                     m_table_object->name().c_str(),
   //                     TL_IGNORE);
 
-  Uncommitted_tables_guard uncommitted_tables(thd);
-  if (update_referencing_views_metadata(thd, &tl, false, &uncommitted_tables)) {
+  Uncommitted_tables_guard uncommitted_tables(&thd);
+  if (update_referencing_views_metadata(&thd, &tl, false, &uncommitted_tables)) {
     return true;
   }
 
@@ -198,20 +198,20 @@ bool Import_target::store_in_dd(THD *thd) const {
   // fail import here, but rather give the user a chance to repair the
   // table.
   dd::sdi_utils::handle_errors(
-      *thd,
+      thd,
       [](uint, const char *, Sql_condition::enum_severity_level *level,
          const char *) {
         (*level) = Sql_condition::SL_WARNING;
         return false;
       },
-      [&]() { return open_tables(thd, &tlp, &dummy, 0); });
+      [&]() { return open_tables(&thd, &tlp, &dummy, 0); });
 
-  close_thread_tables(thd);
+  close_thread_tables(&thd);
 
   return false;
 }
 
-bool check_privileges(THD *thd, const Import_target &t) {
+bool check_privileges(THD &thd, const Import_target &t) {
   //   const char *table_name= t.can_table_name()->c_str();
   //   size_t table_len= t.can_table_name()->length();
 
@@ -228,14 +228,14 @@ bool check_privileges(THD *thd, const Import_target &t) {
   // recorded there to correctly determine if we have CREATE privilege on
   // the table.
   bool create_access_denied =
-      check_access(*thd, CREATE_ACL, tl.db, &tl.grant.privilege,
+      check_access(thd, CREATE_ACL, tl.db, &tl.grant.privilege,
                    &tl.grant.m_internal, false, false);
   if (create_access_denied) {
     return true;
   }
 
   bool create_grant_denied =
-      check_grant(*thd, CREATE_ACL, &tl, false /* any_combination_will_do */,
+      check_grant(thd, CREATE_ACL, &tl, false /* any_combination_will_do */,
                   1 /* number */, false /* no_errors */);
   if (create_grant_denied) {
     return true;

@@ -134,7 +134,7 @@ class Import_target {
     @retval true if an error occurred
     @retval false otherwise
    */
-  bool load(THD *thd, String_type *shared_buffer);
+  bool load(THD &thd, String_type *shared_buffer);
 
   /**
     Constructs a Table_ref object with info from this Import_target.
@@ -156,7 +156,7 @@ class Import_target {
     @retval true if an error occurred
     @retval false otherwise
    */
-  bool store_in_dd(THD *thd) const;
+  bool store_in_dd(THD &thd) const;
 };
 
 /**
@@ -169,7 +169,7 @@ class Import_target {
   @retval true if an error occurred
   @retval false otherwise
 */
-bool check_privileges(THD *thd, const Import_target &t);
+bool check_privileges(THD &thd, const Import_target &t);
 
 /**
   Creates an MDL_request for exclusive MDL on the table being
