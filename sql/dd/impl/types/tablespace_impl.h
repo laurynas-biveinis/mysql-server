@@ -81,7 +81,7 @@ class Tablespace_impl : public Entity_object_impl, public Tablespace {
 
   void debug_print(String_type &outb) const override;
 
-  bool is_empty(THD *thd, bool *empty) const override;
+  bool is_empty(THD &thd, bool *empty) const override;
 
  public:
   static void register_tables(Open_dictionary_tables_ctx *otx);

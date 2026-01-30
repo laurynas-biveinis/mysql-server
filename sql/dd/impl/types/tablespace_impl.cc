@@ -254,20 +254,20 @@ bool Tablespace::update_name_key(Name_key *key, const String_type &name) {
 ///////////////////////////////////////////////////////////////////////////
 
 // Check whether a tablespce is empty.
-bool Tablespace_impl::is_empty(THD *thd, bool *empty) const {
+bool Tablespace_impl::is_empty(THD &thd, bool *empty) const {
   // Create the key based on the tablespace id.
   std::unique_ptr<Object_key> object_key(
       tables::Tables::create_key_by_tablespace_id(id()));
 
   // Start a read only transaction, read the set of tables.
-  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<Abstract_table>();
-  Raw_table *table = trx.otx.get_table<Abstract_table>();
+  auto *table = trx.otx.get_table<Abstract_table>();
   assert(table);
 
   std::unique_ptr<Raw_record_set> rs;
   if (trx.otx.open_tables() || table->open_record_set(object_key.get(), rs)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
@@ -405,12 +405,12 @@ bool operator<(const Tablespace_table_ref &a, const Tablespace_table_ref &b) {
   return a.m_id < b.m_id;
 }
 
-bool fetch_tablespace_table_refs(THD *thd, const Tablespace &tso,
+bool fetch_tablespace_table_refs(THD &thd, const Tablespace &tso,
                                  Tablespace_table_ref_vec *tblrefsp) {
   auto &tblrefs = ref(tblrefsp);
 
   // Start a read only transaction, read the set of tables.
-  Transaction_ro trx(*thd, ISO_READ_COMMITTED);
+  Transaction_ro trx(thd, ISO_READ_COMMITTED);
   trx.otx.register_tables<Partition_index>();
   trx.otx.register_tables<Partition>();
   trx.otx.register_tables<Index>();
@@ -531,9 +531,9 @@ bool fetch_tablespace_table_refs(THD *thd, const Tablespace &tso,
   return false;
 }
 
-MDL_request *mdl_req(THD *thd, const Tablespace_table_ref &tref,
+MDL_request *mdl_req(THD &thd, const Tablespace_table_ref &tref,
                      enum enum_mdl_type mdl_type) {
-  MDL_request *r = new (thd->mem_root) MDL_request;
+  auto *r = new (thd.mem_root) MDL_request;
 
   if (lower_case_table_names == 2) {
     dd::String_type lc_schema_name = casedn(
@@ -549,8 +549,8 @@ MDL_request *mdl_req(THD *thd, const Tablespace_table_ref &tref,
   return r;
 }
 
-MDL_request *mdl_schema_req(THD *thd, const dd::String_type &schema_name) {
-  MDL_request *r = new (thd->mem_root) MDL_request;
+MDL_request *mdl_schema_req(THD &thd, const dd::String_type &schema_name) {
+  auto *r = new (thd.mem_root) MDL_request;
 
   if (lower_case_table_names == 2) {
     dd::String_type lc_schema_name =

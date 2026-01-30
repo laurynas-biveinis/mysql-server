@@ -10212,7 +10212,7 @@ static bool reload_fk_parents_for_single_table(THD &thd, const char *db,
   bool before_image_empty = table->foreign_key_parents().empty();
 
   // Read uncommitted from the DD tables to reload the information.
-  if (table->reload_foreign_key_parents(&thd)) return true;
+  if (table->reload_foreign_key_parents(thd)) return true;
 
   bool after_image_empty = table->foreign_key_parents().empty();
 

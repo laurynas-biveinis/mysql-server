@@ -90,7 +90,7 @@ class Tablespace : virtual public Entity_object {
     @return true if error, false if success.
   */
 
-  virtual bool is_empty(THD *thd, bool *empty) const = 0;
+  virtual bool is_empty(THD &thd, bool *empty) const = 0;
 
   /////////////////////////////////////////////////////////////////////////
   // comment.
@@ -226,7 +226,7 @@ typedef std::vector<Tablespace_table_ref> Tablespace_table_ref_vec;
   @retval true if error occurred
   @retval false otherwise
  */
-bool fetch_tablespace_table_refs(THD *thd, const Tablespace &tso,
+bool fetch_tablespace_table_refs(THD &thd, const Tablespace &tso,
                                  Tablespace_table_ref_vec *tblrefs);
 
 /**
@@ -236,7 +236,7 @@ bool fetch_tablespace_table_refs(THD *thd, const Tablespace &tso,
   @param mdl_type The lock type requested.
   @retval MDL_request (allocated on thd->memroot)
  */
-MDL_request *mdl_req(THD *thd, const Tablespace_table_ref &tref,
+MDL_request *mdl_req(THD &thd, const Tablespace_table_ref &tref,
                      enum enum_mdl_type mdl_type);
 
 /**
@@ -245,7 +245,7 @@ MDL_request *mdl_req(THD *thd, const Tablespace_table_ref &tref,
   @param schema_name on which to create request for
   @retval MDL_request (allocated on thd->memroot)
  */
-MDL_request *mdl_schema_req(THD *thd, const dd::String_type &schema_name);
+MDL_request *mdl_schema_req(THD &thd, const dd::String_type &schema_name);
 
 }  // namespace dd
 

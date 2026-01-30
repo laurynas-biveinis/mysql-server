@@ -699,7 +699,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
   }
 
   bool is_empty;
-  if (old_ts_def->is_empty(thd, &is_empty)) {
+  if (old_ts_def->is_empty(*thd, &is_empty)) {
     return true;
   }
   if (!is_empty) {
@@ -794,7 +794,7 @@ static bool set_table_encryption_type(THD &thd, const dd::Tablespace &ts,
     return false;
 
   // Retrieve table references that use tablespaces.
-  if (dd::fetch_tablespace_table_refs(&thd, ts, trefs)) {
+  if (dd::fetch_tablespace_table_refs(thd, ts, trefs)) {
     return true;
   }
 
@@ -804,11 +804,11 @@ static bool set_table_encryption_type(THD &thd, const dd::Tablespace &ts,
   // Acquire MDL lock on objects.
   std::vector<dd::String_type> schemaset;
   for (auto &tref : *trefs) {
-    table_mdl_reqs->push_front(dd::mdl_req(&thd, tref, MDL_SHARED_UPGRADABLE));
+    table_mdl_reqs->push_front(dd::mdl_req(thd, tref, MDL_SHARED_UPGRADABLE));
     schemaset.push_back(tref.m_schema_name);
   }
   for (auto &sname : schemaset) {
-    table_mdl_reqs->push_front(dd::mdl_schema_req(&thd, sname));
+    table_mdl_reqs->push_front(dd::mdl_schema_req(thd, sname));
   }
   if (thd.mdl_context.acquire_locks(table_mdl_reqs,
                                     thd.variables.lock_wait_timeout)) {
@@ -1302,12 +1302,12 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   }
 
   dd::Tablespace_table_ref_vec trefs;
-  if (dd::fetch_tablespace_table_refs(thd, *tsmp.first, &trefs)) {
+  if (dd::fetch_tablespace_table_refs(*thd, *tsmp.first, &trefs)) {
     return true;
   }
   MDL_request_list table_reqs;
   for (auto &tref : trefs) {
-    table_reqs.push_front(dd::mdl_req(thd, tref, MDL_EXCLUSIVE));
+    table_reqs.push_front(dd::mdl_req(*thd, tref, MDL_EXCLUSIVE));
   }
 
   if (thd->mdl_context.acquire_locks(&table_reqs,

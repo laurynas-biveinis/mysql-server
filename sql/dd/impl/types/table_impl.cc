@@ -228,17 +228,17 @@ bool Table_impl::load_foreign_key_parents(Open_dictionary_tables_ctx *otx) {
 
 ///////////////////////////////////////////////////////////////////////////
 
-bool Table_impl::reload_foreign_key_parents(THD *thd) {
+bool Table_impl::reload_foreign_key_parents(THD &thd) {
   /*
      Use READ UNCOMMITTED isolation, so this method works correctly when
      called from the middle of atomic DDL statements.
    */
-  dd::Transaction_ro trx(*thd, ISO_READ_UNCOMMITTED);
+  dd::Transaction_ro trx(thd, ISO_READ_UNCOMMITTED);
 
   // Register and open tables.
   trx.otx.register_tables<dd::Table>();
   if (trx.otx.open_tables()) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 

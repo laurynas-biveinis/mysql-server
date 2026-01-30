@@ -266,7 +266,7 @@ class Table : virtual public Abstract_table {
 
   virtual const Foreign_key_parent_collection &foreign_key_parents() const = 0;
 
-  virtual bool reload_foreign_key_parents(THD *thd) = 0;
+  virtual bool reload_foreign_key_parents(THD &thd) = 0;
 
   /////////////////////////////////////////////////////////////////////////
   // Partition collection.
