@@ -351,7 +351,7 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
 */
 bool update_plugins_I_S_metadata(THD *thd) {
   //  Warn if we have DDSE in read only mode and continue server startup.
-  if (dd::check_if_server_ddse_readonly(thd, INFORMATION_SCHEMA_NAME.str))
+  if (dd::check_if_server_ddse_readonly(*thd, INFORMATION_SCHEMA_NAME.str))
     return false;
 
   /*
@@ -518,7 +518,7 @@ bool update_server_I_S_metadata(THD *thd) {
     Stop server restart if I_S version is changed and the server is
     started with DDSE in read-only mode.
   */
-  if (dd::check_if_server_ddse_readonly(thd, INFORMATION_SCHEMA_NAME.str))
+  if (dd::check_if_server_ddse_readonly(*thd, INFORMATION_SCHEMA_NAME.str))
     return true;
 
   Update_context ctx(thd, true);

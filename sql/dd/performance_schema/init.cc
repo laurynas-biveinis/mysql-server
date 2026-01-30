@@ -275,7 +275,7 @@ bool initialize_pfs(THD *thd) {
     Stop server restart if P_S version is changed and the server is
     started with DDSE in read-only mode.
   */
-  if (dd::check_if_server_ddse_readonly(thd, PERFORMANCE_SCHEMA_DB_NAME.str))
+  if (dd::check_if_server_ddse_readonly(*thd, PERFORMANCE_SCHEMA_DB_NAME.str))
     return true;
 
   handlerton *pfs_se =

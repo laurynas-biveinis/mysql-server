@@ -128,7 +128,7 @@ static bool initialize_ndbinfo(THD *thd) {
   }
 
   // Abort if the data dictionary is in read-only mode
-  if (dd::check_if_server_ddse_readonly(thd, "ndbinfo")) return true;
+  if (dd::check_if_server_ddse_readonly(*thd, "ndbinfo")) return true;
 
   // Upgrade of ndbinfo schema begins here. Write the "upgrading" log message.
   LogErr(INFORMATION_LEVEL, ER_NDBINFO_UPGRADING_SCHEMA, MYSQL_SERVER_VERSION);
