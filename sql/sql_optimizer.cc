@@ -649,7 +649,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
 
     SaveCondEqualLists(cond_equal);
 
-    m_root_access_path = FindBestQueryPlan(thd, query_block);
+    m_root_access_path = FindBestQueryPlan(*thd, query_block);
     if (finalize_access_paths && m_root_access_path != nullptr) {
       if (FinalizePlanForQueryBlock(*thd, query_block)) {
         return true;
@@ -683,7 +683,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
       where_cond = where_cond_no_in2exists;
       having_cond = having_cond_no_in2exists;
       assert(!finalize_access_paths);
-      m_root_access_path_no_in2exists = FindBestQueryPlan(thd, query_block);
+      m_root_access_path_no_in2exists = FindBestQueryPlan(*thd, query_block);
     } else {
       m_root_access_path_no_in2exists = nullptr;
     }

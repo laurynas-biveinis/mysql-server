@@ -8861,14 +8861,14 @@ static void PossiblyAddSargableCondition(
 //
 // TODO(sgunders): Integrate with the range optimizer, or find some other way
 // of accepting <, >, <= and >= predicates.
-void FindSargablePredicates(THD *thd, JoinHypergraph *graph) {
-  if (TraceStarted(thd)) {
-    Trace(thd) << "\n";
+void FindSargablePredicates(THD &thd, JoinHypergraph *graph) {
+  if (TraceStarted(&thd)) {
+    Trace(&thd) << "\n";
   }
 
   for (unsigned i = 0; i < graph->num_where_predicates; ++i) {
     if (has_single_bit(graph->predicates[i].total_eligibility_set)) {
-      PossiblyAddSargableCondition(thd, graph->predicates[i].condition,
+      PossiblyAddSargableCondition(&thd, graph->predicates[i].condition,
                                    /*force_table=*/nullptr, i,
                                    /*join_condition_for=*/nullptr, graph);
     }
@@ -8879,7 +8879,7 @@ void FindSargablePredicates(THD *thd, JoinHypergraph *graph) {
         const int predicate_index{
             graph->FindSargableJoinPredicate(pushable.cond)};
 
-        PossiblyAddSargableCondition(thd, pushable.cond, node.table(),
+        PossiblyAddSargableCondition(&thd, pushable.cond, node.table(),
                                      predicate_index, pushable.from, graph);
       }
     }
@@ -9234,7 +9234,7 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
     return CreateZeroRowsForEmptyJoin(join, "WHERE condition is always false");
   }
 
-  FindSargablePredicates(thd, &graph);
+  FindSargablePredicates(*thd, &graph);
 
   // Now that we have all join conditions, cache some properties
   // that we'd like to use many times.
@@ -9811,22 +9811,22 @@ static AccessPath *FindBestQueryPlanInner(THD *thd, Query_block *query_block,
   return root_path;
 }
 
-AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block) {
-  assert(thd->lex->using_hypergraph_optimizer());
-  assert(thd->variables.optimizer_max_subgraph_pairs <
+AccessPath *FindBestQueryPlan(THD &thd, Query_block *query_block) {
+  assert(thd.lex->using_hypergraph_optimizer());
+  assert(thd.variables.optimizer_max_subgraph_pairs <
          ulong{std::numeric_limits<int>::max()});
   int next_retry_subgraph_pairs =
-      static_cast<int>(thd->variables.optimizer_max_subgraph_pairs);
+      static_cast<int>(thd.variables.optimizer_max_subgraph_pairs);
 
   if (query_block->materialized_derived_table_count > 0 &&
-      MakeDerivedKeys(*thd, query_block->join)) {
+      MakeDerivedKeys(thd, query_block->join)) {
     return nullptr;
   }
 
   constexpr int max_attempts = 3;
   for (int i = 0; i < max_attempts; ++i) {
     bool retry = false;
-    AccessPath *root_path = FindBestQueryPlanInner(thd, query_block, &retry,
+    AccessPath *root_path = FindBestQueryPlanInner(&thd, query_block, &retry,
                                                    &next_retry_subgraph_pairs);
     if (retry) {
       continue;
@@ -9834,7 +9834,7 @@ AccessPath *FindBestQueryPlan(THD *thd, Query_block *query_block) {
 
     if (root_path != nullptr &&
         query_block->materialized_derived_table_count > 0) {
-      FinalizeDerivedKeys(*thd, *query_block, root_path);
+      FinalizeDerivedKeys(thd, *query_block, root_path);
     }
 
     return root_path;

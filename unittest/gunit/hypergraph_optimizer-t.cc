@@ -114,7 +114,7 @@ using namespace std::literals;  // For operator""sv.
 
 static AccessPath *FindBestQueryPlanAndFinalize(THD *thd,
                                                 Query_block *query_block) {
-  AccessPath *path = FindBestQueryPlan(thd, query_block);
+  AccessPath *path = FindBestQueryPlan(*thd, query_block);
   if (path != nullptr) {
     query_block->join->set_root_access_path(path);
     EXPECT_FALSE(FinalizePlanForQueryBlock(*thd, query_block));
@@ -2152,7 +2152,7 @@ TEST_F(HypergraphOptimizerTest, PreferWidestEqRefKey) {
   t1->file->stats.data_file_length = 1e6;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2398,7 +2398,7 @@ TEST_F(HypergraphOptimizerTest, SargableJoinPredicateSelectivity) {
   t3->file->stats.data_file_length = 1e4;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2451,7 +2451,7 @@ TEST_F(HypergraphOptimizerTest, SargableJoinPredicateWithTypeMismatch) {
   t2->file->stats.data_file_length = 1e7;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2490,7 +2490,7 @@ TEST_F(HypergraphOptimizerTest, SargableJoinPredicateWithFunction) {
   t2->file->stats.data_file_length = 1e5;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2537,7 +2537,7 @@ TEST_F(HypergraphOptimizerTest, SargableSubquery) {
   t1->file->stats.data_file_length = 1e7;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2568,7 +2568,7 @@ TEST_F(HypergraphOptimizerTest, SargableOuterReference) {
   t2->file->stats.data_file_length = 1e7;
 
   TraceGuard trace(m_thd);
-  AccessPath *subquery_path = FindBestQueryPlan(m_thd, subquery);
+  AccessPath *subquery_path = FindBestQueryPlan(*m_thd, subquery);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, subquery_path, subquery->join,
@@ -2603,7 +2603,7 @@ TEST_F(HypergraphOptimizerTest, SargableHyperpredicate) {
   t3->file->stats.data_file_length = 2e5;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -2699,7 +2699,7 @@ TEST_F(HypergraphOptimizerTest, SargablePredicatesInBigTables) {
   // Run FindBestQueryPlan. This should succeed without errors. It used to
   // trigger assert failures due to inconsistent cardinality estimates.
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // Verify that a plan was found.
@@ -2759,7 +2759,7 @@ TEST_F(HypergraphOptimizerTest, DelayedMaterializablePredicate) {
   m_fake_tables["t2"]->file->stats.records = 100;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
 
@@ -2904,7 +2904,7 @@ TEST_F(HypergraphOptimizerTest, EstimateSelectivityCalledOnceHaving) {
 
   // Capture the optimizer trace while generating the plan.
   TraceGuard trace{m_thd};
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());
   EXPECT_NE(nullptr, root);
 
@@ -2947,7 +2947,7 @@ TEST_F(HypergraphOptimizerTest, UseIndexesInInnerJoinInsideOuterJoin) {
   }
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -3006,7 +3006,7 @@ TEST_F(HypergraphOptimizerTest, UseIndexesInInnerJoinOutsideSemijoin) {
   t3->file->stats.data_file_length = 1000;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -3101,7 +3101,7 @@ TEST_F(HypergraphOptimizerTest, OrderingOfWherePredicates) {
   }
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -3144,7 +3144,7 @@ TEST_F(HypergraphOptimizerTest, OrderingOfJoinPredicates) {
       MakeSecondaryEngineFlags(SecondaryEngineFlag::SUPPORTS_NESTED_LOOP_JOIN);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -3199,7 +3199,7 @@ TEST_P(HypergraphOptimizerCyclePredicatesSargableTest,
   bool always_false = false;
   EXPECT_FALSE(MakeJoinHypergraph(*m_thd, &graph, &always_false));
   EXPECT_FALSE(always_false);
-  FindSargablePredicates(m_thd, &graph);
+  FindSargablePredicates(*m_thd, &graph);
 
   // Each node should have two sargable join predicates
   // (one to each of the other nodes). Verify that they are
@@ -3755,7 +3755,7 @@ TEST_F(HypergraphOptimizerTest, SemiJoinPredicateNotRedundant2) {
   EXPECT_EQ(4, eq->get_fields().size());
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -3824,7 +3824,7 @@ TEST_F(HypergraphOptimizerTest, SemijoinToInnerWithSargable) {
   // thing we want to check, is that FindBestQueryPlan() didn't hit an assertion
   // because of inconsistent row estimates. The row estimates *are*
   // inconsistent, though, until bug#33550360 is fixed.
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -3849,7 +3849,7 @@ TEST_F(HypergraphOptimizerTest, SemijoinToInnerWithDegenerateJoinCondition) {
       MakeSecondaryEngineFlags(SecondaryEngineFlag::SUPPORTS_NESTED_LOOP_JOIN);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -3913,7 +3913,7 @@ TEST_F(HypergraphOptimizerTest, HyperpredicatesConsistentRowEstimates) {
   EXPECT_EQ(2, cond_equal->current_level.size());
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4017,7 +4017,7 @@ TEST_F(HypergraphOptimizerTest, MultiPredicateHashJoin) {
     m_fake_tables["t3"]->file->stats.data_file_length = 3e5;
 
     TraceGuard trace(m_thd);
-    AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+    AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
     SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
     // Prints out the query plan on failure.
     SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4061,7 +4061,7 @@ TEST_F(HypergraphOptimizerTest, HashJoinWithEquijoinHyperpredicate) {
   m_fake_tables["t3"]->file->stats.data_file_length = 10e6;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4105,7 +4105,7 @@ TEST_F(HypergraphOptimizerTest, HashJoinWithNonEquijoinHyperpredicate) {
   m_fake_tables["t3"]->file->stats.data_file_length = 10e6;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4164,7 +4164,7 @@ TEST_F(HypergraphOptimizerTest, HashJoinWithSubqueryPredicate) {
   m_fake_tables["t3"]->file->stats.data_file_length = 10e6;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
 
   // The top-level path should be a filter access path with a
@@ -4214,7 +4214,7 @@ TEST_F(HypergraphOptimizerTest, HashJoinWithLimit) {
   m_fake_tables["t2"]->file->stats.data_file_length = 10000;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4258,7 +4258,7 @@ TEST_F(HypergraphOptimizerTest, DontConsiderFullScanForIndexLookup) {
   };
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -4716,7 +4716,7 @@ TEST_F(HypergraphOptimizerTest, DistinctWithEquivalence) {
   m_fake_tables["t2"]->file->stats.data_file_length = 1e6;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5105,7 +5105,7 @@ TEST_F(HypergraphOptimizerTest, ElideSortDueToIsNull) {
       /*nullable=*/true);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5196,7 +5196,7 @@ TEST_F(HypergraphOptimizerTest, IndexDistanceScanMulti) {
   m_fake_tables["t1"]->file->ht = hton;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5278,7 +5278,7 @@ TEST_F(HypergraphOptimizerTest, ElideRedundantPartsOfSortKeyInsideOuterJoin) {
       /*nullable=*/true);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5302,7 +5302,7 @@ TEST_F(HypergraphOptimizerTest, ElideRedundantSortAfterGrouping) {
       /*nullable=*/true);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5330,7 +5330,7 @@ TEST_F(HypergraphOptimizerTest, NoMaterializationForElidedSortAfterGrouping) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5352,7 +5352,7 @@ TEST_F(HypergraphOptimizerTest, ElideRedundantSortForDistinct) {
       /*nullable=*/true);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5385,7 +5385,7 @@ TEST_F(HypergraphOptimizerTest, NoMaterializationForElidedSortForDistinct) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5596,7 +5596,7 @@ TEST_F(HypergraphOptimizerTest, ImpossibleJoinConditionGivesZeroRows) {
   m_fake_tables["t3"]->file->stats.records = 1000;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5643,7 +5643,7 @@ TEST_F(HypergraphOptimizerTest, ImpossibleWhereInJoinGivesZeroRows) {
   t2->create_index(t2->field[1]);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5669,7 +5669,7 @@ TEST_F(HypergraphOptimizerTest, ImpossibleRangeInJoinWithFilterAndAggregation) {
   t2->create_index(t2->field[1]);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5693,7 +5693,7 @@ TEST_F(HypergraphOptimizerTest, FullTableCoveringIndexScan) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5713,7 +5713,7 @@ TEST_F(HypergraphOptimizerTest, SimpleRangeScan) {
   CreateOrderedIndex({t1->field[0]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5748,7 +5748,7 @@ TEST_F(HypergraphOptimizerTest, ComplexMultipartRangeScan) {
   CreateOrderedIndex({t1->field[0], t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5815,7 +5815,7 @@ TEST_F(HypergraphOptimizerTest, RangeScanWithReverseOrdering) {
   CreateOrderedIndex({t1->field[0]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5843,7 +5843,7 @@ TEST_F(HypergraphOptimizerTest, ImpossibleRange) {
   CreateOrderedIndex({m_fake_tables["t1"]->field[0]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5877,7 +5877,7 @@ TEST_F(HypergraphOptimizerTest, ImpossibleRangeWithOverflowBitset) {
   CreateOrderedIndex({m_fake_tables["t1"]->field[0]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -5898,7 +5898,7 @@ TEST_F(HypergraphOptimizerTest, IndexMerge) {
   CreateOrderedIndex({t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5937,7 +5937,7 @@ TEST_F(HypergraphOptimizerTest, IndexMergeSubsumesOnlyOnePredicate) {
   CreateOrderedIndex({t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -5978,7 +5978,7 @@ TEST_F(HypergraphOptimizerTest, DontSubsumeIndexMergePredicateInRangeScan) {
   EXPECT_CALL(*handler, records_in_range(1, _, _)).WillRepeatedly(Return(10));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6030,7 +6030,7 @@ TEST_F(HypergraphOptimizerTest, DontSubsumeRangePredicateInIndexMerge) {
   EXPECT_CALL(*handler, records_in_range(2, _, _)).WillRepeatedly(Return(10));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6064,7 +6064,7 @@ TEST_F(HypergraphOptimizerTest, DontSubsumeConjunctionOfIndexMerges) {
   CreateOrderedIndex({t1->field[2]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6100,7 +6100,7 @@ TEST_F(HypergraphOptimizerTest, IndexMergePrefersNonCPKToOrderByPrimaryKey) {
         .WillByDefault(Return(true));
 
     TraceGuard trace(m_thd);
-    AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+    AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
     SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
     // Prints out the query plan on failure.
     SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6151,7 +6151,7 @@ TEST_F(HypergraphOptimizerTest, IndexMergeInexactRangeWithOverflowBitset) {
                                              /*nullable=*/false);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -6191,7 +6191,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionInexactRangeWithOverflowBitset) {
   m_fake_tables["t1"] = t1;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -6217,7 +6217,7 @@ TEST_F(HypergraphOptimizerTest, RORUnion) {
   CreateOrderedIndex({t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6249,7 +6249,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionSubsumesOnlyOnePredicate) {
   CreateOrderedIndex({t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6281,7 +6281,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionPickedOverIndexMerge) {
   CreateOrderedIndex({t1->field[2]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6312,7 +6312,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionWithOrderBy) {
       .WillByDefault(Return(true));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6345,7 +6345,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionBetterThanIndexMerge) {
   EXPECT_CALL(*handler, records_in_range(2, _, _)).WillRepeatedly(Return(100));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6379,7 +6379,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersect) {
   CreateOrderedIndex({t1->field[2]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6415,7 +6415,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersectSubsumesPredicatesPartially) {
   CreateOrderedIndex({t1->field[1]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6445,7 +6445,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersectWithOrderBy) {
       .WillByDefault(Return(true));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6473,7 +6473,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersectPreferCoveringIndex) {
   CreateOrderedIndex({t1->field[2]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6512,7 +6512,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersectBetterSelectivity) {
   EXPECT_CALL(*handler, records_in_range(2, _, _)).WillRepeatedly(Return(50));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6554,7 +6554,7 @@ TEST_F(HypergraphOptimizerTest, RORIntersectPreferCoveringOverSelectivity) {
   EXPECT_CALL(*handler, records_in_range(3, _, _)).WillRepeatedly(Return(400));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
                                    // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6586,7 +6586,7 @@ TEST_F(HypergraphOptimizerTest, RORUnionWithIntersect) {
   CreateOrderedIndex({t1->field[2]});
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6677,7 +6677,7 @@ TEST_F(HypergraphOptimizerTest, PropagateEqualityToZeroRows) {
                              &query_block->cond_value));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6697,7 +6697,7 @@ TEST_F(HypergraphOptimizerTest, PropagateEqualityToZeroRowsAggregated) {
                              &query_block->cond_value));
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6882,7 +6882,7 @@ TEST_F(HypergraphOptimizerTest, UpdateHashJoin) {
   t2->file->stats.data_file_length = 1e5;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   ASSERT_NE(nullptr, root);
   // Prints out the query plan on failure.
@@ -6918,7 +6918,7 @@ TEST_F(HypergraphOptimizerTest, IndexSkipScan) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6944,7 +6944,7 @@ TEST_F(HypergraphOptimizerTest, IndexSkipScanWithOrderBy) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -6977,7 +6977,7 @@ TEST_F(HypergraphOptimizerTest, IndexSkipScanMultiIndex) {
   t1->s->key_info = t1->key_info;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -7009,7 +7009,7 @@ TEST_F(HypergraphOptimizerTest, GroupIndexSkipScanAgg) {
   t1->key_info[1].set_rec_per_key_array(rec_per_key_int, rec_per_key);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -7037,7 +7037,7 @@ TEST_F(HypergraphOptimizerTest, GroupIndexSkipScanDedup) {
   t1->key_info[1].set_rec_per_key_array(rec_per_key_int, rec_per_key);
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -7231,7 +7231,7 @@ TEST_P(MultiColumnIndexStatisticsForRefTest, UseMultiColumnStatistics) {
   t3->file->stats.data_file_length = 100000;
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   // Prints out the query plan on failure.
   SCOPED_TRACE(PrintQueryPlan(0, root, query_block->join,
@@ -8141,7 +8141,7 @@ TEST_F(SecondaryEngineGraphSimplificationTest, InfiniteRestarts) {
   ErrorChecker error_checker{m_thd, ER_NO_QUERY_PLAN_FOUND};
 
   TraceGuard trace(m_thd);
-  AccessPath *root = FindBestQueryPlan(m_thd, query_block);
+  AccessPath *root = FindBestQueryPlan(*m_thd, query_block);
   SCOPED_TRACE(trace.contents());  // Prints out the trace on failure.
   EXPECT_EQ(nullptr, root);
 }
@@ -8661,7 +8661,7 @@ static void BM_FindBestQueryPlanPointSelect(size_t num_iterations) {
     for (size_t i = 0; i < num_iterations; ++i) {
       EXPECT_EQ(t1->file->stats.block_size, 16834);
       assert(query_block->join->where_cond == query_block->where_cond());
-      AccessPath *path = FindBestQueryPlan(thd, query_block);
+      AccessPath *path = FindBestQueryPlan(*thd, query_block);
       assert(path != nullptr);
       assert(path->type == AccessPath::EQ_REF);
       query_block->join->set_root_access_path(path);
