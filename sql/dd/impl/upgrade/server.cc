@@ -281,16 +281,16 @@ class MySQL_check {
   bool needs_repair = false;
   dd::String_type m_ddstrbuf;
 
-  bool get_schema_tables(THD *thd, const dd::String_type &schema_name,
+  bool get_schema_tables(THD &thd, const dd::String_type &schema_name,
                          dd::String_type &tables_list) {
-    Schema_MDL_locker mdl_handler(thd);
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    Schema_MDL_locker mdl_handler(&thd);
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Schema *sch = nullptr;
 
     std::vector<String_type> schema_table_names;
     if (mdl_handler.ensure_locked(schema_name.c_str()) ||
-        thd->dd_client()->acquire(schema_name, &sch) ||
-        thd->dd_client()->fetch_schema_base_table_names_not_hidden_by_se(
+        thd.dd_client()->acquire(schema_name, &sch) ||
+        thd.dd_client()->fetch_schema_base_table_names_not_hidden_by_se(
             sch, &schema_table_names)) {
       LogErr(ERROR_LEVEL, ER_DD_UPGRADE_FAILED_TO_FETCH_TABLES);
       return true;
@@ -359,7 +359,7 @@ class MySQL_check {
     Returns true if something went wrong while retrieving the table list or
     executing CHECK TABLE statements.
   */
-  bool check_tables(THD *thd, const dd::String_type &schema_name) {
+  bool check_tables(THD &thd, const dd::String_type &schema_name) {
     LogErr(INFORMATION_LEVEL, ER_SERVER_UPGRADE_CHECKING_DB,
            schema_name.c_str());
 
@@ -374,7 +374,7 @@ class MySQL_check {
     }
     check_statement.append(" FOR UPGRADE");
 
-    Ed_connection con(thd);
+    Ed_connection con(&thd);
     if (con.execute_direct(
             {check_statement.data(), check_statement.length()})) {
       return true;
@@ -389,11 +389,11 @@ class MySQL_check {
     Delete the overload taking the schema name as a const char*, to avoid
     creating unintended temporary dd::String_type objects.
   */
-  bool check_tables(THD *thd, const char *schema_name) = delete;
+  bool check_tables(THD &thd, const char *schema_name) = delete;
 
-  bool check_all_schemas(THD *thd) {
+  bool check_all_schemas(THD &thd) {
     std::vector<dd::String_type> schema_names;
-    if (thd->dd_client()->fetch_global_component_names<dd::Schema>(
+    if (thd.dd_client()->fetch_global_component_names<dd::Schema>(
             &schema_names)) {
       return true;
     }
@@ -409,18 +409,18 @@ class MySQL_check {
     return false;
   }
 
-  bool check_system_schemas(THD *thd) {
+  bool check_system_schemas(THD &thd) {
     return check_tables(thd, MYSQL_SCHEMA_NAME) ||
            check_tables(thd, SYS_SCHEMA_NAME);
   }
 
-  bool repair_tables(THD *thd) {
+  bool repair_tables(THD &thd) {
     if (!needs_repair) {
       return false;
     }
 
     for (auto &alter : alter_cmds) {
-      if (dd::execute_query(*thd, alter)) {
+      if (dd::execute_query(thd, alter)) {
         return true;
       }
     }
@@ -435,7 +435,7 @@ class MySQL_check {
 
     comma_separated_join(repairs, repair_statement);
 
-    Ed_connection con(thd);
+    Ed_connection con(&thd);
     if (con.execute_direct(
             {repair_statement.data(), repair_statement.length()})) {
       return true;
@@ -713,7 +713,7 @@ bool upgrade_help_tables(THD &thd) {
 }
 
 static bool get_shared_tablespace_names(
-    THD *thd, std::set<dd::String_type> *shared_spaces) {
+    THD &thd, std::set<dd::String_type> *shared_spaces) {
   assert(innodb_hton != nullptr && innodb_hton->get_tablespace_type);
   auto process_spaces = [&](std::unique_ptr<dd::Tablespace> &space) {
     if (my_strcasecmp(system_charset_info, space->engine().c_str(), "InnoDB"))
@@ -728,7 +728,7 @@ static bool get_shared_tablespace_names(
     return false;
   };
 
-  return thd->dd_client()->foreach<dd::Tablespace>(nullptr, process_spaces);
+  return thd.dd_client()->foreach<dd::Tablespace>(nullptr, process_spaces);
 }
 
 /*
@@ -1121,7 +1121,7 @@ bool do_server_upgrade_checks(THD &thd) {
   std::set<dd::String_type> shared_spaces;
   if (dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_before(
           bootstrap::SERVER_VERSION_80013) &&
-      get_shared_tablespace_names(&thd, &shared_spaces))
+      get_shared_tablespace_names(thd, &shared_spaces))
     return dd::end_transaction(thd, true);
 
   /*
@@ -1328,9 +1328,9 @@ bool upgrade_system_schemas(THD &thd) {
                             dd::bootstrap::DD_bootstrap_ctx::instance()
                                 .is_server_upgrade_from_before(
                                     bootstrap::SERVER_VERSION_80011))
-               ? check.check_all_schemas(&thd)
-               : check.check_system_schemas(&thd)) ||
-          check.repair_tables(&thd) ||
+               ? check.check_all_schemas(thd)
+               : check.check_system_schemas(thd)) ||
+          check.repair_tables(thd) ||
           dd::tables::DD_properties::instance().set(
               thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID);
   }
