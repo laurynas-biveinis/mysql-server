@@ -83,7 +83,7 @@ class Sql_cmd_xa_recover : public Sql_cmd {
       so trans_xa_recover does not filter XID's to ensure uniqueness.
       It can be easily fixed later, if necessary.
   */
-  bool trans_xa_recover(THD *thd);
+  bool trans_xa_recover(THD &thd);
   /**
     Check if the current user has a privilege to perform XA RECOVER.
 
@@ -93,7 +93,7 @@ class Sql_cmd_xa_recover : public Sql_cmd {
     @retval false  A user has a privilege to perform XA RECOVER
     @retval true   A user doesn't have a privilege to perform XA RECOVER
   */
-  bool check_xa_recover_privilege(THD *thd) const;
+  bool check_xa_recover_privilege(THD &thd) const;
 };
 
 #endif  // XA_SQL_CMD_XA_RECOVER

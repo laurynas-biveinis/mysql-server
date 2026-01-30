@@ -38,19 +38,19 @@ enum_sql_command Sql_cmd_xa_recover::sql_command_code() const {
 }
 
 bool Sql_cmd_xa_recover::execute(THD *thd) {
-  bool st = check_xa_recover_privilege(thd) || trans_xa_recover(thd);
+  bool st = check_xa_recover_privilege(*thd) || trans_xa_recover(*thd);
 
   DBUG_EXECUTE_IF("crash_after_xa_recover", { DBUG_SUICIDE(); });
 
   return st;
 }
 
-bool Sql_cmd_xa_recover::trans_xa_recover(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool Sql_cmd_xa_recover::trans_xa_recover(THD &thd) {
+  auto *protocol = thd.get_protocol();
 
   DBUG_TRACE;
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(
       new Item_int(NAME_STRING("formatID"), 0, MY_INT32_NUM_DECIMAL_DIGITS));
   field_list.push_back(new Item_int(NAME_STRING("gtrid_length"), 0,
@@ -59,13 +59,13 @@ bool Sql_cmd_xa_recover::trans_xa_recover(THD *thd) {
                                     MY_INT32_NUM_DECIMAL_DIGITS));
   field_list.push_back(new Item_empty_string("data", XIDDATASIZE * 2 + 2));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   auto list = xa::Transaction_cache::get_cached_transactions();
   for (const auto &transaction : list) {
-    XID_STATE *xs = transaction->xid_state();
+    auto *xs = transaction->xid_state();
     if (xs->has_state(XID_STATE::XA_PREPARED)) {
       protocol->start_row();
       xs->store_xid_info(protocol, m_print_xid_as_hex);
@@ -76,12 +76,12 @@ bool Sql_cmd_xa_recover::trans_xa_recover(THD *thd) {
     }
   }
 
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 }
 
-bool Sql_cmd_xa_recover::check_xa_recover_privilege(THD *thd) const {
-  Security_context *sctx = thd->security_context();
+bool Sql_cmd_xa_recover::check_xa_recover_privilege(THD &thd) const {
+  auto *sctx = thd.security_context();
 
   if (!sctx->has_global_grant(STRING_WITH_LEN("XA_RECOVER_ADMIN")).first) {
     /*
