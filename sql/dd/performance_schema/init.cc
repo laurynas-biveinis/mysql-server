@@ -78,9 +78,9 @@ namespace {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool create_and_use_pfs_schema(THD *thd) {
-  return dd::performance_schema::create_pfs_schema(*thd) ||
-         dd::execute_query(*thd,
+bool create_and_use_pfs_schema(THD &thd) {
+  return dd::performance_schema::create_pfs_schema(thd) ||
+         dd::execute_query(thd,
                            dd::String_type("USE ") +
                                dd::String_type(PERFORMANCE_SCHEMA_DB_NAME.str));
 }
@@ -95,11 +95,11 @@ bool create_and_use_pfs_schema(THD *thd) {
   @return       true in case versions are matched, else false
 */
 
-bool check_perf_schema_has_correct_version(THD *thd) {
+bool check_perf_schema_has_correct_version(THD &thd) {
   auto *d = dd::Dictionary_impl::instance();
 
   // Stop if P_S version is same.
-  uint actual_version = d->get_actual_P_S_version(*thd);
+  uint actual_version = d->get_actual_P_S_version(thd);
 
 #ifndef NDEBUG
   // Unknown version of the current server PS schema. It is used for tests.
@@ -142,9 +142,9 @@ String_type build_ddl_drop_ps_table(const String_type &table_name) {
   @return                Upon failure, return true, otherwise false.
 */
 
-bool create_pfs_tables(THD *thd) {
-  sql_mode_t sql_mode_saved = thd->variables.sql_mode;
-  thd->variables.sql_mode = 0;
+bool create_pfs_tables(THD &thd) {
+  sql_mode_t sql_mode_saved = thd.variables.sql_mode;
+  thd.variables.sql_mode = 0;
 
   bool ret = false;
   for (System_tables::Const_iterator it =
@@ -153,7 +153,7 @@ bool create_pfs_tables(THD *thd) {
        it = System_tables::instance()->next(it, System_tables::Types::PFS)) {
     bool exists = false;
 
-    if (dd::table_exists(thd->dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
+    if (dd::table_exists(thd.dd_client(), PERFORMANCE_SCHEMA_DB_NAME.str,
                          (*it)->entity()->name().c_str(), &exists)) {
       ret = true;
       break;
@@ -164,7 +164,7 @@ bool create_pfs_tables(THD *thd) {
     const Object_table_definition *table_def = nullptr;
     if (exists ||
         (table_def = (*it)->entity()->target_table_definition()) == nullptr ||
-        dd::execute_query(*thd, table_def->get_ddl())) {
+        dd::execute_query(thd, table_def->get_ddl())) {
       ret = true;
       break;
     }
@@ -173,12 +173,12 @@ bool create_pfs_tables(THD *thd) {
   if (!ret) {
     auto *d = dd::Dictionary_impl::instance();
 
-    ret = d->set_P_S_version(*thd, d->get_target_P_S_version());
+    ret = d->set_P_S_version(thd, d->get_target_P_S_version());
   }
 
-  ret = dd::end_transaction(*thd, ret);
+  ret = dd::end_transaction(thd, ret);
 
-  thd->variables.sql_mode = sql_mode_saved;
+  thd.variables.sql_mode = sql_mode_saved;
 
   return ret;
 }
@@ -193,18 +193,18 @@ const dd::String_type SERVER_PS_TABLE_PROPERTY_NAME("server_p_s_table");
   @return      Upon failure, return true, otherwise false.
 */
 
-bool drop_old_pfs_tables(THD *thd) {
+bool drop_old_pfs_tables(THD &thd) {
   const dd::Schema *sch_obj = nullptr;
 
-  dd::cache::Dictionary_client::Auto_releaser auto_releaser(thd->dd_client());
-  dd::Schema_MDL_locker mdl_handler(thd);
+  dd::cache::Dictionary_client::Auto_releaser auto_releaser(thd.dd_client());
+  dd::Schema_MDL_locker mdl_handler(&thd);
 
   if (mdl_handler.ensure_locked(PERFORMANCE_SCHEMA_DB_NAME.str) ||
-      thd->dd_client()->acquire(PERFORMANCE_SCHEMA_DB_NAME.str, &sch_obj))
+      thd.dd_client()->acquire(PERFORMANCE_SCHEMA_DB_NAME.str, &sch_obj))
     return true;
 
   std::vector<const dd::Table *> pfs_tables_in_dd;
-  if (thd->dd_client()->fetch_schema_components(sch_obj, &pfs_tables_in_dd))
+  if (thd.dd_client()->fetch_schema_components(sch_obj, &pfs_tables_in_dd))
     return true;
 
   if (pfs_tables_in_dd.empty()) return false;
@@ -217,11 +217,11 @@ bool drop_old_pfs_tables(THD *thd) {
 
   bool error = false;
   for (const dd::String_type &pfs_table_name : pfs_table_names_to_drop) {
-    error = dd::execute_query(*thd, build_ddl_drop_ps_table(pfs_table_name));
+    error = dd::execute_query(thd, build_ddl_drop_ps_table(pfs_table_name));
     if (error) break;
   }
 
-  return dd::end_transaction(*thd, error);
+  return dd::end_transaction(thd, error);
 }
 
 /**
@@ -268,7 +268,7 @@ bool initialize_pfs(THD &thd) {
   cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   if (thd.system_thread == SYSTEM_THREAD_DD_RESTART &&
-      check_perf_schema_has_correct_version(&thd))
+      check_perf_schema_has_correct_version(thd))
     return false;
 
   /*
@@ -305,8 +305,8 @@ bool initialize_pfs(THD &thd) {
     add_pfs_definition(table);
   }
 
-  return create_and_use_pfs_schema(&thd) || drop_old_pfs_tables(&thd) ||
-         create_pfs_tables(&thd);
+  return create_and_use_pfs_schema(thd) || drop_old_pfs_tables(thd) ||
+         create_pfs_tables(thd);
 }
 
 }  // anonymous namespace
