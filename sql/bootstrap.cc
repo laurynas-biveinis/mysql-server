@@ -338,7 +338,7 @@ static void *handle_bootstrap(void *arg) {
 
     bootstrap_functor handler = args->m_bootstrap_handler;
     if (handler) {
-      args->m_bootstrap_error = (*handler)(thd);
+      args->m_bootstrap_error = (*handler)(*thd);
     } else {
       args->m_bootstrap_error = handle_bootstrap_impl(args);
     }

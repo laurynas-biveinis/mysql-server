@@ -865,21 +865,21 @@ bool initialize_dictionary(THD *thd, Dictionary_impl *d) {
 }
 
 // First time server start and initialization of the data dictionary.
-bool initialize(THD *thd) {
+bool initialize(THD &thd) {
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::STARTED);
 
   /*
     Set tx_read_only to false to allow installing DD tables even
     if the server is started with --transaction-read-only=true.
   */
-  thd->variables.transaction_read_only = false;
-  thd->tx_read_only = false;
+  thd.variables.transaction_read_only = false;
+  thd.tx_read_only = false;
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   Dictionary_impl *d = dd::Dictionary_impl::instance();
   assert(d);
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   /*
     Each step in the install process below is committed independently,
@@ -887,24 +887,24 @@ bool initialize(THD *thd) {
     operations in the "populate()" methods). Thus, there is no need to
     commit explicitly here.
   */
-  if (DDSE_dict_init(thd, DICT_INIT_CREATE_FILES, d->get_target_dd_version()) ||
-      initialize_dictionary(thd, d))
+  if (DDSE_dict_init(&thd, DICT_INIT_CREATE_FILES, d->get_target_dd_version()) ||
+      initialize_dictionary(&thd, d))
     return true;
 
-  assert(d->get_target_dd_version() == d->get_actual_dd_version(thd));
+  assert(d->get_target_dd_version() == d->get_actual_dd_version(&thd));
   LogErr(INFORMATION_LEVEL, ER_DD_VERSION_INSTALLED,
          d->get_target_dd_version());
   return false;
 }
 
 // Initialize dictionary in case of server restart.
-bool restart_dictionary(THD *thd) {
-  Disable_autocommit_guard autocommit_guard(thd);
+bool restart_dictionary(THD &thd) {
+  Disable_autocommit_guard autocommit_guard(&thd);
   Dictionary_impl *d = dd::Dictionary_impl::instance();
   assert(d);
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (bootstrap::DDSE_dict_init(thd, DICT_INIT_CHECK_FILES,
+  if (bootstrap::DDSE_dict_init(&thd, DICT_INIT_CHECK_FILES,
                                 d->get_target_dd_version())) {
     LogErr(ERROR_LEVEL, ER_DD_SE_INIT_FAILED);
     return true;
@@ -921,7 +921,7 @@ bool restart_dictionary(THD *thd) {
     cached objects and not physical tables.
     TODO: Workaround due to bug#20629014. Remove when the bug is fixed.
   */
-  thd->push_internal_handler(&key_error_handler);
+  thd.push_internal_handler(&key_error_handler);
   bootstrap_error_handler.set_log_error(false);
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::STARTED);
@@ -930,40 +930,40 @@ bool restart_dictionary(THD *thd) {
     Set tx_read_only to false to allow installing DD tables even
     if the server is started with --transaction-read-only=true.
   */
-  thd->variables.transaction_read_only = false;
-  thd->tx_read_only = false;
+  thd.variables.transaction_read_only = false;
+  thd.tx_read_only = false;
 
   // Set explicit_defaults_for_timestamp variable for dictionary creation
-  thd->variables.explicit_defaults_for_timestamp = true;
+  thd.variables.explicit_defaults_for_timestamp = true;
 
-  store_predefined_tablespace_metadata(thd);
+  store_predefined_tablespace_metadata(&thd);
 
-  if (create_dd_schema(thd) || initialize_dd_properties(thd) ||
-      create_tables(thd, nullptr) || sync_meta_data(thd) ||
-      DDSE_dict_recover(thd, DICT_RECOVERY_RESTART_SERVER,
-                        d->get_actual_dd_version(thd)) ||
-      upgrade::do_server_upgrade_checks(thd) || upgrade::upgrade_tables(thd) ||
-      repopulate_charsets_and_collations(thd) || verify_contents(thd) ||
-      update_versions(thd)) {
+  if (create_dd_schema(&thd) || initialize_dd_properties(&thd) ||
+      create_tables(&thd, nullptr) || sync_meta_data(&thd) ||
+      DDSE_dict_recover(&thd, DICT_RECOVERY_RESTART_SERVER,
+                        d->get_actual_dd_version(&thd)) ||
+      upgrade::do_server_upgrade_checks(&thd) || upgrade::upgrade_tables(&thd) ||
+      repopulate_charsets_and_collations(&thd) || verify_contents(&thd) ||
+      update_versions(&thd)) {
     bootstrap_error_handler.set_log_error(true);
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     return true;
   }
 
   DBUG_EXECUTE_IF(
       "schema_read_only",
-      if (dd::execute_query(*thd, "CREATE SCHEMA schema_read_only") ||
-          dd::execute_query(*thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
-          dd::execute_query(*thd, "CREATE TABLE schema_read_only.t(i INT)") ||
-          dd::execute_query(*thd, "DROP SCHEMA schema_read_only") ||
-          dd::execute_query(*thd, "CREATE TABLE IF NOT EXISTS S.restart(i INT)"))
+      if (dd::execute_query(thd, "CREATE SCHEMA schema_read_only") ||
+          dd::execute_query(thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
+          dd::execute_query(thd, "CREATE TABLE schema_read_only.t(i INT)") ||
+          dd::execute_query(thd, "DROP SCHEMA schema_read_only") ||
+          dd::execute_query(thd, "CREATE TABLE IF NOT EXISTS S.restart(i INT)"))
           assert(false););
 
   bootstrap::DD_bootstrap_ctx::instance().set_stage(bootstrap::Stage::FINISHED);
-  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(thd));
+  LogErr(INFORMATION_LEVEL, ER_DD_VERSION_FOUND, d->get_actual_dd_version(&thd));
 
   bootstrap_error_handler.set_log_error(true);
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   return false;
 }

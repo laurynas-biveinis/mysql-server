@@ -94,12 +94,12 @@ static bool create_object(THD &thd, const Plugin_table &table) {
   return false;  // success
 }
 
-static bool initialize_ndbinfo(THD *thd) {
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  Disable_autocommit_guard autocommit_guard(thd);
+static bool initialize_ndbinfo(THD &thd) {
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   // Fetch the ndbinfo handler.
-  plugin_ref plugin = ha_resolve_by_name_raw(thd, LEX_CSTRING{"ndbinfo", 7});
+  plugin_ref plugin = ha_resolve_by_name_raw(&thd, LEX_CSTRING{"ndbinfo", 7});
 
   // If the plugin was not found, the server is running without ndbinfo
   if (plugin == nullptr) {
@@ -115,20 +115,20 @@ static bool initialize_ndbinfo(THD *thd) {
 
   // Also check that ndbcluster itself is enabled
   if (!ha_storage_engine_is_enabled(
-          ha_resolve_by_legacy_type(thd, DB_TYPE_NDBCLUSTER))) {
+          ha_resolve_by_legacy_type(&thd, DB_TYPE_NDBCLUSTER))) {
     return false;
   }
 
   // If no upgrade is needed, just write the "not upgrading" log message
   if (!forced_upgrade) {
-    if (check_ndbinfo_schema_has_correct_version(*thd)) {
+    if (check_ndbinfo_schema_has_correct_version(thd)) {
       LogErr(INFORMATION_LEVEL, ER_NDBINFO_NOT_UPGRADING_SCHEMA);
       return false;
     }
   }
 
   // Abort if the data dictionary is in read-only mode
-  if (dd::check_if_server_ddse_readonly(*thd, "ndbinfo")) return true;
+  if (dd::check_if_server_ddse_readonly(thd, "ndbinfo")) return true;
 
   // Upgrade of ndbinfo schema begins here. Write the "upgrading" log message.
   LogErr(INFORMATION_LEVEL, ER_NDBINFO_UPGRADING_SCHEMA, MYSQL_SERVER_VERSION);
@@ -141,33 +141,33 @@ static bool initialize_ndbinfo(THD *thd) {
     return true;
 
   // Create the ndbinfo schema
-  if (create_schema(*thd, "ndbinfo")) return true;
+  if (create_schema(thd, "ndbinfo")) return true;
 
   // Drop all known tables & views (current version and previous versions)
   bool failed = false;
   for (const Plugin_table &table : ndbinfo_tables) {
     if (!failed) {
-      failed = drop_object(*thd, table);
+      failed = drop_object(thd, table);
     }
   }
 
   // Create the current set of tables and views
   for (const Plugin_table &table : ndbinfo_tables) {
     if (!failed) {
-      failed = create_object(*thd, table);
+      failed = create_object(thd, table);
     }
   }
 
   // Update the stored version number
   if (!failed) {
     dd::Dictionary_impl *d = dd::Dictionary_impl::instance();
-    failed = d->set_ndbinfo_schema_version(thd, MYSQL_VERSION_ID);
+    failed = d->set_ndbinfo_schema_version(&thd, MYSQL_VERSION_ID);
   }
 
   ndbinfo_tables.delete_elements();
 
   // Commit the DD transaction
-  return dd::end_transaction(*thd, failed);
+  return dd::end_transaction(thd, failed);
 }
 
 /* Public interface */

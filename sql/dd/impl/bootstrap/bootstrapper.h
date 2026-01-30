@@ -143,7 +143,7 @@ namespace bootstrap {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool initialize(THD *thd);
+bool initialize(THD &thd);
 
 /**
   Initialize the dictionary while restarting the server.
@@ -212,7 +212,7 @@ bool initialize(THD *thd);
 
   @return       Upon failure, return true, otherwise false.
 */
-bool restart_dictionary(THD *thd);
+bool restart_dictionary(THD &thd);
 
 /**
   Iterate through all the plugins, and store IS table meta data

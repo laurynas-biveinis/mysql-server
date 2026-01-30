@@ -77,7 +77,7 @@ namespace upgrade {
   @retval false  ON SUCCESS
   @retval true   ON FAILURE
 */
-bool upgrade_system_schemas(THD *thd);
+bool upgrade_system_schemas(THD &thd);
 
 bool no_server_upgrade_required();
 

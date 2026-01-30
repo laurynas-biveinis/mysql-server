@@ -1281,24 +1281,24 @@ bool build_event_sp(const THD *thd, const char *name, size_t name_len,
   return false;
 }
 
-bool upgrade_system_schemas(THD *thd) {
-  Disable_autocommit_guard autocommit_guard(thd);
+bool upgrade_system_schemas(THD &thd) {
+  Disable_autocommit_guard autocommit_guard(&thd);
   Bootstrap_error_handler bootstrap_error_handler;
 
   Server_option_guard<bool> acl_guard(&opt_noacl, true);
   Server_option_guard<bool> general_log_guard(&opt_general_log, false);
   Server_option_guard<bool> slow_log_guard(&opt_slow_log, false);
-  Disable_binlog_guard disable_binlog(thd);
-  Disable_sql_log_bin_guard disable_sql_log_bin(thd);
+  Disable_binlog_guard disable_binlog(&thd);
+  Disable_sql_log_bin_guard disable_sql_log_bin(&thd);
 
   uint server_version = MYSQL_VERSION_ID;
   bool exists_version = false;
 
   if (dd::tables::DD_properties::instance().get(
-          thd, "MYSQLD_VERSION_UPGRADED", &server_version, &exists_version) ||
+          &thd, "MYSQLD_VERSION_UPGRADED", &server_version, &exists_version) ||
       !exists_version)
     if (dd::tables::DD_properties::instance().get(
-            thd, "MYSQLD_VERSION", &server_version, &exists_version) ||
+            &thd, "MYSQLD_VERSION", &server_version, &exists_version) ||
         !exists_version)
       return true;
 
@@ -1318,22 +1318,22 @@ bool upgrade_system_schemas(THD *thd) {
 
   bootstrap_error_handler.set_log_error(false);
   bool err =
-      fix_mysql_tables(thd) || fix_sys_schema(thd) || upgrade_help_tables(thd);
+      fix_mysql_tables(&thd) || fix_sys_schema(&thd) || upgrade_help_tables(&thd);
   if (!err) {
     /*
       Initialize structures necessary for federated server from mysql.servers
       table.
     */
-    servers_init(thd);
+    servers_init(&thd);
     err = (DBUG_EVALUATE_IF("force_fix_user_schemas", true,
                             dd::bootstrap::DD_bootstrap_ctx::instance()
                                 .is_server_upgrade_from_before(
                                     bootstrap::SERVER_VERSION_80011))
-               ? check.check_all_schemas(thd)
-               : check.check_system_schemas(thd)) ||
-          check.repair_tables(thd) ||
+               ? check.check_all_schemas(&thd)
+               : check.check_system_schemas(&thd)) ||
+          check.repair_tables(&thd) ||
           dd::tables::DD_properties::instance().set(
-              thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID);
+              &thd, "MYSQLD_VERSION_UPGRADED", MYSQL_VERSION_ID);
   }
 
   remove_legacy_upgrade_info_file();
@@ -1359,10 +1359,10 @@ bool upgrade_system_schemas(THD *thd) {
    * the open tables cache. But not able to, which causes an assert. So we force
    * close everything.
    */
-  close_thread_tables(thd);
+  close_thread_tables(&thd);
   close_cached_tables(nullptr, nullptr, false, LONG_TIMEOUT);
 
-  return dd::end_transaction(*thd, err);
+  return dd::end_transaction(thd, err);
 }
 
 bool no_server_upgrade_required() {

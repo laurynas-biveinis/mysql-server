@@ -2423,7 +2423,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
        */
       error = error || thd.transaction_rollback_request;
       if (!error && store_infoschema_metadata) {
-        error = dd::info_schema::store_dynamic_plugin_I_S_metadata(&thd, tmp);
+        error = dd::info_schema::store_dynamic_plugin_I_S_metadata(thd, tmp);
         if (error) {
           report_error(REPORT_TO_USER, ER_DA_PLUGIN_INSTALL_ERROR, name.str,
                        "error storing metadata");
@@ -2660,7 +2660,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   if (!error && !thd.transaction_rollback_request &&
       remove_IS_metadata_from_dd) {
     error = dd::info_schema::remove_I_S_view_metadata(
-        &thd,
+        thd,
         dd::String_type(orig_plugin_name.c_str(), orig_plugin_name.length()));
     assert(!error || thd.is_error());
 

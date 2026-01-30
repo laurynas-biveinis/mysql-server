@@ -398,7 +398,7 @@ bool update_plugins_I_S_metadata(THD *thd) {
     }
 
     // Remove metadata from DD if version mismatch.
-    if (dd::info_schema::remove_I_S_view_metadata(thd, view->name())) break;
+    if (dd::info_schema::remove_I_S_view_metadata(*thd, view->name())) break;
 
     // Update status of referencing views.
     {
@@ -545,7 +545,7 @@ bool update_server_I_S_metadata(THD *thd) {
 
     if (!view_options->exists(PLUGIN_VERSION_STRING)) {
       // Remove metadata from DD as I_S version is changed.
-      error = dd::info_schema::remove_I_S_view_metadata(thd, view->name());
+      error = dd::info_schema::remove_I_S_view_metadata(*thd, view->name());
 
       if (error) break;
 
@@ -569,8 +569,8 @@ bool update_server_I_S_metadata(THD *thd) {
     2) Recreate system view.
     3) Update the target IS version in DD.
   */
-  error = error || dd::info_schema::store_server_I_S_metadata(thd) ||
-          dd::info_schema::create_system_views(thd);
+  error = error || dd::info_schema::store_server_I_S_metadata(*thd) ||
+          dd::info_schema::create_system_views(*thd);
 
   return dd::end_transaction(*thd, error);
 }
@@ -589,8 +589,8 @@ bool initialize(THD *thd, bool non_dd_based_system_view) {
   assert(d);
 
   if (!non_dd_based_system_view) {
-    if (dd::info_schema::create_system_views(thd) ||
-        dd::info_schema::store_server_I_S_metadata(thd))
+    if (dd::info_schema::create_system_views(*thd) ||
+        dd::info_schema::store_server_I_S_metadata(*thd))
       return true;
   } else {
     bool error = create_non_dd_based_system_views(thd);
@@ -607,89 +607,93 @@ bool initialize(THD *thd, bool non_dd_based_system_view) {
 namespace dd {
 namespace info_schema {
 
-bool create_system_views(THD *thd) { return ::create_system_views(thd, false); }
+bool create_system_views(THD &thd) {
+  return ::create_system_views(&thd, false);
+}
 
 /*
   Store the server I_S table metadata into dictionary, once during MySQL
   server bootstrap.
 */
-bool store_server_I_S_metadata(THD *thd) {
+bool store_server_I_S_metadata(THD &thd) {
   bool error = false;
-  Update_context ctx(thd, false);
+  Update_context ctx(&thd, false);
   ST_SCHEMA_TABLE *schema_tables = get_schema_table(SCH_FIRST);
   {
-    View_metadata_update_ctx vw_update_ctx(thd, false);
+    View_metadata_update_ctx vw_update_ctx(&thd, false);
     // Guard for uncommitted tables while updating views column metadata.
-    Uncommitted_tables_guard uncommitted_tables(thd);
+    Uncommitted_tables_guard uncommitted_tables(&thd);
 
     for (; schema_tables->table_name && !error; schema_tables++) {
-      error = store_in_dd(thd, &ctx, schema_tables, UNKNOWN_PLUGIN_VERSION);
+      error = store_in_dd(&thd, &ctx, schema_tables, UNKNOWN_PLUGIN_VERSION);
       if (!error) {
         // Update column metadata of views referencing I_S plugin table.
         error = update_referencing_views_metadata(
-            thd, INFORMATION_SCHEMA_NAME.str, schema_tables->table_name, false,
+            &thd, INFORMATION_SCHEMA_NAME.str, schema_tables->table_name, false,
             &uncommitted_tables);
       }
     }
   }
 
-  return dd::end_transaction(*thd, error);
+  return dd::end_transaction(thd, error);
 }
 
 // Update server and plugin I_S table metadata on server restart.
-bool update_I_S_metadata(THD *thd) {
-  return update_server_I_S_metadata(thd) || update_plugins_I_S_metadata(thd);
+bool update_I_S_metadata(THD &thd) {
+  return update_server_I_S_metadata(&thd) || update_plugins_I_S_metadata(&thd);
 }
 
 /*
   Store dynamic I_S plugin table metadata into dictionary, during INSTALL
   command execution.
 */
-bool store_dynamic_plugin_I_S_metadata(THD *thd, st_plugin_int *plugin_int) {
+bool store_dynamic_plugin_I_S_metadata(THD &thd, st_plugin_int *plugin_int) {
   const auto plugin = plugin_int_to_ref(plugin_int);
-  Update_context ctx(thd, false);
+  Update_context ctx(&thd, false);
   assert(plugin_int->plugin->type == MYSQL_INFORMATION_SCHEMA_PLUGIN);
 
-  return store_plugin_metadata(*thd, plugin, &ctx);
+  return store_plugin_metadata(thd, plugin, &ctx);
 }
 
 /*
   Remove the given plugin I_S table metadata from dictionary table.
 */
-bool remove_I_S_view_metadata(THD *thd, const dd::String_type &view_name) {
+bool remove_I_S_view_metadata(THD &thd, const dd::String_type &view_name) {
   // Make sure you have lock on I_S schema.
-  Schema_MDL_locker mdl_locker(thd);
+  Schema_MDL_locker mdl_locker(&thd);
   if (mdl_locker.ensure_locked(INFORMATION_SCHEMA_NAME.str)) return true;
 
   // Acquire exclusive lock on it before dropping.
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, INFORMATION_SCHEMA_NAME.str,
                    view_name.c_str(), MDL_EXCLUSIVE, MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return (true);
 
   // Acquire the object.
   const dd::Abstract_table *at = nullptr;
-  if (thd->dd_client()->acquire(INFORMATION_SCHEMA_NAME.str, view_name.c_str(),
-                                &at))
+  if (thd.dd_client()->acquire(INFORMATION_SCHEMA_NAME.str, view_name.c_str(),
+                               &at))
     return (true);
 
   assert(at->type() == dd::enum_table_type::SYSTEM_VIEW);
 
   // Remove view from DD tables.
-  Implicit_substatement_state_guard substatement_guard(thd);
-  if (thd->dd_client()->drop(at)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+  Implicit_substatement_state_guard substatement_guard(&thd);
+  if (thd.dd_client()->drop(at)) {
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return (true);
   }
 
   return (false);
 }
 
-bool initialize(THD *thd) { return ::initialize(thd, false); }
+bool initialize(THD &thd) { return ::initialize(&thd, false); }
 
-bool init_non_dd_based_system_view(THD *thd) { return ::initialize(thd, true); }
+bool init_non_dd_based_system_view(THD &thd) {
+  return ::initialize(&thd, true);
+}
 
 /*
   Get create view definition for the given I_S system view.

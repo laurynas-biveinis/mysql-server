@@ -79,7 +79,7 @@ namespace {
 */
 
 bool create_and_use_pfs_schema(THD *thd) {
-  return dd::performance_schema::create_pfs_schema(thd) ||
+  return dd::performance_schema::create_pfs_schema(*thd) ||
          dd::execute_query(*thd,
                            dd::String_type("USE ") +
                                dd::String_type(PERFORMANCE_SCHEMA_DB_NAME.str));
@@ -255,31 +255,31 @@ void add_pfs_definition(const Plugin_table *table) {
   @return       Upon failure, return true, otherwise false.
 */
 
-bool initialize_pfs(THD *thd) {
+bool initialize_pfs(THD &thd) {
   /*
     Set tx_read_only to false to allow installing DD tables even
     if the server is started with --transaction-read-only=true.
   */
-  thd->variables.transaction_read_only = false;
-  thd->tx_read_only = false;
+  thd.variables.transaction_read_only = false;
+  thd.tx_read_only = false;
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
-  cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (thd->system_thread == SYSTEM_THREAD_DD_RESTART &&
-      check_perf_schema_has_correct_version(thd))
+  if (thd.system_thread == SYSTEM_THREAD_DD_RESTART &&
+      check_perf_schema_has_correct_version(&thd))
     return false;
 
   /*
     Stop server restart if P_S version is changed and the server is
     started with DDSE in read-only mode.
   */
-  if (dd::check_if_server_ddse_readonly(*thd, PERFORMANCE_SCHEMA_DB_NAME.str))
+  if (dd::check_if_server_ddse_readonly(thd, PERFORMANCE_SCHEMA_DB_NAME.str))
     return true;
 
   handlerton *pfs_se =
-      ha_resolve_by_legacy_type(thd, DB_TYPE_PERFORMANCE_SCHEMA);
+      ha_resolve_by_legacy_type(&thd, DB_TYPE_PERFORMANCE_SCHEMA);
 
   /*
     The lists with element wrappers are mem root allocated.
@@ -305,8 +305,8 @@ bool initialize_pfs(THD *thd) {
     add_pfs_definition(table);
   }
 
-  return create_and_use_pfs_schema(thd) || drop_old_pfs_tables(thd) ||
-         create_pfs_tables(thd);
+  return create_and_use_pfs_schema(&thd) || drop_old_pfs_tables(&thd) ||
+         create_pfs_tables(&thd);
 }
 
 }  // anonymous namespace
@@ -314,14 +314,14 @@ bool initialize_pfs(THD *thd) {
 namespace dd {
 namespace performance_schema {
 
-bool create_pfs_schema(THD *thd) {
+bool create_pfs_schema(THD &thd) {
   bool exists = false;
-  if (dd::schema_exists(*thd, PERFORMANCE_SCHEMA_DB_NAME.str, &exists))
+  if (dd::schema_exists(thd, PERFORMANCE_SCHEMA_DB_NAME.str, &exists))
     return true;
 
   if (exists) return false;
 
-  return dd::execute_query(*thd,
+  return dd::execute_query(thd,
                            dd::String_type("CREATE SCHEMA ") +
                                dd::String_type(PERFORMANCE_SCHEMA_DB_NAME.str) +
                                dd::String_type(" CHARACTER SET utf8mb4"));
