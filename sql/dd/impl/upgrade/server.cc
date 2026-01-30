@@ -421,7 +421,7 @@ class MySQL_check {
     }
 
     for (auto &alter : alter_cmds) {
-      if (dd::execute_query(thd, alter)) {
+      if (dd::execute_query(*thd, alter)) {
         return true;
       }
     }
@@ -652,11 +652,11 @@ bool fix_mysql_tables(THD *thd) {
 
   DBUG_EXECUTE_IF(
       "schema_read_only",
-      if (dd::execute_query(thd, "CREATE SCHEMA schema_read_only") ||
-          dd::execute_query(thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
-          dd::execute_query(thd, "CREATE TABLE schema_read_only.t(i INT)") ||
-          dd::execute_query(thd, "DROP SCHEMA schema_read_only") ||
-          dd::execute_query(thd, "CREATE TABLE IF NOT EXISTS S.upgrade(i INT)"))
+      if (dd::execute_query(*thd, "CREATE SCHEMA schema_read_only") ||
+          dd::execute_query(*thd, "ALTER SCHEMA schema_read_only READ ONLY=1") ||
+          dd::execute_query(*thd, "CREATE TABLE schema_read_only.t(i INT)") ||
+          dd::execute_query(*thd, "DROP SCHEMA schema_read_only") ||
+          dd::execute_query(*thd, "CREATE TABLE IF NOT EXISTS S.upgrade(i INT)"))
           assert(false););
 
   if (ignore_error_and_execute(thd, "USE mysql")) {
@@ -685,7 +685,7 @@ bool upgrade_help_tables(THD *thd) {
   bool is_downgrade =
       dd::bootstrap::DD_bootstrap_ctx::instance().is_server_patch_downgrade();
 
-  if (dd::execute_query(thd, "USE mysql")) {
+  if (dd::execute_query(*thd, "USE mysql")) {
     LogErr(ERROR_LEVEL, ER_DD_UPGRADE_FAILED_FIND_VALID_DATA_DIR);
     return true;
   }
@@ -697,7 +697,7 @@ bool upgrade_help_tables(THD *thd) {
 
   for (const char **query_ptr = &fill_help_tables[0]; *query_ptr != nullptr;
        query_ptr++)
-    if (dd::execute_query(thd, *query_ptr)) {
+    if (dd::execute_query(*thd, *query_ptr)) {
       LogErr(ERROR_LEVEL,
              is_downgrade ? ER_SERVER_DOWNGRADE_HELP_TABLE_STATUS
                           : ER_SERVER_UPGRADE_HELP_TABLE_STATUS,
@@ -1123,7 +1123,7 @@ bool do_server_upgrade_checks(THD *thd) {
   if (dd::bootstrap::DD_bootstrap_ctx::instance().is_server_upgrade_from_before(
           bootstrap::SERVER_VERSION_80013) &&
       get_shared_tablespace_names(thd, &shared_spaces))
-    return dd::end_transaction(thd, true);
+    return dd::end_transaction(*thd, true);
 
   /*
     For any server upgrade, we will analyze events, routines, views and
@@ -1153,7 +1153,7 @@ bool do_server_upgrade_checks(THD *thd) {
   if (thd->dd_client()->foreach<dd::Schema>(nullptr, process_schema) ||
       error_count.has_errors()) {
     thd->pop_internal_handler();
-    return dd::end_transaction(thd, true);
+    return dd::end_transaction(*thd, true);
   }
   ulong non_std_key_cnt = deprecated_use_fk_on_non_standard_key_count;
   if (non_std_key_cnt != 0) {
@@ -1362,7 +1362,7 @@ bool upgrade_system_schemas(THD *thd) {
   close_thread_tables(thd);
   close_cached_tables(nullptr, nullptr, false, LONG_TIMEOUT);
 
-  return dd::end_transaction(thd, err);
+  return dd::end_transaction(*thd, err);
 }
 
 bool no_server_upgrade_required() {

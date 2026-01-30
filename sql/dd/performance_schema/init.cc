@@ -80,7 +80,7 @@ namespace {
 
 bool create_and_use_pfs_schema(THD *thd) {
   return dd::performance_schema::create_pfs_schema(thd) ||
-         dd::execute_query(thd,
+         dd::execute_query(*thd,
                            dd::String_type("USE ") +
                                dd::String_type(PERFORMANCE_SCHEMA_DB_NAME.str));
 }
@@ -164,7 +164,7 @@ bool create_pfs_tables(THD *thd) {
     const Object_table_definition *table_def = nullptr;
     if (exists ||
         (table_def = (*it)->entity()->target_table_definition()) == nullptr ||
-        dd::execute_query(thd, table_def->get_ddl())) {
+        dd::execute_query(*thd, table_def->get_ddl())) {
       ret = true;
       break;
     }
@@ -176,7 +176,7 @@ bool create_pfs_tables(THD *thd) {
     ret = d->set_P_S_version(thd, d->get_target_P_S_version());
   }
 
-  ret = dd::end_transaction(thd, ret);
+  ret = dd::end_transaction(*thd, ret);
 
   thd->variables.sql_mode = sql_mode_saved;
 
@@ -217,11 +217,11 @@ bool drop_old_pfs_tables(THD *thd) {
 
   bool error = false;
   for (const dd::String_type &pfs_table_name : pfs_table_names_to_drop) {
-    error = dd::execute_query(thd, build_ddl_drop_ps_table(pfs_table_name));
+    error = dd::execute_query(*thd, build_ddl_drop_ps_table(pfs_table_name));
     if (error) break;
   }
 
-  return dd::end_transaction(thd, error);
+  return dd::end_transaction(*thd, error);
 }
 
 /**
@@ -321,7 +321,7 @@ bool create_pfs_schema(THD *thd) {
 
   if (exists) return false;
 
-  return dd::execute_query(thd,
+  return dd::execute_query(*thd,
                            dd::String_type("CREATE SCHEMA ") +
                                dd::String_type(PERFORMANCE_SCHEMA_DB_NAME.str) +
                                dd::String_type(" CHARACTER SET utf8mb4"));

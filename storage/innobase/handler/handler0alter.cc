@@ -8783,7 +8783,7 @@ class alter_part_add : public alter_part {
 
     ulonglong autoextend_size{};
 
-    dd::get_implicit_tablespace_options(current_thd, &part_table,
+    dd::get_implicit_tablespace_options(*current_thd, &part_table,
                                         &autoextend_size);
 
     int error =
@@ -9199,7 +9199,7 @@ int alter_part_change::prepare(TABLE *altered_table,
 
   ulonglong autoextend_size{};
 
-  dd::get_implicit_tablespace_options(current_thd, &part_table,
+  dd::get_implicit_tablespace_options(*current_thd, &part_table,
                                       &autoextend_size);
 
   int error =

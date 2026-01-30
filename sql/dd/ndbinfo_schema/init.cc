@@ -57,7 +57,7 @@ static bool create_schema(THD &thd, const char *schema_name) {
   dd::String_type query("CREATE SCHEMA ");
   query.append(schema_name);
 
-  return dd::execute_query(&thd, query);
+  return dd::execute_query(thd, query);
 }
 
 /* WL#11563
@@ -84,12 +84,12 @@ static bool drop_object(THD &thd, const Plugin_table &table) {
   drop_sql.append(table.get_object_type());  // TABLE or VIEW
   drop_sql.append(" IF EXISTS ").append(table.get_qualified_name());
 
-  return dd::execute_query(&thd, drop_sql);
+  return dd::execute_query(thd, drop_sql);
 }
 
 static bool create_object(THD &thd, const Plugin_table &table) {
   if (table.get_table_definition()) {
-    if (dd::execute_query(&thd, table.get_ddl())) return true;
+    if (dd::execute_query(thd, table.get_ddl())) return true;
   }
   return false;  // success
 }
@@ -167,7 +167,7 @@ static bool initialize_ndbinfo(THD *thd) {
   ndbinfo_tables.delete_elements();
 
   // Commit the DD transaction
-  return dd::end_transaction(thd, failed);
+  return dd::end_transaction(*thd, failed);
 }
 
 /* Public interface */

@@ -421,7 +421,7 @@ bool update_plugins_I_S_metadata(THD *thd) {
                        thd, store_plugin_and_referencing_views_metadata,
                        MYSQL_INFORMATION_SCHEMA_PLUGIN, PLUGIN_IS_READY, &ctx);
 
-  return dd::end_transaction(thd, error);
+  return dd::end_transaction(*thd, error);
 }
 
 /*
@@ -458,7 +458,7 @@ bool create_system_views(THD *thd, bool is_non_dd_based) {
 
     // Build the CREATE VIEW DDL statement and execute it.
     if (view_def == nullptr ||
-        dd::execute_query(thd, view_def->build_ddl_create_view())) {
+        dd::execute_query(*thd, view_def->build_ddl_create_view())) {
       error = true;
       break;
     }
@@ -572,7 +572,7 @@ bool update_server_I_S_metadata(THD *thd) {
   error = error || dd::info_schema::store_server_I_S_metadata(thd) ||
           dd::info_schema::create_system_views(thd);
 
-  return dd::end_transaction(thd, error);
+  return dd::end_transaction(*thd, error);
 }
 
 bool initialize(THD *thd, bool non_dd_based_system_view) {
@@ -594,7 +594,7 @@ bool initialize(THD *thd, bool non_dd_based_system_view) {
       return true;
   } else {
     bool error = create_non_dd_based_system_views(thd);
-    return dd::end_transaction(thd, error);
+    return dd::end_transaction(*thd, error);
   }
 
   LogErr(INFORMATION_LEVEL, ER_CREATED_SYSTEM_WITH_VERSION,
@@ -633,7 +633,7 @@ bool store_server_I_S_metadata(THD *thd) {
     }
   }
 
-  return dd::end_transaction(thd, error);
+  return dd::end_transaction(*thd, error);
 }
 
 // Update server and plugin I_S table metadata on server restart.

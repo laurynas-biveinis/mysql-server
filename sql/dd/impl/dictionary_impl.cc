@@ -634,7 +634,7 @@ bool create_native_table(THD *thd, const Plugin_table *pt) {
                                          pt->get_schema_name(), pt->get_name());
     }
 
-    if (!error) error = dd::execute_query(thd, pt->get_ddl());
+    if (!error) error = dd::execute_query(*thd, pt->get_ddl());
   }
 
   thd->security_context()->set_master_access(master_access);
@@ -753,7 +753,7 @@ bool alter_tablespace_encryption(THD *thd, const char *tablespace_name,
                           tablespace_name + dd::String_type(" ENCRYPTION = ") +
                           dd::String_type(encryption ? "'Y'" : "'N'");
 
-  bool res = execute_query(thd, query);
+  bool res = execute_query(*thd, query);
   error_handler.set_log_error(save_log_error);
   return res;
 }
