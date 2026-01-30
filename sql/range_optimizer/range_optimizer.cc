@@ -686,7 +686,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       Opt_trace_object trace_range_alt(trace, "analyzing_range_alternatives",
                                        Opt_trace_context::RANGE_OPTIMIZER);
       AccessPath *range_path = get_key_scans_params(
-          thd, &param, tree, false, true, interesting_order,
+          *thd, &param, tree, false, true, interesting_order,
           skip_records_in_range, best_cost, /*ror_only=*/false, needed_reg);
 
       /* Get best 'range' plan and prepare data for making other plans */
@@ -1035,7 +1035,7 @@ static AccessPath *get_best_disjunct_quick(
                                   "tree in SEL_IMERGE"););
       Opt_trace_object trace_idx(trace);
       if (!(*cur_child = get_key_scans_params(
-                thd, param, *tree_it, true, false, ORDER_NOT_RELEVANT,
+                *thd, param, *tree_it, true, false, ORDER_NOT_RELEVANT,
                 skip_records_in_range, read_cost, /*ror_only=*/false,
                 needed_reg))) {
         /*
@@ -1187,7 +1187,7 @@ static AccessPath *get_best_disjunct_quick(
     for (size_t i = 0; i < n_child_scans; ++i) {
       Opt_trace_object trace_idx(trace);
       roru_read_plans[i] = get_key_scans_params(
-          thd, param, imerge->trees[i], true, false, ORDER_NOT_RELEVANT,
+          *thd, param, imerge->trees[i], true, false, ORDER_NOT_RELEVANT,
           skip_records_in_range, read_cost, /*ror_only=*/true, needed_reg);
       if (roru_read_plans[i] == nullptr) return imerge_path;
     }

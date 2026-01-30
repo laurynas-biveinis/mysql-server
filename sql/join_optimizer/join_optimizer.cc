@@ -2033,7 +2033,7 @@ bool CollectPossibleRangeScans(
     // ORDER_ASC/ORDER_DESC when actually proposing the index, if that
     // yields an interesting order.
     ha_rows num_rows = check_quick_select(
-        &thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
+        thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
         ORDER_NOT_RELEVANT, /*skip_records_in_range=*/false, &mrr_flags,
         &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
     if (num_rows == HA_POS_ERROR) {
@@ -2107,7 +2107,7 @@ ha_rows EstimateRowsFromIndexMerge(THD &thd, const SEL_IMERGE *imerge,
       Cost_estimate cost;
       bool is_ror_scan, is_imerge_scan;
       ha_rows num_rows = check_quick_select(
-          &thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
+          thd, param, idx, covering_index, root, /*update_tbl_stats=*/true,
           ORDER_NOT_RELEVANT, /*skip_records_in_range=*/false, &mrr_flags,
           &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
       best_rows = std::clamp(num_rows, ha_rows{1}, best_rows);
@@ -2323,7 +2323,7 @@ AccessPath *FindCheapestIndexRangeScan(THD &thd, SEL_TREE *tree,
     bool is_ror_scan, is_imerge_scan;
 
     ha_rows num_rows =
-        check_quick_select(&thd, param, idx, /*index_only=*/true, root,
+        check_quick_select(thd, param, idx, /*index_only=*/true, root,
                            /*update_tbl_stats=*/true, ORDER_NOT_RELEVANT,
                            /*skip_records_in_range=*/false, &mrr_flags,
                            &buf_size, &cost, &is_ror_scan, &is_imerge_scan);
@@ -2696,7 +2696,7 @@ void CostingReceiver::ProposeRangeScans(
       bool is_ror_scan, is_imerge_scan;
       Cost_estimate cost;
       ha_rows num_rows [[maybe_unused]] = check_quick_select(
-          m_thd, param, scan.idx, covering_index, tree->keys[scan.idx],
+          *m_thd, param, scan.idx, covering_index, tree->keys[scan.idx],
           /*update_tbl_stats=*/true, order_direction,
           /*skip_records_in_range=*/false, &path.index_range_scan().mrr_flags,
           &path.index_range_scan().mrr_buf_size, &cost, &is_ror_scan,

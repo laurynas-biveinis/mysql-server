@@ -507,7 +507,7 @@ bool find_skip_scans(
       */
       bool is_ror_scan, is_imerge_scan;
       quick_prefix_records = check_quick_select(
-          &thd, param, cur_param_idx, true, cur_index_range_tree, false,
+          thd, param, cur_param_idx, true, cur_index_range_tree, false,
           order_direction, skip_records_in_range, &mrr_flags, &mrr_bufsize,
           &dummy_cost, &is_ror_scan, &is_imerge_scan);
     }

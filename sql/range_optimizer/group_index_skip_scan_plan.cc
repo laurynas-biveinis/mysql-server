@@ -840,7 +840,7 @@ void collect_group_skip_scans(
       uint mrr_bufsize = 0;
       bool is_ror_scan, is_imerge_scan;
       cur_quick_prefix_records = check_quick_select(
-          &thd, param, cur_param_idx, false /*don't care*/, cur_index_tree, true,
+          thd, param, cur_param_idx, false /*don't care*/, cur_index_tree, true,
           order_direction, skip_records_in_range, &mrr_flags, &mrr_bufsize,
           &dummy_cost, &is_ror_scan, &is_imerge_scan);
       if (unlikely(cur_index_tree && trace->is_started())) {
