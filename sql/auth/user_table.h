@@ -59,5 +59,5 @@ int replace_user_table(THD &thd, TABLE *table, LEX_USER *combo,
                        Restrictions *restrictions = nullptr,
                        I_multi_factor_auth *mfa = nullptr);
 
-bool read_user_table(THD *thd, TABLE *table);
+bool read_user_table(THD &thd, TABLE *table);
 #endif /* USER_TABLE_INCLUDED */

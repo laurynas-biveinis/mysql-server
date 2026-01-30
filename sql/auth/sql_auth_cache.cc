@@ -1889,7 +1889,7 @@ static bool acl_load(THD &thd, Table_ref *tables) {
   clear_and_init_db_cache();  // Clear locked hostname cache
   init_acl_memory();          // Allocate the memory blocks in the MEM_ROOT
 
-  if (read_user_table(&thd, tables[0].table)) goto end;
+  if (read_user_table(thd, tables[0].table)) goto end;
 
   /*
     Prepare reading from the mysql.db table

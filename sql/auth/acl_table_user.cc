@@ -2165,8 +2165,8 @@ int replace_user_table(THD &thd, TABLE *table, LEX_USER *combo,
     @retval true  Error reading data. Don't trust it.
     @retval false All well.
 */
-bool read_user_table(THD *thd, TABLE *table) {
-  acl_table::Acl_table_user_reader acl_table_user_reader(thd, table);
+bool read_user_table(THD &thd, TABLE *table) {
+  acl_table::Acl_table_user_reader acl_table_user_reader(&thd, table);
   DBUG_TRACE;
 
   if (acl_table_user_reader.driver()) return true;
