@@ -190,7 +190,7 @@ class PFS_instrumentation_handle_raii {
       m_saved_rewritten_query.copy(
           thd->rewritten_query()); /* purecov: inspected */
     }
-    rewrite_query(thd);
+    rewrite_query(*thd);
 
     m_saved_safe_to_display = thd->safe_to_display();
     set_query_for_display(thd);

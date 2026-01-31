@@ -100,7 +100,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
     with hashes in situ without flagging it, and then we'd make
     a hash of that hash.
   */
-  rewrite_query(thd);
+  rewrite_query(*thd);
   log_execute_line(*thd);
 
   set_query_for_display(thd);

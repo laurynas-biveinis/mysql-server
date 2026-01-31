@@ -236,18 +236,18 @@ class Query_fetch_protocol_binary final : public Query_result_send {
 
   @param thd                thread handle
 */
-void rewrite_query(THD *thd) {
+void rewrite_query(THD &thd) {
   /*
     thd->m_rewritten_query may already contain "PREPARE stmt FROM ..."
     at this point, so we reset it here so mysql_rewrite_query()
     won't complain.
   */
-  thd->reset_rewritten_query();
+  thd.reset_rewritten_query();
   /*
     Now replace the "PREPARE ..." with the obfuscated version of the
     actual query were prepare.
   */
-  mysql_rewrite_query(thd);
+  mysql_rewrite_query(&thd);
 }
 
 /**
@@ -2638,7 +2638,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
 
   lex_end(m_lex);
 
-  rewrite_query(thd);
+  rewrite_query(*thd);
 
   if (!parse_error) {
     const char *display_query_string;
@@ -3777,7 +3777,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     with hashes in situ without flagging it, and then we'd make
     a hash of that hash.
   */
-  rewrite_query(thd);
+  rewrite_query(*thd);
   log_execute_line(*thd);
 
   const char *display_query_string;
