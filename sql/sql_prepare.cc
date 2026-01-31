@@ -2213,10 +2213,10 @@ bool Reprepare_observer::report_error(THD *thd) {
   Requests for repreparation of statement.
   @returns true if request has been placed.
 */
-bool ask_to_reprepare(THD *thd) {
-  Reprepare_observer *reprepare_observer = thd->get_reprepare_observer();
-  if (reprepare_observer != nullptr && reprepare_observer->report_error(thd)) {
-    assert(thd->is_error());
+bool ask_to_reprepare(THD &thd) {
+  auto *reprepare_observer = thd.get_reprepare_observer();
+  if (reprepare_observer != nullptr && reprepare_observer->report_error(&thd)) {
+    assert(thd.is_error());
     return true;
   }
   return false;

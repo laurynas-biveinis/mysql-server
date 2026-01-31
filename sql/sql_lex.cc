@@ -858,7 +858,7 @@ bool LEX::check_preparation_invalid(THD *thd_arg) {
 
   if (unlikely(is_broken())) {
     // Force a Reprepare, to get a fresh LEX
-    if (ask_to_reprepare(thd_arg)) return true;
+    if (ask_to_reprepare(*thd_arg)) return true;
   }
 
   return false;

@@ -3746,7 +3746,7 @@ static bool check_and_update_table_version(THD &thd, Table_ref *tables,
       previous execution of the prepared statement, and it is
       unacceptable for this SQLCOM.
     */
-    if (ask_to_reprepare(&thd)) return true;
+    if (ask_to_reprepare(thd)) return true;
     /* Always maintain the latest version and type */
     tables->set_table_ref_id(table_share);
   }
@@ -3797,7 +3797,7 @@ static bool check_and_update_routine_version(THD &thd, Sroutine_hash_entry *rt,
       previous execution of the prepared statement, and it is
       unacceptable for this SQLCOM.
     */
-    if (ask_to_reprepare(&thd)) return true;
+    if (ask_to_reprepare(thd)) return true;
     /* Always maintain the latest cache version. */
     rt->m_cache_version = version;
   }
@@ -5045,7 +5045,7 @@ static bool open_and_process_routine(
             release_table_share(share);
             mysql_mutex_unlock(&LOCK_open);
 
-            if (ask_to_reprepare(thd)) return true;
+            if (ask_to_reprepare(*thd)) return true;
 
             break;  // Jump out switch without error.
           }
@@ -5085,7 +5085,7 @@ static bool open_and_process_routine(
             previous execution of the prepared statement, and it is
             unacceptable for this SQLCOM.
           */
-          if (ask_to_reprepare(thd)) return true;
+          if (ask_to_reprepare(*thd)) return true;
           /* Always maintain the latest cache version. */
           rt->m_cache_version = share_version;
         }

@@ -4693,7 +4693,7 @@ bool Item_func_group_concat::setup(THD *thd) {
       and execution. The Field we have set up may be too short for the
       new requested length.
     */
-    if (ask_to_reprepare(thd)) return true;
+    if (ask_to_reprepare(*thd)) return true;
     assert(false);
     // Continue; we'll truncate more than wanted. Should not happen.
   }

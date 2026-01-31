@@ -746,7 +746,7 @@ bool Sql_cmd_dml::execute(THD *thd) {
     // optimizer, it must be reprepared.
     if ((prepared_for_secondary_engine != lex->using_secondary_engine() ||
          need_hypergraph_optimizer != lex->using_hypergraph_optimizer()) &&
-        ask_to_reprepare(thd)) {
+        ask_to_reprepare(*thd)) {
       goto err;
     }
     assert(need_hypergraph_optimizer == lex->using_hypergraph_optimizer());

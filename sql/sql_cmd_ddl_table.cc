@@ -337,7 +337,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     // engine chosen at execution, it must be reprepared.
     if (is_prepared() &&
         (prepared_for_secondary_engine != lex->using_secondary_engine()) &&
-        ask_to_reprepare(thd)) {
+        ask_to_reprepare(*thd)) {
       return true;
     }
     assert(!is_prepared() ||
@@ -352,7 +352,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
       lex->set_using_hypergraph_optimizer(need_hypergraph_optimizer);
     }
     if (need_hypergraph_optimizer != lex->using_hypergraph_optimizer() &&
-        ask_to_reprepare(thd)) {
+        ask_to_reprepare(*thd)) {
       return true;
     }
     assert(need_hypergraph_optimizer == lex->using_hypergraph_optimizer());

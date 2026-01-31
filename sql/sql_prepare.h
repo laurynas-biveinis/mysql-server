@@ -115,7 +115,7 @@ class Reprepare_observer final {
 void rewrite_query(THD &thd);
 void log_execute_line(THD &thd);
 
-bool ask_to_reprepare(THD *thd);
+bool ask_to_reprepare(THD &thd);
 bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
                          enum enum_server_command cmd,
                          Prepared_statement **stmt);
