@@ -8976,7 +8976,7 @@ static Table_exists_result check_if_table_exists(
   */
   if (!ha_lex_create_tmp_table &&
       !dd::get_dictionary()->is_dd_table_name(schema_name, table_name)) {
-    const int retcode = ha_table_exists_in_engine(thd, schema_name, table_name);
+    const auto retcode = ha_table_exists_in_engine(*thd, schema_name, table_name);
     DBUG_PRINT("info", ("exists_in_engine: %u", retcode));
     switch (retcode) {
       case HA_ERR_NO_SUCH_TABLE:

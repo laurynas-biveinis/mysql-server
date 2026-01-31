@@ -5893,15 +5893,15 @@ static bool find_files_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-int ha_find_files(THD *thd, const char *db, const char *path, const char *wild,
+int ha_find_files(THD &thd, const char *db, const char *path, const char *wild,
                   bool dir, List<LEX_STRING> *files) {
-  int error = 0;
+  auto error = 0;
   DBUG_TRACE;
   DBUG_PRINT("enter", ("db: '%s'  path: '%s'  wild: '%s'  dir: %d", db, path,
                        wild ? wild : "NULL", dir));
   st_find_files_args args = {db, path, wild, dir, files};
 
-  plugin_foreach(thd, find_files_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+  plugin_foreach(&thd, find_files_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  &args);
   /* The return value is not currently used */
   return error;
@@ -5936,11 +5936,11 @@ static bool table_exists_in_engine_handlerton(THD *thd, plugin_ref plugin,
   return false;
 }
 
-int ha_table_exists_in_engine(THD *thd, const char *db, const char *name) {
+int ha_table_exists_in_engine(THD &thd, const char *db, const char *name) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("db: %s, name: %s", db, name));
   st_table_exists_in_engine_args args = {db, name, HA_ERR_NO_SUCH_TABLE};
-  plugin_foreach(thd, table_exists_in_engine_handlerton,
+  plugin_foreach(&thd, table_exists_in_engine_handlerton,
                  MYSQL_STORAGE_ENGINE_PLUGIN, &args);
   DBUG_PRINT("exit", ("error: %d", args.err));
   return args.err;

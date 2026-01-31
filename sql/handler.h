@@ -7774,9 +7774,9 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
 int ha_create_table_from_engine(THD *thd, const char *db, const char *name);
 bool ha_check_if_table_exists(THD &thd, const char *db, const char *name,
                               bool *exists);
-int ha_find_files(THD *thd, const char *db, const char *path, const char *wild,
+int ha_find_files(THD &thd, const char *db, const char *path, const char *wild,
                   bool dir, List<LEX_STRING> *files);
-int ha_table_exists_in_engine(THD *thd, const char *db, const char *name);
+int ha_table_exists_in_engine(THD &thd, const char *db, const char *name);
 bool ha_check_if_supported_system_table(handlerton *hton, const char *db,
                                         const char *table_name);
 bool ha_rm_tmp_tables(THD *thd, List<LEX_STRING> *files);

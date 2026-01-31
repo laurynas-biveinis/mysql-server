@@ -8860,7 +8860,7 @@ static inline bool is_hidden_by_ndb(THD &thd, String *schema_name,
     // Check if schema is of ndb and if it is hidden by it.
     LEX_STRING sch_name = schema_name->lex_string();
     list.push_back(&sch_name);
-    ha_find_files(&thd, nullptr, nullptr, nullptr, true, &list);
+    ha_find_files(thd, nullptr, nullptr, nullptr, true, &list);
     if (list.elements == 0) {
       // Schema is hidden by ndb engine.
       return true;
@@ -8871,7 +8871,7 @@ static inline bool is_hidden_by_ndb(THD &thd, String *schema_name,
       list.clear();
       LEX_STRING tbl_name = table_name->lex_string();
       list.push_back(&tbl_name);
-      ha_find_files(&thd, schema_name->ptr(), nullptr, nullptr, false, &list);
+      ha_find_files(thd, schema_name->ptr(), nullptr, nullptr, false, &list);
       if (list.elements == 0) {
         // Table is hidden by ndb engine.
         return true;
