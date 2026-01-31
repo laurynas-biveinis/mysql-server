@@ -258,7 +258,7 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
   “num_rows” rows. The cost will be capped by “worst_seeks”
   (see find_worst_seeks()).
  */
-double find_cost_for_ref(const THD *thd, TABLE *table, unsigned keyno,
+double find_cost_for_ref(const THD &thd, TABLE *table, unsigned keyno,
                          double num_rows, double worst_seeks);
 
 class Join_tab_compare_default {

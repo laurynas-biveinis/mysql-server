@@ -141,10 +141,10 @@ Optimize_table_order::Optimize_table_order(THD *thd_arg, JOIN *join_arg,
       found_plan_with_allowed_sj(false),
       got_final_plan(false) {}
 
-double find_cost_for_ref(const THD *thd, TABLE *table, unsigned keyno,
+double find_cost_for_ref(const THD &thd, TABLE *table, unsigned keyno,
                          double num_rows, double worst_seeks) {
   // Limit the number of matched rows
-  num_rows = std::min(num_rows, double(thd->variables.max_seeks_for_key));
+  num_rows = std::min(num_rows, double(thd.variables.max_seeks_for_key));
   //  The costs can be calculated only if the table is materialized.
   if (table->pos_in_table_list->is_derived_unfinished_materialization()) {
     return worst_seeks;
@@ -495,7 +495,7 @@ Key_use *Optimize_table_order::find_best_ref(
           }
           cur_read_cost =
               prefix_rowcount *
-              find_cost_for_ref(thd, table, key, cur_fanout, tab->worst_seeks);
+              find_cost_for_ref(*thd, table, key, cur_fanout, tab->worst_seeks);
         }
       } else if ((found_part & 1) &&
                  (!(table->file->index_flags(key, 0, false) &
@@ -660,7 +660,7 @@ Key_use *Optimize_table_order::find_best_ref(
 
         cur_read_cost =
             prefix_rowcount *
-            find_cost_for_ref(thd, table, key, cur_fanout, tab->worst_seeks);
+            find_cost_for_ref(*thd, table, key, cur_fanout, tab->worst_seeks);
 
       } else {
         // No useful predicates on the first keypart; cannot use key
