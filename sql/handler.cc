@@ -9011,18 +9011,18 @@ void handler::ha_set_primary_handler(handler *primary_handler) {
   m_primary_handler = primary_handler;
 }
 
-const handlerton *SecondaryEngineHandlerton(const THD *thd) {
-  if (thd->lex->m_sql_cmd == nullptr) {
+const handlerton *SecondaryEngineHandlerton(const THD &thd) {
+  if (thd.lex->m_sql_cmd == nullptr) {
     return nullptr;
   }
-  return thd->lex->m_sql_cmd->secondary_engine();
+  return thd.lex->m_sql_cmd->secondary_engine();
 }
 
 std::atomic<const char *> default_secondary_engine_name;
 
 std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
-    THD *thd) {
-  const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+    THD &thd) {
+  const auto *secondary_engine = SecondaryEngineHandlerton(thd);
   if (secondary_engine == nullptr) {
     secondary_engine = EligibleSecondaryEngineHandlerton(thd, nullptr);
   }
@@ -9046,10 +9046,9 @@ std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
   @retval nullptr       if secondary engine not found.
 */
 const handlerton *EligibleSecondaryEngineHandlerton(
-    THD *thd, const LEX_CSTRING *secondary_engine_in_name) {
+    THD &thd, const LEX_CSTRING *secondary_engine_in_name) {
   // 1st priority - retrieve handlerton cached already in thd.
-  const handlerton *secondary_engine =
-      thd->eligible_secondary_engine_handlerton();
+  const auto *secondary_engine = thd.eligible_secondary_engine_handlerton();
   if (secondary_engine == nullptr) {
     // 2nd priority, if secondary engine name provided, then try to
     // use that  to retrieve handlerton.
@@ -9063,21 +9062,21 @@ const handlerton *EligibleSecondaryEngineHandlerton(
        * default_secondary_engine_name, if available. */
       cur_name = to_lex_cstring(default_secondary_engine_name);
       secondary_engine_name = &cur_name;
-    } else if (secondary_engine_name == nullptr && (thd->lex != nullptr) &&
-               (thd->lex->m_sql_cmd != nullptr)) {
+    } else if (secondary_engine_name == nullptr && (thd.lex != nullptr) &&
+               (thd.lex->m_sql_cmd != nullptr)) {
       /** 4th priority - attempt to retrieve secondary engine name through
        * eligible_secondary_storage_engine function */
       secondary_engine_name =
-          thd->lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
+          thd.lex->m_sql_cmd->eligible_secondary_storage_engine(&thd);
     }
     /* if secondary_engine_name found via 2,3 or 4th priority lookups, use the
      * name to retrieve the handlerton */
     if (secondary_engine_name != nullptr) {
-      plugin_ref ref = ha_resolve_by_name(thd, secondary_engine_name, false);
+      auto *ref = ha_resolve_by_name(&thd, secondary_engine_name, false);
       if (ref != nullptr) {
-        thd->set_eligible_secondary_engine_handlerton(
+        thd.set_eligible_secondary_engine_handlerton(
             plugin_data<handlerton *>(ref));
-        secondary_engine = thd->eligible_secondary_engine_handlerton();
+        secondary_engine = thd.eligible_secondary_engine_handlerton();
       }
     }
   }

@@ -872,7 +872,7 @@ class CostingReceiver {
 /// engine, will use a default set of permissive flags suitable for
 /// non-secondary engine use.
 SecondaryEngineFlags EngineFlags(const THD &thd) {
-  if (const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
+  if (const auto *secondary_engine = SecondaryEngineHandlerton(thd);
       secondary_engine != nullptr) {
     return secondary_engine->secondary_engine_flags;
   }
@@ -884,9 +884,9 @@ SecondaryEngineFlags EngineFlags(const THD &thd) {
 
 /// Gets the secondary storage engine cost modification function, if any.
 secondary_engine_modify_view_ap_cost_t SecondaryEngineCostHook(THD &thd) {
-  const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
+  const auto *secondary_engine = SecondaryEngineHandlerton(thd);
   if (secondary_engine == nullptr) {
-    secondary_engine = EligibleSecondaryEngineHandlerton(&thd, nullptr);
+    secondary_engine = EligibleSecondaryEngineHandlerton(thd, nullptr);
   }
   if (secondary_engine != nullptr) {
     return secondary_engine->secondary_engine_modify_view_ap_cost;
@@ -898,7 +898,7 @@ secondary_engine_modify_view_ap_cost_t SecondaryEngineCostHook(THD &thd) {
 /// Gets the secondary storage engine hypergraph state hook function, if any.
 secondary_engine_check_optimizer_request_t SecondaryEngineStateCheckHook(
     const THD &thd) {
-  const auto *secondary_engine = SecondaryEngineHandlerton(&thd);
+  const auto *secondary_engine = SecondaryEngineHandlerton(thd);
   if (secondary_engine == nullptr) {
     if (thd.eligible_secondary_engine_handlerton() != nullptr) {
       return thd.eligible_secondary_engine_handlerton()
@@ -4735,7 +4735,7 @@ void MoveDegenerateJoinConditionToFilter(THD &thd, JoinHypergraph &graph,
                                          Query_block *query_block,
                                          const JoinPredicate **edge,
                                          AccessPath **right_path) {
-  assert(SecondaryEngineHandlerton(&thd) != nullptr);
+  assert(SecondaryEngineHandlerton(thd) != nullptr);
   const RelationalExpression *expr = (*edge)->expr;
   assert(expr->type == RelationalExpression::LEFT_JOIN);
 
@@ -5268,7 +5268,7 @@ void CostingReceiver::ProposeHashJoin(
   }
 
   if (edge->expr->type == RelationalExpression::LEFT_JOIN &&
-      SecondaryEngineHandlerton(m_thd) != nullptr) {
+      SecondaryEngineHandlerton(*m_thd) != nullptr) {
     MoveDegenerateJoinConditionToFilter(*m_thd, *m_graph, m_query_block, &edge,
                                         &right_path);
   }

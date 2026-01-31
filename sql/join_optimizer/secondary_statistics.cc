@@ -39,8 +39,8 @@ double NumDistinctValues(THD &thd, const Field &field) {
   const TABLE_SHARE *ts = field.table->s;
   if (!ts->secondary_load) return -1.0;
 
-  const handlerton *secondary_engine =
-      EligibleSecondaryEngineHandlerton(&thd, &ts->secondary_engine);
+  const auto *secondary_engine =
+      EligibleSecondaryEngineHandlerton(thd, &ts->secondary_engine);
   if (secondary_engine != nullptr &&
       secondary_engine->get_column_statistics != nullptr) {
     const auto rows_in_table =

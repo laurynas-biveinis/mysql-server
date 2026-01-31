@@ -117,7 +117,7 @@ bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
 bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
                                               const JoinHypergraph *graph) {
   SecondaryEngineNrowsParameters params{thd};
-  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(params.thd);
+  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(*params.thd);
   if (!nrow_hook.has_value()) {
     return false;
   }
@@ -132,7 +132,7 @@ bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
 
 bool ApplySecondaryEngineNrowsHook(
     const SecondaryEngineNrowsParameters &params) {
-  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(params.thd);
+  const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(*params.thd);
   if (!nrow_hook.has_value()) {
     return false;
   }

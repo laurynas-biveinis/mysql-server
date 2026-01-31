@@ -3778,10 +3778,9 @@ void SecondaryEngineCardinalityHook(THD &thd, JoinHypergraph *graph) {
     return;
   }
 
-  LEX_CSTRING secondary_engine_name =
-      to_lex_cstring(default_secondary_engine_name);
+  auto secondary_engine_name = to_lex_cstring(default_secondary_engine_name);
   const auto *hton =
-      EligibleSecondaryEngineHandlerton(&thd, &secondary_engine_name);
+      EligibleSecondaryEngineHandlerton(thd, &secondary_engine_name);
   if (hton == nullptr) {
     return;
   }

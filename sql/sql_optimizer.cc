@@ -11578,7 +11578,7 @@ static bool ReferencesSecondaryEngineBaseTables(AccessPath *path) {
 }
 
 bool IteratorsAreNeeded(const THD &thd, AccessPath *root_path) {
-  const auto *const secondary_engine = SecondaryEngineHandlerton(&thd);
+  const auto *const secondary_engine = SecondaryEngineHandlerton(thd);
 
   // Queries running in the primary engine always need iterators.
   if (secondary_engine == nullptr) {

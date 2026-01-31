@@ -2645,19 +2645,19 @@ constexpr SecondaryEngineFlags MakeSecondaryEngineFlags(
 
 /// Returns the handlerton of the secondary engine that is used in the session,
 /// or nullptr if a secondary engine is not used.
-const handlerton *SecondaryEngineHandlerton(const THD *thd);
+const handlerton *SecondaryEngineHandlerton(const THD &thd);
 
 /// Returns the handlerton of the eligible secondary engine that is used in the
 /// session, If found, also initialises the thd member which caches this
 /// eligible secondary engine, or returns nullptr if a secondary engine is not
 /// used.
 const handlerton *EligibleSecondaryEngineHandlerton(
-    THD *thd, const LEX_CSTRING *secondary_engine_in_name);
+    THD &thd, const LEX_CSTRING *secondary_engine_in_name);
 
 // Returns the secondary_engine_nrows hook from plugin, if plugin is install and
 // the hook is installed.
 std::optional<secondary_engine_nrows_t> RetrieveSecondaryEngineNrowsHook(
-    THD *thd);
+    THD &thd);
 
 // FIXME: Temporary workaround to enable storage engine plugins to use the
 // before_commit hook. Remove after WL#11320 has been completed.

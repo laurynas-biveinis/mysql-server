@@ -949,7 +949,7 @@ void accumulate_statement_cost(const LEX *lex) {
  */
 bool SecondaryEngineCallPrePrepareHook(THD &thd,
                                        const LEX_CSTRING &secondary_engine) {
-  const auto *hton = EligibleSecondaryEngineHandlerton(&thd, &secondary_engine);
+  const auto *hton = EligibleSecondaryEngineHandlerton(thd, &secondary_engine);
   if (hton != nullptr) {
     auto *secondary_engine_pre_prepare_hook =
         hton->secondary_engine_pre_prepare_hook;

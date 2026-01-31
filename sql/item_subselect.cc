@@ -1644,7 +1644,7 @@ bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
       15. OFFSET starts from the first row and LIMIT is not 0.
   */
   SecondaryEngineFlags engine_flags = 0;
-  if (const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+  if (const auto *secondary_engine = SecondaryEngineHandlerton(*thd);
       secondary_engine != nullptr) {
     engine_flags = secondary_engine->secondary_engine_flags;
   }

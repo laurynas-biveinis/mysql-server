@@ -574,7 +574,7 @@ class Explain_secondary_engine final : public Explain {
     bool error = false;
     error |= buffer.append(STRING_WITH_LEN("Using secondary engine "));
     error |= buffer.append(
-        ha_resolve_storage_engine_name(SecondaryEngineHandlerton(query_thd)));
+        ha_resolve_storage_engine_name(SecondaryEngineHandlerton(*query_thd)));
     error |= buffer.append(
         STRING_WITH_LEN(". Use EXPLAIN FORMAT=TREE to show the plan."));
     if (error) return error;
@@ -2256,7 +2256,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
   DBUG_TRACE;
 
   const bool other = (explain_thd != query_thd);
-  const bool secondary_engine = SecondaryEngineHandlerton(query_thd) != nullptr;
+  const bool secondary_engine = SecondaryEngineHandlerton(*query_thd) != nullptr;
 
   LEX *lex = explain_thd->lex;
 

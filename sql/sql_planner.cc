@@ -2538,7 +2538,7 @@ bool Optimize_table_order::consider_plan(uint idx,
     join order is considered.
   */
   if (idx + 1 == join->tables) {  // this is a complete join order
-    const handlerton *secondary_engine = SecondaryEngineHandlerton(thd);
+    const auto *secondary_engine = SecondaryEngineHandlerton(*thd);
     if (secondary_engine != nullptr &&
         secondary_engine->compare_secondary_engine_cost != nullptr) {
       double secondary_engine_cost;
