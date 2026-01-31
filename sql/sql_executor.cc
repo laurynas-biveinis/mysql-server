@@ -868,10 +868,10 @@ AccessPath *PossiblyAttachFilter(AccessPath *path,
   return filter_path;
 }
 
-AccessPath *CreateNestedLoopAccessPath(THD *thd, AccessPath *outer,
+AccessPath *CreateNestedLoopAccessPath(THD &thd, AccessPath *outer,
                                        AccessPath *inner, JoinType join_type,
                                        bool pfs_batch_mode) {
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::NESTED_LOOP_JOIN;
   path->nested_loop_join().outer = outer;
   path->nested_loop_join().inner = inner;
@@ -888,19 +888,18 @@ AccessPath *CreateNestedLoopAccessPath(THD *thd, AccessPath *outer,
 }
 
 static AccessPath *NewInvalidatorAccessPathForTable(
-    THD *thd, AccessPath *path, QEP_TAB *qep_tab,
+    THD &thd, AccessPath *path, QEP_TAB *qep_tab,
     plan_idx table_index_to_invalidate) {
-  AccessPath *invalidator =
-      NewInvalidatorAccessPath(*thd, path, qep_tab->table()->alias);
+  auto *invalidator = NewInvalidatorAccessPath(thd, path, qep_tab->table()->alias);
 
   // Copy costs.
   invalidator->set_num_output_rows(path->num_output_rows());
   invalidator->set_cost(path->cost());
 
-  QEP_TAB *tab2 = &qep_tab->join()->qep_tab[table_index_to_invalidate];
+  auto *tab2 = &qep_tab->join()->qep_tab[table_index_to_invalidate];
   if (tab2->invalidators == nullptr) {
     tab2->invalidators =
-        new (thd->mem_root) Mem_root_array<const AccessPath *>(thd->mem_root);
+        new (thd.mem_root) Mem_root_array<const AccessPath *>(thd.mem_root);
   }
   tab2->invalidators->push_back(invalidator);
   return invalidator;
@@ -915,7 +914,7 @@ static table_map ConvertQepTabMapToTableMap(JOIN *join, qep_tab_map tables) {
   return map;
 }
 
-AccessPath *CreateBKAAccessPath(THD *thd, JOIN *join, AccessPath *outer_path,
+AccessPath *CreateBKAAccessPath(THD &thd, JOIN *join, AccessPath *outer_path,
                                 qep_tab_map left_tables, AccessPath *inner_path,
                                 qep_tab_map right_tables, TABLE *table,
                                 Table_ref *table_list, Index_lookup *ref,
@@ -952,7 +951,7 @@ AccessPath *CreateBKAAccessPath(THD *thd, JOIN *join, AccessPath *outer_path,
     }
   }
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  auto *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::BKA_JOIN;
   path->bka_join().outer = outer_path;
   path->bka_join().inner = inner_path;
@@ -2562,7 +2561,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
          it != pending_invalidators->end();) {
       if (it->table_index_to_invalidate < last_idx) {
         assert(path != nullptr);
-        path = NewInvalidatorAccessPathForTable(thd, path, it->qep_tab,
+        path = NewInvalidatorAccessPathForTable(*thd, path, it->qep_tab,
                                                 it->table_index_to_invalidate);
         it = pending_invalidators->erase(it);
       } else {
@@ -2771,7 +2770,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
           assert(substructure == Substructure::OUTER_JOIN);
           remove_duplicates_loose_scan = true;
 
-          path = CreateNestedLoopAccessPath(thd, path, subtree_path, join_type,
+          path = CreateNestedLoopAccessPath(*thd, path, subtree_path, join_type,
                                             pfs_batch_mode);
           SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
                                         path);
@@ -2791,7 +2790,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
                                        &join_conditions);
 
         if (UseBKA(qep_tab)) {
-          path = CreateBKAAccessPath(thd, qep_tab->join(), path, left_tables,
+          path = CreateBKAAccessPath(*thd, qep_tab->join(), path, left_tables,
                                      subtree_path, right_tables,
                                      qep_tab->table(), qep_tab->table_ref,
                                      &qep_tab->ref(), join_type);
@@ -2816,7 +2815,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         subtree_path = PossiblyAttachFilter(subtree_path, join_conditions, thd,
                                             conditions_depend_on_outer_tables);
 
-        path = CreateNestedLoopAccessPath(thd, path, subtree_path, join_type,
+        path = CreateNestedLoopAccessPath(*thd, path, subtree_path, join_type,
                                           pfs_batch_mode);
         SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
                                       path);
@@ -2846,7 +2845,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         path = subtree_path;
       } else {
         path =
-            CreateNestedLoopAccessPath(thd, path, subtree_path, JoinType::INNER,
+            CreateNestedLoopAccessPath(*thd, path, subtree_path, JoinType::INNER,
                                        /*pfs_batch_mode=*/false);
         SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
                                       path);
@@ -2869,7 +2868,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
           unhandled_duplicates, conditions_depend_on_outer_tables);
 
       path =
-          CreateNestedLoopAccessPath(thd, path, subtree_path, JoinType::INNER,
+          CreateNestedLoopAccessPath(*thd, path, subtree_path, JoinType::INNER,
                                      /*pfs_batch_mode=*/false);
       SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
                                     path);
@@ -2969,7 +2968,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
     for (plan_idx table_idx :
          BitsSetIn(qep_tab->lateral_derived_tables_depend_on_me)) {
       if (table_idx < last_idx) {
-        table_path = NewInvalidatorAccessPathForTable(thd, table_path, qep_tab,
+        table_path = NewInvalidatorAccessPathForTable(*thd, table_path, qep_tab,
                                                       table_idx);
       } else {
         // The table to invalidate belongs to a higher outer join nest,
@@ -3027,7 +3026,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       assert(qep_tab->last_inner() == NO_PLAN_IDX);
 
       if (is_bka) {
-        path = CreateBKAAccessPath(thd, qep_tab->join(), path, left_tables,
+        path = CreateBKAAccessPath(*thd, qep_tab->join(), path, left_tables,
                                    table_path, right_tables, qep_tab->table(),
                                    qep_tab->table_ref, &qep_tab->ref(),
                                    JoinType::INNER);
@@ -3048,7 +3047,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
                                     conditions_depend_on_outer_tables);
       } else {
         path = CreateNestedLoopAccessPath(
-            thd, path, table_path, JoinType::INNER,
+            *thd, path, table_path, JoinType::INNER,
             qep_tab->pfs_batch_update(qep_tab->join()));
         SetCostOnNestedLoopAccessPath(*thd->cost_model(), qep_tab->position(),
                                       path);
