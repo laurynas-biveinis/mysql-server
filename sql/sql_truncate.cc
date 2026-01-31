@@ -441,7 +441,7 @@ void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
   if (new_table == nullptr) {
     // Not checking return value since we are cleaning up after a
     // failed open
-    rm_temporary_table(thd, hton, saved_path.c_str(), tdef_holder_ptr->get());
+    rm_temporary_table(*thd, hton, saved_path.c_str(), tdef_holder_ptr->get());
     m_error = true;
     return;
   }

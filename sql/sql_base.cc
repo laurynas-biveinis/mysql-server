@@ -2453,7 +2453,7 @@ void close_temporary(THD *thd, TABLE *table, bool free_share,
   closefrm(table, false);
   if (delete_table) {
     assert(thd);
-    rm_temporary_table(thd, table_type, table->s->path.str,
+    rm_temporary_table(*thd, table_type, table->s->path.str,
                        table->s->tmp_table_def);
   }
 
@@ -7736,15 +7736,14 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   @retval true  - failure.
 */
 
-bool rm_temporary_table(THD *thd, handlerton *base, const char *path,
+bool rm_temporary_table(THD &thd, handlerton *base, const char *path,
                         const dd::Table *table_def) {
   bool error = false;
-  handler *file;
   DBUG_TRACE;
 
-  file = get_new_handler((TABLE_SHARE *)nullptr,
-                         table_def->partition_type() != dd::Table::PT_NONE,
-                         thd->mem_root, base);
+  auto *file = get_new_handler((TABLE_SHARE *)nullptr,
+                               table_def->partition_type() != dd::Table::PT_NONE,
+                               thd.mem_root, base);
   if (file && file->ha_delete_table(path, table_def)) {
     error = true;
     LogErr(WARNING_LEVEL, ER_FAILED_TO_REMOVE_TEMP_TABLE, path, my_errno());

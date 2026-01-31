@@ -199,7 +199,7 @@ thr_lock_type read_lock_type_for_table(THD *thd,
                                        bool routine_modifies_data);
 
 bool mysql_rm_tmp_tables(void);
-bool rm_temporary_table(THD *thd, handlerton *base, const char *path,
+bool rm_temporary_table(THD &thd, handlerton *base, const char *path,
                         const dd::Table *table_def);
 void close_tables_for_reopen(THD *thd, Table_ref **tables,
                              const MDL_savepoint &start_of_statement_svp);

@@ -1035,7 +1035,7 @@ static bool rea_create_tmp_table(
                                      *tmp_table_ptr.get());
 
   if (!table) {
-    (void)rm_temporary_table(thd, create_info->db_type, path,
+    (void)rm_temporary_table(*thd, create_info->db_type, path,
                              tmp_table_ptr.get());
     return true;
   }
@@ -19217,7 +19217,7 @@ err_new_table_cleanup:
     if (new_table)
       close_temporary_table(*thd, new_table, true, true);
     else if (!no_ha_table)
-      rm_temporary_table(thd, new_db_type, alter_ctx.get_tmp_path(),
+      rm_temporary_table(*thd, new_db_type, alter_ctx.get_tmp_path(),
                          non_dd_table_def.get());
   } else {
     /* close_temporary_table() frees the new_table pointer. */
