@@ -477,7 +477,7 @@ bool Sql_cmd_show_engine_logs::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_logs::execute_inner(THD *thd) {
-  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_LOGS);
+  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_LOGS);
 }
 
 bool Sql_cmd_show_engine_mutex::check_privileges(THD *thd) {
@@ -485,7 +485,7 @@ bool Sql_cmd_show_engine_mutex::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_mutex::execute_inner(THD *thd) {
-  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_MUTEX);
+  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_MUTEX);
 }
 
 bool Sql_cmd_show_engine_status::check_privileges(THD *thd) {
@@ -493,7 +493,7 @@ bool Sql_cmd_show_engine_status::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_engine_status::execute_inner(THD *thd) {
-  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_STATUS);
+  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_STATUS);
 }
 
 bool Sql_cmd_show_events::check_privileges(THD *thd) {

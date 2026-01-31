@@ -7763,7 +7763,7 @@ int ha_delete_table(THD &thd, handlerton *db_type, const char *path,
 bool ha_check_reserved_db_name(const char *name);
 
 /* statistics and info */
-bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat);
+bool ha_show_status(THD &thd, handlerton *db_type, enum ha_stat_type stat);
 
 typedef bool Log_func(THD *, TABLE *, bool, const uchar *, const uchar *);
 

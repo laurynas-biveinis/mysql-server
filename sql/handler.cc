@@ -7870,31 +7870,31 @@ static bool showstat_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
-  mem_root_deque<Item *> field_list(thd->mem_root);
+bool ha_show_status(THD &thd, handlerton *db_type, enum ha_stat_type stat) {
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Type", 10));
   field_list.push_back(new Item_empty_string("Name", FN_REFLEN));
   field_list.push_back(new Item_empty_string("Status", 10));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   bool result;
   if (db_type == nullptr) {
-    result = plugin_foreach(thd, showstat_handlerton,
+    result = plugin_foreach(&thd, showstat_handlerton,
                             MYSQL_STORAGE_ENGINE_PLUGIN, &stat);
   } else {
     if (db_type->state != SHOW_OPTION_YES) {
-      const LEX_CSTRING *name = &se_plugin_array[db_type->slot]->name;
-      result = stat_print(thd, name->str, name->length, "", 0, "DISABLED", 8)
+      const auto *name = &se_plugin_array[db_type->slot]->name;
+      result = stat_print(&thd, name->str, name->length, "", 0, "DISABLED", 8)
                    ? true
                    : false;
     } else {
       DBUG_EXECUTE_IF("simulate_show_status_failure",
                       DBUG_SET("+d,simulate_net_write_failure"););
       result = db_type->show_status &&
-                       db_type->show_status(db_type, thd, stat_print, stat)
+                       db_type->show_status(db_type, &thd, stat_print, stat)
                    ? true
                    : false;
       DBUG_EXECUTE_IF("simulate_show_status_failure",
@@ -7902,7 +7902,7 @@ bool ha_show_status(THD *thd, handlerton *db_type, enum ha_stat_type stat) {
     }
   }
 
-  if (!result) my_eof(*thd);
+  if (!result) my_eof(thd);
   return result;
 }
 
