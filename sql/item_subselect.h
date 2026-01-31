@@ -895,7 +895,7 @@ class subselect_indexsubquery_engine {
   This function is actually defined in sql_parse.cc, but it depends on
   chooser_compare_func_creator defined in this file.
  */
-Item *all_any_subquery_creator(THD *thd, const POS &pos, Item *left_expr,
+Item *all_any_subquery_creator(THD &thd, const POS &pos, Item *left_expr,
                                chooser_compare_func_creator cmp, bool all,
                                Query_block *select);
 

@@ -6790,34 +6790,34 @@ Comp_creator *comp_ne_creator(bool invert) {
   @return
     constructed Item (or 0 if out of memory)
 */
-Item *all_any_subquery_creator(THD *thd, const POS &pos, Item *left_expr,
+Item *all_any_subquery_creator(THD &thd, const POS &pos, Item *left_expr,
                                chooser_compare_func_creator cmp, bool all,
                                Query_block *query_block) {
   Item *item = nullptr;
 
   if (cmp == &comp_eq_creator && !all) {  //  = ANY <=> IN
-    item = new (thd->mem_root) Item_in_subselect(pos, left_expr, query_block);
+    item = new (thd.mem_root) Item_in_subselect(pos, left_expr, query_block);
     if (item == nullptr) return nullptr;
 
     down_cast<Item_subselect *>(item)->set_contextualized();
-    thd->add_item(item);
+    thd.add_item(item);
   } else if (cmp == &comp_ne_creator && all) {  // <> ALL <=> NOT IN
     item = new Item_in_subselect(pos, left_expr, query_block);
     if (item == nullptr) return nullptr;
 
     down_cast<Item_subselect *>(item)->set_contextualized();
-    thd->add_item(item);
+    thd.add_item(item);
 
     Item *negated = item->truth_transformer(nullptr, Item::BOOL_NEGATED);
     if (negated != nullptr) return negated;
-    item = new (thd->mem_root) Item_func_not(item);
+    item = new (thd.mem_root) Item_func_not(item);
   } else {
-    item = new (thd->mem_root)
+    item = new (thd.mem_root)
         Item_allany_subselect(pos, left_expr, cmp, query_block, all);
     if (item == nullptr) return nullptr;
 
     down_cast<Item_subselect *>(item)->set_contextualized();
-    thd->add_item(item);
+    thd.add_item(item);
   }
   return item;
 }

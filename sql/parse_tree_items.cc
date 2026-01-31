@@ -196,7 +196,7 @@ bool PTI_comp_op_all::do_itemize(Parse_context *pc, Item **res) {
       subselect->contextualize(pc))
     return true;
 
-  *res = all_any_subquery_creator(pc->thd, m_pos, left, comp_op, is_all,
+  *res = all_any_subquery_creator(*pc->thd, m_pos, left, comp_op, is_all,
                                   subselect->value());
 
   return *res == nullptr;
