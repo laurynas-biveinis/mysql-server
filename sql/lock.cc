@@ -552,11 +552,11 @@ void mysql_lock_remove(THD &thd, MYSQL_LOCK *locked, TABLE *table) {
   @param table	   Table that should be removed from lock queue
 */
 
-void mysql_lock_abort_for_thread(THD *thd, TABLE *table) {
+void mysql_lock_abort_for_thread(THD &thd, TABLE *table) {
   MYSQL_LOCK *locked;
   DBUG_TRACE;
 
-  if ((locked = get_lock_data(*thd, &table, 1, GET_LOCK_UNLOCK))) {
+  if ((locked = get_lock_data(thd, &table, 1, GET_LOCK_UNLOCK))) {
     for (uint i = 0; i < locked->lock_count; i++) {
       thr_abort_locks_for_thread(locked->locks[i]->lock,
                                  table->in_use->thread_id());

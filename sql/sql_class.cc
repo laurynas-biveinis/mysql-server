@@ -1787,7 +1787,7 @@ void THD::notify_shared_lock(MDL_context_owner *ctx_in_use,
         mysql_lock_abort_for_thread() for such tables is not safe.
       */
       if (!thd_table->has_invalid_dict())
-        mysql_lock_abort_for_thread(this, thd_table);
+        mysql_lock_abort_for_thread(*this, thd_table);
     }
     mysql_mutex_unlock(&in_use->LOCK_thd_data);
   }
