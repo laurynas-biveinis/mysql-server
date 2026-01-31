@@ -5360,25 +5360,25 @@ int handler::index_next_same(uchar *buf, const uchar *key, uint keylen) {
   @retval
    1  error
 */
-int ha_create_table(THD *thd, const char *path, const char *db,
+int ha_create_table(THD &thd, const char *path, const char *db,
                     const char *table_name, HA_CREATE_INFO *create_info,
                     bool update_create_info, bool is_temp_table,
                     dd::Table *table_def) {
-  int error = 1;
+  auto error = 1;
   TABLE table;
   char name_buff[FN_REFLEN];
   const char *name;
   TABLE_SHARE share;
 #ifdef HAVE_PSI_TABLE_INTERFACE
-  const bool temp_table = is_temp_table ||
+  const auto temp_table = is_temp_table ||
                           (create_info->options & HA_LEX_CREATE_TMP_TABLE) ||
                           (strstr(path, tmp_file_prefix) != nullptr);
 #endif
   DBUG_TRACE;
 
-  init_tmp_table_share(*thd, &share, db, 0, table_name, path, nullptr);
+  init_tmp_table_share(thd, &share, db, 0, table_name, path, nullptr);
 
-  if (open_table_def(*thd, &share, *table_def)) goto err;
+  if (open_table_def(thd, &share, *table_def)) goto err;
 
 #ifdef HAVE_PSI_TABLE_INTERFACE
   share.m_psi = PSI_TABLE_CALL(get_table_share)(temp_table, &share);
@@ -5386,7 +5386,7 @@ int ha_create_table(THD *thd, const char *path, const char *db,
 
   // When db_stat is 0, we can pass nullptr as dd::Table since it won't be used.
   ::destroy_at(&table);
-  if (open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0, &table, true,
+  if (open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0, &table, true,
                             nullptr)) {
 #ifdef HAVE_PSI_TABLE_INTERFACE
     PSI_TABLE_CALL(drop_table_share)
@@ -5420,7 +5420,7 @@ int ha_create_table(THD *thd, const char *path, const char *db,
     if (!((create_info->options & HA_LEX_CREATE_TMP_TABLE) || is_temp_table ||
           dd::get_dictionary()->is_dd_table_name(db, table_name)) &&
         (table.file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-      if (thd->dd_client()->update<dd::Table>(table_def)) error = 1;
+      if (thd.dd_client()->update<dd::Table>(table_def)) error = 1;
     }
   }
   (void)closefrm(&table, false);

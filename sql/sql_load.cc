@@ -229,7 +229,7 @@ bool Sql_cmd_load_table::truncate_table_for_bulk_load(
                        table_ref->table_name, "", 0);
 
   // Truncate table, attempt to reconstruct the table.
-  if (ha_create_table(thd, path, table_ref->db, table_ref->table_name,
+  if (ha_create_table(*thd, path, table_ref->db, table_ref->table_name,
                       &dummy_create_info, true, false, table_def) != 0) {
     return true;
   }

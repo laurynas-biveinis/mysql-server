@@ -1022,7 +1022,7 @@ static bool rea_create_tmp_table(
   }
 
   // Create the table in the storage engine.
-  if (ha_create_table(thd, path, db, table_name, create_info, false, false,
+  if (ha_create_table(*thd, path, db, table_name, create_info, false, false,
                       tmp_table_ptr.get())) {
     return true;
   }
@@ -1202,7 +1202,7 @@ static bool rea_create_base_table(
       create_info->db_type->post_ddl)
     *post_ddl_ht = create_info->db_type;
 
-  if (ha_create_table(thd, path, db, table_name, create_info, false, false,
+  if (ha_create_table(*thd, path, db, table_name, create_info, false, false,
                       table_def)) {
     /*
       Remove table from data-dictionary if it was added and rollback
@@ -18640,7 +18640,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   }
 
   {
-    if (ha_create_table(thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
+    if (ha_create_table(*thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
                         alter_ctx.tmp_name, create_info, false, true,
                         table_def))
       goto err_new_table_cleanup;
