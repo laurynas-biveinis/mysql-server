@@ -1269,7 +1269,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
     for (Table_ref *table_list = tables_to_reopen; table_list;
          table_list = table_list->next_global) {
       /* A check that the table was locked for write is done by the caller. */
-      TABLE *table = find_table_for_mdl_upgrade(thd, table_list->db,
+      auto *table = find_table_for_mdl_upgrade(*thd, table_list->db,
                                                 table_list->table_name, true);
 
       /* May return NULL if this table has already been closed via an alias. */
@@ -3627,9 +3627,9 @@ TABLE *find_locked_table(TABLE *list, const char *db, const char *table_name) {
            MDL_EXCLUSIVE metadata lock, NULL otherwise.
 */
 
-TABLE *find_table_for_mdl_upgrade(THD *thd, const char *db,
+TABLE *find_table_for_mdl_upgrade(THD &thd, const char *db,
                                   const char *table_name, bool no_error) {
-  TABLE *tab = find_locked_table(thd->open_tables, db, table_name);
+  auto *tab = find_locked_table(thd.open_tables, db, table_name);
 
   if (!tab) {
     if (!no_error) my_error(ER_TABLE_NOT_LOCKED, MYF(0), table_name);
@@ -3642,8 +3642,8 @@ TABLE *find_table_for_mdl_upgrade(THD *thd, const char *db,
     cases don't take a global IX lock in order to be compatible with
     global read lock.
   */
-  if (!thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
-                                                    MDL_INTENTION_EXCLUSIVE)) {
+  if (!thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
+                                                   MDL_INTENTION_EXCLUSIVE)) {
     if (!no_error) my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), table_name);
     return nullptr;
   }
@@ -5818,7 +5818,7 @@ static bool open_tables_check_upgradable_mdl(THD &thd, Table_ref *tables_start,
         Note that find_table_for_mdl_upgrade() will report an error if
         no suitable ticket is found.
       */
-      if (!find_table_for_mdl_upgrade(&thd, table->db, table->table_name, false))
+      if (!find_table_for_mdl_upgrade(thd, table->db, table->table_name, false))
         return true;
     }
   }

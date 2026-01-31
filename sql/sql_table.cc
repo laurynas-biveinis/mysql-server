@@ -1682,8 +1682,8 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
             by parser) it is safe to cache pointer to the TABLE instances
             in its elements.
           */
-          table->table = find_table_for_mdl_upgrade(thd, table->db,
-                                                    table->table_name, false);
+          table->table = find_table_for_mdl_upgrade(*thd, table->db,
+                                                     table->table_name, false);
           if (!table->table) return true;
           table->mdl_request.ticket = table->table->mdl_ticket;
 

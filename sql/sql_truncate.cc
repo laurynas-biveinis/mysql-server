@@ -325,8 +325,8 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
     files have become corrupted.
   */
   if (thd->locked_tables_mode) {
-    if (!(table = find_table_for_mdl_upgrade(thd, table_ref->db,
-                                             table_ref->table_name, false)))
+    if (!(table = find_table_for_mdl_upgrade(*thd, table_ref->db,
+                                              table_ref->table_name, false)))
       return true;
 
     if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))

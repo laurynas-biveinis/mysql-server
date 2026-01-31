@@ -265,7 +265,7 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
   if (thd->locked_tables_mode) {
     /* Under LOCK TABLES we must only accept write locked tables. */
     tables->table =
-        find_table_for_mdl_upgrade(thd, tables->db, tables->table_name, false);
+        find_table_for_mdl_upgrade(*thd, tables->db, tables->table_name, false);
     if (tables->table == nullptr) return nullptr;
 
     if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))

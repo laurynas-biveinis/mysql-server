@@ -307,7 +307,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
         */
         if (tables) {
           for (Table_ref *t = tables; t; t = t->next_local)
-            if (!find_table_for_mdl_upgrade(thd, t->db, t->table_name, false))
+            if (!find_table_for_mdl_upgrade(*thd, t->db, t->table_name, false))
               return true;
         } else {
           /*
