@@ -640,14 +640,14 @@ void Server_options::store_altered_server(TABLE *table,
   store_updated_field(table, SERVERS_FIELD_OWNER, existing->owner, &m_owner);
 }
 
-bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
-  if (check_global_access(*thd, SUPER_ACL) ||
-      acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+bool Sql_cmd_common_server::check_and_open_table(THD &thd) {
+  if (check_global_access(thd, SUPER_ACL) ||
+      acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return true;
 
   Table_ref tables("mysql", "servers", TL_WRITE);
 
-  table = open_ltable(*thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT);
+  table = open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT);
   if (table == nullptr) return true;
 
   /*
@@ -669,8 +669,8 @@ bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
     CREATE, ALTER and DROP SERVER operations are *not* allowed if table
     structure is changed.
   */
-  System_table_intact table_intact(thd);
-  if (table_intact.check(thd, table, &mysql_servers_table_def)) return true;
+  System_table_intact table_intact(&thd);
+  if (table_intact.check(&thd, table, &mysql_servers_table_def)) return true;
 
   return false;
 }
@@ -678,7 +678,7 @@ bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
 bool Sql_cmd_create_server::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
 
   // Check for existing cache entries with same name
   mysql_rwlock_wrlock(&THR_LOCK_servers);
@@ -746,7 +746,7 @@ bool Sql_cmd_create_server::execute(THD *thd) {
 bool Sql_cmd_alter_server::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
 
   // Find existing cache entry to update
   mysql_rwlock_wrlock(&THR_LOCK_servers);
@@ -823,7 +823,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
 bool Sql_cmd_drop_server::execute(THD *thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
 
   int error;
   mysql_rwlock_wrlock(&THR_LOCK_servers);

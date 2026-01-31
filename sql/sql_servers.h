@@ -160,7 +160,7 @@ class Sql_cmd_common_server : public Sql_cmd {
 
      @returns false if success, true otherwise
   */
-  bool check_and_open_table(THD *thd);
+  bool check_and_open_table(THD &thd);
 };
 
 /**
