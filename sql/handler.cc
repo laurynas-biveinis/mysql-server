@@ -5705,8 +5705,8 @@ static bool rm_tmp_tables_handlerton(THD *thd, plugin_ref plugin, void *files) {
                          this list.
 */
 
-bool ha_rm_tmp_tables(THD *thd, List<LEX_STRING> *files) {
-  return plugin_foreach(thd, rm_tmp_tables_handlerton,
+bool ha_rm_tmp_tables(THD &thd, List<LEX_STRING> *files) {
+  return plugin_foreach(&thd, rm_tmp_tables_handlerton,
                         MYSQL_STORAGE_ENGINE_PLUGIN, files);
 }
 

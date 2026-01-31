@@ -10500,7 +10500,7 @@ bool mysql_rm_tmp_tables(void) {
     Ask SEs to delete temporary tables.
     Pass list of SQLxxx files as a reference.
   */
-  result = ha_rm_tmp_tables(thd, &files);
+  result = ha_rm_tmp_tables(*thd, &files);
 
   /* Mimic old behavior, remove suspicious files if SE have not done this. */
   files_it.init(files);
