@@ -299,7 +299,7 @@ QUICK_RANGE::QUICK_RANGE(MEM_ROOT *mem_root, const uchar *min_key_arg,
   }
 }
 
-bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
+bool setup_range_optimizer_param(THD &thd, MEM_ROOT *return_mem_root,
                                  MEM_ROOT *temp_mem_root, Key_map keys_to_use,
                                  TABLE *table, Query_block *query_block,
                                  RANGE_OPT_PARAM *param) {
@@ -311,7 +311,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
   param->using_real_indexes = true;
   param->use_index_statistics = false;
 
-  temp_mem_root->set_max_capacity(thd->variables.range_optimizer_max_mem_size);
+  temp_mem_root->set_max_capacity(thd.variables.range_optimizer_max_mem_size);
   temp_mem_root->set_error_for_capacity_exceeded(true);
 
   // These are being stored in AccessPaths, so they need to be on
@@ -325,7 +325,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
   }
   KEY_PART *key_parts = param->key_parts;
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   {
     Opt_trace_array trace_idx(trace, "potential_range_indexes",
                               Opt_trace_context::RANGE_OPTIMIZER);
@@ -345,7 +345,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
         continue;
       }
 
-      if (hint_key_state(thd, table->pos_in_table_list, idx, NO_RANGE_HINT_ENUM,
+      if (hint_key_state(&thd, table->pos_in_table_list, idx, NO_RANGE_HINT_ENUM,
                          0)) {
         trace_idx_details.add("usable", false)
             .add_alnum("cause", "no_range_optimization hint");
@@ -377,7 +377,7 @@ bool setup_range_optimizer_param(THD *thd, MEM_ROOT *return_mem_root,
         /* Only HA_PART_KEY_SEG is used */
         key_parts->flag = key_part_info->key_part_flag;
         trace_keypart.add_utf8(
-            get_field_name_or_expression(thd, key_part_info->field));
+            get_field_name_or_expression(&thd, key_part_info->field));
       }
       param->real_keynr[param->keys++] = idx;
     }
@@ -543,7 +543,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
 
   /* set up parameter that is passed to all functions */
   RANGE_OPT_PARAM param;
-  if (setup_range_optimizer_param(thd, return_mem_root, temp_mem_root,
+  if (setup_range_optimizer_param(*thd, return_mem_root, temp_mem_root,
                                   keys_to_use, table, query_block, &param)) {
     return 0;
   }

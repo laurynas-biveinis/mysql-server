@@ -2480,7 +2480,7 @@ bool CostingReceiver::SetUpRangeScans(
   *num_output_rows_after_filter = -1.0;
   TABLE *table = m_graph->nodes[node_idx].table();
   if (setup_range_optimizer_param(
-          m_thd, m_thd->mem_root, &m_range_optimizer_mem_root,
+          *m_thd, m_thd->mem_root, &m_range_optimizer_mem_root,
           table->keys_in_use_for_query, table, m_query_block, param)) {
     return true;
   }
