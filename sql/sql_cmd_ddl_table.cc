@@ -99,7 +99,7 @@ Sql_cmd_ddl_table::Sql_cmd_ddl_table(Alter_info *alter_info)
 static bool populate_table(THD &thd, LEX *lex) {
   Query_expression *const unit = lex->unit;
 
-  if (lex->set_var_list.elements && resolve_var_assignments(&thd, lex))
+  if (lex->set_var_list.elements && resolve_var_assignments(thd, lex))
     return true;
 
   lex->set_exec_started();

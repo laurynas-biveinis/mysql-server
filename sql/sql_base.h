@@ -216,7 +216,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **field,
                                           TABLE *table,
                                           enum enum_trigger_event_type event,
                                           int num_fields);
-bool resolve_var_assignments(THD *thd, LEX *lex);
+bool resolve_var_assignments(THD &thd, LEX *lex);
 bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
                    const char *table_name, mem_root_deque<Item *> *fields,
                    mem_root_deque<Item *>::iterator *it, bool any_privileges);

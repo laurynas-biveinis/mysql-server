@@ -573,7 +573,7 @@ bool Sql_cmd_dml::prepare(THD *thd) {
     return true;
   }
 
-  if (lex->set_var_list.elements && resolve_var_assignments(thd, lex))
+  if (lex->set_var_list.elements && resolve_var_assignments(*thd, lex))
     goto err; /* purecov: inspected */
 
   {
