@@ -101,7 +101,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
     a hash of that hash.
   */
   rewrite_query(thd);
-  log_execute_line(thd);
+  log_execute_line(*thd);
 
   set_query_for_display(thd);
 

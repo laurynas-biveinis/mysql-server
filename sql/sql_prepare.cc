@@ -259,22 +259,22 @@ void rewrite_query(THD *thd) {
 
   @param thd                thread handle
 */
-void log_execute_line(THD *thd) {
+void log_execute_line(THD &thd) {
   /*
     Do not print anything if this is an SQL prepared statement and
     we're inside a stored procedure (also called Dynamic SQL) --
     sub-statements inside stored procedures are not logged into
     the general log.
   */
-  if (thd->sp_runtime_ctx != nullptr) return;
+  if (thd.sp_runtime_ctx != nullptr) return;
 
-  if (thd->rewritten_query().length())
-    query_logger.general_log_write(thd, COM_STMT_EXECUTE,
-                                   thd->rewritten_query().ptr(),
-                                   thd->rewritten_query().length());
+  if (thd.rewritten_query().length())
+    query_logger.general_log_write(&thd, COM_STMT_EXECUTE,
+                                   thd.rewritten_query().ptr(),
+                                   thd.rewritten_query().length());
   else
-    query_logger.general_log_write(thd, COM_STMT_EXECUTE, thd->query().str,
-                                   thd->query().length);
+    query_logger.general_log_write(&thd, COM_STMT_EXECUTE, thd.query().str,
+                                   thd.query().length);
 }
 
 class Statement_backup {
@@ -3778,7 +3778,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     a hash of that hash.
   */
   rewrite_query(thd);
-  log_execute_line(thd);
+  log_execute_line(*thd);
 
   const char *display_query_string;
   int display_query_length;
