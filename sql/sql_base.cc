@@ -2379,22 +2379,22 @@ static TABLE *find_temporary_table(THD &thd, const char *table_key,
   - Remove the table from the list of temporary tables.
 */
 
-void drop_temporary_table(THD *thd, Table_ref *table_list) {
+void drop_temporary_table(THD &thd, Table_ref *table_list) {
   DBUG_TRACE;
   DBUG_PRINT("tmptable", ("closing table: '%s'.'%s'", table_list->db,
                           table_list->table_name));
 
   assert(is_temporary_table(table_list));
 
-  TABLE *table = table_list->table;
+  auto *table = table_list->table;
 
-  assert(!table->query_id || table->query_id == thd->query_id);
+  assert(!table->query_id || table->query_id == thd.query_id);
 
   /*
     If LOCK TABLES list is not empty and contains this table,
     unlock the table and remove the table from this list.
   */
-  mysql_lock_remove(thd, thd->lock, table);
+  mysql_lock_remove(&thd, thd.lock, table);
   close_temporary_table(thd, table, true, true);
   table_list->table = nullptr;
 }
@@ -2403,7 +2403,7 @@ void drop_temporary_table(THD *thd, Table_ref *table_list) {
   unlink from thd->temporary tables and close temporary table
 */
 
-void close_temporary_table(THD *thd, TABLE *table, bool free_share,
+void close_temporary_table(THD &thd, TABLE *table, bool free_share,
                            bool delete_table) {
   DBUG_TRACE;
   DBUG_PRINT("tmptable",
@@ -2415,23 +2415,23 @@ void close_temporary_table(THD *thd, TABLE *table, bool free_share,
     if (table->prev->next) table->next->prev = table->prev;
   } else {
     /* removing the item from the list */
-    assert(table == thd->temporary_tables);
+    assert(table == thd.temporary_tables);
     /*
       slave must reset its temporary list pointer to zero to exclude
       passing non-zero value to end_slave via rli->save_temporary_tables
       when no temp tables opened, see an invariant below.
     */
-    thd->temporary_tables = table->next;
-    if (thd->temporary_tables) table->next->prev = nullptr;
+    thd.temporary_tables = table->next;
+    if (thd.temporary_tables) table->next->prev = nullptr;
   }
-  if (thd->slave_thread) {
+  if (thd.slave_thread) {
     /* natural invariant of temporary_tables */
-    assert(thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables ||
-           !thd->temporary_tables);
+    assert(thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables ||
+           !thd.temporary_tables);
     --atomic_replica_open_temp_tables;
-    --thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
+    --thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
   }
-  close_temporary(thd, table, free_share, delete_table);
+  close_temporary(&thd, table, free_share, delete_table);
 }
 
 /*
@@ -2444,7 +2444,7 @@ void close_temporary_table(THD *thd, TABLE *table, bool free_share,
 
 void close_temporary(THD *thd, TABLE *table, bool free_share,
                      bool delete_table) {
-  handlerton *table_type = table->s->db_type();
+  auto *table_type = table->s->db_type();
   DBUG_TRACE;
   DBUG_PRINT("tmptable", ("closing table: '%s'.'%s'", table->s->db.str,
                           table->s->table_name.str));

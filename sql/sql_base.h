@@ -302,8 +302,8 @@ void close_thread_table(THD &thd, TABLE **table_ptr);
 bool close_temporary_tables(THD *thd);
 Table_ref *unique_table(const Table_ref *table, Table_ref *table_list,
                         bool check_alias);
-void drop_temporary_table(THD *thd, Table_ref *table_list);
-void close_temporary_table(THD *thd, TABLE *table, bool free_share,
+void drop_temporary_table(THD &thd, Table_ref *table_list);
+void close_temporary_table(THD &thd, TABLE *table, bool free_share,
                            bool delete_table);
 void close_temporary(THD *thd, TABLE *table, bool free_share,
                      bool delete_table);

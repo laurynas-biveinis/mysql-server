@@ -3285,7 +3285,7 @@ void Query_result_create::drop_open_table(THD *thd) {
       handler::reset() have not yet been initialized.
     */
     table->file->ha_reset();
-    close_temporary_table(thd, table, true, true);
+    close_temporary_table(*thd, table, true, true);
   } else {
     assert(table == thd->open_tables);
 

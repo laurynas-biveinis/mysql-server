@@ -1924,7 +1924,7 @@ class Drop_tables_ctx {
         OTOH it is unlikely that we have many temporary tables to drop
         so being immune to KILL is not that horrible in most cases.
       */
-      drop_temporary_table(thd, tr);
+      drop_temporary_table(*thd, tr);
     }
     thd->get_transaction()->mark_dropped_temp_table(Transaction_ctx::STMT);
     return false;
@@ -14658,7 +14658,7 @@ static bool mysql_inplace_alter_table(
     close_all_tables_for_name(*thd, table->s, false, nullptr);
     table_list->table = table = nullptr;
     reopen_tables = true;
-    close_temporary_table(thd, altered_table, true, false);
+    close_temporary_table(*thd, altered_table, true, false);
     rollback_needs_dict_cache_reset = true;
 
     DEBUG_SYNC(thd, "alter_table_inplace_will_need_reset");
@@ -14894,7 +14894,7 @@ rollback:
   thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
 cleanup:
-  close_temporary_table(thd, altered_table, true, false);
+  close_temporary_table(*thd, altered_table, true, false);
 
 cleanup2:
 
@@ -18390,7 +18390,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
         Also note that we ignore the LOCK clause here.
       */
-      close_temporary_table(thd, altered_table, true, false);
+      close_temporary_table(*thd, altered_table, true, false);
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
         // Delete temporary table object from data dictionary.
@@ -18415,7 +18415,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         inplace_supported != HA_ALTER_ERROR) {
       ha_alter_info.report_unsupported_error("ALGORITHM=INSTANT",
                                              "ALGORITHM=COPY/INPLACE");
-      close_temporary_table(thd, altered_table, true, false);
+      close_temporary_table(*thd, altered_table, true, false);
       goto err_new_table_cleanup;
     }
 
@@ -18434,7 +18434,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                      Alter_info::ALTER_TABLE_LOCK_SHARED) {
           ha_alter_info.report_unsupported_error("LOCK=NONE/SHARED",
                                                  "LOCK=EXCLUSIVE");
-          close_temporary_table(thd, altered_table, true, false);
+          close_temporary_table(*thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         break;
@@ -18443,7 +18443,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         // If weaker lock was requested, report error.
         if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
           ha_alter_info.report_unsupported_error("LOCK=NONE", "LOCK=SHARED");
-          close_temporary_table(thd, altered_table, true, false);
+          close_temporary_table(*thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         break;
@@ -18471,13 +18471,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
             Alter_info::ALTER_TABLE_ALGORITHM_INPLACE) {
           ha_alter_info.report_unsupported_error("ALGORITHM=INPLACE",
                                                  "ALGORITHM=COPY");
-          close_temporary_table(thd, altered_table, true, false);
+          close_temporary_table(*thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         // COPY with LOCK=NONE is not supported, no point in trying.
         if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
           ha_alter_info.report_unsupported_error("LOCK=NONE", "LOCK=SHARED");
-          close_temporary_table(thd, altered_table, true, false);
+          close_temporary_table(*thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         // Otherwise use COPY
@@ -18485,7 +18485,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         break;
       case HA_ALTER_ERROR:
       default:
-        close_temporary_table(thd, altered_table, true, false);
+        close_temporary_table(*thd, altered_table, true, false);
         goto err_new_table_cleanup;
     }
 
@@ -18500,7 +18500,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
       goto end_inplace;
     } else {
-      close_temporary_table(thd, altered_table, true, false);
+      close_temporary_table(*thd, altered_table, true, false);
     }
   }
 
@@ -18741,7 +18741,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       }
     }
     /* Remove link to old table and rename the new one */
-    close_temporary_table(thd, table, true, true);
+    close_temporary_table(*thd, table, true, true);
     /* Should pass the 'new_name' as we store table name in the cache */
     if (rename_temporary_table(*thd, new_table, alter_ctx.new_db,
                                alter_ctx.new_name))
@@ -18775,7 +18775,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     not delete it! Even though MERGE tables do not have their children
     attached here it is safe to call close_temporary_table().
   */
-  close_temporary_table(thd, new_table, true, false);
+  close_temporary_table(*thd, new_table, true, false);
   new_table = nullptr;
 
   DEBUG_SYNC(thd, "alter_table_before_rename_result_table");
@@ -19215,13 +19215,13 @@ end_temporary:
 err_new_table_cleanup:
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
     if (new_table)
-      close_temporary_table(thd, new_table, true, true);
+      close_temporary_table(*thd, new_table, true, true);
     else if (!no_ha_table)
       rm_temporary_table(thd, new_db_type, alter_ctx.get_tmp_path(),
                          non_dd_table_def.get());
   } else {
     /* close_temporary_table() frees the new_table pointer. */
-    if (new_table) close_temporary_table(thd, new_table, true, false);
+    if (new_table) close_temporary_table(*thd, new_table, true, false);
 
     if (!(new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
       if (no_ha_table)  // Only remove from DD.

@@ -684,7 +684,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
                                 tmp_table->s->normalized_path.length};
 
     /* Free TABLE and TABLE_SHARE but don't delete table. */
-    close_temporary_table(thd, tmp_table, true, false);
+    close_temporary_table(*thd, tmp_table, true, false);
 
     /*
       We must use normalized_path since for temporary tables it
