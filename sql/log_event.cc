@@ -4702,7 +4702,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         we exit gracefully; otherwise we warn about the bad error and tell DBA
         to check/fix it.
       */
-      if (mysql_test_parse_for_slave(thd))
+      if (mysql_test_parse_for_slave(*thd))
         clear_all_errors(
             *thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
       else {

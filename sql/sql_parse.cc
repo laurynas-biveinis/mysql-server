@@ -5491,33 +5491,33 @@ void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
     1	can be ignored
 */
 
-bool mysql_test_parse_for_slave(THD *thd) {
-  LEX *lex = thd->lex;
+bool mysql_test_parse_for_slave(THD &thd) {
+  LEX *lex = thd.lex;
   bool ignorable = false;
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  sql_digest_state *parent_digest = thd.m_digest;
+  PSI_statement_locker *parent_locker = thd.m_statement_psi;
   DBUG_TRACE;
 
-  assert(thd->slave_thread);
+  assert(thd.slave_thread);
 
   Parser_state parser_state;
-  if (parser_state.init(thd, thd->query().str, thd->query().length) == 0) {
-    lex_start(thd);
-    mysql_reset_thd_for_next_command(*thd);
+  if (parser_state.init(&thd, thd.query().str, thd.query().length) == 0) {
+    lex_start(&thd);
+    mysql_reset_thd_for_next_command(thd);
 
-    thd->m_digest = nullptr;
-    thd->m_statement_psi = nullptr;
-    if (parse_sql(*thd, &parser_state, nullptr) == 0) {
-      if (all_tables_not_ok(*thd, lex->query_block->get_table_list()))
+    thd.m_digest = nullptr;
+    thd.m_statement_psi = nullptr;
+    if (parse_sql(thd, &parser_state, nullptr) == 0) {
+      if (all_tables_not_ok(thd, lex->query_block->get_table_list()))
         ignorable = true;
-      else if (!check_database_filters(*thd, thd->db().str, lex->sql_command))
+      else if (!check_database_filters(thd, thd.db().str, lex->sql_command))
         ignorable = true;
     }
-    thd->m_digest = parent_digest;
-    thd->m_statement_psi = parent_locker;
-    thd->end_statement();
+    thd.m_digest = parent_digest;
+    thd.m_statement_psi = parent_locker;
+    thd.end_statement();
   }
-  thd->cleanup_after_query();
+  thd.cleanup_after_query();
   return ignorable;
 }
 
