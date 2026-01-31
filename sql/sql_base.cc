@@ -9857,7 +9857,7 @@ bool insert_fields(THD &thd, Query_block *query_block, const char *db_name,
     @retval true    Error occurred
 */
 
-bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
+bool fill_record(THD &thd, TABLE *table, const mem_root_deque<Item *> &fields,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val) {
@@ -9878,7 +9878,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
   */
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          (raise_autoinc_has_expl_non_null_val &&
-          thd->lex->sql_command == SQLCOM_LOAD));
+          thd.lex->sql_command == SQLCOM_LOAD));
 
   auto value_it = VisibleFields(values).begin();
   for (Item *fld : VisibleFields(fields)) {
@@ -9903,7 +9903,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
       table->autoinc_field_has_explicit_non_null_value = true;
     /*
       We handle errors from save_in_field() by first checking the return
-      value and then testing thd->is_error(). thd->is_error() can be set
+      value and then testing thd.is_error(). thd.is_error() can be set
       even when save_in_field() does not return a negative value.
       @todo save_in_field returns an enum which should never be a negative
       value. We should change this test to check for correct enum value.
@@ -9917,7 +9917,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
       my_error(ER_UNKNOWN_ERROR, MYF(0));
       return true;
     }
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   }
 
   if (table->has_gcol() &&
@@ -9931,7 +9931,7 @@ bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          raise_autoinc_has_expl_non_null_val);
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -10139,7 +10139,7 @@ inline bool call_before_insert_triggers(THD &thd, TABLE *table,
 */
 
 bool fill_record_n_invoke_before_triggers(
-    THD *thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
+    THD &thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
     const mem_root_deque<Item *> &values, TABLE *table,
     enum enum_trigger_event_type event, int num_fields,
     bool raise_autoinc_has_expl_non_null_val, bool *is_row_changed) {
@@ -10187,8 +10187,8 @@ bool fill_record_n_invoke_before_triggers(
   if (tc != nullptr) {
     bool rc;
 
-    table->triggers->enable_fields_temporary_nullability(thd);
-    if (command_can_invoke_insert_triggers(event, thd->lex->sql_command)) {
+    table->triggers->enable_fields_temporary_nullability(&thd);
+    if (command_can_invoke_insert_triggers(event, thd.lex->sql_command)) {
       assert(num_fields);
 
       MY_BITMAP insert_into_fields_bitmap;
@@ -10202,7 +10202,7 @@ bool fill_record_n_invoke_before_triggers(
                          raise_autoinc_has_expl_non_null_val);
 
       if (!rc)
-        rc = call_before_insert_triggers(*thd, table, event,
+        rc = call_before_insert_triggers(thd, table, event,
                                          &insert_into_fields_bitmap);
 
       bitmap_free(&insert_into_fields_bitmap);
@@ -10213,7 +10213,7 @@ bool fill_record_n_invoke_before_triggers(
       if (!rc) {
         rc = fill_function_defaults();
         if (!rc)
-          rc = table->triggers->process_triggers(thd, event, TRG_ACTION_BEFORE,
+          rc = table->triggers->process_triggers(&thd, event, TRG_ACTION_BEFORE,
                                                  true);
         // For UPDATE operation, check if row is updated by the triggers.
         if (!rc &&
@@ -10237,7 +10237,7 @@ bool fill_record_n_invoke_before_triggers(
     }
 
     table->triggers->disable_fields_temporary_nullability();
-    rc = rc || check_inserting_record(*thd, table->field);
+    rc = rc || check_inserting_record(thd, table->field);
     table->triggers->reset_field_nulls();
 
     return rc;
@@ -10246,7 +10246,7 @@ bool fill_record_n_invoke_before_triggers(
                     raise_autoinc_has_expl_non_null_val))
       return true;
     if (fill_function_defaults()) return true;
-    return check_record(*thd, fields);
+    return check_record(thd, fields);
   }
 }
 
@@ -10283,7 +10283,7 @@ bool fill_record_n_invoke_before_triggers(
     @retval true    Error occurred
 */
 
-bool fill_record(THD *thd, TABLE *table, Field **ptr,
+bool fill_record(THD &thd, TABLE *table, Field **ptr,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val) {
@@ -10299,7 +10299,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
 
   Field *field;
   auto value_it = VisibleFields(values).begin();
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     // Skip hidden system field.
     if (field->is_hidden_by_system()) continue;
 
@@ -10327,7 +10327,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
 
     /*
       @todo We should evaluate what other return values from save_in_field()
-      that should be treated as errors instead of checking thd->is_error().
+      that should be treated as errors instead of checking thd.is_error().
 
       The below call can reset TABLE::autoinc_field_has_explicit_non_null_value
       flag depending on value provided (for details please see
@@ -10336,7 +10336,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
     */
     if (value->save_in_field(field, false) ==
             TYPE_ERR_NULL_CONSTRAINT_VIOLATION ||
-        thd->is_error())
+        thd.is_error())
       return true;
   }
 
@@ -10344,7 +10344,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
       update_generated_write_fields(bitmap ? bitmap : table->write_set, table))
     return true;
 
-  assert(thd->is_error() ||
+  assert(thd.is_error() ||
          value_it == VisibleFields(values).end());  // No extra value!
 
   /*
@@ -10354,7 +10354,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
   assert(table->autoinc_field_has_explicit_non_null_value == false ||
          raise_autoinc_has_expl_non_null_val);
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**
@@ -10388,7 +10388,7 @@ bool fill_record(THD *thd, TABLE *table, Field **ptr,
   @retval true    Error occurred.
 */
 
-bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
+bool fill_record_n_invoke_before_triggers(THD &thd, Field **ptr,
                                           const mem_root_deque<Item *> &values,
                                           TABLE *table,
                                           enum enum_trigger_event_type event,
@@ -10400,10 +10400,10 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
           : nullptr;
 
   if (tc != nullptr) {
-    assert(command_can_invoke_insert_triggers(event, thd->lex->sql_command));
+    assert(command_can_invoke_insert_triggers(event, thd.lex->sql_command));
     assert(num_fields);
 
-    table->triggers->enable_fields_temporary_nullability(thd);
+    table->triggers->enable_fields_temporary_nullability(&thd);
 
     MY_BITMAP insert_into_fields_bitmap;
     bitmap_init(&insert_into_fields_bitmap, nullptr, num_fields);
@@ -10411,7 +10411,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
     rc = fill_record(thd, table, ptr, values, nullptr,
                      &insert_into_fields_bitmap, true);
     if (!rc)
-      rc = call_before_insert_triggers(*thd, table, event,
+      rc = call_before_insert_triggers(thd, table, event,
                                        &insert_into_fields_bitmap);
 
     /*
@@ -10435,7 +10435,7 @@ bool fill_record_n_invoke_before_triggers(THD *thd, Field **ptr,
 
   if (rc) return true;
 
-  return check_inserting_record(*thd, ptr);
+  return check_inserting_record(thd, ptr);
 }
 
 /**

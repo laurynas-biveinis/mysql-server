@@ -633,7 +633,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         break;
       }
       if (fill_record_n_invoke_before_triggers(
-              thd, &info, insert_field_list, *values, insert_table,
+              *thd, &info, insert_field_list, *values, insert_table,
               TRG_EVENT_INSERT, insert_table->s->fields, true, nullptr)) {
         assert(thd->is_error());
         /*
@@ -1959,7 +1959,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
         table->autoinc_field_has_explicit_non_null_value = false;
         bool is_row_changed = false;
         if (fill_record_n_invoke_before_triggers(
-                &thd, update, *update->get_changed_columns(),
+                thd, update, *update->get_changed_columns(),
                 *update->update_values, table, TRG_EVENT_UPDATE, 0, true,
                 &is_row_changed))
           goto before_trg_err;
@@ -2455,11 +2455,11 @@ void Query_result_insert::store_values(THD *thd,
   if (CountVisibleFields(*fields) != 0) {
     restore_record(table, s->default_values);
     if (!validate_default_values_of_unset_fields(*thd, table))
-      fill_record_n_invoke_before_triggers(thd, &info, *fields, values, table,
+      fill_record_n_invoke_before_triggers(*thd, &info, *fields, values, table,
                                            TRG_EVENT_INSERT, table->s->fields,
                                            true, nullptr);
   } else
-    fill_record_n_invoke_before_triggers(thd, table->field, values, table,
+    fill_record_n_invoke_before_triggers(*thd, table->field, values, table,
                                          TRG_EVENT_INSERT, table->s->fields);
 
   check_that_all_fields_are_given_values(*thd, table, table_list);
@@ -3096,7 +3096,7 @@ void Query_result_create::store_values(THD *thd,
     if (info.set_function_defaults(table)) return;
   }
 
-  fill_record_n_invoke_before_triggers(thd, table_fields, values, table,
+  fill_record_n_invoke_before_triggers(*thd, table_fields, values, table,
                                        TRG_EVENT_INSERT, table->s->fields);
 }
 

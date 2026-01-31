@@ -114,7 +114,7 @@ bool Query_result_union::prepare(THD *, const mem_root_deque<Item *> &,
 
 bool Query_result_union::send_data(THD *thd,
                                    const mem_root_deque<Item *> &values) {
-  if (fill_record(thd, table, table->visible_field_ptr(), values, nullptr,
+  if (fill_record(*thd, table, table->visible_field_ptr(), values, nullptr,
                   nullptr, false))
     return true; /* purecov: inspected */
 

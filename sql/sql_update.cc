@@ -944,7 +944,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
       bool is_row_changed = false;
       if (fill_record_n_invoke_before_triggers(
-              thd, &update, query_block->fields, *update_value_list, table,
+              *thd, &update, query_block->fields, *update_value_list, table,
               TRG_EVENT_UPDATE, 0, false, &is_row_changed)) {
         error = 1;
         break;
@@ -2541,7 +2541,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       store_record(table, record[1]);
       bool is_row_changed = false;
       if (fill_record_n_invoke_before_triggers(
-              thd(), m_update_operations[offset], *m_fields_for_table[offset],
+              *thd(), m_update_operations[offset], *m_fields_for_table[offset],
               *m_values_for_table[offset], table, TRG_EVENT_UPDATE, 0, false,
               &is_row_changed))
         return true;
@@ -2654,7 +2654,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       }
 
       /* Store regular updated fields in the row. */
-      if (fill_record(thd(), tmp_table,
+      if (fill_record(*thd(), tmp_table,
                       tmp_table->visible_field_ptr() + 1 +
                           m_unupdated_check_opt_tables.size(),
                       *m_values_for_table[offset], nullptr, nullptr, false)) {

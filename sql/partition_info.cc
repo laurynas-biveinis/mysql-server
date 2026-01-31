@@ -511,11 +511,11 @@ bool partition_info::set_used_partition(
   if (copy_default_values) restore_record(table, s->default_values);
 
   if (!fields.empty() || values.empty()) {
-    if (fill_record(thd, table, fields, values, &full_part_field_set, nullptr,
+    if (fill_record(*thd, table, fields, values, &full_part_field_set, nullptr,
                     false))
       return true;
   } else {
-    if (fill_record(thd, table, table->field, values, &full_part_field_set,
+    if (fill_record(*thd, table, table->field, values, &full_part_field_set,
                     nullptr, false))
       return true;
   }

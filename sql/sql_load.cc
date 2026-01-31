@@ -1492,7 +1492,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
     }
 
     if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                           *thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
                            TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
@@ -1722,7 +1722,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
     }
 
     if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                           *thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
                            TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
@@ -1934,7 +1934,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
     }
 
     if (thd->killed || fill_record_n_invoke_before_triggers(
-                           thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
+                           *thd, &info, m_opt_set_fields, m_opt_set_exprs, table,
                            TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 

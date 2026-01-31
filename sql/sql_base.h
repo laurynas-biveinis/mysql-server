@@ -207,11 +207,11 @@ TABLE *find_temporary_table(THD &thd, const char *db, const char *table_name);
 TABLE *find_temporary_table(THD &thd, const Table_ref *tl);
 void close_thread_tables(THD &thd);
 bool fill_record_n_invoke_before_triggers(
-    THD *thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
+    THD &thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,
     const mem_root_deque<Item *> &values, TABLE *table,
     enum enum_trigger_event_type event, int num_fields,
     bool raise_autoinc_has_expl_non_null_val, bool *is_row_changed);
-bool fill_record_n_invoke_before_triggers(THD *thd, Field **field,
+bool fill_record_n_invoke_before_triggers(THD &thd, Field **field,
                                           const mem_root_deque<Item *> &values,
                                           TABLE *table,
                                           enum enum_trigger_event_type event,
@@ -225,11 +225,11 @@ bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
                   const mem_root_deque<Item *> *typed_items,
                   mem_root_deque<Item *> *fields,
                   Ref_item_array ref_item_array);
-bool fill_record(THD *thd, TABLE *table, const mem_root_deque<Item *> &fields,
+bool fill_record(THD &thd, TABLE *table, const mem_root_deque<Item *> &fields,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val);
-bool fill_record(THD *thd, TABLE *table, Field **field,
+bool fill_record(THD &thd, TABLE *table, Field **field,
                  const mem_root_deque<Item *> &values, MY_BITMAP *bitmap,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val);
