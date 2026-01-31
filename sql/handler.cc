@@ -352,19 +352,19 @@ static plugin_ref ha_default_plugin(THD &thd) {
   RETURN
     pointer to handlerton
 */
-handlerton *ha_default_handlerton(THD *thd) {
-  plugin_ref plugin = ha_default_plugin(*thd);
+handlerton *ha_default_handlerton(THD &thd) {
+  auto *plugin = ha_default_plugin(thd);
   assert(plugin);
-  handlerton *hton = plugin_data<handlerton *>(plugin);
+  auto *hton = plugin_data<handlerton *>(plugin);
   assert(hton);
   return hton;
 }
 
-plugin_ref ha_default_temp_plugin(THD *thd) {
-  if (thd->variables.temp_table_plugin != nullptr) {
-    return thd->variables.temp_table_plugin;
+plugin_ref ha_default_temp_plugin(THD &thd) {
+  if (thd.variables.temp_table_plugin != nullptr) {
+    return thd.variables.temp_table_plugin;
   }
-  return my_plugin_lock(thd, &global_system_variables.temp_table_plugin);
+  return my_plugin_lock(&thd, &global_system_variables.temp_table_plugin);
 }
 
 /** @brief
@@ -378,10 +378,10 @@ plugin_ref ha_default_temp_plugin(THD *thd) {
   RETURN
     pointer to handlerton
 */
-handlerton *ha_default_temp_handlerton(THD *thd) {
-  plugin_ref plugin = ha_default_temp_plugin(thd);
+handlerton *ha_default_temp_handlerton(THD &thd) {
+  auto *plugin = ha_default_temp_plugin(thd);
   assert(plugin);
-  handlerton *hton = plugin_data<handlerton *>(plugin);
+  auto *hton = plugin_data<handlerton *>(plugin);
   assert(hton);
   return hton;
 }
@@ -415,7 +415,7 @@ plugin_ref ha_resolve_by_name(THD *thd, const LEX_CSTRING *name,
   if (thd && 0 == strnncmp_nopads(hton_charset(), *name,
                                   {STRING_WITH_LEN("DEFAULT")})) {
     return is_temp_table ? ha_default_plugin(*thd)
-                         : ha_default_temp_plugin(thd);
+                         : ha_default_temp_plugin(*thd);
   }
 
   // Note that thd CAN be nullptr here - it is not actually needed by
@@ -560,7 +560,7 @@ handlerton *ha_resolve_by_legacy_type(THD *thd, enum legacy_db_type db_type) {
   plugin_ref plugin;
   switch (db_type) {
     case DB_TYPE_DEFAULT:
-      return ha_default_handlerton(thd);
+      return ha_default_handlerton(*thd);
     default:
       if (db_type > DB_TYPE_UNKNOWN && db_type < DB_TYPE_DEFAULT &&
           (plugin = ha_lock_engine(thd, installed_htons[db_type])))
@@ -597,7 +597,7 @@ handlerton *ha_checktype(THD *thd, enum legacy_db_type database_type,
       break;
   }
 
-  return ha_default_handlerton(thd);
+  return ha_default_handlerton(*thd);
 } /* ha_checktype */
 
 /**
@@ -629,7 +629,7 @@ handler *get_new_handler(TABLE_SHARE *share, bool partitioned, MEM_ROOT *alloc,
     times but we enter this branch very seldom.
   */
   return get_new_handler(share, partitioned, alloc,
-                         ha_default_handlerton(current_thd));
+                         ha_default_handlerton(*current_thd));
 }
 
 static const char **handler_errmsgs;
@@ -2785,9 +2785,9 @@ bool HA_CREATE_INFO::set_db_type(THD *thd) {
      * later be set if db_type is a secondary engine,
      * at validate_secondary_engine_temporary_table. */
     assert(secondary_engine.str == nullptr);
-    db_type = ha_default_temp_handlerton(thd);
+    db_type = ha_default_temp_handlerton(*thd);
   } else {
-    db_type = ha_default_handlerton(thd);
+    db_type = ha_default_handlerton(*thd);
   }
   return false;
 }

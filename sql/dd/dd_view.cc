@@ -300,7 +300,7 @@ static bool fill_dd_view_columns(THD &thd, View *view_obj,
   init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
   table.s = &share;
   auto *const file = get_new_handler(&share, false, thd.mem_root,
-                                     ha_default_temp_handlerton(&thd));
+                                     ha_default_temp_handlerton(thd));
   if (file == nullptr) {
     my_error(ER_STORAGE_ENGINE_NOT_LOADED, MYF(0), view->db, view->table_name);
     return true;

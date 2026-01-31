@@ -5997,8 +5997,8 @@ bool check_fk_parent_table_access(THD &thd, HA_CREATE_INFO *create_info,
                                   Alter_info *alter_info) {
   assert(alter_info != nullptr);
 
-  handlerton *db_type =
-      create_info->db_type ? create_info->db_type : ha_default_handlerton(&thd);
+  auto *db_type =
+      create_info->db_type ? create_info->db_type : ha_default_handlerton(thd);
 
   // Return if engine does not support Foreign key Constraint.
   if (!ha_check_storage_engine_flag(db_type, HTON_SUPPORTS_FOREIGN_KEYS))

@@ -316,7 +316,7 @@ bool get_stmt_hton(THD *thd, const LEX_CSTRING &engine, const char *object_name,
     return true;
   }
   if (hton == nullptr || hton->state != SHOW_OPTION_YES) {
-    hton = ha_default_handlerton(thd);
+    hton = ha_default_handlerton(*thd);
     if (engine.str != nullptr) {
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_USING_OTHER_HANDLER,

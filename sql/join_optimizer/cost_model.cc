@@ -181,7 +181,7 @@ static double TempTableScanCost(THD &thd, AccessPath *table_path,
   TABLE *temp_table = table_path->table_scan().table;
   if (temp_table == nullptr) {
     // We need a dummy TABLE object to get estimates.
-    handlerton *handlerton = ha_default_temp_handlerton(&thd);
+    auto *handlerton = ha_default_temp_handlerton(thd);
     dummy_table.file = handlerton->create(handlerton, /*share=*/nullptr,
                                           /*partitioned=*/false, thd.mem_root);
     dummy_table.file->set_ha_table(&dummy_table);

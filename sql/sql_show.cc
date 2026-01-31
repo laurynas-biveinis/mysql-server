@@ -4725,7 +4725,7 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
   handlerton *hton = plugin_data<handlerton *>(plugin);
   const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : NullS;
   CHARSET_INFO *scs = system_charset_info;
-  handlerton *default_type = ha_default_handlerton(thd);
+  auto *default_type = ha_default_handlerton(*thd);
   DBUG_TRACE;
 
   /* Disabled plugins */

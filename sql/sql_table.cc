@@ -244,8 +244,8 @@ bool is_engine_specified(const HA_CREATE_INFO &ci) {
 }
 
 handlerton *default_handlerton(THD *thd, const HA_CREATE_INFO &ci) {
-  return is_temp_table(ci) ? ha_default_temp_handlerton(thd)
-                           : ha_default_handlerton(thd);
+  return is_temp_table(ci) ? ha_default_temp_handlerton(*thd)
+                           : ha_default_handlerton(*thd);
 }
 
 handlerton *requested_handlerton(THD *thd, const HA_CREATE_INFO &ci) {
