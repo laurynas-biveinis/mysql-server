@@ -1604,6 +1604,6 @@ struct Window_evaluation_requirements {
   Shallow clone the list of ORDER objects using mem_root and return
   the cloned list.
 */
-ORDER *clone(THD *thd, ORDER *order);
+ORDER *clone(THD &thd, ORDER *order);
 
 #endif /* WINDOWS_INCLUDED */

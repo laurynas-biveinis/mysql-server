@@ -78,18 +78,19 @@
 #include "sql_string.h"
 #include "template_utils.h"
 
-ORDER *clone(THD *thd, ORDER *order) {
-  ORDER *clone = nullptr;
-  ORDER **prev_next = &clone;
+ORDER *clone(THD &thd, ORDER *order) {
+  ORDER *cloned = nullptr;
+  ORDER **prev_next = &cloned;
   for (; order != nullptr; order = order->next) {
-    ORDER *o = new (thd->mem_root) PT_order_expr(POS(), nullptr, ORDER_ASC);
+    auto *o = static_cast<ORDER *>(
+        new (thd.mem_root) PT_order_expr(POS(), nullptr, ORDER_ASC));
     std::memcpy(o, order, sizeof(*order));
     *prev_next = o;
     prev_next = &o->next;
   }
 
   *prev_next = nullptr;  // final object should have a null next pointer
-  return clone;
+  return cloned;
 }
 
 /**
@@ -429,8 +430,8 @@ ORDER *Window::sorting_order(THD *thd, bool implicitly_grouped) {
   else if (part == nullptr)
     m_sorting_order = ord;
   else {
-    ORDER *sorting = clone(thd, part);
-    ORDER *ob = clone(thd, ord);
+    ORDER *sorting = clone(*thd, part);
+    ORDER *ob = clone(*thd, ord);
     append_to_back(&sorting, ob);
     m_sorting_order = sorting;
   }
