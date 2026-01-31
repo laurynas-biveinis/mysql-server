@@ -191,7 +191,7 @@ bool trans_begin(THD &thd, uint flags) {
   /* ha_start_consistent_snapshot() relies on OPTION_BEGIN flag set. */
   if (flags & MYSQL_START_TRANS_OPT_WITH_CONS_SNAPSHOT) {
     if (tst) tst->add_trx_state(thd, TX_WITH_SNAPSHOT);
-    res = ha_start_consistent_snapshot(&thd);
+    res = ha_start_consistent_snapshot(thd);
   }
 
   /*

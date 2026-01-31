@@ -2498,17 +2498,17 @@ static bool snapshot_handlerton(THD *thd, plugin_ref plugin, void *arg) {
   return false;
 }
 
-int ha_start_consistent_snapshot(THD *thd) {
+int ha_start_consistent_snapshot(THD &thd) {
   bool warn = true;
 
-  plugin_foreach(thd, snapshot_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, &warn);
+  plugin_foreach(&thd, snapshot_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, &warn);
 
   /*
     Same idea as when one wants to CREATE TABLE in one engine which does not
     exist:
   */
   if (warn)
-    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "This MySQL server does not support any "
                  "consistent-read capable storage engine");
   return 0;
