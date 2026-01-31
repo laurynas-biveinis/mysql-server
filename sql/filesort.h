@@ -101,7 +101,7 @@ class Filesort {
   uint m_sort_order_length;
 };
 
-bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
+bool filesort(THD &thd, Filesort *filesort, RowIterator *source_iterator,
               table_map tables_to_get_rowid_for, ha_rows num_rows_estimate,
               Filesort_info *fs_info, Sort_result *sort_result,
               ha_rows *found_rows);
