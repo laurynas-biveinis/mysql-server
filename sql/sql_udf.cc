@@ -533,7 +533,7 @@ static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
   bool rollback_transaction = thd.transaction_rollback_request || rollback;
   udf_func *u_f = nullptr;
 
-  assert(stmt_causes_implicit_commit(&thd, CF_IMPLICIT_COMMIT_END));
+  assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
 
   if (!rollback_transaction && insert_udf) {
     udf->name.str = strdup_root(&mem, udf->name.str);

@@ -3819,7 +3819,7 @@ Query_log_event::Query_log_event(THD *thd_arg, const char *query_arg,
       event_cache_type = Log_event::EVENT_STMT_CACHE;
     }
   } else if (is_atomic_ddl(*thd, using_trans)) {
-    assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
+    assert(stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END));
     /*
       Event creation is normally followed by its logging.
       Todo: add exceptions if any.

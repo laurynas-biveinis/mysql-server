@@ -626,7 +626,7 @@ static bool acl_end_trans_and_close_tables(
     It is safe to do so since ACL statement always do implicit commit at the
     end of statement.
   */
-  assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
+  assert(stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END));
 
   /*
     ACL DDL operations must acquire IX Backup Lock in order to be mutually

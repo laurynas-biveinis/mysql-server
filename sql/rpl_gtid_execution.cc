@@ -477,7 +477,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
               gtid_next->type, thd->owned_gtid.sidno, thd->owned_gtid.gno));
   assert(gtid_next->type != AUTOMATIC_GTID || thd->owned_gtid_is_empty());
 
-  if ((stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_BEGIN) ||
+  if ((stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_BEGIN) ||
        thd->lex->sql_command == SQLCOM_BEGIN) &&
       thd->in_active_multi_stmt_transaction() &&
       gtid_next->type == ASSIGNED_GTID) {

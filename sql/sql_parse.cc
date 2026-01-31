@@ -403,9 +403,9 @@ bool some_non_temp_table_to_be_updated(THD &thd, Table_ref *tables) {
   @retval true This statement shall cause an implicit commit.
   @retval false This statement shall not cause an implicit commit.
 */
-bool stmt_causes_implicit_commit(const THD *thd, uint mask) {
+bool stmt_causes_implicit_commit(const THD &thd, uint mask) {
   DBUG_TRACE;
-  const LEX *lex = thd->lex;
+  const LEX *lex = thd.lex;
 
   /* LOAD DATA ALGORITHM=BULK need to commit implicitly. */
   if (lex->sql_command == SQLCOM_LOAD && lex->m_sql_cmd->is_bulk_load()) {
@@ -413,7 +413,7 @@ bool stmt_causes_implicit_commit(const THD *thd, uint mask) {
   }
 
   if ((sql_command_flags[lex->sql_command] & mask) == 0 ||
-      thd->is_plugin_fake_ddl())
+      thd.is_plugin_fake_ddl())
     return false;
 
   switch (lex->sql_command) {
@@ -2894,7 +2894,7 @@ static inline void binlog_gtid_end_transaction(THD &thd) {
       thd.lex->sql_command == SQLCOM_XA_PREPARE ||
       thd.lex->sql_command == SQLCOM_XA_COMMIT ||
       thd.lex->sql_command == SQLCOM_XA_ROLLBACK ||
-      stmt_causes_implicit_commit(&thd, CF_IMPLICIT_COMMIT_END) ||
+      stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END) ||
       ((thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
         thd.lex->sql_command == SQLCOM_DROP_TABLE) &&
        !thd.in_multi_stmt_transaction_mode()))
@@ -3341,7 +3341,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     not run in it's own transaction it may simply never appear on
     the slave in case the outside transaction rolls back.
   */
-  if (stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_BEGIN)) {
+  if (stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_BEGIN)) {
     /*
       Note that this should never happen inside of stored functions
       or triggers as all such statements prohibited there.
@@ -5005,7 +5005,7 @@ finish:
     */
     trans_rollback_implicit(*thd);
     thd->mdl_context.release_transactional_locks();
-  } else if (stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END)) {
+  } else if (stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END)) {
     /* No transaction control allowed in sub-statements. */
     assert(!thd->in_sub_stmt);
     /* If commit fails, we should be able to reset the OK status. */
