@@ -1501,7 +1501,7 @@ static void close_all_tables_for_name(THD &thd, const char *key,
         This allows one to use this function after a table
         has been unlocked, e.g. in partition management.
       */
-      mysql_lock_remove(&thd, thd.lock, table);
+      mysql_lock_remove(thd, thd.lock, table);
 
       /* Inform handler that table will be dropped after close */
       if (table->db_stat && /* Not true for partitioned tables. */
@@ -1854,7 +1854,7 @@ bool close_temporary_tables(THD *thd) {
     TABLE *tmp_next;
     for (TABLE *t = thd->temporary_tables; t; t = tmp_next) {
       tmp_next = t->next;
-      mysql_lock_remove(thd, thd->lock, t);
+      mysql_lock_remove(*thd, thd->lock, t);
       /*
         We should not meet temporary tables created by ALTER TABLE here.
         It is responsibility of ALTER statement to close them. Otherwise
@@ -2003,7 +2003,7 @@ bool close_temporary_tables(THD *thd) {
         }
 
         next = table->next;
-        mysql_lock_remove(thd, thd->lock, table);
+        mysql_lock_remove(*thd, thd->lock, table);
         close_temporary(thd, table, true, true);
         slave_closed_temp_tables++;
       }
@@ -2081,7 +2081,7 @@ bool close_temporary_tables(THD *thd) {
         This is for those cases when we have acquired lock but drop temporary
         table will not be logged.
       */
-      mysql_lock_remove(thd, thd->lock, table);
+      mysql_lock_remove(*thd, thd->lock, table);
       close_temporary(thd, table, true, true);
       slave_closed_temp_tables++;
     }
@@ -2394,7 +2394,7 @@ void drop_temporary_table(THD &thd, Table_ref *table_list) {
     If LOCK TABLES list is not empty and contains this table,
     unlock the table and remove the table from this list.
   */
-  mysql_lock_remove(&thd, thd.lock, table);
+  mysql_lock_remove(thd, thd.lock, table);
   close_temporary_table(thd, table, true, true);
   table_list->table = nullptr;
 }

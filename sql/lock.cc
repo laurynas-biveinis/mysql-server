@@ -490,7 +490,7 @@ void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   @param  table           the table to unlock
 */
 
-void mysql_lock_remove(THD *thd, MYSQL_LOCK *locked, TABLE *table) {
+void mysql_lock_remove(THD &thd, MYSQL_LOCK *locked, TABLE *table) {
   if (locked) {
     uint i;
     for (i = 0; i < locked->table_count; i++) {
@@ -502,7 +502,7 @@ void mysql_lock_remove(THD *thd, MYSQL_LOCK *locked, TABLE *table) {
         assert(table->lock_position == i);
 
         /* Unlock the table. */
-        mysql_unlock_some_tables(thd, &table, /* table count */ 1);
+        mysql_unlock_some_tables(&thd, &table, /* table count */ 1);
 
         /* Decrement table_count in advance, making below expressions easier */
         old_tables = --locked->table_count;

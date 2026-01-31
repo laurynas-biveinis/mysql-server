@@ -669,7 +669,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
       If LOCK TABLES list is not empty and contains this table
       then unlock the table and remove it from this list.
     */
-    mysql_lock_remove(thd, thd->lock, tmp_table);
+    mysql_lock_remove(*thd, thd->lock, tmp_table);
 
     /*
       Transfer ownership of dd::Table object and save path so

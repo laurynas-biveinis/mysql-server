@@ -18737,7 +18737,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
           If LOCK TABLES list is not empty and contains this table,
           unlock the table and remove the table from this list.
         */
-        mysql_lock_remove(thd, thd->lock, table);
+        mysql_lock_remove(*thd, thd->lock, table);
       }
     }
     /* Remove link to old table and rename the new one */
