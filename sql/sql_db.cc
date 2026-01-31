@@ -585,7 +585,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
   }
 
   // Log the query in the handler's binlog
-  ha_binlog_log_query(&thd, nullptr, LOGCOM_CREATE_DB, thd.query().str,
+  ha_binlog_log_query(thd, nullptr, LOGCOM_CREATE_DB, thd.query().str,
                       thd.query().length, db, "");
 
   /*
@@ -703,7 +703,7 @@ bool mysql_alter_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
     because e.g. NDB needs to propagate the read only option to
     other mysqld servers in the cluster.
   */
-  ha_binlog_log_query(&thd, nullptr, LOGCOM_ALTER_DB, thd.query().str,
+  ha_binlog_log_query(thd, nullptr, LOGCOM_ALTER_DB, thd.query().str,
                       thd.query().length, db, "");
 
   /*

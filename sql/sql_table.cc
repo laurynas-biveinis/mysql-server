@@ -14796,7 +14796,7 @@ static bool mysql_inplace_alter_table(
   DBUG_EXECUTE_IF("sleep_alter_before_main_binlog", my_sleep(6000000););
   DEBUG_SYNC(thd, "alter_table_before_main_binlog");
 
-  ha_binlog_log_query(thd, ha_alter_info->create_info->db_type,
+  ha_binlog_log_query(*thd, ha_alter_info->create_info->db_type,
                       LOGCOM_ALTER_TABLE, thd->query().str, thd->query().length,
                       alter_ctx->db, alter_ctx->table_name);
 
@@ -19113,7 +19113,7 @@ end_inplace_noop:
   DBUG_EXECUTE_IF("sleep_alter_before_main_binlog", my_sleep(6000000););
   DEBUG_SYNC(thd, "alter_table_before_main_binlog");
 
-  ha_binlog_log_query(thd, create_info->db_type, LOGCOM_ALTER_TABLE,
+  ha_binlog_log_query(*thd, create_info->db_type, LOGCOM_ALTER_TABLE,
                       thd->query().str, thd->query().length, alter_ctx.db,
                       alter_ctx.table_name);
 

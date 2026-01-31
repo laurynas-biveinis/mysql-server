@@ -592,7 +592,7 @@ void acl_notify_htons(THD &thd, enum_sql_command operation,
   DBUG_PRINT("enter", ("db: %s query: '%s'", thd.db().str, thd.query().str));
   Acl_change_notification notice(&thd, operation, users, rewrite_users,
                                  dynamic_privs);
-  ha_acl_notify(&thd, &notice);
+  ha_acl_notify(thd, &notice);
 }
 
 /**

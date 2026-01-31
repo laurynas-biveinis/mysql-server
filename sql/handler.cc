@@ -6044,7 +6044,7 @@ static bool binlog_log_query_handlerton(THD *thd, plugin_ref plugin,
                                       args);
 }
 
-void ha_binlog_log_query(THD *thd, handlerton *hton,
+void ha_binlog_log_query(THD &thd, handlerton *hton,
                          enum_binlog_command binlog_command, const char *query,
                          size_t query_length, const char *db,
                          const char *table_name) {
@@ -6055,10 +6055,10 @@ void ha_binlog_log_query(THD *thd, handlerton *hton,
   b.db = db;
   b.table_name = table_name;
   if (hton == nullptr)
-    plugin_foreach(thd, binlog_log_query_handlerton,
+    plugin_foreach(&thd, binlog_log_query_handlerton,
                    MYSQL_STORAGE_ENGINE_PLUGIN, &b);
   else
-    binlog_log_query_handlerton2(thd, hton, &b);
+    binlog_log_query_handlerton2(&thd, hton, &b);
 }
 
 int ha_binlog_end(THD &thd) {
@@ -6075,8 +6075,8 @@ static bool acl_notify_handlerton(THD *thd, plugin_ref plugin, void *data) {
   return false;
 }
 
-void ha_acl_notify(THD *thd, class Acl_change_notification *data) {
-  plugin_foreach(thd, acl_notify_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, data);
+void ha_acl_notify(THD &thd, class Acl_change_notification *data) {
+  plugin_foreach(&thd, acl_notify_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, data);
 }
 
 /**

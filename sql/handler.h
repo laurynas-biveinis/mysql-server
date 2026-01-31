@@ -7928,11 +7928,11 @@ int ha_binlog_index_purge_file(THD &thd, const char *file);
 void ha_binlog_index_purge_wait(THD &thd);
 
 void ha_reset_slave(THD &thd);
-void ha_binlog_log_query(THD *thd, handlerton *db_type,
+void ha_binlog_log_query(THD &thd, handlerton *db_type,
                          enum_binlog_command binlog_command, const char *query,
                          size_t query_length, const char *db,
                          const char *table_name);
-void ha_acl_notify(THD *thd, class Acl_change_notification *);
+void ha_acl_notify(THD &thd, class Acl_change_notification *);
 void ha_binlog_wait(THD &thd);
 
 /* It is required by basic binlog features on both MySQL server and libmysqld */
