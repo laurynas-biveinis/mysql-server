@@ -4614,7 +4614,7 @@ bool Item_func_json_value::extract_json_value(
         // For all other modes than ERROR ON ERROR, downgrade parse errors to
         // warnings.
         Ignore_json_syntax_handler error_handler(
-            &thd, m_on_error != Json_on_response_type::ERROR);
+            thd, m_on_error != Json_on_response_type::ERROR);
         const char *json_func_name = func_name();
         if (parse_json(
                 *doc_string, &dom, true,

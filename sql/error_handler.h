@@ -307,14 +307,14 @@ class Strict_error_handler : public Internal_error_handler {
 */
 class Functional_index_error_handler : public Internal_error_handler {
  public:
-  Functional_index_error_handler(const Field *field, THD *thd);
+  Functional_index_error_handler(const Field *field, THD &thd);
 
   Functional_index_error_handler(Create_field *field,
                                  const std::string &functional_index_name,
-                                 THD *thd);
+                                 THD &thd);
 
   Functional_index_error_handler(const std::string &functional_index_name,
-                                 THD *thd);
+                                 THD &thd);
 
   bool handle_condition(THD &thd, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
@@ -374,10 +374,10 @@ class Key_length_error_handler : public Internal_error_handler {
 */
 class Info_schema_error_handler : public Internal_error_handler {
  public:
-  Info_schema_error_handler(THD *thd, const String *schema_name,
+  Info_schema_error_handler(THD &thd, const String *schema_name,
                             const String *table_name);
 
-  Info_schema_error_handler(THD *thd, const String *tablespace_name);
+  Info_schema_error_handler(THD &thd, const String *tablespace_name);
 
   bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *,
@@ -414,8 +414,8 @@ class Foreign_key_error_handler : public Internal_error_handler {
   THD *m_thd;
 
  public:
-  Foreign_key_error_handler(THD *thd, handler *table_handler)
-      : m_table_handler(table_handler), m_thd(thd) {}
+  Foreign_key_error_handler(THD &thd, handler *table_handler)
+      : m_table_handler(table_handler), m_thd(&thd) {}
   bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *message) override;
@@ -434,7 +434,7 @@ class Ignore_warnings_error_handler final : public Internal_error_handler {
 /// An error handler which downgrades JSON syntax errors to warnings.
 class Ignore_json_syntax_handler : public Internal_error_handler {
  public:
-  Ignore_json_syntax_handler(THD *thd, bool enabled);
+  Ignore_json_syntax_handler(THD &thd, bool enabled);
   ~Ignore_json_syntax_handler() override;
   bool handle_condition(THD &, uint, const char *,
                         Sql_condition::enum_severity_level *,

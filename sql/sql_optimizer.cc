@@ -7153,7 +7153,7 @@ static uint get_semi_join_select_list_index(Item_field *item_field) {
 static void warn_index_not_applicable(THD &thd, const Field *field,
                                       const Key_map cant_use_index) {
   const Functional_index_error_handler functional_index_error_handler(field,
-                                                                      &thd);
+                                                                      thd);
 
   if (thd.lex->is_explain() || thd.variables.option_bits & OPTION_SAFE_UPDATES)
     for (uint j = 0; j < field->table->s->keys; j++)

@@ -2793,7 +2793,7 @@ enum store_key::store_key_result store_key_json_item::copy_inner() {
     String str_val, buf;
 
     const Functional_index_error_handler functional_index_error_handler(
-        to_field, &thd);
+        to_field, thd);
     // Get JSON value and store its value as the key. MEMBER OF is the only
     // function that can use this function
     if (get_json_atom_wrapper(&item, 0, "MEMBER OF", &str_val, &buf, &wr,

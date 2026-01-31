@@ -7073,7 +7073,7 @@ type_conversion_status Item::save_in_field(Field *field, bool no_conversions) {
   // index name.
 
   const Functional_index_error_handler functional_index_error_handler(
-      field, current_thd);
+      field, *current_thd);
 
   const type_conversion_status ret = save_in_field_inner(field, no_conversions);
 

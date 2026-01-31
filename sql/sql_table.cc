@@ -5075,7 +5075,7 @@ static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
   }
 
   Functional_index_error_handler functional_index_error_handler(
-      sql_field, {key->name.str, key->name.length}, &thd);
+      sql_field, {key->name.str, key->name.length}, thd);
 
   /*
     Virtual generated column checks.
@@ -8150,7 +8150,7 @@ static Create_field *add_functional_index_to_create_list(
         [thd, saved_privilege]() { thd->want_privilege = saved_privilege; });
 
     const Functional_index_error_handler error_handler(
-        {key_spec->name.str, key_spec->name.length}, thd);
+        {key_spec->name.str, key_spec->name.length}, *thd);
 
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
 

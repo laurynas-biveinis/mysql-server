@@ -228,8 +228,8 @@ bool Strict_error_handler::handle_condition(
 }
 
 Functional_index_error_handler::Functional_index_error_handler(
-    const Field *field, THD *thd)
-    : m_thd(thd), m_pop_error_handler(false), m_force_error_code(-1) {
+    const Field *field, THD &thd)
+    : m_thd(&thd), m_pop_error_handler(false), m_force_error_code(-1) {
   assert(field != nullptr);
 
   if (field->is_field_for_functional_index()) {
@@ -259,9 +259,9 @@ Functional_index_error_handler::Functional_index_error_handler(
 }
 
 Functional_index_error_handler::Functional_index_error_handler(
-    Create_field *field, const std::string &key_name, THD *thd)
+    Create_field *field, const std::string &key_name, THD &thd)
     : m_functional_index_name(key_name),
-      m_thd(thd),
+      m_thd(&thd),
       m_pop_error_handler(false),
       m_force_error_code(-1) {
   assert(field != nullptr);
@@ -273,9 +273,9 @@ Functional_index_error_handler::Functional_index_error_handler(
 }
 
 Functional_index_error_handler::Functional_index_error_handler(
-    const std::string &functional_index_name, THD *thd)
+    const std::string &functional_index_name, THD &thd)
     : m_functional_index_name(functional_index_name),
-      m_thd(thd),
+      m_thd(&thd),
       m_pop_error_handler(true),
       m_force_error_code(-1) {
   m_thd->push_internal_handler(this);
@@ -462,17 +462,17 @@ class Repair_mrg_table_error_handler : public Internal_error_handler {
   view.
 */
 
-Info_schema_error_handler::Info_schema_error_handler(THD *thd,
+Info_schema_error_handler::Info_schema_error_handler(THD &thd,
                                                      const String *schema_name,
                                                      const String *table_name)
-    : m_can_deadlock(thd->mdl_context.has_locks()),
+    : m_can_deadlock(thd.mdl_context.has_locks()),
       m_schema_name(schema_name),
       m_table_name(table_name),
       m_object_type(Mdl_object_type::TABLE) {}
 
 Info_schema_error_handler::Info_schema_error_handler(
-    THD *thd, const String *tablespace_name)
-    : m_can_deadlock(thd->mdl_context.has_locks()),
+    THD &thd, const String *tablespace_name)
+    : m_can_deadlock(thd.mdl_context.has_locks()),
       m_tablespace_name(tablespace_name),
       m_object_type(Mdl_object_type::TABLESPACE) {}
 
@@ -533,9 +533,9 @@ bool Foreign_key_error_handler::handle_condition(
   return false;
 }
 
-Ignore_json_syntax_handler::Ignore_json_syntax_handler(THD *thd, bool enabled)
-    : m_thd(thd), m_enabled(enabled) {
-  if (enabled) thd->push_internal_handler(this);
+Ignore_json_syntax_handler::Ignore_json_syntax_handler(THD &thd, bool enabled)
+    : m_thd(&thd), m_enabled(enabled) {
+  if (enabled) thd.push_internal_handler(this);
 }
 
 Ignore_json_syntax_handler::~Ignore_json_syntax_handler() {

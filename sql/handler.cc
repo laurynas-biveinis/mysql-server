@@ -4331,7 +4331,7 @@ bool handler::is_fatal_error(int error) {
 */
 void handler::print_error(int error, myf errflag) {
   auto &thd = *current_thd;
-  Foreign_key_error_handler foreign_key_error_handler(&thd, this);
+  Foreign_key_error_handler foreign_key_error_handler(thd, this);
 
   DBUG_TRACE;
   DBUG_PRINT("enter", ("error: %d", error));

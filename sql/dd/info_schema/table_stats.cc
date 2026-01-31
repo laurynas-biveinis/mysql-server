@@ -559,7 +559,7 @@ ulonglong Table_statistics::read_stat_from_SE(
                    table_name_ptr.ptr(), MDL_SHARED_HIGH_PRIO, MDL_EXPLICIT);
 
   // Push deadlock error handler
-  Info_schema_error_handler info_schema_error_handler(thd, &schema_name_ptr,
+  Info_schema_error_handler info_schema_error_handler(*thd, &schema_name_ptr,
                                                       &table_name_ptr);
   thd->push_internal_handler(&info_schema_error_handler);
   if (thd->mdl_context.acquire_lock(&mdl_request,
@@ -679,7 +679,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
   // Get statistics by opening the table
   //
 
-  Info_schema_error_handler info_schema_error_handler(thd, &schema_name_ptr,
+  Info_schema_error_handler info_schema_error_handler(*thd, &schema_name_ptr,
                                                       &table_name_ptr);
   Open_tables_backup open_tables_state_backup;
   thd->reset_n_backup_open_tables_state(&open_tables_state_backup, 0);

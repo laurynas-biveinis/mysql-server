@@ -209,7 +209,7 @@ bool Tablespace_statistics::read_stat_from_SE(THD *thd,
 
   // Push deadlock error handler
   bool error = false;
-  Info_schema_error_handler info_schema_error_handler(thd,
+  Info_schema_error_handler info_schema_error_handler(*thd,
                                                       &tablespace_name_ptr);
   thd->push_internal_handler(&info_schema_error_handler);
 

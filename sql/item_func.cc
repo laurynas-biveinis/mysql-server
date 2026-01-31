@@ -1230,7 +1230,7 @@ static bool substitute_gc_expression(Item **expr, Item **value,
     auto *const afld = down_cast<Field_typed_array *>(item_field->field);
 
     const Functional_index_error_handler functional_index_error_handler(afld,
-                                                                        &thd);
+                                                                        thd);
 
     if (get_json_atom_wrapper(value, 0, "MEMBER OF", &str_val, &buf, &wr,
                               nullptr, true))
@@ -1290,7 +1290,7 @@ static void gc_subst_overlaps_contains(Item **func, Item **vals,
     tkm.intersect(fld.table->keys_in_use_for_query);
 
     if (tkm.is_clear_all() || !fld.is_array()) continue;
-    Functional_index_error_handler func_idx_err_hndl(&fld, &thd);
+    Functional_index_error_handler func_idx_err_hndl(&fld, thd);
     found = nullptr;
 
     get_gc_for_expr(*func, &fld, fld.result_type(), &found);

@@ -2435,7 +2435,7 @@ static bool fix_value_generator_fields(THD &thd, TABLE *table,
   if (source == VGS_GENERATED_COLUMN)
     functional_index_error_handler =
         std::unique_ptr<Functional_index_error_handler>(
-            new Functional_index_error_handler(field, &thd));
+            new Functional_index_error_handler(field, thd));
 
   // Set up a Table_ref object for the table.
   Table_ref tables;
