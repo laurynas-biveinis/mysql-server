@@ -2404,7 +2404,7 @@ bool Query_result_insert::send_data(THD *thd,
       for DML executed for CREATE ... SELECT. We check this only once
       before inserting the first row.
     */
-  } else if (info.stats.records == 0 && run_before_dml_hook(thd)) {
+  } else if (info.stats.records == 0 && run_before_dml_hook(*thd)) {
     return true;
   }
 

@@ -777,7 +777,7 @@ bool Sql_cmd_dml::execute(THD *thd) {
   thd->clear_current_query_costs();
 
   // Replication may require extra check of data change statements
-  if (is_data_change_stmt() && run_before_dml_hook(thd)) goto err;
+  if (is_data_change_stmt() && run_before_dml_hook(*thd)) goto err;
 
   // Revertable changes are not supported during preparation
   assert(thd->change_list.is_empty());

@@ -878,7 +878,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   THD_STAGE_INFO(thd, stage_executing);
   if (select->setup_tables(thd, table_list, false)) return true;
 
-  if (run_before_dml_hook(thd)) return true;
+  if (run_before_dml_hook(*thd)) return true;
 
   if (table_list->is_view() && select->resolve_placeholder_tables(thd, false))
     return true; /* purecov: inspected */

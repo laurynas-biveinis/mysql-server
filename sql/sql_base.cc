@@ -5431,10 +5431,10 @@ struct schema_key_equal {
     @retval 0    Everything is fine
     @retval !=0  Error in the outcome of the hook.
  */
-int run_before_dml_hook(THD *thd) {
+int run_before_dml_hook(THD &thd) {
   int out_value = 0;
 
-  TX_TRACKER_GET(*thd, tst);
+  TX_TRACKER_GET(thd, tst);
 
   /*
     Track this as DML only if it hasn't already been identified as DDL.
@@ -5453,14 +5453,14 @@ int run_before_dml_hook(THD *thd) {
     the tracker code.
   */
   if ((tst->get_trx_state() & TX_STMT_DDL) == 0)
-    tst->add_trx_state(thd, TX_STMT_DML);
+    tst->add_trx_state(&thd, TX_STMT_DML);
   else
     tst = nullptr;
 
-  (void)RUN_HOOK(transaction, before_dml, (thd, out_value));
+  (void)RUN_HOOK(transaction, before_dml, (&thd, out_value));
 
   if (out_value) {
-    if (tst != nullptr) tst->clear_trx_state(thd, TX_STMT_DML);
+    if (tst != nullptr) tst->clear_trx_state(&thd, TX_STMT_DML);
     my_error(ER_BEFORE_DML_VALIDATION_ERROR, MYF(0));
   }
 
