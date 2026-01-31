@@ -1334,7 +1334,7 @@ bool get_atom_null_as_null(Item **args, uint arg_idx,
 
   @returns true if the Item is not a utf8mb4 string
 */
-bool get_json_object_member_name(const THD *thd, Item *arg_item, String *value,
+bool get_json_object_member_name(const THD &thd, Item *arg_item, String *value,
                                  String *utf8_res, const char **safep,
                                  size_t *safe_length);
 using Json_dom_ptr = std::unique_ptr<Json_dom>;

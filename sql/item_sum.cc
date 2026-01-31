@@ -6355,7 +6355,7 @@ bool Item_sum_json_object::add() {
     const char *safep;   // contents of key_item, possibly converted
     size_t safe_length;  // length of safep
 
-    if (get_json_object_member_name(&thd, key_item, &m_tmp_key_value,
+    if (get_json_object_member_name(thd, key_item, &m_tmp_key_value,
                                     &m_conversion_buffer, &safep, &safe_length))
       return error_json();
 
