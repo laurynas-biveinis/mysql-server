@@ -1545,12 +1545,12 @@ static uint ha_check_and_coalesce_trx_read_only(THD &thd,
     Note: the calls to Commit_order_manager::wait/wait_and_finish() will be
           no-op for threads other than replication applier threads.
 */
-bool is_ha_commit_low_invoking_commit_order(THD *thd, bool all) {
-  return (!thd->is_operating_substatement_implicitly &&
-          !thd->is_operating_gtid_table_implicitly &&
-          (thd->is_current_stmt_binlog_log_replica_updates_disabled() ||
-           thd->is_low_level_commit_ordering_enabled()) &&
-          ending_trans(*thd, all));
+static bool is_ha_commit_low_invoking_commit_order(THD &thd, bool all) {
+  return (!thd.is_operating_substatement_implicitly &&
+          !thd.is_operating_gtid_table_implicitly &&
+          (thd.is_current_stmt_binlog_log_replica_updates_disabled() ||
+           thd.is_low_level_commit_ordering_enabled()) &&
+          ending_trans(thd, all));
 }
 
 /**
@@ -1642,7 +1642,7 @@ std::pair<int, bool> commit_owned_gtids(THD &thd, bool all) {
     We also skip saving GTID for intermediate commits i.e. when
     thd->is_operating_substatement_implicitly is enabled.
   */
-  if (is_ha_commit_low_invoking_commit_order(&thd, all)) {
+  if (is_ha_commit_low_invoking_commit_order(thd, all)) {
     if (!has_commit_order_manager(thd) &&
         (thd.owned_gtid.sidno > 0 ||
          thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
@@ -1982,7 +1982,7 @@ int ha_commit_low(THD &thd, bool all, bool run_after_commit) {
 
     bool is_applier_wait_enabled = false;
 
-    if (is_ha_commit_low_invoking_commit_order(&thd, all) ||
+    if (is_ha_commit_low_invoking_commit_order(thd, all) ||
         Commit_order_manager::get_rollback_status(thd)) {
       if (Commit_order_manager::wait(thd)) {
         error = 1;
