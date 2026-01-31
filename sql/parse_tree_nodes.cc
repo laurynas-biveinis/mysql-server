@@ -2906,7 +2906,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
 
   if (((pc2.create_info->used_fields & HA_CREATE_USED_ENGINE) != 0U) &&
       (pc2.create_info->db_type == nullptr)) {
-    if (pc2.create_info->set_db_type(thd)) {
+    if (pc2.create_info->set_db_type(*thd)) {
       return nullptr;
     }
     push_warning_printf(

@@ -3474,7 +3474,7 @@ struct HA_CREATE_INFO {
 
     @param[in] thd user session
    */
-  bool set_db_type(THD *thd);
+  bool set_db_type(THD &thd);
 };
 
 /**

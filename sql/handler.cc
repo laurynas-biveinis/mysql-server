@@ -2779,15 +2779,15 @@ void HA_CREATE_INFO::init_create_options_from_share(const TABLE_SHARE *share,
     secondary_engine_attribute = share->secondary_engine_attribute;
 }
 
-bool HA_CREATE_INFO::set_db_type(THD *thd) {
+bool HA_CREATE_INFO::set_db_type(THD &thd) {
   if ((options & HA_LEX_CREATE_TMP_TABLE) != 0U) {
     /* Temporary tables cannot have secondary engine at this stage. This will
      * later be set if db_type is a secondary engine,
      * at validate_secondary_engine_temporary_table. */
     assert(secondary_engine.str == nullptr);
-    db_type = ha_default_temp_handlerton(*thd);
+    db_type = ha_default_temp_handlerton(thd);
   } else {
-    db_type = ha_default_handlerton(*thd);
+    db_type = ha_default_handlerton(thd);
   }
   return false;
 }

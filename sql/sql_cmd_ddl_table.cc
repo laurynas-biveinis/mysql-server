@@ -176,7 +176,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     rather than at parse-time.
   */
   if ((create_info.used_fields & HA_CREATE_USED_ENGINE) == 0U) {
-    if (create_info.set_db_type(thd)) {
+    if (create_info.set_db_type(*thd)) {
       return true;
     }
   }
