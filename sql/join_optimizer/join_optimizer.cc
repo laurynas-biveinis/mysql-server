@@ -3215,7 +3215,7 @@ void CostingReceiver::ProposeRowIdOrderedUnion(
         table->cost_model()->row_evaluate_cost(range_path->num_output_rows());
     // Only pick the best intersect plan to be proposed as part of an ROR-Union.
     AccessPath *ror_intersect_path = get_best_ror_intersect(
-        m_thd, param, table, /*index_merge_intersect_allowed=*/true, tree,
+        *m_thd, param, table, /*index_merge_intersect_allowed=*/true, tree,
         scan_cost, /*force_index_merge_result=*/false, /*reuse_handler=*/false);
     AccessPath *path = ror_intersect_path;
     if (path == nullptr) {

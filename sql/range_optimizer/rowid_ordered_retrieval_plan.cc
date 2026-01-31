@@ -680,7 +680,7 @@ AccessPath *MakeRowIdOrderedIndexScanAccessPath(ROR_SCAN_INFO *scan,
     NULL if out of memory or no suitable plan found.
 */
 
-AccessPath *get_best_ror_intersect(THD *thd, const RANGE_OPT_PARAM *param,
+AccessPath *get_best_ror_intersect(THD &thd, const RANGE_OPT_PARAM *param,
                                    TABLE *table,
                                    bool index_merge_intersect_allowed,
                                    SEL_TREE *tree, double cost_est,
@@ -688,12 +688,12 @@ AccessPath *get_best_ror_intersect(THD *thd, const RANGE_OPT_PARAM *param,
                                    bool reuse_handler) {
   uint idx;
   Cost_estimate min_cost;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   DBUG_TRACE;
 
   bool use_cheapest_index_merge = false;
   bool force_index_merge =
-      idx_merge_hint_state(thd, table, &use_cheapest_index_merge);
+      idx_merge_hint_state(&thd, table, &use_cheapest_index_merge);
 
   Opt_trace_object trace_ror(trace, "analyzing_roworder_intersect");
 

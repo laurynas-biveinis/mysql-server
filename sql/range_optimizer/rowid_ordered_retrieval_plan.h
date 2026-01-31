@@ -100,7 +100,7 @@ class ROR_intersect_plan {
   Cost_estimate m_index_read_cost;
 };
 
-AccessPath *get_best_ror_intersect(THD *thd, const RANGE_OPT_PARAM *param,
+AccessPath *get_best_ror_intersect(THD &thd, const RANGE_OPT_PARAM *param,
                                    TABLE *table,
                                    bool index_merge_intersect_allowed,
                                    SEL_TREE *tree, double cost_est,
