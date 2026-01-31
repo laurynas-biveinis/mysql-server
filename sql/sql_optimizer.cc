@@ -734,7 +734,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
       ct[i] = best_ref[i]->table();
       ct[i]->file->ha_index_or_rnd_end();
     }
-    mysql_unlock_some_tables(thd, ct, const_tables);
+    mysql_unlock_some_tables(*thd, ct, const_tables);
   }
   if (!where_cond && query_block->outer_join) {
     /* Handle the case where we have an OUTER JOIN without a WHERE */

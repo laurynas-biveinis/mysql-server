@@ -423,10 +423,10 @@ void mysql_unlock_tables(THD &thd, MYSQL_LOCK *sql_lock) {
   This will work even if get_lock_data fails (next unlock will free all)
 */
 
-void mysql_unlock_some_tables(THD *thd, TABLE **table, uint count) {
+void mysql_unlock_some_tables(THD &thd, TABLE **table, uint count) {
   MYSQL_LOCK *sql_lock;
-  if ((sql_lock = get_lock_data(*thd, table, count, GET_LOCK_UNLOCK)))
-    mysql_unlock_tables(*thd, sql_lock);
+  if ((sql_lock = get_lock_data(thd, table, count, GET_LOCK_UNLOCK)))
+    mysql_unlock_tables(thd, sql_lock);
 }
 
 /**
@@ -502,7 +502,7 @@ void mysql_lock_remove(THD &thd, MYSQL_LOCK *locked, TABLE *table) {
         assert(table->lock_position == i);
 
         /* Unlock the table. */
-        mysql_unlock_some_tables(&thd, &table, /* table count */ 1);
+        mysql_unlock_some_tables(thd, &table, /* table count */ 1);
 
         /* Decrement table_count in advance, making below expressions easier */
         old_tables = --locked->table_count;
