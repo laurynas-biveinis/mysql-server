@@ -144,7 +144,7 @@ int log_message(int log_type, ...);
   @param   thd  a thd
   @retval       its thread-ID
 */
-my_thread_id log_get_thread_id(THD *thd);
+my_thread_id log_get_thread_id(THD &thd);
 
 /** Type of the log table */
 enum enum_log_table_type {

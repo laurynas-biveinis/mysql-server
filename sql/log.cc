@@ -2223,7 +2223,7 @@ void log_write_errstream(const char *buffer, size_t length,
   if (error_log_initialized) mysql_mutex_unlock(&LOCK_error_log);
 }
 
-my_thread_id log_get_thread_id(THD *thd) { return thd->thread_id(); }
+my_thread_id log_get_thread_id(THD &thd) { return thd.thread_id(); }
 
 /**
   Variadic convenience function for logging.
