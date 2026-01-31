@@ -433,7 +433,7 @@ void mysql_unlock_some_tables(THD &thd, TABLE **table, uint count) {
   unlock all tables locked for read.
 */
 
-void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
+void mysql_unlock_read_tables(THD &thd, MYSQL_LOCK *sql_lock) {
   uint i, found;
   DBUG_TRACE;
 
@@ -465,7 +465,7 @@ void mysql_unlock_read_tables(THD *thd, MYSQL_LOCK *sql_lock) {
   }
   /* Unlock all read locked tables */
   if (i != found) {
-    (void)unlock_external(*thd, table, i - found);
+    (void)unlock_external(thd, table, i - found);
     sql_lock->table_count = found;
   }
   /* Fix the lock positions in TABLE */

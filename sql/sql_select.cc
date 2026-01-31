@@ -3794,7 +3794,7 @@ void JOIN::join_free() {
       TODO: unlock tables even if the join isn't top level select in the
       tree.
     */
-    mysql_unlock_read_tables(thd, lock);  // Don't free join->lock
+    mysql_unlock_read_tables(*thd, lock);  // Don't free join->lock
     DEBUG_SYNC(thd, "after_join_free_unlock");
     lock = nullptr;
   }
