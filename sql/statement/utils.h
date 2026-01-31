@@ -48,7 +48,7 @@ struct CHARSET_INFO;
 
   @returns false on Success and true if multi-result can not be used.
 */
-bool set_sp_multi_result_state(THD *thd, LEX *lex);
+bool set_sp_multi_result_state(THD &thd, LEX *lex);
 
 /**
   Set query to be displayed in performance schema.

@@ -623,7 +623,7 @@ bool Prepared_statement_handle::internal_prepare() {
   // Set multi-result state if statement belongs to Stored procedure.
   if (m_use_thd_protocol && m_thd->sp_runtime_ctx != nullptr &&
       m_thd->sp_runtime_ctx->sp->m_type == enum_sp_type::PROCEDURE &&
-      set_sp_multi_result_state(m_thd, m_stmt->m_lex)) {
+      set_sp_multi_result_state(*m_thd, m_stmt->m_lex)) {
     return true; /* purecov: inspected */
   }
 
