@@ -5021,7 +5021,7 @@ static int fill_open_tables(THD *thd, Table_ref *tables, Item *) {
   TABLE *table = tables->table;
   CHARSET_INFO *cs = system_charset_info;
   OPEN_TABLE_LIST *open_list;
-  if (!(open_list = list_open_tables(thd, thd->lex->query_block->db, wild)) &&
+  if (!(open_list = list_open_tables(*thd, thd->lex->query_block->db, wild)) &&
       thd->is_fatal_error())
     return 1;
 

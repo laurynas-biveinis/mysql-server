@@ -1075,7 +1075,7 @@ TABLE_SHARE *get_cached_table_share(const char *db, const char *table_name) {
     #		Pointer to list of names of open tables.
 */
 
-OPEN_TABLE_LIST *list_open_tables(THD *thd, const char *db, const char *wild) {
+OPEN_TABLE_LIST *list_open_tables(THD &thd, const char *db, const char *wild) {
   OPEN_TABLE_LIST **start_list, *open_list, *start, *prev;
   Table_ref table_list;
   DBUG_TRACE;
@@ -1131,7 +1131,7 @@ OPEN_TABLE_LIST *list_open_tables(THD *thd, const char *db, const char *wild) {
     table_list.table_name = start->table;
     table_list.grant.privilege = 0;
 
-    if (check_table_access(*thd, SELECT_ACL, &table_list, true, 1, true)) {
+    if (check_table_access(thd, SELECT_ACL, &table_list, true, 1, true)) {
       /* Unlink OPEN_TABLE_LIST */
       if (start == open_list) {
         open_list = start->next;
