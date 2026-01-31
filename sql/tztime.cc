@@ -1257,7 +1257,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
     We need to open only mysql.time_zone_leap_second, but we try to
     open all time zone tables to see if they exist.
   */
-  if (open_trans_system_tables_for_read(&thd, tz_tables)) {
+  if (open_trans_system_tables_for_read(thd, tz_tables)) {
     LogErr(WARNING_LEVEL, ER_TZ_CANT_OPEN_AND_LOCK_TIME_ZONE_TABLE,
            thd.get_stmt_da()->message_text());
     /* We will try emulate that everything is ok */
@@ -1839,7 +1839,7 @@ Time_zone *my_tz_find(THD *thd, const String *name) {
       init_mdl_requests(tz_tables);
       DEBUG_SYNC(thd, "my_tz_find");
 
-      if (!open_trans_system_tables_for_read(thd, tz_tables)) {
+      if (!open_trans_system_tables_for_read(*thd, tz_tables)) {
         Time_zone *result_tz = tz_load_from_open_tables(name, tz_tables);
         close_trans_system_tables(*thd);
         return result_tz;

@@ -1870,7 +1870,7 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
   new_thd->set_db(db_lex_cstr);
   thd.get_protocol_classic()->wipe_net();
 
-  result = open_trans_system_tables_for_read(new_thd, &tables);
+  result = open_trans_system_tables_for_read(*new_thd, &tables);
 
   if (result) {
     DBUG_PRINT("error", ("Can't open plugin table"));

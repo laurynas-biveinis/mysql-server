@@ -10734,22 +10734,22 @@ bool init_ftfuncs(THD *thd, Query_block *query_block) {
   @return Error status.
 */
 
-bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
+bool open_trans_system_tables_for_read(THD &thd, Table_ref *table_list) {
   uint counter;
   const uint flags = MYSQL_OPEN_IGNORE_FLUSH | MYSQL_LOCK_IGNORE_TIMEOUT;
 
   DBUG_TRACE;
 
-  assert(!thd->is_attachable_ro_transaction_active());
+  assert(!thd.is_attachable_ro_transaction_active());
 
   // Begin attachable transaction.
 
-  thd->begin_attachable_ro_transaction();
+  thd.begin_attachable_ro_transaction();
 
   // Open tables.
 
-  if (open_tables(thd, &table_list, &counter, flags)) {
-    thd->end_attachable_transaction();
+  if (open_tables(&thd, &table_list, &counter, flags)) {
+    thd.end_attachable_transaction();
     return true;
   }
 
@@ -10766,7 +10766,7 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
 
       // ... or report an error in the release build.
       my_error(ER_UNKNOWN_ERROR, MYF(0));
-      thd->end_attachable_transaction();
+      thd.end_attachable_transaction();
       return true;
     }
 
@@ -10780,8 +10780,8 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
 
   // Lock the tables.
 
-  if (lock_tables(thd, table_list, counter, flags)) {
-    thd->end_attachable_transaction();
+  if (lock_tables(&thd, table_list, counter, flags)) {
+    thd.end_attachable_transaction();
     return true;
   }
 

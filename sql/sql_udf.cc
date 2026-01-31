@@ -248,7 +248,7 @@ void udf_read_functions_table() {
 
   Table_ref tables(db, "func", TL_READ, MDL_SHARED_READ_ONLY);
 
-  if (open_trans_system_tables_for_read(new_thd, &tables)) {
+  if (open_trans_system_tables_for_read(*new_thd, &tables)) {
     DBUG_PRINT("error", ("Can't open udf table"));
     LogErr(ERROR_LEVEL, ER_UDF_CANT_OPEN_FUNCTION_TABLE);
     goto end;

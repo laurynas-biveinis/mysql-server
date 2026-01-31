@@ -622,7 +622,7 @@ bool mysqld_help(THD *thd, const char *mask) {
   /*
     HELP must be available under LOCK TABLES.
   */
-  if (open_trans_system_tables_for_read(thd, tables[0])) goto error2;
+  if (open_trans_system_tables_for_read(*thd, tables[0])) goto error2;
 
   /*
     Init tables and fields to be usable from items

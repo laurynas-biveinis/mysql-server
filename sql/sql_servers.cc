@@ -290,7 +290,7 @@ bool servers_reload(THD *thd) {
   mysql_rwlock_wrlock(&THR_LOCK_servers);
 
   Table_ref tables("mysql", "servers", TL_READ);
-  if (open_trans_system_tables_for_read(thd, &tables)) {
+  if (open_trans_system_tables_for_read(*thd, &tables)) {
     /*
       Execution might have been interrupted; only print the error message
       if an error condition has been raised.
