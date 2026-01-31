@@ -268,7 +268,7 @@ bool find_item_in_list(THD *thd, Item *item, mem_root_deque<Item *> *items,
 bool setup_natural_join_row_types(THD *thd,
                                   mem_root_deque<Table_ref *> *from_clause,
                                   Name_resolution_context *context);
-bool wait_while_table_is_used(THD *thd, TABLE *table,
+bool wait_while_table_is_used(THD &thd, TABLE *table,
                               enum ha_extra_function function);
 
 void update_non_unique_table_error(Table_ref *update, const char *operation,
@@ -307,7 +307,7 @@ void close_temporary_table(THD *thd, TABLE *table, bool free_share,
                            bool delete_table);
 void close_temporary(THD *thd, TABLE *table, bool free_share,
                      bool delete_table);
-bool rename_temporary_table(THD *thd, TABLE *table, const char *new_db,
+bool rename_temporary_table(THD &thd, TABLE *table, const char *new_db,
                             const char *table_name);
 bool open_temporary_tables(THD *thd, Table_ref *tl_list);
 bool open_temporary_table(THD *thd, Table_ref *tl);

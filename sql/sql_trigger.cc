@@ -282,7 +282,7 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
   /* Later on we will need it to downgrade the lock */
   *mdl_ticket = table->mdl_ticket;
 
-  if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+  if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
     return nullptr;
 
   return table;

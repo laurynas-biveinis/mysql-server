@@ -413,8 +413,8 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     that flag. And the action would probably be to force close all other
     instances which is what we are doing any way.
   */
-  if (wait_while_table_is_used(thd, swap_table, HA_EXTRA_PREPARE_FOR_RENAME) ||
-      wait_while_table_is_used(thd, part_table, HA_EXTRA_PREPARE_FOR_RENAME))
+  if (wait_while_table_is_used(*thd, swap_table, HA_EXTRA_PREPARE_FOR_RENAME) ||
+      wait_while_table_is_used(*thd, part_table, HA_EXTRA_PREPARE_FOR_RENAME))
     return true;
 
   DEBUG_SYNC(thd, "swap_partition_after_wait");

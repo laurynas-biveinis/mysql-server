@@ -230,7 +230,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
       Table was successfully open in mysql_admin_table(). Now we need
       to close it, but leave it protected by exclusive metadata lock.
     */
-    if (wait_while_table_is_used(&thd, table, HA_EXTRA_FORCE_REOPEN)) goto end;
+    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN)) goto end;
     close_all_tables_for_name(&thd, table_list->table->s, false, nullptr);
     table_list->table = nullptr;
   }
@@ -1130,7 +1130,7 @@ static bool mysql_admin_table(
         and executed only for MyISAM engine.
       */
       if (lock_type == TL_WRITE && !table->table->s->tmp_table) {
-        if (wait_while_table_is_used(thd, table->table,
+        if (wait_while_table_is_used(*thd, table->table,
                                      HA_EXTRA_PREPARE_FOR_RENAME))
           goto err;
         DEBUG_SYNC(thd, "after_admin_flush");

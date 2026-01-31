@@ -1687,7 +1687,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
           if (!table->table) return true;
           table->mdl_request.ticket = table->table->mdl_ticket;
 
-          if (wait_while_table_is_used(thd, table->table,
+          if (wait_while_table_is_used(*thd, table->table,
                                        HA_EXTRA_FORCE_REOPEN))
             return true;
 
@@ -14402,7 +14402,7 @@ static bool mysql_inplace_alter_table(
        (thd->locked_tables_mode == LTM_LOCK_TABLES ||
         thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) ||
       alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_EXCLUSIVE) {
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       goto cleanup;
     /*
       Get rid of all TABLE instances belonging to this thread
@@ -14612,7 +14612,7 @@ static bool mysql_inplace_alter_table(
     }
 
     // Upgrade to EXCLUSIVE before commit.
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
+    if (wait_while_table_is_used(*thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
       goto rollback;
 
     if (collect_and_lock_fk_tables_for_complex_alter_table(
@@ -16746,7 +16746,7 @@ static bool simple_rename_or_index_change(
   DBUG_TRACE;
 
   if (keys_onoff != Alter_info::LEAVE_AS_IS) {
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
 
     // It's now safe to take the table level lock.
@@ -16801,7 +16801,7 @@ static bool simple_rename_or_index_change(
       simple rename did nothing and therefore we can safely return
       without additional clean-up.
     */
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
 
     const dd::Table *table_def = nullptr;
@@ -18523,7 +18523,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
     // If EXCLUSIVE lock is requested, upgrade already.
     if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_EXCLUSIVE &&
-        wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+        wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       goto err_new_table_cleanup;
 
     /*
@@ -18708,7 +18708,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     /* Should be MERGE only */
     assert(new_table->file->ht->db_type == DB_TYPE_MRG_MYISAM);
     if (!table->s->tmp_table &&
-        wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+        wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       goto err_new_table_cleanup;
     THD_STAGE_INFO(thd, stage_manage_keys);
     DEBUG_SYNC(thd, "alter_table_manage_keys");
@@ -18743,7 +18743,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     /* Remove link to old table and rename the new one */
     close_temporary_table(thd, table, true, true);
     /* Should pass the 'new_name' as we store table name in the cache */
-    if (rename_temporary_table(thd, new_table, alter_ctx.new_db,
+    if (rename_temporary_table(*thd, new_table, alter_ctx.new_db,
                                alter_ctx.new_name))
       goto err_new_table_cleanup;
     /*
@@ -18803,7 +18803,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   THD_STAGE_INFO(thd, stage_rename_result_table);
 
-  if (wait_while_table_is_used(thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
+  if (wait_while_table_is_used(*thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
     goto err_new_table_cleanup;
 
   if (collect_and_lock_fk_tables_for_complex_alter_table(

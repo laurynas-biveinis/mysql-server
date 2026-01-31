@@ -341,7 +341,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
     */
     DEBUG_SYNC(thd, "upgrade_lock_for_truncate");
     /* To remove the table from the cache we need an exclusive lock. */
-    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
     m_ticket_downgrade = table->mdl_ticket;
     /* Close if table is going to be recreated. */

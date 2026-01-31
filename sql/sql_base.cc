@@ -1275,7 +1275,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
       /* May return NULL if this table has already been closed via an alias. */
       if (!table) continue;
 
-      if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN)) {
+      if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN)) {
         result = true;
         goto err_with_reopen;
       }
@@ -2472,17 +2472,17 @@ void close_temporary(THD *thd, TABLE *table, bool free_share,
   thd->slave_proxy_id, separated by '\0'.
 */
 
-bool rename_temporary_table(THD *thd, TABLE *table, const char *db,
+bool rename_temporary_table(THD &thd, TABLE *table, const char *db,
                             const char *table_name) {
   char *key;
   size_t key_length;
-  TABLE_SHARE *share = table->s;
+  auto *share = table->s;
   DBUG_TRACE;
 
   if (!(key = (char *)share->mem_root.Alloc(MAX_DBKEY_LENGTH)))
     return true; /* purecov: inspected */
 
-  key_length = create_table_def_key_tmp(*thd, db, table_name, key);
+  key_length = create_table_def_key_tmp(thd, db, table_name, key);
   share->set_table_cache_key(key, key_length);
   /* Also update table name in DD object. Database name is kept reset. */
   share->tmp_table_def->set_name(table_name);
@@ -2506,18 +2506,18 @@ bool rename_temporary_table(THD *thd, TABLE *table, const char *db,
    @retval true  Failure (e.g. because thread was killed).
 */
 
-bool wait_while_table_is_used(THD *thd, TABLE *table,
+bool wait_while_table_is_used(THD &thd, TABLE *table,
                               enum ha_extra_function function) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'  share: %p  db_stat: %u  version: %lu",
                        table->s->table_name.str, table->s, table->db_stat,
                        table->s->version()));
 
-  if (thd->mdl_context.upgrade_shared_lock(table->mdl_ticket, MDL_EXCLUSIVE,
-                                           thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.upgrade_shared_lock(table->mdl_ticket, MDL_EXCLUSIVE,
+                                          thd.variables.lock_wait_timeout))
     return true;
 
-  tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, table->s->db.str,
+  tdc_remove_table(&thd, TDC_RT_REMOVE_NOT_OWN, table->s->db.str,
                    table->s->table_name.str, false);
   /* extra() call must come only after all instances above are closed */
   (void)table->file->ha_extra(function);
