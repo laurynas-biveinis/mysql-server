@@ -3477,15 +3477,15 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
   switch (lex->sql_command) {
     case SQLCOM_PREPARE: {
-      mysql_sql_stmt_prepare(thd);
+      mysql_sql_stmt_prepare(*thd);
       break;
     }
     case SQLCOM_EXECUTE: {
-      mysql_sql_stmt_execute(thd);
+      mysql_sql_stmt_execute(*thd);
       break;
     }
     case SQLCOM_DEALLOCATE_PREPARE: {
-      mysql_sql_stmt_close(thd);
+      mysql_sql_stmt_close(*thd);
       break;
     }
 

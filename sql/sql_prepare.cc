@@ -1763,12 +1763,12 @@ end:
   @param thd     thread handle
 */
 
-void mysql_sql_stmt_prepare(THD *thd) {
-  LEX *lex = thd->lex;
+void mysql_sql_stmt_prepare(THD &thd) {
+  auto *lex = thd.lex;
   const LEX_CSTRING &name = lex->prepared_stmt_name;
   DBUG_TRACE;
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt != nullptr) {
     /*
       If there is a statement with the same name, remove it. It is ok to
@@ -1780,14 +1780,14 @@ void mysql_sql_stmt_prepare(THD *thd) {
     }
 
     MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
-    stmt->deallocate(thd);
+    stmt->deallocate(&thd);
   }
 
   size_t query_len = 0;
   const char *query = get_dynamic_sql_string(lex, &query_len);
   if (query == nullptr) return; /* out of memory */
 
-  stmt = new Prepared_statement(thd);
+  stmt = new Prepared_statement(&thd);
   if (stmt == nullptr) return; /* out of memory */
 
   stmt->set_sql_prepare();
@@ -1798,29 +1798,29 @@ void mysql_sql_stmt_prepare(THD *thd) {
     return;
   }
 
-  if (thd->stmt_map.insert(stmt)) {
+  if (thd.stmt_map.insert(stmt)) {
     /* The statement is deleted and an error is set if insert fails */
     return;
   }
 
   /* Create PS table entry, set query text after rewrite. */
   stmt->m_prepared_stmt =
-      MYSQL_CREATE_PS(stmt, stmt->id(), thd->m_statement_psi, stmt->name().str,
+      MYSQL_CREATE_PS(stmt, stmt->id(), thd.m_statement_psi, stmt->name().str,
                       stmt->name().length, nullptr, 0);
 
-  if (stmt->prepare(thd, query, query_len, nullptr)) {
+  if (stmt->prepare(&thd, query, query_len, nullptr)) {
     /* Delete this stmt stats from PS table. */
     MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
     /* Statement map deletes the statement on erase */
-    thd->stmt_map.erase(stmt);
+    thd.stmt_map.erase(stmt);
   } else {
     /* send the boolean tracker in the OK packet when
        @@session_track_state_change is set to ON */
-    if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+    if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
             ->is_enabled())
-      thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-          ->mark_as_changed(thd, {});
-    my_ok(*thd, 0L, 0L, "Statement prepared");
+      thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+          ->mark_as_changed(&thd, {});
+    my_ok(thd, 0L, 0L, "Statement prepared");
   }
 }
 
@@ -1929,20 +1929,20 @@ void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
   @param thd                thread handle
 */
 
-void mysql_sql_stmt_execute(THD *thd) {
-  LEX *lex = thd->lex;
+void mysql_sql_stmt_execute(THD &thd) {
+  auto *lex = thd.lex;
   const LEX_CSTRING &name = lex->prepared_stmt_name;
   DBUG_TRACE;
   DBUG_PRINT("info", ("EXECUTE: %.*s\n", (int)name.length, name.str));
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt == nullptr) {
     my_error(ER_UNKNOWN_STMT_HANDLER, MYF(0), static_cast<int>(name.length),
              name.str, "EXECUTE");
     return;
   }
 
-  stmt->psi_instrumentation(thd, EXECUTE_SYM, false);
+  stmt->psi_instrumentation(&thd, EXECUTE_SYM, false);
 
   if (stmt->m_param_count != lex->prepared_stmt_params.elements) {
     my_error(ER_WRONG_ARGUMENTS, MYF(0), "EXECUTE");
@@ -1950,13 +1950,13 @@ void mysql_sql_stmt_execute(THD *thd) {
   }
 
   DBUG_PRINT("info", ("stmt: %p", stmt));
-  MYSQL_EXECUTE_PS(thd->m_statement_psi, stmt->m_prepared_stmt);
+  MYSQL_EXECUTE_PS(thd.m_statement_psi, stmt->m_prepared_stmt);
 
   // Query text for binary, general or slow log, if any of them is open
   String expanded_query;
-  if (stmt->set_parameters(thd, &expanded_query)) return;
+  if (stmt->set_parameters(&thd, &expanded_query)) return;
 
-  stmt->execute_loop(thd, &expanded_query, false);
+  stmt->execute_loop(&thd, &expanded_query, false);
 }
 
 /**
@@ -2065,19 +2065,19 @@ void mysqld_stmt_close(THD &thd, Prepared_statement *stmt) {
     message is set in THD.
 */
 
-void mysql_sql_stmt_close(THD *thd) {
-  const LEX_CSTRING &name = thd->lex->prepared_stmt_name;
+void mysql_sql_stmt_close(THD &thd) {
+  const LEX_CSTRING &name = thd.lex->prepared_stmt_name;
   DBUG_PRINT("info",
              ("DEALLOCATE PREPARE: %.*s\n", (int)name.length, name.str));
 
-  Prepared_statement *stmt = thd->stmt_map.find_by_name(name);
+  auto *stmt = thd.stmt_map.find_by_name(name);
   if (stmt == nullptr) {
     my_error(ER_UNKNOWN_STMT_HANDLER, MYF(0), static_cast<int>(name.length),
              name.str, "DEALLOCATE PREPARE");
     return;
   }
 
-  stmt->psi_instrumentation(thd, DEALLOCATE_SYM, true);
+  stmt->psi_instrumentation(&thd, DEALLOCATE_SYM, true);
 
   if (stmt->is_in_use()) {
     my_error(ER_PS_NO_RECURSION, MYF(0));
@@ -2085,12 +2085,11 @@ void mysql_sql_stmt_close(THD *thd) {
   }
 
   MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
-  stmt->deallocate(thd);
-  if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-          ->is_enabled())
-    thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-        ->mark_as_changed(thd, {});
-  my_ok(*thd);
+  stmt->deallocate(&thd);
+  if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)->is_enabled())
+    thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+        ->mark_as_changed(&thd, {});
+  my_ok(thd);
 }
 
 /**

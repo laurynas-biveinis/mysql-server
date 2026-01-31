@@ -124,9 +124,9 @@ void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
 void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters);
 void mysqld_stmt_close(THD &thd, Prepared_statement *stmt);
-void mysql_sql_stmt_prepare(THD *thd);
-void mysql_sql_stmt_execute(THD *thd);
-void mysql_sql_stmt_close(THD *thd);
+void mysql_sql_stmt_prepare(THD &thd);
+void mysql_sql_stmt_execute(THD &thd);
+void mysql_sql_stmt_close(THD &thd);
 void mysqld_stmt_fetch(THD &thd, Prepared_statement *stmt, ulong num_rows);
 void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt);
 void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
