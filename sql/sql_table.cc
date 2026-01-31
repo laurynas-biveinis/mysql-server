@@ -1468,7 +1468,7 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD &thd, Table_ref *tables) {
         as it might have foreign keys.
       */
       const auto result = ha_create_table_from_engine(
-          &thd, table->db,
+          thd, table->db,
           (lower_case_table_names == 2) ? table->alias : table->table_name);
       if (result > 0) {
         // Error during discovery, error should be reported already.

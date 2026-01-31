@@ -5442,14 +5442,14 @@ err:
   @retval
    > 0  Error, table existed but could not be created
 */
-int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
+int ha_create_table_from_engine(THD &thd, const char *db, const char *name) {
   int error;
   uchar *sdi_blob;
   size_t sdi_len;
   DBUG_TRACE;
   DBUG_PRINT("enter", ("name '%s'.'%s'", db, name));
 
-  if ((error = ha_discover(*thd, db, name, &sdi_blob, &sdi_len))) {
+  if ((error = ha_discover(thd, db, name, &sdi_blob, &sdi_len))) {
     /* Table could not be discovered and thus not created */
     return error;
   }
@@ -5468,9 +5468,9 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
     if (error) return 2;
   }
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(db, name, &table_def)) return 3;
+  if (thd.dd_client()->acquire(db, name, &table_def)) return 3;
 
   if (table_def == nullptr) {
     my_error(ER_NO_SUCH_TABLE, MYF(0), db, name);
@@ -5481,13 +5481,13 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   build_table_filename(path, sizeof(path) - 1, db, name, "", 0);
 
   TABLE_SHARE share;
-  init_tmp_table_share(*thd, &share, db, 0, name, path, nullptr);
+  init_tmp_table_share(thd, &share, db, 0, name, path, nullptr);
 
-  if (open_table_def(*thd, &share, *table_def)) return 3;
+  if (open_table_def(thd, &share, *table_def)) return 3;
 
   TABLE table;
   // When db_stat is 0, we can pass nullptr as dd::Table since it won't be used.
-  if (open_table_from_share(thd, &share, "", 0, 0, 0, &table, false, nullptr)) {
+  if (open_table_from_share(&thd, &share, "", 0, 0, 0, &table, false, nullptr)) {
     free_table_share(&share);
     return 3;
   }
