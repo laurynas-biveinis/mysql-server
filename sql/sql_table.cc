@@ -11827,7 +11827,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     After we have identified the tablespace names, we iterate
     over the names and acquire MDL lock for each of them.
   */
-  if (lock_tablespace_names(thd, &tablespace_set,
+  if (lock_tablespace_names(*thd, &tablespace_set,
                             thd->variables.lock_wait_timeout, thd->mem_root)) {
     return true;
   }

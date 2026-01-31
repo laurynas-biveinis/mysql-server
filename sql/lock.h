@@ -57,7 +57,7 @@ bool lock_schema_name(THD &thd, const char *db);
 typedef malloc_unordered_set<std::string> Tablespace_hash_set;
 
 // Lock tablespace names.
-bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
+bool lock_tablespace_names(THD &thd, Tablespace_hash_set *tablespace_set,
                            ulong lock_wait_timeout, MEM_ROOT *mem_root);
 
 /* Lock based on stored routine name */

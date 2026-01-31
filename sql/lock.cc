@@ -793,7 +793,7 @@ bool lock_schema_name(THD &thd, const char *db) {
   @return true - On failure
   @return false - On Success.
 */
-bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
+bool lock_tablespace_names(THD &thd, Tablespace_hash_set *tablespace_set,
                            ulong lock_wait_timeout, MEM_ROOT *mem_root) {
   // Stop if we have nothing to lock
   if (tablespace_set->empty()) return false;
@@ -812,11 +812,11 @@ bool lock_tablespace_names(THD *thd, Tablespace_hash_set *tablespace_set,
   }
 
   // Finally, acquire IX MDL locks.
-  if (thd->mdl_context.acquire_locks(&mdl_tablespace_requests,
-                                     lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_tablespace_requests,
+                                    lock_wait_timeout))
     return true;
 
-  DEBUG_SYNC(thd, "after_wait_locked_tablespace_name_for_table");
+  DEBUG_SYNC(&thd, "after_wait_locked_tablespace_name_for_table");
 
   return false;
 }

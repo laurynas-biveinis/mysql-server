@@ -5596,11 +5596,11 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
     */
     MEM_ROOT mdl_reqs_root(key_memory_rm_db_mdl_reqs_root, MEM_ROOT_BLOCK_SIZE);
 
-    if (lock_tablespace_names(thd, &tablespace_set, lock_wait_timeout,
+    if (lock_tablespace_names(*thd, &tablespace_set, lock_wait_timeout,
                               &mdl_reqs_root))
       return true;
   } else {
-    if (lock_tablespace_names(thd, &tablespace_set, lock_wait_timeout,
+    if (lock_tablespace_names(*thd, &tablespace_set, lock_wait_timeout,
                               thd->mem_root))
       return true;
   }
