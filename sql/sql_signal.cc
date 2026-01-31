@@ -96,17 +96,17 @@ bool Set_signal_information::set_item(enum_condition_item_name name,
 }
 
 void Sql_cmd_common_signal::assign_defaults(
-    THD *thd [[maybe_unused]], Sql_condition *cond, bool set_level_code,
+    THD &thd [[maybe_unused]], Sql_condition *cond, bool set_level_code,
     Sql_condition::enum_severity_level level, int sqlcode) {
   if (set_level_code) {
     cond->m_severity_level = level;
     cond->m_mysql_errno = sqlcode;
   }
   if (!cond->message_text())
-    cond->set_message_text(ER_THD_NONCONST(thd, sqlcode));
+    cond->set_message_text(ER_THD_NONCONST(&thd, sqlcode));
 }
 
-void Sql_cmd_common_signal::eval_defaults(THD *thd, Sql_condition *cond) {
+void Sql_cmd_common_signal::eval_defaults(THD &thd, Sql_condition *cond) {
   assert(cond);
 
   const char *sqlstate;
@@ -233,7 +233,7 @@ static int assign_condition_item(MEM_ROOT *mem_root, const char *name, THD &thd,
   return 0;
 }
 
-int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
+int Sql_cmd_common_signal::eval_signal_informations(THD &thd,
                                                     Sql_condition *cond) {
   struct cond_item_map {
     enum_condition_item_name m_item;
@@ -268,8 +268,8 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
     set = m_set_signal_information->m_item[i];
     if (set) {
       if (!set->fixed) {
-        if (set->fix_fields(thd, &set)) goto end;
-        if (set->propagate_type(thd)) return true;
+        if (set->fix_fields(&thd, &set)) goto end;
+        if (set->propagate_type(&thd)) return true;
         m_set_signal_information->m_item[i] = set;
       }
     }
@@ -285,7 +285,7 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
     if (set != nullptr) {
       member = &(cond->*map[j].m_member);
       name = &CONDITION_ITEM_NAMES[item_enum];
-      if (assign_condition_item(cond->m_mem_root, name->str, *thd, set, member))
+      if (assign_condition_item(cond->m_mem_root, name->str, thd, set, member))
         goto end;
     }
   }
@@ -297,7 +297,7 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
   set = m_set_signal_information->m_item[CIN_MESSAGE_TEXT];
   if (set != nullptr) {
     if (set->is_null()) {
-      thd->raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MESSAGE_TEXT", "NULL");
+      thd.raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MESSAGE_TEXT", "NULL");
       goto end;
     }
     /*
@@ -307,15 +307,15 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
     bool truncated;
     String utf8_text;
     str = set->val_str(&str_value);
-    truncated = assign_fixed_string(thd->mem_root, &my_charset_utf8mb3_bin, 128,
+    truncated = assign_fixed_string(thd.mem_root, &my_charset_utf8mb3_bin, 128,
                                     &utf8_text, str);
     if (truncated) {
-      if (thd->is_strict_mode()) {
-        thd->raise_error_printf(ER_COND_ITEM_TOO_LONG, "MESSAGE_TEXT");
+      if (thd.is_strict_mode()) {
+        thd.raise_error_printf(ER_COND_ITEM_TOO_LONG, "MESSAGE_TEXT");
         goto end;
       }
 
-      thd->raise_warning_printf(WARN_COND_ITEM_TRUNCATED, "MESSAGE_TEXT");
+      thd.raise_warning_printf(WARN_COND_ITEM_TRUNCATED, "MESSAGE_TEXT");
     }
 
     /*
@@ -333,13 +333,13 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
   set = m_set_signal_information->m_item[CIN_MYSQL_ERRNO];
   if (set != nullptr) {
     if (set->is_null()) {
-      thd->raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MYSQL_ERRNO", "NULL");
+      thd.raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MYSQL_ERRNO", "NULL");
       goto end;
     }
     const longlong code = set->val_int();
     if ((code <= 0) || (code > MAX_MYSQL_ERRNO)) {
       str = set->val_str(&str_value);
-      thd->raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MYSQL_ERRNO",
+      thd.raise_error_printf(ER_WRONG_VALUE_FOR_VAR, "MYSQL_ERRNO",
                               str->c_ptr_safe());
       goto end;
     }
@@ -350,7 +350,7 @@ int Sql_cmd_common_signal::eval_signal_informations(THD *thd,
     The various item->val_xxx() methods don't return an error code,
     but flag thd in case of failure.
   */
-  if (!thd->is_error()) result = 0;
+  if (!thd.is_error()) result = 0;
 
 end:
   for (i = CIN_FIRST_PROPERTY; i <= CIN_LAST_PROPERTY; i++) {
@@ -386,8 +386,8 @@ bool Sql_cmd_signal::execute(THD *thd) {
 
   assert(thd->lex->query_tables == nullptr);
 
-  eval_defaults(thd, &cond);
-  if (eval_signal_informations(thd, &cond)) return true;
+  eval_defaults(*thd, &cond);
+  if (eval_signal_informations(*thd, &cond)) return true;
 
   /* SIGNAL should not signal SL_NOTE */
   assert((cond.severity() == Sql_condition::SL_WARNING) ||
@@ -446,8 +446,8 @@ bool Sql_cmd_resignal::execute(THD *thd) {
         frame->sql_condition->returned_sqlstate(),
         frame->sql_condition->severity(), frame->sql_condition->message_text());
 
-    eval_defaults(thd, &signaled_err);
-    if (!eval_signal_informations(thd, &signaled_err)) {
+    eval_defaults(*thd, &signaled_err);
+    if (!eval_signal_informations(*thd, &signaled_err)) {
       // Make room for the new RESIGNAL condition.
       da->reserve_number_of_conditions(thd, 1);
 
@@ -468,8 +468,8 @@ bool Sql_cmd_resignal::execute(THD *thd) {
       Diagnostics_area::set_error_status() was used directly.
     */
     raised = frame->sql_condition;
-    eval_defaults(thd, raised);
-    if (!eval_signal_informations(thd, raised)) {
+    eval_defaults(*thd, raised);
+    if (!eval_signal_informations(*thd, raised)) {
       if (raised->severity() == Sql_condition::SL_ERROR)
         da->set_error_status(raised->mysql_errno(), raised->message_text(),
                              raised->returned_sqlstate());
