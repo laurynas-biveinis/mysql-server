@@ -2315,10 +2315,10 @@ void update_non_unique_table_error(Table_ref *update, const char *operation,
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name) {
+TABLE *find_temporary_table(THD &thd, const char *db, const char *table_name) {
   char key[MAX_DBKEY_LENGTH];
-  const size_t key_length = create_table_def_key_tmp(*thd, db, table_name, key);
-  return find_temporary_table(*thd, key, key_length);
+  const size_t key_length = create_table_def_key_tmp(thd, db, table_name, key);
+  return find_temporary_table(thd, key, key_length);
 }
 
 /**
@@ -2328,7 +2328,7 @@ TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name) {
   @return TABLE instance if a temporary table has been found; NULL otherwise.
 */
 
-TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
+TABLE *find_temporary_table(THD &thd, const Table_ref *tl) {
   const char *key;
   size_t key_length;
   char key_suffix[TMP_TABLE_KEY_EXTRA];
@@ -2336,10 +2336,10 @@ TABLE *find_temporary_table(THD *thd, const Table_ref *tl) {
 
   key_length = get_table_def_key(tl, &key);
 
-  int4store(key_suffix, thd->server_id);
-  int4store(key_suffix + 4, thd->variables.pseudo_thread_id);
+  int4store(key_suffix, thd.server_id);
+  int4store(key_suffix + 4, thd.variables.pseudo_thread_id);
 
-  for (table = thd->temporary_tables; table; table = table->next) {
+  for (table = thd.temporary_tables; table; table = table->next) {
     if ((table->s->table_cache_key.length ==
          key_length + TMP_TABLE_KEY_EXTRA) &&
         !memcmp(table->s->table_cache_key.str, key, key_length) &&
@@ -7814,7 +7814,7 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     return false;
   }
 
-  TABLE *table = find_temporary_table(thd, tl);
+  TABLE *table = find_temporary_table(*thd, tl);
 
   // Access to temporary tables is disallowed in XA transactions in
   // xa_detach_on_prepare=ON mode.

@@ -8937,7 +8937,7 @@ static Table_exists_result check_if_table_exists(
     const char *alias, bool ha_lex_create_tmp_table,
     bool ha_create_if_not_exists, bool internal_tmp_table) {
   if (ha_lex_create_tmp_table &&
-      find_temporary_table(thd, schema_name, table_name)) {
+      find_temporary_table(*thd, schema_name, table_name)) {
     if (ha_create_if_not_exists) {
       push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
                           ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
@@ -17562,7 +17562,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   /* Check that we are not trying to rename to an existing table */
   if (alter_ctx.is_table_renamed()) {
     if (table->s->tmp_table != NO_TMP_TABLE) {
-      if (find_temporary_table(thd, alter_ctx.new_db, alter_ctx.new_name)) {
+      if (find_temporary_table(*thd, alter_ctx.new_db, alter_ctx.new_name)) {
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), alter_ctx.new_alias);
         return true;
       }

@@ -656,7 +656,7 @@ static bool is_view_metadata_update_needed(THD &thd, const char *db,
     const bool is_tmp_table =
         (thd.lex->sql_command == SQLCOM_CREATE_TABLE)
             ? (thd.lex->create_info->options & HA_LEX_CREATE_TMP_TABLE)
-            : (find_temporary_table(&thd, db, name) != nullptr);
+            : (find_temporary_table(thd, db, name) != nullptr);
     return (!is_tmp_table && !dd::get_dictionary()->is_dd_table_name(db, name));
   };
 

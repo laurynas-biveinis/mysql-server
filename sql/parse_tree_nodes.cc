@@ -2959,7 +2959,7 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return true;  // OOM
 
-  TABLE *show_table = find_temporary_table(thd, tbl);
+  TABLE *show_table = find_temporary_table(*thd, tbl);
   *temporary = show_table != nullptr;
 
   // If its a temporary table then use schema_table implementation,

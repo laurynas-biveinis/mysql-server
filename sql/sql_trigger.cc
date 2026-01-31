@@ -412,7 +412,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
   if (check_trg_priv_on_subj_table(thd, m_trigger_table)) return true;
 
   /* We do not allow creation of triggers on temporary tables. */
-  if (find_temporary_table(thd, m_trigger_table) != nullptr) {
+  if (find_temporary_table(*thd, m_trigger_table) != nullptr) {
     my_error(ER_TRG_ON_VIEW_OR_TEMP_TABLE, MYF(0), m_trigger_table->alias);
     return true;
   }

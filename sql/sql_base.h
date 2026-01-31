@@ -203,8 +203,8 @@ bool rm_temporary_table(THD &thd, handlerton *base, const char *path,
                         const dd::Table *table_def);
 void close_tables_for_reopen(THD &thd, Table_ref **tables,
                              const MDL_savepoint &start_of_statement_svp);
-TABLE *find_temporary_table(THD *thd, const char *db, const char *table_name);
-TABLE *find_temporary_table(THD *thd, const Table_ref *tl);
+TABLE *find_temporary_table(THD &thd, const char *db, const char *table_name);
+TABLE *find_temporary_table(THD &thd, const Table_ref *tl);
 void close_thread_tables(THD &thd);
 bool fill_record_n_invoke_before_triggers(
     THD *thd, COPY_INFO *optype_info, const mem_root_deque<Item *> &fields,

@@ -385,7 +385,7 @@ bool some_non_temp_table_to_be_updated(THD &thd, Table_ref *tables) {
       Update on performance_schema and temp tables are allowed
       in readonly mode.
     */
-    if (table->updating && !find_temporary_table(&thd, table) &&
+    if (table->updating && !find_temporary_table(thd, table) &&
         !is_perfschema_db(table->db, table->db_length))
       return true;
   }

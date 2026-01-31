@@ -9243,7 +9243,7 @@ int THD::decide_logging_format(Table_ref *tables) {
               (lex->create_info->options & HA_LEX_CREATE_TMP_TABLE)) ||
              ((lex->sql_command == SQLCOM_DROP_TABLE ||
                lex->sql_command == SQLCOM_TRUNCATE) &&
-              find_temporary_table(this, table)))) {
+              find_temporary_table(*this, table)))) {
           is_create_drop_temp_table = true;
         }
         continue;
