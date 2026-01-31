@@ -2802,7 +2802,7 @@ retry:
             Let us restart acquiring and opening tables for LOCK TABLES.
           */
           thd.pop_internal_handler();
-          close_tables_for_reopen(&thd, &tables, mdl_savepoint);
+          close_tables_for_reopen(thd, &tables, mdl_savepoint);
           if (open_temporary_tables(&thd, tables)) goto err;
           goto retry;
         }

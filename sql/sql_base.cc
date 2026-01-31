@@ -6125,7 +6125,7 @@ restart:
             have failed to open since closing tables can trigger removal of
             elements from the table list (if MERGE tables are involved),
           */
-          close_tables_for_reopen(thd, start, ot_ctx.start_of_statement_svp());
+          close_tables_for_reopen(*thd, start, ot_ctx.start_of_statement_svp());
 
           /*
             Here we rely on the fact that 'tables' still points to the valid
@@ -6198,7 +6198,7 @@ restart:
 
         if (error) {
           if (ot_ctx.can_recover_from_failed_open()) {
-            close_tables_for_reopen(thd, start,
+            close_tables_for_reopen(*thd, start,
                                     ot_ctx.start_of_statement_svp());
             if (ot_ctx.recover_from_failed_open()) goto err;
 
@@ -7541,17 +7541,17 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
                          released.
 */
 
-void close_tables_for_reopen(THD *thd, Table_ref **tables,
+void close_tables_for_reopen(THD &thd, Table_ref **tables,
                              const MDL_savepoint &start_of_statement_svp) {
-  Table_ref *first_not_own_table = thd->lex->first_not_own_table();
+  Table_ref *first_not_own_table = thd.lex->first_not_own_table();
 
   /*
     If table list consists only from tables from prelocking set, table list
     for new attempt should be empty, so we have to update list's root pointer.
   */
   if (first_not_own_table == *tables) *tables = nullptr;
-  thd->lex->chop_off_not_own_tables();
-  sp_remove_not_own_routines(thd->lex);
+  thd.lex->chop_off_not_own_tables();
+  sp_remove_not_own_routines(thd.lex);
   for (Table_ref *tr = *tables; tr != nullptr; tr = tr->next_global) {
     if (tr->is_derived() || tr->is_table_function() ||
         tr->is_recursive_reference())
@@ -7565,10 +7565,10 @@ void close_tables_for_reopen(THD *thd, Table_ref **tables,
     table on the fly, and thus mustn't manipulate with the
     transaction of the enclosing statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-         (thd->state_flags & Open_tables_state::BACKUPS_AVAIL));
-  close_thread_tables(*thd);
-  thd->mdl_context.rollback_to_savepoint(start_of_statement_svp);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+         (thd.state_flags & Open_tables_state::BACKUPS_AVAIL));
+  close_thread_tables(thd);
+  thd.mdl_context.rollback_to_savepoint(start_of_statement_svp);
 }
 
 /**
