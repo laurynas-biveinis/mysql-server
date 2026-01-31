@@ -9963,12 +9963,12 @@ static bool check_record(THD &thd, const mem_root_deque<Item *> &fields) {
 
   @return Error status.
 */
-bool check_record(THD *thd, Field **ptr) {
+bool check_record(THD &thd, Field **ptr) {
   Field *field;
-  while ((field = *ptr++) && !thd->is_error()) {
+  while ((field = *ptr++) && !thd.is_error()) {
     if (field->check_constraints(ER_BAD_NULL_ERROR) != TYPE_OK) return true;
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**

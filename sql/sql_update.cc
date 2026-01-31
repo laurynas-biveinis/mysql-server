@@ -2837,7 +2837,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
 
         table->triggers->disable_fields_temporary_nullability();
 
-        if (rc || check_record(thd(), table->field)) goto err;
+        if (rc || check_record(*thd(), table->field)) goto err;
       }
 
       if (!records_are_comparable(table) || compare_records(table)) {

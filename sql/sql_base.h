@@ -234,7 +234,7 @@ bool fill_record(THD *thd, TABLE *table, Field **field,
                  MY_BITMAP *insert_into_fields_bitmap,
                  bool raise_autoinc_has_expl_non_null_val);
 
-bool check_record(THD *thd, Field **ptr);
+bool check_record(THD &thd, Field **ptr);
 
 /**
   Invoke check constraints defined on the table.
