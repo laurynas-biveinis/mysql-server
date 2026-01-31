@@ -1086,7 +1086,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
     */
     if (thd.session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->is_enabled()) {
       thd.session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)
-          ->mark_as_changed(&thd, {});
+          ->mark_as_changed(thd, {});
     }
   }
 
@@ -1638,12 +1638,12 @@ done:
   */
   if (thd.session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->is_enabled()) {
     thd.session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)
-        ->mark_as_changed(&thd, {});
+        ->mark_as_changed(thd, {});
   }
   if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
     thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-        ->mark_as_changed(&thd, {});
+        ->mark_as_changed(thd, {});
   return false;
 }
 

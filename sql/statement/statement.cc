@@ -608,7 +608,7 @@ bool Prepared_statement_handle::internal_prepare() {
     if (m_thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
             ->is_enabled())
       m_thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-          ->mark_as_changed(m_thd, {});
+          ->mark_as_changed(*m_thd, {});
     my_ok(*m_thd, 0L, 0L, "Statement prepared");
   }
 
@@ -836,7 +836,7 @@ bool Prepared_statement_handle::internal_close() {
   if (m_thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
     m_thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-        ->mark_as_changed(m_thd, {});
+        ->mark_as_changed(*m_thd, {});
 
   m_stmt = nullptr;
   m_parameters = nullptr;

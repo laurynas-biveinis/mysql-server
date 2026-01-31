@@ -100,19 +100,19 @@ class State_tracker {
   bool is_changed() const { return m_changed; }
 
   /** Called in the constructor of THD*/
-  virtual bool enable(THD *thd) = 0;
+  virtual bool enable(THD &thd) = 0;
 
   /** To be invoked when the tracker's system variable is checked (ON_CHECK). */
-  virtual bool check(THD *thd, set_var *var) = 0;
+  virtual bool check(THD &thd, set_var *var) = 0;
 
   /** To be invoked when the tracker's system variable is updated (ON_UPDATE).*/
-  virtual bool update(THD *thd) = 0;
+  virtual bool update(THD &thd) = 0;
 
   /** Store changed data into the given buffer. */
-  virtual bool store(THD *thd, String &buf) = 0;
+  virtual bool store(THD &thd, String &buf) = 0;
 
   /** Mark the entity as changed. */
-  virtual void mark_as_changed(THD *thd, LEX_CSTRING name) = 0;
+  virtual void mark_as_changed(THD &thd, LEX_CSTRING name) = 0;
 
   virtual void claim_memory_ownership(bool claim [[maybe_unused]]) {}
 };
@@ -145,7 +145,7 @@ class Session_tracker {
     variables at the time of session initialization (see plugin_thdvar_init).
   */
   void init(const CHARSET_INFO *char_set);
-  void enable(THD *thd);
+  void enable(THD &thd);
   bool server_boot_verify(const CHARSET_INFO *char_set, LEX_STRING var_list);
 
   /** Returns the pointer to the tracker object for the specified tracker. */
@@ -161,7 +161,7 @@ class Session_tracker {
     Stores the session state change information of all changes session state
     type entities into the specified buffer.
   */
-  void store(THD *thd, String &main_buf);
+  void store(THD &thd, String &main_buf);
   void deinit() {
     for (int i = 0; i <= SESSION_TRACKER_END; i++) delete m_trackers[i];
   }
@@ -188,11 +188,11 @@ class Session_state_change_tracker : public State_tracker {
 
  public:
   Session_state_change_tracker();
-  bool enable(THD *thd) override;
-  bool check(THD *, set_var *) override { return false; }
-  bool update(THD *thd) override;
-  bool store(THD *, String &buf) override;
-  void mark_as_changed(THD *thd, LEX_CSTRING tracked_item_name) override;
+  bool enable(THD &thd) override;
+  bool check(THD &, set_var *) override { return false; }
+  bool update(THD &thd) override;
+  bool store(THD &, String &buf) override;
+  void mark_as_changed(THD &thd, LEX_CSTRING tracked_item_name) override;
   bool is_state_changed();
 };
 
@@ -255,21 +255,21 @@ class Transaction_state_tracker : public State_tracker {
  public:
   /** Constructor */
   Transaction_state_tracker();
-  bool enable(THD *thd) override { return update(thd); }
-  bool check(THD *, set_var *) override { return false; }
-  bool update(THD *thd) override;
-  bool store(THD *thd, String &buf) override;
-  void mark_as_changed(THD *thd, LEX_CSTRING tracked_item_name) override;
+  bool enable(THD &thd) override { return update(thd); }
+  bool check(THD &, set_var *) override { return false; }
+  bool update(THD &thd) override;
+  bool store(THD &thd, String &buf) override;
+  void mark_as_changed(THD &thd, LEX_CSTRING tracked_item_name) override;
 
   /** Change transaction characteristics */
-  void set_read_flags(THD *thd, enum enum_tx_read_flags flags);
-  void set_isol_level(THD *thd, enum enum_tx_isol_level level);
+  void set_read_flags(THD &thd, enum enum_tx_read_flags flags);
+  void set_isol_level(THD &thd, enum enum_tx_isol_level level);
 
   /** Change transaction state */
-  void clear_trx_state(THD *thd, uint clear);
-  void add_trx_state(THD *thd, uint add);
-  void add_trx_state_from_thd(THD *thd);
-  void end_trx(THD *thd);
+  void clear_trx_state(THD &thd, uint clear);
+  void add_trx_state(THD &thd, uint add);
+  void add_trx_state_from_thd(THD &thd);
+  void end_trx(THD &thd);
 
   /** Helper function: turn table info into table access flag */
   enum_tx_state calc_trx_state(thr_lock_type l, bool has_trx);
@@ -298,7 +298,7 @@ class Transaction_state_tracker : public State_tracker {
 
   void reset();
 
-  inline void update_change_flags(THD *thd) {
+  inline void update_change_flags(THD &thd) {
     tx_changed &= ~TX_CHG_STATE;
     // Flag state changes other than "is DDL/DML"
     tx_changed |= ((tx_curr_state & ~(TX_STMT_DML | TX_STMT_DDL)) !=

@@ -5453,14 +5453,14 @@ int run_before_dml_hook(THD &thd) {
     the tracker code.
   */
   if ((tst->get_trx_state() & TX_STMT_DDL) == 0)
-    tst->add_trx_state(&thd, TX_STMT_DML);
+    tst->add_trx_state(thd, TX_STMT_DML);
   else
     tst = nullptr;
 
   (void)RUN_HOOK(transaction, before_dml, (&thd, out_value));
 
   if (out_value) {
-    if (tst != nullptr) tst->clear_trx_state(&thd, TX_STMT_DML);
+    if (tst != nullptr) tst->clear_trx_state(thd, TX_STMT_DML);
     my_error(ER_BEFORE_DML_VALIDATION_ERROR, MYF(0));
   }
 
@@ -6676,7 +6676,7 @@ static bool check_lock_and_start_stmt(THD &thd,
         thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
     const auto s = tst->calc_trx_state(
         lock_type, table_list->table->file->has_transactions());
-    tst->add_trx_state(&thd, s);
+    tst->add_trx_state(thd, s);
   }
 
   return false;

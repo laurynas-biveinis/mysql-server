@@ -1205,7 +1205,7 @@ void THD::init(void) {
 
   /* Initialize session_tracker and create all tracker objects */
   session_tracker.init(this->charset());
-  session_tracker.enable(this);
+  session_tracker.enable(*this);
 
   owned_gtid.clear();
   owned_tsid.clear();
@@ -3854,7 +3854,7 @@ void my_eof(THD &thd) {
   if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
     auto *const tst = static_cast<Transaction_state_tracker *>(
         thd.session_tracker.get_tracker(TRANSACTION_INFO_TRACKER));
-    tst->add_trx_state(&thd, TX_RESULT_SET);
+    tst->add_trx_state(thd, TX_RESULT_SET);
   }
 }
 

@@ -550,7 +550,7 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
 
   if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
     TX_TRACKER_GET(*thd, tst);
-    tst->add_trx_state_from_thd(thd);
+    tst->add_trx_state_from_thd(*thd);
   }
 
   /* Restore original lex. */

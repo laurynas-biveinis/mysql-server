@@ -62,7 +62,7 @@
 */
 void trans_track_end_trx(THD &thd) {
   TX_TRACKER_GET(thd, tst);
-  tst->end_trx(&thd);
+  tst->end_trx(thd);
 }
 
 /**
@@ -72,8 +72,8 @@ void trans_track_end_trx(THD &thd) {
 void trans_reset_one_shot_chistics(THD &thd) {
   if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
     TX_TRACKER_GET(thd, tst);
-    tst->set_read_flags(&thd, TX_READ_INHERIT);
-    tst->set_isol_level(&thd, TX_ISOL_INHERIT);
+    tst->set_read_flags(thd, TX_READ_INHERIT);
+    tst->set_isol_level(thd, TX_ISOL_INHERIT);
   }
 
   thd.tx_isolation = (enum_tx_isolation)thd.variables.transaction_isolation;
@@ -159,7 +159,7 @@ bool trans_begin(THD &thd, uint flags) {
            (flags & MYSQL_START_TRANS_OPT_READ_WRITE)));
   if (flags & MYSQL_START_TRANS_OPT_READ_ONLY) {
     thd.tx_read_only = true;
-    if (tst) tst->set_read_flags(&thd, TX_READ_ONLY);
+    if (tst) tst->set_read_flags(thd, TX_READ_ONLY);
   } else if (flags & MYSQL_START_TRANS_OPT_READ_WRITE) {
     /*
       Explicitly starting a RW transaction when the server is in
@@ -173,7 +173,7 @@ bool trans_begin(THD &thd, uint flags) {
       This flags that tx_read_only was set explicitly, rather than
       just from the session's default.
     */
-    if (tst) tst->set_read_flags(&thd, TX_READ_WRITE);
+    if (tst) tst->set_read_flags(thd, TX_READ_WRITE);
   }
 
   DBUG_EXECUTE_IF("dbug_set_high_prio_trx", {
@@ -186,11 +186,11 @@ bool trans_begin(THD &thd, uint flags) {
   if (thd.tx_read_only) thd.server_status |= SERVER_STATUS_IN_TRANS_READONLY;
   DBUG_PRINT("info", ("setting SERVER_STATUS_IN_TRANS"));
 
-  if (tst) tst->add_trx_state(&thd, TX_EXPLICIT);
+  if (tst) tst->add_trx_state(thd, TX_EXPLICIT);
 
   /* ha_start_consistent_snapshot() relies on OPTION_BEGIN flag set. */
   if (flags & MYSQL_START_TRANS_OPT_WITH_CONS_SNAPSHOT) {
-    if (tst) tst->add_trx_state(&thd, TX_WITH_SNAPSHOT);
+    if (tst) tst->add_trx_state(thd, TX_WITH_SNAPSHOT);
     res = ha_start_consistent_snapshot(&thd);
   }
 

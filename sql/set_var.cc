@@ -376,13 +376,13 @@ bool sys_var::update(THD *thd, set_var *var) {
       if ((!ret) && thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
                         ->is_enabled())
         thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-            ->mark_as_changed(thd, name);
+            ->mark_as_changed(*thd, name);
 
       if ((!ret) &&
           thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
               ->is_enabled())
         thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-            ->mark_as_changed(thd, name);
+            ->mark_as_changed(*thd, name);
     }
 
     return ret;
@@ -1996,7 +1996,7 @@ int set_var_user::update(THD *thd) {
   if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
     thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-        ->mark_as_changed(thd, {});
+        ->mark_as_changed(*thd, {});
   return 0;
 }
 
@@ -2116,19 +2116,19 @@ int set_var_collation_client::update(THD *thd) {
   if (thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)->is_enabled()) {
     const LEX_CSTRING cs_client = {STRING_WITH_LEN("character_set_client")};
     thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-        ->mark_as_changed(thd, cs_client);
+        ->mark_as_changed(*thd, cs_client);
     const LEX_CSTRING cs_results = {STRING_WITH_LEN("character_set_results")};
     thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-        ->mark_as_changed(thd, cs_results);
+        ->mark_as_changed(*thd, cs_results);
     const LEX_CSTRING cs_connection = {
         STRING_WITH_LEN("character_set_connection")};
     thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-        ->mark_as_changed(thd, cs_connection);
+        ->mark_as_changed(*thd, cs_connection);
   }
   if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())
     thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-        ->mark_as_changed(thd, {});
+        ->mark_as_changed(*thd, {});
   thd->protocol_text->init(thd);
   thd->protocol_binary->init(thd);
   return 0;

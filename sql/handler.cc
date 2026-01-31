@@ -4902,7 +4902,7 @@ void handler::mark_trx_read_write() {
       (thd->lex->m_sql_cmd != nullptr) &&
       (thd->lex->m_sql_cmd->sql_cmd_type() == SQL_CMD_DDL)) {
     TX_TRACKER_GET(*thd, tst);
-    if (tst) tst->add_trx_state(thd, TX_STMT_DDL);
+    if (tst) tst->add_trx_state(*thd, TX_STMT_DDL);
   }
 }
 
@@ -8984,9 +8984,9 @@ bool set_tx_isolation(THD &thd, enum_tx_isolation tx_isolation, bool one_shot) {
         assert(0);
         return true;
     }
-    if (tst) tst->set_isol_level(&thd, l);
+    if (tst) tst->set_isol_level(thd, l);
   } else if (tst) {
-    tst->set_isol_level(&thd, TX_ISOL_INHERIT);
+    tst->set_isol_level(thd, TX_ISOL_INHERIT);
   }
   return false;
 }

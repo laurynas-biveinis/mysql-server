@@ -3811,7 +3811,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
                 ->is_enabled())
           thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-              ->mark_as_changed(thd, {});
+              ->mark_as_changed(*thd, {});
       }
     } break;
     case SQLCOM_CHANGE_DB: {
@@ -5038,10 +5038,10 @@ finish:
     TX_TRACKER_GET(*thd, tst);
 
     if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
-      tst->add_trx_state_from_thd(thd);
+      tst->add_trx_state_from_thd(*thd);
 
     // We're done. Clear "is DML" flag.
-    tst->clear_trx_state(thd, TX_STMT_DML);
+    tst->clear_trx_state(*thd, TX_STMT_DML);
   }
 
 #ifdef HAVE_LSAN_DO_RECOVERABLE_LEAK_CHECK
@@ -5272,7 +5272,7 @@ void statement_id_to_session(THD &thd) {
       thd.session_tracker.get_tracker(SESSION_SYSVARS_TRACKER);
   if (sysvar_tracker->is_enabled()) {
     const LEX_CSTRING cs_statement = {STRING_WITH_LEN("statement_id")};
-    sysvar_tracker->mark_as_changed(&thd, cs_statement);
+    sysvar_tracker->mark_as_changed(thd, cs_statement);
   }
 }
 /*

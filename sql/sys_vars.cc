@@ -1636,7 +1636,7 @@ static Sys_var_uint Sys_binlog_transaction_compression_level_zstd(
     ON_CHECK(check_binlog_trx_compression), ON_UPDATE(nullptr));
 
 static bool on_session_track_gtids_update(sys_var *, THD *thd, enum_var_type) {
-  thd->session_tracker.get_tracker(SESSION_GTIDS_TRACKER)->update(thd);
+  thd->session_tracker.get_tracker(SESSION_GTIDS_TRACKER)->update(*thd);
   return false;
 }
 
@@ -5078,10 +5078,10 @@ bool Sys_var_transaction_read_only::session_update(THD *thd, set_var *var) {
       TX_TRACKER_GET(*thd, tst);
 
       if (var->type == OPT_DEFAULT)
-        tst->set_read_flags(thd,
+        tst->set_read_flags(*thd,
                             thd->tx_read_only ? TX_READ_ONLY : TX_READ_WRITE);
       else
-        tst->set_read_flags(thd, TX_READ_INHERIT);
+        tst->set_read_flags(*thd, TX_READ_INHERIT);
     }
   }
   return false;
@@ -6709,7 +6709,7 @@ static Sys_var_enum Sys_block_encryption_mode(
 static bool check_track_session_sys_vars(sys_var *, THD *thd, set_var *var) {
   DBUG_TRACE;
   return thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-      ->check(thd, var);
+      ->check(*thd, var);
   return false;
 }
 
@@ -6719,7 +6719,7 @@ static bool update_track_session_sys_vars(sys_var *, THD *thd,
   /* Populate map only for session variable. */
   if (type == OPT_SESSION)
     return thd->session_tracker.get_tracker(SESSION_SYSVARS_TRACKER)
-        ->update(thd);
+        ->update(*thd);
   return false;
 }
 
@@ -6735,7 +6735,7 @@ export sys_var *Sys_track_session_sys_vars_ptr = &Sys_track_session_sys_vars;
 
 static bool update_session_track_schema(sys_var *, THD *thd, enum_var_type) {
   DBUG_TRACE;
-  return thd->session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->update(thd);
+  return thd->session_tracker.get_tracker(CURRENT_SCHEMA_TRACKER)->update(*thd);
 }
 
 static Sys_var_bool Sys_session_track_schema(
@@ -6747,7 +6747,7 @@ static Sys_var_bool Sys_session_track_schema(
 static bool update_session_track_tx_info(sys_var *, THD *thd, enum_var_type) {
   DBUG_TRACE;
   TX_TRACKER_GET(tst);
-  return tst->update(thd);
+  return tst->update(*thd);
 }
 
 static const char *session_track_transaction_info_names[] = {
@@ -6771,7 +6771,7 @@ static bool update_session_track_state_change(sys_var *, THD *thd,
                                               enum_var_type) {
   DBUG_TRACE;
   return thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-      ->update(thd);
+      ->update(*thd);
 }
 
 static Sys_var_bool Sys_session_track_state_change(

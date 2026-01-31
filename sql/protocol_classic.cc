@@ -944,7 +944,7 @@ static bool net_send_ok(THD &thd, uint server_status, uint statement_warn_count,
       store.append((const char *)start, (pos - start), MYSQL_ERRMSG_SIZE);
 
       /* .. and then the state change information. */
-      thd.session_tracker.store(&thd, store);
+      thd.session_tracker.store(thd, store);
 
       start = (uchar *)store.ptr();
       pos = start + store.length();
