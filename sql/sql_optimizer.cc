@@ -519,7 +519,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
   if (tables_list && implicit_grouping &&
       !(query_block->active_options() & OPTION_NO_CONST_TABLES)) {
     aggregate_evaluated outcome;
-    if (optimize_aggregated_query(thd, query_block, *fields, where_cond,
+    if (optimize_aggregated_query(*thd, query_block, *fields, where_cond,
                                   &outcome)) {
       error = 1;
       DBUG_PRINT("error", ("Error from optimize_aggregated_query"));

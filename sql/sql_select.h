@@ -791,7 +791,7 @@ enum aggregate_evaluated {
   AGGR_EMPTY      // Source tables empty, aggregates are NULL or 0 (for COUNT)
 };
 
-bool optimize_aggregated_query(THD *thd, Query_block *select,
+bool optimize_aggregated_query(THD &thd, Query_block *select,
                                const mem_root_deque<Item *> &all_fields,
                                Item *conds, aggregate_evaluated *decision);
 
