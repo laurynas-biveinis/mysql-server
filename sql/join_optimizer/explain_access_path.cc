@@ -189,7 +189,7 @@ static bool AddTableInfoToObject(Json_object *obj, const TABLE *table) {
         continue;
 
       const char *field_description =
-          get_field_name_or_expression(table->in_use, *fld);
+          get_field_name_or_expression(*table->in_use, *fld);
       if (AddElementToArray<Json_string>(used_fields_list, field_description))
         return true;
     }
@@ -294,7 +294,7 @@ static bool SetIndexInfoInObject(string *str, const AccessPath *path,
   // KEY_PART_INFO.
   for (uint i = 0; i < n_key_columns && i < key.actual_key_parts; i++, kp++) {
     error |= AddElementToArray<Json_string>(
-        key_columns, get_field_name_or_expression(current_thd, kp->field));
+        key_columns, get_field_name_or_expression(*current_thd, kp->field));
     // When there is an index lookup the lookup condition consists of a set of
     // "key_column = value" conditions, where "value" can be any of a single
     // column reference, a constant value, or a function on one or more columns.

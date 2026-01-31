@@ -4605,7 +4605,7 @@ inline bool is_blob(enum_field_types sql_type) {
   represents a functional key part. If not, return the field name. In case of
   a functional index; the expression is allocated on the THD's MEM_ROOT.
 */
-const char *get_field_name_or_expression(THD *thd, const Field *field);
+const char *get_field_name_or_expression(THD &thd, const Field *field);
 
 /**
   Perform per item-type checks to determine if the expression is allowed for

@@ -377,7 +377,7 @@ bool setup_range_optimizer_param(THD &thd, MEM_ROOT *return_mem_root,
         /* Only HA_PART_KEY_SEG is used */
         key_parts->flag = key_part_info->key_part_flag;
         trace_keypart.add_utf8(
-            get_field_name_or_expression(&thd, key_part_info->field));
+            get_field_name_or_expression(thd, key_part_info->field));
       }
       param->real_keynr[param->keys++] = idx;
     }
@@ -1517,7 +1517,7 @@ void append_range(String *out, const KEY_PART_INFO *key_part,
   if (!Overlaps(flag, NO_MIN_RANGE | NO_MAX_RANGE | NEAR_MIN | NEAR_MAX) &&
       range_is_equality(min_key, max_key, key_part->store_length,
                         key_part->field->is_nullable())) {
-    out->append(get_field_name_or_expression(current_thd, key_part->field));
+    out->append(get_field_name_or_expression(*current_thd, key_part->field));
     out->append(STRING_WITH_LEN(" = "));
     print_key_value(out, key_part, min_key);
     return;
@@ -1531,7 +1531,7 @@ void append_range(String *out, const KEY_PART_INFO *key_part,
       out->append(STRING_WITH_LEN(" <= "));
   }
 
-  out->append(get_field_name_or_expression(current_thd, key_part->field));
+  out->append(get_field_name_or_expression(*current_thd, key_part->field));
 
   if (!(flag & NO_MAX_RANGE)) {
     if (flag & NEAR_MAX)
