@@ -322,7 +322,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
   SEL_TREE *tree;
   int res;
 
-  tree = get_mm_tree(thd, range_par, prev_tables, read_tables, current_table,
+  tree = get_mm_tree(*thd, range_par, prev_tables, read_tables, current_table,
                      /*remove_jump_scans=*/false, pprune_cond);
   if (!tree) goto all_used;
 

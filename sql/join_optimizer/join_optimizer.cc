@@ -2506,7 +2506,7 @@ bool CostingReceiver::SetUpRangeScans(
     all_predicates.SetBit(i);
 
     SEL_TREE *new_tree = get_mm_tree(
-        m_thd, param, INNER_TABLE_BIT, INNER_TABLE_BIT,
+        *m_thd, param, INNER_TABLE_BIT, INNER_TABLE_BIT,
         table->pos_in_table_list->map(),
         /*remove_jump_scans=*/true, m_graph->predicates[i].condition);
     if (param->has_errors()) {

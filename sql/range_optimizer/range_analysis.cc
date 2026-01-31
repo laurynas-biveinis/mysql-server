@@ -842,7 +842,7 @@ static SEL_TREE *get_full_func_mm_tree(THD &thd, RANGE_OPT_PARAM *param,
   condition (with different parts ANDed together) in one go, since it never
   subsumes anything anyway.
  */
-SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
+SEL_TREE *get_mm_tree(THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
                       table_map read_tables, table_map current_table,
                       bool remove_jump_scans, Item *cond) {
   SEL_TREE *ftree = nullptr;
@@ -901,7 +901,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       cond_func->functype() == Item_func::IN_FUNC)
     inv = ((Item_func_opt_neg *)cond_func)->negated;
   else {
-    Item_func::optimize_type opt_type = cond_func->select_optimize(thd);
+    Item_func::optimize_type opt_type = cond_func->select_optimize(&thd);
     if (opt_type == Item_func::OPTIMIZE_NONE) return nullptr;
   }
 
@@ -917,7 +917,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       if (!arg_left->is_outer_reference() &&
           arg_left->real_item()->type() == Item::FIELD_ITEM) {
         Item_field *field_item = down_cast<Item_field *>(arg_left->real_item());
-        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, nullptr, inv);
       }
@@ -934,7 +934,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
             arg->real_item()->type() == Item::FIELD_ITEM) {
           Item_field *field_item = down_cast<Item_field *>(arg->real_item());
           SEL_TREE *tmp = get_full_func_mm_tree(
-              *thd, param, prev_tables, read_tables, current_table,
+              thd, param, prev_tables, read_tables, current_table,
               remove_jump_scans, field_item, cond_func,
               reinterpret_cast<Item *>(i), inv);
           if (inv) {
@@ -962,7 +962,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       if (predicand->type() != Item::FIELD_ITEM &&
           predicand->type() != Item::ROW_ITEM)
         return nullptr;
-      ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
+      ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
                                     current_table, remove_jump_scans, predicand,
                                     cond_func, nullptr, inv);
       break;
@@ -978,7 +978,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         table_map param_comp = ~(prev_tables | read_tables | current_table);
         if (!((ref_tables | field_item.m_table_ref->map()) & param_comp)) {
           SEL_TREE *tree =
-              get_mm_parts(*thd, param, prev_tables, read_tables, item_equal,
+              get_mm_parts(thd, param, prev_tables, read_tables, item_equal,
                            field, Item_func::EQ_FUNC, value);
           ftree = !ftree ? tree : tree_and(param, ftree, tree);
         }
@@ -997,7 +997,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         Item_field *field_item = down_cast<Item_field *>(arg_left->real_item());
         Item *value =
             cond_func->arg_count > 1 ? cond_func->arguments()[1] : nullptr;
-        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, value, inv);
       }
@@ -1025,7 +1025,7 @@ SEL_TREE *get_mm_tree(THD *thd, RANGE_OPT_PARAM *param, table_map prev_tables,
         Item_field *field_item =
             down_cast<Item_field *>(arg_right->real_item());
         Item *value = arg_left;
-        ftree = get_full_func_mm_tree(*thd, param, prev_tables, read_tables,
+        ftree = get_full_func_mm_tree(thd, param, prev_tables, read_tables,
                                       current_table, remove_jump_scans,
                                       field_item, cond_func, value, inv);
       }

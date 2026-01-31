@@ -599,7 +599,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   if (cond) {
     {
       Opt_trace_array trace_setup_cond(trace, "setup_range_conditions");
-      tree = get_mm_tree(thd, &param, prev_tables | INNER_TABLE_BIT,
+      tree = get_mm_tree(*thd, &param, prev_tables | INNER_TABLE_BIT,
                          read_tables | INNER_TABLE_BIT,
                          table->pos_in_table_list->map(),
                          /*remove_jump_scans=*/true, cond);
