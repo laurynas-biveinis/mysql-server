@@ -2823,7 +2823,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
       return nullptr;
     }
   } else {
-    if (open_temporary_table(&thd, create_table)) {
+    if (open_temporary_table(thd, create_table)) {
       /*
         This shouldn't happen as creation of temporary table should make
         it preparable for open. Anyway we can't drop temporary table if

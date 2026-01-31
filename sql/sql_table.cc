@@ -11069,7 +11069,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           table we already have exclusive lock here.
         */
         if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-          result = open_temporary_table(thd, create_table);
+          result = open_temporary_table(*thd, create_table);
         } else {
           Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
           result = open_table(thd, create_table, &ot_ctx);
@@ -18664,7 +18664,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     if (table->s->tmp_table != NO_TMP_TABLE) {
       Table_ref tbl(alter_ctx.new_db, alter_ctx.tmp_name, TL_READ_NO_INSERT);
       /* Table is in thd->temporary_tables */
-      (void)open_temporary_table(thd, &tbl);
+      (void)open_temporary_table(*thd, &tbl);
       new_table = tbl.table;
       /* Transfer dd::Table ownership to temporary table's share. */
       new_table->s->tmp_table_def = non_dd_table_def.release();

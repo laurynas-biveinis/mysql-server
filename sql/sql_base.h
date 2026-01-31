@@ -310,7 +310,7 @@ void close_temporary(THD *thd, TABLE *table, bool free_share,
 bool rename_temporary_table(THD &thd, TABLE *table, const char *new_db,
                             const char *table_name);
 bool open_temporary_tables(THD &thd, Table_ref *tl_list);
-bool open_temporary_table(THD *thd, Table_ref *tl);
+bool open_temporary_table(THD &thd, Table_ref *tl);
 
 /* Functions to work with system tables. */
 bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list);

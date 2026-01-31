@@ -5250,7 +5250,7 @@ static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
         The problem is that since those attributes are not set in merge
         children, another round of PREPARE will not help.
     */
-    error = open_temporary_table(&thd, tables);
+    error = open_temporary_table(thd, tables);
 
     if (!error && !tables->table) error = open_table(&thd, tables, ot_ctx);
 
@@ -5266,7 +5266,7 @@ static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
     Repair_mrg_table_error_handler repair_mrg_table_handler;
     thd.push_internal_handler(&repair_mrg_table_handler);
 
-    error = open_temporary_table(&thd, tables);
+    error = open_temporary_table(thd, tables);
     if (!error && !tables->table) error = open_table(&thd, tables, ot_ctx);
 
     thd.pop_internal_handler();
@@ -5278,7 +5278,7 @@ static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
         still might need to look for a temporary table if this table
         list element corresponds to underlying table of a merge table.
       */
-      error = open_temporary_table(&thd, tables);
+      error = open_temporary_table(thd, tables);
     }
 
     if (!error && (tables->is_view() || tables->table == nullptr))
@@ -7791,7 +7791,7 @@ bool rm_temporary_table(THD &thd, handlerton *base, const char *path,
     @retval true  On error. my_error() has been called.
 */
 
-bool open_temporary_table(THD *thd, Table_ref *tl) {
+bool open_temporary_table(THD &thd, Table_ref *tl) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'.'%s'", tl->db, tl->table_name));
 
@@ -7814,14 +7814,14 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     return false;
   }
 
-  TABLE *table = find_temporary_table(*thd, tl);
+  TABLE *table = find_temporary_table(thd, tl);
 
   // Access to temporary tables is disallowed in XA transactions in
   // xa_detach_on_prepare=ON mode.
   if ((tl->open_type == OT_TEMPORARY_ONLY ||
        (table && table->s->tmp_table != NO_TMP_TABLE)) &&
-      is_xa_tran_detached_on_prepare(thd) &&
-      thd->get_transaction()->xid_state()->check_in_xa(false)) {
+      is_xa_tran_detached_on_prepare(&thd) &&
+      thd.get_transaction()->xid_state()->check_in_xa(false)) {
     my_error(ER_XA_TEMP_TABLE, MYF(0));
     return true;
   }
@@ -7851,14 +7851,14 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     */
 
     DBUG_PRINT("error", ("query_id: %lu  server_id: %u  pseudo_thread_id: %lu",
-                         (ulong)table->query_id, (uint)thd->server_id,
-                         (ulong)thd->variables.pseudo_thread_id));
+                         (ulong)table->query_id, (uint)thd.server_id,
+                         (ulong)thd.variables.pseudo_thread_id));
     my_error(ER_CANT_REOPEN_TABLE, MYF(0), table->alias);
     return true;
   }
 
-  table->query_id = thd->query_id;
-  thd->thread_specific_used = true;
+  table->query_id = thd.query_id;
+  thd.thread_specific_used = true;
 
   if (table->s->has_secondary_engine()) {
     tl->set_readonly();
@@ -7868,7 +7868,7 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
   }
 
   table->reset();
-  table->init(thd, tl);
+  table->init(&thd, tl);
 
   DBUG_PRINT("info", ("Using temporary table"));
   return false;
@@ -7898,7 +7898,7 @@ bool open_temporary_tables(THD &thd, Table_ref *tl_list) {
         tl->schema_table != nullptr || tl->is_recursive_reference())
       continue;
 
-    if (open_temporary_table(&thd, tl)) return true;
+    if (open_temporary_table(thd, tl)) return true;
   }
 
   return false;
