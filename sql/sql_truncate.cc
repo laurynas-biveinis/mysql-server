@@ -210,7 +210,7 @@ static Truncate_result handler_truncate_base(THD &thd, Table_ref *table_ref,
     internally. If we under LOCK TABLES the caller will re-open tables
     as necessary later.
   */
-  close_all_tables_for_name(&thd, table_ref->table->s, false, table_ref->table);
+  close_all_tables_for_name(thd, table_ref->table->s, false, table_ref->table);
 
   const int error = table_ref->table->file->ha_truncate(table_def);
 
@@ -346,7 +346,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
     m_ticket_downgrade = table->mdl_ticket;
     /* Close if table is going to be recreated. */
     if (table->s->db_type()->flags & HTON_CAN_RECREATE)
-      close_all_tables_for_name(thd, table->s, false, nullptr);
+      close_all_tables_for_name(*thd, table->s, false, nullptr);
 
     return false;
   }  //  if (thd->locked_tables_mode)
@@ -604,7 +604,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
         This needs to be done even in case of failure so InnoDB SE
         properly invalidates its internal cache.
       */
-      close_all_tables_for_name(thd, table_ref->table->s, false, nullptr);
+      close_all_tables_for_name(*thd, table_ref->table->s, false, nullptr);
       break;
 
     case Truncate_result::FAILED_OPEN:

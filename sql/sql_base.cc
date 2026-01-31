@@ -1279,7 +1279,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
         result = true;
         goto err_with_reopen;
       }
-      close_all_tables_for_name(thd, table->s, false, nullptr);
+      close_all_tables_for_name(*thd, table->s, false, nullptr);
     }
   }
 
@@ -1519,7 +1519,7 @@ static void close_all_tables_for_name(THD &thd, const char *key,
   }
 }
 
-void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
+void close_all_tables_for_name(THD &thd, TABLE_SHARE *share,
                                bool remove_from_locked_tables,
                                TABLE *skip_table) {
   char key[MAX_DBKEY_LENGTH];
@@ -1527,18 +1527,18 @@ void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
 
   memcpy(key, share->table_cache_key.str, key_length);
 
-  close_all_tables_for_name(*thd, key, key_length,
+  close_all_tables_for_name(thd, key, key_length,
                             key,                         // db
                             key + share->db.length + 1,  // table_name
                             remove_from_locked_tables, skip_table);
 }
 
-void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
+void close_all_tables_for_name(THD &thd, const char *db, const char *table_name,
                                bool remove_from_locked_tables) {
   char key[MAX_DBKEY_LENGTH];
   const size_t key_length = create_table_def_key(db, table_name, key);
 
-  close_all_tables_for_name(*thd, key, key_length, db, table_name,
+  close_all_tables_for_name(thd, key, key_length, db, table_name,
                             remove_from_locked_tables, nullptr);
 }
 

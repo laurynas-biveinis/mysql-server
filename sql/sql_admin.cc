@@ -231,7 +231,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
       to close it, but leave it protected by exclusive metadata lock.
     */
     if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN)) goto end;
-    close_all_tables_for_name(&thd, table_list->table->s, false, nullptr);
+    close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
     table_list->table = nullptr;
   }
   /*

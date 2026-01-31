@@ -1544,7 +1544,7 @@ void Foreign_key_parents_invalidator::invalidate(THD *thd) {
       // Invalidate Table and Table Definition Caches too.
       mysql_ha_flush_table(*thd, parent_it.first.first.c_str(),
                            parent_it.first.second.c_str());
-      close_all_tables_for_name(thd, parent_it.first.first.c_str(),
+      close_all_tables_for_name(*thd, parent_it.first.first.c_str(),
                                 parent_it.first.second.c_str(), false);
     } else {
       assert(parent_it.second.second ==
@@ -2659,7 +2659,7 @@ static bool adjust_fk_children_for_parent_drop(
     }
 
     mysql_ha_flush_table(*thd, buff_db, buff_table);
-    close_all_tables_for_name(thd, buff_db, buff_table, false);
+    close_all_tables_for_name(*thd, buff_db, buff_table, false);
 
 #ifdef DISABLED_UNTIL_WL9533
     /*
@@ -3019,7 +3019,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
       supporting atomic DDL those removal will be later rolled back
       thanks to some error. Such situations should be fairly rare.
     */
-    close_all_tables_for_name(&thd, table->db, table->table_name, true);
+    close_all_tables_for_name(thd, table->db, table->table_name, true);
 
     /*
       Find out if it is going to be safe to release MDL after dropping
@@ -10576,7 +10576,7 @@ bool adjust_fk_children_after_parent_def_change(
 
     if (invalidate_tdc) {
       mysql_ha_flush_table(*thd, schema_name, table_name);
-      close_all_tables_for_name(thd, schema_name, table_name, false);
+      close_all_tables_for_name(*thd, schema_name, table_name, false);
     }
 
 #ifdef DISABLED_UNTIL_WL9533
@@ -10768,7 +10768,7 @@ static bool adjust_fk_children_after_parent_rename(
     if (thd->dd_client()->update(child_table_def)) return true;
 
     mysql_ha_flush_table(*thd, schema_name, table_name);
-    close_all_tables_for_name(thd, schema_name, table_name, false);
+    close_all_tables_for_name(*thd, schema_name, table_name, false);
 
 #ifdef DISABLED_UNTIL_WL9533
     /*
@@ -12320,7 +12320,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       */
 #ifdef NEEDS_SUPPORT_FROM_INNODB
     if (is_non_tmp_table)
-      close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
+      close_all_tables_for_name(*thd, table_list->table->s, false, nullptr);
     table_list->table = nullptr;  // Safety.
 #endif
   }
@@ -12677,7 +12677,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
   if (skip_metadata_update) {
     close_thread_tables(thd);
   } else {
-    close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
+    close_all_tables_for_name(*thd, table_list->table->s, false, nullptr);
   }
   table_list->table = nullptr;
 
@@ -14410,7 +14410,7 @@ static bool mysql_inplace_alter_table(
 
       This is mostly needed to satisfy InnoDB assumptions/asserts.
     */
-    close_all_tables_for_name(thd, table->s, false, table);
+    close_all_tables_for_name(*thd, table->s, false, table);
     /*
       If we are under LOCK TABLES we will need to reopen tables which we
       just have closed in case of error.
@@ -14655,7 +14655,7 @@ static bool mysql_inplace_alter_table(
 
     thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-    close_all_tables_for_name(thd, table->s, false, nullptr);
+    close_all_tables_for_name(*thd, table->s, false, nullptr);
     table_list->table = table = nullptr;
     reopen_tables = true;
     close_temporary_table(thd, altered_table, true, false);
@@ -14925,7 +14925,7 @@ cleanup2:
   */
   if (reopen_tables) {
     /* Close the only table instance which might be still around. */
-    if (table) close_all_tables_for_name(thd, table->s, false, nullptr);
+    if (table) close_all_tables_for_name(*thd, table->s, false, nullptr);
 
     /*
       For engines which support atomic DDL all changes were reverted
@@ -16859,7 +16859,7 @@ static bool simple_rename_or_index_change(
             alter_ctx->new_db, alter_ctx->new_alias))
       return true;
 
-    close_all_tables_for_name(thd, table->s, false, nullptr);
+    close_all_tables_for_name(*thd, table->s, false, nullptr);
 
     /*
       Orphan non-self-referencing foreign keys may become non-orphan/adopted
@@ -18842,7 +18842,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
            current_pid, thd->thread_id());
   if (lower_case_table_names) my_casedn_str(files_charset_info, backup_name);
 
-  close_all_tables_for_name(thd, table->s, false, nullptr);
+  close_all_tables_for_name(*thd, table->s, false, nullptr);
   table_list->table = table = nullptr; /* Safety */
 
   /*

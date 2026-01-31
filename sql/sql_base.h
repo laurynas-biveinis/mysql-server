@@ -340,7 +340,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
 
   @pre Must be called with an X MDL lock on the table.
 */
-void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
+void close_all_tables_for_name(THD &thd, TABLE_SHARE *share,
                                bool remove_from_locked_tables,
                                TABLE *skip_table);
 
@@ -360,7 +360,7 @@ void close_all_tables_for_name(THD *thd, TABLE_SHARE *share,
 
   @pre Must be called with an X MDL lock on the table.
 */
-void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
+void close_all_tables_for_name(THD &thd, const char *db, const char *table_name,
                                bool remove_from_locked_tables);
 
 OPEN_TABLE_LIST *list_open_tables(THD *thd, const char *db, const char *wild);

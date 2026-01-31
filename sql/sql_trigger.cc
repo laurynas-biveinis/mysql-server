@@ -311,7 +311,7 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
 static bool finalize_trigger_ddl(THD &thd, const char *db_name, TABLE *table,
                                  const String &stmt_query, bool binlog_stmt,
                                  bool trg_created_or_dropped) {
-  close_all_tables_for_name(&thd, table->s, false, nullptr);
+  close_all_tables_for_name(thd, table->s, false, nullptr);
   /*
     Reopen the table if we were under LOCK TABLES.
     Ignore the return value for now. It's better to
