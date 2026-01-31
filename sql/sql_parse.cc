@@ -2016,7 +2016,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt)) {
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt)) {
         PS_PARAM *parameters = com_data->com_stmt_execute.parameters;
         copy_bind_parameter_values(*thd, parameters,
                                    com_data->com_stmt_execute.parameter_count);
@@ -2038,7 +2038,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
         mysqld_stmt_fetch(thd, stmt, com_data->com_stmt_fetch.num_rows);
 
       break;
@@ -2047,7 +2047,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       Prepared_statement *stmt;
       thd->get_stmt_da()->disable_status();
 
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
         mysql_stmt_get_longdata(thd, stmt,
                                 com_data->com_stmt_send_long_data.param_number,
                                 com_data->com_stmt_send_long_data.longdata,
@@ -2067,7 +2067,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         LogErr(SYSTEM_LEVEL, ER_PARSER_TRACE, com_data->com_stmt_prepare.query);
       });
 
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
         mysqld_stmt_prepare(thd, com_data->com_stmt_prepare.query,
                             com_data->com_stmt_prepare.length, stmt);
       break;
@@ -2076,7 +2076,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       Prepared_statement *stmt = nullptr;
       thd->get_stmt_da()->disable_status();
 
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
         mysqld_stmt_close(thd, stmt);
       break;
     }
@@ -2085,7 +2085,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
         mysqld_stmt_reset(thd, stmt);
       break;
     }

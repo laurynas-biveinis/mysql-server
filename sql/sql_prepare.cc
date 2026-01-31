@@ -1573,7 +1573,7 @@ void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
   @param stmt [out]         pointer to Prepared_statement to store it if found
 */
 
-bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
+bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
                          enum enum_server_command cmd,
                          Prepared_statement **stmt) {
   *stmt = nullptr;
@@ -1582,23 +1582,23 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
   switch (cmd) {
     case COM_STMT_FETCH:
       stmt_id = com_data->com_stmt_fetch.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
       break;
     case COM_STMT_CLOSE:
       stmt_id = com_data->com_stmt_close.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto silent_error;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto silent_error;
       break;
     case COM_STMT_RESET: {
       stmt_id = com_data->com_stmt_reset.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
       break;
     }
     case COM_STMT_PREPARE: {
-      if (!(*stmt = new Prepared_statement(thd)))
+      if (!(*stmt = new Prepared_statement(&thd)))
         // out of memory: error is set in MEM_ROOT
         goto silent_error; /* purecov: inspected */
 
-      if (thd->stmt_map.insert(*stmt))
+      if (thd.stmt_map.insert(*stmt))
         /*
           The error is set in the insert. The statement itself
           will be also deleted there (this is how the hash works).
@@ -1608,13 +1608,13 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
     }
     case COM_STMT_SEND_LONG_DATA: {
       stmt_id = com_data->com_stmt_send_long_data.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto silent_error;
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto silent_error;
       if (com_data->com_stmt_send_long_data.param_number >=
           (*stmt)->m_param_count) {
         /* Error will be sent in execute call */
         (*stmt)->m_arena.set_state(Query_arena::STMT_ERROR);
         (*stmt)->m_last_errno = ER_WRONG_ARGUMENTS;
-        sprintf((*stmt)->m_last_error, ER_THD(thd, ER_WRONG_ARGUMENTS),
+        sprintf((*stmt)->m_last_error, ER_THD(&thd, ER_WRONG_ARGUMENTS),
                 "mysql_stmt_precheck");
         goto silent_error;
       }
@@ -1622,8 +1622,8 @@ bool mysql_stmt_precheck(THD *thd, const COM_DATA *com_data,
     }
     case COM_STMT_EXECUTE: {
       stmt_id = com_data->com_stmt_execute.stmt_id;
-      if (!(*stmt = thd->stmt_map.find(stmt_id))) goto not_found;
-      if (thd->get_protocol()->has_client_capability(CLIENT_QUERY_ATTRIBUTES)) {
+      if (!(*stmt = thd.stmt_map.find(stmt_id))) goto not_found;
+      if (thd.get_protocol()->has_client_capability(CLIENT_QUERY_ATTRIBUTES)) {
         /*
           For client supporting query attributes it's perfectly fine to send
           more parameter values than the prepared statement has. The prepared
