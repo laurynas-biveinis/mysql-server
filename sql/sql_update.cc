@@ -2304,7 +2304,7 @@ bool Query_result_update::optimize() {
   // Skip remaining optimization if no plan is generated
   if (select->join->zero_result_cause) return false;
 
-  if (!thd.lex->is_explain() && CheckSqlSafeUpdate(&thd, join)) {
+  if (!thd.lex->is_explain() && CheckSqlSafeUpdate(thd, join)) {
     return true;
   }
 

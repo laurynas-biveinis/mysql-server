@@ -1020,8 +1020,8 @@ void SetUpTablesForDelete(THD &thd, JOIN *join) {
   THD_STAGE_INFO(&thd, stage_deleting_from_main_table);
 }
 
-bool CheckSqlSafeUpdate(THD *thd, const JOIN *join) {
-  if (!Overlaps(thd->variables.option_bits, OPTION_SAFE_UPDATES)) {
+bool CheckSqlSafeUpdate(THD &thd, const JOIN *join) {
+  if (!Overlaps(thd.variables.option_bits, OPTION_SAFE_UPDATES)) {
     return false;
   }
 
@@ -1045,7 +1045,7 @@ bool CheckSqlSafeUpdate(THD *thd, const JOIN *join) {
     // Append the first warning (if any) to the error message. The warning may
     // give the user a hint as to why index access couldn't be chosen.
     my_error(ER_UPDATE_WITHOUT_KEY_IN_SAFE_MODE, MYF(0),
-             thd->get_stmt_da()->get_first_condition_message());
+             thd.get_stmt_da()->get_first_condition_message());
     return true;
   }
 
@@ -1053,7 +1053,7 @@ bool CheckSqlSafeUpdate(THD *thd, const JOIN *join) {
 }
 
 bool DeleteRowsIterator::DoInit() {
-  if (CheckSqlSafeUpdate(thd(), m_join)) {
+  if (CheckSqlSafeUpdate(*thd(), m_join)) {
     return true;
   }
 

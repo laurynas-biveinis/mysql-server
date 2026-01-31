@@ -79,6 +79,6 @@ table_map GetImmediateDeleteTables(const JOIN *join, table_map delete_tables);
 /// of rows. Specifically, it raises an error if there is a full table scan or
 /// full index scan of one of the tables deleted from, and there is no LIMIT
 /// clause.
-bool CheckSqlSafeUpdate(THD *thd, const JOIN *join);
+bool CheckSqlSafeUpdate(THD &thd, const JOIN *join);
 
 #endif /* SQL_DELETE_INCLUDED */
