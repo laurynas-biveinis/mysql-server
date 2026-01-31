@@ -4427,7 +4427,7 @@ bool Open_table_context::recover_from_failed_open() {
           when reading data from the table.
 */
 
-thr_lock_type read_lock_type_for_table(THD *thd,
+thr_lock_type read_lock_type_for_table(THD &thd,
                                        Query_tables_list *prelocking_ctx,
                                        Table_ref *table_list,
                                        bool routine_modifies_data) {
@@ -4438,13 +4438,13 @@ thr_lock_type read_lock_type_for_table(THD *thd,
     be cleared before executing sub-statement. So instead we have to look
     at THD::variables::sql_log_bin member.
   */
-  const bool log_on = mysql_bin_log.is_open() && thd->variables.sql_log_bin;
+  const bool log_on = mysql_bin_log.is_open() && thd.variables.sql_log_bin;
 
   /*
     When we do not write to binlog or when we use row based replication,
     it is safe to use a weaker lock.
   */
-  if (log_on == false || thd->variables.binlog_format == BINLOG_FORMAT_ROW)
+  if (log_on == false || thd.variables.binlog_format == BINLOG_FORMAT_ROW)
     return TL_READ;
 
   if ((table_list->table->s->table_category == TABLE_CATEGORY_LOG) ||
@@ -4462,10 +4462,10 @@ thr_lock_type read_lock_type_for_table(THD *thd,
     table_list objects when routine_modifies_data is false.
   */
   if (table_list->prelocking_placeholder &&
-      (routine_modifies_data || thd->in_lock_tables))
+      (routine_modifies_data || thd.in_lock_tables))
     return TL_READ_NO_INSERT;
 
-  if (thd->locked_tables_mode > LTM_LOCK_TABLES) return TL_READ_NO_INSERT;
+  if (thd.locked_tables_mode > LTM_LOCK_TABLES) return TL_READ_NO_INSERT;
 
   return TL_READ;
 }
@@ -6334,7 +6334,7 @@ restart:
         tables->table->reginfo.lock_type = thd->insert_lock_default;
       else if (tables->lock_descriptor().type == TL_READ_DEFAULT)
         tbl->reginfo.lock_type = read_lock_type_for_table(
-            thd, thd->lex, tables, some_routine_modifies_data);
+            *thd, thd->lex, tables, some_routine_modifies_data);
       else
         tbl->reginfo.lock_type = tables->lock_descriptor().type;
     }
@@ -6654,7 +6654,7 @@ static bool check_lock_and_start_stmt(THD &thd,
   else if (table_list->lock_descriptor().type == TL_WRITE_CONCURRENT_DEFAULT)
     lock_type = thd.insert_lock_default;
   else if (table_list->lock_descriptor().type == TL_READ_DEFAULT)
-    lock_type = read_lock_type_for_table(&thd, prelocking_ctx, table_list, true);
+    lock_type = read_lock_type_for_table(thd, prelocking_ctx, table_list, true);
   else
     lock_type = table_list->lock_descriptor().type;
 

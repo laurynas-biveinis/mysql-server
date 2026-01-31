@@ -193,7 +193,7 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
                            bool add_to_temporary_tables_list,
                            bool open_in_engine, const dd::Table &table_def);
 TABLE *find_locked_table(TABLE *list, const char *db, const char *table_name);
-thr_lock_type read_lock_type_for_table(THD *thd,
+thr_lock_type read_lock_type_for_table(THD &thd,
                                        Query_tables_list *prelocking_ctx,
                                        Table_ref *table_list,
                                        bool routine_modifies_data);
