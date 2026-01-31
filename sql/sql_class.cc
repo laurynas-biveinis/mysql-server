@@ -562,7 +562,7 @@ THD::Attachable_trx::~Attachable_trx() {
   // and not only SEs which participated in attachable transaction since
   // connection specific state can be created when TABLE object is simply
   // expelled from the Table Cache (e.g. this happens for MyISAM).
-  ha_close_connection(m_thd);
+  ha_close_connection(*m_thd);
 
   // Restore the transaction state.
 
@@ -1473,7 +1473,7 @@ void THD::release_resources() {
   if (!is_cleanup_done()) cleanup();
 
   mdl_context.destroy();
-  ha_close_connection(this);
+  ha_close_connection(*this);
 
   /*
     Debug sync system must be closed after ha_close_connection, because
@@ -1672,7 +1672,7 @@ void THD::awake(THD::killed_state state_to_set) {
   }
 
   /* Interrupt target waiting inside a storage engine. */
-  if (state_to_set != THD::NOT_KILLED) ha_kill_connection(this);
+  if (state_to_set != THD::NOT_KILLED) ha_kill_connection(*this);
 
   if (state_to_set == THD::KILL_TIMEOUT) {
     assert(!status_var_aggregated);

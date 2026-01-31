@@ -7708,9 +7708,9 @@ int ha_finalize_handlerton(st_plugin_int *plugin);
 
 TYPELIB *ha_known_exts();
 int ha_panic(enum ha_panic_function flag);
-void ha_reset_plugin_vars(THD *thd);
-void ha_close_connection(THD *thd);
-void ha_kill_connection(THD *thd);
+void ha_reset_plugin_vars(THD &thd);
+void ha_close_connection(THD &thd);
+void ha_kill_connection(THD &thd);
 /** Invoke handlerton::pre_dd_shutdown() on every storage engine plugin. */
 void ha_pre_dd_shutdown(void);
 

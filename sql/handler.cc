@@ -1003,8 +1003,8 @@ static bool reset_plugin_vars_handlerton(THD *thd, plugin_ref plugin, void *) {
   return false;
 }
 
-void ha_reset_plugin_vars(THD *thd) {
-  plugin_foreach(thd, reset_plugin_vars_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+void ha_reset_plugin_vars(THD &thd) {
+  plugin_foreach(&thd, reset_plugin_vars_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  nullptr);
 }
 
@@ -1012,8 +1012,8 @@ void ha_reset_plugin_vars(THD *thd) {
   @note
     don't bother to rollback here, it's done already
 */
-void ha_close_connection(THD *thd) {
-  plugin_foreach(thd, closecon_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
+void ha_close_connection(THD &thd) {
+  plugin_foreach(&thd, closecon_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN,
                  nullptr);
 }
 
@@ -1027,8 +1027,8 @@ static bool kill_handlerton(THD *thd, plugin_ref plugin, void *) {
   return false;
 }
 
-void ha_kill_connection(THD *thd) {
-  plugin_foreach(thd, kill_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
+void ha_kill_connection(THD &thd) {
+  plugin_foreach(&thd, kill_handlerton, MYSQL_STORAGE_ENGINE_PLUGIN, nullptr);
 }
 
 /** Invoke handlerton::pre_dd_shutdown() on a plugin.
