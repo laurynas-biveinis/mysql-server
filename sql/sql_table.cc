@@ -12675,7 +12675,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
 
   // Close primary table.
   if (skip_metadata_update) {
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
   } else {
     close_all_tables_for_name(*thd, table_list->table->s, false, nullptr);
   }
@@ -19768,7 +19768,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
     Close all temporary tables which were pre-open to simplify
     privilege checking. Clear all references to closed tables.
   */
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   for (table = tables; table; table = table->next_local) table->table = nullptr;
 
   /* Open one table after the other to keep lock time as short as possible. */
@@ -19877,7 +19877,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
         }
       }
       trans_rollback_stmt(*thd);
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
     }
 
     if (thd->transaction_rollback_request) {

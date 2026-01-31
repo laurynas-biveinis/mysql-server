@@ -635,7 +635,7 @@ Table_access_impl::~Table_access_impl() {
     trans_rollback_stmt(*m_child_thd);
   }
 
-  close_thread_tables(m_child_thd);
+  close_thread_tables(*m_child_thd);
 
   if (!mysqld_server_started) {
     /*

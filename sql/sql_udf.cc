@@ -581,7 +581,7 @@ static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
       ((insert_udf && result) || (!insert_udf && !result)))
     udf_hash_delete(udf);
 
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   thd.mdl_context.release_transactional_locks();
 
   return result || rollback || (insert_udf && u_f == nullptr);

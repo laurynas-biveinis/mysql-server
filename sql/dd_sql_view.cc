@@ -98,7 +98,7 @@ class View_metadata_updater_context {
 
   ~View_metadata_updater_context() {
     // Close all the tables which are opened till now.
-    close_thread_tables(m_thd);
+    close_thread_tables(*m_thd);
 
     // Restore sql mode.
     m_thd->variables.sql_mode = m_saved_sql_mode;

@@ -646,7 +646,7 @@ static bool acl_end_trans_and_close_tables(
     result = trans_commit_stmt(*thd);
     result |= trans_commit_implicit(*thd);
   }
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   if (result || rollback_transaction) {
     /*
       Try to bring in-memory structures back in sync with on-disk data if we
@@ -655,7 +655,7 @@ static bool acl_end_trans_and_close_tables(
     DBUG_EXECUTE_IF("wl14084_acl_ddl_error_before_cache_reload_trigger_timeout",
                     sleep(2););
     reload_acl_caches(*thd, true, true, modified_user_lock_state_list);
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
   }
   thd->mdl_context.release_transactional_locks();
 

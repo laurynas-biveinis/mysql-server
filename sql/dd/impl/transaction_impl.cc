@@ -198,7 +198,7 @@ Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD &thd)
 
 Update_dictionary_tables_ctx::~Update_dictionary_tables_ctx() {
   // Close all the tables that are open till now.
-  close_thread_tables(m_thd);
+  close_thread_tables(*m_thd);
 
   m_thd->check_for_truncated_fields = m_saved_check_for_truncated_fields;
   m_thd->variables.sql_mode = m_saved_mode;

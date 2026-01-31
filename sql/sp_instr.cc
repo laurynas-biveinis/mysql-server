@@ -325,7 +325,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
       thd->get_stmt_da()->set_overwrite_status(false);
     }
     thd_proc_info(thd, "closing tables");
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
     thd_proc_info(thd, nullptr);
 
     if (thd->in_sub_stmt == 0) {

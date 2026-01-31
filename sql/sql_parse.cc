@@ -2322,7 +2322,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->lex->cleanup(true);
       /* No need to rollback statement transaction, it's not started. */
       assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
       thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
       if (thd->transaction_rollback_request) {
         /*
@@ -2836,7 +2836,7 @@ err:
   */
   trans_rollback(thd);
   /* Close tables and release metadata locks. */
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   assert(!thd.locked_tables_mode);
   thd.mdl_context.release_transactional_locks();
   return true;
@@ -2924,7 +2924,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
     atomic statement.
   */
   assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   /*
     Check if invoker exists on slave, then use invoker privilege to
     insert routine privileges to mysql.procs_priv. If invoker is not
@@ -2994,7 +2994,7 @@ bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
     statement.
   */
   assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
 
   if (!sp_did_not_exist && sp_automatic_privileges && !opt_noacl &&
       sp_revoke_privileges(thd, db_name, sp_name,
@@ -4987,7 +4987,7 @@ finish:
 
   /* Free tables */
   THD_STAGE_INFO(thd, stage_closing_tables);
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
 
   // Rollback any item transformations made during optimization and execution
   thd->rollback_item_tree_changes();

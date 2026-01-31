@@ -206,7 +206,7 @@ bool Import_target::store_in_dd(THD &thd) const {
       },
       [&]() { return open_tables(&thd, &tlp, &dummy, 0); });
 
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
 
   return false;
 }

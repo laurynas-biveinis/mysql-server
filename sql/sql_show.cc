@@ -1266,7 +1266,7 @@ exit:
     table_list->view_query()->cleanup(true);
     table_list->view_query()->destroy();
   }
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   /* Release any metadata locks taken during SHOW CREATE. */
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;
@@ -4547,7 +4547,7 @@ end:
     all tables open within this Open_tables_state.
   */
   thd->temporary_tables = nullptr;
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
 
   thd->lex = old_lex;
 
@@ -6020,7 +6020,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
   */
 
 exit:
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   /* Release any metadata locks taken during SHOW CREATE TRIGGER. */
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;

@@ -1117,7 +1117,7 @@ try_again:
 
   if (node->table != nullptr) {
     if (node->mysql_table != nullptr) {
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
       node->mysql_table = nullptr;
     }
 

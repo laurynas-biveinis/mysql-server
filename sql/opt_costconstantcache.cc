@@ -444,7 +444,7 @@ static void read_cost_constants(Cost_model_constants *cost_constants) {
   }
 
   trans_commit_stmt(*thd);
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   lex_end(thd->lex);
 
   // Delete the locally created THD

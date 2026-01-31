@@ -279,7 +279,7 @@ static bool mysql_ha_open_table(THD &thd, Table_ref *hash_tables) {
       it will be done at statement end.
     */
     assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
     thd.set_open_tables(backup_open_tables);
     hash_tables->table = nullptr;

@@ -840,7 +840,7 @@ static bool mysql_admin_table(
     Close all temporary tables which were pre-open to simplify
     privilege checking. Clear all references to closed tables.
   */
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   for (table = tables; table; table = table->next_local) table->table = nullptr;
 
   /*
@@ -1032,7 +1032,7 @@ static bool mysql_admin_table(
             /* Make sure this table instance is not reused after the operation.
              */
             if (table->table) table->table->invalidate_dict();
-            close_thread_tables(thd);
+            close_thread_tables(*thd);
             thd->mdl_context.release_transactional_locks();
             DBUG_PRINT("admin", ("simple error, admin next table"));
             continue;
@@ -1102,7 +1102,7 @@ static bool mysql_admin_table(
         }
         /* Make sure this table instance is not reused after the operation. */
         if (table->table) table->table->invalidate_dict();
-        close_thread_tables(thd);
+        close_thread_tables(*thd);
         thd->mdl_context.release_transactional_locks();
         lex->reset_query_tables_list(false);
         /*
@@ -1171,7 +1171,7 @@ static bool mysql_admin_table(
           trans_rollback(*thd);
           /* Make sure this table instance is not reused after the operation. */
           if (table->table) table->table->invalidate_dict();
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
 
           /*
@@ -1363,7 +1363,7 @@ static bool mysql_admin_table(
             trans_commit_stmt(*thd, ignore_grl_on_analyze);
             trans_commit(*thd, ignore_grl_on_analyze);
           }
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
 
           /*
@@ -1416,7 +1416,7 @@ static bool mysql_admin_table(
             trans_commit_stmt(*thd, ignore_grl_on_analyze);
             trans_commit(*thd, ignore_grl_on_analyze);
           }
-          close_thread_tables(thd);
+          close_thread_tables(*thd);
           thd->mdl_context.release_transactional_locks();
           /* Clear references to TABLE and MDL_ticket after releasing them. */
           table->table = nullptr;
@@ -1648,7 +1648,7 @@ static bool mysql_admin_table(
         }
       }
 
-      close_thread_tables(thd);
+      close_thread_tables(*thd);
     }  // Auto_releaser releaser goes out of scope here.
     // When there are no errors the Auto_releaser needs
     // to run after committing the transaction, but before releasing MDLs.
@@ -1673,7 +1673,7 @@ err:
 
   /* Make sure this table instance is not reused after the operation. */
   if (table->table) table->table->invalidate_dict();
-  close_thread_tables(thd);  // Shouldn't be needed
+  close_thread_tables(*thd);  // Shouldn't be needed
   thd->mdl_context.release_transactional_locks();
   return true;
 }
@@ -1866,7 +1866,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   auto rollback_guard = create_scope_guard([thd]() {
     trans_rollback_stmt(*thd);
     trans_rollback(*thd);
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
   });
 
   if (open_table_and_lock_histograms(*thd, table, results)) return true;
@@ -1928,7 +1928,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
     secondary_error = secondary_engine_analyze(*thd, table);
   }
 
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   my_eof(*thd);
   return secondary_error;
 }

@@ -2198,7 +2198,7 @@ bool end_transaction(THD *thd, bool error) {
   }
 
   // Close tables regardless of error.
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   return error;
 }
 

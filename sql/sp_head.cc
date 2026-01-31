@@ -3077,7 +3077,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
     }
 
     thd_proc_info(&thd, "closing tables");
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     thd_proc_info(&thd, nullptr);
 
     if (!thd.in_sub_stmt) {

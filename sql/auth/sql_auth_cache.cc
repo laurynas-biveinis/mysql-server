@@ -2057,7 +2057,7 @@ bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked) {
     if (!mdl_locked)
       commit_and_close_mysql_tables(thd);
     else
-      close_thread_tables(&thd);
+      close_thread_tables(thd);
   }
 
   return result;
@@ -2148,7 +2148,7 @@ bool check_acl_tables_intact(THD &thd, bool mdl_locked) {
     if (!mdl_locked)
       commit_and_close_mysql_tables(thd);
     else
-      close_thread_tables(&thd);
+      close_thread_tables(thd);
   }
   thd.pop_internal_handler();
 
@@ -2448,7 +2448,7 @@ end:
   if (!mdl_locked)
     commit_and_close_mysql_tables(thd);
   else
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
   get_global_acl_cache()->increase_version();
   DEBUG_SYNC(&thd, "after_acl_reload");
   return return_val;
@@ -2869,7 +2869,7 @@ end:
   if (!mdl_locked)
     commit_and_close_mysql_tables(thd);
   else
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
   return return_val;
 }
 
@@ -3908,7 +3908,7 @@ bool reload_acl_caches(THD &thd, bool mdl_locked,
     */
     const bool result = open_and_lock_tables(&thd, tables, flags);
     if (!result)
-      close_thread_tables(&thd);
+      close_thread_tables(thd);
     else {
       commit_and_close_mysql_tables(thd);
       return result;
@@ -3946,7 +3946,7 @@ end:
     reload caches, we would also have to commit the transaction.
   */
   if (!save_mdl_locked) {
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     commit_and_close_mysql_tables(thd);
   }
   return retval;

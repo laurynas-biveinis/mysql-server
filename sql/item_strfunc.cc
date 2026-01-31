@@ -5411,7 +5411,7 @@ String *Item_func_get_jdv_property_key_value::val_str(String *str) {
   }
 
   // Close opened tables, restore open table backup and mdl savepoint.
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   thd->restore_backup_open_tables_state(&backup);
 
   return str;

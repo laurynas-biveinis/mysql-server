@@ -1407,7 +1407,7 @@ void Relay_log_info::slave_close_thread_tables(THD &thd) {
   thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
   thd.get_stmt_da()->set_overwrite_status(false);
 
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   /*
     - If transaction rollback was requested due to deadlock
     perform it and release metadata locks.

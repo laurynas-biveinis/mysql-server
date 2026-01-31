@@ -79,7 +79,7 @@ bool System_table_access::open_table(THD &thd, std::string dbstr,
 
   if (!open_n_lock_single_table(&thd, &tables, tables.lock_descriptor().type,
                                 m_flags)) {
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     thd.restore_backup_open_tables_state(backup);
     thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
     if (thd.is_operating_gtid_table_implicitly)
@@ -96,7 +96,7 @@ bool System_table_access::open_table(THD &thd, std::string dbstr,
       altered the table.
     */
     ha_rollback_trans(thd, false);
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     thd.restore_backup_open_tables_state(backup);
     thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
     my_error(ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2, MYF(0),
@@ -147,7 +147,7 @@ bool System_table_access::close_table(THD &thd, TABLE *table,
       accessed and updated in the process of closing tables.
     */
     thd.lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
-    close_thread_tables(&thd);
+    close_thread_tables(thd);
     thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
     thd.restore_backup_open_tables_state(backup);
   }

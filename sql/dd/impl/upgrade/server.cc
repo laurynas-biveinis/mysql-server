@@ -1358,7 +1358,7 @@ bool upgrade_system_schemas(THD &thd) {
    * the open tables cache. But not able to, which causes an assert. So we force
    * close everything.
    */
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   close_cached_tables(nullptr, nullptr, false, LONG_TIMEOUT);
 
   return dd::end_transaction(thd, err);

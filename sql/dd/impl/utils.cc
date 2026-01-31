@@ -189,7 +189,7 @@ bool end_transaction(THD &thd, bool error) {
   }
 
   // Close tables etc. and release MDL locks, regardless of error.
-  close_thread_tables(&thd);
+  close_thread_tables(thd);
   thd.mdl_context.release_transactional_locks();
   return error;
 }

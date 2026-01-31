@@ -186,7 +186,7 @@ bool Rpl_sys_table_access::close(bool error, bool ignore_global_read_lock) {
               trans_commit(*m_thd, ignore_global_read_lock);
   }
 
-  close_thread_tables(m_thd);
+  close_thread_tables(*m_thd);
   delete[] m_table_list;
   m_table_list = nullptr;
 

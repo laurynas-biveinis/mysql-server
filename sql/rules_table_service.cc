@@ -104,7 +104,7 @@ Cursor::Cursor(THD *mysql_thd)
       m_replacement_column == ILLEGAL_COLUMN_ID ||
       m_enabled_column == ILLEGAL_COLUMN_ID) {
     trans_rollback_stmt(*m_thd);
-    close_thread_tables(m_thd);
+    close_thread_tables(*m_thd);
 
     /*
       We are never going to use this table, we might as well get rid of the

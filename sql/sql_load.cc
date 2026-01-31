@@ -357,7 +357,7 @@ bool Sql_cmd_load_table::validate_table_for_bulk_load(
 bool Sql_cmd_load_table::rename_table_for_incremental_bulk_load(
     THD *thd, const std::string &schema_name, const std::string &old_table_name,
     const std::string &new_table_name) {
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
 
   Table_ref old_table_ref{};
   old_table_ref.table_name = old_table_name.c_str();
@@ -401,7 +401,7 @@ bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
                        thd->variables.lock_wait_timeout, 0)) {
     return true;
   }
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   original_table_ref->table = nullptr;
   thd->lex->create_info = &info;
   thd->lex->sql_command = SQLCOM_CREATE_TABLE;
@@ -561,12 +561,12 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
         old_table_ref.db = schema_name.c_str();
         old_table_ref.db_length = schema_name.length();
         old_table_ref.alias = old_table_ref.table_name;
-        close_thread_tables(thd);
+        close_thread_tables(*thd);
         mysql_rm_table(thd, &old_table_ref, false, false);
       }
     }
 
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
     // End transaction
     if (success) {
       success = !(trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
@@ -606,7 +606,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
     We need to close the table and reset the table_ref so that it can be
     used to re-open the table after truncate.
   */
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
                    false);
   table_ref->table = nullptr;

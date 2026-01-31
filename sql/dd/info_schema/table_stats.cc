@@ -902,7 +902,7 @@ end:
     For safety reset list of open temporary tables before closing
     all tables open within this Open_tables_state.
    */
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   /*
     Release metadata lock we might have acquired.
     See comment in fill_schema_table_from_frm() for details.

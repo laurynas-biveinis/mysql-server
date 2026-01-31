@@ -1812,7 +1812,7 @@ bool auto_update_table_histograms_from_background_thread(
   Disable_autocommit_guard autocommit_guard(thd);
 
   auto session_guard = create_scope_guard([&]() {
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
     thd->mdl_context.release_transactional_locks();
     write_diagnostics_area_to_error_log(*thd, db_name, table_name);
     cleanup_session_context(*thd);

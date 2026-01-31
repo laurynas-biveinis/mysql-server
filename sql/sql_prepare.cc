@@ -2618,7 +2618,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
 
   m_lex->clear_values_map();
 
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
 
   /*

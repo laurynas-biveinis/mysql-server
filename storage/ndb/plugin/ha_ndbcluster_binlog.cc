@@ -4555,7 +4555,7 @@ class Ndb_binlog_index_table_util {
     thd->variables.option_bits = option_bits;
 
     // Close the tables this thread has opened
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
 
     // Release MDL locks on the opened table
     thd->mdl_context.release_transactional_locks();

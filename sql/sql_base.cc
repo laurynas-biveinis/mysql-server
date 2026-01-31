@@ -1588,19 +1588,19 @@ static bool belongs_to_dd_table(const Table_ref *tl) {
     leave prelocked mode if needed.
 */
 
-void close_thread_tables(THD *thd) {
+void close_thread_tables(THD &thd) {
   DBUG_TRACE;
 
 #ifdef EXTRA_DEBUG
   DBUG_PRINT("tcache", ("open tables:"));
-  for (TABLE *table = thd->open_tables; table; table = table->next)
+  for (auto *table = thd.open_tables; table; table = table->next)
     DBUG_PRINT("tcache", ("table: '%s'.'%s' %p", table->s->db.str,
                           table->s->table_name.str, table));
 #endif
 
 #if defined(ENABLED_DEBUG_SYNC)
   /* debug_sync may not be initialized for some slave threads */
-  if (thd->debug_sync_control) DEBUG_SYNC(thd, "before_close_thread_tables");
+  if (thd.debug_sync_control) DEBUG_SYNC(&thd, "before_close_thread_tables");
 #endif
 
   // TODO: dd::Transaction_impl::end() does merge DD transaction into
@@ -1615,17 +1615,17 @@ void close_thread_tables(THD *thd) {
   // Alik and myself plan to comment this assert for now temporarily
   // and address this TODO asap.
   //
-  // assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-  //            thd->in_sub_stmt ||
-  //            (thd->state_flags & Open_tables_state::BACKUPS_AVAIL));
+  // assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+  //            thd.in_sub_stmt ||
+  //            (thd.state_flags & Open_tables_state::BACKUPS_AVAIL));
 
   /* Detach MERGE children after every statement. Even under LOCK TABLES. */
-  for (TABLE *table = thd->open_tables; table; table = table->next) {
+  for (auto *table = thd.open_tables; table; table = table->next) {
     /* Table might be in use by some outer statement. */
     DBUG_PRINT("tcache", ("table: '%s'  query_id: %lu",
                           table->s->table_name.str, (ulong)table->query_id));
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES ||
-        table->query_id == thd->query_id) {
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES ||
+        table->query_id == thd.query_id) {
       assert(table->file);
       if (table->db_stat) table->file->ha_extra(HA_EXTRA_DETACH_CHILDREN);
       table->cleanup_value_generator_items();
@@ -1636,18 +1636,18 @@ void close_thread_tables(THD *thd) {
   /*
     Mark all temporary tables used by this statement as free for reuse.
   */
-  mark_temp_tables_as_free_for_reuse(*thd);
+  mark_temp_tables_as_free_for_reuse(thd);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /*
       If we have
       1) Implicitly opened some DD tables that belong to IS system
          view executed in LOCK TABLE mode, then we should close them now.
       2) Close P_S tables opened implicitly under LOCK TABLE mode.
     */
-    if (in_LTM(*thd)) {
-      for (TABLE **prev = &thd->open_tables; *prev;) {
-        TABLE *table = *prev;
+    if (in_LTM(thd)) {
+      for (auto **prev = &thd.open_tables; *prev;) {
+        auto *table = *prev;
 
         /* Ignore tables locked explicitly by LOCK TABLE. */
         if (!table->pos_in_locked_tables) {
@@ -1660,9 +1660,9 @@ void close_thread_tables(THD *thd) {
             OR
             - Close P_S tables unless the query is inside of a SP/trigger.
           */
-          Table_ref *tbl_list = table->pos_in_table_list;
-          if (!thd->in_sub_stmt && (belongs_to_dd_table(tbl_list) ||
-                                    belongs_to_p_s(table->pos_in_table_list))) {
+          auto *tbl_list = table->pos_in_table_list;
+          if (!thd.in_sub_stmt && (belongs_to_dd_table(tbl_list) ||
+                                   belongs_to_p_s(table->pos_in_table_list))) {
             if (!table->s->tmp_table) {
               table->file->ha_index_or_rnd_end();
               table->set_keyread(false);
@@ -1674,8 +1674,8 @@ void close_thread_tables(THD *thd) {
                 if we have really requested lock and then unlock.
                */
               if (table->file->get_lock_type() != F_UNLCK)
-                table->file->ha_external_lock(thd, F_UNLCK);
-              close_thread_table(*thd, prev);
+                table->file->ha_external_lock(&thd, F_UNLCK);
+              close_thread_table(thd, prev);
               continue;
             }
           }
@@ -1685,7 +1685,7 @@ void close_thread_tables(THD *thd) {
     }
 
     /* Ensure we are calling ha_reset() for all used tables */
-    mark_used_tables_as_free_for_reuse(*thd, thd->open_tables);
+    mark_used_tables_as_free_for_reuse(thd, thd.open_tables);
 
     /*
       Mark this statement as one that has "unlocked" its tables.
@@ -1693,7 +1693,7 @@ void close_thread_tables(THD *thd) {
       any statement which passed through close_thread_tables() as
       such.
     */
-    thd->lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
+    thd.lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
 
     /*
       We are under simple LOCK TABLES or we're inside a sub-statement
@@ -1704,24 +1704,24 @@ void close_thread_tables(THD *thd) {
       failing to "open" all tables required for statement execution)
       we will exit this function a few lines below.
     */
-    if (!thd->lex->requires_prelocking()) return;
+    if (!thd.lex->requires_prelocking()) return;
 
     /*
       We are in the top-level statement of a prelocked statement,
       so we have to leave the prelocked mode now with doing implicit
       UNLOCK TABLES if needed.
     */
-    if (thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)
-      thd->locked_tables_mode = LTM_LOCK_TABLES;
+    if (thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)
+      thd.locked_tables_mode = LTM_LOCK_TABLES;
 
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES) return;
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES) return;
 
-    thd->leave_locked_tables_mode();
+    thd.leave_locked_tables_mode();
 
     /* Fallthrough */
   }
 
-  if (thd->lock) {
+  if (thd.lock) {
     /*
       For RBR we flush the pending event just before we unlock all the
       tables.  This means that we are at the end of a topmost
@@ -1731,18 +1731,18 @@ void close_thread_tables(THD *thd) {
       handled either before writing a query log event (inside
       binlog_query()) or when preparing a pending event.
      */
-    (void)thd->binlog_flush_pending_rows_event(true);
-    mysql_unlock_tables(thd, thd->lock);
-    thd->lock = nullptr;
+    (void)thd.binlog_flush_pending_rows_event(true);
+    mysql_unlock_tables(&thd, thd.lock);
+    thd.lock = nullptr;
   }
 
-  thd->lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_NOT_LOCKED;
 
   /*
     Closing a MERGE child before the parent would be fatal if the
     other thread tries to abort the MERGE lock in between.
   */
-  if (thd->open_tables) close_open_tables(*thd);
+  if (thd.open_tables) close_open_tables(thd);
 }
 
 /**
@@ -6831,7 +6831,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
 end:
   if (table == nullptr) {
     if (!thd->in_sub_stmt) trans_rollback_stmt(*thd);
-    close_thread_tables(thd);
+    close_thread_tables(*thd);
   }
   return table;
 }
@@ -6893,7 +6893,7 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
 err:
   // Rollback the statement execution done so far
   if (!thd->in_sub_stmt) trans_rollback_stmt(*thd);
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   /* Don't keep locks for a failed statement. */
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
   return true;
@@ -7206,7 +7206,7 @@ end:
   assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
          (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) ||
          thd->in_sub_stmt);
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   /* Don't keep locks for a failed statement. */
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
 
@@ -7567,7 +7567,7 @@ void close_tables_for_reopen(THD *thd, Table_ref **tables,
   */
   assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
          (thd->state_flags & Open_tables_state::BACKUPS_AVAIL));
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   thd->mdl_context.rollback_to_savepoint(start_of_statement_svp);
 }
 
@@ -10829,7 +10829,7 @@ void close_trans_system_tables(THD *thd) { thd->end_attachable_transaction(); }
 void close_mysql_tables(THD *thd) {
   /* No need to commit/rollback statement transaction, it's not started. */
   assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   thd->mdl_context.release_transactional_locks();
 }
 
@@ -10884,7 +10884,7 @@ void close_log_table(THD *thd, Open_tables_backup *backup) {
     accessed and updated in the process of closing tables.
   */
   thd->lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
-  close_thread_tables(thd);
+  close_thread_tables(*thd);
   thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
   thd->restore_backup_open_tables_state(backup);
 }

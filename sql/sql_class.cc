@@ -553,7 +553,7 @@ THD::Attachable_trx::~Attachable_trx() {
 
   // Close all the tables that are open till now.
 
-  close_thread_tables(m_thd);
+  close_thread_tables(*m_thd);
 
   // Cleanup connection specific state which was created for attachable
   // transaction (for InnoDB removes cached transaction object).
