@@ -7268,7 +7268,7 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_F(MakeHypergraphTest, TraceBuffer) {
   TraceGuard trace(m_thd);
   for (size_t i = 0; i < TraceBuffer::kSegmentSize * 2; i++) {
-    Trace(m_thd) << 'X';
+    Trace(*m_thd) << 'X';
     if (i % TraceBuffer::kSegmentSize == 0 ||
         i % TraceBuffer::kSegmentSize == 1 ||
         i % TraceBuffer::kSegmentSize == TraceBuffer::kSegmentSize - 1) {
@@ -7301,7 +7301,7 @@ TEST_F(MakeHypergraphTest, TraceLimit) {
 
   // Add the messages.
   for (int64_t i = 0; i < message_count; i++) {
-    Trace(m_thd) << std::to_address(message.cbegin());
+    Trace(*m_thd) << std::to_address(message.cbegin());
   }
 
   TraceBuffer &buffer{m_thd->opt_trace.unstructured_trace()->contents()};

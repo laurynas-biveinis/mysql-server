@@ -1112,8 +1112,8 @@ AggregateRowEstimator::AggregateRowEstimator(THD &thd, TermArray terms)
           }
 
           m_prefixes.push_back(new (thd.mem_root) Prefix({key, key_part_no}));
-          if (TraceStarted(&thd)) {
-            Trace(&thd) << "Adding prefix: " << m_prefixes.back()->Print()
+          if (TraceStarted(thd)) {
+            Trace(thd) << "Adding prefix: " << m_prefixes.back()->Print()
                         << "\n";
           }
         }
@@ -1155,8 +1155,8 @@ double AggregateRowEstimator::MakeNextEstimate(THD &thd) {
         // some earlier key. We can thus only use the prefix 0..key_part_no of
         // this key.
         const Prefix shortened_prefix{prefix->m_key, key_part_no};
-        if (TraceStarted(&thd)) {
-          Trace(&thd) << "Shortening prefix " << prefix->Print() << "\n  into  "
+        if (TraceStarted(thd)) {
+          Trace(thd) << "Shortening prefix " << prefix->Print() << "\n  into  "
                       << shortened_prefix.Print() << ",\n  since field '"
                       << field->field_name
                       << "' is already covered by an earlier estimate.\n";
@@ -1186,8 +1186,8 @@ double AggregateRowEstimator::MakeNextEstimate(THD &thd) {
           prefix->m_key->table->file->stats.records /
           prefix->m_key->records_per_key(prefix->m_length - 1);
 
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << "Choosing longest prefix " << prefix->Print()
+      if (TraceStarted(thd)) {
+        Trace(thd) << "Choosing longest prefix " << prefix->Print()
                     << " with estimated distinct values: "
                     << StringPrintf("%.1f", row_estimate) << "\n";
       }
@@ -1325,8 +1325,8 @@ double EstimateDistinctRowsFromStatistics(THD &thd, TermArray terms,
           // Make an estimate from the table row count.
           distinct_values = std::sqrt(field->table->file->stats.records);
 
-          if (TraceStarted(&thd)) {
-            Trace(&thd) << StringPrintf(
+          if (TraceStarted(thd)) {
+            Trace(thd) << StringPrintf(
                 "Estimating %.1f distinct values for field '%s'"
                 " from table size.\n",
                 distinct_values, field->field_name);
@@ -1342,8 +1342,8 @@ double EstimateDistinctRowsFromStatistics(THD &thd, TermArray terms,
             ++distinct_values;
           }
 
-          if (TraceStarted(&thd)) {
-            Trace(&thd) << StringPrintf(
+          if (TraceStarted(thd)) {
+            Trace(thd) << StringPrintf(
                 "Estimating %.1f distinct values for field '%s'"
                 " from histogram.\n",
                 distinct_values, field->field_name);
@@ -1381,8 +1381,8 @@ double EstimateDistinctRowsFromStatistics(THD &thd, TermArray terms,
     output_rows = std::min(output_rows, child_rows);
   }
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "Estimating " << non_field_values << " distinct values for "
+  if (TraceStarted(thd)) {
+    Trace(thd) << "Estimating " << non_field_values << " distinct values for "
                 << remaining_term_cnt << " non-field terms and " << output_rows
                 << " in total.\n";
   }
@@ -1478,8 +1478,8 @@ double EstimateRollupRowsAdvanced(THD &thd, double aggregate_rows,
   while (terms.size() > 1) {
     terms = terms.first(terms.size() - 1);
 
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << StringPrintf(
+    if (TraceStarted(thd)) {
+      Trace(thd) << StringPrintf(
           "\nEstimating row count for ROLLUP on %zu terms.\n", terms.size());
     }
     rollup_rows +=
@@ -1524,8 +1524,8 @@ double EstimateAggregateRows(THD &thd, const AccessPath *child,
 
   // The aggregation terms.
   TermArray terms = GetAggregationTerms(*query_block->join);
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(
         "\nEstimating row count for aggregation on %zu terms.\n", terms.size());
   }
 

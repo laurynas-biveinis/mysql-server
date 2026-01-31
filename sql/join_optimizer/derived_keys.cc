@@ -390,26 +390,26 @@ static void TraceDerivedKeys(THD &thd, const Table_ref *table_ref) {
 
   if (share.keys > 0) {
     if (table_ref->common_table_expr() == nullptr) {
-      Trace(&thd) << "Keys for derived table '" << table_ref->alias
+      Trace(thd) << "Keys for derived table '" << table_ref->alias
                   << "' considered during planning':\n";
     } else {
       // For CTEs there is a single TABLE_SHARE common to all aliases. So we
       // use the name of the CTE rather than the first alias.
-      Trace(&thd) << "Keys for CTE '" << table_ref->table_name
+      Trace(thd) << "Keys for CTE '" << table_ref->table_name
                   << "' considered during planning':\n";
     }
 
     for (const auto &key : Bounds_checked_array(share.key_info, share.keys)) {
-      Trace(&thd) << " - " << key.name << " : {";
+      Trace(thd) << " - " << key.name << " : {";
 
       for (uint i = 0; i < key.actual_key_parts; i++) {
         if (i > 0) {
-          Trace(&thd) << ", ";
+          Trace(thd) << ", ";
         }
-        Trace(&thd) << "'" << key.key_part[i].field->field_name << "'";
+        Trace(thd) << "'" << key.key_part[i].field->field_name << "'";
       }
 
-      Trace(&thd) << "}\n";
+      Trace(thd) << "}\n";
     }
   }
 }
@@ -432,7 +432,7 @@ void FinalizeDerivedKeys(THD &thd, const Query_block &query_block,
         table_ref->table->s->keys > 0 &&
         std::find(processed_shares.cbegin(), processed_shares.cend(),
                   table_ref->table->s) == processed_shares.cend()) {
-      if (TraceStarted(&thd)) {
+      if (TraceStarted(thd)) {
         TraceDerivedKeys(thd, table_ref);
       }
 

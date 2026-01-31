@@ -1371,8 +1371,8 @@ bool AddJoinConditionPossiblyWithRewrite(THD &thd, RelationalExpression *expr,
     }
 
     expr->join_conditions.push_back(cond);
-    if (TraceStarted(&thd) && allowed != AssociativeRewritesAllowed::ANY) {
-      Trace(&thd) << StringPrintf(
+    if (TraceStarted(thd) && allowed != AssociativeRewritesAllowed::ANY) {
+      Trace(thd) << StringPrintf(
           "- applied associativity%s to better push condition %s\n",
           used_commutativity ? " and commutativity" : "",
           ItemToString(cond).c_str());
@@ -1773,8 +1773,8 @@ void PushDownCondition(THD &thd, Item *cond, RelationalExpression *expr,
       if (IsMultipleEquals(cond)) {
         // Some of these may induce cycles and some may not.
         // We need to split and push them separately.
-        if (TraceStarted(&thd)) {
-          Trace(&thd) << StringPrintf(
+        if (TraceStarted(thd)) {
+          Trace(thd) << StringPrintf(
               "- condition %s may induce hypergraph cycles, splitting\n",
               ItemToString(cond).c_str());
         }
@@ -1789,8 +1789,8 @@ void PushDownCondition(THD &thd, Item *cond, RelationalExpression *expr,
                             cycle_inducing_edges, remaining_parts);
         }
       } else {
-        if (TraceStarted(&thd)) {
-          Trace(&thd) << StringPrintf(
+        if (TraceStarted(thd)) {
+          Trace(thd) << StringPrintf(
               "- condition %s induces a hypergraph cycle\n",
               ItemToString(cond).c_str());
         }
@@ -1802,8 +1802,8 @@ void PushDownCondition(THD &thd, Item *cond, RelationalExpression *expr,
       }
       return;
     }
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << StringPrintf(
+    if (TraceStarted(thd)) {
+      Trace(thd) << StringPrintf(
           "- condition %s makes join reference more relations, "
           "but could not do anything about it\n",
           ItemToString(cond).c_str());
@@ -3064,19 +3064,19 @@ int AddPredicate(THD &thd, Item *condition,
 
   graph->predicates.push_back(std::move(pred));
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf("Total eligibility set for %s: {",
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf("Total eligibility set for %s: {",
                                ItemToString(condition).c_str());
     bool first = true;
     for (auto *tl = graph->query_block()->leaf_tables; tl != nullptr;
          tl = tl->next_leaf) {
       if (tl->map() & total_eligibility_set) {
-        if (!first) Trace(&thd) << ',';
-        Trace(&thd) << tl->alias;
+        if (!first) Trace(thd) << ',';
+        Trace(thd) << tl->alias;
         first = false;
       }
     }
-    Trace(&thd) << "}\n";
+    Trace(thd) << "}\n";
   }
 
   return graph->predicates.size() - 1;
@@ -3516,8 +3516,8 @@ void CompleteFullMeshForMultipleEqualities(
 void EstimateJoinConditionSelectivities(THD &thd, JoinHypergraph *graph) {
   for (auto &edge : graph->edges) {
     auto &expr = *edge.expr;
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << StringPrintf("Selectivity of join %s:\n",
+    if (TraceStarted(thd)) {
+      Trace(thd) << StringPrintf("Selectivity of join %s:\n",
                                  GenerateExpressionLabel(&expr).c_str());
     }
     double join_selectivity = 1.0;
@@ -3720,8 +3720,8 @@ bool MakeSingleTableHypergraph(THD &thd, const Query_block *query_block,
     SortPredicates(graph->predicates.begin(), graph->predicates.end());
   }
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
   }
 
   return false;
@@ -3801,11 +3801,11 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
                         bool *where_is_always_false) {
   const auto *query_block = graph->query_block();
 
-  if (TraceStarted(&thd)) {
+  if (TraceStarted(thd)) {
     // TODO(sgunders): Do we want to keep this in the trace indefinitely?
     // It's only useful for debugging, not as much for understanding what's
     // going on.
-    Trace(&thd) << "Join list after simplification:\n"
+    Trace(thd) << "Join list after simplification:\n"
                << PrintJoinList(query_block->m_table_nest, /*level=*/0) << "\n";
   }
 
@@ -3829,17 +3829,17 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
   FlattenInnerJoins(root);
 
   const auto *join = query_block->join;
-  if (TraceStarted(&thd)) {
+  if (TraceStarted(thd)) {
     // TODO(sgunders): Same question as above; perhaps the version after
     // pushdown is sufficient.
-    Trace(&thd) << StringPrintf(
+    Trace(thd) << StringPrintf(
                       "Made this relational tree; WHERE condition is %s:\n",
                       ItemToString(join->where_cond).c_str())
                << PrintRelationalExpression(root, 0) << "\n";
   }
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf("Pushing conditions down.\n");
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf("Pushing conditions down.\n");
   }
 
   Mem_root_array<Item *> table_filters(thd.mem_root);
@@ -3905,8 +3905,8 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
   FindConditionsUsedTables(thd, root);
   MakeHashJoinConditions(thd, root);
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(
                       "\nAfter pushdown; remaining WHERE conditions are %s, "
                       "table filters are %s:\n",
                       ItemsToString(where_conditions).c_str(),
@@ -3948,8 +3948,8 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
     }
   });
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << companion_collection.ToString();
+  if (TraceStarted(thd)) {
+    Trace(thd) << companion_collection.ToString();
   }
 
   // Construct the hypergraph from the relational expression.
@@ -4062,19 +4062,19 @@ bool MakeJoinHypergraph(THD &thd, JoinHypergraph *graph,
   SortPredicates(graph->predicates.begin() + num_cycle_predicates,
                  graph->predicates.end());
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nConstructed hypergraph:\n" << PrintDottyHypergraph(*graph);
 
     if (DEBUGGING_DPHYP) {
       // DPhyp printouts talk mainly about R1, R2, etc., so if debugging
       // the algorithm, it is useful to have a link to the table names.
-      Trace(&thd) << "Node mappings, for reference:\n";
+      Trace(thd) << "Node mappings, for reference:\n";
       for (size_t i = 0; i < graph->nodes.size(); ++i) {
-        Trace(&thd) << StringPrintf("  R%zu = %s\n", i + 1,
+        Trace(thd) << StringPrintf("  R%zu = %s\n", i + 1,
                                    graph->nodes[i].table()->alias);
       }
     }
-    Trace(&thd) << "\n";
+    Trace(thd) << "\n";
   }
 
   return false;

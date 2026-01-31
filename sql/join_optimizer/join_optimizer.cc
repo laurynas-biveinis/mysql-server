@@ -976,22 +976,22 @@ void SetNumOutputRowsAfterFilter(AccessPath *path, double output_rows) {
 void CostingReceiver::TraceAccessPaths(NodeMap nodes) {
   auto it = m_access_paths.find(nodes);
   if (it == m_access_paths.end()) {
-    Trace(m_thd) << " - " << PrintSet(nodes)
+    Trace(*m_thd) << " - " << PrintSet(nodes)
                  << " has no access paths (this should not normally happen)\n";
     return;
   }
 
-  Trace(m_thd) << " - current access paths for " << PrintSet(nodes) << ": ";
+  Trace(*m_thd) << " - current access paths for " << PrintSet(nodes) << ": ";
 
   bool first = true;
   for (AccessPath *path : it->second.paths) {
     if (!first) {
-      Trace(m_thd) << ", ";
+      Trace(*m_thd) << ", ";
     }
-    Trace(m_thd) << PrintAccessPath(*m_thd, *path, *m_graph, "");
+    Trace(*m_thd) << PrintAccessPath(*m_thd, *path, *m_graph, "");
     first = false;
   }
-  Trace(m_thd) << ")\n";
+  Trace(*m_thd) << ")\n";
 }
 
 /**
@@ -1304,15 +1304,15 @@ RefAccessBuilder::AnalyzePredicates(
       return {};
     }
     if (subsumes) {
-      if (TraceStarted(thd())) {
-        Trace(thd()) << " - " << ItemToString(pred.condition)
+      if (TraceStarted(*thd())) {
+        Trace(*thd()) << " - " << ItemToString(pred.condition)
                      << " is subsumed by ref access on " << m_table->alias
                      << "." << keypart.field->field_name << "\n";
       }
       subsumed_predicates.SetBit(i);
     } else {
-      if (TraceStarted(thd())) {
-        Trace(thd()) << " - " << ItemToString(pred.condition)
+      if (TraceStarted(*thd())) {
+        Trace(*thd()) << " - " << ItemToString(pred.condition)
                      << " is not fully subsumed by ref access on "
                      << m_table->alias << "." << keypart.field->field_name
                      << ", keeping\n";
@@ -1446,8 +1446,8 @@ ProposeResult RefAccessBuilder::ProposePath() const {
 
   if (key_match.matched_keyparts < usable_keyparts &&
       (m_table->file->index_flags(m_key_idx, 0, false) & HA_ONLY_WHOLE_INDEX)) {
-    if (TraceStarted(thd())) {
-      Trace(thd()) << " - " << key->name
+    if (TraceStarted(*thd())) {
+      Trace(*thd()) << " - " << key->name
                    << " is whole-key only, and we could only match "
                    << key_match.matched_keyparts << "/" << usable_keyparts
                    << " key parts for ref access\n";
@@ -1455,14 +1455,14 @@ ProposeResult RefAccessBuilder::ProposePath() const {
     return ProposeResult::kNoPathFound;
   }
 
-  if (TraceStarted(thd())) {
+  if (TraceStarted(*thd())) {
     if (key_match.matched_keyparts < usable_keyparts) {
-      Trace(thd()) << " - " << key->name
+      Trace(*thd()) << " - " << key->name
                    << " is applicable for ref access (using "
                    << key_match.matched_keyparts << "/" << usable_keyparts
                    << " key parts only)\n";
     } else {
-      Trace(thd()) << " - " << key->name << " is applicable for ref access\n";
+      Trace(*thd()) << " - " << key->name << " is applicable for ref access\n";
     }
   }
 
@@ -1602,7 +1602,7 @@ CostingReceiver::FindRangeScansResult CostingReceiver::FindRangeScans(
 
   ProposeZeroRowsAccessPath(node_idx);
 
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     TraceAccessPaths(TableBitmap(node_idx));
   }
 
@@ -1752,8 +1752,8 @@ bool CostingReceiver::FoundSingleNode(int node_idx) {
   TABLE *const table = m_graph->nodes[node_idx].table();
   Table_ref *const tl = table->pos_in_table_list;
 
-  if (TraceStarted(m_thd)) {
-    Trace(m_thd) << "\nFound node " << table->alias
+  if (TraceStarted(*m_thd)) {
+    Trace(*m_thd) << "\nFound node " << table->alias
                  << " [rows=" << table->file->stats.records << "]\n";
   }
   const bool force_index_merge = hint_table_state(
@@ -1776,7 +1776,7 @@ bool CostingReceiver::FoundSingleNode(int node_idx) {
     // better. Returning early to reduce time spent planning the query, which is
     // especially beneficial for point selects.
     if (found_eq_ref) {
-      if (TraceStarted(m_thd)) {
+      if (TraceStarted(*m_thd)) {
         TraceAccessPaths(TableBitmap(node_idx));
       }
       return false;
@@ -1823,7 +1823,7 @@ bool CostingReceiver::FoundSingleNode(int node_idx) {
     if (ProposeTableScan(table, node_idx, range_result.row_estimate)) {
       return true;
     }
-    if (TraceStarted(m_thd)) {
+    if (TraceStarted(*m_thd)) {
       TraceAccessPaths(TableBitmap(node_idx));
     }
     return false;
@@ -1892,7 +1892,7 @@ bool CostingReceiver::FoundSingleNode(int node_idx) {
     }
   }
 
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     TraceAccessPaths(TableBitmap(node_idx));
   }
   return false;
@@ -2218,24 +2218,24 @@ double EstimateOutputRowsFromRangeTree(
       remaining_predicates.ClearBit(predicate_idx);
     }
 
-    if (TraceStarted(&thd)) {
+    if (TraceStarted(thd)) {
       const unsigned keynr = param.real_keynr[best_scan->idx];
       auto *key = &param.table->key_info[keynr];
-      Trace(&thd) << StringPrintf(
+      Trace(thd) << StringPrintf(
           " - using selectivity %.3f (%llu rows) from range scan on index %s "
           "to cover ",
           best_selectivity, best_scan->num_rows, key->name);
       bool first = true;
       for (int predicate_idx : BitsSetIn(best_scan->predicates.applied())) {
         if (!first) {
-          Trace(&thd) << " AND ";
+          Trace(thd) << " AND ";
         }
         first = false;
-        Trace(&thd) << "("
+        Trace(thd) << "("
                     << ItemToString(graph.predicates[predicate_idx].condition)
                     << ")";
       }
-      Trace(&thd) << "\n";
+      Trace(thd) << "\n";
     }
   }
 
@@ -2255,8 +2255,8 @@ double EstimateOutputRowsFromRangeTree(
       const double merge_selectivity =
           (rows > total_rows) ? 1.0 : (rows / total_rows);
       selectivity *= merge_selectivity;
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << StringPrintf(
+      if (TraceStarted(thd)) {
+        Trace(thd) << StringPrintf(
             " - using selectivity %.3f (%.3f rows) from index merge scan "
             "to cover %s\n",
             merge_selectivity, rows,
@@ -2266,8 +2266,8 @@ double EstimateOutputRowsFromRangeTree(
       break;
     }
     if (!imerge_found) {
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << StringPrintf(
+      if (TraceStarted(thd)) {
+        Trace(thd) << StringPrintf(
             " - using existing selectivity %.3f from outside range scan "
             "to cover %s\n",
             graph.predicates[predicate_idx].selectivity,
@@ -2657,7 +2657,7 @@ void CostingReceiver::ProposeRangeScans(
           num_output_rows_after_filter, &new_path, &new_fd_set);
 
       string description_for_trace;
-      if (TraceStarted(m_thd)) {
+      if (TraceStarted(*m_thd)) {
         description_for_trace = string(key->name) + " range";
       }
       ProposeAccessPathWithOrderings(
@@ -2731,7 +2731,7 @@ void CostingReceiver::ProposeRangeScans(
             num_output_rows_after_filter, &new_path, &new_fd_set);
 
         string description_for_trace;
-        if (TraceStarted(m_thd)) {
+        if (TraceStarted(*m_thd)) {
           description_for_trace = string(key->name) + " ordered range";
         }
         auto access_path_it = m_access_paths.find(TableBitmap(node_idx));
@@ -3153,7 +3153,7 @@ void CostingReceiver::ProposeRowIdOrderedIntersect(
       ror_intersect_path.filter_predicates, m_graph->materializable_predicates);
   // Add some trace info.
   string description_for_trace;
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     for (AccessPath *path : *ror_intersect_path.rowid_intersection().children) {
       description_for_trace +=
           string(param->table->key_info[path->index_range_scan().index].name) +
@@ -3294,7 +3294,7 @@ void CostingReceiver::ProposeRowIdOrderedUnion(
                                             m_graph->materializable_predicates);
   // Add some trace info.
   string description_for_trace;
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     for (AccessPath *path : *ror_union_path.rowid_union().children) {
       if (path->type == AccessPath::ROWID_INTERSECTION) {
         description_for_trace += "[";
@@ -3513,7 +3513,7 @@ void CostingReceiver::ProposeIndexMerge(
                                             m_graph->materializable_predicates);
   // Add some trace info.
   string description_for_trace;
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     for (AccessPath *path : *imerge_path.index_merge().children) {
       description_for_trace +=
           string(param->table->key_info[path->index_range_scan().index].name) +
@@ -4693,18 +4693,18 @@ bool CostingReceiver::evaluate_secondary_engine_optimizer_state_request() {
           /*current_num_sg_pairs = */ m_num_seen_subgraph_pairs,
           /*current_sg_pairs_limit = */ m_subgraph_pair_limit,
           /*is_root_ap=*/false,
-          /*trace = */ TraceStarted(m_thd) ? &secondary_trace : nullptr);
+          /*trace = */ TraceStarted(*m_thd) ? &secondary_trace : nullptr);
 
-  if (TraceStarted(m_thd)) {
-    Trace(m_thd) << secondary_trace;
+  if (TraceStarted(*m_thd)) {
+    Trace(*m_thd) << secondary_trace;
   }
   m_use_secondary_engine_plan_limiting = restart_parameters.is_enabled;
   switch (restart_parameters.secondary_engine_optimizer_request) {
     case SecondaryEngineGraphSimplificationRequest::kRestart: {
       m_subgraph_pair_limit = restart_parameters.subgraph_pair_limit;
       DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-        if (TraceStarted(m_thd) && m_subgraph_pair_limit > 0) {
-          Trace(m_thd) << "Hypergraph non zero SG pairs requested"
+        if (TraceStarted(*m_thd) && m_subgraph_pair_limit > 0) {
+          Trace(*m_thd) << "Hypergraph non zero SG pairs requested"
                        << "\n";
         }
       });
@@ -4825,8 +4825,8 @@ bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
     /* Bail out; we're going to be needing graph simplification,
      * which the caller will handle for us. */
     DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-      if (TraceStarted(m_thd)) {
-        Trace(m_thd) << "Hypergraph SG pairs requested were "
+      if (TraceStarted(*m_thd)) {
+        Trace(*m_thd) << "Hypergraph SG pairs requested were "
                      << m_subgraph_pair_limit << "\n";
       }
     });
@@ -5051,7 +5051,7 @@ bool CostingReceiver::FoundSubgraphPair(NodeMap left, NodeMap right,
     }
   }
 
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     TraceAccessPaths(left | right);
   }
   return false;
@@ -5422,8 +5422,8 @@ void CostingReceiver::ProposeHashJoin(
       std::max(left_path->safe_for_rowid, right_path->safe_for_rowid);
 
   // Only trace once; the rest ought to be identical.
-  if (TraceStarted(m_thd) && !*wrote_trace) {
-    Trace(m_thd) << PrintSubgraphHeader(edge, join_path, left, right);
+  if (TraceStarted(*m_thd) && !*wrote_trace) {
+    Trace(*m_thd) << PrintSubgraphHeader(edge, join_path, left, right);
     *wrote_trace = true;
   }
 
@@ -6069,8 +6069,8 @@ void CostingReceiver::ProposeNestedLoopJoin(
   }
 
   // Only trace once; the rest ought to be identical.
-  if (TraceStarted(m_thd) && !*wrote_trace) {
-    Trace(m_thd) << PrintSubgraphHeader(edge, join_path, left, right);
+  if (TraceStarted(*m_thd) && !*wrote_trace) {
+    Trace(*m_thd) << PrintSubgraphHeader(edge, join_path, left, right);
     *wrote_trace = true;
   }
 
@@ -6085,7 +6085,7 @@ void CostingReceiver::ProposeNestedLoopJoin(
                                                     new_fd_set | filter_fd_set);
 
     const char *description_for_trace = "";
-    if (TraceStarted(m_thd)) {
+    if (TraceStarted(*m_thd)) {
       if (materialize_subqueries && rewrite_semi_to_inner) {
         description_for_trace = "dedup to inner nested loop, mat. subq";
       } else if (rewrite_semi_to_inner) {
@@ -6140,8 +6140,8 @@ double CostingReceiver::FindAlreadyAppliedSelectivity(const JoinPredicate *edge,
         } else if (RedundantThroughSargable(
                        properties.redundant_against_sargable_predicates,
                        left_path, right_path, left, right)) {
-          if (TraceStarted(m_thd)) {
-            Trace(m_thd)
+          if (TraceStarted(*m_thd)) {
+            Trace(*m_thd)
                 << " - " << PrintAccessPath(*m_thd, *right_path, *m_graph, "")
                 << " has a sargable predicate that is redundant with our join "
                    "predicate, skipping\n";
@@ -6569,8 +6569,8 @@ AccessPath *CostingReceiver::ProposeAccessPath(
          path->signature > 0 ||
          !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
   if (existing_paths->empty()) {
-    if (TraceStarted(m_thd)) {
-      Trace(m_thd) << " - "
+    if (TraceStarted(*m_thd)) {
+      Trace(*m_thd) << " - "
                    << PrintAccessPath(*m_thd, *path, *m_graph,
                                       description_for_trace)
                    << " is first alternative, keeping\n";
@@ -6597,7 +6597,7 @@ AccessPath *CostingReceiver::ProposeAccessPath(
       m_graph->has_reordered_left_joins || has_clamped_multipart_eq_ref ||
       has_semijoin_with_possibly_clamped_child ||
       m_graph->has_estimates_from_secondary_engine;
-  bool verify_consistency = TraceStarted(m_thd);
+  bool verify_consistency = TraceStarted(*m_thd);
 #ifndef NDEBUG
   if (!has_known_row_count_inconsistency_bugs) {
     // Assert that we are consistent, even if we are not tracing.
@@ -6641,16 +6641,16 @@ AccessPath *CostingReceiver::ProposeAccessPath(
       if (other_path->parameter_tables == 0 &&
           (other_path->num_output_rows() < path->num_output_rows() * 0.9 ||
            other_path->num_output_rows() > path->num_output_rows() * 1.1)) {
-        if (TraceStarted(m_thd)) {
-          Trace(m_thd) << " - WARNING: "
+        if (TraceStarted(*m_thd)) {
+          Trace(*m_thd) << " - WARNING: "
                        << PrintAccessPath(*m_thd, *path, *m_graph, "")
                        << " has inconsistent row counts with "
                        << PrintAccessPath(*m_thd, *other_path, *m_graph, "")
                        << ".";
           if (has_known_row_count_inconsistency_bugs) {
-            Trace(m_thd) << "\n   This is a bug, but probably a known one.\n";
+            Trace(*m_thd) << "\n   This is a bug, but probably a known one.\n";
           } else {
-            Trace(m_thd) << " This is a bug.\n";
+            Trace(*m_thd) << " This is a bug.\n";
           }
         }
 #ifndef NDEBUG
@@ -6676,8 +6676,8 @@ AccessPath *CostingReceiver::ProposeAccessPath(
     }
     if (result == PathComparisonResult::IDENTICAL ||
         result == PathComparisonResult::SECOND_DOMINATES) {
-      if (TraceStarted(m_thd)) {
-        Trace(m_thd) << " - "
+      if (TraceStarted(*m_thd)) {
+        Trace(*m_thd) << " - "
                      << PrintAccessPath(*m_thd, *path, *m_graph,
                                         description_for_trace)
                      << " is not better than existing path "
@@ -6709,8 +6709,8 @@ AccessPath *CostingReceiver::ProposeAccessPath(
          path->signature > 0 ||
          !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
   if (insert_position == nullptr) {
-    if (TraceStarted(m_thd)) {
-      Trace(m_thd) << " - "
+    if (TraceStarted(*m_thd)) {
+      Trace(*m_thd) << " - "
                    << PrintAccessPath(*m_thd, *path, *m_graph,
                                       description_for_trace)
                    << " is potential alternative, keeping\n";
@@ -6725,24 +6725,24 @@ AccessPath *CostingReceiver::ProposeAccessPath(
     return insert_position;
   }
 
-  if (TraceStarted(m_thd)) {
+  if (TraceStarted(*m_thd)) {
     if (existing_paths->size() == 1) {  // Only one left.
       if (num_dominated == 1) {
-        Trace(m_thd) << " - "
+        Trace(*m_thd) << " - "
                      << PrintAccessPath(*m_thd, *path, *m_graph,
                                         description_for_trace)
                      << " is better than previous "
                      << PrintAccessPath(*m_thd, *insert_position, *m_graph, "")
                      << ", replacing\n";
       } else {
-        Trace(m_thd)
+        Trace(*m_thd)
             << " - "
             << PrintAccessPath(*m_thd, *path, *m_graph, description_for_trace)
             << " is better than all previous alternatives, replacing all\n";
       }
     } else {
       assert(num_dominated > 0);
-      Trace(m_thd) << StringPrintf(
+      Trace(*m_thd) << StringPrintf(
           " - %s is better than %d others, replacing them\n",
           PrintAccessPath(*m_thd, *path, *m_graph, description_for_trace)
               .c_str(),
@@ -6881,7 +6881,7 @@ void CostingReceiver::ProposeAccessPathWithOrderings(
     ApplySecondaryEngineNrowsHook(secondary_engine_nrows_params);
     EstimateSortCost(*m_thd, &sort_path);
     char buf[256];
-    if (TraceStarted(m_thd)) {
+    if (TraceStarted(*m_thd)) {
       if (description_for_trace[0] == '\0') {
         snprintf(buf, sizeof(buf), "sort(%d)",
                  sort_ahead_ordering.ordering_idx);
@@ -7534,8 +7534,8 @@ void ApplyFinalPredicatesAndExpandFilters(THD &thd,
                                           const LogicalOrderings &orderings,
                                           FunctionalDependencySet *fd_set,
                                           AccessPathArray *root_candidates) {
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "Adding final predicates\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "Adding final predicates\n";
   }
 
   // Add any functional dependencies that are activated by the predicate.
@@ -8059,8 +8059,8 @@ AccessPathArray ApplyDistinctParameters::ApplyDistinct() const {
   JOIN *const join [[maybe_unused]] = query_block->join;
   assert(join->select_distinct);
 
-  if (TraceStarted(thd)) {
-    Trace(thd) << "Applying sort for DISTINCT\n";
+  if (TraceStarted(*thd)) {
+    Trace(*thd) << "Applying sort for DISTINCT\n";
   }
 
   // Remove redundant elements from the grouping before it is applied.
@@ -8153,8 +8153,8 @@ AccessPathArray ApplyOrderBy(THD &thd, const CostingReceiver &receiver,
   assert(join->order.order != nullptr);
   assert(!root_candidates.empty());
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "Applying sort for ORDER BY\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "Applying sort for ORDER BY\n";
   }
 
   // If we have LIMIT or OFFSET, we apply them here. This is done so that we
@@ -8553,13 +8553,13 @@ static AccessPathArray ApplyWindowFunctions(
   auto included_windows =
       Bounds_checked_array<bool>::Alloc(thd.mem_root, join->m_windows.size());
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\n";
   }
   AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
   for (AccessPath *root_path : root_candidates) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Considering window order on top of "
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Considering window order on top of "
                   << PrintAccessPath(thd, *root_path, graph, "") << "\n";
     }
 
@@ -8572,8 +8572,8 @@ static AccessPathArray ApplyWindowFunctions(
       if (window->m_ordering_idx == -1 || join->implicit_grouping ||
           orderings.DoesFollowOrder(root_path->ordering_state,
                                     window->m_ordering_idx)) {
-        if (TraceStarted(&thd)) {
-          Trace(&thd) << std::string(" - window ") << window->printable_name()
+        if (TraceStarted(thd)) {
+          Trace(thd) << std::string(" - window ") << window->printable_name()
                       << " does not need further sorting\n";
         }
         root_path = ApplyWindow(thd, graph, root_path, window, join,
@@ -8659,8 +8659,8 @@ static AccessPathArray ApplyWindowFunctions(
                                &new_root_candidates,
                                /*obsolete_orderings=*/0, "");
   }
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\n";
   }
   return new_root_candidates;
 }
@@ -8771,12 +8771,12 @@ static void PossiblyAddSargableCondition(
       return true;
     }
 
-    if (TraceStarted(&thd)) {
+    if (TraceStarted(thd)) {
       if (join_condition_for != nullptr) {
-        Trace(&thd) << "Found sargable join condition " << ItemToString(item)
+        Trace(thd) << "Found sargable join condition " << ItemToString(item)
                     << " on " << node->table()->alias << "\n";
       } else {
-        Trace(&thd) << "Found sargable condition " << ItemToString(item) << "\n";
+        Trace(thd) << "Found sargable condition " << ItemToString(item) << "\n";
       }
     }
 
@@ -8861,8 +8861,8 @@ static void PossiblyAddSargableCondition(
 // TODO(sgunders): Integrate with the range optimizer, or find some other way
 // of accepting <, >, <= and >= predicates.
 void FindSargablePredicates(THD &thd, JoinHypergraph *graph) {
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\n";
   }
 
   for (unsigned i = 0; i < graph->num_where_predicates; ++i) {
@@ -8985,8 +8985,8 @@ bool ApplyAggregation(
   graph->secondary_engine_costing_flags |=
       SecondaryEngineCostingFlag::CONTAINS_AGGREGATION_ACCESSPATH;
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "Applying aggregation for GROUP BY\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "Applying aggregation for GROUP BY\n";
   }
 
   // AggregateIterator and EstimateAggregateRows() need join->group_fields to
@@ -9117,7 +9117,7 @@ bool ApplyAggregation(
       sort_path->ordering_state = ordering_state;
 
       char description[256];
-      if (TraceStarted(&thd)) {
+      if (TraceStarted(thd)) {
         snprintf(description, sizeof(description), "sort(%d)",
                  sort_ahead_ordering.ordering_idx);
       }
@@ -9225,8 +9225,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   }
 
   if (where_is_always_false) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Skipping join order optimization because an always false "
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Skipping join order optimization because an always false "
                      "condition "
                      "was found in the WHERE clause.\n";
     }
@@ -9315,8 +9315,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   // Run the actual join optimizer algorithm. This creates an access path
   // for the join as a whole (with lowest possible cost, and thus also
   // hopefully optimal execution time), with all pushable predicates applied.
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nEnumerating subplans:\n";
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nEnumerating subplans:\n";
   }
   for (const JoinHypergraph::Node &node : graph.nodes) {
     node.table()->init_cost_model(thd.cost_model());
@@ -9352,8 +9352,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
       *subgraph_pair_limit = receiver.subgraph_pair_limit();
       SetNumberOfSimplifications(0, &simplifier);
       SimplifyQueryGraph(thd, *subgraph_pair_limit, &graph, &simplifier);
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << "Simplified hypergraph:\n"
+      if (TraceStarted(thd)) {
+        Trace(thd) << "Simplified hypergraph:\n"
                     << PrintDottyHypergraph(graph)
                     << "\nRestarting query planning with the new graph.\n";
       }
@@ -9362,8 +9362,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
         /** ensure full enumeration is done for primary engine. */
         *subgraph_pair_limit = -1;
         DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-          if (TraceStarted(&thd)) {
-            Trace(&thd)
+          if (TraceStarted(thd)) {
+            Trace(thd)
                 << "Hypergraph full enumeration done after simplification\n";
           }
         });
@@ -9397,8 +9397,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   if (thd.is_error()) return nullptr;
 
   if (join->zero_result_cause != nullptr) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "The join returns zero rows. Final cost is 0.0.\n";
+    if (TraceStarted(thd)) {
+      Trace(thd) << "The join returns zero rows. Final cost is 0.0.\n";
     }
     return CreateZeroRowsForEmptyJoin(join, join->zero_result_cause);
   }
@@ -9428,8 +9428,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   if (root_candidates.empty()) {
     if (query_block->opt_hints_qb &&
         query_block->opt_hints_qb->has_join_order_hints()) {
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << "No root candidates found. Retry optimization ignoring "
+      if (TraceStarted(thd)) {
+        Trace(thd) << "No root candidates found. Retry optimization ignoring "
                        "join order hints.";
       }
       // Delete all join order hints and retry optimization.
@@ -9444,8 +9444,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   }
   assert(!root_candidates.empty());
   thd.m_current_query_partial_plans += receiver.num_subplans();
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(
         "\nEnumerated %zu subplans keeping a total of %zu access paths, "
         "got %zu candidate(s) to finalize:\n",
         receiver.num_subplans(), receiver.num_access_paths(),
@@ -9458,8 +9458,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   if (receiver.always_empty()) {
     for (AccessPath *root_path : root_candidates) {
       if (root_path->type == AccessPath::ZERO_ROWS) {
-        if (TraceStarted(&thd)) {
-          Trace(&thd) << "The join returns zero rows. Final cost is 0.0.\n";
+        if (TraceStarted(thd)) {
+          Trace(thd) << "The join returns zero rows. Final cost is 0.0.\n";
         }
         return CreateZeroRowsForEmptyJoin(join, root_path->zero_rows().cause);
       }
@@ -9527,8 +9527,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   Item *having_cond_wf;
   SplitHavingCondition(thd, join->having_cond, &having_cond, &having_cond_wf);
   if (having_cond != nullptr) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Applying filter for HAVING\n";
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Applying filter for HAVING\n";
     }
     ApplyHavingOrQualifyCondition(thd, having_cond, query_block,
                                   &root_candidates, &receiver);
@@ -9585,14 +9585,14 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   }();
 
   if (post_window_filter != nullptr) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Applying filter for window function ";
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Applying filter for window function ";
       if (having_cond_wf != nullptr && qualify_cond != nullptr) {
-        Trace(&thd) << "in2exists conditions and QUALIFY\n";
+        Trace(thd) << "in2exists conditions and QUALIFY\n";
       } else if (having_cond_wf != nullptr) {
-        Trace(&thd) << "in2exists conditions\n";
+        Trace(thd) << "in2exists conditions\n";
       } else {
-        Trace(&thd) << "QUALIFY\n";
+        Trace(thd) << "QUALIFY\n";
       }
     }
 
@@ -9641,8 +9641,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   if (join->order.order == nullptr &&
       (query_expression->select_limit_cnt != HA_POS_ERROR ||
        query_expression->offset_limit_cnt != 0)) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Applying LIMIT\n";
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Applying LIMIT\n";
     }
     AccessPathArray new_root_candidates(PSI_NOT_INSTRUMENTED);
     for (AccessPath *root_path : root_candidates) {
@@ -9727,10 +9727,10 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
             secondary_engine_optimizer_request_state_hook(
                 &thd, graph, root_path, *subgraph_pair_limit,
                 *subgraph_pair_limit, /*is_root_ap=*/true,
-                TraceStarted(&thd) ? &secondary_trace : nullptr);
+                TraceStarted(thd) ? &secondary_trace : nullptr);
 
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << secondary_trace;
+    if (TraceStarted(thd)) {
+      Trace(thd) << secondary_trace;
     }
 
     if (root_path_quality_status.secondary_engine_optimizer_request ==
@@ -9738,9 +9738,9 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
       *retry = true;
       *subgraph_pair_limit = root_path_quality_status.subgraph_pair_limit;
       DBUG_EXECUTE_IF("verify_hyp_opt_sg_pair_requested", {
-        if (TraceStarted(&thd) &&
+        if (TraceStarted(thd) &&
             root_path_quality_status.subgraph_pair_limit > 0) {
-          Trace(&thd) << "Hypergraph non zero SG pairs reset requested"
+          Trace(thd) << "Hypergraph non zero SG pairs reset requested"
                       << "\n";
         }
       });
@@ -9755,8 +9755,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   if (query_block->active_options() & OPTION_BUFFER_RESULT &&
       is_topmost_query_block && !IsMaterializationPath(root_path) &&
       IteratorsAreNeeded(thd, root_path)) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "Adding temporary table for SQL_BUFFER_RESULT.\n";
+    if (TraceStarted(thd)) {
+      Trace(thd) << "Adding temporary table for SQL_BUFFER_RESULT.\n";
     }
 
     // If we have windows, we may need to add a materialization for the last
@@ -9768,8 +9768,8 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
         /*temp_table_param=*/nullptr, copy_items);
   }
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf("Final cost is %.1f.\n", root_path->cost());
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf("Final cost is %.1f.\n", root_path->cost());
   }
 
 #ifndef NDEBUG

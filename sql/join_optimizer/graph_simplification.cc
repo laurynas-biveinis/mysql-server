@@ -990,8 +990,8 @@ void SetNumberOfSimplifications(int num_simplifications,
  */
 void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
                         JoinHypergraph *graph, GraphSimplifier *simplifier) {
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nQuery became too complicated, doing heuristic graph "
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nQuery became too complicated, doing heuristic graph "
                    "simplification.\n";
   }
 
@@ -1010,8 +1010,8 @@ void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
           // If this happens, the user has set the limit way too low. The query
           // will run with all the simplifications we have found, but the number
           // of subgraph pairs is still above the limit.
-          if (TraceStarted(&thd)) {
-            Trace(&thd)
+          if (TraceStarted(thd)) {
+            Trace(thd)
                 << "Cannot do any more simplification steps, just running "
                    "the query as-is.\n";
           }
@@ -1066,8 +1066,8 @@ void SimplifyQueryGraph(THD &thd, int subgraph_pair_limit,
   // Now upper_bound is the correct number of steps to use.
   SetNumberOfSimplifications(upper_bound, simplifier);
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(
         "After %d simplification steps, the query graph contains %d "
         "subgraph pairs, which is below the limit.\n",
         upper_bound, num_subgraph_pairs_upper);

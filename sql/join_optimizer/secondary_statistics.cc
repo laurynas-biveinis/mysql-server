@@ -50,8 +50,8 @@ double NumDistinctValues(THD &thd, const Field &field) {
         field.field_name, rows_in_table);
     if (column_stats.has_value() && column_stats->num_distinct_values > 0) {
       const double distinct_values = column_stats->num_distinct_values;
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << " - Getting secondary statistics (NDV) for "
+      if (TraceStarted(thd)) {
+        Trace(thd) << " - Getting secondary statistics (NDV) for "
                     << field.table->s->table_name.str << '.' << field.field_name
                     << ": " << std::to_string(distinct_values) << '\n';
       }

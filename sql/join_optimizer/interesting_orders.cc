@@ -325,33 +325,33 @@ void LogicalOrderings::Build(THD &thd) {
   CreateOrderingsFromGroupings(thd);
   CreateHomogenizedOrderings(thd);
   PruneFDs(thd);
-  if (TraceStarted(&thd)) {
-    PrintFunctionalDependencies(&Trace(&thd));
+  if (TraceStarted(thd)) {
+    PrintFunctionalDependencies(&Trace(thd));
   }
   FindElementsThatCanBeAddedByFDs();
   PruneUninterestingOrders(thd);
-  if (TraceStarted(&thd)) {
-    PrintInterestingOrders(&Trace(&thd));
+  if (TraceStarted(thd)) {
+    PrintInterestingOrders(&Trace(thd));
   }
   BuildNFSM(thd);
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "NFSM for interesting orders, before pruning:\n";
-    PrintNFSMDottyGraph(&Trace(&thd));
+  if (TraceStarted(thd)) {
+    Trace(thd) << "NFSM for interesting orders, before pruning:\n";
+    PrintNFSMDottyGraph(&Trace(thd));
     if (m_states.size() >= kMaxNFSMStates) {
-      Trace(&thd) << "NOTE: NFSM is incomplete, because it became too big.\n";
+      Trace(thd) << "NOTE: NFSM is incomplete, because it became too big.\n";
     }
   }
   PruneNFSM(thd);
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nNFSM for interesting orders, after pruning:\n";
-    PrintNFSMDottyGraph(&Trace(&thd));
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nNFSM for interesting orders, after pruning:\n";
+    PrintNFSMDottyGraph(&Trace(thd));
   }
   ConvertNFSMToDFSM(thd);
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << "\nDFSM for interesting orders:\n";
-    PrintDFSMDottyGraph(&Trace(&thd));
+  if (TraceStarted(thd)) {
+    Trace(thd) << "\nDFSM for interesting orders:\n";
+    PrintDFSMDottyGraph(&Trace(thd));
     if (m_dfsm_states.size() >= kMaxDFSMStates) {
-      Trace(&thd) << "NOTE: DFSM does not contain all NFSM states, because it "
+      Trace(thd) << "NOTE: DFSM does not contain all NFSM states, because it "
                     "became too "
                     "big.\n";
     }

@@ -705,8 +705,8 @@ void BuildInterestingOrders(
 
   // Early exit if we don't have any interesting orderings.
   if (orderings->num_orderings() <= 1) {
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << "\nNo interesting orders found. Not collecting functional "
+    if (TraceStarted(thd)) {
+      Trace(thd) << "\nNo interesting orders found. Not collecting functional "
                      "dependencies.\n\n";
     }
     orderings->Build(thd);

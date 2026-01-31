@@ -72,8 +72,8 @@ double HistogramSelectivity(THD &thd, const Field &field) {
         histogram->get_non_null_values_fraction() /
         std::max<double>(1.0, histogram->get_num_distinct_values());
 
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << " - estimating selectivity " << selectivity << " for field "
+    if (TraceStarted(thd)) {
+      Trace(thd) << " - estimating selectivity " << selectivity << " for field "
                   << field.table->alias << "." << field.field_name
                   << " from histogram showing "
                   << histogram->get_num_distinct_values()
@@ -114,8 +114,8 @@ double KeyCap(THD &thd, const Field &field, uint key_no) {
   const double field_cap =
       1.0 / std::max<double>(1.0, field.table->file->stats.records);
 
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(
         " - capping selectivity to %g since index is unique\n", field_cap);
   }
 
@@ -261,8 +261,8 @@ KeySelectivityResult EstimateSelectivityFromIndexStatistics(
         }
       }();
 
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << " - found " << (part_no + 1)
+      if (TraceStarted(thd)) {
+        Trace(thd) << " - found " << (part_no + 1)
                     << "-field prefix of candidate index " << key.name
                     << " with selectivity " << field_selectivity
                     << " for last field " << key_field.table->alias << "."
@@ -350,8 +350,8 @@ double EstimateEqualPredicateSelectivity(THD &thd,
 
   if (selectivity >= 0.0) {
     selectivity = std::min(selectivity, selectivity_cap);
-    if (TraceStarted(&thd)) {
-      Trace(&thd) << " - Using index statistics: selectivity = "
+    if (TraceStarted(thd)) {
+      Trace(thd) << " - Using index statistics: selectivity = "
                   << std::to_string(selectivity) << '\n';
     }
   } else {
@@ -371,12 +371,12 @@ double EstimateEqualPredicateSelectivity(THD &thd,
     // Use histogram if there was no statistics from secondary engine
     if (selectivity < 0.0) {
       selectivity = histogram_selectivity;
-      if (selectivity >= 0.0 && TraceStarted(&thd)) {
-        Trace(&thd) << " - Using histogram statistics:  selectivity = "
+      if (selectivity >= 0.0 && TraceStarted(thd)) {
+        Trace(thd) << " - Using histogram statistics:  selectivity = "
                     << std::to_string(selectivity) << '\n';
       }
-    } else if (TraceStarted(&thd)) {
-      Trace(&thd) << " - Using statistics from secondary engine: "
+    } else if (TraceStarted(thd)) {
+      Trace(thd) << " - Using statistics from secondary engine: "
                   << " selectivity = " << std::to_string(selectivity) << '\n';
     }
   }
@@ -423,8 +423,8 @@ double EstimateSelectivity(THD &thd, Item *condition,
             companion_set);
 
         if (selectivity >= 0.0) {
-          if (TraceStarted(&thd)) {
-            Trace(&thd) << StringPrintf(" - selectivity for %s = %g\n",
+          if (TraceStarted(thd)) {
+            Trace(thd) << StringPrintf(" - selectivity for %s = %g\n",
                                         ItemToString(condition).c_str(),
                                         selectivity);
           }
@@ -491,8 +491,8 @@ double EstimateSelectivity(THD &thd, Item *condition,
         thd, EqualFieldArray(&fields[0], fields.size()), companion_set);
 
     if (selectivity >= 0.0) {
-      if (TraceStarted(&thd)) {
-        Trace(&thd) << StringPrintf(" - selectivity for %s = %g\n",
+      if (TraceStarted(thd)) {
+        Trace(thd) << StringPrintf(" - selectivity for %s = %g\n",
                                     ItemToString(condition).c_str(),
                                     selectivity);
       }
@@ -523,8 +523,8 @@ double EstimateSelectivity(THD &thd, Item *condition,
       /*rows_in_table=*/1000.0);
 
   selectivity = std::min(selectivity, selectivity_cap);
-  if (TraceStarted(&thd)) {
-    Trace(&thd) << StringPrintf(" - fallback selectivity for %s = %g\n",
+  if (TraceStarted(thd)) {
+    Trace(thd) << StringPrintf(" - fallback selectivity for %s = %g\n",
                                 ItemToString(condition).c_str(), selectivity);
   }
   return selectivity;

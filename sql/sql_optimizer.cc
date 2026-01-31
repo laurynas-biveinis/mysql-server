@@ -676,8 +676,8 @@ bool JOIN::optimize(bool finalize_access_paths) {
     // gain it would bring.
     if (where_cond != where_cond_no_in2exists ||
         having_cond != having_cond_no_in2exists) {
-      if (TraceStarted(thd)) {
-        Trace(thd)
+      if (TraceStarted(*thd)) {
+        Trace(*thd)
             << "\nPlanning an alternative with in2exists conditions removed:\n";
       }
       where_cond = where_cond_no_in2exists;
