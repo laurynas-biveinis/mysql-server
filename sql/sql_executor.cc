@@ -3190,7 +3190,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
       if (qep_tab->op_type == QEP_TAB::OT_MATERIALIZE) {
         qep_tab->table()->alias = "<temporary>";
         AccessPath *table_path = create_table_access_path(
-            thd, qep_tab->table(), qep_tab->range_scan(), qep_tab->table_ref,
+            *thd, qep_tab->table(), qep_tab->range_scan(), qep_tab->table_ref,
             qep_tab->position(),
             /*count_examined_rows=*/false);
         path = NewMaterializeAccessPath(
@@ -3365,7 +3365,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     }
 
     AccessPath *table_path =
-        create_table_access_path(thd, qep_tab->table(), qep_tab->range_scan(),
+        create_table_access_path(*thd, qep_tab->table(), qep_tab->range_scan(),
                                  qep_tab->table_ref, qep_tab->position(),
                                  /*count_examined_rows=*/false);
     qep_tab->table()->alias = "<temporary>";
@@ -3946,7 +3946,7 @@ AccessPath *QEP_TAB::access_path() {
         path = NewDynamicIndexRangeScanAccessPath(*join()->thd, table(), this,
                                                   /*count_examined_rows=*/true);
       } else {
-        path = create_table_access_path(join()->thd, table(), range_scan(),
+        path = create_table_access_path(*join()->thd, table(), range_scan(),
                                         table_ref, position(),
                                         /*count_examined_rows=*/true);
       }
@@ -4919,7 +4919,7 @@ void set_count_examined_rows(AccessPath *path, bool count_examined_rows) {
   @param count_examined_rows
     See AccessPath::count_examined_rows.
  */
-AccessPath *create_table_access_path(THD *thd, TABLE *table,
+AccessPath *create_table_access_path(THD &thd, TABLE *table,
                                      AccessPath *range_scan,
                                      Table_ref *table_ref, POSITION *position,
                                      bool count_examined_rows) {
@@ -4928,19 +4928,19 @@ AccessPath *create_table_access_path(THD *thd, TABLE *table,
     set_count_examined_rows(range_scan, count_examined_rows);
     path = range_scan;
   } else if (table_ref != nullptr && table_ref->is_recursive_reference()) {
-    path = NewFollowTailAccessPath(*thd, table, count_examined_rows);
+    path = NewFollowTailAccessPath(thd, table, count_examined_rows);
   } else {
-    path = NewTableScanAccessPath(*thd, table, count_examined_rows);
+    path = NewTableScanAccessPath(thd, table, count_examined_rows);
   }
   if (position != nullptr) {
-    SetCostOnTableAccessPath(*thd->cost_model(), position,
+    SetCostOnTableAccessPath(*thd.cost_model(), position,
                              /*is_after_filter=*/false, path);
   }
   return path;
 }
 
 unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
+    THD &thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
     POSITION *position, bool ignore_not_found_rows, bool count_examined_rows) {
   unique_ptr_destroy_only<RowIterator> iterator;
 
@@ -4950,7 +4950,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
       my_b_inited(table->unique_result.io_cache)) {
     DBUG_PRINT("info", ("using SortFileIndirectIterator"));
     iterator = NewIterator<SortFileIndirectIterator>(
-        thd, thd->mem_root, Mem_root_array<TABLE *>{table},
+        &thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         table->unique_result.io_cache, ignore_not_found_rows,
         /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
@@ -4964,13 +4964,13 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
     assert(!table->unique_result.sorted_result_in_fsbuf);
     DBUG_PRINT("info", ("using SortBufferIndirectIterator (unique)"));
     iterator = NewIterator<SortBufferIndirectIterator>(
-        thd, thd->mem_root, Mem_root_array<TABLE *>{table},
+        &thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         &table->unique_result, ignore_not_found_rows, /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
   } else {
     AccessPath *path = create_table_access_path(
         thd, table, range_scan, table_ref, position, count_examined_rows);
-    iterator = CreateIteratorFromAccessPath(thd, path,
+    iterator = CreateIteratorFromAccessPath(&thd, path,
                                             /*join=*/nullptr,
                                             /*eligible_for_batch_mode=*/false);
   }

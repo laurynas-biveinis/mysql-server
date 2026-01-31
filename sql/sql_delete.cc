@@ -524,7 +524,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
     AccessPath *path;
     if (usable_index == MAX_KEY || range_scan) {
       path =
-          create_table_access_path(thd, table, range_scan,
+          create_table_access_path(*thd, table, range_scan,
                                    /*table_ref=*/nullptr, /*position=*/nullptr,
                                    /*count_examined_rows=*/true);
     } else {
@@ -1189,7 +1189,7 @@ bool DeleteRowsIterator::DoDelayedDeletesFromTable(TABLE *table) {
     been deleted by foreign key handling
   */
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(thd(), table, /*ignore_not_found_rows=*/true,
+      init_table_iterator(*thd(), table, /*ignore_not_found_rows=*/true,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) return true;
 

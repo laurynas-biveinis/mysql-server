@@ -252,7 +252,7 @@ static bool servers_load(THD &thd, TABLE *table) {
   init_sql_alloc(key_memory_servers, &mem, ACL_ALLOC_BLOCK_SIZE);
 
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) return true;
 

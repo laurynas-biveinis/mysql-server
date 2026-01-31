@@ -201,7 +201,7 @@ bool IndexMergeIterator::DoInit() {
   /* index_merge currently doesn't support "using index" at all */
   table()->set_keyread(false);
   read_record.reset();  // Clear out any previous iterator.
-  read_record = init_table_iterator(thd(), table(),
+  read_record = init_table_iterator(*thd(), table(),
                                     /*ignore_not_found_rows=*/false,
                                     /*count_examined_rows=*/false);
   if (read_record == nullptr) return true;

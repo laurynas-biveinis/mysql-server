@@ -567,7 +567,7 @@ bool MaterializeIsDoingDeduplication(TABLE *table);
 bool ExtractConditions(Item *condition,
                        Mem_root_array<Item *> *condition_parts);
 
-AccessPath *create_table_access_path(THD *thd, TABLE *table,
+AccessPath *create_table_access_path(THD &thd, TABLE *table,
                                      AccessPath *range_scan,
                                      Table_ref *table_ref, POSITION *position,
                                      bool count_examined_rows);
@@ -579,7 +579,7 @@ AccessPath *create_table_access_path(THD *thd, TABLE *table,
   Returns nullptr on failure.
  */
 unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
+    THD &thd, TABLE *table, AccessPath *range_scan, Table_ref *table_ref,
     POSITION *position, bool ignore_not_found_rows, bool count_examined_rows);
 
 /**
@@ -588,7 +588,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
   prefer just instantiating an iterator yourself -- this is for legacy use only.
  */
 inline unique_ptr_destroy_only<RowIterator> init_table_iterator(
-    THD *thd, TABLE *table, bool ignore_not_found_rows,
+    THD &thd, TABLE *table, bool ignore_not_found_rows,
     bool count_examined_rows) {
   return init_table_iterator(thd, table, nullptr, nullptr, nullptr,
                              ignore_not_found_rows, count_examined_rows);

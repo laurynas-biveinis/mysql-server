@@ -19516,7 +19516,7 @@ static int copy_data_between_tables(
   unique_ptr_destroy_only<Filesort> fsort;
   unique_ptr_destroy_only<RowIterator> iterator;
   AccessPath *path =
-      create_table_access_path(thd, from, nullptr, nullptr, nullptr,
+      create_table_access_path(*thd, from, nullptr, nullptr, nullptr,
                                /*count_examined_rows=*/false);
 
   if (order != nullptr && to->s->primary_key != MAX_KEY &&

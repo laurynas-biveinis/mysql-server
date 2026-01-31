@@ -119,7 +119,7 @@ bool populate_dynamic_privilege_caches(THD &thd, Table_ref *tablelst) {
   TABLE *table = tablelst[0].table;
   table->use_all_columns();
   unique_ptr_destroy_only<RowIterator> iterator =
-      init_table_iterator(&thd, table, /*ignore_not_found_rows=*/false,
+      init_table_iterator(thd, table, /*ignore_not_found_rows=*/false,
                           /*count_examined_rows=*/false);
   if (iterator == nullptr) {
     my_error(ER_TABLE_CORRUPT, MYF(0), table->s->db.str,

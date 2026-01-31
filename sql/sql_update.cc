@@ -671,7 +671,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         */
         JOIN join(*thd, query_block);  // Only for holding examined_rows.
         AccessPath *path = create_table_access_path(
-            thd, table, range_scan, /*table_ref=*/nullptr,
+            *thd, table, range_scan, /*table_ref=*/nullptr,
             /*position=*/nullptr, /*count_examined_rows=*/true);
 
         if (conds != nullptr) {
@@ -736,7 +736,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
         AccessPath *path;
         if (used_index == MAX_KEY || range_scan) {
-          path = create_table_access_path(thd, table, range_scan,
+          path = create_table_access_path(*thd, table, range_scan,
                                           /*table_ref=*/nullptr,
                                           /*position=*/nullptr,
                                           /*count_examined_rows=*/false);
@@ -838,7 +838,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     } else {
       // No ORDER BY or updated key underway, so we can use a regular read.
       iterator =
-          init_table_iterator(thd, table, range_scan,
+          init_table_iterator(*thd, table, range_scan,
                               /*table_ref=*/nullptr, /*position=*/nullptr,
                               /*ignore_not_found_rows=*/false,
                               /*count_examined_rows=*/false);
