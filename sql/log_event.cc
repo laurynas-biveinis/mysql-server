@@ -5324,7 +5324,7 @@ int Format_description_log_event::do_apply_event(Relay_log_info const *rli) {
   /* If this event comes from ourself, there is no cleaning task to perform. */
   if (server_id != (uint32)::server_id) {
     if (created && !thd->variables.require_row_format) {
-      ret = close_temporary_tables(thd);
+      ret = close_temporary_tables(*thd);
       cleanup_load_tmpdir();
     } else {
       /*

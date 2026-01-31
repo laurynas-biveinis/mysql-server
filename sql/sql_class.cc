@@ -1389,7 +1389,7 @@ void THD::cleanup(void) {
     So call this before calling close_temporary_tables.
   */
   user_var_events.clear();
-  close_temporary_tables(this);
+  close_temporary_tables(*this);
   sp_cache_clear(&sp_proc_cache);
   sp_cache_clear(&sp_func_cache);
 

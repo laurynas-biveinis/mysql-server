@@ -1829,46 +1829,46 @@ static inline uint tmpkeyval(TABLE *table) {
         and zero replica_open_temp_tables already.
 */
 
-bool close_temporary_tables(THD *thd) {
+bool close_temporary_tables(THD &thd) {
   DBUG_TRACE;
   TABLE *table;
   TABLE *next = nullptr;
   TABLE *prev_table;
-  /* Assume thd->variables.option_bits has OPTION_QUOTE_SHOW_CREATE */
+  /* Assume thd.variables.option_bits has OPTION_QUOTE_SHOW_CREATE */
   bool was_quote_show = true;
   bool error = false;
   int slave_closed_temp_tables = 0;
 
-  if (!thd->temporary_tables) return false;
+  if (!thd.temporary_tables) return false;
 
-  assert(!thd->slave_thread ||
-         thd->system_thread != SYSTEM_THREAD_SLAVE_WORKER);
+  assert(!thd.slave_thread ||
+         thd.system_thread != SYSTEM_THREAD_SLAVE_WORKER);
 
   /*
     Ensure we don't have open HANDLERs for tables we are about to close.
     This is necessary when close_temporary_tables() is called as part
     of execution of BINLOG statement (e.g. for format description event).
   */
-  mysql_ha_rm_temporary_tables(*thd);
+  mysql_ha_rm_temporary_tables(thd);
   if (!mysql_bin_log.is_open()) {
     TABLE *tmp_next;
-    for (TABLE *t = thd->temporary_tables; t; t = tmp_next) {
+    for (auto *t = thd.temporary_tables; t; t = tmp_next) {
       tmp_next = t->next;
-      mysql_lock_remove(*thd, thd->lock, t);
+      mysql_lock_remove(thd, thd.lock, t);
       /*
         We should not meet temporary tables created by ALTER TABLE here.
         It is responsibility of ALTER statement to close them. Otherwise
         it might be necessary to remove them from DD as well.
       */
       assert(t->s->tmp_table_def);
-      close_temporary(thd, t, true, true);
+      close_temporary(&thd, t, true, true);
       slave_closed_temp_tables++;
     }
 
-    thd->temporary_tables = nullptr;
-    if (thd->slave_thread) {
+    thd.temporary_tables = nullptr;
+    if (thd.slave_thread) {
       atomic_replica_open_temp_tables -= slave_closed_temp_tables;
-      thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
+      thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
           slave_closed_temp_tables;
     }
 
@@ -1883,8 +1883,8 @@ bool close_temporary_tables(THD *thd) {
     with this server's UUID. Therefore we set gtid_next to
     AUTOMATIC_GTID.
   */
-  gtid_state->update_on_rollback(*thd);
-  thd->variables.gtid_next.set_automatic();
+  gtid_state->update_on_rollback(thd);
+  thd.variables.gtid_next.set_automatic();
 
   /*
     We must separate transactional temp tables and
@@ -1912,7 +1912,7 @@ bool close_temporary_tables(THD *thd) {
     of sublists of equal pseudo_thread_id
   */
 
-  for (prev_table = thd->temporary_tables, table = prev_table->next; table;
+  for (prev_table = thd.temporary_tables, table = prev_table->next; table;
        prev_table = table, table = table->next) {
     TABLE *prev_sorted /* same as for prev_table */, *sorted;
     /*
@@ -1923,7 +1923,7 @@ bool close_temporary_tables(THD *thd) {
     assert(table->s->tmp_table_def);
     if (is_user_table(table)) {
       if (!found_user_tables) found_user_tables = true;
-      for (prev_sorted = nullptr, sorted = thd->temporary_tables;
+      for (prev_sorted = nullptr, sorted = thd.temporary_tables;
            sorted != table; prev_sorted = sorted, sorted = sorted->next) {
         if (!is_user_table(sorted) || tmpkeyval(sorted) > tmpkeyval(table)) {
           /* move into the sorted part of the list from the unsorted */
@@ -1932,7 +1932,7 @@ bool close_temporary_tables(THD *thd) {
           if (prev_sorted) {
             prev_sorted->next = table;
           } else {
-            thd->temporary_tables = table;
+            thd.temporary_tables = table;
           }
           table = prev_table;
           break;
@@ -1942,29 +1942,29 @@ bool close_temporary_tables(THD *thd) {
   }
 
   /* We always quote db,table names though it is slight overkill */
-  if (found_user_tables && !(was_quote_show = (thd->variables.option_bits &
+  if (found_user_tables && !(was_quote_show = (thd.variables.option_bits &
                                                OPTION_QUOTE_SHOW_CREATE))) {
-    thd->variables.option_bits |= OPTION_QUOTE_SHOW_CREATE;
+    thd.variables.option_bits |= OPTION_QUOTE_SHOW_CREATE;
   }
 
   /*
     Make LEX consistent with DROP TEMPORARY TABLES statement which we
     are going to log. This is important for the binary logging code.
   */
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   const enum_sql_command sav_sql_command = lex->sql_command;
   const bool sav_drop_temp = lex->drop_temporary;
   lex->sql_command = SQLCOM_DROP_TABLE;
   lex->drop_temporary = true;
 
   /* scan sorted tmps to generate sequence of DROP */
-  for (table = thd->temporary_tables; table; table = next) {
+  for (table = thd.temporary_tables; table; table = next) {
     if (is_user_table(table) && table->should_binlog_drop_if_temp()) {
-      const bool save_thread_specific_used = thd->thread_specific_used;
+      const bool save_thread_specific_used = thd.thread_specific_used;
       const my_thread_id save_pseudo_thread_id =
-          thd->variables.pseudo_thread_id;
+          thd.variables.pseudo_thread_id;
       /* Set pseudo_thread_id to be that of the processed table */
-      thd->variables.pseudo_thread_id = tmpkeyval(table);
+      thd.variables.pseudo_thread_id = tmpkeyval(table);
       String db;
       db.append(table->s->db.str);
       /* Loop forward through all tables that belong to a common database
@@ -1974,7 +1974,7 @@ bool close_temporary_tables(THD *thd) {
       for (s_query_trans.length(stub_len), s_query_non_trans.length(stub_len),
            found_trans_table = false, found_non_trans_table = false;
            table && is_user_table(table) &&
-           tmpkeyval(table) == thd->variables.pseudo_thread_id &&
+           tmpkeyval(table) == thd.variables.pseudo_thread_id &&
            table->s->db.length == db.length() &&
            strcmp(table->s->db.str, db.ptr()) == 0;
            table = next) {
@@ -1987,7 +1987,7 @@ bool close_temporary_tables(THD *thd) {
               We are going to add ` around the table names and possible more
               due to special characters
             */
-            append_identifier(thd, &s_query_trans, table->s->table_name.str,
+            append_identifier(&thd, &s_query_trans, table->s->table_name.str,
                               strlen(table->s->table_name.str));
             s_query_trans.append(',');
           } else if (table->s->tmp_table == NON_TRANSACTIONAL_TMP_TABLE) {
@@ -1996,33 +1996,33 @@ bool close_temporary_tables(THD *thd) {
               We are going to add ` around the table names and possible more
               due to special characters
             */
-            append_identifier(thd, &s_query_non_trans, table->s->table_name.str,
+            append_identifier(&thd, &s_query_non_trans, table->s->table_name.str,
                               strlen(table->s->table_name.str));
             s_query_non_trans.append(',');
           }
         }
 
         next = table->next;
-        mysql_lock_remove(*thd, thd->lock, table);
-        close_temporary(thd, table, true, true);
+        mysql_lock_remove(thd, thd.lock, table);
+        close_temporary(&thd, table, true, true);
         slave_closed_temp_tables++;
       }
-      thd->clear_error();
-      const CHARSET_INFO *cs_save = thd->variables.character_set_client;
-      thd->variables.character_set_client = system_charset_info;
-      thd->thread_specific_used = true;
+      thd.clear_error();
+      const CHARSET_INFO *cs_save = thd.variables.character_set_client;
+      thd.variables.character_set_client = system_charset_info;
+      thd.thread_specific_used = true;
 
       if (found_trans_table) {
-        Query_log_event qinfo(thd, s_query_trans.ptr(),
+        Query_log_event qinfo(&thd, s_query_trans.ptr(),
                               s_query_trans.length() - 1, false, true, false,
                               0);
         qinfo.db = db.ptr();
         qinfo.db_len = db.length();
-        thd->variables.character_set_client = cs_save;
+        thd.variables.character_set_client = cs_save;
 
-        thd->get_stmt_da()->set_overwrite_status(true);
+        thd.get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
-                      mysql_bin_log.commit(*thd, true) || error))) {
+                      mysql_bin_log.commit(thd, true) || error))) {
           /*
             If we're here following THD::cleanup, thence the connection
             has been closed already. So lets print a message to the
@@ -2037,20 +2037,20 @@ bool close_temporary_tables(THD *thd) {
           */
           LogErr(ERROR_LEVEL, ER_BINLOG_FAILED_TO_WRITE_DROP_FOR_TEMP_TABLES);
         }
-        thd->get_stmt_da()->set_overwrite_status(false);
+        thd.get_stmt_da()->set_overwrite_status(false);
       }
 
       if (found_non_trans_table) {
-        Query_log_event qinfo(thd, s_query_non_trans.ptr(),
+        Query_log_event qinfo(&thd, s_query_non_trans.ptr(),
                               s_query_non_trans.length() - 1, false, true,
                               false, 0);
         qinfo.db = db.ptr();
         qinfo.db_len = db.length();
-        thd->variables.character_set_client = cs_save;
+        thd.variables.character_set_client = cs_save;
 
-        thd->get_stmt_da()->set_overwrite_status(true);
+        thd.get_stmt_da()->set_overwrite_status(true);
         if ((error = (mysql_bin_log.write_event(&qinfo) ||
-                      mysql_bin_log.commit(*thd, true) || error))) {
+                      mysql_bin_log.commit(thd, true) || error))) {
           /*
             If we're here following THD::cleanup, thence the connection
             has been closed already. So lets print a message to the
@@ -2065,15 +2065,15 @@ bool close_temporary_tables(THD *thd) {
           */
           LogErr(ERROR_LEVEL, ER_BINLOG_FAILED_TO_WRITE_DROP_FOR_TEMP_TABLES);
         }
-        thd->get_stmt_da()->set_overwrite_status(false);
+        thd.get_stmt_da()->set_overwrite_status(false);
       }
 
-      thd->variables.pseudo_thread_id = save_pseudo_thread_id;
-      thd->thread_specific_used = save_thread_specific_used;
+      thd.variables.pseudo_thread_id = save_pseudo_thread_id;
+      thd.thread_specific_used = save_thread_specific_used;
     } else {
       if (table->s->has_secondary_engine()) {
         error = secondary_engine_unload_table_inner(
-            thd, table->s->db.str, table->s->path.str,
+            &thd, table->s->db.str, table->s->path.str,
             table->s->secondary_engine, false, false);
       }
       next = table->next;
@@ -2081,8 +2081,8 @@ bool close_temporary_tables(THD *thd) {
         This is for those cases when we have acquired lock but drop temporary
         table will not be logged.
       */
-      mysql_lock_remove(*thd, thd->lock, table);
-      close_temporary(thd, table, true, true);
+      mysql_lock_remove(thd, thd.lock, table);
+      close_temporary(&thd, table, true, true);
       slave_closed_temp_tables++;
     }
   }
@@ -2090,13 +2090,13 @@ bool close_temporary_tables(THD *thd) {
   lex->sql_command = sav_sql_command;
 
   if (!was_quote_show)
-    thd->variables.option_bits &=
+    thd.variables.option_bits &=
         ~OPTION_QUOTE_SHOW_CREATE; /* restore option */
 
-  thd->temporary_tables = nullptr;
-  if (thd->slave_thread) {
+  thd.temporary_tables = nullptr;
+  if (thd.slave_thread) {
     atomic_replica_open_temp_tables -= slave_closed_temp_tables;
-    thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
+    thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables -=
         slave_closed_temp_tables;
   }
 
