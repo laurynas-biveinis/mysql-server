@@ -248,7 +248,7 @@ static void dbug_print_singlepoint_range(SEL_ARG **start, uint num);
     @retval false Success
 */
 
-bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
+bool prune_partitions(THD &thd, TABLE *table, Query_block *query_block,
                       Item *pprune_cond) {
   partition_info *part_info = table->part_info;
   DBUG_TRACE;
@@ -284,21 +284,21 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
 
   PART_PRUNE_PARAM prune_param;
   MEM_ROOT alloc(key_memory_partitions_prune_exec,
-                 thd->variables.range_alloc_block_size);
+                 thd.variables.range_alloc_block_size);
   RANGE_OPT_PARAM *range_par = &prune_param.range_param;
   my_bitmap_map *old_sets[2];
 
   prune_param.part_info = part_info;
-  alloc.set_max_capacity(thd->variables.range_optimizer_max_mem_size);
+  alloc.set_max_capacity(thd.variables.range_optimizer_max_mem_size);
   alloc.set_error_for_capacity_exceeded(true);
-  thd->push_internal_handler(&range_par->error_handler);
+  thd.push_internal_handler(&range_par->error_handler);
   range_par->return_mem_root =
       &alloc;  // We never use the generated AccessPaths, if any.
   range_par->temp_mem_root = &alloc;
 
   if (create_partition_index_description(&prune_param)) {
     mark_all_partitions_as_used(part_info);
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
     return false;
   }
 
@@ -306,7 +306,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
   range_par->table = table;
   range_par->query_block = query_block;
   /* range_par->cond doesn't need initialization */
-  const bool const_only = !thd->lex->is_query_tables_locked();
+  const bool const_only = !thd.lex->is_query_tables_locked();
   const table_map prev_tables = const_only ? 0 : INNER_TABLE_BIT;
   const table_map read_tables = const_only ? 0 : INNER_TABLE_BIT;
   const table_map current_table = table->pos_in_table_list->map();
@@ -322,7 +322,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
   SEL_TREE *tree;
   int res;
 
-  tree = get_mm_tree(*thd, range_par, prev_tables, read_tables, current_table,
+  tree = get_mm_tree(thd, range_par, prev_tables, read_tables, current_table,
                      /*remove_jump_scans=*/false, pprune_cond);
   if (!tree) goto all_used;
 
@@ -346,7 +346,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
 
     init_all_partitions_iterator(part_info, &prune_param.part_iter);
     if (!tree->keys[0] ||
-        (-1 == (res = find_used_partitions(*thd, &prune_param, tree->keys[0]))))
+        (-1 == (res = find_used_partitions(thd, &prune_param, tree->keys[0]))))
       goto all_used;
   } else {
     if (tree->merges.elements == 1) {
@@ -359,7 +359,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
         conditions that refer to different key parts. For example, we'll get
         here for "partitioning_field=const1 OR subpartitioning_field=const2"
       */
-      if (-1 == (res = find_used_partitions_imerge(*thd, &prune_param,
+      if (-1 == (res = find_used_partitions_imerge(thd, &prune_param,
                                                    tree->merges.head())))
         goto all_used;
     } else {
@@ -370,7 +370,7 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
         This is produced for complicated WHERE clauses that range analyzer
         can't really analyze properly.
       */
-      if (-1 == (res = find_used_partitions_imerge_list(*thd, &prune_param,
+      if (-1 == (res = find_used_partitions_imerge_list(thd, &prune_param,
                                                         tree->merges)))
         goto all_used;
     }
@@ -390,18 +390,18 @@ bool prune_partitions(THD *thd, TABLE *table, Query_block *query_block,
     - evaluation is in execution phase.
   */
   if (pprune_cond->const_item() || !pprune_cond->const_for_execution() ||
-      thd->lex->is_query_tables_locked())
+      thd.lex->is_query_tables_locked())
     part_info->is_pruning_completed = true;
   goto end;
 
 all_used:
   mark_all_partitions_as_used(prune_param.part_info);
 end:
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   dbug_tmp_restore_column_maps(table->read_set, table->write_set, old_sets);
 
   /* If an error occurred we can return failure after freeing the memroot. */
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     return true;
   }
   /*
@@ -420,7 +420,7 @@ end:
     'UPDATE t SET part_key = const WHERE cond_is_prunable' so it adds
     a lock for part_key partition.
   */
-  if (!thd->lex->is_query_tables_locked() &&
+  if (!thd.lex->is_query_tables_locked() &&
       !partition_key_modified(table, table->write_set)) {
     bitmap_copy(&prune_param.part_info->lock_partitions,
                 &prune_param.part_info->read_partitions);

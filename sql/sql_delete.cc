@@ -400,7 +400,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
 
   /* Prune a second time to be able to prune on subqueries in WHERE clause. */
   if (table->part_info && !no_rows) {
-    if (prune_partitions(thd, table, query_block, conds)) return true;
+    if (prune_partitions(*thd, table, query_block, conds)) return true;
     if (table->all_partitions_pruned_away) {
       no_rows = true;
       if (lex->is_explain()) {

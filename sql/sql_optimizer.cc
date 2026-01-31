@@ -2846,7 +2846,7 @@ bool JOIN::prune_table_partitions() {
         if (nest->is_aj_nest()) break;
       }
     }
-    if (prune_partitions(thd, tbl->table, query_block, cond)) {
+    if (prune_partitions(*thd, tbl->table, query_block, cond)) {
       return true;
     }
   }
