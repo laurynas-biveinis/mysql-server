@@ -8472,7 +8472,7 @@ bool find_field_in_tables(THD &thd, Item_ident *item, Table_ref *first_table,
 
   @returns true if error, false if success
 */
-bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
+bool find_item_in_list(THD &thd, Item *find, mem_root_deque<Item *> *items,
                        Item ***found, uint *counter,
                        enum_resolution_type *resolution) {
   *found = nullptr;
@@ -8542,7 +8542,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
               We already can bail out because we are searching through
               unaliased names only and will have duplicate error anyway.
             */
-            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
             return true;
           }
           found_unaliased = &*it;
@@ -8564,7 +8564,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
           */
           if (*found != nullptr) {
             if ((**found)->eq(item)) continue;  // Same field twice
-            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+            my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
             return true;
           }
           *found = &*it;
@@ -8636,7 +8636,7 @@ bool find_item_in_list(THD *thd, Item *find, mem_root_deque<Item *> *items,
   }
   if (*found == nullptr) {
     if (found_unaliased_non_uniq) {
-      my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd->where);
+      my_error(ER_NON_UNIQ_ERROR, MYF(0), find->full_name(), thd.where);
       return true;
     }
     if (found_unaliased) {

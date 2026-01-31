@@ -262,7 +262,7 @@ Field *find_field_in_table(TABLE *table, const char *field_name,
                            bool allow_rowid, uint *field_index);
 Field *find_field_in_table_sef(TABLE *table, const char *field_name);
 
-bool find_item_in_list(THD *thd, Item *item, mem_root_deque<Item *> *items,
+bool find_item_in_list(THD &thd, Item *item, mem_root_deque<Item *> *items,
                        Item ***found, uint *counter,
                        enum_resolution_type *resolution);
 bool setup_natural_join_row_types(THD *thd,

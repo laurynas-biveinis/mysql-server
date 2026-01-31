@@ -4242,7 +4242,7 @@ bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
   }
 
   /* Lookup the current GROUP/ORDER field in the SELECT clause. */
-  if (find_item_in_list(&thd, order_item, fields, &select_item, &counter,
+  if (find_item_in_list(thd, order_item, fields, &select_item, &counter,
                         &resolution)) {
     return true;
   }

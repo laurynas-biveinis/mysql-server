@@ -1278,7 +1278,7 @@ Item *Item_field::replace_with_derived_expr_ref(uchar *arg) {
   Item **found;
   uint counter;
   enum_resolution_type resolution;
-  if (find_item_in_list(current_thd, select_item,
+  if (find_item_in_list(*current_thd, select_item,
                         query_block->get_fields_list(), &found, &counter,
                         &resolution)) {
     return nullptr;
@@ -5588,7 +5588,7 @@ static bool resolve_ref_in_select_and_group(THD &thd, Item_ident *ref,
     Search for a column or derived column named as 'ref' in the SELECT
     clause of the current query block.
   */
-  if (find_item_in_list(&thd, ref, select->get_fields_list(), &select_ref,
+  if (find_item_in_list(thd, ref, select->get_fields_list(), &select_ref,
                         &counter, &resolution)) {
     return true; /* Some error occurred. */
   }
@@ -6153,7 +6153,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       uint counter;
       enum_resolution_type resolution;
       Item **res;
-      if (find_item_in_list(thd, this, &qb->fields, &res, &counter,
+      if (find_item_in_list(*thd, this, &qb->fields, &res, &counter,
                             &resolution)) {
         return true;
       }
@@ -11391,7 +11391,7 @@ bool Item_ident::aggregate_check_distinct(uchar *arg) {
   uint counter;
   enum_resolution_type resolution;
   Item **res;
-  if (find_item_in_list(current_thd, this, &sl->fields, &res, &counter,
+  if (find_item_in_list(*current_thd, this, &sl->fields, &res, &counter,
                         &resolution)) {
     return true;
   }

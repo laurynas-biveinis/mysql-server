@@ -147,7 +147,7 @@ bool Distinct_check::check_query(THD &thd) {
       differ due to white space....).
       Subqueries in ORDER BY are non-standard anyway.
     */
-    if (find_item_in_list(&thd, *order->item, &select->fields, &res, &counter,
+    if (find_item_in_list(thd, *order->item, &select->fields, &res, &counter,
                           &resolution)) {
       return true; /* purecov: inspected */
     }
@@ -279,7 +279,7 @@ bool Group_check::check_expression(THD &thd, Item *expr, bool in_select_list) {
     enum_resolution_type resolution;
     Item **res;
     // Check if this expression is equal to one in the SELECT list.
-    if (find_item_in_list(&thd, expr, &select->fields, &res, &counter,
+    if (find_item_in_list(thd, expr, &select->fields, &res, &counter,
                           &resolution)) {
       return true; /* purecov: inspected */
     }
