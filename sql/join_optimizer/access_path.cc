@@ -1674,11 +1674,11 @@ void FindTablesToGetRowidFor(AccessPath *path) {
 // creating cycles in the hypergraph, we could add redundant complex hyperedges
 // in addition to the simple cycle edges that we currently add.
 static void MoveFilterPredicatesIntoHashJoinCondition(
-    THD *thd, AccessPath *path, const Mem_root_array<Predicate> &predicates,
+    THD &thd, AccessPath *path, const Mem_root_array<Predicate> &predicates,
     int num_where_predicates) {
-  Mem_root_array<Item_eq_base *> equijoin_conditions(thd->mem_root);
-  Mem_root_array<Item *> join_conditions(thd->mem_root);
-  MutableOverflowBitset moved_predicates(thd->mem_root, predicates.size());
+  Mem_root_array<Item_eq_base *> equijoin_conditions(thd.mem_root);
+  Mem_root_array<Item *> join_conditions(thd.mem_root);
+  MutableOverflowBitset moved_predicates(thd.mem_root, predicates.size());
 
   for (int filter_idx : BitsSetIn(path->filter_predicates)) {
     if (filter_idx >= num_where_predicates) break;
@@ -1717,16 +1717,16 @@ static void MoveFilterPredicatesIntoHashJoinCondition(
   for (Item *item : param.join_predicate->expr->join_conditions) {
     join_conditions.push_back(item);
   }
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(*thd);
+  auto *expr = new (thd.mem_root) RelationalExpression(thd);
   expr->type = param.join_predicate->expr->type;
   expr->equijoin_conditions = std::move(equijoin_conditions);
   expr->join_conditions = std::move(join_conditions);
-  JoinPredicate *join_predicate = new (thd->mem_root) JoinPredicate;
+  auto *join_predicate = new (thd.mem_root) JoinPredicate;
   join_predicate->expr = expr;
   param.join_predicate = join_predicate;
 
   path->filter_predicates = OverflowBitset::Xor(
-      thd->mem_root, path->filter_predicates, std::move(moved_predicates));
+      thd.mem_root, path->filter_predicates, std::move(moved_predicates));
 }
 
 Item *ConditionFromFilterPredicates(const Mem_root_array<Predicate> &predicates,
@@ -1822,7 +1822,7 @@ void ExpandSingleFilterAccessPath(THD &thd, const JoinHypergraph &graph,
   if (path->type == AccessPath::HASH_JOIN &&
       path->hash_join().join_predicate->expr->join_predicate_first !=
           path->hash_join().join_predicate->expr->join_predicate_last) {
-    MoveFilterPredicatesIntoHashJoinCondition(&thd, path, predicates,
+    MoveFilterPredicatesIntoHashJoinCondition(thd, path, predicates,
                                               num_where_predicates);
   }
 
