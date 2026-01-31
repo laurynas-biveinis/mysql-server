@@ -178,7 +178,7 @@ class Table_ddl_hton_notification_guard {
         m_new_table_name(new_table_name) {}
 
   [[nodiscard]] bool notify() noexcept {
-    if (!ha_notify_table_ddl(m_thd, &m_key, HA_NOTIFY_PRE_EVENT, m_ddl_type,
+    if (!ha_notify_table_ddl(*m_thd, &m_key, HA_NOTIFY_PRE_EVENT, m_ddl_type,
                              m_old_db_name, m_old_table_name, m_new_db_name,
                              m_new_table_name)) {
       m_hton_notified = true;
@@ -190,7 +190,7 @@ class Table_ddl_hton_notification_guard {
 
   ~Table_ddl_hton_notification_guard() {
     if (m_hton_notified)
-      (void)ha_notify_table_ddl(m_thd, &m_key, HA_NOTIFY_POST_EVENT, m_ddl_type,
+      (void)ha_notify_table_ddl(*m_thd, &m_key, HA_NOTIFY_POST_EVENT, m_ddl_type,
                                 m_old_db_name, m_old_table_name, m_new_db_name,
                                 m_new_table_name);
   }

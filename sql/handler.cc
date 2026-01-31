@@ -8824,12 +8824,12 @@ static bool notify_exclusive_mdl_helper(THD *thd, plugin_ref plugin,
           True - if it has failed/lock should not be acquired.
 */
 
-bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_exclusive_mdl(THD &thd, const MDL_key *mdl_key,
                              ha_notification_type notification_type,
                              bool *victimized) {
   HTON_NOTIFY_PARAMS params(mdl_key, notification_type);
   *victimized = false;
-  if (plugin_foreach(thd, notify_exclusive_mdl_helper,
+  if (plugin_foreach(&thd, notify_exclusive_mdl_helper,
                      MYSQL_STORAGE_ENGINE_PLUGIN, &params)) {
     *victimized = params.victimized;
     /*
@@ -8841,7 +8841,7 @@ bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
     if (notification_type == HA_NOTIFY_PRE_EVENT &&
         params.some_htons_were_notified) {
       HTON_NOTIFY_PARAMS rollback_params(mdl_key, HA_NOTIFY_POST_EVENT);
-      (void)plugin_foreach(thd, notify_exclusive_mdl_helper,
+      (void)plugin_foreach(&thd, notify_exclusive_mdl_helper,
                            MYSQL_STORAGE_ENGINE_PLUGIN, &rollback_params);
     }
     return true;
@@ -8922,7 +8922,7 @@ static bool notify_table_ddl_helper(THD *thd, plugin_ref plugin, void *arg) {
   @return False - if notification was successful/DDL can proceed.
           True -  if it has failed/DDL should fail.
 */
-bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_table_ddl(THD &thd, const MDL_key *mdl_key,
                          ha_notification_type notification_type,
                          ha_ddl_type ddl_type, const char *old_db_name,
                          const char *old_table_name, const char *new_db_name,
@@ -8930,14 +8930,14 @@ bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
   HTON_NOTIFY_PARAMS params(mdl_key, notification_type, ddl_type, old_db_name,
                             old_table_name, new_db_name, new_table_name);
 
-  if (plugin_foreach(thd, notify_table_ddl_helper, MYSQL_STORAGE_ENGINE_PLUGIN,
+  if (plugin_foreach(&thd, notify_table_ddl_helper, MYSQL_STORAGE_ENGINE_PLUGIN,
                      &params)) {
     if (notification_type == HA_NOTIFY_PRE_EVENT &&
         params.some_htons_were_notified) {
       HTON_NOTIFY_PARAMS rollback_params(mdl_key, HA_NOTIFY_POST_EVENT,
                                          ddl_type, old_db_name, old_table_name,
                                          new_db_name, new_table_name);
-      (void)plugin_foreach(thd, notify_table_ddl_helper,
+      (void)plugin_foreach(&thd, notify_table_ddl_helper,
                            MYSQL_STORAGE_ENGINE_PLUGIN, &rollback_params);
     }
     return true;

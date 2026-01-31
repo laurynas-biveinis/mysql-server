@@ -7958,10 +7958,10 @@ inline void print_keydup_error(TABLE *table, KEY *key, myf errflag) {
 
 bool ha_is_storage_engine_disabled(handlerton *se_engine);
 
-bool ha_notify_exclusive_mdl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_exclusive_mdl(THD &thd, const MDL_key *mdl_key,
                              ha_notification_type notification_type,
                              bool *victimized);
-bool ha_notify_table_ddl(THD *thd, const MDL_key *mdl_key,
+bool ha_notify_table_ddl(THD &thd, const MDL_key *mdl_key,
                          ha_notification_type notification_type,
                          ha_ddl_type ddl_type, const char *old_db_name,
                          const char *old_table_name, const char *new_db_name,
