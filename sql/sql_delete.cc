@@ -570,7 +570,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       if (iterator->Init()) return true;
     }
 
-    if (query_block->has_ft_funcs() && init_ftfuncs(thd, query_block))
+    if (query_block->has_ft_funcs() && init_ftfuncs(*thd, query_block))
       return true; /* purecov: inspected */
 
     THD_STAGE_INFO(thd, stage_updating);

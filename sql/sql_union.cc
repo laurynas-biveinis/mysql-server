@@ -442,7 +442,7 @@ static bool finalize_full_text_functions(THD &thd,
     for (auto *qb = qe->first_query_block(); qb != nullptr;
          qb = qb->next_query_block()) {
       if (qb->has_ft_funcs()) {
-        if (init_ftfuncs(&thd, qb)) {
+        if (init_ftfuncs(thd, qb)) {
           return true;
         }
       }

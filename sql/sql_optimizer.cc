@@ -10992,7 +10992,7 @@ bool JOIN::optimize_fts_query() {
                          order.empty() ? m_select_limit : HA_POS_ERROR, false);
   }
 
-  return init_ftfuncs(thd, query_block);
+  return init_ftfuncs(*thd, query_block);
 }
 
 /**

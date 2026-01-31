@@ -1975,7 +1975,7 @@ void JOIN::reset() {
 
   if (query_block->has_ft_funcs()) {
     /* TODO: move the code to JOIN::exec */
-    (void)init_ftfuncs(thd, query_block);
+    (void)init_ftfuncs(*thd, query_block);
   }
 }
 

@@ -10677,13 +10677,13 @@ int setup_ftfuncs(const THD &thd, Query_block *query_block) {
   return 0;
 }
 
-bool init_ftfuncs(THD *thd, Query_block *query_block) {
+bool init_ftfuncs(THD &thd, Query_block *query_block) {
   assert(query_block->has_ft_funcs());
 
   DBUG_PRINT("info", ("Performing FULLTEXT search"));
-  THD_STAGE_INFO(thd, stage_fulltext_initialization);
+  THD_STAGE_INFO(&thd, stage_fulltext_initialization);
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // Set the no_ranking hint if ranking of the results is not required. The
     // old optimizer does this when it determines which scan to use. The
     // hypergraph optimizer doesn't know until the full plan is built, so do it
@@ -10696,7 +10696,7 @@ bool init_ftfuncs(THD *thd, Query_block *query_block) {
   }
 
   for (Item_func_match &ifm : *query_block->ftfunc_list) {
-    if (ifm.init_search(thd)) {
+    if (ifm.init_search(&thd)) {
       return true;
     }
   }

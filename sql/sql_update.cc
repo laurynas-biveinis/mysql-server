@@ -576,7 +576,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       return true;
     }
   }
-  if (query_block->has_ft_funcs() && init_ftfuncs(thd, query_block))
+  if (query_block->has_ft_funcs() && init_ftfuncs(*thd, query_block))
     return true; /* purecov: inspected */
 
   if (conds != nullptr) table->update_const_key_parts(conds);
