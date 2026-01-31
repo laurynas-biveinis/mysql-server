@@ -436,7 +436,7 @@ void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
   assert(*tdef_holder_ptr);
   assert(saved_path.length() > 0);
   TABLE *new_table =
-      open_table_uncached(thd, saved_path.c_str(), table_ref.db,
+      open_table_uncached(*thd, saved_path.c_str(), table_ref.db,
                           table_ref.table_name, true, true, **tdef_holder_ptr);
   if (new_table == nullptr) {
     // Not checking return value since we are cleaning up after a

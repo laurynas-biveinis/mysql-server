@@ -7597,7 +7597,7 @@ void close_tables_for_reopen(THD &thd, Table_ref **tables,
   @retval NULL on error.
 */
 
-TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
+TABLE *open_table_uncached(THD &thd, const char *path, const char *db,
                            const char *table_name,
                            bool add_to_temporary_tables_list,
                            bool open_in_engine, const dd::Table &table_def) {
@@ -7608,11 +7608,11 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: '%s'.'%s'  path: '%s'  server_id: %u  "
                        "pseudo_thread_id: %lu",
-                       db, table_name, path, (uint)thd->server_id,
-                       (ulong)thd->variables.pseudo_thread_id));
+                       db, table_name, path, (uint)thd.server_id,
+                       (ulong)thd.variables.pseudo_thread_id));
 
   /* Create the cache_key for temporary tables */
-  key_length = create_table_def_key_tmp(*thd, db, table_name, cache_key);
+  key_length = create_table_def_key_tmp(thd, db, table_name, cache_key);
 
   const size_t alloc_length =
       sizeof(*tmp_table) + sizeof(*share) + strlen(path) + 1 + key_length;
@@ -7650,10 +7650,10 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
   saved_cache_key = my_stpcpy(tmp_path, path) + 1;
   memcpy(saved_cache_key, cache_key, key_length);
 
-  init_tmp_table_share(*thd, share, saved_cache_key, key_length,
+  init_tmp_table_share(thd, share, saved_cache_key, key_length,
                        strend(saved_cache_key) + 1, tmp_path, nullptr);
 
-  bool error = open_table_def(*thd, share, table_def);
+  bool error = open_table_def(thd, share, table_def);
   DBUG_EXECUTE_IF(
       "bug38625494", if (!error) {
         error = true;
@@ -7677,7 +7677,7 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
 #endif
 
   if (open_table_from_share(
-          thd, share, table_name,
+          &thd, share, table_name,
           open_in_engine
               ? (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE | HA_GET_INDEX)
               : 0,
@@ -7701,16 +7701,16 @@ TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
 
   if (add_to_temporary_tables_list) {
     tmp_table->set_binlog_drop_if_temp(
-        !thd->is_current_stmt_binlog_disabled() &&
-        !thd->is_current_stmt_binlog_format_row());
+        !thd.is_current_stmt_binlog_disabled() &&
+        !thd.is_current_stmt_binlog_format_row());
     /* growing temp list at the head */
-    tmp_table->next = thd->temporary_tables;
+    tmp_table->next = thd.temporary_tables;
     if (tmp_table->next) tmp_table->next->prev = tmp_table;
-    thd->temporary_tables = tmp_table;
-    thd->temporary_tables->prev = nullptr;
-    if (thd->slave_thread) {
+    thd.temporary_tables = tmp_table;
+    thd.temporary_tables->prev = nullptr;
+    if (thd.slave_thread) {
       ++atomic_replica_open_temp_tables;
-      ++thd->rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
+      ++thd.rli_slave->get_c_rli()->atomic_channel_open_temp_tables;
     }
   }
   tmp_table->pos_in_table_list = nullptr;

@@ -188,7 +188,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type update,
 
 bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx);
 
-TABLE *open_table_uncached(THD *thd, const char *path, const char *db,
+TABLE *open_table_uncached(THD &thd, const char *path, const char *db,
                            const char *table_name,
                            bool add_to_temporary_tables_list,
                            bool open_in_engine, const dd::Table &table_def);

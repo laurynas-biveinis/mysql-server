@@ -8742,7 +8742,7 @@ TABLE *Temp_table_handle::open(THD *thd, const char *db_name,
     if (thd->dd_client()->acquire(db_name, table_name, &tab_obj))
       return nullptr;
     assert(tab_obj);
-    table = open_table_uncached(thd, path, db_name, table_name, false, false,
+    table = open_table_uncached(*thd, path, db_name, table_name, false, false,
                                 *tab_obj);
   }
   return table;
