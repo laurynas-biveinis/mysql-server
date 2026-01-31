@@ -647,7 +647,7 @@ bool Sql_cmd_common_server::check_and_open_table(THD *thd) {
 
   Table_ref tables("mysql", "servers", TL_WRITE);
 
-  table = open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT);
+  table = open_ltable(*thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT);
   if (table == nullptr) return true;
 
   /*

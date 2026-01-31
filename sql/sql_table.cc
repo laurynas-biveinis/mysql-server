@@ -11072,7 +11072,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           result = open_temporary_table(*thd, create_table);
         } else {
           Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
-          result = open_table(thd, create_table, &ot_ctx);
+          result = open_table(*thd,create_table, &ot_ctx);
 
           // Play safe, remove uncommitted table share from the cache.
           tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, create_table->db,
@@ -11981,7 +11981,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
               lock on this table. The table will be closed by
               close_thread_table() at the end of this branch.
             */
-            const bool result = open_table(thd, table, &ot_ctx);
+            const bool result = open_table(*thd,table, &ot_ctx);
 
             /*
               Play safe, ensure that we won't poison TDC/TC by storing
@@ -14743,7 +14743,7 @@ static bool mysql_inplace_alter_table(
     Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
     table_list->mdl_request.ticket = mdl_ticket;
-    if (open_table(thd, table_list, &ot_ctx)) goto cleanup2;
+    if (open_table(*thd,table_list, &ot_ctx)) goto cleanup2;
 
     table_list->table->file->ha_notify_table_changed(ha_alter_info);
 
@@ -14874,7 +14874,7 @@ static bool mysql_inplace_alter_table(
 
     Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
-    if (open_table(thd, &new_table_list, &ot_ctx)) return true;
+    if (open_table(*thd,&new_table_list, &ot_ctx)) return true;
 
     new_table_list.table->file->ha_notify_table_changed(ha_alter_info);
 
@@ -19163,7 +19163,7 @@ end_inplace_noop:
 
     Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
-    if (open_table(thd, &table_list_reopen, &ot_ctx)) return true;
+    if (open_table(*thd,&table_list_reopen, &ot_ctx)) return true;
 
     assert(table_list_reopen.table == thd->open_tables);
     close_thread_table(*thd, &thd->open_tables);

@@ -2810,7 +2810,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
       Here we open the destination table, on which we already have
       an exclusive metadata lock.
     */
-    if (open_table(&thd, create_table, &ot_ctx)) {
+    if (open_table(thd, create_table, &ot_ctx)) {
       /* Play safe, remove table share for the table from the cache. */
       tdc_remove_table(thd, TDC_RT_REMOVE_ALL, create_table->db,
                        create_table->table_name, false);

@@ -306,7 +306,7 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
       continue;
 
     /* Links into thd->open_tables upon success */
-    if (open_table(thd, table_list, &ot_ctx)) {
+    if (open_table(*thd, table_list, &ot_ctx)) {
       unlink_all_closed_tables(thd, nullptr, reopen_count);
       thd->pop_diagnostics_area();
       if (!thd->get_stmt_da()->is_error() && tmp_da.is_error()) {

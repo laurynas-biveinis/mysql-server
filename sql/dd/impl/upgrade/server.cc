@@ -813,7 +813,7 @@ static bool check_table_funs(THD &thd, std::unique_ptr<Schema> &schema,
 
       // Did trying to open this table throw any new errors?
       uint old_errors = sql_fun_errors;
-      open_table(&thd, &tr, &ot_ctx);
+      open_table(thd, &tr, &ot_ctx);
 
       // Did we catch any errors that would have prevented open_table()?
       if (sql_fun_errors > old_errors) {

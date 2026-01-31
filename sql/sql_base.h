@@ -121,7 +121,7 @@ TABLE_SHARE *get_table_share(THD &thd, const char *db, const char *table_name,
                              bool open_secondary = false);
 void release_table_share(TABLE_SHARE *share);
 
-TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type update,
+TABLE *open_ltable(THD &thd, Table_ref *table_list, thr_lock_type update,
                    uint lock_flags);
 
 /* mysql_lock_tables() and open_table() flags bits */
@@ -186,7 +186,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type update,
    MYSQL_OPEN_IGNORE_KILLED | MYSQL_OPEN_GET_NEW_TABLE |            \
    MYSQL_OPEN_HAS_MDL_LOCK)
 
-bool open_table(THD *thd, Table_ref *table_list, Open_table_context *ot_ctx);
+bool open_table(THD &thd, Table_ref *table_list, Open_table_context *ot_ctx);
 
 TABLE *open_table_uncached(THD &thd, const char *path, const char *db,
                            const char *table_name,

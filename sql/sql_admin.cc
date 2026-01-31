@@ -262,7 +262,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
     Now we should be able to open the partially repaired table
     to finish the repair in the handler later on.
   */
-  if (open_table(&thd, table_list, &ot_ctx)) {
+  if (open_table(thd, table_list, &ot_ctx)) {
     error = send_check_errmsg(thd, table_list, "repair",
                               "Failed to open partially repaired table");
     goto end;
@@ -745,7 +745,7 @@ static bool secondary_engine_analyze(THD &thd, Table_ref *table) {
   // open_table will fail if we are in LOCK TABLES mode.
   if (thd.locked_tables_mode != LTM_NONE) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
-  } else if (!open_table(&thd, table, &ot_ctx)) {
+  } else if (!open_table(thd, table, &ot_ctx)) {
     assert(table->table->s->is_secondary_engine());
     table->table->file->ha_set_primary_handler(primary_table->file);
     if (table->table->file->ha_external_lock(&thd, F_RDLCK) == 0) {

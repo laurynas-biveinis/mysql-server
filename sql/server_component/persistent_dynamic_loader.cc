@@ -160,7 +160,7 @@ static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
     return true;
 
   if (!(*table =
-            open_ltable(&thd, &tables, lock_type, MYSQL_LOCK_IGNORE_TIMEOUT))) {
+            open_ltable(thd, &tables, lock_type, MYSQL_LOCK_IGNORE_TIMEOUT))) {
     return true;
   }
 

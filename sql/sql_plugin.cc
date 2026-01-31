@@ -2264,7 +2264,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
     return true;
 
   /* need to open before acquiring LOCK_plugin or it will deadlock */
-  if (!(table = open_ltable(&thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT)))
+  if (!(table = open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT)))
     return true;
 
   /*
@@ -2493,7 +2493,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   /* need to open before acquiring LOCK_plugin or it will deadlock */
   if (!(table =
-            open_ltable(&thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT))) {
+            open_ltable(thd, &tables, TL_WRITE, MYSQL_LOCK_IGNORE_TIMEOUT))) {
     assert(thd.is_error());
     return true;
   }
