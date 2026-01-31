@@ -7772,7 +7772,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
 
 /* discovery */
 int ha_create_table_from_engine(THD *thd, const char *db, const char *name);
-bool ha_check_if_table_exists(THD *thd, const char *db, const char *name,
+bool ha_check_if_table_exists(THD &thd, const char *db, const char *name,
                               bool *exists);
 int ha_find_files(THD *thd, const char *db, const char *path, const char *wild,
                   bool dir, List<LEX_STRING> *files);

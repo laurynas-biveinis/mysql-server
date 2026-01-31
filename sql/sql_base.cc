@@ -969,7 +969,7 @@ static TABLE_SHARE *get_table_share_with_discover(
   *error = 0;
 
   /* Table didn't exist. Check if some engine can provide it */
-  if (ha_check_if_table_exists(thd, table_list->db, table_list->table_name,
+  if (ha_check_if_table_exists(*thd, table_list->db, table_list->table_name,
                                &exists)) {
     thd->clear_error();
     thd->get_stmt_da()->reset_condition_info(thd);
@@ -2555,7 +2555,7 @@ static bool check_if_table_exists(THD &thd, Table_ref *table, bool *exists) {
   if (*exists) goto end;
 
   /* Table doesn't exist. Check if some engine can provide it. */
-  if (ha_check_if_table_exists(&thd, table->db, table->table_name, exists)) {
+  if (ha_check_if_table_exists(thd, table->db, table->table_name, exists)) {
     my_printf_error(ER_OUT_OF_RESOURCES,
                     "Failed to open '%-.64s', error while "
                     "unpacking from engine",

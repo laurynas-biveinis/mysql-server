@@ -5522,13 +5522,13 @@ int ha_create_table_from_engine(THD *thd, const char *db, const char *name) {
   @retval false  Success, check *exists
 */
 
-bool ha_check_if_table_exists(THD *thd, const char *db, const char *name,
+bool ha_check_if_table_exists(THD &thd, const char *db, const char *name,
                               bool *exists) {
   uchar *frmblob = nullptr;
   size_t frmlen;
   DBUG_TRACE;
 
-  *exists = !ha_discover(*thd, db, name, &frmblob, &frmlen);
+  *exists = !ha_discover(thd, db, name, &frmblob, &frmlen);
   if (*exists) my_free(frmblob);
 
   return false;
