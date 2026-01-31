@@ -2026,7 +2026,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi,
                                                 with_query_attributes);
 
-        mysqld_stmt_execute(thd, stmt, com_data->com_stmt_execute.has_new_types,
+        mysqld_stmt_execute(*thd, stmt, com_data->com_stmt_execute.has_new_types,
                             com_data->com_stmt_execute.open_cursor, parameters);
         thd->bind_parameter_values = nullptr;
         thd->bind_parameter_values_count = 0;
@@ -2039,7 +2039,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
 
       Prepared_statement *stmt = nullptr;
       if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_fetch(thd, stmt, com_data->com_stmt_fetch.num_rows);
+        mysqld_stmt_fetch(*thd, stmt, com_data->com_stmt_fetch.num_rows);
 
       break;
     }
@@ -2048,7 +2048,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->get_stmt_da()->disable_status();
 
       if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysql_stmt_get_longdata(thd, stmt,
+        mysql_stmt_get_longdata(*thd, stmt,
                                 com_data->com_stmt_send_long_data.param_number,
                                 com_data->com_stmt_send_long_data.longdata,
                                 com_data->com_stmt_send_long_data.length);
@@ -2077,7 +2077,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->get_stmt_da()->disable_status();
 
       if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_close(thd, stmt);
+        mysqld_stmt_close(*thd, stmt);
       break;
     }
     case COM_STMT_RESET: {
@@ -2086,7 +2086,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
 
       Prepared_statement *stmt = nullptr;
       if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_reset(thd, stmt);
+        mysqld_stmt_reset(*thd, stmt);
       break;
     }
     case COM_QUERY: {

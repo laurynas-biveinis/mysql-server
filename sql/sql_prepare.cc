@@ -1858,38 +1858,38 @@ void reset_stmt_parameters(Prepared_statement *stmt) {
   @param parameters     prepared statement's parsed parameters
 */
 
-void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
+void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters) {
   DBUG_TRACE;
-  statement_id_to_session(*thd);
+  statement_id_to_session(thd);
 #if defined(ENABLED_PROFILING)
-  thd->profiling->set_query_source(stmt->m_query_string.str,
-                                   stmt->m_query_string.length);
+  thd.profiling->set_query_source(stmt->m_query_string.str,
+                                  stmt->m_query_string.length);
 #endif
   DBUG_PRINT("info", ("stmt: %p", stmt));
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-  stmt->psi_instrumentation(thd, EXECUTE_SYM, false);
+  stmt->psi_instrumentation(&thd, EXECUTE_SYM, false);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 
-  const bool switch_protocol = thd->is_classic_protocol();
+  const bool switch_protocol = thd.is_classic_protocol();
   if (switch_protocol) {
     // set the current client capabilities before switching the protocol
-    thd->protocol_binary->set_client_capabilities(
-        thd->get_protocol()->get_client_capabilities());
-    thd->push_protocol(thd->protocol_binary);
+    thd.protocol_binary->set_client_capabilities(
+        thd.get_protocol()->get_client_capabilities());
+    thd.push_protocol(thd.protocol_binary);
   }
 
-  MYSQL_EXECUTE_PS(thd->m_statement_psi, stmt->m_prepared_stmt);
+  MYSQL_EXECUTE_PS(thd.m_statement_psi, stmt->m_prepared_stmt);
 
   // Initially, optimize the statement for the primary storage engine.
   // If an eligible secondary storage engine is found, the statement
   // may be reprepared for the secondary storage engine later.
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   MYSQL_SET_PS_SECONDARY_ENGINE(stmt->m_prepared_stmt, false);
@@ -1898,19 +1898,19 @@ void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
   String expanded_query;
   expanded_query.set_charset(default_charset_info);
   // If no error happened while setting the parameters, execute statement.
-  if (!stmt->set_parameters(thd, &expanded_query, has_new_types, parameters)) {
+  if (!stmt->set_parameters(&thd, &expanded_query, has_new_types, parameters)) {
     const bool open_cursor = execute_flags & (ulong)CURSOR_TYPE_READ_ONLY;
-    stmt->execute_loop(thd, &expanded_query, open_cursor);
+    stmt->execute_loop(&thd, &expanded_query, open_cursor);
   }
 
-  if (switch_protocol) thd->pop_protocol();
+  if (switch_protocol) thd.pop_protocol();
 
-  sp_cache_enforce_limit(thd->sp_proc_cache, stored_program_cache_size);
-  sp_cache_enforce_limit(thd->sp_func_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_proc_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_func_cache, stored_program_cache_size);
 
   /* Close connection socket; for use with client testing (Bug#43560). */
   DBUG_EXECUTE_IF("close_conn_after_stmt_execute",
-                  thd->get_protocol()->shutdown(););
+                  thd.get_protocol()->shutdown(););
 }
 
 /**
@@ -1967,27 +1967,27 @@ void mysql_sql_stmt_execute(THD *thd) {
   @param num_rows           Number of rows to fetch.
 */
 
-void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows) {
+void mysqld_stmt_fetch(THD &thd, Prepared_statement *stmt, ulong num_rows) {
   DBUG_TRACE;
-  thd->status_var.com_stmt_fetch++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_fetch++;
+  thd.status_var.com_stmt_fetch++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_fetch++;
 
-  Server_side_cursor *cursor = stmt->m_cursor;
+  auto *cursor = stmt->m_cursor;
   if (cursor == nullptr || !cursor->is_open()) {
     my_error(ER_STMT_HAS_NO_OPEN_CURSOR, MYF(0), stmt->m_id);
     return;
   }
 
-  thd->stmt_arena = &stmt->m_arena;
+  thd.stmt_arena = &stmt->m_arena;
   Statement_backup stmt_backup;
-  stmt_backup.set_thd_to_ps(thd, stmt);
+  stmt_backup.set_thd_to_ps(&thd, stmt);
 
   cursor->fetch(num_rows);
 
   if (!cursor->is_open()) reset_stmt_parameters(stmt);
 
-  stmt_backup.restore_thd(thd, stmt);
-  thd->stmt_arena = thd;
+  stmt_backup.restore_thd(&thd, stmt);
+  thd.stmt_arena = &thd;
 }
 
 /**
@@ -2006,11 +2006,11 @@ void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows) {
   @param stmt               Pointer to the Prepared_statement
 */
 
-void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
+void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
 
-  thd->status_var.com_stmt_reset++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_reset++;
+  thd.status_var.com_stmt_reset++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_reset++;
   stmt->close_cursor();
 
   /*
@@ -2021,9 +2021,9 @@ void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
 
   stmt->m_arena.set_state(Query_arena::STMT_PREPARED);
 
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  query_logger.general_log_print(&thd, thd.get_command(), NullS);
 
-  my_ok(*thd);
+  my_ok(thd);
 }
 
 /**
@@ -2033,7 +2033,7 @@ void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt) {
     we don't send any reply to this command.
 */
 
-void mysqld_stmt_close(THD *thd, Prepared_statement *stmt) {
+void mysqld_stmt_close(THD &thd, Prepared_statement *stmt) {
   DBUG_TRACE;
   /*
     The only way currently a statement can be deallocated when it's
@@ -2041,17 +2041,17 @@ void mysqld_stmt_close(THD *thd, Prepared_statement *stmt) {
   */
   assert(!stmt->is_in_use());
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-  stmt->psi_instrumentation(thd, DEALLOCATE_SYM, true);
+  stmt->psi_instrumentation(&thd, DEALLOCATE_SYM, true);
 
   MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
-  stmt->deallocate(thd);
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  stmt->deallocate(&thd);
+  query_logger.general_log_print(&thd, thd.get_command(), NullS);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 }
 
 /**
@@ -2109,26 +2109,26 @@ void mysql_sql_stmt_close(THD *thd) {
   @param length             Length of string (including end \\0)
 */
 
-void mysql_stmt_get_longdata(THD *thd, Prepared_statement *stmt,
+void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
                              uint param_number, uchar *str, ulong length) {
   DBUG_TRACE;
 
-  thd->status_var.com_stmt_send_long_data++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_stmt_send_long_data++;
+  thd.status_var.com_stmt_send_long_data++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_stmt_send_long_data++;
   Diagnostics_area new_stmt_da(false);
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
 
-  Item_param *param = stmt->m_param_array[param_number];
+  auto *param = stmt->m_param_array[param_number];
   param->set_longdata((char *)str, length);
-  if (thd->get_stmt_da()->is_error()) {
+  if (thd.get_stmt_da()->is_error()) {
     stmt->m_arena.set_state(Query_arena::STMT_ERROR);
-    stmt->m_last_errno = thd->get_stmt_da()->mysql_errno();
+    stmt->m_last_errno = thd.get_stmt_da()->mysql_errno();
     snprintf(stmt->m_last_error, sizeof(stmt->m_last_error), "%.*s",
-             MYSQL_ERRMSG_SIZE - 1, thd->get_stmt_da()->message_text());
+             MYSQL_ERRMSG_SIZE - 1, thd.get_stmt_da()->message_text());
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
-  query_logger.general_log_print(thd, thd->get_command(), NullS);
+  query_logger.general_log_print(&thd, thd.get_command(), NullS);
 }
 
 /***************************************************************************

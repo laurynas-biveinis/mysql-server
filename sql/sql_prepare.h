@@ -121,15 +121,15 @@ bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
                          Prepared_statement **stmt);
 void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
                          Prepared_statement *stmt);
-void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
+void mysqld_stmt_execute(THD &thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters);
-void mysqld_stmt_close(THD *thd, Prepared_statement *stmt);
+void mysqld_stmt_close(THD &thd, Prepared_statement *stmt);
 void mysql_sql_stmt_prepare(THD *thd);
 void mysql_sql_stmt_execute(THD *thd);
 void mysql_sql_stmt_close(THD *thd);
-void mysqld_stmt_fetch(THD *thd, Prepared_statement *stmt, ulong num_rows);
-void mysqld_stmt_reset(THD *thd, Prepared_statement *stmt);
-void mysql_stmt_get_longdata(THD *thd, Prepared_statement *stmt,
+void mysqld_stmt_fetch(THD &thd, Prepared_statement *stmt, ulong num_rows);
+void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt);
+void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
                              uint param_number, uchar *longdata, ulong length);
 bool select_like_stmt_cmd_test(THD *thd, class Sql_cmd_dml *cmd,
                                ulong setup_tables_done_option);
