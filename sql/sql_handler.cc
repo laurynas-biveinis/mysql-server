@@ -580,7 +580,7 @@ retry:
     const enum_mark_columns save_mark_columns = thd->mark_used_columns;
     thd->mark_used_columns = MARK_COLUMNS_READ;
     auto list_it = list.begin();
-    if (insert_fields(thd, query_block, tables->db, tables->alias, &list,
+    if (insert_fields(*thd, query_block, tables->db, tables->alias, &list,
                       &list_it, false))
       goto err;
     thd->mark_used_columns = save_mark_columns;

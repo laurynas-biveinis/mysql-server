@@ -9638,12 +9638,12 @@ class Tables_in_user_order_iterator {
     1	error.  Error message is generated but not sent to client
 */
 
-bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
+bool insert_fields(THD &thd, Query_block *query_block, const char *db_name,
                    const char *table_name, mem_root_deque<Item *> *fields,
                    mem_root_deque<Item *>::iterator *it, bool any_privileges) {
   char name_buff[NAME_LEN + 1];
   DBUG_TRACE;
-  DBUG_PRINT("arena", ("stmt arena: %p", thd->stmt_arena));
+  DBUG_PRINT("arena", ("stmt arena: %p", thd.stmt_arena));
 
   // No need to expand '*' multiple times:
   assert(query_block->first_execution);
@@ -9699,7 +9699,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
     */
     if (!any_privileges && !(tables->grant.privilege & SELECT_ACL)) {
       field_iterator.set(tables);
-      if (check_grant_all_columns(*thd, SELECT_ACL, &field_iterator))
+      if (check_grant_all_columns(thd, SELECT_ACL, &field_iterator))
         return true;
     }
 
@@ -9708,7 +9708,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
       views and natural joins this update is performed inside the loop below.
     */
     if (table) {
-      thd->lex->current_query_block()->select_list_tables |= tables->map();
+      thd.lex->current_query_block()->select_list_tables |= tables->map();
     }
 
     /*
@@ -9720,7 +9720,7 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
     field_iterator.set(tables);
 
     for (; !field_iterator.end_of_fields(); field_iterator.next()) {
-      Item *const item = field_iterator.create_item(thd);
+      Item *const item = field_iterator.create_item(&thd);
       if (!item) return true; /* purecov: inspected */
       assert(item->fixed);
 
@@ -9764,33 +9764,33 @@ bool insert_fields(THD *thd, Query_block *query_block, const char *db_name,
         const char *field_table_name = field_iterator.get_table_name();
         if (!tables->schema_table && !tables->is_internal() &&
             !(fld->have_privileges =
-                  (get_column_grant(*thd, field_iterator.grant(),
+                  (get_column_grant(thd, field_iterator.grant(),
                                     field_iterator.get_db_name(),
                                     field_table_name, fld->field_name) &
                    VIEW_ANY_ACL))) {
           my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "ANY",
-                   thd->security_context()->priv_user().str,
-                   thd->security_context()->host_or_ip().str, field_table_name);
+                   thd.security_context()->priv_user().str,
+                   thd.security_context()->host_or_ip().str, field_table_name);
           return true;
         }
       }
 
-      thd->lex->current_query_block()->select_list_tables |=
+      thd.lex->current_query_block()->select_list_tables |=
           item->used_tables();
 
       Field *const field = field_iterator.field();
       if (field) {
         // Register underlying fields in read map if wanted.
-        field->table->mark_column_used(field, thd->mark_used_columns);
+        field->table->mark_column_used(field, thd.mark_used_columns);
       } else {
-        if (thd->want_privilege && tables->is_view_or_derived()) {
+        if (thd.want_privilege && tables->is_view_or_derived()) {
           if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                         (uchar *)thd))
+                         (uchar *)&thd))
             return true;
         }
 
         // Register underlying fields in read map if wanted.
-        Mark_field mf(thd->mark_used_columns);
+        Mark_field mf(thd.mark_used_columns);
         item->walk(&Item::mark_field_in_map, enum_walk::SUBQUERY_POSTFIX,
                    (uchar *)&mf);
       }

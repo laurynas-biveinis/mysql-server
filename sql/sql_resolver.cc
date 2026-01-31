@@ -1523,7 +1523,7 @@ bool Query_block::setup_wild(THD *thd) {
                            MY_INT64_NUM_DECIMAL_DIGITS);
       } else {
         assert(item_field->context == &this->context);
-        if (insert_fields(thd, this, item_field->db_name,
+        if (insert_fields(*thd, this, item_field->db_name,
                           item_field->table_name, &fields, &it, any_privileges))
           return true;
       }
