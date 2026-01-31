@@ -1882,7 +1882,7 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
       new_thd, table,
       /*ignore_not_found_rows=*/false, /*count_examined_rows=*/false);
   if (iterator == nullptr) {
-    close_trans_system_tables(new_thd);
+    close_trans_system_tables(*new_thd);
     return;
   }
   table->use_all_columns();
@@ -1929,7 +1929,7 @@ static void plugin_load(MEM_ROOT *tmp_root, int *argc, char **argv) {
   iterator.reset();
   table->invalidate_dict();  // Force close to free memory
 
-  close_trans_system_tables(new_thd);
+  close_trans_system_tables(*new_thd);
 }
 
 /**

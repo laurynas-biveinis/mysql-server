@@ -1314,7 +1314,7 @@ bool my_tz_full_init(const char *default_tzname, bool opt_init) {
   return_val = false;
 
 end_with_close:
-  close_trans_system_tables(&thd);
+  close_trans_system_tables(thd);
 
 end_with_setting_default_tz:
   /* If we have default time zone try to load it */
@@ -1841,7 +1841,7 @@ Time_zone *my_tz_find(THD *thd, const String *name) {
 
       if (!open_trans_system_tables_for_read(thd, tz_tables)) {
         Time_zone *result_tz = tz_load_from_open_tables(name, tz_tables);
-        close_trans_system_tables(thd);
+        close_trans_system_tables(*thd);
         return result_tz;
       }
     }

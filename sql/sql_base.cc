@@ -10800,7 +10800,7 @@ bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list) {
   @param thd        Thread context.
 */
 
-void close_trans_system_tables(THD *thd) { thd->end_attachable_transaction(); }
+void close_trans_system_tables(THD &thd) { thd.end_attachable_transaction(); }
 
 /**
   A helper function to close a mysql.* table opened

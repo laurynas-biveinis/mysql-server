@@ -739,11 +739,11 @@ bool mysqld_help(THD *thd, const char *mask) {
 
   my_eof(*thd);
 
-  close_trans_system_tables(thd);
+  close_trans_system_tables(*thd);
   return false;
 
 error:
-  close_trans_system_tables(thd);
+  close_trans_system_tables(*thd);
 
 error2:
   return true;

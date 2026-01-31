@@ -309,7 +309,7 @@ bool servers_reload(THD *thd) {
     servers_free();
   }
 
-  close_trans_system_tables(thd);
+  close_trans_system_tables(*thd);
 end:
   DBUG_PRINT("info", ("unlocking servers_cache"));
   mysql_rwlock_unlock(&THR_LOCK_servers);
