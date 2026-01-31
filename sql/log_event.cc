@@ -12073,7 +12073,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
   }
 
   // Invoke check constraints on the unpacked row.
-  if (invoke_table_check_constraints(thd, table))
+  if (invoke_table_check_constraints(*thd, table))
     return ER_CHECK_CONSTRAINT_VIOLATED;
 
   /*
@@ -12602,7 +12602,7 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
     return error;
 
   // Invoke check constraints on the unpacked row.
-  if (invoke_table_check_constraints(thd, m_table))
+  if (invoke_table_check_constraints(*thd, m_table))
     return ER_CHECK_CONSTRAINT_VIOLATED;
 
   /*

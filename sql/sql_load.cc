@@ -1504,7 +1504,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
         return true;
     }
 
-    if (invoke_table_check_constraints(thd, table)) {
+    if (invoke_table_check_constraints(*thd, table)) {
       if (thd->is_error()) return true;
       // continue when IGNORE clause is used.
       read_info.next_line();
@@ -1754,7 +1754,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
         return true;
     }
 
-    if (invoke_table_check_constraints(thd, table)) {
+    if (invoke_table_check_constraints(*thd, table)) {
       if (thd->is_error()) return true;
       // continue when IGNORE clause is used.
       read_info.next_line();
@@ -1945,7 +1945,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
         return true;
     }
 
-    if (invoke_table_check_constraints(thd, table)) {
+    if (invoke_table_check_constraints(*thd, table)) {
       if (thd->is_error()) return true;
       // continue when IGNORE clause is used.
       goto continue_loop;

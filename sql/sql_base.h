@@ -245,7 +245,7 @@ bool check_record(THD &thd, Field **ptr);
   @retval  false  If all enforced check constraints are satisfied.
   @retval  true   Otherwise. THD::is_error() may be "true" in this case.
 */
-bool invoke_table_check_constraints(THD *thd, const TABLE *table);
+bool invoke_table_check_constraints(THD &thd, const TABLE *table);
 
 bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
                           Table_ref *last_table, int report_error,

@@ -660,7 +660,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         break;
       }
 
-      if (invoke_table_check_constraints(thd, insert_table)) {
+      if (invoke_table_check_constraints(*thd, insert_table)) {
         if (thd->is_error()) {
           has_error = true;
           break;
@@ -2021,7 +2021,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             valid and is probably going to be confusing for users. So it makes
             sense to stick to current behavior.
           */
-          if (invoke_table_check_constraints(&thd, table)) {
+          if (invoke_table_check_constraints(thd, table)) {
             if (thd.is_error()) goto before_trg_err;
             // return false when IGNORE clause is used.
             goto ok_or_after_trg_err;
@@ -2408,7 +2408,7 @@ bool Query_result_insert::send_data(THD *thd,
     return true;
   }
 
-  if (invoke_table_check_constraints(thd, table)) {
+  if (invoke_table_check_constraints(*thd, table)) {
     // return false when IGNORE clause is used.
     return thd->is_error();
   }

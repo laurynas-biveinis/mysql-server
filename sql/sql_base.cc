@@ -10004,7 +10004,7 @@ static bool check_inserting_record(THD &thd, Field **ptr) {
   @retval  true   Otherwise. THD::is_error() may be "true" in this case.
 */
 
-bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
+bool invoke_table_check_constraints(THD &thd, const TABLE *table) {
   if (table->table_check_constraint_list != nullptr) {
     for (auto &table_cc : *table->table_check_constraint_list) {
       if (table_cc.is_enforced()) {
@@ -10012,17 +10012,17 @@ bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
           Invoke check constraints only if column(s) used by check constraint is
           updated.
         */
-        if ((thd->lex->sql_command == SQLCOM_UPDATE ||
-             thd->lex->sql_command == SQLCOM_UPDATE_MULTI) &&
+        if ((thd.lex->sql_command == SQLCOM_UPDATE ||
+             thd.lex->sql_command == SQLCOM_UPDATE_MULTI) &&
             !bitmap_is_overlapping(
                 &table_cc.value_generator()->base_columns_map,
                 table->write_set)) {
-          DEBUG_SYNC(thd, "skip_check_constraints_on_unaffected_columns");
+          DEBUG_SYNC(&thd, "skip_check_constraints_on_unaffected_columns");
           continue;
         }
 
         // Validate check constraint.
-        Item *check_const_expr_item = table_cc.value_generator()->expr_item;
+        auto *check_const_expr_item = table_cc.value_generator()->expr_item;
         check_const_expr_item->m_in_check_constraint_exec_ctx = true;
         bool is_constraint_violated = (!check_const_expr_item->val_bool() &&
                                        !check_const_expr_item->null_value);
@@ -10034,8 +10034,8 @@ bool invoke_table_check_constraints(THD *thd, const TABLE *table) {
           then report a more user friendly error. Sql_conditions of DA still has
           a conversion(actual reported) error in the error stack.
         */
-        if (is_constraint_violated || thd->is_error()) {
-          if (thd->is_error()) thd->clear_error();
+        if (is_constraint_violated || thd.is_error()) {
+          if (thd.is_error()) thd.clear_error();
           my_error(ER_CHECK_CONSTRAINT_VIOLATED, MYF(0), table_cc.name().str);
           return true;
         }

@@ -19636,7 +19636,7 @@ static int copy_data_between_tables(
     }
     if (error) break;
 
-    error = invoke_table_check_constraints(thd, to);
+    error = invoke_table_check_constraints(*thd, to);
     if (error) break;
 
     if (use_sql_fk_checks_for_table(*thd, to) &&

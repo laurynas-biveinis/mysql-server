@@ -983,7 +983,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           probably going to be confusing for users. So it makes sense to stick
           to current behavior.
         */
-        if (invoke_table_check_constraints(thd, table)) {
+        if (invoke_table_check_constraints(*thd, table)) {
           if (thd->is_error()) {
             error = 1;
             break;
@@ -2568,7 +2568,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
           valid and is probably going to be confusing for users. So it makes
           sense to stick to current behavior.
         */
-        if (invoke_table_check_constraints(thd(), table)) {
+        if (invoke_table_check_constraints(*thd(), table)) {
           if (thd()->is_error()) return true;
           // continue when IGNORE clause is used.
           continue;
@@ -2878,7 +2878,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
           probably going to be confusing for users. So it makes sense to stick
           to current behavior.
         */
-        if (invoke_table_check_constraints(thd(), table)) {
+        if (invoke_table_check_constraints(*thd(), table)) {
           if (thd()->is_error()) goto err;
           // continue when IGNORE clause is used.
           continue;
