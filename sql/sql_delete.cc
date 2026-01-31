@@ -1007,17 +1007,17 @@ DeleteRowsIterator::DeleteRowsIterator(
   }
 }
 
-void SetUpTablesForDelete(THD *thd, JOIN *join) {
-  for (const Table_ref *tr = join->query_block->leaf_tables; tr != nullptr;
+void SetUpTablesForDelete(THD &thd, JOIN *join) {
+  for (const auto *tr = join->query_block->leaf_tables; tr != nullptr;
        tr = tr->next_leaf) {
     if (!tr->is_deleted()) continue;
-    TABLE *table = tr->table;
+    auto *table = tr->table;
     table->covering_keys.clear_all();
     table->prepare_for_position();
-    table->mark_columns_needed_for_delete(thd);
+    table->mark_columns_needed_for_delete(&thd);
   }
 
-  THD_STAGE_INFO(thd, stage_deleting_from_main_table);
+  THD_STAGE_INFO(&thd, stage_deleting_from_main_table);
 }
 
 bool CheckSqlSafeUpdate(THD *thd, const JOIN *join) {

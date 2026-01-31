@@ -1523,7 +1523,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           // iterators are created, as some of the child iterators need to see
           // the final read set when they are constructed, so doing it in
           // DeleteRowsIterator's constructor or Init() is too late.
-          SetUpTablesForDelete(thd, join);
+          SetUpTablesForDelete(*thd, join);
           SetupJobsForChildren(mem_root, param.child, join,
                                eligible_for_batch_mode, &job, &todo);
           continue;

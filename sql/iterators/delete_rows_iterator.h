@@ -102,6 +102,6 @@ class DeleteRowsIterator final : public RowIterator {
 ///
 /// @param thd   The session object.
 /// @param join  The top-level JOIN object of the DELETE operation.
-void SetUpTablesForDelete(THD *thd, JOIN *join);
+void SetUpTablesForDelete(THD &thd, JOIN *join);
 
 #endif  // SQL_ITERATORS_DELETE_ROWS_ITERATOR_H_
