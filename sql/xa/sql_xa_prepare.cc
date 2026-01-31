@@ -201,7 +201,7 @@ int process_xa_prepare(THD &thd) {
 
   if (trn_ctx->is_active(Transaction_ctx::SESSION)) {
     bool gtid_error = false, need_clear_owned_gtid = false;
-    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(&thd, true);
+    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
     auto clean_up_guard = create_scope_guard([&]() {
       if (error != 0) ha_rollback_trans(thd, true);
 

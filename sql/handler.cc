@@ -1612,10 +1612,10 @@ static bool error_from_deferred_processing_se(const THD &thd) {
                             is not required
 */
 
-std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
+std::pair<int, bool> commit_owned_gtids(THD &thd, bool all) {
   DBUG_TRACE;
-  int error = 0;
-  bool need_clear_owned_gtid = false;
+  auto error = 0;
+  auto need_clear_owned_gtid = false;
 
   /*
     If the binary log is disabled for this thread (either by
@@ -1642,10 +1642,10 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
     We also skip saving GTID for intermediate commits i.e. when
     thd->is_operating_substatement_implicitly is enabled.
   */
-  if (is_ha_commit_low_invoking_commit_order(thd, all)) {
-    if (!has_commit_order_manager(*thd) &&
-        (thd->owned_gtid.sidno > 0 ||
-         thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
+  if (is_ha_commit_low_invoking_commit_order(&thd, all)) {
+    if (!has_commit_order_manager(thd) &&
+        (thd.owned_gtid.sidno > 0 ||
+         thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS)) {
       need_clear_owned_gtid = true;
     }
 
@@ -1653,8 +1653,8 @@ std::pair<int, bool> commit_owned_gtids(THD *thd, bool all) {
       If GTID is not persisted by SE, write it to
       mysql.gtid_executed table.
     */
-    if (thd->owned_gtid.sidno > 0 && !thd->se_persists_gtid()) {
-      error = gtid_state->save(*thd);
+    if (thd.owned_gtid.sidno > 0 && !thd.se_persists_gtid()) {
+      error = gtid_state->save(thd);
     }
   }
 
@@ -1694,7 +1694,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
     if binlog is disabled, or binlog is enabled and log_replica_updates
     is disabled with slave SQL thread or slave worker thread.
   */
-  std::tie(error, need_clear_owned_gtid) = commit_owned_gtids(&thd, all);
+  std::tie(error, need_clear_owned_gtid) = commit_owned_gtids(thd, all);
 
   /*
     'all' means that this is either an explicit commit issued by

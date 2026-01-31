@@ -118,7 +118,7 @@ void Sql_cmd_xa_second_phase::setup_thd_context(THD &thd) {
   auto *detached_xs = this->m_detached_trx_context->xid_state();
 
   std::tie(this->m_gtid_error, this->m_need_clear_owned_gtid) =
-      commit_owned_gtids(&thd, true);
+      commit_owned_gtids(thd, true);
   if (this->m_gtid_error) my_error(ER_XA_RBROLLBACK, MYF(0));
   this->m_result = detached_xs->xa_trans_rolled_back() || this->m_gtid_error;
 

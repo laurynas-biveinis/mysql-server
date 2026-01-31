@@ -137,7 +137,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD &thd) const {
       return true;
     }
 
-    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(&thd, true);
+    std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
     if (gtid_error) {
       res = true;
       /*

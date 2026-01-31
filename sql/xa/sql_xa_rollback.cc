@@ -102,7 +102,7 @@ bool Sql_cmd_xa_rollback::process_attached_xa_rollback(THD &thd) const {
 
   bool gtid_error = false;
   bool need_clear_owned_gtid = false;
-  std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(&thd, true);
+  std::tie(gtid_error, need_clear_owned_gtid) = commit_owned_gtids(thd, true);
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_rollback_xa_trx");
   bool res = xa_trans_force_rollback(thd) || gtid_error;
   gtid_state_commit_or_rollback(&thd, need_clear_owned_gtid, !gtid_error);
