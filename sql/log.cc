@@ -910,7 +910,7 @@ bool Log_to_csv_event_handler::log_general(
   thd->push_internal_handler(&error_handler);
 
   Open_tables_backup open_tables_backup;
-  if (!(table = open_log_table(thd, &table_list, &open_tables_backup)))
+  if (!(table = open_log_table(*thd, &table_list, &open_tables_backup)))
     goto err;
 
   need_close = true;
@@ -989,7 +989,7 @@ err:
     table->file->ha_release_auto_increment();
   }
 
-  if (need_close) close_log_table(thd, &open_tables_backup);
+  if (need_close) close_log_table(*thd, &open_tables_backup);
 
   thd->variables.option_bits = save_thd_options;
   thd->time_zone_used = save_time_zone_used;
@@ -1024,7 +1024,7 @@ bool Log_to_csv_event_handler::log_slow(
   thd->push_internal_handler(&error_handler);
 
   Open_tables_backup open_tables_backup;
-  if (!(table = open_log_table(thd, &table_list, &open_tables_backup))) {
+  if (!(table = open_log_table(*thd, &table_list, &open_tables_backup))) {
     reason = "cannot open table for slow log";
     goto err;
   }
@@ -1162,7 +1162,7 @@ err:
     table->file->ha_release_auto_increment();
   }
 
-  if (need_close) close_log_table(thd, &open_tables_backup);
+  if (need_close) close_log_table(*thd, &open_tables_backup);
 
   thd->time_zone_used = save_time_zone_used;
   return result;
@@ -1193,8 +1193,8 @@ bool Log_to_csv_event_handler::activate_log(
                        TL_WRITE_CONCURRENT_INSERT);
 
   Open_tables_backup open_tables_backup;
-  if (open_log_table(thd, &table_list, &open_tables_backup) != nullptr) {
-    close_log_table(thd, &open_tables_backup);
+  if (open_log_table(*thd, &table_list, &open_tables_backup) != nullptr) {
+    close_log_table(*thd, &open_tables_backup);
     return false;
   }
   return true;

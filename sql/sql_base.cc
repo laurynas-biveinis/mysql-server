@@ -10843,7 +10843,7 @@ void close_mysql_tables(THD &thd) {
   @param one_table Log table to open
   @param [out] backup Temporary storage used to save the thread context
 */
-TABLE *open_log_table(THD *thd, Table_ref *one_table,
+TABLE *open_log_table(THD &thd, Table_ref *one_table,
                       Open_tables_backup *backup) {
   const uint flags =
       (MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK | MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY |
@@ -10852,17 +10852,17 @@ TABLE *open_log_table(THD *thd, Table_ref *one_table,
   TABLE *table;
   DBUG_TRACE;
 
-  thd->reset_n_backup_open_tables_state(backup,
-                                        Open_tables_state::SYSTEM_TABLES);
+  thd.reset_n_backup_open_tables_state(backup,
+                                       Open_tables_state::SYSTEM_TABLES);
 
-  if ((table = open_ltable(thd, one_table, one_table->lock_descriptor().type,
+  if ((table = open_ltable(&thd, one_table, one_table->lock_descriptor().type,
                            flags))) {
     assert(table->s->table_category == TABLE_CATEGORY_LOG);
     /* Make sure all columns get assigned to a default value */
     table->use_all_columns();
     assert(table->no_replicate);
   } else
-    thd->restore_backup_open_tables_state(backup);
+    thd.restore_backup_open_tables_state(backup);
 
   return table;
 }
@@ -10874,7 +10874,7 @@ TABLE *open_log_table(THD *thd, Table_ref *one_table,
   @param thd The current thread
   @param backup The context to restore.
 */
-void close_log_table(THD *thd, Open_tables_backup *backup) {
+void close_log_table(THD &thd, Open_tables_backup *backup) {
   Query_tables_list query_tables_list_backup;
 
   /*
@@ -10882,10 +10882,10 @@ void close_log_table(THD *thd, Open_tables_backup *backup) {
     backup/reset/restore Query_tables_list part of LEX, which is
     accessed and updated in the process of closing tables.
   */
-  thd->lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
-  close_thread_tables(*thd);
-  thd->lex->restore_backup_query_tables_list(&query_tables_list_backup);
-  thd->restore_backup_open_tables_state(backup);
+  thd.lex->reset_n_backup_query_tables_list(&query_tables_list_backup);
+  close_thread_tables(thd);
+  thd.lex->restore_backup_query_tables_list(&query_tables_list_backup);
+  thd.restore_backup_open_tables_state(backup);
 }
 
 /**
