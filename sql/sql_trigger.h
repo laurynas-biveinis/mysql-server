@@ -178,8 +178,8 @@ class Sql_cmd_ddl_trigger_common : public Sql_cmd_ddl {
  protected:
   Sql_cmd_ddl_trigger_common() : m_trigger_table(nullptr) {}
 
-  bool check_trg_priv_on_subj_table(THD *thd, Table_ref *table) const;
-  TABLE *open_and_lock_subj_table(THD *thd, Table_ref *tables,
+  bool check_trg_priv_on_subj_table(THD &thd, Table_ref *table) const;
+  TABLE *open_and_lock_subj_table(THD &thd, Table_ref *tables,
                                   MDL_ticket **mdl_ticket) const;
 
   /**
@@ -189,7 +189,7 @@ class Sql_cmd_ddl_trigger_common : public Sql_cmd_ddl {
     @param mdl_ticket  granted metadata lock
   */
 
-  void restore_original_mdl_state(THD *thd, MDL_ticket *mdl_ticket) const;
+  void restore_original_mdl_state(THD &thd, MDL_ticket *mdl_ticket) const;
 
   Table_ref *m_trigger_table{nullptr};
 };

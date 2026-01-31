@@ -224,14 +224,14 @@ bool acquire_mdl_for_trigger(THD &thd, const char *db, const char *trg_name,
 */
 
 bool Sql_cmd_ddl_trigger_common::check_trg_priv_on_subj_table(
-    THD *thd, Table_ref *table) const {
-  Table_ref **save_query_tables_own_last = thd->lex->query_tables_own_last;
-  thd->lex->query_tables_own_last = nullptr;
+    THD &thd, Table_ref *table) const {
+  auto *save_query_tables_own_last = thd.lex->query_tables_own_last;
+  thd.lex->query_tables_own_last = nullptr;
 
   bool err_status =
-      check_table_access(*thd, TRIGGER_ACL, table, false, 1, false);
+      check_table_access(thd, TRIGGER_ACL, table, false, 1, false);
 
-  thd->lex->query_tables_own_last = save_query_tables_own_last;
+  thd.lex->query_tables_own_last = save_query_tables_own_last;
 
   return err_status;
 }
@@ -247,7 +247,7 @@ bool Sql_cmd_ddl_trigger_common::check_trg_priv_on_subj_table(
 */
 
 TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
-    THD *thd, Table_ref *tables, MDL_ticket **mdl_ticket) const {
+    THD &thd, Table_ref *tables, MDL_ticket **mdl_ticket) const {
   /* We should have only one table in table list. */
   assert(tables->next_global == nullptr);
 
@@ -260,29 +260,29 @@ TABLE *Sql_cmd_ddl_trigger_common::open_and_lock_subj_table(
   tables->open_type = OT_BASE_ONLY;
 
   /* Keep consistent with respect to other DDL statements */
-  mysql_ha_rm_tables(*thd, tables);
+  mysql_ha_rm_tables(thd, tables);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /* Under LOCK TABLES we must only accept write locked tables. */
     tables->table =
-        find_table_for_mdl_upgrade(*thd, tables->db, tables->table_name, false);
+        find_table_for_mdl_upgrade(thd, tables->db, tables->table_name, false);
     if (tables->table == nullptr) return nullptr;
 
-    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+    if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
       return nullptr;
   } else {
-    tables->table = open_n_lock_single_table(thd, tables, TL_READ_NO_INSERT, 0);
+    tables->table = open_n_lock_single_table(&thd, tables, TL_READ_NO_INSERT, 0);
     if (tables->table == nullptr) return nullptr;
     tables->table->use_all_columns();
   }
 
-  TABLE *table = tables->table;
+  auto *table = tables->table;
   table->pos_in_table_list = tables;
 
   /* Later on we will need it to downgrade the lock */
   *mdl_ticket = table->mdl_ticket;
 
-  if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+  if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
     return nullptr;
 
   return table;
@@ -334,13 +334,13 @@ static bool finalize_trigger_ddl(THD &thd, const char *db_name, TABLE *table,
 }
 
 void Sql_cmd_ddl_trigger_common::restore_original_mdl_state(
-    THD *thd, MDL_ticket *mdl_ticket) const {
+    THD &thd, MDL_ticket *mdl_ticket) const {
   /*
     If we are under LOCK TABLES we should restore original state of
     meta-data locks. Otherwise all locks will be released along
     with the implicit commit.
   */
-  if (thd->locked_tables_mode)
+  if (thd.locked_tables_mode)
     mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
 }
 
@@ -409,7 +409,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     return true;
   }
 
-  if (check_trg_priv_on_subj_table(thd, m_trigger_table)) return true;
+  if (check_trg_priv_on_subj_table(*thd, m_trigger_table)) return true;
 
   /* We do not allow creation of triggers on temporary tables. */
   if (find_temporary_table(*thd, m_trigger_table) != nullptr) {
@@ -418,7 +418,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
   }
 
   MDL_ticket *mdl_ticket = nullptr;
-  TABLE *table = open_and_lock_subj_table(thd, m_trigger_table, &mdl_ticket);
+  auto *table = open_and_lock_subj_table(*thd, m_trigger_table, &mdl_ticket);
   if (table == nullptr) return true;
 
   /* We don't allow creating triggers on external tables */
@@ -426,13 +426,13 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     std::string errorMsg =
         "by " + std::string(ha_resolve_storage_engine_name(table->file->ht));
     my_error(ER_FEATURE_UNSUPPORTED, MYF(0), "TRIGGER", errorMsg.c_str());
-    restore_original_mdl_state(thd, mdl_ticket);
+    restore_original_mdl_state(*thd, mdl_ticket);
     return true;
   }
 
   if (acquire_exclusive_mdl_for_trigger(*thd, thd->lex->spname->m_db.str,
                                         thd->lex->spname->m_name.str)) {
-    restore_original_mdl_state(thd, mdl_ticket);
+    restore_original_mdl_state(*thd, mdl_ticket);
     return true;
   }
 
@@ -440,7 +440,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
 
   if (table->triggers == nullptr &&
       (table->triggers = Table_trigger_dispatcher::create(table)) == nullptr) {
-    restore_original_mdl_state(thd, mdl_ticket);
+    restore_original_mdl_state(*thd, mdl_ticket);
     return true;
   }
 
@@ -472,7 +472,7 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     }
   }
 
-  restore_original_mdl_state(thd, mdl_ticket);
+  restore_original_mdl_state(*thd, mdl_ticket);
 
   return result;
 }
@@ -546,10 +546,10 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     return result;
   }
 
-  if (check_trg_priv_on_subj_table(thd, tables)) return true;
+  if (check_trg_priv_on_subj_table(*thd, tables)) return true;
 
   MDL_ticket *mdl_ticket = nullptr;
-  TABLE *table = open_and_lock_subj_table(thd, tables, &mdl_ticket);
+  auto *table = open_and_lock_subj_table(*thd, tables, &mdl_ticket);
   if (table == nullptr) return true;
 
   DEBUG_SYNC(thd, "drop_trigger_has_acquired_mdl");
@@ -558,16 +558,16 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   if (thd->dd_client()->acquire_for_modification(tables->db, tables->table_name,
                                                  &dd_table)) {
     // Error is reported by the dictionary subsystem.
-    restore_original_mdl_state(thd, mdl_ticket);
+    restore_original_mdl_state(*thd, mdl_ticket);
     return true;
   }
   assert(dd_table != nullptr);
 
-  const dd::Trigger *dd_trig_obj =
+  const auto *dd_trig_obj =
       dd_table->get_trigger(thd->lex->spname->m_name.str);
   if (dd_trig_obj == nullptr) {
     my_error(ER_TRG_DOES_NOT_EXIST, MYF(0));
-    restore_original_mdl_state(thd, mdl_ticket);
+    restore_original_mdl_state(*thd, mdl_ticket);
     return true;
   }
 
@@ -600,7 +600,7 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     }
   }
 
-  restore_original_mdl_state(thd, mdl_ticket);
+  restore_original_mdl_state(*thd, mdl_ticket);
 
   return result;
 }
