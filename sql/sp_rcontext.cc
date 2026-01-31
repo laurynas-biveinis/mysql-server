@@ -462,7 +462,7 @@ bool sp_cursor::open(THD *thd) {
     return true;
   }
 
-  const bool rc = mysql_open_cursor(thd, &m_result, &m_server_side_cursor);
+  const bool rc = mysql_open_cursor(*thd, &m_result, &m_server_side_cursor);
 
   // If execution failed, ensure that the cursor is closed.
   if (rc && m_server_side_cursor != nullptr) {

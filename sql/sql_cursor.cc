@@ -185,14 +185,14 @@ Query_result *new_cursor_result(MEM_ROOT *mem_root, Query_result *result) {
   by the cursor object is populated with the result set.
 */
 
-bool mysql_open_cursor(THD *thd, Query_result *result,
+bool mysql_open_cursor(THD &thd, Query_result *result,
                        Server_side_cursor **pcursor) {
   sql_digest_state *parent_digest;
   PSI_statement_locker *parent_locker;
   Query_result_materialize *result_materialize = nullptr;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
-  Sql_cmd_dml *sql_cmd =
+  auto *sql_cmd =
       lex->m_sql_cmd != nullptr && lex->m_sql_cmd->sql_cmd_type() == SQL_CMD_DML
           ? down_cast<Sql_cmd_dml *>(lex->m_sql_cmd)
           : nullptr;
@@ -217,9 +217,9 @@ bool mysql_open_cursor(THD *thd, Query_result *result,
        materialization exists, reuse this object.
   */
   if (!sql_cmd->is_prepared()) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    result_materialize = new (thd->mem_root) Query_result_materialize(result);
+    result_materialize = new (thd.mem_root) Query_result_materialize(result);
     if (result_materialize == nullptr) return true;
   } else {
     result_materialize =
@@ -231,20 +231,20 @@ bool mysql_open_cursor(THD *thd, Query_result *result,
   // Pass the Query_result_materialize object to the query
   lex->result = result_materialize;
 
-  parent_digest = thd->m_digest;
-  parent_locker = thd->m_statement_psi;
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
-  DBUG_EXECUTE_IF("bug33218625_kill_injection", thd->killed = THD::KILL_QUERY;);
+  parent_digest = thd.m_digest;
+  parent_locker = thd.m_statement_psi;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
+  DBUG_EXECUTE_IF("bug33218625_kill_injection", thd.killed = THD::KILL_QUERY;);
 
-  const bool rc = mysql_execute_command(thd);
+  const bool rc = mysql_execute_command(&thd);
 
-  thd->m_digest = parent_digest;
-  DEBUG_SYNC(thd, "after_table_close");
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = parent_digest;
+  DEBUG_SYNC(&thd, "after_table_close");
+  thd.m_statement_psi = parent_locker;
 
   // Get the cursor that was created for materialization
-  Server_side_cursor *cursor =
+  auto *cursor =
       result_materialize != nullptr ? result_materialize->cursor() : nullptr;
 
   if (*pcursor == nullptr) *pcursor = cursor;
@@ -256,7 +256,7 @@ bool mysql_open_cursor(THD *thd, Query_result *result,
       back and the cursor is closed (if it is open).
     */
     if (cursor != nullptr) {
-      result_materialize->abort_result_set(thd);
+      result_materialize->abort_result_set(&thd);
       cursor->close();
     }
     return true;
@@ -275,7 +275,7 @@ bool mysql_open_cursor(THD *thd, Query_result *result,
       mysql_execute_command(), so all tables except from the cursor
       temporary table have been closed.
     */
-    if (cursor->open(thd)) {
+    if (cursor->open(&thd)) {
       return true;
     }
   }

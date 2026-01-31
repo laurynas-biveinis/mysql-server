@@ -85,7 +85,7 @@ class Server_side_cursor {
 
 Query_result *new_cursor_result(MEM_ROOT *mem_root, Query_result *result);
 
-bool mysql_open_cursor(THD *thd, Query_result *result,
+bool mysql_open_cursor(THD &thd, Query_result *result,
                        Server_side_cursor **res);
 
 #endif /* _sql_cursor_h_ */
