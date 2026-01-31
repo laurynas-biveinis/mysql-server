@@ -117,7 +117,7 @@ static bool populate_table(THD &thd, LEX *lex) {
   DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(&thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
-  if (optimize_secondary_engine(&thd)) return true;
+  if (optimize_secondary_engine(thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
   if (unit->create_iterators(&thd)) return true;

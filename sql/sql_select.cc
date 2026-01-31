@@ -1006,8 +1006,8 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD &thd) {
 
 }  // namespace
 
-bool optimize_secondary_engine(THD *thd) {
-  const auto retry_engine = retry_with_secondary_engine(*thd);
+bool optimize_secondary_engine(THD &thd) {
+  const auto retry_engine = retry_with_secondary_engine(thd);
 
   // Calculate the current statement cost. If the statement can be retried in a
   // secondary engine, it is used as input to the decision on whether or not to
@@ -1016,46 +1016,46 @@ bool optimize_secondary_engine(THD *thd) {
   // secondary engine, so add this information to the optimizer trace if the
   // query may be offloaded. Otherwise, don't write this to the trace.
   {
-    const Opt_trace_disable_I_S disable_trace{&thd->opt_trace,
+    const Opt_trace_disable_I_S disable_trace{&thd.opt_trace,
                                               !retry_engine.has_value()};
-    accumulate_statement_cost(thd->lex);
+    accumulate_statement_cost(thd.lex);
   }
 
   if (retry_engine.has_value() &&
-      (thd->lex->can_execute_only_in_secondary_engine() ||
-       SecondaryEngineCallPrePrepareHook(*thd, *retry_engine))) {
+      (thd.lex->can_execute_only_in_secondary_engine() ||
+       SecondaryEngineCallPrePrepareHook(thd, *retry_engine))) {
     DBUG_EXECUTE_IF("emulate_user_query_kill", {
-      thd->get_stmt_da()->set_error_status(thd, ER_QUERY_INTERRUPTED);
+      thd.get_stmt_da()->set_error_status(&thd, ER_QUERY_INTERRUPTED);
       return true;
     });
-    thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
+    thd.get_stmt_da()->reset_diagnostics_area();
+    thd.get_stmt_da()->set_error_status(&thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
 
     return true;
   }
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->lex->m_sql_cmd != nullptr &&
-      thd->lex->m_sql_cmd->is_optional_transform_prepared()) {
+      thd.lex->m_sql_cmd != nullptr &&
+      thd.lex->m_sql_cmd->is_optional_transform_prepared()) {
     // A previous preparation did a secondary engine specific transform,
     // and this transform wasn't requested for the primary engine (in
     // 'optimizer_switch'), so in this new execution we need to reprepare for
     // the primary engine without the optional transform, for likely better
     // performance.
-    thd->lex->m_sql_cmd->set_optional_transform_prepared(false);
-    thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
+    thd.lex->m_sql_cmd->set_optional_transform_prepared(false);
+    thd.get_stmt_da()->reset_diagnostics_area();
+    thd.get_stmt_da()->set_error_status(&thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
     return true;
   }
 
-  const handlerton *secondary_engine = thd->lex->m_sql_cmd->secondary_engine();
+  const auto *secondary_engine = thd.lex->m_sql_cmd->secondary_engine();
 
   /* When there is a secondary engine hook, return its return value,
    * otherwise return false (success). */
   return secondary_engine != nullptr &&
          secondary_engine->optimize_secondary_engine != nullptr &&
-         secondary_engine->optimize_secondary_engine(thd, thd->lex);
+         secondary_engine->optimize_secondary_engine(&thd, thd.lex);
 }
 
 void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd) {
@@ -1128,7 +1128,7 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
   DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
-  if (optimize_secondary_engine(thd)) return true;
+  if (optimize_secondary_engine(*thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
   if (unit->create_iterators(thd)) return true;

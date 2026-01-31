@@ -1045,7 +1045,7 @@ bool validate_use_secondary_engine(const LEX *lex);
   @param thd      the current session
   @return true on error, false on success
 */
-bool optimize_secondary_engine(THD *thd);
+bool optimize_secondary_engine(THD &thd);
 
 /**
   Returns secondary_engine handler for the statement.
