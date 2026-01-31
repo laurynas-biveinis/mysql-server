@@ -169,7 +169,7 @@ static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
 
   if (table_intact.check(&thd, *table, &component_table_def)) {
     trans_rollback_stmt(thd);
-    close_mysql_tables(&thd);
+    close_mysql_tables(thd);
     return true;
   }
 
@@ -385,7 +385,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
     TABLE *component_table;
     auto guard_close_tables = create_scope_guard([&thd] {
       trans_rollback_stmt(*thd);
-      close_mysql_tables(thd);
+      close_mysql_tables(*thd);
     });
 
     if (open_component_table(*thd, TL_WRITE, &component_table, INSERT_ACL)) {
@@ -503,7 +503,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
       /* Restoring back the component_id_by_urn */
       mysql_persistent_dynamic_loader_imp::component_id_by_urn = copy_urn_map;
       trans_rollback_stmt(*thd);
-      close_mysql_tables(thd);
+      close_mysql_tables(*thd);
     });
 
     assert(component_table->key_info != nullptr);

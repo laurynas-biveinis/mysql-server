@@ -1066,7 +1066,7 @@ bool Srv_session::close() {
 
   m_thd->security_context()->logout();
   m_thd->m_view_ctx_list.clear();
-  close_mysql_tables(m_thd);
+  close_mysql_tables(*m_thd);
 
   m_thd->set_plugin(nullptr);
   m_thd->pop_diagnostics_area();

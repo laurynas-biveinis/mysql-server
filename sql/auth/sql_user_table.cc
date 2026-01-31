@@ -525,7 +525,7 @@ void commit_and_close_mysql_tables(THD &thd) {
     assert(res == false);
   }
 
-  close_mysql_tables(&thd);
+  close_mysql_tables(thd);
 }
 
 extern bool initialized;

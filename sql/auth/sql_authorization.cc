@@ -2709,7 +2709,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
         assert(field != nullptr);
         column_priv |= column->rights;
       }
-      close_mysql_tables(&thd);
+      close_mysql_tables(thd);
     } else {
       if (!(rights & CREATE_ACL)) {
         // We need at least a shared MDL lock on the table to be allowed

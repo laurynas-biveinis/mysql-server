@@ -689,7 +689,7 @@ bool Sql_cmd_create_server::execute(THD *thd) {
     my_error(ER_FOREIGN_SERVER_EXISTS, MYF(0),
              m_server_options->m_server_name.str);
     trans_rollback_stmt(*thd);
-    close_mysql_tables(thd);
+    close_mysql_tables(*thd);
     return true;
   }
 
@@ -737,7 +737,7 @@ bool Sql_cmd_create_server::execute(THD *thd) {
     trans_rollback_stmt(*thd);
   else
     trans_commit_stmt(*thd);
-  close_mysql_tables(thd);
+  close_mysql_tables(*thd);
 
   if (error == 0 && !thd->killed) my_ok(*thd, 1);
   return error != 0 || thd->killed;
@@ -757,7 +757,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
              m_server_options->m_server_name.str);
     mysql_rwlock_unlock(&THR_LOCK_servers);
     trans_rollback_stmt(*thd);
-    close_mysql_tables(thd);
+    close_mysql_tables(*thd);
     return true;
   }
 
@@ -808,7 +808,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
     trans_rollback_stmt(*thd);
   else
     trans_commit_stmt(*thd);
-  close_mysql_tables(thd);
+  close_mysql_tables(*thd);
 
   if (close_cached_connection_tables(*thd, m_server_options->m_server_name.str,
                                      m_server_options->m_server_name.length)) {
@@ -866,7 +866,7 @@ bool Sql_cmd_drop_server::execute(THD *thd) {
     trans_rollback_stmt(*thd);
   else
     trans_commit_stmt(*thd);
-  close_mysql_tables(thd);
+  close_mysql_tables(*thd);
 
   if (close_cached_connection_tables(*thd, m_server_name.str,
                                      m_server_name.length)) {

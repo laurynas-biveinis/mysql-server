@@ -10825,11 +10825,11 @@ void close_trans_system_tables(THD &thd) { thd.end_attachable_transaction(); }
   explicitly with LOCK TABLES.
 */
 
-void close_mysql_tables(THD *thd) {
+void close_mysql_tables(THD &thd) {
   /* No need to commit/rollback statement transaction, it's not started. */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-  close_thread_tables(*thd);
-  thd->mdl_context.release_transactional_locks();
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
+  close_thread_tables(thd);
+  thd.mdl_context.release_transactional_locks();
 }
 
 /**

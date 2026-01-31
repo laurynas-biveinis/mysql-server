@@ -187,7 +187,7 @@ void *parser_service_start_routine(void *arg) {
     trans_commit(*thd);
     close_thread_tables(*thd);
     thd->mdl_context.release_transactional_locks();
-    close_mysql_tables(thd);
+    close_mysql_tables(*thd);
 
     thd->release_resources();
     thd->restore_globals();

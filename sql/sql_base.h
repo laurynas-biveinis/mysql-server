@@ -315,7 +315,7 @@ bool open_temporary_table(THD *thd, Table_ref *tl);
 /* Functions to work with system tables. */
 bool open_trans_system_tables_for_read(THD *thd, Table_ref *table_list);
 void close_trans_system_tables(THD &thd);
-void close_mysql_tables(THD *thd);
+void close_mysql_tables(THD &thd);
 TABLE *open_log_table(THD *thd, Table_ref *one_table,
                       Open_tables_backup *backup);
 void close_log_table(THD *thd, Open_tables_backup *backup);
