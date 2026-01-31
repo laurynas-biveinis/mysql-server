@@ -7757,7 +7757,7 @@ int ha_create_table(THD &thd, const char *path, const char *db,
                     bool update_create_info, bool is_temp_table,
                     dd::Table *table_def);
 
-int ha_delete_table(THD *thd, handlerton *db_type, const char *path,
+int ha_delete_table(THD &thd, handlerton *db_type, const char *path,
                     const char *db, const char *alias,
                     const dd::Table *table_def, bool generate_warning);
 bool ha_check_reserved_db_name(const char *name);

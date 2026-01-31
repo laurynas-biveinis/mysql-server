@@ -3114,7 +3114,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
   MEM_ROOT *save_thd_mem_root = thd.mem_root;
   thd.mem_root = foreach_table_root;
 
-  int error = ha_delete_table(&thd, hton, path, table->db, table->table_name,
+  int error = ha_delete_table(thd, hton, path, table->db, table->table_name,
                               table_def, !drop_ctx.drop_database);
 
   thd.mem_root = save_thd_mem_root;
@@ -4032,7 +4032,7 @@ bool quick_rm_table(THD *thd, handlerton *base, const char *db,
   /* We try to remove non-existing tables in some scenarios. */
   if (!table_def) return false;
 
-  if (ha_delete_table(thd, base, path, db, table_name, table_def, false))
+  if (ha_delete_table(*thd, base, path, db, table_name, table_def, false))
     return true;
 
   // Remove the table object from the data dictionary. If this fails, the

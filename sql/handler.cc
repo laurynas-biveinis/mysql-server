@@ -2599,7 +2599,7 @@ class Ha_delete_table_error_handler : public Internal_error_handler {
   @return  0 - in case of success, non-0 in case of failure, ENOENT
            if the file doesn't exists.
 */
-int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
+int ha_delete_table(THD &thd, handlerton *table_type, const char *path,
                     const char *db, const char *alias,
                     const dd::Table *table_def, bool generate_warning) {
   handler *file;
@@ -2616,7 +2616,7 @@ int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
       !(file =
             get_new_handler((TABLE_SHARE *)nullptr,
                             table_def->partition_type() != dd::Table::PT_NONE,
-                            thd->mem_root, table_type))) {
+                            thd.mem_root, table_type))) {
     return ENOENT;
   }
 
@@ -2646,10 +2646,10 @@ int ha_delete_table(THD *thd, handlerton *table_type, const char *path,
       XXX: should we convert *all* errors to warnings here?
       What if the error is fatal?
     */
-    thd->push_internal_handler(&ha_delete_table_error_handler);
+    thd.push_internal_handler(&ha_delete_table_error_handler);
     file->print_error(error, 0);
 
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
   }
 
   ::destroy_at(file);
