@@ -118,7 +118,7 @@ static void mysql_ha_close_table(THD &thd, Table_ref *tables) {
     /* Non temporary table. */
     tables->table->file->ha_index_or_rnd_end();
     tables->table->open_by_handler = false;
-    close_thread_table(&thd, &tables->table);
+    close_thread_table(thd, &tables->table);
     thd.mdl_context.release_lock(tables->mdl_request.ticket);
   } else if (tables->table) {
     /* Must be a temporary table */

@@ -298,7 +298,7 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
                             uint flags);
 void free_io_cache(TABLE *entry);
 void intern_close_table(TABLE *entry);
-void close_thread_table(THD *thd, TABLE **table_ptr);
+void close_thread_table(THD &thd, TABLE **table_ptr);
 bool close_temporary_tables(THD *thd);
 Table_ref *unique_table(const Table_ref *table, Table_ref *table_list,
                         bool check_alias);

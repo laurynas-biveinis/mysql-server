@@ -11107,7 +11107,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
               TABLES.
             */
             assert(!thd->locked_tables_mode);
-            close_thread_table(thd, &thd->open_tables);
+            close_thread_table(*thd, &thd->open_tables);
             create_table->table = nullptr;
           }
         }
@@ -12003,7 +12003,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
           if (table->table->file->ha_extra(HA_EXTRA_ADD_CHILDREN_LIST)) {
             if (new_table) {
               assert(thd->open_tables == table->table);
-              close_thread_table(thd, &thd->open_tables);
+              close_thread_table(*thd, &thd->open_tables);
               table->table = nullptr;
             }
             goto err;
@@ -12029,7 +12029,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
               (MYSQL_OPEN_GET_NEW_TABLE). Now we can close the table
               without risking to close some locked table.
             */
-            close_thread_table(thd, &thd->open_tables);
+            close_thread_table(*thd, &thd->open_tables);
             table->table = nullptr;
           }
 
@@ -14753,7 +14753,7 @@ static bool mysql_inplace_alter_table(
       handler object to make it usable for later reopening.
     */
     assert(table_list->table == thd->open_tables);
-    close_thread_table(thd, &thd->open_tables);
+    close_thread_table(*thd, &thd->open_tables);
     table_list->table = nullptr;
 
     /*
@@ -14879,7 +14879,7 @@ static bool mysql_inplace_alter_table(
     new_table_list.table->file->ha_notify_table_changed(ha_alter_info);
 
     assert(new_table_list.table == thd->open_tables);
-    close_thread_table(thd, &thd->open_tables);
+    close_thread_table(*thd, &thd->open_tables);
   }
 
   // TODO: May move the opening of the table and the call to
@@ -19166,7 +19166,7 @@ end_inplace_noop:
     if (open_table(thd, &table_list_reopen, &ot_ctx)) return true;
 
     assert(table_list_reopen.table == thd->open_tables);
-    close_thread_table(thd, &thd->open_tables);
+    close_thread_table(*thd, &thd->open_tables);
   }
 #endif
 

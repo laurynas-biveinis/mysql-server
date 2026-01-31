@@ -256,7 +256,7 @@ void Locked_tables_list::unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
 
       thd->open_tables->pos_in_locked_tables->table = nullptr;
 
-      close_thread_table(thd, &thd->open_tables);
+      close_thread_table(*thd, &thd->open_tables);
     }
   }
   /* Exclude all closed tables from the LOCK TABLES list. */

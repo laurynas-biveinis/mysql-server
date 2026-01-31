@@ -3292,7 +3292,7 @@ void Query_result_create::drop_open_table(THD *thd) {
     handlerton *table_type = table->s->db_type();
 
     table->file->ha_extra(HA_EXTRA_PREPARE_FOR_DROP);
-    close_thread_table(thd, &thd->open_tables);
+    close_thread_table(*thd, &thd->open_tables);
     /*
       Remove TABLE and TABLE_SHARE objects for the table we have failed
       to create from the caches. This also nicely covers the case when

@@ -1460,7 +1460,7 @@ static void close_open_tables(THD &thd) {
 
   DBUG_PRINT("info", ("thd.open_tables: %p", thd.open_tables));
 
-  while (thd.open_tables) close_thread_table(&thd, &thd.open_tables);
+  while (thd.open_tables) close_thread_table(thd, &thd.open_tables);
 }
 
 /**
@@ -1507,7 +1507,7 @@ static void close_all_tables_for_name(THD &thd, const char *key,
       if (table->db_stat && /* Not true for partitioned tables. */
           skip_table == nullptr)
         table->file->ha_extra(HA_EXTRA_PREPARE_FOR_DROP);
-      close_thread_table(&thd, prev);
+      close_thread_table(thd, prev);
     } else {
       /* Step to next entry in open_tables list. */
       prev = &table->next;
@@ -1675,7 +1675,7 @@ void close_thread_tables(THD *thd) {
                */
               if (table->file->get_lock_type() != F_UNLCK)
                 table->file->ha_external_lock(thd, F_UNLCK);
-              close_thread_table(thd, prev);
+              close_thread_table(*thd, prev);
               continue;
             }
           }
@@ -1768,8 +1768,8 @@ static void release_or_close_table(THD &thd, TABLE *table) {
 
 /* move one table to free list */
 
-void close_thread_table(THD *thd, TABLE **table_ptr) {
-  TABLE *table = *table_ptr;
+void close_thread_table(THD &thd, TABLE **table_ptr) {
+  auto *table = *table_ptr;
   DBUG_TRACE;
   assert(table->key_read == 0);
   assert(!table->file || table->file->inited == handler::NONE);
@@ -1778,15 +1778,15 @@ void close_thread_table(THD *thd, TABLE **table_ptr) {
     The metadata lock must be released after giving back
     the table to the table cache.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->s->db.str, table->s->table_name.str, MDL_SHARED));
   table->mdl_ticket = nullptr;
   table->pos_in_table_list = nullptr;
   table->open_for_fk_name = nullptr;
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
   *table_ptr = table->next;
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   /*
     It is not safe to call the below code for TABLE objects for which
@@ -1808,7 +1808,7 @@ void close_thread_table(THD *thd, TABLE **table_ptr) {
   /* Do this *before* entering the LOCK_open critical section. */
   if (table->file != nullptr) table->file->unbind_psi();
 
-  release_or_close_table(*thd, table);
+  release_or_close_table(thd, table);
 }
 
 /* close_temporary_tables' internal, 4 is due to uint4korr definition */
