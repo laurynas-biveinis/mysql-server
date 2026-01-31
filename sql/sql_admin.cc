@@ -919,7 +919,7 @@ static bool mysql_admin_table(
           Diagnostics_area tmp_da(false);
           thd->push_diagnostics_area(&tmp_da);
 
-          open_error = open_temporary_tables(thd, table);
+          open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
             open_error = open_and_lock_tables(thd, table, 0);
@@ -953,7 +953,7 @@ static bool mysql_admin_table(
             mode. It does make sense for the user to see such errors.
           */
 
-          open_error = open_temporary_tables(thd, table);
+          open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
             open_error = open_and_lock_tables(thd, table, 0);
@@ -1397,7 +1397,7 @@ static bool mysql_admin_table(
             // binlogging is done by caller if wanted
             const Disable_binlog_guard binlog_guard(thd);
             /* Don't forget to pre-open temporary tables. */
-            result_code = (open_temporary_tables(thd, table) ||
+            result_code = (open_temporary_tables(*thd, table) ||
                            mysql_recreate_table(thd, table, false));
           }
           /*
@@ -1429,7 +1429,7 @@ static bool mysql_admin_table(
               result_code = HA_ADMIN_FAILED;
             } else {
               table->mdl_request.set_type(MDL_SHARED_READ);
-              if (!open_temporary_tables(thd, table) &&
+              if (!open_temporary_tables(*thd, table) &&
                   (table->table = open_n_lock_single_table(
                        thd, table, TL_READ_NO_INSERT, 0))) {
                 /*

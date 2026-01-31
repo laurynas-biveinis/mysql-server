@@ -6135,7 +6135,7 @@ restart:
           if (ot_ctx.recover_from_failed_open()) goto err;
 
           /* Re-open temporary tables after close_tables_for_reopen(). */
-          if (open_temporary_tables(thd, *start)) goto err;
+          if (open_temporary_tables(*thd, *start)) goto err;
 
           error = false;
           goto restart;
@@ -6203,7 +6203,7 @@ restart:
             if (ot_ctx.recover_from_failed_open()) goto err;
 
             /* Re-open temporary tables after close_tables_for_reopen(). */
-            if (open_temporary_tables(thd, *start)) goto err;
+            if (open_temporary_tables(*thd, *start)) goto err;
 
             error = false;
             goto restart;
@@ -7887,8 +7887,8 @@ bool open_temporary_table(THD *thd, Table_ref *tl) {
     @retval true  On error. my_error() has been called.
 */
 
-bool open_temporary_tables(THD *thd, Table_ref *tl_list) {
-  Table_ref *first_not_own = thd->lex->first_not_own_table();
+bool open_temporary_tables(THD &thd, Table_ref *tl_list) {
+  Table_ref *first_not_own = thd.lex->first_not_own_table();
   DBUG_TRACE;
 
   for (Table_ref *tl = tl_list; tl && tl != first_not_own;
@@ -7898,7 +7898,7 @@ bool open_temporary_tables(THD *thd, Table_ref *tl_list) {
         tl->schema_table != nullptr || tl->is_recursive_reference())
       continue;
 
-    if (open_temporary_table(thd, tl)) return true;
+    if (open_temporary_table(&thd, tl)) return true;
   }
 
   return false;

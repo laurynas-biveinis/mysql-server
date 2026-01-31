@@ -19786,7 +19786,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
     /* Allow to open real tables only. */
     table->required_type = dd::enum_table_type::BASE_TABLE;
 
-    if (open_temporary_tables(thd, table) ||
+    if (open_temporary_tables(*thd, table) ||
         open_and_lock_tables(thd, table, 0)) {
       t = nullptr;
     } else

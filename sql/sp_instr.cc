@@ -350,7 +350,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
     a temporary table.
   */
   if (m_lex->query_tables != nullptr) {
-    if (open_temporary_tables(thd, m_lex->query_tables)) {
+    if (open_temporary_tables(*thd, m_lex->query_tables)) {
       return true;
     }
     if (check_table_access(*thd, SELECT_ACL, m_lex->query_tables, false,

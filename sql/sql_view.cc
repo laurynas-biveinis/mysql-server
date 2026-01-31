@@ -487,7 +487,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     wait until Table_ref::open_type is set. So we have to open
     them here instead.
   */
-  if (open_temporary_tables(&thd, lex->query_tables)) {
+  if (open_temporary_tables(thd, lex->query_tables)) {
     view = lex->unlink_first_table(&link_to_local);
     res = true;
     goto err;

@@ -207,7 +207,7 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
   thd->handler_tables_hash.emplace(alias,
                                    unique_ptr_my_free<Table_ref>(hash_tables));
 
-  if (open_temporary_tables(thd, hash_tables) ||
+  if (open_temporary_tables(*thd, hash_tables) ||
       check_table_access(*thd, SELECT_ACL, hash_tables, false, UINT_MAX,
                          false) ||
       mysql_ha_open_table(*thd, hash_tables))

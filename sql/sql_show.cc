@@ -413,7 +413,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
       Temporary tables should be opened for SHOW CREATE TABLE, but not
       for SHOW CREATE VIEW.
     */
-    if (open_temporary_tables(thd, tbl)) return true;
+    if (open_temporary_tables(*thd, tbl)) return true;
 
     /*
       The fact that check_some_access() returned false does not mean that
@@ -4506,7 +4506,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
   */
   thd->temporary_tables = open_tables_state_backup.temporary_tables;
 
-  result = open_temporary_tables(thd, table_list);
+  result = open_temporary_tables(*thd, table_list);
 
   if (!result)
     result = open_tables_for_query(

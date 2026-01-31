@@ -1155,7 +1155,7 @@ static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
     Since we can't pre-open temporary tables for SQLCOM_CREATE_VIEW,
     (see mysql_create_view) we have to do it here instead.
   */
-  if (open_temporary_tables(&thd, tables)) goto err;
+  if (open_temporary_tables(thd, tables)) goto err;
 
   if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL)) goto err;
 
@@ -1259,7 +1259,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
     prelocking will be opened afterwards (during open_tables()).
   */
   if (sql_command_flags[sql_command] & CF_PREOPEN_TMP_TABLES) {
-    if (open_temporary_tables(thd, tables)) return true;
+    if (open_temporary_tables(*thd, tables)) return true;
   }
 
   switch (sql_command) {

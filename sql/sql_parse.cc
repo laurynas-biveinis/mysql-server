@@ -2310,7 +2310,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->set_query(fields, com_data->com_field_list.query_length - 1);
       query_logger.general_log_print(thd, command, "%s %s",
                                      table_list.table_name, fields);
-      if (open_temporary_tables(thd, &table_list)) break;
+      if (open_temporary_tables(*thd, &table_list)) break;
       if (check_table_access(*thd, SELECT_ACL, &table_list, true, UINT_MAX,
                              false))
         break;
@@ -2803,7 +2803,7 @@ retry:
           */
           thd.pop_internal_handler();
           close_tables_for_reopen(thd, &tables, mdl_savepoint);
-          if (open_temporary_tables(&thd, tables)) goto err;
+          if (open_temporary_tables(thd, tables)) goto err;
           goto retry;
         }
 
@@ -3442,7 +3442,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     however a table must be opened in order to identify it as a temporary table.
   */
   if (sql_command_flags[lex->sql_command] & CF_PREOPEN_TMP_TABLES) {
-    if (open_temporary_tables(thd, all_tables)) goto error;
+    if (open_temporary_tables(*thd, all_tables)) goto error;
   }
 
   // Save original info for EXPLAIN FOR CONNECTION
@@ -3944,7 +3944,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         in a usual way, they would have been closed.
       */
 
-      if (open_temporary_tables(thd, all_tables)) goto error;
+      if (open_temporary_tables(*thd, all_tables)) goto error;
 
       if (lock_tables_precheck(*thd, all_tables)) goto error;
 
