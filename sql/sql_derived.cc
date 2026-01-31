@@ -1602,7 +1602,7 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
   // down a condition having full text function.
   if (m_query_block->has_ft_funcs() &&
       contains_function_of_type(cond_to_attach, Item_func::FT_FUNC)) {
-    if (setup_ftfuncs(thd, m_query_block)) {
+    if (setup_ftfuncs(*thd, m_query_block)) {
       return true;
     }
   }

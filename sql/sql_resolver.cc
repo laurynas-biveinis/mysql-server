@@ -576,7 +576,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       return true;
     }
 
-    if (setup_ftfuncs(thd, this)) return true;
+    if (setup_ftfuncs(*thd, this)) return true;
   }
 
   if (query_result() && query_result()->prepare(thd, fields, unit)) return true;

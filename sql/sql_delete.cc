@@ -891,7 +891,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   thd->want_privilege = want_privilege_saved;
   thd->mark_used_columns = mark_used_columns_saved;
 
-  if (select->has_ft_funcs() && setup_ftfuncs(thd, select))
+  if (select->has_ft_funcs() && setup_ftfuncs(*thd, select))
     return true; /* purecov: inspected */
 
   /*

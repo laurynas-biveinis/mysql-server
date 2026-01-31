@@ -1860,7 +1860,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   assert(select->having_cond() == nullptr && select->group_list.elements == 0);
 
-  if (select->has_ft_funcs() && setup_ftfuncs(thd, select))
+  if (select->has_ft_funcs() && setup_ftfuncs(*thd, select))
     return true; /* purecov: inspected */
 
   if (select->query_result() &&

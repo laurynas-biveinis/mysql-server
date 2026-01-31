@@ -10653,7 +10653,7 @@ void tdc_remove_table(THD &thd, enum_tdc_remove_table_type remove_type,
   if (!has_lock) table_cache_manager.unlock_all_and_tdc();
 }
 
-int setup_ftfuncs(const THD *thd, Query_block *query_block) {
+int setup_ftfuncs(const THD &thd, Query_block *query_block) {
   assert(query_block->has_ft_funcs());
 
   List_iterator<Item_func_match> li(*(query_block->ftfunc_list)),
@@ -10661,7 +10661,7 @@ int setup_ftfuncs(const THD *thd, Query_block *query_block) {
   Item_func_match *ftf, *ftf2;
 
   while ((ftf = li++)) {
-    if (ftf->table_ref && ftf->fix_index(thd)) return 1;
+    if (ftf->table_ref && ftf->fix_index(&thd)) return 1;
     lj.rewind();
 
     /*
