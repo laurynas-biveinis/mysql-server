@@ -2068,7 +2068,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       });
 
       if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_prepare(thd, com_data->com_stmt_prepare.query,
+        mysqld_stmt_prepare(*thd, com_data->com_stmt_prepare.query,
                             com_data->com_stmt_prepare.length, stmt);
       break;
     }

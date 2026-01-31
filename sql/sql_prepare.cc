@@ -1518,48 +1518,48 @@ static bool init_param_array(THD &thd, Prepared_statement *stmt) {
     queries to be re-executed without re-parsing during execute.
 */
 
-void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
+void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
                          Prepared_statement *stmt) {
   DBUG_TRACE;
   DBUG_PRINT("prep_query", ("%s", query));
   assert(stmt != nullptr);
 
-  assert(thd->m_digest == nullptr);
-  thd->m_digest = &thd->m_digest_state;
-  thd->m_digest->reset(thd->m_token_array, max_digest_length);
+  assert(thd.m_digest == nullptr);
+  thd.m_digest = &thd.m_digest_state;
+  thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-  const bool switch_protocol = thd->is_classic_protocol();
+  const bool switch_protocol = thd.is_classic_protocol();
   if (switch_protocol) {
     // set the current client capabilities before switching the protocol
-    thd->protocol_binary->set_client_capabilities(
-        thd->get_protocol()->get_client_capabilities());
-    thd->push_protocol(thd->protocol_binary);
+    thd.protocol_binary->set_client_capabilities(
+        thd.get_protocol()->get_client_capabilities());
+    thd.push_protocol(thd.protocol_binary);
   }
 
   // Initially, optimize the statement for the primary storage engine.
   // If an eligible secondary storage engine is found, the statement
   // may be reprepared for the secondary storage engine later.
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   /* Create PS table entry, set query text after rewrite. */
   stmt->m_prepared_stmt =
-      MYSQL_CREATE_PS(stmt, stmt->m_id, thd->m_statement_psi, stmt->name().str,
+      MYSQL_CREATE_PS(stmt, stmt->m_id, thd.m_statement_psi, stmt->name().str,
                       stmt->name().length, nullptr, 0);
 
-  if (stmt->prepare(thd, query, length, nullptr)) {
+  if (stmt->prepare(&thd, query, length, nullptr)) {
     /* Delete this stmt stats from PS table. */
     MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
     /* Statement map deletes statement on erase */
-    thd->stmt_map.erase(stmt);
+    thd.stmt_map.erase(stmt);
   }
 
-  if (switch_protocol) thd->pop_protocol();
+  if (switch_protocol) thd.pop_protocol();
 
-  sp_cache_enforce_limit(thd->sp_proc_cache, stored_program_cache_size);
-  sp_cache_enforce_limit(thd->sp_func_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_proc_cache, stored_program_cache_size);
+  sp_cache_enforce_limit(thd.sp_func_cache, stored_program_cache_size);
 
-  thd->m_digest = nullptr;
+  thd.m_digest = nullptr;
 
   // Prepared_statement::prepare_query() sends metadata packet if success
 }

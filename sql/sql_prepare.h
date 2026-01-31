@@ -119,7 +119,7 @@ bool ask_to_reprepare(THD &thd);
 bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
                          enum enum_server_command cmd,
                          Prepared_statement **stmt);
-void mysqld_stmt_prepare(THD *thd, const char *query, uint length,
+void mysqld_stmt_prepare(THD &thd, const char *query, uint length,
                          Prepared_statement *stmt);
 void mysqld_stmt_execute(THD *thd, Prepared_statement *stmt, bool has_new_types,
                          ulong execute_flags, PS_PARAM *parameters);
