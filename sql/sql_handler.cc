@@ -516,7 +516,7 @@ retry:
   assert(!sql_handler_lock_error.need_reopen());
   thd->push_internal_handler(&sql_handler_lock_error);
 
-  lock = mysql_lock_tables(thd, &thd->open_tables, 1, 0);
+  lock = mysql_lock_tables(*thd, &thd->open_tables, 1, 0);
 
   thd->pop_internal_handler();
   /*

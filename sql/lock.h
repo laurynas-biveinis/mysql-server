@@ -42,7 +42,7 @@ struct MYSQL_LOCK {
   THR_LOCK_DATA **locks;
 };
 
-MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **table, size_t count,
+MYSQL_LOCK *mysql_lock_tables(THD &thd, TABLE **table, size_t count,
                               uint flags);
 void mysql_unlock_tables(THD &thd, MYSQL_LOCK *sql_lock);
 void mysql_unlock_read_tables(THD &thd, MYSQL_LOCK *sql_lock);

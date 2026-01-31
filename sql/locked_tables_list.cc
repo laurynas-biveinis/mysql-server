@@ -342,7 +342,7 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
       break something else.
     */
     lock =
-        mysql_lock_tables(thd, m_reopen_array, reopen_count, MYSQL_OPEN_REOPEN);
+        mysql_lock_tables(*thd, m_reopen_array, reopen_count, MYSQL_OPEN_REOPEN);
     thd->in_lock_tables = false;
     if (lock == nullptr ||
         (merged_lock = mysql_lock_merge(thd->lock, lock)) == nullptr) {

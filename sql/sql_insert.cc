@@ -2923,7 +2923,7 @@ bool Query_result_create::start_execution(THD *thd) {
     since it won't wait for the table lock (we have exclusive metadata lock on
     the table) and thus can't get aborted.
   */
-  if (!(extra_lock = mysql_lock_tables(thd, &table, 1, 0)) ||
+  if (!(extra_lock = mysql_lock_tables(*thd, &table, 1, 0)) ||
       binlog_show_create_table(thd)) {
     if (extra_lock) {
       mysql_unlock_tables(*thd, extra_lock);

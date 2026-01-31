@@ -6821,7 +6821,7 @@ TABLE *open_ltable(THD *thd, Table_ref *table_list, thr_lock_type lock_type,
       assert(thd->lock == nullptr);  // You must lock everything at once
       if ((table->reginfo.lock_type = lock_type) != TL_UNLOCK)
         if (!(thd->lock =
-                  mysql_lock_tables(thd, &table_list->table, 1, lock_flags))) {
+                  mysql_lock_tables(*thd, &table_list->table, 1, lock_flags))) {
           table = nullptr;
         }
     }
@@ -7353,7 +7353,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     DEBUG_SYNC(thd, "before_lock_tables_takes_lock");
 
     if (!(thd->lock =
-              mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
+              mysql_lock_tables(*thd, start, (uint)(ptr - start), flags)))
       return true;
 
     DEBUG_SYNC(thd, "after_lock_tables_takes_lock");
@@ -7517,7 +7517,7 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
 
   DEBUG_SYNC(thd, "before_lock_dictionary_tables_takes_lock");
 
-  if (!(thd->lock = mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
+  if (!(thd->lock = mysql_lock_tables(*thd, start, (uint)(ptr - start), flags)))
     return true;
 
   thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;

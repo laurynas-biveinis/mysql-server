@@ -314,29 +314,29 @@ static void reset_lock_data_and_free(MYSQL_LOCK **mysql_lock) {
    @retval  NULL if an error or if wait on a lock was killed.
 */
 
-MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
+MYSQL_LOCK *mysql_lock_tables(THD &thd, TABLE **tables, size_t count,
                               uint flags) {
   int rc;
   MYSQL_LOCK *sql_lock;
   const ulong timeout = (flags & MYSQL_LOCK_IGNORE_TIMEOUT)
                             ? LONG_TIMEOUT
-                            : thd->variables.lock_wait_timeout;
+                            : thd.variables.lock_wait_timeout;
 
   DBUG_TRACE;
 
-  if (lock_tables_check(*thd, tables, count, flags)) return nullptr;
+  if (lock_tables_check(thd, tables, count, flags)) return nullptr;
 
-  if (!(sql_lock = get_lock_data(*thd, tables, count, GET_LOCK_STORE_LOCKS)))
+  if (!(sql_lock = get_lock_data(thd, tables, count, GET_LOCK_STORE_LOCKS)))
     return nullptr;
 
-  if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
-    THD_STAGE_INFO(thd, stage_system_lock);
+  if (!(thd.state_flags & Open_tables_state::SYSTEM_TABLES))
+    THD_STAGE_INFO(&thd, stage_system_lock);
 
   const ulonglong lock_start_usec = my_micro_time();
 
-  DBUG_PRINT("info", ("thd->proc_info %s", thd->proc_info()));
+  DBUG_PRINT("info", ("thd->proc_info %s", thd.proc_info()));
   if (sql_lock->table_count &&
-      lock_external(*thd, sql_lock->table, sql_lock->table_count)) {
+      lock_external(thd, sql_lock->table, sql_lock->table_count)) {
     /* Clear the lock type of all lock data to avoid reusage. */
     reset_lock_data_and_free(&sql_lock);
     goto end;
@@ -348,32 +348,32 @@ MYSQL_LOCK *mysql_lock_tables(THD *thd, TABLE **tables, size_t count,
   /* Lock on the copied half of the lock data array. */
   rc = thr_lock_errno_to_mysql[(int)thr_multi_lock(
       sql_lock->locks + sql_lock->lock_count, sql_lock->lock_count,
-      &thd->lock_info, timeout)];
+      &thd.lock_info, timeout)];
 
   DBUG_EXECUTE_IF("mysql_lock_tables_kill_query",
-                  thd->killed = THD::KILL_QUERY;);
+                  thd.killed = THD::KILL_QUERY;);
 
   if (rc) {
     if (sql_lock->table_count)
-      (void)unlock_external(*thd, sql_lock->table, sql_lock->table_count);
+      (void)unlock_external(thd, sql_lock->table, sql_lock->table_count);
     reset_lock_data_and_free(&sql_lock);
-    if (!thd->killed) my_error(rc, MYF(0));
+    if (!thd.killed) my_error(rc, MYF(0));
   }
 
 end:
-  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd->killed) {
-    thd->send_kill_message();
+  if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd.killed) {
+    thd.send_kill_message();
     if (sql_lock) {
-      mysql_unlock_tables(*thd, sql_lock);
+      mysql_unlock_tables(thd, sql_lock);
       sql_lock = nullptr;
     }
   }
 
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
-    track_table_access(*thd, tables, count);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE)
+    track_table_access(thd, tables, count);
 
   const ulonglong lock_end_usec = my_micro_time();
-  thd->inc_lock_usec(lock_end_usec - lock_start_usec);
+  thd.inc_lock_usec(lock_end_usec - lock_start_usec);
 
   return sql_lock;
 }
