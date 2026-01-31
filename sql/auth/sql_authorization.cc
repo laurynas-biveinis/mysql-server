@@ -2694,7 +2694,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
         Field *field;
         Find_field_result found;
         if (find_field_in_table_ref(
-                &thd, table_list, column->column.ptr(), column->column.length(),
+                thd, table_list, column->column.ptr(), column->column.length(),
                 column->column.ptr(), nullptr, nullptr,
                 // check that we have the to-be-granted privilege:
                 column->rights, false, &found, &field, nullptr)) {

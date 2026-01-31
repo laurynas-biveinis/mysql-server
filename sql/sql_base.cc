@@ -8146,7 +8146,7 @@ Field *find_field_in_table(TABLE *table, const char *field_name,
     write set according to THD::mark_used_columns.
 */
 
-bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
+bool find_field_in_table_ref(THD &thd, Table_ref *tr, const char *field_name,
                              size_t length, const char *alias,
                              const char *db_name, const char *table_name,
                              Access_bitmask want_privilege, bool allow_rowid,
@@ -8191,7 +8191,7 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
   if (tr->field_translation != nullptr) {
     // The table reference is a view or an information schema table.
     Item_ident *field = nullptr;
-    if (find_field_in_view(*thd, tr, field_name, alias, &field)) {
+    if (find_field_in_view(thd, tr, field_name, alias, &field)) {
       return true;
     }
     if (field != nullptr) {
@@ -8233,7 +8233,7 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
         natural join, thus if the field is not qualified, we will search
         directly the top-most NATURAL/USING join.
       */
-      if (find_field_in_natural_join(*thd, tr, field_name, alias, result,
+      if (find_field_in_natural_join(thd, tr, field_name, alias, result,
                                      base_field, ref_field)) {
         return true;
       }
@@ -8247,21 +8247,21 @@ bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
   if (*result == BASE_FIELD_FOUND) {
     Table_ref *actual_table = (*base_field)->table->pos_in_table_list;
     if (want_privilege != 0 && actual_table != nullptr &&
-        check_column_grant_in_table_ref(*thd, actual_table, field_name, length,
+        check_column_grant_in_table_ref(thd, actual_table, field_name, length,
                                         want_privilege)) {
       return true;
     }
-    (*base_field)->table->mark_column_used(*base_field, thd->mark_used_columns);
+    (*base_field)->table->mark_column_used(*base_field, thd.mark_used_columns);
   } else if (*result == VIEW_FIELD_FOUND) {
     assert((*ref_field)->fixed);
-    const Column_privilege_tracker tracker(thd, want_privilege);
+    const Column_privilege_tracker tracker(&thd, want_privilege);
     if (want_privilege != 0 &&
         (*ref_field)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd))) {
+                   pointer_cast<uchar *>(&thd))) {
       return true;
     }
-    Mark_field mf(thd->mark_used_columns);
+    Mark_field mf(thd.mark_used_columns);
     (*ref_field)
         ->walk(&Item::mark_field_in_map, enum_walk::SUBQUERY_POSTFIX,
                pointer_cast<uchar *>(&mf));
@@ -8323,7 +8323,7 @@ Field *find_field_in_table_sef(TABLE *table, const char *field_name) {
    If an error is ignored, 'result' will return that no field is found.
 */
 
-bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
+bool find_field_in_tables(THD &thd, Item_ident *item, Table_ref *first_table,
                           Table_ref *last_table, int report_error,
                           Access_bitmask want_privilege,
                           Find_field_result *result, Field **base_field,
@@ -8386,11 +8386,11 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
                                 &found_in_table, base_field, ref_field)) {
       /*
         find_field_in_table_ref() calls check_column_grant_in_table_ref()
-        which may return true without thd->is_error() set, when
+        which may return true without thd.is_error() set, when
         View_error_handler is installed.
         Trap this condition and return "field not found".
       */
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       found_in_table = FIELD_NOT_FOUND;
       *base_field = nullptr;
       *ref_field = nullptr;
@@ -8407,7 +8407,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
         if (report_error & REPORT_NON_UNIQUE) {
           my_error(ER_NON_UNIQ_ERROR, MYF(0),
                    table_name != nullptr ? item->full_name() : field_name,
-                   thd->where);
+                   thd.where);
           return true;
         }
         *result = FIELD_NOT_FOUND;
@@ -8430,7 +8430,7 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
   */
   if (table_name != nullptr && tr == first_table &&
       (report_error & REPORT_UNKNOWN_TABLE)) {
-    my_error(ER_UNKNOWN_TABLE, MYF(0), table_name, thd->where);
+    my_error(ER_UNKNOWN_TABLE, MYF(0), table_name, thd.where);
     return true;
   } else if (report_error & REPORT_BAD_FIELD) {
     /*
@@ -8442,9 +8442,9 @@ bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
       and throw column access error.
     */
     if (first_table == nullptr || want_privilege == 0 ||
-        !check_column_grant_in_table_ref(*thd, first_table, field_name, length,
+        !check_column_grant_in_table_ref(thd, first_table, field_name, length,
                                          want_privilege)) {
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), item->full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), item->full_name(), thd.where);
       return true;
     }
   }

@@ -5774,7 +5774,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     if (place == CTX_DERIVED && select->end_lateral_table == nullptr) continue;
 
     if (find_field_in_tables(
-            thd, this, outer_context->first_name_resolution_table,
+            *thd, this, outer_context->first_name_resolution_table,
             outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
             thd->want_privilege, &result, base_field, ref_field)) {
       return true;
@@ -5895,7 +5895,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
       my_error(ER_BAD_FIELD_ERROR, MYF(0), full_name(), thd->where);
     } else {
       // Call find_field_in_tables to report error based on original context.
-      if (find_field_in_tables(thd, this, context->first_name_resolution_table,
+      if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
                                REPORT_ALL_ERRORS,
                                any_privileges ? 0 : thd->want_privilege,
@@ -6142,7 +6142,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
   Find_field_result result;
   int report_error =
       thd->lex->use_only_table_context ? REPORT_ALL_ERRORS : REPORT_NON_UNIQUE;
-  if (find_field_in_tables(thd, this, context->first_name_resolution_table,
+  if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
                            context->last_name_resolution_table, report_error,
                            any_privileges ? 0 : thd->want_privilege, &result,
                            &base_field, &ref_field))
@@ -8581,7 +8581,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
                                    ? REPORT_ALL_ERRORS
                                    : REPORT_NON_UNIQUE;
 
-      if (find_field_in_tables(thd, this, context->first_name_resolution_table,
+      if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
                                report_error, thd->want_privilege, &result,
                                &base_field, &ref_field)) {
@@ -8691,7 +8691,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
           Find_field_result result;
           Item_ident *ref_field = nullptr;
           if (find_field_in_tables(
-                  thd, this, outer_context->first_name_resolution_table,
+                  *thd, this, outer_context->first_name_resolution_table,
                   outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
                   thd->want_privilege, &result, &base_field, &ref_field))
             return true;

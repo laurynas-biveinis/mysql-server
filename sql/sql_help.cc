@@ -130,7 +130,7 @@ static bool init_fields(THD &thd, Table_ref *tables,
     Item_field *field = new Item_field(
         context, "mysql", find_fields->table_name, find_fields->field_name);
     Find_field_result result;
-    if (find_field_in_tables(&thd, field, tables, nullptr, REPORT_ALL_ERRORS, 0,
+    if (find_field_in_tables(thd, field, tables, nullptr, REPORT_ALL_ERRORS, 0,
                              &result, &find_fields->field, nullptr))
       return true;
     assert(find_fields->field != nullptr);

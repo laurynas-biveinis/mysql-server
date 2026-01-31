@@ -247,12 +247,12 @@ bool check_record(THD &thd, Field **ptr);
 */
 bool invoke_table_check_constraints(THD &thd, const TABLE *table);
 
-bool find_field_in_tables(THD *thd, Item_ident *item, Table_ref *first_table,
+bool find_field_in_tables(THD &thd, Item_ident *item, Table_ref *first_table,
                           Table_ref *last_table, int report_error,
                           Access_bitmask want_privilege,
                           Find_field_result *result, Field **base_field,
                           Item_ident **ref_field);
-bool find_field_in_table_ref(THD *thd, Table_ref *tr, const char *field_name,
+bool find_field_in_table_ref(THD &thd, Table_ref *tr, const char *field_name,
                              size_t length, const char *alias,
                              const char *db_name, const char *table_name,
                              Access_bitmask want_privilege, bool allow_rowid,

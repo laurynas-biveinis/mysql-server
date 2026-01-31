@@ -4272,7 +4272,7 @@ bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
       Item_ident *find_ident = down_cast<Item_ident *>(order_item);
       Table_ref *saved = find_ident->m_table_ref;
       find_ident->m_table_ref = nullptr;
-      if (find_field_in_tables(&thd, find_ident, tables, nullptr,
+      if (find_field_in_tables(thd, find_ident, tables, nullptr,
                                REPORT_NO_ERRORS, thd.want_privilege, &result,
                                &from_field, &ref_field))
         return true;
