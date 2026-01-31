@@ -265,7 +265,7 @@ Field *find_field_in_table_sef(TABLE *table, const char *field_name);
 bool find_item_in_list(THD &thd, Item *item, mem_root_deque<Item *> *items,
                        Item ***found, uint *counter,
                        enum_resolution_type *resolution);
-bool setup_natural_join_row_types(THD *thd,
+bool setup_natural_join_row_types(THD &thd,
                                   mem_root_deque<Table_ref *> *from_clause,
                                   Name_resolution_context *context);
 bool wait_while_table_is_used(THD &thd, TABLE *table,

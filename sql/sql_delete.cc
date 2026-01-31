@@ -858,7 +858,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   // Precompute and store the row types of NATURAL/USING joins.
   if (select->leaf_table_count >= 2 &&
-      setup_natural_join_row_types(thd, select->m_current_table_nest,
+      setup_natural_join_row_types(*thd, select->m_current_table_nest,
                                    &select->context))
     return true;
 

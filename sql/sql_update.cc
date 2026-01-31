@@ -1629,7 +1629,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   }  // if (!is_jdv)
 
   if (select->leaf_table_count >= 2 &&
-      setup_natural_join_row_types(thd, select->m_current_table_nest,
+      setup_natural_join_row_types(*thd, select->m_current_table_nest,
                                    &select->context))
     return true;
 

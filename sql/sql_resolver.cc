@@ -262,7 +262,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   // Precompute and store the row types of NATURAL/USING joins.
   if (leaf_table_count >= 2 &&
-      setup_natural_join_row_types(thd, m_current_table_nest, &context))
+      setup_natural_join_row_types(*thd, m_current_table_nest, &context))
     return true;
 
   Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);

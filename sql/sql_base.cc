@@ -9197,11 +9197,11 @@ static bool store_top_level_join_columns(THD &thd, Table_ref *table_ref,
     true   Error
     false  OK
 */
-bool setup_natural_join_row_types(THD *thd,
+bool setup_natural_join_row_types(THD &thd,
                                   mem_root_deque<Table_ref *> *from_clause,
                                   Name_resolution_context *context) {
   DBUG_TRACE;
-  thd->where = "from clause";
+  thd.where = "from clause";
   if (from_clause->empty())
     return false; /* We come here in the case of UNIONs. */
 
@@ -9225,7 +9225,7 @@ bool setup_natural_join_row_types(THD *thd,
     */
     if (table_ref->nested_join &&
         !table_ref->nested_join->natural_join_processed) {
-      if (store_top_level_join_columns(*thd, table_ref, left_neighbor,
+      if (store_top_level_join_columns(thd, table_ref, left_neighbor,
                                        right_neighbor))
         return true;
     }
