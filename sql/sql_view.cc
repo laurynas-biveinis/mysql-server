@@ -282,7 +282,7 @@ static bool fill_defined_view_parts(THD &thd, Table_ref *view) {
 
   mysql_mutex_lock(&LOCK_open);
 
-  auto *const share = get_table_share(&thd, view->db, view->table_name,
+  auto *const share = get_table_share(thd, view->db, view->table_name,
                                       cache_key, cache_key_length, true);
   if (share == nullptr) {
     mysql_mutex_unlock(&LOCK_open);

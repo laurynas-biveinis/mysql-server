@@ -172,7 +172,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
     key_length = get_table_def_key(table_list, &key);
 
     mysql_mutex_lock(&LOCK_open);
-    share = get_table_share(&thd, table_list->db, table_list->table_name, key,
+    share = get_table_share(thd, table_list->db, table_list->table_name, key,
                             key_length, false);
     mysql_mutex_unlock(&LOCK_open);
     if (share == nullptr) return 0;  // Can't open frm file

@@ -720,7 +720,7 @@ static void update_schema_options(const dd::Schema *sch_obj,
   @return Pointer to the new TABLE_SHARE, or NULL if there was an error
 */
 
-TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
+TABLE_SHARE *get_table_share(THD &thd, const char *db, const char *table_name,
                              const char *key, size_t key_length, bool open_view,
                              bool open_secondary) {
   TABLE_SHARE *share;
@@ -734,8 +734,8 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     To be able perform any operation on table we should own
     some kind of metadata lock on it.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db,
-                                                      table_name, MDL_SHARED));
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::TABLE, db,
+                                                     table_name, MDL_SHARED));
 
   /*
     Read table definition from the cache. If the share is being opened,
@@ -746,13 +746,13 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   for (;;) {
     auto it = table_def_cache->find(string(key, key_length));
     if (it == table_def_cache->end()) {
-      if (thd->mdl_context.owns_equal_or_stronger_lock(
+      if (thd.mdl_context.owns_equal_or_stronger_lock(
               MDL_key::SCHEMA, db, "", MDL_INTENTION_EXCLUSIVE)) {
         break;
       }
       mysql_mutex_unlock(&LOCK_open);
 
-      if (dd::mdl_lock_schema(*thd, db, MDL_TRANSACTION)) {
+      if (dd::mdl_lock_schema(thd, db, MDL_TRANSACTION)) {
         // Lock LOCK_open again to preserve function contract
         mysql_mutex_lock(&LOCK_open);
         return nullptr;
@@ -764,9 +764,9 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     }
     share = it->second.get();
     if (!share->m_open_in_progress)
-      return process_found_table_share(*thd, share, open_view);
+      return process_found_table_share(thd, share, open_view);
 
-    DEBUG_SYNC(thd, "get_share_before_COND_open_wait");
+    DEBUG_SYNC(&thd, "get_share_before_COND_open_wait");
     mysql_cond_wait(&COND_open, &LOCK_open);
   }
 
@@ -806,7 +806,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   */
   share->increment_ref_count();      // Mark in use
   share->m_open_in_progress = true;  // Mark being opened
-  DEBUG_SYNC(thd, "table_share_open_in_progress");
+  DEBUG_SYNC(&thd, "table_share_open_in_progress");
 
   /*
     Temporarily release LOCK_open before opening the table definition,
@@ -815,20 +815,20 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
   mysql_mutex_unlock(&LOCK_open);
 
 #if defined(ENABLED_DEBUG_SYNC)
-  if (!thd->is_attachable_ro_transaction_active())
-    DEBUG_SYNC(thd, "get_share_before_open");
+  if (!thd.is_attachable_ro_transaction_active())
+    DEBUG_SYNC(&thd, "get_share_before_open");
 #endif
 
   {
     // We must make sure the schema is released and unlocked in the right order.
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Schema *sch = nullptr;
     const dd::Abstract_table *abstract_table = nullptr;
     open_table_err = true;  // Assume error to simplify code below.
-    if (thd->dd_client()->acquire(share->db.str, &sch) ||
-        thd->dd_client()->acquire(share->db.str, share->table_name.str,
-                                  &abstract_table)) {
+    if (thd.dd_client()->acquire(share->db.str, &sch) ||
+        thd.dd_client()->acquire(share->db.str, share->table_name.str,
+                                 &abstract_table)) {
     } else if (sch == nullptr)
       my_error(ER_BAD_DB_ERROR, MYF(0), share->db.str);
     else if (abstract_table == nullptr)
@@ -839,12 +839,12 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
         my_error(ER_NO_SUCH_TABLE, MYF(0), share->db.str,
                  share->table_name.str);
       else {
-        open_table_err = open_view_def(*thd, share, abstract_table);
+        open_table_err = open_view_def(thd, share, abstract_table);
       }
     } else {
       assert(abstract_table->type() == dd::enum_table_type::BASE_TABLE);
       open_table_err = open_table_def(
-          *thd, share, *dynamic_cast<const dd::Table *>(abstract_table));
+          thd, share, *dynamic_cast<const dd::Table *>(abstract_table));
 
       /*
         Update the table share with meta data from the schema object to
@@ -863,7 +863,7 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
         (such recursion will not work).
       */
       if (!open_table_err && share->m_histograms != nullptr &&
-          read_histograms(*thd, share, sch, abstract_table)) {
+          read_histograms(thd, share, sch, abstract_table)) {
         open_table_err = true;
       }
     }
@@ -898,8 +898,8 @@ TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
     share->decrement_ref_count();
     table_def_cache->erase(to_string(share->table_cache_key));
 #if defined(ENABLED_DEBUG_SYNC)
-    if (!thd->is_attachable_ro_transaction_active())
-      DEBUG_SYNC(thd, "get_share_after_destroy");
+    if (!thd.is_attachable_ro_transaction_active())
+      DEBUG_SYNC(&thd, "get_share_after_destroy");
 #endif
     return nullptr;
   }
@@ -935,7 +935,7 @@ static TABLE_SHARE *get_table_share_with_discover(
   bool exists;
   DBUG_TRACE;
 
-  share = get_table_share(thd, table_list->db, table_list->table_name, key,
+  share = get_table_share(*thd, table_list->db, table_list->table_name, key,
                           key_length, true, open_secondary);
   /*
     If share is not NULL, we found an existing share.
@@ -3824,7 +3824,7 @@ static bool tdc_open_view(THD &thd, Table_ref *table_list,
 
   mysql_mutex_lock(&LOCK_open);
 
-  if (!(share = get_table_share(&thd, table_list->db, table_list->table_name,
+  if (!(share = get_table_share(thd, table_list->db, table_list->table_name,
                                 cache_key, cache_key_length, true))) {
     mysql_mutex_unlock(&LOCK_open);
     return true;
@@ -3945,7 +3945,7 @@ static bool auto_repair_table(THD &thd, Table_ref *table_list) {
 
   mysql_mutex_lock(&LOCK_open);
 
-  if (!(share = get_table_share(&thd, table_list->db, table_list->table_name,
+  if (!(share = get_table_share(thd, table_list->db, table_list->table_name,
                                 cache_key, cache_key_length, true)))
     goto end_unlock;
 
@@ -4037,7 +4037,7 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
     No_such_table_error_handler no_such_table_handler;
     thd.push_internal_handler(&no_such_table_handler);
 
-    share = get_table_share(&thd, table_list->db, table_list->table_name,
+    share = get_table_share(thd, table_list->db, table_list->table_name,
                             cache_key, cache_key_length, true);
 
     thd.pop_internal_handler();
@@ -5017,7 +5017,7 @@ static bool open_and_process_routine(
           thd->push_internal_handler(&no_such_table_handler);
 
           mysql_mutex_lock(&LOCK_open);
-          share = get_table_share(thd, rt->db(), rt->name(), rt->part_mdl_key(),
+          share = get_table_share(*thd, rt->db(), rt->name(), rt->part_mdl_key(),
                                   rt->part_mdl_key_length(), true);
           mysql_mutex_unlock(&LOCK_open);
 

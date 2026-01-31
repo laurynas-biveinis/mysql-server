@@ -514,7 +514,7 @@ static TABLE *open_table_for_fk(THD &thd, const char *db_name,
   const auto tbl_key_len = create_table_def_key(db_name, table_name, tbl_key);
   mysql_mutex_lock(&LOCK_open);
   auto *const share =
-      get_table_share(&thd, db_name, table_name, tbl_key, tbl_key_len, false);
+      get_table_share(thd, db_name, table_name, tbl_key, tbl_key_len, false);
   mysql_mutex_unlock(&LOCK_open);
 
   // Open table from share.

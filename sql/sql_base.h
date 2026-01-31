@@ -116,7 +116,7 @@ void table_def_start_shutdown(void);
 void assign_new_table_id(TABLE_SHARE *share);
 uint cached_table_definitions(void);
 size_t get_table_def_key(const Table_ref *table_list, const char **key);
-TABLE_SHARE *get_table_share(THD *thd, const char *db, const char *table_name,
+TABLE_SHARE *get_table_share(THD &thd, const char *db, const char *table_name,
                              const char *key, size_t key_length, bool open_view,
                              bool open_secondary = false);
 void release_table_share(TABLE_SHARE *share);
