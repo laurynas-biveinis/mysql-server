@@ -145,7 +145,7 @@
 using std::min;
 
 static AccessPath *get_best_disjunct_quick(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_union_allowed, bool index_merge_sort_union_allowed,
     bool index_merge_intersect_allowed, bool skip_records_in_range,
     SEL_IMERGE *imerge, const double cost_est, Key_map *needed_reg);
@@ -735,7 +735,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
         // Buffer for index_merge cost estimates.
         for (SEL_IMERGE &imerge : tree->merges) {
           new_conj_path = get_best_disjunct_quick(
-              thd, &param, table, index_merge_union_allowed,
+              *thd, &param, table, index_merge_union_allowed,
               index_merge_sort_union_allowed, index_merge_intersect_allowed,
               skip_records_in_range, &imerge, best_cost, needed_reg);
           if (new_conj_path)
@@ -789,7 +789,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   the cost for the index merge plan).
  */
 static AccessPath *get_ror_union_path(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_intersect_allowed, SEL_IMERGE *imerge,
     const double read_cost, bool force_index_merge,
     Bounds_checked_array<AccessPath *> roru_read_plans,
@@ -800,7 +800,7 @@ static AccessPath *get_ror_union_path(
   /* Find 'best' ROR scan for each of trees in disjunction */
   double roru_intersect_part = 1.0;
   {
-    Opt_trace_context *const trace = &thd->opt_trace;
+    auto *const trace = &thd.opt_trace;
     Opt_trace_array trace_analyze_ror(trace, "analyzing_roworder_scans");
     AccessPath **cur_child = range_scans;
     AccessPath **cur_roru_plan = &roru_read_plans[0];
@@ -808,7 +808,7 @@ static AccessPath *get_ror_union_path(
          tree_it++, cur_child++, cur_roru_plan++) {
       Opt_trace_object path(trace);
       if (unlikely(trace->is_started()))
-        trace_basic_info(*thd, *cur_child, param, &path);
+        trace_basic_info(thd, *cur_child, param, &path);
 
       const auto &child_param = (*cur_child)->index_range_scan();
 
@@ -832,7 +832,7 @@ static AccessPath *get_ror_union_path(
 
       AccessPath *prev_plan = *cur_child;
       if (!(*cur_roru_plan = get_best_ror_intersect(
-                *thd, param, table, index_merge_intersect_allowed, *tree_it,
+                thd, param, table, index_merge_intersect_allowed, *tree_it,
                 scan_cost,
                 /*force_index_merge_result=*/false, /*reuse_handler=*/false))) {
         if (child_param.can_be_used_for_ror)
@@ -989,7 +989,7 @@ static AccessPath *get_ror_union_path(
 */
 
 static AccessPath *get_best_disjunct_quick(
-    THD *thd, RANGE_OPT_PARAM *param, TABLE *table,
+    THD &thd, RANGE_OPT_PARAM *param, TABLE *table,
     bool index_merge_union_allowed, bool index_merge_sort_union_allowed,
     bool index_merge_intersect_allowed, bool skip_records_in_range,
     SEL_IMERGE *imerge, const double cost_est, Key_map *needed_reg) {
@@ -1006,9 +1006,9 @@ static AccessPath *get_best_disjunct_quick(
   assert(table->file->stats.records);
 
   const bool force_index_merge =
-      hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      hint_table_state(&thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_best_disjunct(trace);
   uint n_child_scans = imerge->trees.size();
   AccessPath **range_scans =
@@ -1035,7 +1035,7 @@ static AccessPath *get_best_disjunct_quick(
                                   "tree in SEL_IMERGE"););
       Opt_trace_object trace_idx(trace);
       if (!(*cur_child = get_key_scans_params(
-                *thd, param, *tree_it, true, false, ORDER_NOT_RELEVANT,
+                thd, param, *tree_it, true, false, ORDER_NOT_RELEVANT,
                 skip_records_in_range, read_cost, /*ror_only=*/false,
                 needed_reg))) {
         /*
@@ -1141,7 +1141,7 @@ static AccessPath *get_best_disjunct_quick(
     /* Add Unique operations cost */
     const double dup_removal_cost = Unique::get_use_cost(
         (uint)non_cpk_scan_records, table->file->ref_length,
-        thd->variables.sortbuff_size, cost_model);
+        thd.variables.sortbuff_size, cost_model);
 
     trace_best_disjunct.add("cost_duplicate_removal", dup_removal_cost);
     imerge_cost += dup_removal_cost;
@@ -1168,7 +1168,7 @@ static AccessPath *get_best_disjunct_quick(
     }
   }
 
-  if (!all_scans_ror_able || thd->lex->sql_command == SQLCOM_DELETE ||
+  if (!all_scans_ror_able || thd.lex->sql_command == SQLCOM_DELETE ||
       (!index_merge_union_allowed && !force_index_merge))
     return imerge_path;
 
@@ -1187,7 +1187,7 @@ static AccessPath *get_best_disjunct_quick(
     for (size_t i = 0; i < n_child_scans; ++i) {
       Opt_trace_object trace_idx(trace);
       roru_read_plans[i] = get_key_scans_params(
-          *thd, param, imerge->trees[i], true, false, ORDER_NOT_RELEVANT,
+          thd, param, imerge->trees[i], true, false, ORDER_NOT_RELEVANT,
           skip_records_in_range, read_cost, /*ror_only=*/true, needed_reg);
       if (roru_read_plans[i] == nullptr) return imerge_path;
     }
