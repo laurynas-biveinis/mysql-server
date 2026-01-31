@@ -282,7 +282,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (with_wild && setup_wild(thd)) return true;
   if (setup_base_ref_items(thd)) return true; /* purecov: inspected */
 
-  if (setup_fields(thd, thd->want_privilege, /*allow_sum_func=*/true,
+  if (setup_fields(*thd, thd->want_privilege, /*allow_sum_func=*/true,
                    /*split_sum_funcs=*/true, /*column_update=*/false,
                    insert_field_list, &fields, base_ref_items))
     return true;

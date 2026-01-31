@@ -961,11 +961,11 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
       Let us also prepare SET clause, although it is probably empty
       in this case.
     */
-    if (setup_fields(thd, /*want_privilege=*/INSERT_ACL,
+    if (setup_fields(*thd, /*want_privilege=*/INSERT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr,
                      &m_opt_set_fields, Ref_item_array()) ||
-        setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+        setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, /*typed_items=*/nullptr,
                      &m_opt_set_exprs, Ref_item_array()))
@@ -975,11 +975,11 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
       Because m_opt_fields_or_vars may contain user variables,
       pass false for column_update in first call below.
     */
-    if (setup_fields(thd, /*want_privilege=*/INSERT_ACL,
+    if (setup_fields(*thd, /*want_privilege=*/INSERT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, /*typed_items=*/nullptr,
                      &m_opt_fields_or_vars, Ref_item_array()) ||
-        setup_fields(thd, /*want_privilege=*/INSERT_ACL,
+        setup_fields(*thd, /*want_privilege=*/INSERT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr,
                      &m_opt_set_fields, Ref_item_array()))
@@ -1032,7 +1032,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
     if (check_that_all_fields_are_given_values(*thd, table, table_list))
       return true;
     /* Fix the expressions in SET clause */
-    if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+    if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, /*typed_items=*/nullptr,
                      &m_opt_set_exprs, Ref_item_array()))

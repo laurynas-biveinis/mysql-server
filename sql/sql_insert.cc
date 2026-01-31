@@ -213,7 +213,7 @@ static bool check_insert_fields(THD &thd, Table_ref *table_list,
     context->resolve_in_table_list_only(table_list);
 
     const bool res =
-        setup_fields(&thd, /*want_privilege=*/INSERT_ACL,
+        setup_fields(thd, /*want_privilege=*/INSERT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr, fields,
                      Ref_item_array());
@@ -1224,7 +1224,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (value_count == 0) insert_field_list.clear();
 
     // The const_cast is fine, since we're sending split_sum_funcs = false.
-    if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+    if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, &insert_field_list,
                      const_cast<mem_root_deque<Item *> *>(values),
@@ -1281,7 +1281,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
 
   if (duplicates == DUP_UPDATE) {
     // Setup the columns to be updated
-    if (setup_fields(thd, /*want_privilege=*/UPDATE_ACL,
+    if (setup_fields(*thd, /*want_privilege=*/UPDATE_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr,
                      &update_field_list, Ref_item_array()))
@@ -1689,7 +1689,7 @@ bool Sql_cmd_insert_base::resolve_update_expressions(THD *thd) {
 
   lex->in_update_value_clause = true;
 
-  if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+  if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/false, /*typed_items=*/&update_field_list,
                    &update_value_list, Ref_item_array()))

@@ -9318,34 +9318,34 @@ bool resolve_var_assignments(THD &thd, LEX *lex) {
         for update.
 */
 
-bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
+bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
                   bool split_sum_funcs, bool column_update,
                   const mem_root_deque<Item *> *typed_items,
                   mem_root_deque<Item *> *fields,
                   Ref_item_array ref_item_array) {
   DBUG_TRACE;
 
-  Query_block *const select = thd->lex->current_query_block();
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
+  Query_block *const select = thd.lex->current_query_block();
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
   const Column_privilege_tracker column_privilege(
-      thd, column_update ? 0 : want_privilege);
+      &thd, column_update ? 0 : want_privilege);
 
   // Function can only be used to set up one specific operation:
   assert(want_privilege == 0 || want_privilege == SELECT_ACL ||
          want_privilege == INSERT_ACL || want_privilege == UPDATE_ACL);
   assert(!(column_update && (want_privilege & SELECT_ACL)));
   if (want_privilege & SELECT_ACL)
-    thd->mark_used_columns = MARK_COLUMNS_READ;
+    thd.mark_used_columns = MARK_COLUMNS_READ;
   else if (want_privilege & (INSERT_ACL | UPDATE_ACL) && !column_update)
-    thd->mark_used_columns = MARK_COLUMNS_WRITE;
+    thd.mark_used_columns = MARK_COLUMNS_WRITE;
   else
-    thd->mark_used_columns = MARK_COLUMNS_NONE;
+    thd.mark_used_columns = MARK_COLUMNS_NONE;
 
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
   if (allow_sum_func)
-    thd->lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
-  thd->where = THD::DEFAULT_WHERE;
+    thd.lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
+  thd.where = THD::DEFAULT_WHERE;
   const bool save_is_item_list_lookup = select->is_item_list_lookup;
   select->is_item_list_lookup = false;
 
@@ -9374,10 +9374,10 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
     Item *item = *it;
     assert(!item->hidden);
     Item **item_pos = &*it;
-    if ((!item->fixed && item->fix_fields(thd, item_pos)) ||
+    if ((!item->fixed && item->fix_fields(&thd, item_pos)) ||
         (item = *item_pos)->check_cols(1)) {
       DBUG_PRINT("info",
-                 ("thd->mark_used_columns: %d", thd->mark_used_columns));
+                 ("thd->mark_used_columns: %d", thd.mark_used_columns));
       return true; /* purecov: inspected */
     }
 
@@ -9412,7 +9412,7 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
         char buff[NAME_LEN * 2];
         String str(buff, sizeof(buff), &my_charset_bin);
         str.length(0);
-        item->print(thd, &str, QT_ORDINARY);
+        item->print(&thd, &str, QT_ORDINARY);
         my_error(ER_INVALID_ASSIGNMENT_TARGET, MYF(0), str.c_ptr());
         return true;
       }
@@ -9442,9 +9442,9 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
         /* purecov: end */
       }
       if (want_privilege & (INSERT_ACL | UPDATE_ACL)) {
-        const Column_privilege_tracker column_privilege_tr(thd, want_privilege);
+        const Column_privilege_tracker column_privilege_tr(&thd, want_privilege);
         if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                       pointer_cast<uchar *>(thd)))
+                       pointer_cast<uchar *>(&thd)))
           return true;
       }
       Mark_field mf(MARK_COLUMNS_WRITE);
@@ -9452,10 +9452,10 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
                  pointer_cast<uchar *>(&mf));
     } else if (item->data_type() == MYSQL_TYPE_INVALID) {
       if (typed_item != nullptr) {
-        if (item->propagate_type(thd, Type_properties(*typed_item)))
+        if (item->propagate_type(&thd, Type_properties(*typed_item)))
           return true;
       } else {
-        if (item->propagate_type(thd, item->default_data_type())) return true;
+        if (item->propagate_type(&thd, item->default_data_type())) return true;
       }
     }
 
@@ -9476,8 +9476,8 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
           ((item->has_aggregation() && !(item->type() == Item::SUM_FUNC_ITEM &&
                                          !item->m_is_window_function)) ||  //(1)
            item->has_wf())) {  // (2)
-        LEX::Splitting_window_expression s(thd->lex, item->has_wf());
-        if (item->split_sum_func(thd, ref_item_array, fields)) {
+        LEX::Splitting_window_expression s(thd.lex, item->has_wf());
+        if (item->split_sum_func(&thd, ref_item_array, fields)) {
           return true;
         }
       }
@@ -9492,11 +9492,11 @@ bool setup_fields(THD *thd, Access_bitmask want_privilege, bool allow_sum_func,
     }
   }
   select->is_item_list_lookup = save_is_item_list_lookup;
-  thd->lex->allow_sum_func = save_allow_sum_func;
-  thd->mark_used_columns = save_mark_used_columns;
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  thd.lex->allow_sum_func = save_allow_sum_func;
+  thd.mark_used_columns = save_mark_used_columns;
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 

@@ -1664,7 +1664,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   if (select->setup_base_ref_items(thd)) return true; /* purecov: inspected */
 
   // FIXME.dtjeldvo: Need this for the select of previous values for JDV to work
-  if (setup_fields(thd, /*want_privilege=*/UPDATE_ACL,
+  if (setup_fields(*thd, /*want_privilege=*/UPDATE_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/(!is_jdv), /*typed_items=*/nullptr,
                    &select->fields, Ref_item_array()))
@@ -1675,7 +1675,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   // as the new json value work.
   if (is_jdv) {
     bool ret_val =
-        setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+        setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, &select->fields,
                      update_value_list, Ref_item_array());
@@ -1707,7 +1707,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     tr->updating = tr->is_updated();
   }
   // FIXME.dtjeldvo: Don't we need this also for JDVs?
-  if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
+  if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/false, &select->fields, update_value_list,
                    Ref_item_array()))
