@@ -484,7 +484,7 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
   for (table_list = all_tables; table_list;
        table_list = table_list->next_global) {
     /* Request removal of table from cache. */
-    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table_list->db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table_list->db,
                      table_list->table_name, false);
     /* Reset ticket to satisfy asserts in open_tables(). */
     table_list->mdl_request.ticket = nullptr;

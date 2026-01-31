@@ -309,7 +309,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       close_all_tables_for_name(thd, ren_table->db, ren_table->table_name,
                                 false);
     else
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, ren_table->db,
+      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, ren_table->db,
                        ren_table->table_name, false);
   }
   bool error = false;

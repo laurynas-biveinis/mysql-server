@@ -575,10 +575,10 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
       trans_rollback_stmt(*thd);
       trans_rollback_implicit(*thd);
     }
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_ref->db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table_ref->db,
                      table_ref->table_name, false);
     if (m_non_empty_table && !info.m_is_dryrun) {
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, new_table_ref.db,
+      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, new_table_ref.db,
                        new_table_ref.table_name, false);
     }
 
@@ -607,11 +607,11 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
     used to re-open the table after truncate.
   */
   close_thread_tables(thd);
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
+  tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
                    false);
   table_ref->table = nullptr;
   if (m_non_empty_table && !info.m_is_dryrun) {
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, new_table_ref.db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, new_table_ref.db,
                      new_table_ref.table_name, false);
     new_table_ref.table = nullptr;
   }

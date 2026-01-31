@@ -723,7 +723,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
       to make ALTER VIEW work properly. Otherwise, we would not be able to
       detect meta-data changes after ALTER VIEW.
     */
-    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, view->db, view->table_name, false);
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, view->db, view->table_name, false);
 
     // Update metadata of views referencing "view".
     Uncommitted_tables_guard uncommited_tables(&thd);

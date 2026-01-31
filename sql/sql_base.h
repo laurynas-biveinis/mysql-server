@@ -364,7 +364,7 @@ void close_all_tables_for_name(THD *thd, const char *db, const char *table_name,
                                bool remove_from_locked_tables);
 
 OPEN_TABLE_LIST *list_open_tables(THD *thd, const char *db, const char *wild);
-void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
+void tdc_remove_table(THD &thd, enum_tdc_remove_table_type remove_type,
                       const char *db, const char *table_name, bool has_lock);
 void tdc_flush_unused_tables();
 TABLE *find_table_for_mdl_upgrade(THD *thd, const char *db,

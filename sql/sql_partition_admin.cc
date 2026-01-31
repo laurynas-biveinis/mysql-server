@@ -743,7 +743,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
   } else {
     if (lock_tables(thd, first_table, table_counter, 0)) return true;
 
-    tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, first_table->db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, first_table->db,
                      first_table->table_name, false);
 
     /* Invoke the handler method responsible for truncating the partition. */

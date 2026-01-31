@@ -359,7 +359,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
     return true;
 
   /* Table is already locked exclusively. Remove cached instances. */
-  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
+  tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
                    false);
 
   return false;

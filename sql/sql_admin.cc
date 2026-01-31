@@ -1577,10 +1577,10 @@ static bool mysql_admin_table(
               running statements to go away since we do not invalidate
               TABLE_SHARE.
             */
-            tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table->db,
+            tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table->db,
                              table->table_name, false);
           else
-            tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db,
+            tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db,
                              table->table_name, false);
         } else {
           /*
@@ -1897,7 +1897,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // accurately reflect the dictionary.
   if (histograms::update_share_histograms(thd, table) ||
       trans_commit_stmt(*thd) || trans_commit(*thd)) {
-    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
                      false);
     return true;
   }
@@ -1906,7 +1906,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // Mark tables for re-opening to ensure that the tables that are currently
   // open release their snapshot of the histograms and subsequent queries use an
   // updated snapshot.
-  tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table->db, table->table_name,
+  tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table->db, table->table_name,
                    false);
   return false;
 }

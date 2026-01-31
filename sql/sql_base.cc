@@ -1239,7 +1239,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
           tdc_remove_table() also sets TABLE_SHARE::version to 0. Note that
           it will work correctly even if m_open_in_progress flag is true.
         */
-        tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db,
+        tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db,
                          table->table_name, true);
         share_found = true;
       }
@@ -1515,7 +1515,7 @@ static void close_all_tables_for_name(THD &thd, const char *key,
   }
   if (skip_table == nullptr) {
     /* Remove the table share from the cache. */
-    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, db, table_name, false);
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, db, table_name, false);
   }
 }
 
@@ -2517,7 +2517,7 @@ bool wait_while_table_is_used(THD &thd, TABLE *table,
                                           thd.variables.lock_wait_timeout))
     return true;
 
-  tdc_remove_table(&thd, TDC_RT_REMOVE_NOT_OWN, table->s->db.str,
+  tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, table->s->db.str,
                    table->s->table_name.str, false);
   /* extra() call must come only after all instances above are closed */
   (void)table->file->ha_extra(function);
@@ -3993,7 +3993,7 @@ static bool auto_repair_table(THD &thd, Table_ref *table_list) {
   table_cache_manager.lock_all_and_tdc();
   release_table_share(share);
   /* Remove the repaired share from the table cache. */
-  tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table_list->db,
+  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_list->db,
                    table_list->table_name, true);
   table_cache_manager.unlock_all_and_tdc();
   return result;
@@ -4123,7 +4123,7 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
     Remove the share from the table cache. So attempt to reopen table
     will construct its new version with correct real_row_type value.
   */
-  tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table_list->db,
+  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_list->db,
                    table_list->table_name, true);
   table_cache_manager.unlock_all_and_tdc();
   return error != 0;
@@ -4303,7 +4303,7 @@ bool Open_table_context::recover_from_failed_open() {
                                      get_timeout(), 0)))
         break;
 
-      tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
+      tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
                        m_failed_table->table_name, false);
       if (ha_create_table_from_engine(m_thd, m_failed_table->db,
                                       m_failed_table->table_name)) {
@@ -4326,7 +4326,7 @@ bool Open_table_context::recover_from_failed_open() {
                                      get_timeout(), 0)))
         break;
 
-      tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
+      tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
                        m_failed_table->table_name, false);
 
       result = auto_repair_table(*m_thd, m_failed_table);
@@ -10574,7 +10574,7 @@ void tdc_flush_unused_tables() {
    (other) thread (this should be achieved by using meta-data locks).
 */
 
-void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
+void tdc_remove_table(THD &thd, enum_tdc_remove_table_type remove_type,
                       const char *db, const char *table_name, bool has_lock) {
   char key[MAX_DBKEY_LENGTH];
   size_t key_length;
@@ -10589,7 +10589,7 @@ void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
   assert(remove_type == TDC_RT_REMOVE_UNUSED ||
          remove_type == TDC_RT_MARK_FOR_REOPEN ||
          remove_type == TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE ||
-         thd->mdl_context.owns_equal_or_stronger_lock(
+         thd.mdl_context.owns_equal_or_stronger_lock(
              MDL_key::TABLE, db, table_name, MDL_EXCLUSIVE));
 
   key_length = create_table_def_key(db, table_name, key);
@@ -10632,7 +10632,7 @@ void tdc_remove_table(THD *thd, enum_tdc_remove_table_type remove_type,
           remove_type != TDC_RT_MARK_FOR_REOPEN) {
         share->clear_version();
       }
-      table_cache_manager.free_table(*thd, remove_type, share);
+      table_cache_manager.free_table(thd, remove_type, share);
     } else if (remove_type != TDC_RT_MARK_FOR_REOPEN &&
                remove_type != TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE) {
       // There are no TABLE objects associated, so just remove the

@@ -2812,7 +2812,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
     */
     if (open_table(&thd, create_table, &ot_ctx)) {
       /* Play safe, remove table share for the table from the cache. */
-      tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, create_table->db,
+      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, create_table->db,
                        create_table->table_name, false);
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
@@ -3298,7 +3298,7 @@ void Query_result_create::drop_open_table(THD *thd) {
       to create from the caches. This also nicely covers the case when
       addition of table to data-dictionary was not even committed.
     */
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, create_table->db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, create_table->db,
                      create_table->table_name, false);
 
     if (!(table_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {

@@ -1549,7 +1549,7 @@ void Foreign_key_parents_invalidator::invalidate(THD *thd) {
     } else {
       assert(parent_it.second.second ==
              enum_invalidation_type::INVALIDATE_AND_MARK_FOR_REOPEN);
-      tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE,
+      tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE,
                        parent_it.first.first.c_str(),
                        parent_it.first.second.c_str(), false);
     }
@@ -3089,7 +3089,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
     if (safe_to_release)
       safe_to_release_mdl->push_back(table->mdl_request.ticket);
   } else {
-    tdc_remove_table(&thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
                      false);
   }
 
@@ -3535,7 +3535,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       assert(thd->mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, table->db, table->table_name, MDL_EXCLUSIVE));
 
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
+      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table->db, table->table_name,
                        false);
 
       const dd::View *view = nullptr;
@@ -11075,7 +11075,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           result = open_table(thd, create_table, &ot_ctx);
 
           // Play safe, remove uncommitted table share from the cache.
-          tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, create_table->db,
+          tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, create_table->db,
                            create_table->table_name, false);
         }
 
@@ -11987,7 +11987,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
               Play safe, ensure that we won't poison TDC/TC by storing
               not-yet-committed table definition there.
             */
-            tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, table->db,
+            tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, table->db,
                              table->table_name, false);
 
             if (result) goto err;
@@ -14428,7 +14428,7 @@ static bool mysql_inplace_alter_table(
                                              thd->variables.lock_wait_timeout))
       goto cleanup;
 
-    tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN_KEEP_SHARE, table->s->db.str,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN_KEEP_SHARE, table->s->db.str,
                      table->s->table_name.str, false);
   }
 
@@ -14760,7 +14760,7 @@ static bool mysql_inplace_alter_table(
       Remove TABLE and TABLE_SHARE for from the TDC as we might have to
       rename table later.
     */
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx->db,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx->db,
                      alter_ctx->table_name, false);
   }
 
@@ -14825,7 +14825,7 @@ static bool mysql_inplace_alter_table(
                    &uncommitted_tables));
 
     if (alter_ctx->is_table_renamed())
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
+      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
                        alter_ctx->new_name, false);
 
     if (views_err) goto cleanup2;
@@ -16912,7 +16912,7 @@ static bool simple_rename_or_index_change(
 
       if (alter_ctx->is_table_renamed()) {
         uncommitted_tables.add_table(table_list);
-        tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
+        tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
                          alter_ctx->new_name, false);
       }
     }
@@ -19140,7 +19140,7 @@ end_inplace_noop:
       goto err_with_mdl;
 
     if (alter_ctx.is_table_renamed())
-      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx.new_db,
+      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx.new_db,
                        alter_ctx.new_name, false);
   }
 

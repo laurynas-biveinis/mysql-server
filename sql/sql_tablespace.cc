@@ -1024,7 +1024,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   for (auto &tref : trefs) {
     // Lock and release the mutex each time to allow others to access the tdc.
     // Alter tablespace can afford to wait for mutex repeatedly.
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
                      tref.m_name.c_str(), false /*has_lock*/);
   }
 
@@ -1318,7 +1318,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   for (auto &tref : trefs) {
     // Lock and release the mutex each time to allow others to access the tdc.
     // Rename tablespace can afford to wait for mutex repeatedly.
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
                      tref.m_name.c_str(), false /*has_lock*/);
   }
   st_alter_tablespace ts_info{

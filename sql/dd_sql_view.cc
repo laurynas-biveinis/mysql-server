@@ -207,7 +207,7 @@ class View_metadata_updater_error_handler final
 
 Uncommitted_tables_guard::~Uncommitted_tables_guard() {
   for (const Table_ref *table : m_uncommitted_tables) {
-    tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, table->get_db_name(),
+    tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, table->get_db_name(),
                      table->get_table_name(), false);
   }
 }
@@ -622,7 +622,7 @@ static bool open_views_and_update_metadata(
       thd->lex = org_lex;
       return true;
     }
-    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, view->get_db_name(),
+    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, view->get_db_name(),
                      view->get_table_name(), false);
 
     thd->lex = org_lex;

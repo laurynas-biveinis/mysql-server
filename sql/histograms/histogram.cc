@@ -1936,7 +1936,7 @@ bool auto_update_table_histograms_from_background_thread(
     // server as new queries must wait for all existing queries to terminate
     // (and all TABLE objects to be released) before a new TABLE_SHARE can be
     // constructed and new queries can proceed.
-    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table.db, table.table_name,
+    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table.db, table.table_name,
                      false);
     return true;
   }
@@ -1945,7 +1945,7 @@ bool auto_update_table_histograms_from_background_thread(
   // The update succeeded and has been committed. Mark cached TABLE objects for
   // re-opening to ensure that they release their (stale) snapshot of the
   // histograms and subsequent queries use an updated snapshot.
-  tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table.db, table.table_name,
+  tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table.db, table.table_name,
                    false);
   return false;
 }

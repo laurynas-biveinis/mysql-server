@@ -3814,7 +3814,7 @@ void Transactional_ddl_context::rollback() {
   TABLE_SHARE *share =
       get_cached_table_share(m_db.c_str(), m_tablename.c_str());
   if (share) {
-    tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_db.c_str(),
+    tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, m_db.c_str(),
                      m_tablename.c_str(), true);
 
 #ifdef HAVE_PSI_TABLE_INTERFACE
