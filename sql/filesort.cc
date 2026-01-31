@@ -423,7 +423,7 @@ bool filesort(THD *thd, Filesort *filesort, RowIterator *source_iterator,
   trace_filesort_information(trace, filesort->sortorder, s_length);
 
   param->init_for_filesort(filesort, make_array(filesort->sortorder, s_length),
-                           sortlength(thd, filesort->sortorder, s_length),
+                           sortlength(*thd, filesort->sortorder, s_length),
                            filesort->tables, max_rows,
                            filesort->m_remove_duplicates);
 
@@ -2096,11 +2096,11 @@ static int merge_index(THD &thd, Sort_param *param, Sort_buffer sort_buffer,
     Total length of sort buffer in bytes
 */
 
-uint sortlength(THD *thd, st_sort_field *sortorder, uint s_length) {
+uint sortlength(THD &thd, st_sort_field *sortorder, uint s_length) {
   uint total_length = 0;
 
   // Heed the contract that strnxfrm() needs an even number of bytes.
-  const uint max_sort_length_even = (thd->variables.max_sort_length + 1) & ~1;
+  const uint max_sort_length_even = (thd.variables.max_sort_length + 1) & ~1;
 
   for (; s_length--; sortorder++) {
     bool is_string_type = false;

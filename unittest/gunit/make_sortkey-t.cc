@@ -84,7 +84,7 @@ TEST_F(MakeSortKeyTest, IntResult) {
   thd()->variables.max_sort_length = 4U;
   m_sort_fields[0].item = new Item_int(42);
 
-  const uint total_length = sortlength(thd(), m_sort_fields, 1);
+  const uint total_length = sortlength(*thd(), m_sort_fields, 1);
   EXPECT_EQ(sizeof(longlong), total_length);
   EXPECT_EQ(sizeof(longlong), m_sort_fields[0].length);
   EXPECT_EQ(INT_RESULT, m_sort_fields[0].result_type);
@@ -101,7 +101,7 @@ TEST_F(MakeSortKeyTest, IntResultNull) {
   int_item->set_nullable(true);
   int_item->null_value = true;
 
-  const uint total_length = sortlength(thd(), m_sort_fields, 1);
+  const uint total_length = sortlength(*thd(), m_sort_fields, 1);
   EXPECT_EQ(1 + sizeof(longlong), total_length);
   EXPECT_EQ(sizeof(longlong), m_sort_fields[0].length);
   EXPECT_EQ(INT_RESULT, m_sort_fields[0].result_type);
@@ -120,7 +120,7 @@ TEST_F(MakeSortKeyTest, DecimalResult) {
   Parse_context pc(thd(), thd()->lex->current_query_block());
   EXPECT_FALSE(m_sort_fields[0].item->itemize(&pc, &m_sort_fields[0].item));
 
-  const uint total_length = sortlength(thd(), m_sort_fields, 1);
+  const uint total_length = sortlength(*thd(), m_sort_fields, 1);
   EXPECT_EQ(10U, total_length);
   EXPECT_EQ(10U, m_sort_fields[0].length);
   EXPECT_EQ(DECIMAL_RESULT, m_sort_fields[0].result_type);
@@ -136,7 +136,7 @@ TEST_F(MakeSortKeyTest, RealResult) {
   thd()->variables.max_sort_length = 4U;
   m_sort_fields[0].item = new Item_float(dbl_str, strlen(dbl_str));
 
-  const uint total_length = sortlength(thd(), m_sort_fields, 1);
+  const uint total_length = sortlength(*thd(), m_sort_fields, 1);
   EXPECT_EQ(sizeof(double), total_length);
   EXPECT_EQ(sizeof(double), m_sort_fields[0].length);
   EXPECT_EQ(REAL_RESULT, m_sort_fields[0].result_type);
@@ -149,7 +149,7 @@ TEST_F(MakeSortKeyTest, RealResult) {
 
 TEST_F(MakeSortKeyTest, AddonFields) {
   m_sort_fields[0].item = new Item_int(42);
-  const uint total_length = sortlength(thd(), m_sort_fields, 1);
+  const uint total_length = sortlength(*thd(), m_sort_fields, 1);
   EXPECT_EQ(sizeof(longlong), total_length);
   EXPECT_EQ(sizeof(longlong), m_sort_fields[0].length);
   EXPECT_EQ(INT_RESULT, m_sort_fields[0].result_type);

@@ -3303,7 +3303,7 @@ String *Item_func_weight_string::val_str(String *str) {
   // and integers (the latter include temporal types).
   st_sort_field sortorder = st_sort_field();
   sortorder.item = args[0];
-  sortlength(current_thd, &sortorder, /*s_length=*/1);
+  sortlength(*current_thd, &sortorder, /*s_length=*/1);
   if (sortorder.result_type == INT_RESULT) {
     longlong value = args[0]->int_sort_key();
     if (args[0]->is_nullable() && args[0]->null_value) return error_str();
