@@ -500,9 +500,9 @@ namespace {
   disturb EQRefIterator's cache include AggregateIterator, SortingIterator,
   HashJoinIterator and BKAIterator.
  */
-std::span<AccessPath *> CollectSingleRowIndexLookups(THD *thd,
-                                                     AccessPath *root) {
-  Mem_root_array<AccessPath *> lookups(thd->mem_root);
+static std::span<AccessPath *> CollectSingleRowIndexLookups(THD &thd,
+                                                            AccessPath *root) {
+  Mem_root_array<AccessPath *> lookups(thd.mem_root);
   WalkAccessPaths(root, /*join=*/nullptr,
                   WalkAccessPathPolicy::STOP_AT_MATERIALIZATION,
                   [&lookups](AccessPath *path, const JOIN *) {
@@ -548,26 +548,25 @@ bool ShouldEnableBatchMode(AccessPath *path) {
 }
 
 // Check if a subquery present in a condition has forced materialization.
-bool IsForcedMaterialization(THD *thd, Item *cond) {
+static bool IsForcedMaterialization(THD &thd, Item *cond) {
   bool force_materialization = false;
   WalkItem(cond, enum_walk::POSTFIX | enum_walk::SUBQUERY,
-           [&force_materialization, thd](Item *item) {
+           [&force_materialization, &thd](Item *item) {
              if (item->type() == Item::SUBQUERY_ITEM) {
                if (!is_quantified_comp_predicate(item)) return false;
-               Item_in_subselect *item_subs =
-                   down_cast<Item_in_subselect *>(item);
+               auto *item_subs = down_cast<Item_in_subselect *>(item);
                // Check if strategy for this subquery is already finalized.
                if (item_subs->strategy == Subquery_strategy::SUBQ_EXISTS)
                  return false;
-               const Query_expression *query_expr = item_subs->query_expr();
-               Query_block *qb = query_expr->first_query_block();
+               const auto *query_expr = item_subs->query_expr();
+               auto *qb = query_expr->first_query_block();
                // Sometimes a query block is marked for materialization
                // during resolving. However, because of an always false
                // condition detected elsewhere in the query during
                // optimization, this query block may not be optimized.
                // So, check that before forcing materialization.
                if (query_expr->is_optimized() &&
-                   qb->subquery_strategy(thd) ==
+                   qb->subquery_strategy(&thd) ==
                        Subquery_strategy::SUBQ_MATERIALIZATION) {
                  force_materialization = true;
                  return true;
@@ -589,7 +588,8 @@ bool IsForcedMaterialization(THD *thd, Item *cond) {
   irrevocably be materialized, even if that is not the optimal plan given B.
   Thus, this is done when creating iterators.
  */
-bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
+static bool FinalizeMaterializedSubqueries(THD &thd, JOIN *join,
+                                           AccessPath *path) {
   if (path->type != AccessPath::FILTER ||
       !(path->filter().materialize_subqueries ||
         IsForcedMaterialization(thd, path->filter().condition))) {
@@ -597,11 +597,11 @@ bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
   }
   return WalkItem(
       path->filter().condition, enum_walk::POSTFIX | enum_walk::SUBQUERY,
-      [thd, join](Item *item) {
+      [&thd, join](Item *item) {
         if (!is_quantified_comp_predicate(item)) {
           return false;
         }
-        Item_in_subselect *item_subs = down_cast<Item_in_subselect *>(item);
+        auto *item_subs = down_cast<Item_in_subselect *>(item);
         if (item_subs->strategy == Subquery_strategy::SUBQ_MATERIALIZATION) {
           // This subquery is already set up for materialization.
           return false;
@@ -611,24 +611,24 @@ bool FinalizeMaterializedSubqueries(THD *thd, JOIN *join, AccessPath *path) {
           // not materialization.
           return false;
         }
-        const Query_expression *query_expr = item_subs->query_expr();
+        const auto *query_expr = item_subs->query_expr();
         // The subquery is eliminated. Do not materialize.
         if (!query_expr->is_optimized()) {
           return false;
         }
         // If IN-TO-EXISTS is forced, don't materialize.
-        Query_block *qb = query_expr->first_query_block();
-        if (qb->subquery_strategy(thd) == Subquery_strategy::SUBQ_EXISTS) {
+        auto *qb = query_expr->first_query_block();
+        if (qb->subquery_strategy(&thd) == Subquery_strategy::SUBQ_EXISTS) {
           return false;
         }
-        if (!item_subs->subquery_allows_materialization(thd, qb,
+        if (!item_subs->subquery_allows_materialization(&thd, qb,
                                                         join->query_block)) {
           return false;
         }
-        if (item_subs->finalize_materialization_transform(thd, qb->join)) {
+        if (item_subs->finalize_materialization_transform(&thd, qb->join)) {
           return true;
         }
-        item_subs->create_iterators(thd);
+        item_subs->create_iterators(&thd);
         return false;
       });
 }
@@ -1091,7 +1091,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
             std::move(job.children[1]), thd->variables.join_buff_size,
             param.mrr_length_per_rec, param.rec_per_key, param.store_rowids,
             param.tables_to_get_rowid_for, mrr_iterator,
-            CollectSingleRowIndexLookups(thd, path), param.join_type);
+            CollectSingleRowIndexLookups(*thd, path), param.join_type);
         break;
       }
       case AccessPath::HASH_JOIN: {
@@ -1191,7 +1191,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
             param.store_rowids, param.tables_to_get_rowid_for,
             thd->variables.join_buff_size, std::move(conditions),
             param.allow_spill_to_disk, join_type, *extra_conditions,
-            CollectSingleRowIndexLookups(thd, path), first_input,
+            CollectSingleRowIndexLookups(*thd, path), first_input,
             probe_input_batch_mode, hash_table_generation);
         break;
       }
@@ -1202,7 +1202,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
                                eligible_for_batch_mode, &job, &todo);
           continue;
         }
-        if (FinalizeMaterializedSubqueries(thd, join, path)) {
+        if (FinalizeMaterializedSubqueries(*thd, join, path)) {
           return nullptr;
         }
         iterator = NewIterator<FilterIterator>(
@@ -1222,7 +1222,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         Filesort *filesort = param.filesort;
         iterator = NewIterator<SortingIterator>(
             thd, mem_root, filesort, std::move(job.children[0]),
-            CollectSingleRowIndexLookups(thd, param.child), num_rows_estimate,
+            CollectSingleRowIndexLookups(*thd, param.child), num_rows_estimate,
             param.tables_to_get_rowid_for, examined_rows);
         if (filesort->m_remove_duplicates) {
           filesort->tables[0]->duplicate_removal_iterator =
@@ -1246,7 +1246,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
             thd, mem_root, std::move(job.children[0]), join,
             TableCollection(tables, /*store_rowids=*/false,
                             /*tables_to_get_rowid_for=*/0),
-            CollectSingleRowIndexLookups(thd, path), param.olap == ROLLUP_TYPE);
+            CollectSingleRowIndexLookups(*thd, path), param.olap == ROLLUP_TYPE);
         break;
       }
       case AccessPath::TEMPTABLE_AGGREGATE: {
