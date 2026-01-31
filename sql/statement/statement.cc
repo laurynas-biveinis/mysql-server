@@ -193,7 +193,7 @@ class PFS_instrumentation_handle_raii {
     rewrite_query(*thd);
 
     m_saved_safe_to_display = thd->safe_to_display();
-    set_query_for_display(thd);
+    set_query_for_display(*thd);
 
     // Start statement instrumentation.
 #ifdef HAVE_PSI_INTERFACE
@@ -236,7 +236,7 @@ class PFS_instrumentation_handle_raii {
       m_thd->reset_rewritten_query();
     }
 
-    set_query_for_display(m_thd);
+    set_query_for_display(*m_thd);
     m_thd->set_safe_display(m_saved_safe_to_display);
 
     DEBUG_SYNC(m_thd, "wait_after_resetting_pfs_query_text");
@@ -616,7 +616,7 @@ bool Prepared_statement_handle::internal_prepare() {
     Prepapred_statement::prepare() sets the query being prepared for the PFS
     events. So reset it back to query invoking this method.
   */
-  set_query_for_display(m_thd);
+  set_query_for_display(*m_thd);
 
   m_thd->set_secondary_engine_optimization(saved_secondary_engine);
 

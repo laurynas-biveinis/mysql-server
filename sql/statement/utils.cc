@@ -60,12 +60,12 @@ bool set_sp_multi_result_state(THD *thd, LEX *lex) {
   return false;
 }
 
-void set_query_for_display(THD *thd) {
-  if (thd->rewritten_query().length() > 0) {
-    thd->set_query_for_display(thd->rewritten_query().ptr(),
-                               thd->rewritten_query().length());
+void set_query_for_display(THD &thd) {
+  if (thd.rewritten_query().length() > 0) {
+    thd.set_query_for_display(thd.rewritten_query().ptr(),
+                              thd.rewritten_query().length());
   } else {
-    thd->set_query_for_display(thd->query().str, thd->query().length);
+    thd.set_query_for_display(thd.query().str, thd.query().length);
   }
 }
 

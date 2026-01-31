@@ -103,7 +103,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
   rewrite_query(*thd);
   log_execute_line(*thd);
 
-  set_query_for_display(thd);
+  set_query_for_display(*thd);
 
   error = mysql_execute_command(thd);
 
