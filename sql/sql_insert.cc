@@ -2926,7 +2926,7 @@ bool Query_result_create::start_execution(THD *thd) {
   if (!(extra_lock = mysql_lock_tables(thd, &table, 1, 0)) ||
       binlog_show_create_table(thd)) {
     if (extra_lock) {
-      mysql_unlock_tables(thd, extra_lock);
+      mysql_unlock_tables(*thd, extra_lock);
       extra_lock = nullptr;
     }
     return true;
@@ -3235,7 +3235,7 @@ bool Query_result_create::send_eof(THD *thd) {
     }
 
     if (!error && m_plock) {
-      mysql_unlock_tables(thd, *m_plock);
+      mysql_unlock_tables(*thd, *m_plock);
       *m_plock = nullptr;
       m_plock = nullptr;
     }
@@ -3356,7 +3356,7 @@ void Query_result_create::abort_result_set(THD *thd) {
   (void)thd->binlog_flush_pending_rows_event(true, true);
 
   if (m_plock) {
-    mysql_unlock_tables(thd, *m_plock);
+    mysql_unlock_tables(*thd, *m_plock);
     *m_plock = nullptr;
     m_plock = nullptr;
   }

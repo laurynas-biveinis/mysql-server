@@ -364,7 +364,7 @@ end:
   if (!(flags & MYSQL_OPEN_IGNORE_KILLED) && thd->killed) {
     thd->send_kill_message();
     if (sql_lock) {
-      mysql_unlock_tables(thd, sql_lock);
+      mysql_unlock_tables(*thd, sql_lock);
       sql_lock = nullptr;
     }
   }
@@ -408,12 +408,12 @@ static int lock_external(THD &thd, TABLE **tables, uint count) {
   return 0;
 }
 
-void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
+void mysql_unlock_tables(THD &thd, MYSQL_LOCK *sql_lock) {
   DBUG_TRACE;
   if (sql_lock->lock_count)
     thr_multi_unlock(sql_lock->locks, sql_lock->lock_count);
   if (sql_lock->table_count)
-    (void)unlock_external(*thd, sql_lock->table, sql_lock->table_count);
+    (void)unlock_external(thd, sql_lock->table, sql_lock->table_count);
   my_free(sql_lock);
 }
 
@@ -426,7 +426,7 @@ void mysql_unlock_tables(THD *thd, MYSQL_LOCK *sql_lock) {
 void mysql_unlock_some_tables(THD *thd, TABLE **table, uint count) {
   MYSQL_LOCK *sql_lock;
   if ((sql_lock = get_lock_data(*thd, table, count, GET_LOCK_UNLOCK)))
-    mysql_unlock_tables(thd, sql_lock);
+    mysql_unlock_tables(*thd, sql_lock);
 }
 
 /**

@@ -765,7 +765,7 @@ ok:
   */
   trans_commit_stmt(*thd);
   hash_tables->table->pos_in_table_list = hash_tables;
-  mysql_unlock_tables(thd, lock);
+  mysql_unlock_tables(*thd, lock);
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
   table->cleanup_value_generator_items();
   my_eof(*thd);
@@ -774,7 +774,7 @@ ok:
 
 err:
   trans_rollback_stmt(*thd);
-  mysql_unlock_tables(thd, lock);
+  mysql_unlock_tables(*thd, lock);
   table->cleanup_value_generator_items();
 err1:
   thd->mdl_context.rollback_to_savepoint(mdl_savepoint);

@@ -237,7 +237,7 @@ void Locked_tables_list::unlink_from_list(const THD *thd, Table_ref *table_list,
 void Locked_tables_list::unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
                                                   size_t reopen_count) {
   /* If we managed to take a lock, unlock tables and free the lock. */
-  if (lock) mysql_unlock_tables(thd, lock);
+  if (lock) mysql_unlock_tables(*thd, lock);
   /*
     If a failure happened in reopen_tables(), we may have succeeded
     reopening some tables, but not all.

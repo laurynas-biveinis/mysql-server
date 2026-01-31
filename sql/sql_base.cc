@@ -1732,7 +1732,7 @@ void close_thread_tables(THD &thd) {
       binlog_query()) or when preparing a pending event.
      */
     (void)thd.binlog_flush_pending_rows_event(true);
-    mysql_unlock_tables(&thd, thd.lock);
+    mysql_unlock_tables(thd, thd.lock);
     thd.lock = nullptr;
   }
 
@@ -7377,7 +7377,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         if (!table->is_placeholder()) {
           table->table->query_id = thd->query_id;
           if (check_lock_and_start_stmt(*thd, thd->lex, table)) {
-            mysql_unlock_tables(thd, thd->lock);
+            mysql_unlock_tables(*thd, thd->lock);
             thd->lock = nullptr;
             return true;
           }

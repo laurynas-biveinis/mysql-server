@@ -3806,7 +3806,7 @@ void Transactional_ddl_context::rollback() {
     Since the transaction is being rolledback, We need to unlock and close the
     table belonging to this transaction.
   */
-  if (m_thd->lock) mysql_unlock_tables(m_thd, m_thd->lock);
+  if (m_thd->lock) mysql_unlock_tables(*m_thd, m_thd->lock);
   m_thd->lock = nullptr;
   if (m_thd->open_tables) close_thread_table(*m_thd, &m_thd->open_tables);
   table_cache_manager.lock_all_and_tdc();

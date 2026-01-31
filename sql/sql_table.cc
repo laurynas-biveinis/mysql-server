@@ -18730,7 +18730,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     if (thd->lock) {
       if (thd->locked_tables_mode != LTM_LOCK_TABLES &&
           thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES) {
-        mysql_unlock_tables(thd, thd->lock);
+        mysql_unlock_tables(*thd, thd->lock);
         thd->lock = nullptr;
       } else {
         /*
