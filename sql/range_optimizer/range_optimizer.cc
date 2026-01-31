@@ -481,7 +481,7 @@ bool setup_range_optimizer_param(THD &thd, MEM_ROOT *return_mem_root,
   by calling QEP_TAB::set_range_scan() and updating tab->type() if appropriate.
 
 */
-int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
+int test_quick_select(THD &thd, MEM_ROOT *return_mem_root,
                       MEM_ROOT *temp_mem_root, Key_map keys_to_use,
                       table_map prev_tables, table_map read_tables,
                       ha_rows limit, bool force_quick_range,
@@ -499,7 +499,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   DBUG_PRINT("enter", ("keys_to_use: %lu  prev_tables: %lu  ",
                        (ulong)keys_to_use.to_ulonglong(), (ulong)prev_tables));
 
-  const Cost_model_server *const cost_model = thd->cost_model();
+  const auto *cost_model = thd.cost_model();
   ha_rows records = table->file->stats.records;
   if (!records) records++; /* purecov: inspected */
   double scan_time =
@@ -520,7 +520,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   } else if (cost_est.total_cost() <= 2.0 && !force_quick_range)
     return 0; /* No need for quick select */
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_range(trace, "range_analysis");
   Opt_trace_object(trace, "table_scan")
       .add("rows", table->file->stats.records)
@@ -536,19 +536,19 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
          single-lookup subqueries.
   */
   uchar buff[STACK_BUFF_ALLOC];
-  if (check_stack_overrun(*thd, 3 * STACK_MIN_SIZE + sizeof(RANGE_OPT_PARAM),
+  if (check_stack_overrun(thd, 3 * STACK_MIN_SIZE + sizeof(RANGE_OPT_PARAM),
                           buff)) {
     return 0;  // Fatal error flag is set
   }
 
   /* set up parameter that is passed to all functions */
   RANGE_OPT_PARAM param;
-  if (setup_range_optimizer_param(*thd, return_mem_root, temp_mem_root,
+  if (setup_range_optimizer_param(thd, return_mem_root, temp_mem_root,
                                   keys_to_use, table, query_block, &param)) {
     return 0;
   }
-  thd->push_internal_handler(&param.error_handler);
-  auto cleanup = create_scope_guard([thd] { thd->pop_internal_handler(); });
+  thd.push_internal_handler(&param.error_handler);
+  auto cleanup = create_scope_guard([&thd] { thd.pop_internal_handler(); });
 
   /*
     Set index_merge_allowed from OPTIMIZER_SWITCH_INDEX_MERGE.
@@ -556,16 +556,16 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     index merge sub strategies.
   */
   const bool index_merge_allowed =
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE);
   const bool index_merge_union_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_UNION);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_UNION);
   const bool index_merge_sort_union_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_SORT_UNION);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_SORT_UNION);
   const bool index_merge_intersect_allowed =
       index_merge_allowed &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_INTERSECT);
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_INTERSECT);
 
   /* Calculate cost of full index read for the shortest covering index */
   if (!table->covering_keys.is_clear_all()) {
@@ -599,7 +599,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
   if (cond) {
     {
       Opt_trace_array trace_setup_cond(trace, "setup_range_conditions");
-      tree = get_mm_tree(*thd, &param, prev_tables | INNER_TABLE_BIT,
+      tree = get_mm_tree(thd, &param, prev_tables | INNER_TABLE_BIT,
                          read_tables | INNER_TABLE_BIT,
                          table->pos_in_table_list->map(),
                          /*remove_jump_scans=*/true, cond);
@@ -629,8 +629,8 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Try to construct a GroupIndexSkipScanIterator.
     Notice that it can be constructed no matter if there is a range tree.
   */
-  AccessPath *group_path = get_best_group_skip_scan(
-      *thd, &param, tree, interesting_order, skip_records_in_range, best_cost);
+  auto *group_path = get_best_group_skip_scan(
+      thd, &param, tree, interesting_order, skip_records_in_range, best_cost);
   if (group_path) {
     DBUG_EXECUTE_IF("force_lis_for_group_by", group_path->set_cost(0.0););
     param.table->quick_condition_rows =
@@ -638,7 +638,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Opt_trace_object grp_summary(trace, "best_group_range_summary",
                                  Opt_trace_context::RANGE_OPTIMIZER);
     if (unlikely(trace->is_started()))
-      trace_basic_info(*thd, group_path, &param, &grp_summary);
+      trace_basic_info(thd, group_path, &param, &grp_summary);
     if (group_path->cost() < best_cost) {
       grp_summary.add("chosen", true);
       best_path = group_path;
@@ -647,12 +647,12 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       grp_summary.add("chosen", false).add_alnum("cause", "cost");
   }
 
-  bool force_skip_scan = hint_table_state(thd, param.table->pos_in_table_list,
+  bool force_skip_scan = hint_table_state(&thd, param.table->pos_in_table_list,
                                           SKIP_SCAN_HINT_ENUM, 0);
 
-  if (thd->optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
-    AccessPath *skip_scan_path =
-        get_best_skip_scan(*thd, &param, tree, interesting_order,
+  if (thd.optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
+    auto *skip_scan_path =
+        get_best_skip_scan(thd, &param, tree, interesting_order,
                            skip_records_in_range, force_skip_scan);
     if (skip_scan_path) {
       param.table->quick_condition_rows = min<double>(
@@ -660,7 +660,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       Opt_trace_object summary(trace, "best_skip_scan_summary",
                                Opt_trace_context::RANGE_OPTIMIZER);
       if (unlikely(trace->is_started()))
-        trace_basic_info(*thd, skip_scan_path, &param, &summary);
+        trace_basic_info(thd, skip_scan_path, &param, &summary);
 
       if (skip_scan_path->cost() < best_cost || force_skip_scan) {
         summary.add("chosen", true);
@@ -685,8 +685,8 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
       */
       Opt_trace_object trace_range_alt(trace, "analyzing_range_alternatives",
                                        Opt_trace_context::RANGE_OPTIMIZER);
-      AccessPath *range_path = get_key_scans_params(
-          *thd, &param, tree, false, true, interesting_order,
+      auto *range_path = get_key_scans_params(
+          thd, &param, tree, false, true, interesting_order,
           skip_records_in_range, best_cost, /*ror_only=*/false, needed_reg);
 
       /* Get best 'range' plan and prepare data for making other plans */
@@ -701,17 +701,17 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
         table deletes. Also, ROR-intersection cannot return rows in
         descending order
       */
-      if ((thd->lex->sql_command != SQLCOM_DELETE) &&
+      if ((thd.lex->sql_command != SQLCOM_DELETE) &&
           (index_merge_allowed ||
-           hint_table_state(thd, param.table->pos_in_table_list,
+           hint_table_state(&thd, param.table->pos_in_table_list,
                             INDEX_MERGE_HINT_ENUM, 0)) &&
           interesting_order != ORDER_DESC) {
         /*
           Get best non-covering ROR-intersection plan and prepare data for
           building covering ROR-intersection.
         */
-        AccessPath *rori_path = get_best_ror_intersect(
-            *thd, &param, table, index_merge_intersect_allowed, tree, best_cost,
+        auto *rori_path = get_best_ror_intersect(
+            thd, &param, table, index_merge_intersect_allowed, tree, best_cost,
             /*force_index_merge_result=*/true, /*reuse_handler=*/true);
         if (rori_path) {
           best_path = rori_path;
@@ -724,7 +724,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     if (!tree->merges.is_empty()) {
       // Cannot return rows in descending order.
       if ((index_merge_allowed ||
-           hint_table_state(thd, param.table->pos_in_table_list,
+           hint_table_state(&thd, param.table->pos_in_table_list,
                             INDEX_MERGE_HINT_ENUM, 0)) &&
           interesting_order != ORDER_DESC && param.table->file->stats.records) {
         /* Try creating index_merge/ROR-union scan. */
@@ -735,7 +735,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
         // Buffer for index_merge cost estimates.
         for (SEL_IMERGE &imerge : tree->merges) {
           new_conj_path = get_best_disjunct_quick(
-              *thd, &param, table, index_merge_union_allowed,
+              thd, &param, table, index_merge_union_allowed,
               index_merge_sort_union_allowed, index_merge_intersect_allowed,
               skip_records_in_range, &imerge, best_cost, needed_reg);
           if (new_conj_path)
@@ -766,7 +766,7 @@ int test_quick_select(THD *thd, MEM_ROOT *return_mem_root,
     Opt_trace_object trace_range_summary(trace, "chosen_range_access_summary");
     {
       Opt_trace_object trace_range_plan(trace, "range_access_plan");
-      trace_basic_info(*thd, best_path, &param, &trace_range_plan);
+      trace_basic_info(thd, best_path, &param, &trace_range_plan);
     }
     trace_range_summary.add("rows_for_plan", best_path->num_output_rows())
         .add("cost_for_plan", best_path->cost())

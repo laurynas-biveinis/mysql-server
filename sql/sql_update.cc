@@ -533,7 +533,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
                              thd->variables.range_alloc_block_size);
       no_rows = test_quick_select(
-                    thd, thd->mem_root, &temp_mem_root, keys_to_use, 0, 0,
+                    *thd, thd->mem_root, &temp_mem_root, keys_to_use, 0, 0,
                     limit, safe_update, ORDER_NOT_RELEVANT, table,
                     /*skip_records_in_range=*/false, conds, &needed_reg_dummy,
                     table->force_index, query_block, &range_scan) < 0;

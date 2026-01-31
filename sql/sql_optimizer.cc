@@ -2412,7 +2412,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
                                  thd.variables.range_alloc_block_size);
           const bool no_quick =
               test_quick_select(
-                  &thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
+                  thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
                   0,  // empty table_map
                   join->calc_found_rows
                       ? HA_POS_ERROR
@@ -2528,7 +2528,7 @@ static bool test_if_skip_sort_order(JOIN_TAB *tab, ORDER_with_src &order,
                              thd.variables.range_alloc_block_size);
       AccessPath *range_scan;
       test_quick_select(
-          &thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
+          thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
           0,  // empty table_map
           join->calc_found_rows ? HA_POS_ERROR
                                 : join->query_expression()->select_limit_cnt,
@@ -2941,7 +2941,7 @@ static bool can_switch_from_ref_to_range(THD &thd, JOIN_TAB *tab,
         MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
                                thd.variables.range_alloc_block_size);
         if (test_quick_select(
-                &thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
+                thd, thd.mem_root, &temp_mem_root, new_ref_key_map, 0,
                 0,  // empty table_map
                 tab->join()->row_limit, false, ordering, tab->table(),
                 tab->skip_records_in_range(),
@@ -6323,7 +6323,7 @@ static ha_rows get_quick_record_count(THD &thd, JOIN_TAB *tab, ha_rows limit,
     MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
                            thd.variables.range_alloc_block_size);
     const auto error = test_quick_select(
-        &thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
+        thd, thd.mem_root, &temp_mem_root, keys_to_use, 0,
         0,  // empty table_map
         limit,
         false,  // don't force quick range
@@ -10013,7 +10013,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
                                      thd.variables.range_alloc_block_size);
               search_if_impossible =
                   test_quick_select(
-                      &thd, thd.mem_root, &temp_mem_root, usable_keys,
+                      thd, thd.mem_root, &temp_mem_root, usable_keys,
                       used_tables & ~tab->table_ref->map(), 0,
                       join->calc_found_rows
                           ? HA_POS_ERROR
@@ -10044,7 +10044,7 @@ static bool make_join_query_block(JOIN *join, Item *cond) {
                                      thd.variables.range_alloc_block_size);
               const bool impossible_where =
                   test_quick_select(
-                      &thd, thd.mem_root, &temp_mem_root, tab->keys(),
+                      thd, thd.mem_root, &temp_mem_root, tab->keys(),
                       used_tables & ~tab->table_ref->map(), 0,
                       join->calc_found_rows
                           ? HA_POS_ERROR

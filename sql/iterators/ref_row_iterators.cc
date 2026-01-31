@@ -541,7 +541,7 @@ bool DynamicRangeIterator::DoInit() {
 
   AccessPath *range_scan;
 
-  int rc = test_quick_select(thd(), &m_mem_root, &m_mem_root, m_qep_tab->keys(),
+  int rc = test_quick_select(*thd(), &m_mem_root, &m_mem_root, m_qep_tab->keys(),
                              const_tables, read_tables, HA_POS_ERROR,
                              false,  // don't force quick range
                              ORDER_NOT_RELEVANT, m_qep_tab->table(),
