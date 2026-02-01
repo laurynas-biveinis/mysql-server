@@ -1354,6 +1354,6 @@ bool parse_json(const String &res, Json_dom_ptr *dom, bool require_str_or_json,
 enum_json_diff_status apply_json_diffs(Field_json *field,
                                        const Json_diff_vector *diffs);
 
-bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
+bool save_json_to_field(THD &thd, Field *field, const Json_wrapper *w,
                         bool no_error);
 #endif /* ITEM_JSON_FUNC_INCLUDED */

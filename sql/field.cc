@@ -10108,7 +10108,7 @@ size_t Field_typed_array::make_sort_key(Json_wrapper *wr, uchar *to,
 #ifndef NDEBUG
   const bool res =
 #endif
-      save_json_to_field(&thd, m_conv_item->field, wr, true);
+      save_json_to_field(thd, m_conv_item->field, wr, true);
   // Data should be already properly converted so no error is expected here
   assert(!res && !thd.is_error());
 

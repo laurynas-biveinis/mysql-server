@@ -2798,7 +2798,7 @@ enum store_key::store_key_result store_key_json_item::copy_inner() {
     // function that can use this function
     if (get_json_atom_wrapper(&item, 0, "MEMBER OF", &str_val, &buf, &wr,
                               nullptr, true) ||
-        save_json_to_field(&thd, to_field, &wr, false))
+        save_json_to_field(thd, to_field, &wr, false))
       return STORE_KEY_FATAL;
     // Copy constant key only once
     if (m_const_key) m_inited = true;

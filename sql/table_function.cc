@@ -283,13 +283,13 @@ bool Table_function_json::do_init_args() {
     if (col->m_jtc_type != enum_jt_column::JTC_PATH) continue;
     assert(col->m_field_idx >= 0);
     if (col->m_on_empty == Json_on_response_type::DEFAULT) {
-      if (save_json_to_field(current_thd, get_field(col->m_field_idx),
+      if (save_json_to_field(*current_thd, get_field(col->m_field_idx),
                              &col->m_default_empty_json, false)) {
         return true;
       }
     }
     if (col->m_on_error == Json_on_response_type::DEFAULT) {
-      if (save_json_to_field(current_thd, get_field(col->m_field_idx),
+      if (save_json_to_field(*current_thd, get_field(col->m_field_idx),
                              &col->m_default_error_json, false)) {
         return true;
       }
@@ -394,7 +394,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
           if (buf.type() == enum_json_type::J_NULL)  // see JSON_VALUE
             fld->set_null();
           else
-            is_error = save_json_to_field(&thd, fld, &buf, no_error);
+            is_error = save_json_to_field(thd, fld, &buf, no_error);
           if (no_error) thd.pop_internal_handler();
         }
         if (is_error) {
@@ -404,7 +404,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
               break;
             }
             case Json_on_response_type::DEFAULT: {
-              save_json_to_field(&thd, fld, &m_default_error_json, true);
+              save_json_to_field(thd, fld, &m_default_error_json, true);
               break;
             }
             case Json_on_response_type::NULL_VALUE:
@@ -421,7 +421,7 @@ bool Json_table_column::fill_column(Table_function_json *table_function,
             return true;
           }
           case Json_on_response_type::DEFAULT: {
-            save_json_to_field(&thd, fld, &m_default_empty_json, true);
+            save_json_to_field(thd, fld, &m_default_empty_json, true);
             break;
           }
           case Json_on_response_type::NULL_VALUE:

@@ -3859,7 +3859,7 @@ bool Field_typed_array::coerce_json_value(const Json_wrapper *wr, bool no_error,
     the value is coercible at all. In such case don't throw an error, just
     return 'true' when value isn't coercible.
   */
-  if (save_json_to_field(&thd, m_conv_item->field, wr, no_error)) return true;
+  if (save_json_to_field(thd, m_conv_item->field, wr, no_error)) return true;
   // The calling_function arg below isn't needed as it's used only for
   // geometry and geometry arrays aren't supported
   if (sql_scalar_to_json(m_conv_item, "<typed array>", &value, &tmp, &saved,
@@ -4067,7 +4067,7 @@ static bool can_store_json_value_unencoded(const Field *field_to_store_in,
     true  coercion error occur
 */
 
-bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
+bool save_json_to_field(THD &thd, Field *field, const Json_wrapper *w,
                         bool no_error) {
   field->set_notnull();
 
@@ -4090,10 +4090,10 @@ bool save_json_to_field(THD *thd, Field *field, const Json_wrapper *w,
   }
 
   auto truncated_fields_guard =
-      create_scope_guard([thd, saved = thd->check_for_truncated_fields]() {
-        thd->check_for_truncated_fields = saved;
+      create_scope_guard([&thd, saved = thd.check_for_truncated_fields]() {
+        thd.check_for_truncated_fields = saved;
       });
-  thd->check_for_truncated_fields =
+  thd.check_for_truncated_fields =
       no_error ? CHECK_FIELD_IGNORE : CHECK_FIELD_ERROR_FOR_NULL;
 
   bool err = false;
