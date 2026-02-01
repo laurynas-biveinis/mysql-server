@@ -3485,9 +3485,9 @@ static bool setup_join_buffering(JOIN_TAB *tab, JOIN *join,
   ha_rows rows;
   uint bufsz = 4096;
   uint join_cache_flags = 0;
-  const bool bnl_on = hint_table_state(join->thd, tab->table_ref, BNL_HINT_ENUM,
+  const bool bnl_on = hint_table_state(*join->thd, tab->table_ref, BNL_HINT_ENUM,
                                        OPTIMIZER_SWITCH_BNL);
-  const bool bka_on = hint_table_state(join->thd, tab->table_ref, BKA_HINT_ENUM,
+  const bool bka_on = hint_table_state(*join->thd, tab->table_ref, BKA_HINT_ENUM,
                                        OPTIMIZER_SWITCH_BKA);
 
   const uint tableno = tab->idx();
@@ -8274,7 +8274,7 @@ static void add_loose_index_scan_and_skip_scan_keys(JOIN *join,
       !is_indexed_agg_distinct(join, &indexed_fields) &&
       !join->select_distinct) {
     const bool use_skip_scan =
-        hint_table_state(join->thd, join_tab->table_ref, SKIP_SCAN_HINT_ENUM,
+        hint_table_state(*join->thd, join_tab->table_ref, SKIP_SCAN_HINT_ENUM,
                          OPTIMIZER_SKIP_SCAN);
     /*
       if skip_scan for a table is off, and the hint is applicable to all

@@ -300,7 +300,7 @@ static void print_join_order_warn(THD &thd, opt_hints_enum type,
                                   const Hint_param_table *hint_table) {
   String hint_name_str, hint_type_str;
   hint_type_str.append(opt_hint_info[type].hint_name);
-  append_table_name(&thd, &hint_name_str, &hint_table->opt_query_block,
+  append_table_name(thd, &hint_name_str, &hint_table->opt_query_block,
                     &hint_table->table);
   push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
                       ER_THD(&thd, ER_UNRESOLVED_HINT_NAME),
@@ -1432,24 +1432,24 @@ static bool get_hint_state(Opt_hints *hint, Opt_hints *parent_hint,
   return false;
 }
 
-bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
+bool hint_key_state(const THD &thd, const Table_ref *table, uint keyno,
                     opt_hints_enum type_arg, uint optimizer_switch) {
-  Opt_hints_table *table_hints = table->opt_hints_table;
+  auto *table_hints = table->opt_hints_table;
 
   /* Parent should always be initialized */
   if (table_hints && keyno != MAX_KEY) {
-    Opt_hints_key *key_hints = table_hints->keyinfo_array.size() > 0
-                                   ? table_hints->keyinfo_array[keyno]
-                                   : nullptr;
+    auto *key_hints = table_hints->keyinfo_array.size() > 0
+                          ? table_hints->keyinfo_array[keyno]
+                          : nullptr;
     bool ret_val = false;
     if (get_hint_state(key_hints, table_hints, type_arg, &ret_val))
       return ret_val;
   }
 
-  return thd->optimizer_switch_flag(optimizer_switch);
+  return thd.optimizer_switch_flag(optimizer_switch);
 }
 
-bool hint_table_state(const THD *thd, const Table_ref *table_list,
+bool hint_table_state(const THD &thd, const Table_ref *table_list,
                       opt_hints_enum type_arg, uint optimizer_switch) {
   if (table_list->opt_hints_qb) {
     bool ret_val = false;
@@ -1458,18 +1458,18 @@ bool hint_table_state(const THD *thd, const Table_ref *table_list,
       return ret_val;
   }
 
-  return thd->optimizer_switch_flag(optimizer_switch);
+  return thd.optimizer_switch_flag(optimizer_switch);
 }
 
-void append_table_name(const THD *thd, String *str, const LEX_CSTRING *qb_name,
+void append_table_name(const THD &thd, String *str, const LEX_CSTRING *qb_name,
                        const LEX_CSTRING *table_name) {
   /* Append table name */
-  append_identifier(thd, str, table_name->str, table_name->length);
+  append_identifier(&thd, str, table_name->str, table_name->length);
 
   /* Append QB name */
   if (qb_name && qb_name->length > 0) {
     str->append(STRING_WITH_LEN("@"));
-    append_identifier(thd, str, qb_name->str, qb_name->length);
+    append_identifier(&thd, str, qb_name->str, qb_name->length);
   }
 }
 
@@ -1494,7 +1494,7 @@ bool compound_hint_key_enabled(const TABLE *table, uint keyno,
 bool idx_merge_hint_state(THD *thd, const TABLE *table,
                           bool *use_cheapest_index_merge) {
   const bool force_index_merge =
-      hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      hint_table_state(*thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
   if (force_index_merge) {
     assert(table->pos_in_table_list->opt_hints_table);
     Opt_hints_table *table_hints = table->pos_in_table_list->opt_hints_table;

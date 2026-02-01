@@ -1569,9 +1569,9 @@ CostingReceiver::FindRangeScansResult CostingReceiver::FindRangeScans(
   }
 
   const bool force_index_merge{
-      hint_table_state(m_thd, table_ref, INDEX_MERGE_HINT_ENUM, 0)};
+      hint_table_state(*m_thd, table_ref, INDEX_MERGE_HINT_ENUM, 0)};
   const bool force_skip_scan{
-      hint_table_state(m_thd, table_ref, SKIP_SCAN_HINT_ENUM, 0)};
+      hint_table_state(*m_thd, table_ref, SKIP_SCAN_HINT_ENUM, 0)};
 
   // Note that true error returns in itself is not enough to fail the query;
   // the range optimizer could be out of RAM easily enough, which is
@@ -1757,9 +1757,9 @@ bool CostingReceiver::FoundSingleNode(int node_idx) {
                  << " [rows=" << table->file->stats.records << "]\n";
   }
   const bool force_index_merge = hint_table_state(
-      m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      *m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
   const bool force_skip_scan =
-      hint_table_state(m_thd, table->pos_in_table_list, SKIP_SCAN_HINT_ENUM, 0);
+      hint_table_state(*m_thd, table->pos_in_table_list, SKIP_SCAN_HINT_ENUM, 0);
   const bool propose_all_scans = !force_index_merge && !force_skip_scan;
   bool found_index_scan = false;
 
@@ -2759,7 +2759,7 @@ void CostingReceiver::ProposeAllIndexMergeScans(
     bool *found_imerge) {
   TABLE *table = m_graph->nodes[node_idx].table();
   const bool force_index_merge = hint_table_state(
-      m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      *m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
   const bool index_merge_allowed =
       force_index_merge ||
       m_thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE);
@@ -2857,7 +2857,7 @@ void CostingReceiver::ProposeAllSkipScans(
     SEL_TREE *tree, AbsorbedPredicates tree_predicates, bool *found_skip_scan) {
   TABLE *table = m_graph->nodes[node_idx].table();
   const bool force_skip_scan =
-      hint_table_state(m_thd, table->pos_in_table_list, SKIP_SCAN_HINT_ENUM, 0);
+      hint_table_state(*m_thd, table->pos_in_table_list, SKIP_SCAN_HINT_ENUM, 0);
   const bool allow_skip_scan =
       force_skip_scan || m_thd->optimizer_switch_flag(OPTIMIZER_SKIP_SCAN);
 
@@ -3360,7 +3360,7 @@ void CostingReceiver::ProposeIndexMerge(
   bool all_scans_are_ror = true;
   bool all_scans_ror_able = true;
   const bool force_index_merge = hint_table_state(
-      m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      *m_thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
   const bool index_merge_union_allowed =
       force_index_merge ||
       m_thd->optimizer_switch_flag(OPTIMIZER_SWITCH_INDEX_MERGE_UNION);

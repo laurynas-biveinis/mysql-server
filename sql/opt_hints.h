@@ -749,7 +749,7 @@ class Sys_var_hint {
   @return key hint value if hint is specified,
           otherwise optimizer switch value.
 */
-bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
+bool hint_key_state(const THD &thd, const Table_ref *table, uint keyno,
                     opt_hints_enum type_arg, uint optimizer_switch);
 
 /**
@@ -764,7 +764,7 @@ bool hint_key_state(const THD *thd, const Table_ref *table, uint keyno,
   @return table hint value if hint is specified,
           otherwise optimizer switch value.
 */
-bool hint_table_state(const THD *thd, const Table_ref *table,
+bool hint_table_state(const THD &thd, const Table_ref *table,
                       opt_hints_enum type_arg, uint optimizer_switch);
 /**
    Append table and query block name.
@@ -774,7 +774,7 @@ bool hint_table_state(const THD *thd, const Table_ref *table,
   @param qb_name    pointer to query block name, may be null
   @param table_name pointer to table name
 */
-void append_table_name(const THD *thd, String *str, const LEX_CSTRING *qb_name,
+void append_table_name(const THD &thd, String *str, const LEX_CSTRING *qb_name,
                        const LEX_CSTRING *table_name);
 
 /**

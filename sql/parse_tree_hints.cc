@@ -324,7 +324,7 @@ void PT_qb_level_hint::append_args(const THD *thd, String *str) const {
       for (uint i = 0; i < table_list.size(); i++) {
         const Hint_param_table *table_name = &table_list.at(i);
         if (i != 0) str->append(',');
-        append_table_name(thd, str, &table_name->opt_query_block,
+        append_table_name(*thd, str, &table_name->opt_query_block,
                           &table_name->table);
       }
       break;

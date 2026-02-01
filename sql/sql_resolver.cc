@@ -3377,7 +3377,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
                                thd->lex->sql_command != SQLCOM_SELECT);
 
     if (!updating_jdv &&
-        !hint_table_state(thd, derived_table, DERIVED_MERGE_HINT_ENUM,
+        !hint_table_state(*thd, derived_table, DERIVED_MERGE_HINT_ENUM,
                           merge_heuristic ? OPTIMIZER_SWITCH_DERIVED_MERGE : 0))
       return false;
   }

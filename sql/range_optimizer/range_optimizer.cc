@@ -345,7 +345,7 @@ bool setup_range_optimizer_param(THD &thd, MEM_ROOT *return_mem_root,
         continue;
       }
 
-      if (hint_key_state(&thd, table->pos_in_table_list, idx, NO_RANGE_HINT_ENUM,
+      if (hint_key_state(thd, table->pos_in_table_list, idx, NO_RANGE_HINT_ENUM,
                          0)) {
         trace_idx_details.add("usable", false)
             .add_alnum("cause", "no_range_optimization hint");
@@ -647,7 +647,7 @@ int test_quick_select(THD &thd, MEM_ROOT *return_mem_root,
       grp_summary.add("chosen", false).add_alnum("cause", "cost");
   }
 
-  bool force_skip_scan = hint_table_state(&thd, param.table->pos_in_table_list,
+  bool force_skip_scan = hint_table_state(thd, param.table->pos_in_table_list,
                                           SKIP_SCAN_HINT_ENUM, 0);
 
   if (thd.optimizer_switch_flag(OPTIMIZER_SKIP_SCAN) || force_skip_scan) {
@@ -703,7 +703,7 @@ int test_quick_select(THD &thd, MEM_ROOT *return_mem_root,
       */
       if ((thd.lex->sql_command != SQLCOM_DELETE) &&
           (index_merge_allowed ||
-           hint_table_state(&thd, param.table->pos_in_table_list,
+           hint_table_state(thd, param.table->pos_in_table_list,
                             INDEX_MERGE_HINT_ENUM, 0)) &&
           interesting_order != ORDER_DESC) {
         /*
@@ -724,7 +724,7 @@ int test_quick_select(THD &thd, MEM_ROOT *return_mem_root,
     if (!tree->merges.is_empty()) {
       // Cannot return rows in descending order.
       if ((index_merge_allowed ||
-           hint_table_state(&thd, param.table->pos_in_table_list,
+           hint_table_state(thd, param.table->pos_in_table_list,
                             INDEX_MERGE_HINT_ENUM, 0)) &&
           interesting_order != ORDER_DESC && param.table->file->stats.records) {
         /* Try creating index_merge/ROR-union scan. */
@@ -1006,7 +1006,7 @@ static AccessPath *get_best_disjunct_quick(
   assert(table->file->stats.records);
 
   const bool force_index_merge =
-      hint_table_state(&thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
 
   auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_best_disjunct(trace);

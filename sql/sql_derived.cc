@@ -1072,7 +1072,7 @@ bool Table_ref::setup_table_function(THD *thd) {
 
 bool Table_ref::can_push_condition_to_derived(THD *thd) {
   Query_expression const *unit = derived_query_expression();
-  return hint_table_state(thd, this, DERIVED_CONDITION_PUSHDOWN_HINT_ENUM,
+  return hint_table_state(*thd, this, DERIVED_CONDITION_PUSHDOWN_HINT_ENUM,
                           OPTIMIZER_SWITCH_DERIVED_CONDITION_PUSHDOWN) &&  // 1
          !unit->has_any_limit() &&                                         // 2
          !is_inner_table_of_outer_join() &&                                // 3
