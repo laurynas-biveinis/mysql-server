@@ -4487,7 +4487,7 @@ bool MaterializeInformationSchemaTableIterator::DoInit() {
     free_io_cache(m_table_list->table);
     m_table_list->table->set_not_started();
 
-    if (do_fill_information_schema_table(thd(), m_table_list, m_condition)) {
+    if (do_fill_information_schema_table(*thd(), m_table_list, m_condition)) {
       return true;
     }
 

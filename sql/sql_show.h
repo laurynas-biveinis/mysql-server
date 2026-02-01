@@ -145,7 +145,7 @@ void show_sql_type(enum_field_types type, bool is_array, uint metadata,
                    String *str, const CHARSET_INFO *field_cs = nullptr,
                    unsigned int vector_dimensionality = 0);
 
-bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
+bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
                                       Item *condition);
 
 extern std::atomic_ulong deprecated_use_i_s_processlist_count;

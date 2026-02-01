@@ -5458,7 +5458,7 @@ bool make_schema_query_block(THD &thd, Query_block *sel,
   @retval true Error.
   @retval false Success.
 */
-bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
+bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
                                       Item *condition) {
   /*
     Return if there is already an error reported.
@@ -5468,7 +5468,7 @@ bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
     mentioned in Bug#25642468. The following check would
     be removed by fix for Bug#25642468.
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   // NOTE: fill_table() may generate many "useless" warnings, which will be
   // ignored afterwards. On the other hand, there might be "useful"
@@ -5478,23 +5478,23 @@ bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
   // Diagnostics_area, so "useful warnings" get rejected. In order to avoid
   // that problem we create a Diagnostics_area instance, which is capable of
   // storing "unlimited" number of warnings.
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   Diagnostics_area tmp_da(true);
 
   // Don't copy existing conditions from the old DA so we don't get them twice
   // when we call copy_non_errors_from_da below.
-  thd->push_diagnostics_area(&tmp_da, false);
+  thd.push_diagnostics_area(&tmp_da, false);
 
   const bool res =
-      table_list->schema_table->fill_table(thd, table_list, condition);
+      table_list->schema_table->fill_table(&thd, table_list, condition);
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   // Pass an error if any.
   if (tmp_da.is_error()) {
     da->set_error_status(tmp_da.mysql_errno(), tmp_da.message_text(),
                          tmp_da.returned_sqlstate());
-    da->push_warning(thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
+    da->push_warning(&thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
                      Sql_condition::SL_ERROR, tmp_da.message_text());
   }
 
@@ -5502,7 +5502,7 @@ bool do_fill_information_schema_table(THD *thd, Table_ref *table_list,
   //
   // Filter out warnings with SL_ERROR level, because they
   // correspond to the errors which were filtered out in fill_table().
-  da->copy_non_errors_from_da(thd, &tmp_da);
+  da->copy_non_errors_from_da(&thd, &tmp_da);
 
   return res;
 }
