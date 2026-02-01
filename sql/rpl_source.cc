@@ -187,7 +187,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
   if (!(si->master_id = uint4korr(p))) si->master_id = server_id;
   si->thd_id = thd->thread_id();
   si->valid_replica_uuid = false;
-  if (get_replica_uuid(thd, &replica_uuid)) {
+  if (get_replica_uuid(*thd, &replica_uuid)) {
     si->valid_replica_uuid =
         !si->replica_uuid.parse(replica_uuid.c_ptr(), replica_uuid.length());
   }
@@ -1066,15 +1066,15 @@ const user_var_entry *get_user_var_from_alternatives(const THD *thd,
 
   @return       if success value is returned else NULL is returned.
 */
-String *get_replica_uuid(THD *thd, String *value) {
+String *get_replica_uuid(THD &thd, String *value) {
   if (value == nullptr) return nullptr;
 
   /* Protects thd->user_vars. */
-  MUTEX_LOCK(lock_guard, &thd->LOCK_thd_data);
+  MUTEX_LOCK(lock_guard, &thd.LOCK_thd_data);
 
   // Get user_var.
   const auto &uv =
-      get_user_var_from_alternatives(thd, "replica_uuid", "slave_uuid");
+      get_user_var_from_alternatives(&thd, "replica_uuid", "slave_uuid");
 
   // Get value of user_var.
   if (uv && uv->length() > 0) {
@@ -1100,7 +1100,7 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
                             thd->get_command() == COM_BINLOG_DUMP_GTID)) {
       String tmp_uuid;
       bool is_zombie_thread = false;
-      get_replica_uuid(thd, &tmp_uuid);
+      get_replica_uuid(*thd, &tmp_uuid);
       if (m_replica_uuid.length()) {
         is_zombie_thread =
             (tmp_uuid.length() &&
@@ -1144,7 +1144,7 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
 
 void kill_zombie_dump_threads(THD &thd) {
   String replica_uuid;
-  get_replica_uuid(&thd, &replica_uuid);
+  get_replica_uuid(thd, &replica_uuid);
   if (replica_uuid.length() == 0 && thd.server_id == 0) return;
 
   Find_zombie_dump_thread find_zombie_dump_thread(replica_uuid);
