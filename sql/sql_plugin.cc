@@ -1743,9 +1743,9 @@ bool plugin_initialize_delayed_after_upgrade() {
   const dd::cache::Dictionary_client::Auto_releaser releaser(
       fake_session.thd->dd_client());
   if (plugin_init_initialize_and_reap())
-    return ::end_transaction(fake_session.thd, true);
+    return ::end_transaction(*fake_session.thd, true);
 
-  return ::end_transaction(fake_session.thd, false);
+  return ::end_transaction(*fake_session.thd, false);
 }
 
 /**
@@ -1823,10 +1823,10 @@ bool plugin_register_dynamic_and_init_all(int *argc, char **argv, int flags) {
       fake_session.thd->dd_client());
   if (!(flags & PLUGIN_INIT_SKIP_INITIALIZATION))
     if (plugin_init_initialize_and_reap()) {
-      return ::end_transaction(fake_session.thd, true);
+      return ::end_transaction(*fake_session.thd, true);
     }
 
-  return ::end_transaction(fake_session.thd, false);
+  return ::end_transaction(*fake_session.thd, false);
 }
 
 static bool register_builtin(st_mysql_plugin *plugin, st_plugin_int *tmp,
@@ -2187,18 +2187,18 @@ void plugin_shutdown() {
 }
 
 // Helper function to do rollback or commit, depending on error.
-bool end_transaction(THD *thd, bool error) {
+bool end_transaction(THD &thd, bool error) {
   if (error) {
     // Rollback the statement before we can rollback the real transaction.
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
-  } else if (trans_commit_stmt(*thd) || trans_commit(*thd)) {
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
+  } else if (trans_commit_stmt(thd) || trans_commit(thd)) {
     error = true;
-    trans_rollback(*thd);
+    trans_rollback(thd);
   }
 
   // Close tables regardless of error.
-  close_thread_tables(*thd);
+  close_thread_tables(thd);
   return error;
 }
 
@@ -2279,13 +2279,13 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
     my_error(ER_UNSUPPORTED_ENGINE, MYF(0),
              ha_resolve_storage_engine_name(table->file->ht), tables.db,
              tables.table_name);
-    return end_transaction(&thd, error);
+    return end_transaction(thd, error);
   }
 
   // INSTALL PLUGIN operation is *not* allowed if table structure is changed.
   System_table_intact table_intact(&thd);
   if (table_intact.check(&thd, table, &mysql_plugin_table_def))
-    return end_transaction(&thd, error);
+    return end_transaction(thd, error);
 
   /*
     Pre-acquire audit plugins for events that may potentially occur
@@ -2463,7 +2463,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
 err:
   my_free(argv_copy);
   mysql_mutex_unlock(&LOCK_plugin_install);
-  return end_transaction(&thd, error);
+  return end_transaction(thd, error);
 }
 
 static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
@@ -2510,13 +2510,13 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
     my_error(ER_UNSUPPORTED_ENGINE, MYF(0),
              ha_resolve_storage_engine_name(table->file->ht), tables.db,
              tables.table_name);
-    return end_transaction(&thd, error);
+    return end_transaction(thd, error);
   }
 
   // UNINSTALL PLUGIN operation is *not* allowed if table structure is changed.
   System_table_intact table_intact(&thd);
   if (table_intact.check(&thd, table, &mysql_plugin_table_def))
-    return end_transaction(&thd, error);
+    return end_transaction(thd, error);
 
   mysql_mutex_lock(&LOCK_plugin_install);
   if (!table->key_info) {
@@ -2679,7 +2679,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
 
 err:
   mysql_mutex_unlock(&LOCK_plugin_install);
-  return end_transaction(&thd, error || thd.transaction_rollback_request);
+  return end_transaction(thd, error || thd.transaction_rollback_request);
 }
 
 bool plugin_foreach_with_mask(THD *thd, plugin_foreach_func **funcs, int type,

@@ -67,7 +67,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
   auto txn_end_guard = create_scope_guard([&] {
-    ret = end_transaction(thd, ret);  // Release locks taken before drop_event()
+    ret = end_transaction(*thd, ret);  // Release locks taken before drop_event()
     thd->mdl_context.release_transactional_locks();
   });
 
@@ -198,7 +198,7 @@ bool Sql_cmd_uninstall_component::execute(THD *thd) {
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
   auto txn_end_guard = create_scope_guard([&] {
-    ret = end_transaction(thd, ret);  // Release locks taken before drop_event()
+    ret = end_transaction(*thd, ret);  // Release locks taken before drop_event()
     thd->mdl_context.release_transactional_locks();
   });
 
