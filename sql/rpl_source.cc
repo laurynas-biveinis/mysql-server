@@ -1256,24 +1256,24 @@ end:
   @retval false success
   @retval true failure
 */
-bool show_binary_log_status(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool show_binary_log_status(THD &thd) {
+  auto *protocol = thd.get_protocol();
   char *gtid_set_buffer = nullptr;
   int gtid_set_size = 0;
 
   DBUG_TRACE;
 
   global_tsid_lock->wrlock();
-  const Gtid_set *gtid_set = gtid_state->get_executed_gtids();
+  const auto *gtid_set = gtid_state->get_executed_gtids();
   if ((gtid_set_size = gtid_set->to_string(&gtid_set_buffer)) < 0) {
     global_tsid_lock->unlock();
-    my_eof(*thd);
+    my_eof(thd);
     my_free(gtid_set_buffer);
     return true;
   }
   global_tsid_lock->unlock();
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("File", FN_REFLEN));
   field_list.push_back(
       new Item_return_int("Position", 20, MYSQL_TYPE_LONGLONG));
@@ -1282,8 +1282,8 @@ bool show_binary_log_status(THD *thd) {
   field_list.push_back(
       new Item_empty_string("Executed_Gtid_Set", gtid_set_size));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     my_free(gtid_set_buffer);
     return true;
   }
@@ -1303,7 +1303,7 @@ bool show_binary_log_status(THD *thd) {
       return true;
     }
   }
-  my_eof(*thd);
+  my_eof(thd);
   my_free(gtid_set_buffer);
   return false;
 }
@@ -1317,14 +1317,14 @@ bool show_binary_log_status(THD *thd) {
   @retval false success
   @retval true failure
 */
-bool show_binlogs(THD *thd) {
+bool show_binlogs(THD &thd) {
   IO_CACHE *index_file;
   Log_info cur;
   File file;
   char fname[FN_REFLEN];
   size_t length;
   size_t cur_dir_len;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   if (!mysql_bin_log.is_open()) {
@@ -1332,17 +1332,17 @@ bool show_binlogs(THD *thd) {
     return true;
   }
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Log_name", 255));
   field_list.push_back(
       new Item_return_int("File_size", 20, MYSQL_TYPE_LONGLONG));
   field_list.push_back(new Item_empty_string("Encrypted", 3));
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   mysql_mutex_lock(mysql_bin_log.get_log_lock());
-  DEBUG_SYNC(thd, "show_binlogs_after_lock_log_before_lock_index");
+  DEBUG_SYNC(&thd, "show_binlogs_after_lock_log_before_lock_index");
   mysql_bin_log.lock_index();
   index_file = mysql_bin_log.get_index_file();
 
@@ -1397,7 +1397,7 @@ bool show_binlogs(THD *thd) {
   }
   if (index_file->error == -1) goto err;
   mysql_bin_log.unlock_index();
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 
 err:
