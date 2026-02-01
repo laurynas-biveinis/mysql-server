@@ -793,7 +793,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
       return true;
     }
 
-    if (check_key_in_view(thd, table_ref, table_ref->updatable_base_table())) {
+    if (check_key_in_view(*thd, table_ref, table_ref->updatable_base_table())) {
       my_error(ER_NON_UPDATABLE_TABLE, MYF(0), table_ref->alias, "DELETE");
       return true;
     }

@@ -50,7 +50,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
 
 bool mysql_drop_view(THD *thd, Table_ref *view);
 
-bool check_key_in_view(THD *thd, Table_ref *view, const Table_ref *table_ref);
+bool check_key_in_view(THD &thd, Table_ref *view, const Table_ref *table_ref);
 
 bool insert_view_fields(mem_root_deque<Item *> *list, Table_ref *view);
 

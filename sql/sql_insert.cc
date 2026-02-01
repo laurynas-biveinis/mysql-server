@@ -254,7 +254,7 @@ static bool check_insert_fields(THD &thd, Table_ref *table_list,
   /* Mark all generated columns for write*/
   if (table->vfield) table->mark_generated_columns(false);
 
-  if (check_key_in_view(&thd, table_list, lex->insert_table_leaf) ||
+  if (check_key_in_view(thd, table_list, lex->insert_table_leaf) ||
       (table_list->is_view() &&
        check_view_insertability(thd, table_list, lex->insert_table_leaf))) {
     my_error(ER_NON_INSERTABLE_TABLE, MYF(0), table_list->alias, "INSERT");

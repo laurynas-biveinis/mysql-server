@@ -1767,7 +1767,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
         ref->updating = true;
 
       // Check that table is unique, updatability has already been checked.
-      if (select->first_execution && check_key_in_view(thd, tl, tl)) {
+      if (select->first_execution && check_key_in_view(*thd, tl, tl)) {
         my_error(ER_NON_UPDATABLE_TABLE, MYF(0), tl->top_table()->alias,
                  "UPDATE");
         return true;

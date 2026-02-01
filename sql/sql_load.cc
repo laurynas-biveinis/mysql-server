@@ -898,7 +898,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
   }
 
   if (insert_table_ref == nullptr ||
-      check_key_in_view(thd, table_list, insert_table_ref)) {
+      check_key_in_view(*thd, table_list, insert_table_ref)) {
     my_error(ER_NON_UPDATABLE_TABLE, MYF(0), table_list->alias, "LOAD");
     return true;
   }

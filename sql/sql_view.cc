@@ -2032,7 +2032,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
   @return false is success, true if error
 */
 
-bool check_key_in_view(THD *thd, Table_ref *view, const Table_ref *table_ref) {
+bool check_key_in_view(THD &thd, Table_ref *view, const Table_ref *table_ref) {
   DBUG_TRACE;
 
   /*
@@ -2041,8 +2041,8 @@ bool check_key_in_view(THD *thd, Table_ref *view, const Table_ref *table_ref) {
     But why call this function from INSERT when we explicitly ignore it?
   */
   if ((!view->is_view() && !view->belong_to_view) ||
-      thd->lex->sql_command == SQLCOM_INSERT ||
-      thd->lex->query_block->select_limit == nullptr)
+      thd.lex->sql_command == SQLCOM_INSERT ||
+      thd.lex->query_block->select_limit == nullptr)
     return false; /* it is normal table or query without LIMIT */
 
   TABLE *const table = table_ref->table;
@@ -2061,16 +2061,16 @@ bool check_key_in_view(THD *thd, Table_ref *view, const Table_ref *table_ref) {
       This fix_fields() call is necessary for execution of prepared statements.
       When repeated preparation is eliminated the call can be deleted.
     */
-    enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
-    thd->mark_used_columns = MARK_COLUMNS_NONE;
-    Access_bitmask want_privilege_saved = thd->want_privilege;
-    thd->want_privilege = 0;
+    enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
+    thd.mark_used_columns = MARK_COLUMNS_NONE;
+    Access_bitmask want_privilege_saved = thd.want_privilege;
+    thd.want_privilege = 0;
     for (Field_translator *fld = trans; fld < end_of_trans; fld++) {
-      if (!fld->item->fixed && fld->item->fix_fields(thd, &fld->item))
+      if (!fld->item->fixed && fld->item->fix_fields(&thd, &fld->item))
         return true; /* purecov: inspected */
     }
-    thd->mark_used_columns = save_mark_used_columns;
-    thd->want_privilege = want_privilege_saved;
+    thd.mark_used_columns = save_mark_used_columns;
+    thd.want_privilege = want_privilege_saved;
   }
   /* Loop over all keys to see if a unique-not-null key is used */
   for (; key_info != key_info_end; key_info++) {
@@ -2112,10 +2112,10 @@ bool check_key_in_view(THD *thd, Table_ref *view, const Table_ref *table_ref) {
           to check variable updatable_views_with_limit to decide should we
           issue an error or just a warning
         */
-        if (thd->variables.updatable_views_with_limit) {
+        if (thd.variables.updatable_views_with_limit) {
           /* update allowed, but issue warning */
-          push_warning(thd, Sql_condition::SL_NOTE, ER_WARN_VIEW_WITHOUT_KEY,
-                       ER_THD(thd, ER_WARN_VIEW_WITHOUT_KEY));
+          push_warning(&thd, Sql_condition::SL_NOTE, ER_WARN_VIEW_WITHOUT_KEY,
+                       ER_THD(&thd, ER_WARN_VIEW_WITHOUT_KEY));
           return false;
         }
         /* prohibit update */
