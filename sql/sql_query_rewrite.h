@@ -33,7 +33,7 @@ class THD;
 
   @param[in] thd The session sending the query to be rewritten.
 */
-void invoke_pre_parse_rewrite_plugins(THD *thd);
+void invoke_pre_parse_rewrite_plugins(THD &thd);
 
 /**
   Enables digests in the parser state if any plugin needs it.

@@ -2518,7 +2518,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   }
 
   thd->m_parser_state = &parser_state;
-  invoke_pre_parse_rewrite_plugins(thd);
+  invoke_pre_parse_rewrite_plugins(*thd);
   thd->m_parser_state = nullptr;
 
   error = thd->is_error();

@@ -49,18 +49,18 @@ static void raise_query_rewritten_note(THD &thd, const char *original_query,
                       rewritten_query);
 }
 
-void invoke_pre_parse_rewrite_plugins(THD *thd) {
-  Diagnostics_area *plugin_da = thd->get_query_rewrite_plugin_da();
+void invoke_pre_parse_rewrite_plugins(THD &thd) {
+  Diagnostics_area *plugin_da = thd.get_query_rewrite_plugin_da();
   if (plugin_da == nullptr) return;
   plugin_da->reset_diagnostics_area();
-  plugin_da->reset_condition_info(thd);
+  plugin_da->reset_condition_info(&thd);
 
-  Diagnostics_area *da = thd->get_parser_da();
-  thd->push_diagnostics_area(plugin_da, false);
+  Diagnostics_area *da = thd.get_parser_da();
+  thd.push_diagnostics_area(plugin_da, false);
   mysql_event_tracking_parse_rewrite_plugin_flag flags =
       EVENT_TRACKING_PARSE_REWRITE_NONE;
   mysql_cstring_with_length rewritten_query = {nullptr, 0};
-  mysql_event_tracking_parse_notify(thd,
+  mysql_event_tracking_parse_notify(&thd,
                                     AUDIT_EVENT(EVENT_TRACKING_PARSE_PREPARSE),
                                     &flags, &rewritten_query);
 
@@ -70,19 +70,19 @@ void invoke_pre_parse_rewrite_plugins(THD *thd) {
     // It is a rewrite fulltext plugin and we need a rewrite we must have
     // generated a new query then.
     assert(rewritten_query.str != nullptr && rewritten_query.length > 0);
-    raise_query_rewritten_note(*thd, thd->query().str, rewritten_query.str);
-    alloc_query(*thd, rewritten_query.str, rewritten_query.length);
-    thd->m_parser_state->init(thd, thd->query().str, thd->query().length);
+    raise_query_rewritten_note(thd, thd.query().str, rewritten_query.str);
+    alloc_query(thd, rewritten_query.str, rewritten_query.length);
+    thd.m_parser_state->init(&thd, thd.query().str, thd.query().length);
     my_free(const_cast<char *>(rewritten_query.str));
   }
 
-  da->copy_non_errors_from_da(thd, plugin_da);
-  thd->pop_diagnostics_area();
+  da->copy_non_errors_from_da(&thd, plugin_da);
+  thd.pop_diagnostics_area();
 
   if (plugin_da->is_error()) {
-    thd->get_stmt_da()->set_error_status(plugin_da->mysql_errno(),
-                                         plugin_da->message_text(),
-                                         plugin_da->returned_sqlstate());
+    thd.get_stmt_da()->set_error_status(plugin_da->mysql_errno(),
+                                        plugin_da->message_text(),
+                                        plugin_da->returned_sqlstate());
     plugin_da->reset_diagnostics_area();
   }
 }

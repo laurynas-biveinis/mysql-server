@@ -5305,7 +5305,7 @@ void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
   lex_start(thd);
 
   thd->m_parser_state = parser_state;
-  invoke_pre_parse_rewrite_plugins(thd);
+  invoke_pre_parse_rewrite_plugins(*thd);
   thd->m_parser_state = nullptr;
 
   // we produce digest if it's not explicitly turned off
