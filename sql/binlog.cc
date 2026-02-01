@@ -1633,7 +1633,7 @@ bool MYSQL_BIN_LOG::assign_automatic_gtids_to_flush_group(THD *first_seen) {
   @retval false Success.
   @retval true Error.
 */
-bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
+bool MYSQL_BIN_LOG::write_transaction(THD &thd, binlog_cache_data *cache_data,
                                       Binlog_event_writer *writer,
                                       bool parallelization_barrier) {
   DBUG_TRACE;
@@ -1642,12 +1642,12 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     The GTID for the THD was assigned at
     assign_automatic_gtids_to_flush_group()
   */
-  assert(thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS ||
-         thd->owned_gtid.sidno > 0);
+  assert(thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS ||
+         thd.owned_gtid.sidno > 0);
 
   int64 sequence_number, last_committed;
   /* Generate logical timestamps for MTS */
-  m_dependency_tracker.get_dependency(*thd, parallelization_barrier,
+  m_dependency_tracker.get_dependency(thd, parallelization_barrier,
                                       sequence_number, last_committed);
 
   /*
@@ -1661,7 +1661,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     condition trn_ctx->last_committed==SEQ_UNINIT to detect this
     situation, hence the need to set it here.
   */
-  thd->get_transaction()->last_committed = SEQ_UNINIT;
+  thd.get_transaction()->last_committed = SEQ_UNINIT;
 
   /*
     For delayed replication and also for the purpose of lag monitoring,
@@ -1677,7 +1677,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     is known ( > 0 ) or the timestamp is not known ( == 0 ).
   */
   ulonglong original_commit_timestamp =
-      thd->variables.original_commit_timestamp;
+      thd.variables.original_commit_timestamp;
   /*
     When original_commit_timestamp == UNDEFINED_COMMIT_TIMESTAMP, we assume
     that:
@@ -1690,7 +1690,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
       original commit timestamp is not known (the transaction wasn't
       originated on the current server).
     */
-    if (thd->slave_thread || thd->is_binlog_applier()) {
+    if (thd.slave_thread || thd.is_binlog_applier()) {
       original_commit_timestamp = 0;
     } else
     /* Assume that this transaction is original from this server */
@@ -1702,13 +1702,13 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     }
   } else {
     // Clear the session variable to have cleared states for next transaction.
-    thd->variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
+    thd.variables.original_commit_timestamp = UNDEFINED_COMMIT_TIMESTAMP;
   }
 
   uint32_t trx_immediate_server_version =
       do_server_version_int(::server_version);
   // Clear the session variable to have cleared states for next transaction.
-  thd->variables.immediate_server_version = UNDEFINED_SERVER_VERSION;
+  thd.variables.immediate_server_version = UNDEFINED_SERVER_VERSION;
   DBUG_EXECUTE_IF("fixed_server_version",
                   trx_immediate_server_version = 888888;);
   DBUG_EXECUTE_IF("gr_fixed_server_version",
@@ -1720,7 +1720,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     server version is known or the server_version is not known
     (UNKNOWN_SERVER_VERSION).
   */
-  uint32_t trx_original_server_version = thd->variables.original_server_version;
+  uint32_t trx_original_server_version = thd.variables.original_server_version;
 
   /*
     When original_server_version == UNDEFINED_SERVER_VERSION, we assume
@@ -1734,7 +1734,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
       original server version is not known (the transaction wasn't
       originated on the current server).
     */
-    if (thd->slave_thread || thd->is_binlog_applier()) {
+    if (thd.slave_thread || thd.is_binlog_applier()) {
       trx_original_server_version = UNKNOWN_SERVER_VERSION;
     } else
     /* Assume that this transaction is original from this server */
@@ -1743,10 +1743,10 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     }
   } else {
     // Clear the session variable to have cleared states for next transaction.
-    thd->variables.original_server_version = UNDEFINED_SERVER_VERSION;
+    thd.variables.original_server_version = UNDEFINED_SERVER_VERSION;
   }
   Gtid_log_event gtid_event(
-      thd, cache_data->is_trx_cache(), last_committed, sequence_number,
+      &thd, cache_data->is_trx_cache(), last_committed, sequence_number,
       cache_data->may_have_sbr_stmts(), original_commit_timestamp,
       immediate_commit_timestamp, trx_original_server_version,
       trx_immediate_server_version);
@@ -1781,7 +1781,7 @@ bool MYSQL_BIN_LOG::write_transaction(THD *thd, binlog_cache_data *cache_data,
     binlog::global_context.monitoring_context()
         .transaction_compression()
         .update(binlog::monitoring::log_type::BINARY,
-                cache_data->get_compression_type(), thd->owned_gtid,
+                cache_data->get_compression_type(), thd.owned_gtid,
                 gtid_event.immediate_commit_timestamp,
                 cache_data->get_compressed_size(),
                 cache_data->get_decompressed_size());
@@ -2429,7 +2429,7 @@ int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
                     { DBUG_SET("+d,fault_injection_reinit_io_cache"); });
 
     if (!error)
-      if ((error = mysql_bin_log.write_transaction(thd, this, &writer,
+      if ((error = mysql_bin_log.write_transaction(*thd, this, &writer,
                                                    parallelization_barrier)))
         thd->commit_error = THD::CE_FLUSH_ERROR;
 
@@ -6657,7 +6657,7 @@ bool MYSQL_BIN_LOG::write_event_to_binlog_and_sync(Log_event *ev) {
   @note Whatever is in the cache is always a complete transaction.
   @note 'cache' needs to be reinitialized after this functions returns.
 */
-bool MYSQL_BIN_LOG::write_cache(THD *thd, binlog_cache_data *cache_data,
+bool MYSQL_BIN_LOG::write_cache(THD &thd, binlog_cache_data *cache_data,
                                 Binlog_event_writer *writer) {
   DBUG_TRACE;
 
@@ -6688,13 +6688,13 @@ bool MYSQL_BIN_LOG::write_cache(THD *thd, binlog_cache_data *cache_data,
 
       DBUG_EXECUTE_IF("half_binlogged_transaction", DBUG_SUICIDE(););
     }
-    update_thd_next_event_pos(thd);
+    update_thd_next_event_pos(&thd);
   }
 
   return false;
 
 err:
-  thd->commit_error = THD::CE_FLUSH_ERROR;
+  thd.commit_error = THD::CE_FLUSH_ERROR;
 
   return true;
 }

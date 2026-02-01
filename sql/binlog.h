@@ -733,7 +733,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   int new_file(Format_description_log_event *extra_description_event);
 
   bool write_event(Log_event *event_info);
-  bool write_cache(THD *thd, class binlog_cache_data *cache_data,
+  bool write_cache(THD &thd, class binlog_cache_data *cache_data,
                    class Binlog_event_writer *writer);
   /**
     Assign automatic generated GTIDs for all commit group threads in the flush
@@ -743,7 +743,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @return Returns false if succeeds, otherwise true is returned.
   */
   bool assign_automatic_gtids_to_flush_group(THD *first_seen);
-  bool write_transaction(THD *thd, binlog_cache_data *cache_data,
+  bool write_transaction(THD &thd, binlog_cache_data *cache_data,
                          Binlog_event_writer *writer,
                          bool parallelization_barrier);
 
