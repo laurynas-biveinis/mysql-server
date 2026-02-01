@@ -2898,7 +2898,7 @@ static inline void binlog_gtid_end_transaction(THD &thd) {
       ((thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
         thd.lex->sql_command == SQLCOM_DROP_TABLE) &&
        !thd.in_multi_stmt_transaction_mode()))
-    (void)mysql_bin_log.gtid_end_transaction(&thd);
+    (void)mysql_bin_log.gtid_end_transaction(thd);
 }
 
 void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,

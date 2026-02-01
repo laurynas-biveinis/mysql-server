@@ -1791,15 +1791,15 @@ end:
   return ret;
 }
 
-int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
+int MYSQL_BIN_LOG::gtid_end_transaction(THD &thd) {
   DBUG_TRACE;
 
-  DBUG_PRINT("info", ("query=%s", thd->query().str));
+  DBUG_PRINT("info", ("query=%s", thd.query().str));
 
-  if (thd->owned_gtid.sidno > 0) {
-    assert(thd->variables.gtid_next.type == ASSIGNED_GTID);
+  if (thd.owned_gtid.sidno > 0) {
+    assert(thd.variables.gtid_next.type == ASSIGNED_GTID);
 
-    if (!opt_bin_log || (thd->slave_thread && !opt_log_replica_updates)) {
+    if (!opt_bin_log || (thd.slave_thread && !opt_log_replica_updates)) {
       /*
         If the binary log is disabled for this thread (either by
         log_bin=0 or sql_log_bin=0 or by log_replica_updates=0 for a
@@ -1810,10 +1810,10 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
         (This only happens for DDL, since DML will save the GTID into
         table and release ownership inside ha_commit_trans.)
       */
-      if (gtid_state->save(*thd) != 0) {
-        gtid_state->update_on_rollback(*thd);
+      if (gtid_state->save(thd) != 0) {
+        gtid_state->update_on_rollback(thd);
         return 1;
-      } else if (!has_commit_order_manager(*thd)) {
+      } else if (!has_commit_order_manager(thd)) {
         /*
           The gtid_state->save implicitly performs the commit, in the following
           stack:
@@ -1862,7 +1862,7 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
           Therefore, it is necessary to call update_on_commit only in case we
           are not using replica-preserve-commit-order here.
         */
-        gtid_state->update_on_commit(*thd);
+        gtid_state->update_on_commit(thd);
       }
     } else {
       /*
@@ -1872,14 +1872,14 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
       */
 
       /*
-        thd->cache_mngr may be uninitialized if the first transaction
+        thd.cache_mngr may be uninitialized if the first transaction
         executed by the client is empty.
       */
-      if (thd->binlog_setup_trx_data()) return 1;
-      binlog_cache_data *cache_data = &thd_get_cache_mngr(*thd)->trx_cache;
+      if (thd.binlog_setup_trx_data()) return 1;
+      auto *cache_data = &thd_get_cache_mngr(thd)->trx_cache;
 
       // Generate BEGIN event
-      Query_log_event qinfo(thd, STRING_WITH_LEN("BEGIN"), true, false, true, 0,
+      Query_log_event qinfo(&thd, STRING_WITH_LEN("BEGIN"), true, false, true, 0,
                             true);
       assert(!qinfo.is_using_immediate_logging());
 
@@ -1888,25 +1888,25 @@ int MYSQL_BIN_LOG::gtid_end_transaction(THD *thd) {
         event and Gtid_log_event)
       */
       DBUG_PRINT("debug", ("Writing to trx_cache"));
-      if (cache_data->write_event(&qinfo) || mysql_bin_log.commit(*thd, true))
+      if (cache_data->write_event(&qinfo) || mysql_bin_log.commit(thd, true))
         return 1;
     }
-  } else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS ||
+  } else if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS ||
              /*
                A transaction with an empty owned gtid should call
                end_gtid_violating_transaction(...) to clear the
-               flag thd->has_gtid_consistency_violatoin in case
+               flag thd.has_gtid_consistency_violatoin in case
                it is set. It missed the clear in ordered_commit,
                because its binlog transaction cache is empty.
              */
-             thd->has_gtid_consistency_violation)
+             thd.has_gtid_consistency_violation)
 
   {
-    gtid_state->update_on_commit(*thd);
-  } else if (thd->variables.gtid_next.type == ASSIGNED_GTID &&
-             thd->owned_gtid_is_empty()) {
-    assert(thd->has_gtid_consistency_violation == false);
-    gtid_state->update_on_commit(*thd);
+    gtid_state->update_on_commit(thd);
+  } else if (thd.variables.gtid_next.type == ASSIGNED_GTID &&
+             thd.owned_gtid_is_empty()) {
+    assert(thd.has_gtid_consistency_violation == false);
+    gtid_state->update_on_commit(thd);
   }
 
   return 0;
@@ -5605,7 +5605,7 @@ bool MYSQL_BIN_LOG::is_active(const char *log_file_name_arg) const {
   return !compare_log_name(log_file_name, log_file_name_arg);
 }
 
-void MYSQL_BIN_LOG::inc_prep_xids(THD *thd) {
+void MYSQL_BIN_LOG::inc_prep_xids(THD &thd) {
   DBUG_TRACE;
 #ifndef NDEBUG
   int result = ++m_atomic_prep_xids;
@@ -5613,14 +5613,14 @@ void MYSQL_BIN_LOG::inc_prep_xids(THD *thd) {
 #else
   m_atomic_prep_xids++;
 #endif
-  thd->get_transaction()->m_flags.xid_written = true;
+  thd.get_transaction()->m_flags.xid_written = true;
 }
 
-void MYSQL_BIN_LOG::dec_prep_xids(THD *thd) {
+void MYSQL_BIN_LOG::dec_prep_xids(THD &thd) {
   DBUG_TRACE;
   int32 result = --m_atomic_prep_xids;
   DBUG_PRINT("debug", ("m_atomic_prep_xids: %d", result));
-  thd->get_transaction()->m_flags.xid_written = false;
+  thd.get_transaction()->m_flags.xid_written = false;
   if (result == 0) {
     mysql_mutex_lock(&LOCK_xids);
     mysql_cond_signal(&m_prep_xids_cond);
@@ -6106,22 +6106,22 @@ bool MYSQL_BIN_LOG::flush_and_sync(const bool force) {
   return result.first;
 }
 
-void MYSQL_BIN_LOG::start_union_events(THD *thd, query_id_t query_id_param) {
-  assert(!thd->binlog_evt_union.do_union);
-  thd->binlog_evt_union.do_union = true;
-  thd->binlog_evt_union.unioned_events = false;
-  thd->binlog_evt_union.unioned_events_trans = false;
-  thd->binlog_evt_union.first_query_id = query_id_param;
+void MYSQL_BIN_LOG::start_union_events(THD &thd, query_id_t query_id_param) {
+  assert(!thd.binlog_evt_union.do_union);
+  thd.binlog_evt_union.do_union = true;
+  thd.binlog_evt_union.unioned_events = false;
+  thd.binlog_evt_union.unioned_events_trans = false;
+  thd.binlog_evt_union.first_query_id = query_id_param;
 }
 
-void MYSQL_BIN_LOG::stop_union_events(THD *thd) {
-  assert(thd->binlog_evt_union.do_union);
-  thd->binlog_evt_union.do_union = false;
+void MYSQL_BIN_LOG::stop_union_events(THD &thd) {
+  assert(thd.binlog_evt_union.do_union);
+  thd.binlog_evt_union.do_union = false;
 }
 
-bool MYSQL_BIN_LOG::is_query_in_union(THD *thd, query_id_t query_id_param) {
-  return (thd->binlog_evt_union.do_union &&
-          query_id_param >= thd->binlog_evt_union.first_query_id);
+bool MYSQL_BIN_LOG::is_query_in_union(THD &thd, query_id_t query_id_param) {
+  return (thd.binlog_evt_union.do_union &&
+          query_id_param >= thd.binlog_evt_union.first_query_id);
 }
 
 /*
@@ -7407,13 +7407,13 @@ std::pair<int, my_off_t> MYSQL_BIN_LOG::flush_thread_caches(THD *thd) {
       this function documentation for more info.
     */
     thd->set_trans_pos(log_file_name, m_binlog_file->position());
-    if (wrote_xid) inc_prep_xids(thd);
+    if (wrote_xid) inc_prep_xids(*thd);
   }
   DBUG_PRINT("debug", ("bytes: %llu", bytes));
   return std::make_pair(error, bytes);
 }
 
-void MYSQL_BIN_LOG::init_thd_variables(THD *thd, bool all, bool skip_commit) {
+void MYSQL_BIN_LOG::init_thd_variables(THD &thd, bool all, bool skip_commit) {
   /*
     These values are used while committing a transaction, so clear
     everything.
@@ -7427,14 +7427,14 @@ void MYSQL_BIN_LOG::init_thd_variables(THD *thd, bool all, bool skip_commit) {
     - Everything in the transaction structure is reset when calling
       ha_commit_low since that calls Transaction_ctx::cleanup.
   */
-  thd->tx_commit_pending = true;
-  thd->commit_error = THD::CE_NONE;
-  thd->next_to_commit = nullptr;
-  thd->durability_property = HA_IGNORE_DURABILITY;
-  thd->get_transaction()->m_flags.real_commit = all;
-  thd->get_transaction()->m_flags.xid_written = false;
-  thd->get_transaction()->m_flags.commit_low = !skip_commit;
-  thd->get_transaction()->m_flags.run_hooks = !skip_commit;
+  thd.tx_commit_pending = true;
+  thd.commit_error = THD::CE_NONE;
+  thd.next_to_commit = nullptr;
+  thd.durability_property = HA_IGNORE_DURABILITY;
+  thd.get_transaction()->m_flags.real_commit = all;
+  thd.get_transaction()->m_flags.xid_written = false;
+  thd.get_transaction()->m_flags.commit_low = !skip_commit;
+  thd.get_transaction()->m_flags.run_hooks = !skip_commit;
 #ifndef NDEBUG
   /*
      The group commit Leader may have to wait for follower whose transaction
@@ -7444,7 +7444,7 @@ void MYSQL_BIN_LOG::init_thd_variables(THD *thd, bool all, bool skip_commit) {
      execute any thread-specific write access code in this method, which is
      the case as of current.
   */
-  thd->get_transaction()->m_flags.ready_preempt = false;
+  thd.get_transaction()->m_flags.ready_preempt = false;
 #endif
 }
 
@@ -7608,7 +7608,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
       flush error or session attach error for avoiding 3-way deadlock
       among user thread, rotate thread and dump thread.
     */
-    if (head->get_transaction()->m_flags.xid_written) dec_prep_xids(head);
+    if (head->get_transaction()->m_flags.xid_written) dec_prep_xids(*head);
   }
 }
 
@@ -7773,7 +7773,7 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
   // unfence the rotation of the binary log
   if (thd->get_transaction()->m_flags.xid_written) {
     trx_coordinator::set_prepared_in_tc_in_engines(*thd, all);
-    dec_prep_xids(thd);
+    dec_prep_xids(*thd);
   }
 
   // If the transaction was committed successfully, run the after_commit
@@ -7900,7 +7900,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
                   binlog::Bgc_ticket_manager::instance().push_new_ticket(););
 
   DBUG_EXECUTE_IF("crash_commit_before_log", DBUG_SUICIDE(););
-  init_thd_variables(thd, all, skip_commit);
+  init_thd_variables(*thd, all, skip_commit);
   DBUG_PRINT("enter", ("commit_pending: %s, commit_error: %d, thread_id: %u",
                        YESNO(thd->tx_commit_pending), thd->commit_error,
                        thd->thread_id()));

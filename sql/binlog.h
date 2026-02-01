@@ -204,14 +204,14 @@ class MYSQL_BIN_LOG : public TC_LOG {
   /**
     Increment the prepared XID counter.
    */
-  void inc_prep_xids(THD *thd);
+  void inc_prep_xids(THD &thd);
 
   /**
     Decrement the prepared XID counter.
 
     Signal m_prep_xids_cond if the counter reaches zero.
    */
-  void dec_prep_xids(THD *thd);
+  void dec_prep_xids(THD &thd);
 
   int32 get_prep_xids() { return m_atomic_prep_xids; }
 
@@ -460,7 +460,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval 0 Success
     @retval nonzero Error
   */
-  int gtid_end_transaction(THD *thd);
+  int gtid_end_transaction(THD &thd);
   /**
     Re-encrypt previous existent binary/relay logs as below.
       Starting from the next to last entry on the index file, iterating
@@ -533,7 +533,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
                  be skipped (it is handled by the caller somehow) and @c
                  false otherwise (the normal case).
   */
-  void init_thd_variables(THD *thd, bool all, bool skip_commit);
+  void init_thd_variables(THD &thd, bool all, bool skip_commit);
 
   /**
     Fetch and empty BINLOG_FLUSH_STAGE and COMMIT_ORDER_FLUSH_STAGE flush queues
@@ -769,9 +769,9 @@ class MYSQL_BIN_LOG : public TC_LOG {
   bool check_write_error(const THD *thd);
   bool write_event_to_binlog(Log_event *ev);
   bool write_event_to_binlog_and_sync(Log_event *ev);
-  void start_union_events(THD *thd, query_id_t query_id_param);
-  void stop_union_events(THD *thd);
-  bool is_query_in_union(THD *thd, query_id_t query_id_param);
+  void start_union_events(THD &thd, query_id_t query_id_param);
+  void stop_union_events(THD &thd);
+  bool is_query_in_union(THD &thd, query_id_t query_id_param);
 
   bool write_buffer(const char *buf, uint len, Master_info *mi);
   bool write_event(Log_event *ev, Master_info *mi);

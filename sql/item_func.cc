@@ -6949,7 +6949,7 @@ static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
     *out_entry = var_entry;
     if (var_entry == nullptr) return 1;
   } else if (var_entry->used_query_id() == thd.query_id ||
-             mysql_bin_log.is_query_in_union(&thd, var_entry->used_query_id())) {
+             mysql_bin_log.is_query_in_union(thd, var_entry->used_query_id())) {
     /*
        If this variable was already stored in user_var_events by this query
        (because it's used in more than one place in the query), don't store

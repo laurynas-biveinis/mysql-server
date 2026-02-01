@@ -2884,7 +2884,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
       each invocation.
     */
     q = atomic_global_query_id;
-    mysql_bin_log.start_union_events(&thd, q + 1);
+    mysql_bin_log.start_union_events(thd, q + 1);
     binlog_save_options = thd.variables.option_bits;
     thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
@@ -2917,7 +2917,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
   thd.swap_query_arena(backup_arena, &call_arena);
 
   if (need_binlog_call) {
-    mysql_bin_log.stop_union_events(&thd);
+    mysql_bin_log.stop_union_events(thd);
     thd.variables.option_bits = binlog_save_options;
     if (thd.binlog_evt_union.unioned_events) {
       const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);

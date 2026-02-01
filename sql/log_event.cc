@@ -4924,7 +4924,7 @@ end:
   if (!thd->is_slave_error &&
       (thd->variables.option_bits & OPTION_BEGIN) == 0 &&
       !is_already_logged_transaction(thd)) {
-    mysql_bin_log.gtid_end_transaction(thd);
+    mysql_bin_log.gtid_end_transaction(*thd);
   }
 
   if (thd->temporary_tables) detach_temp_tables_worker(thd, rli);
@@ -5959,7 +5959,7 @@ bool Xid_log_event::do_commit(THD *thd_arg) {
                   DBUG_SUICIDE(););
   thd_arg->mdl_context.release_transactional_locks();
 
-  error |= (mysql_bin_log.gtid_end_transaction(thd_arg) != 0);
+  error |= (mysql_bin_log.gtid_end_transaction(*thd_arg) != 0);
 
   /*
     The parser executing a SQLCOM_COMMIT or SQLCOM_ROLLBACK will reset the
@@ -6361,7 +6361,7 @@ bool XA_prepare_log_event::do_commit(THD *thd_arg) {
     error = thd_arg->lex->m_sql_cmd->execute(thd_arg);
   }
 
-  if (!error) error = mysql_bin_log.gtid_end_transaction(thd_arg);
+  if (!error) error = mysql_bin_log.gtid_end_transaction(*thd_arg);
 
   return error;
 }
@@ -12715,7 +12715,7 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
   */
   if (ignored_error_code(ER_REPLICA_INCIDENT)) {
     DBUG_PRINT("info", ("Ignoring Incident"));
-    mysql_bin_log.gtid_end_transaction(thd);
+    mysql_bin_log.gtid_end_transaction(*thd);
     return 0;
   }
 

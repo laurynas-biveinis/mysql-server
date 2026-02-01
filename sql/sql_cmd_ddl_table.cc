@@ -290,7 +290,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
      */
     if (thd->query_name_consts && mysql_bin_log.is_open() &&
         thd->variables.binlog_format == BINLOG_FORMAT_STMT &&
-        !mysql_bin_log.is_query_in_union(thd, thd->query_id)) {
+        !mysql_bin_log.is_query_in_union(*thd, thd->query_id)) {
       uint splocal_refs = 0;
       /* Count SP local vars in the top-level SELECT list */
       for (Item *item : query_block->visible_fields()) {

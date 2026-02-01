@@ -2394,7 +2394,7 @@ void THD::reset_sub_statement_state(Sub_statement_state *backup,
 
   if ((backup->option_bits & OPTION_BIN_LOG) &&
       is_update_query(lex->sql_command) && !is_current_stmt_binlog_format_row())
-    mysql_bin_log.start_union_events(this, this->query_id);
+    mysql_bin_log.start_union_events(*this, this->query_id);
 
   /* Disable result sets */
   if (is_classic_protocol())
@@ -2457,7 +2457,7 @@ void THD::restore_sub_statement_state(Sub_statement_state *backup) {
 
   if ((variables.option_bits & OPTION_BIN_LOG) &&
       is_update_query(lex->sql_command) && !is_current_stmt_binlog_format_row())
-    mysql_bin_log.stop_union_events(this);
+    mysql_bin_log.stop_union_events(*this);
 
   /*
     The below assert mostly serves as reminder that optimization in
