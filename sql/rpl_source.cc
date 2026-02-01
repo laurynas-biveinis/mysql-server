@@ -954,7 +954,7 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
   DBUG_PRINT("info",
              ("pos=%lu flags=%d server_id=%d", pos, flags, thd->server_id));
 
-  kill_zombie_dump_threads(thd);
+  kill_zombie_dump_threads(*thd);
 
   query_logger.general_log_print(thd, thd->get_command(), "Log: '%s'  Pos: %ld",
                                  packet + 10, (long)pos);
@@ -1024,7 +1024,7 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
                       "'%s'.",
                       thd->server_id, name, pos, gtid_string));
 
-  kill_zombie_dump_threads(thd);
+  kill_zombie_dump_threads(*thd);
   query_logger.general_log_print(thd, thd->get_command(),
                                  "Log: '%s' Pos: %" PRIu64 " GTIDs: '%s'", name,
                                  pos, gtid_string);
@@ -1142,10 +1142,10 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
 
 */
 
-void kill_zombie_dump_threads(THD *thd) {
+void kill_zombie_dump_threads(THD &thd) {
   String replica_uuid;
-  get_replica_uuid(thd, &replica_uuid);
-  if (replica_uuid.length() == 0 && thd->server_id == 0) return;
+  get_replica_uuid(&thd, &replica_uuid);
+  if (replica_uuid.length() == 0 && thd.server_id == 0) return;
 
   Find_zombie_dump_thread find_zombie_dump_thread(replica_uuid);
   THD_ptr tmp_ptr =
@@ -1162,7 +1162,7 @@ void kill_zombie_dump_threads(THD *thd) {
                "UUID", replica_uuid.c_ptr(), "UUID", tmp_ptr->thread_id());
       } else {
         char numbuf[32];
-        snprintf(numbuf, sizeof(numbuf), "%u", thd->server_id);
+        snprintf(numbuf, sizeof(numbuf), "%u", thd.server_id);
         LogErr(INFORMATION_LEVEL, ER_RPL_KILL_OLD_DUMP_THREAD_ENCOUNTERED,
                "server_id", numbuf, "server_id", tmp_ptr->thread_id());
       }
