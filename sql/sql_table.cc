@@ -19741,34 +19741,34 @@ bool mysql_recreate_table(THD *thd, Table_ref *table_list, bool table_copy) {
   return ret;
 }
 
-bool mysql_checksum_table(THD *thd, Table_ref *tables,
+bool mysql_checksum_table(THD &thd, Table_ref *tables,
                           HA_CHECK_OPT *check_opt) {
   Table_ref *table;
   Item *item;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   /*
     CHECKSUM TABLE returns results and rollbacks statement transaction,
     so it should not be used in stored function or trigger.
   */
-  assert(!thd->in_sub_stmt);
+  assert(!thd.in_sub_stmt);
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(item = new Item_empty_string("Table", NAME_LEN * 2));
   item->set_nullable(true);
   field_list.push_back(item = new Item_int(NAME_STRING("Checksum"), (longlong)1,
                                            MY_INT64_NUM_DECIMAL_DIGITS));
   item->set_nullable(true);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   /*
     Close all temporary tables which were pre-open to simplify
     privilege checking. Clear all references to closed tables.
   */
-  close_thread_tables(*thd);
+  close_thread_tables(thd);
   for (table = tables; table; table = table->next_local) table->table = nullptr;
 
   /* Open one table after the other to keep lock time as short as possible. */
@@ -19786,8 +19786,8 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
     /* Allow to open real tables only. */
     table->required_type = dd::enum_table_type::BASE_TABLE;
 
-    if (open_temporary_tables(*thd, table) ||
-        open_and_lock_tables(thd, table, 0)) {
+    if (open_temporary_tables(thd, table) ||
+        open_and_lock_tables(&thd, table, 0)) {
       t = nullptr;
     } else
       t = table->table;
@@ -19818,7 +19818,7 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
           protocol->store_null();
         else {
           for (;;) {
-            if (thd->killed) {
+            if (thd.killed) {
               /*
                  we've been killed; let handler clean up, and remove the
                  partial current row from the recordset (embedded lib)
@@ -19876,11 +19876,11 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
           t->file->ha_rnd_end();
         }
       }
-      trans_rollback_stmt(*thd);
-      close_thread_tables(*thd);
+      trans_rollback_stmt(thd);
+      close_thread_tables(thd);
     }
 
-    if (thd->transaction_rollback_request) {
+    if (thd.transaction_rollback_request) {
       /*
         If transaction rollback was requested we honor it. To do this we
         abort statement and return error as not only CHECKSUM TABLE is
@@ -19891,12 +19891,12 @@ bool mysql_checksum_table(THD *thd, Table_ref *tables,
     }
 
     /* Hide errors from client. Return NULL for problematic tables instead. */
-    thd->clear_error();
+    thd.clear_error();
 
     if (protocol->end_row()) goto err;
   }
 
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 
 err:

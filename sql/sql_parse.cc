@@ -3773,7 +3773,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                              false))
         goto error; /* purecov: inspected */
 
-      res = mysql_checksum_table(thd, first_table, &lex->check_opt);
+      res = mysql_checksum_table(*thd, first_table, &lex->check_opt);
       break;
     }
     case SQLCOM_REPLACE:
