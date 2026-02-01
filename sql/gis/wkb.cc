@@ -432,7 +432,7 @@ bool parse_srid(const char *str, std::size_t length, srid_t *srid) {
   return false;
 }
 
-bool parse_geometry(THD *thd, const char *func_name, const String *str,
+bool parse_geometry(THD &thd, const char *func_name, const String *str,
                     const dd::Spatial_reference_system **srs,
                     std::unique_ptr<Geometry> *geometry,
                     bool treat_unknown_srid_as_cartesian) {
@@ -442,7 +442,7 @@ bool parse_geometry(THD *thd, const char *func_name, const String *str,
     return true;
   }
 
-  Srs_fetcher fetcher(thd);
+  Srs_fetcher fetcher(&thd);
   *srs = nullptr;
   if (srid != 0 && fetcher.acquire(srid, srs)) return true;
 
@@ -451,7 +451,7 @@ bool parse_geometry(THD *thd, const char *func_name, const String *str,
     return true;
   }
 
-  *geometry = gis::parse_wkb(thd, *srs, str->ptr() + sizeof(srid_t),
+  *geometry = gis::parse_wkb(&thd, *srs, str->ptr() + sizeof(srid_t),
                              str->length() - sizeof(srid_t), true);
   if (!(*geometry)) {
     // Parsing failed, assume invalid input data.

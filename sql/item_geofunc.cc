@@ -3420,7 +3420,7 @@ String *Item_func_validate::val_str(String *) {
   const dd::Spatial_reference_system *srs = nullptr;
   std::unique_ptr<gis::Geometry> g;
 
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g)) {
     return error_str();
   }
   bool result = false;
@@ -4107,7 +4107,7 @@ String *Item_func_st_simplify::val_str(String *str) {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g))
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g))
     return error_str();
 
   if (max_distance <= 0 || std::isnan(max_distance)) {
@@ -4683,8 +4683,8 @@ String *Item_func_st_union::val_str(String *str) {
   const dd::Spatial_reference_system *srs2 = nullptr;
   std::unique_ptr<gis::Geometry> g1;
   std::unique_ptr<gis::Geometry> g2;
-  if (gis::parse_geometry(current_thd, func_name(), swkb1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), swkb2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), swkb2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_str();
   }
@@ -4765,7 +4765,7 @@ longlong Item_func_st_issimple::val_int() {
 
   const dd::Spatial_reference_system *srs;
   std::unique_ptr<gis::Geometry> g;
-  if (gis::parse_geometry(current_thd, func_name(), arg_wkb, &srs, &g)) {
+  if (gis::parse_geometry(*current_thd, func_name(), arg_wkb, &srs, &g)) {
     assert(current_thd->is_error());
     return error_int();
   }
@@ -4829,7 +4829,7 @@ longlong Item_func_isvalid::val_int() {
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
 
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g)) {
     return error_int();
   }
 
@@ -4943,7 +4943,7 @@ String *Item_func_coordinate_mutator::val_str(String *str) {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g))
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g))
     return error_str();
 
   if (g->type() != gis::Geometry_type::kPoint) {
@@ -5018,7 +5018,7 @@ double Item_func_coordinate_observer::val_real() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g))
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g))
     return error_real();
 
   if (g->type() != gis::Geometry_type::kPoint) {
@@ -5132,7 +5132,7 @@ double Item_func_st_area::val_real() {
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
   std::unique_ptr<gis::Geometry> geometry;
-  if (gis::parse_geometry(current_thd, func_name(), unparsed_geometry, &srs,
+  if (gis::parse_geometry(*current_thd, func_name(), unparsed_geometry, &srs,
                           &geometry)) {
     assert(current_thd->is_error());
     return error_real();
@@ -5195,7 +5195,7 @@ String *Item_func_st_buffer::val_str(String *str) {
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
 
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g))
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g))
     return error_str();
 
   for (String *p : p_strats) {
@@ -5360,7 +5360,7 @@ double Item_func_st_length::val_real() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g)) {
     return error_real();
   }
 
@@ -5414,7 +5414,7 @@ longlong Item_func_st_srid_observer::val_int() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g, true))
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g, true))
     return error_int();
 
   if (srs == nullptr) {
@@ -5466,7 +5466,7 @@ String *Item_func_st_srid_mutator::val_str(String *str) {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), str, &srs, &g))
+  if (gis::parse_geometry(*current_thd, func_name(), str, &srs, &g))
     return error_str();
 
   return str;
@@ -5493,8 +5493,8 @@ double Item_func_st_frechet_distance::val_real() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), res1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), res2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), res1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), res2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_real();
   }
@@ -5557,8 +5557,8 @@ double Item_func_st_hausdorff_distance::val_real() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), res1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), res2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), res1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), res2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_real();
   }
@@ -5628,8 +5628,8 @@ String *Item_func_st_difference::val_str(String *str) {
   const dd::Spatial_reference_system *srs2 = nullptr;
   std::unique_ptr<gis::Geometry> g1;
   std::unique_ptr<gis::Geometry> g2;
-  if (gis::parse_geometry(current_thd, func_name(), swkb1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), swkb2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), swkb2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_str();
   }
@@ -5692,8 +5692,8 @@ double Item_func_distance::val_real() {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), res1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), res2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), res1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), res2, &srs2, &g2)) {
     return error_real();
   }
 
@@ -5764,7 +5764,7 @@ double Item_func_st_distance_sphere::val_real() {
 
   const dd::Spatial_reference_system *srs1;
   std::unique_ptr<gis::Geometry> g1;
-  if (gis::parse_geometry(current_thd, func_name(), arg_wkb1, &srs1, &g1)) {
+  if (gis::parse_geometry(*current_thd, func_name(), arg_wkb1, &srs1, &g1)) {
     assert(current_thd->is_error());
     return error_real();
   }
@@ -5772,7 +5772,7 @@ double Item_func_st_distance_sphere::val_real() {
 
   const dd::Spatial_reference_system *srs2;
   std::unique_ptr<gis::Geometry> g2;
-  if (gis::parse_geometry(current_thd, func_name(), arg_wkb2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), arg_wkb2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_real();
   }
@@ -5854,8 +5854,8 @@ String *Item_func_st_intersection::val_str(String *str) {
   const dd::Spatial_reference_system *srs2 = nullptr;
   std::unique_ptr<gis::Geometry> g1;
   std::unique_ptr<gis::Geometry> g2;
-  if (gis::parse_geometry(current_thd, func_name(), swkb1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), swkb2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), swkb2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_str();
   }
@@ -5913,7 +5913,7 @@ String *Item_func_lineinterpolate::val_str(String *str) {
 
   const dd::Spatial_reference_system *srs;
   std::unique_ptr<gis::Geometry> g;
-  if (gis::parse_geometry(current_thd, func_name(), swkb, &srs, &g)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb, &srs, &g)) {
     assert(current_thd->is_error());
     return error_str();
   }
@@ -5984,8 +5984,8 @@ String *Item_func_st_symdifference::val_str(String *str) {
   const dd::Spatial_reference_system *srs2 = nullptr;
   std::unique_ptr<gis::Geometry> g1;
   std::unique_ptr<gis::Geometry> g2;
-  if (gis::parse_geometry(current_thd, func_name(), swkb1, &srs1, &g1) ||
-      gis::parse_geometry(current_thd, func_name(), swkb2, &srs2, &g2)) {
+  if (gis::parse_geometry(*current_thd, func_name(), swkb1, &srs1, &g1) ||
+      gis::parse_geometry(*current_thd, func_name(), swkb2, &srs2, &g2)) {
     assert(current_thd->is_error());
     return error_str();
   }
@@ -6042,7 +6042,7 @@ String *Item_func_st_transform::val_str(String *str) {
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
-  if (gis::parse_geometry(current_thd, func_name(), source_swkb, &source_srs,
+  if (gis::parse_geometry(*current_thd, func_name(), source_swkb, &source_srs,
                           &source_g))
     return error_str();
 
@@ -6109,7 +6109,7 @@ String *Item_typecast_geometry::val_str(String *str) {
 
   // Handles non-well-formed geometries, undefined SRSs and longitudes/latitudes
   // out of range
-  if (gis::parse_geometry(current_thd, func_name(), source_swkb, &srs,
+  if (gis::parse_geometry(*current_thd, func_name(), source_swkb, &srs,
                           &source_g)) {
     assert(current_thd->is_error());
     return error_str();
