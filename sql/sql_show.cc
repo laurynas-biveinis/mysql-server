@@ -4008,12 +4008,12 @@ static bool get_recursive_status_var_inner(THD &thd, SHOW_VAR *list,
     @retval        false      if variable is not found in the list
     @retval        true       if variable is found in the list
 */
-bool get_recursive_status_var(THD *thd, const char *name, char *const value,
+bool get_recursive_status_var(THD &thd, const char *name, char *const value,
                               enum_var_type var_type, size_t *length,
                               const CHARSET_INFO **charset) {
   MUTEX_LOCK(lock, status_vars_inited ? &LOCK_status : nullptr);
   for (SHOW_VAR var : all_status_vars) {
-    if (get_recursive_status_var_inner(*thd, &var, false, name, value, var_type,
+    if (get_recursive_status_var_inner(thd, &var, false, name, value, var_type,
                                        length, charset))
       return true;
   }

@@ -64,7 +64,7 @@ DEFINE_BOOL_METHOD(mysql_status_variable_reader_imp::get,
       thd = athd->get_THD();
     }
 
-    if (get_recursive_status_var(thd, name, buf,
+    if (get_recursive_status_var(*thd, name, buf,
                                  get_global ? OPT_GLOBAL : OPT_SESSION, &length,
                                  &cs)) {
       String *res = new String[1];
