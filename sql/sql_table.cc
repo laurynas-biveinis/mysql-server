@@ -11083,7 +11083,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           char buf[2048];
           String query(buf, sizeof(buf), system_charset_info);
           query.length(0);
-          result = store_create_info(thd, create_table, &query, create_info,
+          result = store_create_info(*thd, create_table, &query, create_info,
                                      true /* show_database */,
                                      false /* SHOW CREATE TABLE */);
           assert(result == 0);  // store_create_info() always return 0
@@ -12017,7 +12017,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
           create_info->used_fields |= HA_CREATE_USED_EXPLICIT_ENGINE;
 
           const bool result [[maybe_unused]] = store_create_info(
-              thd, table, &query, create_info, true /* show_database */,
+              *thd, table, &query, create_info, true /* show_database */,
               false /* SHOW CREATE TABLE */);
 
           assert(result == 0);  // store_create_info() always return 0

@@ -1208,7 +1208,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
   }
   if (table_list->is_view())
     view_store_create_info(*thd, table_list, &buffer);
-  else if (store_create_info(thd, table_list, &buffer, nullptr,
+  else if (store_create_info(*thd, table_list, &buffer, nullptr,
                              false /* show_database */,
                              true /* SHOW CREATE TABLE */))
     goto exit;
@@ -2361,7 +2361,7 @@ static bool generate_sql_from_engine_attribute(THD &thd, String *packet,
   @returns true if error, false otherwise.
 */
 
-bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
+bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
                        HA_CREATE_INFO *create_info_arg, bool show_database,
                        bool for_show_create_stmt) {
   char tmp[MAX_FIELD_WIDTH], buff[128], def_value_buf[MAX_FIELD_WIDTH];
@@ -2376,7 +2376,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   TABLE_SHARE *share = table->s;
   HA_CREATE_INFO create_info;
   bool show_table_options = false;
-  const bool foreign_db_mode = (thd->variables.sql_mode & MODE_ANSI) != 0;
+  const bool foreign_db_mode = (thd.variables.sql_mode & MODE_ANSI) != 0;
   my_bitmap_map *old_map;
   bool error = false;
   DBUG_TRACE;
@@ -2413,13 +2413,13 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   const LEX_CSTRING *const db =
       table_list->schema_table ? &INFORMATION_SCHEMA_NAME : &table->s->db;
   if (show_database) {
-    if (!thd->db().str || strcmp(db->str, thd->db().str)) {
-      append_identifier(thd, packet, db->str, db->length);
+    if (!thd.db().str || strcmp(db->str, thd.db().str)) {
+      append_identifier(&thd, packet, db->str, db->length);
       packet->append(STRING_WITH_LEN("."));
     }
   }
 
-  append_identifier(thd, packet, alias, strlen(alias));
+  append_identifier(&thd, packet, alias, strlen(alias));
   packet->append(STRING_WITH_LEN(" (\n"));
   /*
     We need this to get default values from the table
@@ -2429,12 +2429,12 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   old_map = tmp_use_all_columns(table, table->read_set);
   auto grd = create_scope_guard(
       [&]() { tmp_restore_column_map(table->read_set, old_map); });
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *table_obj = nullptr;
   if (share->tmp_table)
     table_obj = table->s->tmp_table_def;
   else {
-    if (thd->dd_client()->acquire(dd::String_type(share->db.str),
+    if (thd.dd_client()->acquire(dd::String_type(share->db.str),
                                   dd::String_type(share->table_name.str),
                                   &table_obj))
       return true;
@@ -2453,7 +2453,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   const bool skip_gipk =
       (for_show_create_stmt &&
        table_has_generated_invisible_primary_key(table) &&
-       !thd->variables.show_gipk_in_create_table_and_information_schema);
+       !thd.variables.show_gipk_in_create_table_and_information_schema);
 
   Field **first_field = table->field;
   /*
@@ -2472,7 +2472,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     if (ptr != first_field) packet->append(STRING_WITH_LEN(",\n"));
 
     packet->append(STRING_WITH_LEN("  "));
-    append_identifier(thd, packet, field->field_name,
+    append_identifier(&thd, packet, field->field_name,
                       strlen(field->field_name));
     packet->append(' ');
     // check for surprises from the previous call to Field::sql_type()
@@ -2519,7 +2519,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN(" AS ("));
       char buffer[128];
       String s(buffer, sizeof(buffer), system_charset_info);
-      field->gcol_info->print_expr(thd, &s);
+      field->gcol_info->print_expr(&thd, &s);
       packet->append(s);
       packet->append(STRING_WITH_LEN(")"));
       if (field->stored_in_db)
@@ -2578,7 +2578,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     }
 
     bool as_a_comment{false};
-    if (print_default_clause(*thd, field, &def_value, true, &as_a_comment)) {
+    if (print_default_clause(thd, field, &def_value, true, &as_a_comment)) {
       if (as_a_comment) packet->append(STRING_WITH_LEN(" /* "));
       packet->append(STRING_WITH_LEN(" DEFAULT "));
       packet->append(def_value.ptr(), def_value.length(), system_charset_info);
@@ -2704,7 +2704,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN("KEY "));
 
     if (!found_primary)
-      append_identifier(thd, packet, key_info->name, strlen(key_info->name));
+      append_identifier(&thd, packet, key_info->name, strlen(key_info->name));
 
     packet->append(STRING_WITH_LEN(" ("));
 
@@ -2719,12 +2719,12 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
 
           StringBuffer<STRING_BUFFER_USUAL_SIZE> s;
           s.set_charset(system_charset_info);
-          key_part->field->gcol_info->print_expr(thd, &s);
+          key_part->field->gcol_info->print_expr(&thd, &s);
           packet->append("(");
           packet->append(s);
           packet->append(")");
         } else {
-          append_identifier(thd, packet, key_part->field->field_name,
+          append_identifier(&thd, packet, key_part->field->field_name,
                             strlen(key_part->field->field_name));
         }
       }
@@ -2740,17 +2740,17 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
         packet->append(STRING_WITH_LEN(" DESC"));
     }
     packet->append(')');
-    store_key_options(*thd, packet, table, key_info);
+    store_key_options(thd, packet, table, key_info);
     if (key_info->parser) {
       LEX_CSTRING *parser_name = plugin_name(key_info->parser);
       packet->append(STRING_WITH_LEN(" /*!50100 WITH PARSER "));
-      append_identifier(thd, packet, parser_name->str, parser_name->length);
+      append_identifier(&thd, packet, parser_name->str, parser_name->length);
       packet->append(STRING_WITH_LEN(" */ "));
     }
   }
 
   // Append foreign key constraint definitions to the CREATE TABLE statement.
-  print_foreign_key_info(*thd, db, table_obj, packet);
+  print_foreign_key_info(thd, db, table_obj, packet);
 
   /*
     Append check constraints to the CREATE TABLE statement. All check
@@ -2759,7 +2759,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
   if (table->table_check_constraint_list != nullptr) {
     for (auto &cc : *table->table_check_constraint_list) {
       packet->append(STRING_WITH_LEN(",\n  CONSTRAINT "));
-      append_identifier(thd, packet, cc.name().str, cc.name().length);
+      append_identifier(&thd, packet, cc.name().str, cc.name().length);
 
       packet->append(STRING_WITH_LEN(" CHECK ("));
       packet->append(cc.expr_str().str, cc.expr_str().length,
@@ -2792,7 +2792,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     adding GIPK information on a table without primary key when
     sql_generate_invisible_primary_key is enabled).
   */
-  if ((!thd->lex->query_block->field_list_is_empty()  // contains SELECT clause
+  if ((!thd.lex->query_block->field_list_is_empty()  // contains SELECT clause
        &&
        (create_info_arg->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL))  // case a
       || (create_info_arg && create_info_arg->m_transactional_ddl)    // case b
@@ -2817,7 +2817,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN(" /*!50100"));
       if (show_tablespace) {
         packet->append(STRING_WITH_LEN(" TABLESPACE "));
-        append_identifier(thd, packet, share->tablespace,
+        append_identifier(&thd, packet, share->tablespace,
                           strlen(share->tablespace));
       }
 
@@ -2842,7 +2842,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
     } else if (!share->tmp_table && table_obj &&
                table_obj->engine() == "InnoDB") {
       /* Get the AUTOEXTEND_SIZE if the tablespace is an implicit tablespace. */
-      dd::get_implicit_tablespace_options(*thd, table_obj, &autoextend_size);
+      dd::get_implicit_tablespace_options(thd, table_obj, &autoextend_size);
     }
 
     /* Print autoextend_size attribute if it is set to a non-zero value */
@@ -2964,7 +2964,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       row format is used. Otherwise only the explicitly mentioned
       row format would be displayed.
     */
-    if (thd->variables.show_create_table_verbosity) {
+    if (thd.variables.show_create_table_verbosity) {
       packet->append(STRING_WITH_LEN(" ROW_FORMAT="));
       packet->append(ha_row_type[(uint)share->real_row_type]);
     } else if (create_info.row_type != ROW_TYPE_DEFAULT) {
@@ -2982,7 +2982,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
       append_unescaped(packet, share->compress.str, share->compress.length);
     }
     bool print_encryption = false;
-    if (should_print_encryption_clause(*thd, share, &print_encryption))
+    if (should_print_encryption_clause(thd, share, &print_encryption))
       return true;
     if (print_encryption) {
       /*
@@ -3024,7 +3024,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
                        share->connect_string.length);
     }
     if (share->has_secondary_engine() &&
-        !thd->variables.show_create_table_skip_secondary_engine &&
+        !thd.variables.show_create_table_skip_secondary_engine &&
         share->tmp_table == NO_TMP_TABLE) {
       packet->append(" SECONDARY_ENGINE=");
       packet->append(share->secondary_engine.str,
@@ -3043,8 +3043,8 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
 
       if (for_show_create_stmt) {
         redact_par =
-            check_table_access(*thd, CREATE_ACL, table_list, false, 1, true) &&
-            check_table_access(*thd, ALTER_ACL, table_list, false, 1, true);
+            check_table_access(thd, CREATE_ACL, table_list, false, 1, true) &&
+            check_table_access(thd, ALTER_ACL, table_list, false, 1, true);
 
         parsed_engine_attr = Json_dom::parse(
             share->engine_attribute.str, share->engine_attribute.length,
@@ -3053,7 +3053,7 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
             parsed_engine_attr->json_type() == enum_json_type::J_OBJECT) {
           engine_attr_obj = down_cast<Json_object *>(parsed_engine_attr.get());
           if (can_use_sql_for_engine_attribute(engine_attr_obj)) {
-            if (generate_sql_from_engine_attribute(*thd, packet, engine_attr_obj,
+            if (generate_sql_from_engine_attribute(thd, packet, engine_attr_obj,
                                                    share->table_name,
                                                    redact_par)) {
               return true;
@@ -3092,8 +3092,8 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
           // TABLE is redacted. Useful for the case of redacted mysqldump
           // result.
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
-              ER_THD(thd, ER_WARN_REDACTED_PRIVILEGES), share->table_name.str);
+              &thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
+              ER_THD(&thd, ER_WARN_REDACTED_PRIVILEGES), share->table_name.str);
 
         } else {
           append_unescaped(packet, engine_attribute->ptr(),
@@ -3109,8 +3109,8 @@ bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
                        share->secondary_engine_attribute.length);
       packet->append(STRING_WITH_LEN(" */"));
     }
-    append_directory(*thd, packet, "DATA", create_info.data_file_name);
-    append_directory(*thd, packet, "INDEX", create_info.index_file_name);
+    append_directory(thd, packet, "DATA", create_info.data_file_name);
+    append_directory(thd, packet, "INDEX", create_info.index_file_name);
   }
   {
     if (table->part_info &&

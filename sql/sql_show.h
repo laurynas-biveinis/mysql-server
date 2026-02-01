@@ -59,7 +59,7 @@ constexpr const size_t PROCESS_LIST_WIDTH{100};
 /* Characters shown for the command in 'information_schema.processlist' */
 constexpr const size_t PROCESS_LIST_INFO_WIDTH{65535};
 
-bool store_create_info(THD *thd, Table_ref *table_list, String *packet,
+bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
                        HA_CREATE_INFO *create_info_arg, bool show_database,
                        bool for_show_create_stmt);
 
