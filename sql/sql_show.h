@@ -406,7 +406,7 @@ class Sql_cmd_show_errors : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_errors() : Sql_cmd_show_noplan(SQLCOM_SHOW_ERRORS) {}
   bool execute_inner(THD *thd) override {
-    return mysqld_show_warnings(thd, 1UL << (uint)Sql_condition::SL_ERROR);
+    return mysqld_show_warnings(*thd, 1UL << (uint)Sql_condition::SL_ERROR);
   }
 };
 
@@ -617,7 +617,7 @@ class Sql_cmd_show_warnings : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_warnings() : Sql_cmd_show_noplan(SQLCOM_SHOW_WARNS) {}
   bool execute_inner(THD *thd) override {
-    return mysqld_show_warnings(thd,
+    return mysqld_show_warnings(*thd,
                                 (1UL << (uint)Sql_condition::SL_NOTE) |
                                     (1UL << (uint)Sql_condition::SL_WARNING) |
                                     (1UL << (uint)Sql_condition::SL_ERROR));

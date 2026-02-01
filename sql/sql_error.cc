@@ -812,14 +812,14 @@ const LEX_CSTRING warning_level_names[] = {{STRING_WITH_LEN("Note")},
   @return error status.
 */
 
-bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
+bool mysqld_show_warnings(THD &thd, ulong levels_to_show) {
   Diagnostics_area new_stmt_da(false);
-  Diagnostics_area *first_da = thd->get_stmt_da();
+  auto *first_da = thd.get_stmt_da();
   bool rc = false;
   DBUG_TRACE;
 
   /* Push new Diagnostics Area, execute statement and pop. */
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
   /*
     Reset the condition counter.
     This statement has just started and has not generated any conditions
@@ -830,21 +830,21 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
   */
   new_stmt_da.reset_statement_cond_count();
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Level", 7));
   field_list.push_back(new Item_return_int("Code", 4, MYSQL_TYPE_LONG));
   field_list.push_back(new Item_empty_string("Message", MYSQL_ERRMSG_SIZE));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     rc = true;
 
-  Query_block *sel = thd->lex->query_block;
-  Query_expression *unit = thd->lex->unit;
+  auto *sel = thd.lex->query_block;
+  auto *unit = thd.lex->unit;
   ulonglong idx = 0;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
 
-  unit->set_limit(thd, sel);
+  unit->set_limit(&thd, sel);
 
   Diagnostics_area::Sql_condition_iterator it = first_da->sql_conditions();
   const Sql_condition *err = nullptr;
@@ -862,10 +862,10 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
                            system_charset_info);
     if (protocol->end_row()) rc = true;
   }
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   if (!rc) {
-    my_eof(*thd);
+    my_eof(thd);
     return false;
   }
 
@@ -875,13 +875,13 @@ bool mysqld_show_warnings(THD *thd, ulong levels_to_show) {
   const char *sqlstate = new_stmt_da.returned_sqlstate();
 
   /* In case of a fatal error, set it into the original DA.*/
-  if (thd->is_fatal_error()) {
+  if (thd.is_fatal_error()) {
     first_da->set_error_status(sql_errno, message, sqlstate);
     return true;
   }
 
   /* Otherwise, just append the new error as a exception condition. */
-  first_da->push_warning(thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
+  first_da->push_warning(&thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
                          message);
   return true;
 }

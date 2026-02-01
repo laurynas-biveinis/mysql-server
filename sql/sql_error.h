@@ -790,7 +790,7 @@ void push_deprecated_warn(THD *thd, const char *old_syntax,
 */
 void push_deprecated_warn_no_replacement(THD *thd, const char *old_syntax);
 
-bool mysqld_show_warnings(THD *thd, ulong levels_to_show);
+bool mysqld_show_warnings(THD &thd, ulong levels_to_show);
 
 size_t convert_error_message(char *to, size_t to_length,
                              const CHARSET_INFO *to_cs, const char *from,
