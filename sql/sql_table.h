@@ -222,7 +222,7 @@ class Table_ddl_hton_notification_guard {
 
   @retval operation outcome, false if no error.
 */
-bool adjust_fk_parents(THD *thd, const char *db, const char *name,
+bool adjust_fk_parents(THD &thd, const char *db, const char *name,
                        bool reload_self,
                        const Foreign_key_parents_invalidator *fk_invalidator);
 

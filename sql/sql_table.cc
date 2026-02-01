@@ -3173,7 +3173,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
 
   if (adjust_fk_children_for_parent_drop(&thd, table->db, table->table_name,
                                          table_def, hton) ||
-      adjust_fk_parents(&thd, table->db, table->table_name, false, nullptr))
+      adjust_fk_parents(thd, table->db, table->table_name, false, nullptr))
     return true;
 
   for (const dd::Foreign_key *fk : table_def->foreign_keys()) {
@@ -10238,14 +10238,14 @@ static bool reload_fk_parents_for_single_table(THD &thd, const char *db,
   return thd.dd_client()->update(table);
 }
 
-bool adjust_fk_parents(THD *thd, const char *db, const char *name,
+bool adjust_fk_parents(THD &thd, const char *db, const char *name,
                        bool reload_self,
                        const Foreign_key_parents_invalidator *fk_invalidator) {
   /*
     Can't reload self in case of e.g. DROP. Otherwise, reload the
     foreign key parents info in case we e.g. un-orphaned a child.
   */
-  if (reload_self && reload_fk_parents_for_single_table(*thd, db, name))
+  if (reload_self && reload_fk_parents_for_single_table(thd, db, name))
     return true;
 
   /*
@@ -10261,7 +10261,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
                0 ||
            my_strcasecmp(table_alias_charset, parent.first.second.c_str(),
                          name) != 0) &&
-          reload_fk_parents_for_single_table(*thd, parent.first.first.c_str(),
+          reload_fk_parents_for_single_table(thd, parent.first.first.c_str(),
                                              parent.first.second.c_str()))
         return true;
     }
@@ -10273,7 +10273,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
     for each parent.
   */
   const dd::Table *table = nullptr;
-  if (thd->dd_client()->acquire(db, name, &table)) return true;
+  if (thd.dd_client()->acquire(db, name, &table)) return true;
 
   assert(table);
 
@@ -10284,7 +10284,7 @@ bool adjust_fk_parents(THD *thd, const char *db, const char *name,
          my_strcasecmp(table_alias_charset, fk->referenced_table_name().c_str(),
                        name) != 0) &&
         reload_fk_parents_for_single_table(
-            *thd, fk->referenced_table_schema_name().c_str(),
+            thd, fk->referenced_table_schema_name().c_str(),
             fk->referenced_table_name().c_str()))
       return true;
   }
@@ -11156,7 +11156,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           if (adjust_fk_children_after_parent_def_change(
                   thd, create_table->db, create_table->table_name,
                   create_info->db_type, new_table, nullptr) ||
-              adjust_fk_parents(thd, create_table->db, create_table->table_name,
+              adjust_fk_parents(*thd, create_table->db, create_table->table_name,
                                 true, nullptr))
             result = true;
         }
@@ -12072,7 +12072,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
         if (adjust_fk_children_after_parent_def_change(
                 thd, table->db, table->table_name, local_create_info.db_type,
                 new_table, nullptr) ||
-            adjust_fk_parents(thd, table->db, table->table_name, true, nullptr))
+            adjust_fk_parents(*thd, table->db, table->table_name, true, nullptr))
           goto err;
       }
     }
@@ -14099,7 +14099,7 @@ static bool adjust_fks_for_complex_alter_table(
       return true;
   }
 
-  return adjust_fk_parents(thd, alter_ctx->new_db, alter_ctx->new_alias, true,
+  return adjust_fk_parents(*thd, alter_ctx->new_db, alter_ctx->new_alias, true,
                            fk_invalidator);
 }
 
@@ -16701,7 +16701,7 @@ bool adjust_fks_for_rename_table(THD *thd, const char *db,
                                                  hton, new_table, nullptr))
     return true;
 
-  if (adjust_fk_parents(thd, new_db, new_table_name, true, nullptr))
+  if (adjust_fk_parents(*thd, new_db, new_table_name, true, nullptr))
     return true;
 
   return false;

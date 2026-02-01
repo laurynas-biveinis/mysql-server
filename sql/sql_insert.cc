@@ -3163,7 +3163,7 @@ bool Query_result_create::send_eof(THD *thd) {
         if (adjust_fk_children_after_parent_def_change(
                 thd, create_table->db, create_table->table_name,
                 create_info->db_type, new_table, nullptr) ||
-            adjust_fk_parents(thd, create_table->db, create_table->table_name,
+            adjust_fk_parents(*thd, create_table->db, create_table->table_name,
                               true, nullptr))
           error = true;
       }
