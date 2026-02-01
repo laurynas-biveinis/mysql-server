@@ -7165,34 +7165,34 @@ static bool open_secondary_engine_tables(THD &thd, uint flags) {
     Updates Query_tables_list::table_count as side-effect.
 */
 
-bool open_tables_for_query(THD *thd, Table_ref *tables, uint flags) {
+bool open_tables_for_query(THD &thd, Table_ref *tables, uint flags) {
   DML_prelocking_strategy prelocking_strategy;
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
   DBUG_TRACE;
 
-  assert(tables == thd->lex->query_tables);
+  assert(tables == thd.lex->query_tables);
 
-  if (open_tables(thd, &tables, &thd->lex->table_count, flags,
+  if (open_tables(&thd, &tables, &thd.lex->table_count, flags,
                   &prelocking_strategy))
     goto end;
 
-  if (open_secondary_engine_tables(*thd, flags)) goto end;
+  if (open_secondary_engine_tables(thd, flags)) goto end;
 
-  if (thd->secondary_engine_optimization() ==
+  if (thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::PRIMARY_TENTATIVELY &&
-      thd->lex->has_external_tables()) {
+      thd.lex->has_external_tables()) {
     /* Avoid materializing parts of result in primary engine
      * during the PRIMARY_TENTATIVELY optimization phase
      * if there are external tables since this can
      * take a long time compared to the execution of the query
      * in the secondary engine and it's wasted work if we end up
      * executing the query in the secondary engine. */
-    thd->lex->add_statement_options(OPTION_NO_CONST_TABLES |
-                                    OPTION_NO_SUBQUERY_DURING_OPTIMIZATION);
+    thd.lex->add_statement_options(OPTION_NO_CONST_TABLES |
+                                   OPTION_NO_SUBQUERY_DURING_OPTIMIZATION);
   }
 
-  thd->lex->set_using_secondary_engine(
-      thd->secondary_engine_optimization() ==
+  thd.lex->set_using_secondary_engine(
+      thd.secondary_engine_optimization() ==
       Secondary_engine_optimization::SECONDARY);
 
   return false;
@@ -7203,12 +7203,12 @@ end:
     table on the fly, and thus mustn't manipulate with the
     transaction of the enclosing statement.
   */
-  assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT) ||
-         (thd->state_flags & Open_tables_state::BACKUPS_AVAIL) ||
-         thd->in_sub_stmt);
-  close_thread_tables(*thd);
+  assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT) ||
+         (thd.state_flags & Open_tables_state::BACKUPS_AVAIL) ||
+         thd.in_sub_stmt);
+  close_thread_tables(thd);
   /* Don't keep locks for a failed statement. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
 
   return true; /* purecov: inspected */
 }

@@ -2677,7 +2677,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
       class LEX_COLUMN *column;
       List_iterator<LEX_COLUMN> column_iter(columns);
 
-      if (open_tables_for_query(&thd, table_list, 0)) return true;
+      if (open_tables_for_query(thd, table_list, 0)) return true;
 
       if (table_list->is_view() &&
           !table_list->derived_query_expression()->is_prepared()) {

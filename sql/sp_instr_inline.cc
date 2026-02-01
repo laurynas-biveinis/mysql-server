@@ -604,7 +604,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
     parse_sql(*thd, &parser_state, nullptr);
 
     if (thd->lex->query_tables != nullptr &&
-        open_tables_for_query(thd, thd->lex->query_tables, 0)) {
+        open_tables_for_query(*thd, thd->lex->query_tables, 0)) {
       if (thd->is_error()) {
         err_reason.append(thd->get_stmt_da()->message_text());
       }
@@ -1246,7 +1246,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
       reuse the privileges already checked via the original view.
       In all other cases, explicitly re-check table access.
     */
-    open_tables_for_query(thd, thd->lex->query_tables, 0);
+    open_tables_for_query(*thd, thd->lex->query_tables, 0);
 
     if (lex_orig->query_tables->is_view() &&
         !thd->lex->query_tables->is_view() &&

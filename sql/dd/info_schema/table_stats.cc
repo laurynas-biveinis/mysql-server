@@ -734,7 +734,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
 
   bool open_result;
   open_result = open_tables_for_query(
-      thd, table_list,
+      *thd, table_list,
       MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL);
 
   thd->pop_internal_handler();

@@ -331,7 +331,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
 
     auto cleanup_se_guard = create_scope_guard(
         [lex] { lex->set_secondary_engine_execution_context(nullptr); });
-    if (open_tables_for_query(thd, lex->query_tables, false)) return true;
+    if (open_tables_for_query(*thd, lex->query_tables, false)) return true;
 
     // If the query was prepared for execution on a different engine than the
     // engine chosen at execution, it must be reprepared.

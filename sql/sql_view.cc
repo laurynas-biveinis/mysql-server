@@ -494,7 +494,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
   }
 
   /* Not required to lock any tables. */
-  if (open_tables_for_query(&thd, lex->query_tables, 0)) {
+  if (open_tables_for_query(thd, lex->query_tables, 0)) {
     view = lex->unlink_first_table(&link_to_local);
     res = true;
     goto err;

@@ -1015,7 +1015,7 @@ static bool mysql_test_set_fields(THD &thd,
       check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true; /* purecov: inspected */
 
-  if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))
+  if (open_tables_for_query(thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL))
     return true; /* purecov: inspected */
 
   thd.lex->set_using_hypergraph_optimizer(
@@ -1083,7 +1083,7 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
     if (!(lex->create_info->options & HA_LEX_CREATE_TMP_TABLE))
       create_table->open_type = OT_BASE_ONLY;
 
-    if (open_tables_for_query(thd, lex->query_tables,
+    if (open_tables_for_query(*thd, lex->query_tables,
                               MYSQL_OPEN_FORCE_SHARED_MDL))
       return true;
 
@@ -1111,7 +1111,7 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
       we validate metadata of all CREATE TABLE statements,
       which keeps metadata validation code simple.
     */
-    if (open_tables_for_query(thd, lex->query_tables,
+    if (open_tables_for_query(*thd, lex->query_tables,
                               MYSQL_OPEN_FORCE_SHARED_MDL))
       return true;
 
@@ -1157,7 +1157,7 @@ static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
   */
   if (open_temporary_tables(thd, tables)) goto err;
 
-  if (open_tables_for_query(&thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL)) goto err;
+  if (open_tables_for_query(thd, tables, MYSQL_OPEN_FORCE_SHARED_MDL)) goto err;
 
   lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
 

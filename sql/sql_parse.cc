@@ -3829,7 +3829,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
                              false))
         goto error;
 
-      if (open_tables_for_query(&thd, all_tables, false)) goto error;
+      if (open_tables_for_query(thd, all_tables, false)) goto error;
       if (!thd.stmt_arena->is_regular() &&
           (thd.stmt_arena->get_state() == Query_arena::STMT_PREPARED ||
            thd.stmt_arena->get_state() == Query_arena::STMT_EXECUTED)) {

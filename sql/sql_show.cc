@@ -1388,7 +1388,7 @@ bool mysqld_show_create_db(THD &thd, char *dbname,
 void mysqld_list_fields(THD &thd, Table_ref *table_list, const char *wild) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: %s", table_list->table_name));
-  if (open_tables_for_query(&thd, table_list,
+  if (open_tables_for_query(thd, table_list,
                             MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL))
     return;
   if (table_list->is_view_or_derived()) {
@@ -4510,7 +4510,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
 
   if (!result)
     result = open_tables_for_query(
-        thd, table_list,
+        *thd, table_list,
         MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL |
             (can_deadlock ? MYSQL_OPEN_FAIL_ON_MDL_CONFLICT : 0));
 

@@ -553,7 +553,7 @@ bool Sql_cmd_dml::prepare(THD *thd) {
     LOCK TABLES WRITE and global read lock.
   */
   if (open_tables_for_query(
-          thd, lex->query_tables,
+          *thd, lex->query_tables,
           needs_explicit_preparation() ? MYSQL_OPEN_FORCE_SHARED_MDL : 0)) {
     if (thd->is_error())  // @todo - dictionary code should be fixed
       goto err;
@@ -732,7 +732,7 @@ bool Sql_cmd_dml::execute(THD *thd) {
     */
     cleanup(thd);
     const bool prepared_for_secondary_engine = lex->using_secondary_engine();
-    if (open_tables_for_query(thd, lex->query_tables, 0)) goto err;
+    if (open_tables_for_query(*thd, lex->query_tables, 0)) goto err;
 #ifndef NDEBUG
     if (sql_command_code() == SQLCOM_SELECT)
       DEBUG_SYNC(thd, "after_table_open");

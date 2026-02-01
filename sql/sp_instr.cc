@@ -358,7 +358,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
       return true;
     }
   }
-  if (open_tables_for_query(thd, m_lex->query_tables, 0)) {
+  if (open_tables_for_query(*thd, m_lex->query_tables, 0)) {
     return true;
   }
   if (lock_tables(thd, m_lex->query_tables, m_lex->table_count, 0)) {
