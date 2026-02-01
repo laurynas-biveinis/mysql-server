@@ -4241,14 +4241,14 @@ int mysql_execute_command(THD *thd, bool first_level) {
       [[fallthrough]];
     case SQLCOM_FLUSH: {
       int write_to_binlog;
-      if (is_reload_request_denied(thd, lex->type)) goto error;
+      if (is_reload_request_denied(*thd, lex->type)) goto error;
 
       if (first_table && lex->type & REFRESH_READ_LOCK) {
         /* Check table-level privileges. */
         if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
-        if (flush_tables_with_read_lock(thd, all_tables)) goto error;
+        if (flush_tables_with_read_lock(*thd, all_tables)) goto error;
         my_ok(*thd);
         break;
       } else if (first_table && lex->type & REFRESH_FOR_EXPORT) {
@@ -4256,7 +4256,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
-        if (flush_tables_for_export(thd, all_tables)) goto error;
+        if (flush_tables_for_export(*thd, all_tables)) goto error;
         my_ok(*thd);
         break;
       }

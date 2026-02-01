@@ -71,14 +71,14 @@
   @retval false if granted
   @retval true if denied
 */
-bool is_reload_request_denied(THD *thd, unsigned long op_type) {
+bool is_reload_request_denied(THD &thd, unsigned long op_type) {
   DBUG_TRACE;
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   /*
     First check RELOAD and stop if it's granted.
     No need to pass DB since it's a global priv
   */
-  if (sctx->check_access(RELOAD_ACL, thd->db().str ? thd->db().str : "", true))
+  if (sctx->check_access(RELOAD_ACL, thd.db().str ? thd.db().str : "", true))
     return false;
 
   if ((op_type & REFRESH_GRANT) &&
@@ -118,7 +118,7 @@ bool is_reload_request_denied(THD *thd, unsigned long op_type) {
   if (!op_type) return false;
 
   /* check again for remaining privs, if any */
-  return check_global_access(*thd, RELOAD_ACL);
+  return check_global_access(thd, RELOAD_ACL);
 }
 
 /**
@@ -455,7 +455,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
   are implicitly flushed (lose their position).
 */
 
-bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
+bool flush_tables_with_read_lock(THD &thd, Table_ref *all_tables) {
   Lock_tables_prelocking_strategy lock_tables_prelocking_strategy;
   Table_ref *table_list;
 
@@ -464,7 +464,7 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
     been committed implicitly.
   */
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     goto error;
   }
@@ -474,17 +474,17 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
     IX and database-scope IX locks on the tables as this will make
     this statement incompatible with FLUSH TABLES WITH READ LOCK.
   */
-  if (lock_table_names(thd, all_tables, nullptr,
-                       thd->variables.lock_wait_timeout,
+  if (lock_table_names(&thd, all_tables, nullptr,
+                       thd.variables.lock_wait_timeout,
                        MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK))
     goto error;
 
-  DEBUG_SYNC(thd, "flush_tables_with_read_lock_after_acquire_locks");
+  DEBUG_SYNC(&thd, "flush_tables_with_read_lock_after_acquire_locks");
 
   for (table_list = all_tables; table_list;
        table_list = table_list->next_global) {
     /* Request removal of table from cache. */
-    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table_list->db,
+    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table_list->db,
                      table_list->table_name, false);
     /* Reset ticket to satisfy asserts in open_tables(). */
     table_list->mdl_request.ticket = nullptr;
@@ -500,12 +500,12 @@ bool flush_tables_with_read_lock(THD *thd, Table_ref *all_tables) {
     acquire SNW locks to ensure that they can be locked for
     read without further waiting.
   */
-  if (open_and_lock_tables(thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
+  if (open_and_lock_tables(&thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
                            &lock_tables_prelocking_strategy) ||
-      thd->locked_tables_list.init_locked_tables(thd)) {
+      thd.locked_tables_list.init_locked_tables(&thd)) {
     goto error;
   }
-  thd->variables.option_bits |= OPTION_TABLE_LOCK;
+  thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
   /*
     We don't downgrade MDL_SHARED_NO_WRITE here as the intended
@@ -538,7 +538,7 @@ error:
   @retval true   Error
 */
 
-bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
+bool flush_tables_for_export(THD &thd, Table_ref *all_tables) {
   Lock_tables_prelocking_strategy lock_tables_prelocking_strategy;
 
   /*
@@ -546,7 +546,7 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
     been committed implicitly.
   */
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
@@ -560,13 +560,13 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
     for the same table possible, which creates race between
     creation/deletion of metadata file.
   */
-  if (open_and_lock_tables(thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
+  if (open_and_lock_tables(&thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
                            &lock_tables_prelocking_strategy)) {
     return true;
   }
 
   // Check if all storage engines support FOR EXPORT.
-  for (Table_ref *table_list = all_tables; table_list;
+  for (auto *table_list = all_tables; table_list;
        table_list = table_list->next_global) {
     if (!(table_list->table->file->ha_table_flags() & HA_CAN_EXPORT)) {
       my_error(ER_ILLEGAL_HA, MYF(0), table_list->table_name);
@@ -575,10 +575,10 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
   }
 
   // Notify the storage engines that the tables should be made ready for export.
-  for (Table_ref *table_list = all_tables; table_list;
+  for (auto *table_list = all_tables; table_list;
        table_list = table_list->next_global) {
-    handler *handler_file = table_list->table->file;
-    int error = handler_file->ha_extra(HA_EXTRA_EXPORT);
+    auto *handler_file = table_list->table->file;
+    auto error = handler_file->ha_extra(HA_EXTRA_EXPORT);
     if (error) {
       handler_file->print_error(error, MYF(0));
       return true;
@@ -586,8 +586,8 @@ bool flush_tables_for_export(THD *thd, Table_ref *all_tables) {
   }
 
   // Enter LOCKED TABLES mode.
-  if (thd->locked_tables_list.init_locked_tables(thd)) return true;
-  thd->variables.option_bits |= OPTION_TABLE_LOCK;
+  if (thd.locked_tables_list.init_locked_tables(&thd)) return true;
+  thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
   return false;
 }
