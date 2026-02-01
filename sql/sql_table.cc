@@ -11471,7 +11471,7 @@ static bool alter_table_drop_histograms(THD &thd, Table_ref *table,
   @return true     Error
 */
 
-bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
+bool mysql_rename_table(THD &thd, handlerton *base, const char *old_db,
                         const char *old_name, const char *old_fk_db,
                         const char *old_fk_name, const dd::Schema &new_schema,
                         const char *new_db, const char *new_name, uint flags) {
@@ -11506,18 +11506,18 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     return true;
   }
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Table *from_table_def = nullptr;
   dd::Table *to_table_def = nullptr;
 
-  if (thd->dd_client()->acquire(old_db, old_name, &from_table_def) ||
-      thd->dd_client()->acquire_for_modification(old_db, old_name,
+  if (thd.dd_client()->acquire(old_db, old_name, &from_table_def) ||
+      thd.dd_client()->acquire_for_modification(old_db, old_name,
                                                  &to_table_def))
     return true;
 
   Table_ddl_hton_notification_guard notification_guard{
-      thd,
-      &(thd->lex->query_block->get_table_list()->mdl_request.key),
+      &thd,
+      &(thd.lex->query_block->get_table_list()->mdl_request.key),
       ha_ddl_type::HA_RENAME_DDL,
       old_db,
       old_name,
@@ -11534,9 +11534,9 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
       !(flags & FN_IS_TMP)) {
     LEX_CSTRING secondary_engine;
     from_table_def->options().get("secondary_engine", &secondary_engine,
-                                  thd->mem_root);
+                                  thd.mem_root);
 
-    if (!ha_secondary_engine_supports_ddl(thd, secondary_engine)) {
+    if (!ha_secondary_engine_supports_ddl(&thd, secondary_engine)) {
       my_error(ER_SECONDARY_ENGINE_DDL, MYF(0));
       return true;
     }
@@ -11566,7 +11566,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     (as they have table_name<SE-specific or default suffix>#### format).
   */
   if (!(flags & NO_FK_RENAME) &&
-      dd::rename_foreign_keys(*thd, old_db, old_fk_name, base, new_db,
+      dd::rename_foreign_keys(thd, old_db, old_fk_name, base, new_db,
                               to_table_def))
     return true;
 
@@ -11580,7 +11580,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
                        : get_new_handler((TABLE_SHARE *)nullptr,
                                          from_table_def->partition_type() !=
                                              dd::Table::PT_NONE,
-                                         thd->mem_root, base));
+                                         thd.mem_root, base));
   if (!file) {
     my_error(ER_STORAGE_ENGINE_NOT_LOADED, MYF(0), old_db, old_name);
     return true;
@@ -11615,17 +11615,17 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     Temporarily disable foreign key checks, if requested, while the
     handler is involved.
   */
-  const ulonglong save_bits = thd->variables.option_bits;
+  const ulonglong save_bits = thd.variables.option_bits;
   if (flags & NO_FK_CHECKS)
-    thd->variables.option_bits |= OPTION_NO_FOREIGN_KEY_CHECKS;
+    thd.variables.option_bits |= OPTION_NO_FOREIGN_KEY_CHECKS;
 
   Rename_table_error_handler error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   const int error =
       file->ha_rename_table(from_base, to_base, from_table_def, to_table_def);
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
-  thd->variables.option_bits = save_bits;
+  thd.variables.option_bits = save_bits;
 
   if (error != 0) {
     if (error == HA_ERR_WRONG_COMMAND)
@@ -11651,7 +11651,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     supporting atomic DDL. And for engines which can't do atomic DDL in
     either case there are scenarios in which DD and SE get out of sync.
   */
-  bool result = thd->dd_client()->update(to_table_def);
+  bool result = thd.dd_client()->update(to_table_def);
 
   /*
     Only rename histograms when this isn't a rename for temporary names
@@ -11662,11 +11662,11 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
     That case is handled in the function mysql_alter_table.
   */
   if (!result && !((flags & FN_TO_IS_TMP) || (flags & FN_FROM_IS_TMP))) {
-    result = rename_histograms(*thd, old_db, old_name, new_db, new_name);
+    result = rename_histograms(thd, old_db, old_name, new_db, new_name);
   }
 
   if (!(flags & NO_DD_COMMIT))
-    result = trans_intermediate_ddl_commit(*thd, result);
+    result = trans_intermediate_ddl_commit(thd, result);
 
   if (result) {
     /*
@@ -14767,7 +14767,7 @@ static bool mysql_inplace_alter_table(
   // Rename altered table if requested.
   if (alter_ctx->is_table_renamed()) {
     if (mysql_rename_table(
-            thd, db_type, alter_ctx->db, alter_ctx->table_name, alter_ctx->db,
+            *thd, db_type, alter_ctx->db, alter_ctx->table_name, alter_ctx->db,
             alter_ctx->table_name, new_schema, alter_ctx->new_db,
             alter_ctx->new_alias,
             ((db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) ? NO_DD_COMMIT : 0))) {
@@ -16874,7 +16874,7 @@ static bool simple_rename_or_index_change(
       error = -1;
 
     if (!error) {
-      if (mysql_rename_table(thd, old_db_type, alter_ctx->db,
+      if (mysql_rename_table(*thd, old_db_type, alter_ctx->db,
                              alter_ctx->table_name, alter_ctx->db,
                              alter_ctx->table_name, new_schema,
                              alter_ctx->new_db, alter_ctx->new_alias,
@@ -18897,7 +18897,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
   }
 
-  if (mysql_rename_table(thd, old_db_type, alter_ctx.db, alter_ctx.table_name,
+  if (mysql_rename_table(*thd, old_db_type, alter_ctx.db, alter_ctx.table_name,
                          alter_ctx.db, alter_ctx.table_name, *schema,
                          alter_ctx.db, backup_name,
                          FN_TO_IS_TMP | (atomic_replace ? NO_DD_COMMIT : 0) |
@@ -18956,7 +18956,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   // Rename the new table to the correct name.
   if (mysql_rename_table(
-          thd, new_db_type, alter_ctx.new_db, alter_ctx.tmp_name, alter_ctx.db,
+          *thd, new_db_type, alter_ctx.new_db, alter_ctx.tmp_name, alter_ctx.db,
           alter_ctx.table_name, *new_schema, alter_ctx.new_db,
           alter_ctx.new_alias,
           (FN_FROM_IS_TMP |
@@ -19002,7 +19002,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       uint retries = 20;
       while (retries-- &&
              mysql_rename_table(
-                 thd, old_db_type, alter_ctx.db, backup_name, alter_ctx.db,
+                 *thd, old_db_type, alter_ctx.db, backup_name, alter_ctx.db,
                  backup_name, *schema, alter_ctx.db, alter_ctx.alias,
                  FN_FROM_IS_TMP | NO_FK_CHECKS | NO_FK_RENAME | NO_CC_RENAME))
         ;

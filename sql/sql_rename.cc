@@ -792,7 +792,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
         If renaming fails, my_error() has already been called
       */
       if (mysql_rename_table(
-              &thd, hton, ren_table->db, old_alias, ren_table->db, old_alias,
+              thd, hton, ren_table->db, old_alias, ren_table->db, old_alias,
               *to_schema, new_db, new_alias,
               ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) ? NO_DD_COMMIT : 0)) ||
           ((hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&

@@ -480,7 +480,7 @@ bool mysql_recreate_table(THD &thd, Table_ref *table_list, bool table_copy);
 bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
                              HA_CREATE_INFO *create_info, uint open_flags = 0,
                              bool skip_post_ddl_operations = false);
-bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
+bool mysql_rename_table(THD &thd, handlerton *base, const char *old_db,
                         const char *old_name, const char *old_fk_db,
                         const char *old_fk_name, const dd::Schema &new_schema,
                         const char *new_db, const char *new_name, uint flags);
