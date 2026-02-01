@@ -5400,7 +5400,7 @@ String *Item_func_get_jdv_property_key_value::val_str(String *str) {
   uint nt = 0;
   if (!thd->mdl_context.acquire_lock(&table_request,
                                      thd->variables.lock_wait_timeout) &&
-      !open_tables(thd, &trp, &nt, MYSQL_OPEN_FORCE_SHARED_MDL)) {
+      !open_tables(*thd, &trp, &nt, MYSQL_OPEN_FORCE_SHARED_MDL)) {
     assert(trp->jdv_content_tree != nullptr);
     null_value = false;
     jdv::get_i_s_properties(trp->jdv_content_tree, key_ptr->c_ptr_safe(), str);

@@ -10944,7 +10944,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
     To check the existence of table, lock of type "S" is obtained on the table
     and then it is upgraded to "X" if table does not exists.
   */
-  if (open_tables(thd, &thd->lex->query_tables, &not_used, 0) ||
+  if (open_tables(*thd, &thd->lex->query_tables, &not_used, 0) ||
       thd->decide_logging_format(thd->lex->query_tables)) {
     result = true;
     goto end;
@@ -11741,7 +11741,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     CREATE LIKE needs to have the logging format determined if in
     MIXED mode and creating LIKE a TEMP table.
   */
-  if (open_tables(thd, &thd->lex->query_tables, &not_used, open_flags) ||
+  if (open_tables(*thd, &thd->lex->query_tables, &not_used, open_flags) ||
       thd->decide_logging_format(thd->lex->query_tables))
     return true;
   src_table->table->use_all_columns();
@@ -17390,7 +17390,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   DEBUG_SYNC(thd, "alter_table_before_open_tables");
   uint tables_opened;
-  bool error = open_tables(thd, &table_list, &tables_opened, 0,
+  bool error = open_tables(*thd, &table_list, &tables_opened, 0,
                            &alter_prelocking_strategy);
 
   DEBUG_SYNC(thd, "alter_opened_table");

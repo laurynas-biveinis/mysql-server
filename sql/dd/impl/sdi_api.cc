@@ -204,7 +204,7 @@ bool Import_target::store_in_dd(THD &thd) const {
         (*level) = Sql_condition::SL_WARNING;
         return false;
       },
-      [&]() { return open_tables(&thd, &tlp, &dummy, 0); });
+      [&]() { return open_tables(thd, &tlp, &dummy, 0); });
 
   close_thread_tables(thd);
 

@@ -433,7 +433,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
 
   uint counter;
   // Acquire MDL lock on table, BACKUP_LOCK and GLOBAL lock objects.
-  if (open_tables(thd, &table_ref, &counter, 0)) {
+  if (open_tables(*thd, &table_ref, &counter, 0)) {
     return true;
   }
 
@@ -641,14 +641,14 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
   Open the table after truncate. Here we open the destination table, on which
   we already have an exclusive metadata lock.
   */
-  if (open_tables(thd, &table_ref, &counter, MYSQL_OPEN_HAS_MDL_LOCK)) {
+  if (open_tables(*thd, &table_ref, &counter, MYSQL_OPEN_HAS_MDL_LOCK)) {
     my_error(ER_INTERNAL_ERROR, MYF(0), "BULK LOAD: open_tables failed");
     success = false;
     return true;
   }
 
   if (m_non_empty_table && !info.m_is_dryrun) {
-    new_table_opened = !open_tables(thd, &new_table_ref_ptr, &counter,
+    new_table_opened = !open_tables(*thd, &new_table_ref_ptr, &counter,
                                     MYSQL_OPEN_HAS_MDL_LOCK);
     if (!new_table_opened) {
       my_error(ER_INTERNAL_ERROR, MYF(0),

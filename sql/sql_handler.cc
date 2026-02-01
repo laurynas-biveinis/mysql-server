@@ -258,7 +258,7 @@ static bool mysql_ha_open_table(THD &thd, Table_ref *hash_tables) {
   assert(!hash_tables->table || is_temporary_table(hash_tables));
 
   uint counter;
-  bool error = open_tables(&thd, &hash_tables, &counter, 0);
+  bool error = open_tables(thd, &hash_tables, &counter, 0);
 
   if (!error &&
       !(hash_tables->table->file->ha_table_flags() & HA_CAN_SQL_HANDLER)) {

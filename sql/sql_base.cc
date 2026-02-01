@@ -6005,7 +6005,7 @@ static bool set_non_locking_read_for_ACL_table(THD &thd, Table_ref *tl,
   @retval  true   Error, reported.
 */
 
-bool open_tables(THD *thd, Table_ref **start, uint *counter, uint flags,
+bool open_tables(THD &thd, Table_ref **start, uint *counter, uint flags,
                  Prelocking_strategy *prelocking_strategy) {
   /*
     We use pointers to "next_global" member in the last processed
@@ -6018,7 +6018,7 @@ bool open_tables(THD *thd, Table_ref **start, uint *counter, uint flags,
   TABLE *old_table;
   Sroutine_hash_entry **sroutine_to_open;
   Table_ref *tables;
-  Open_table_context ot_ctx(thd, flags);
+  Open_table_context ot_ctx(&thd, flags);
   bool error = false;
   bool some_routine_modifies_data = false;
   bool has_prelocking_list;
@@ -6026,7 +6026,7 @@ bool open_tables(THD *thd, Table_ref **start, uint *counter, uint flags,
   bool audit_notified = false;
 
   // Property of having external tables is always set in this function:
-  thd->lex->reset_has_external_tables();
+  thd.lex->reset_has_external_tables();
 
 restart:
   /*
@@ -6037,16 +6037,16 @@ restart:
     the current session (i.e. to avoid having a DDL blocked by HANDLERs
     opened for a long time).
   */
-  if (!thd->handler_tables_hash.empty()) mysql_ha_flush(*thd);
+  if (!thd.handler_tables_hash.empty()) mysql_ha_flush(thd);
 
-  has_prelocking_list = thd->lex->requires_prelocking();
+  has_prelocking_list = thd.lex->requires_prelocking();
   table_to_open = start;
   old_table = *table_to_open ? (*table_to_open)->table : nullptr;
-  sroutine_to_open = &thd->lex->sroutines_list.first;
+  sroutine_to_open = &thd.lex->sroutines_list.first;
   *counter = 0;
 
-  if (!(thd->state_flags & Open_tables_state::SYSTEM_TABLES))
-    THD_STAGE_INFO(thd, stage_opening_tables);
+  if (!(thd.state_flags & Open_tables_state::SYSTEM_TABLES))
+    THD_STAGE_INFO(&thd, stage_opening_tables);
 
   /*
     If we are executing LOCK TABLES statement or a DDL statement
@@ -6064,25 +6064,25 @@ restart:
   */
   if (!(flags & (MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_OPEN_FORCE_SHARED_MDL |
                  MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL))) {
-    if (thd->locked_tables_mode) {
+    if (thd.locked_tables_mode) {
       /*
         Under LOCK TABLES, we can't acquire new locks, so we instead
         need to check if appropriate locks were pre-acquired.
       */
-      auto *end_table = thd->lex->first_not_own_table();
-      if (open_tables_check_upgradable_mdl(*thd, *start, end_table) ||
-          acquire_backup_lock_in_lock_tables_mode(*thd, *start, end_table)) {
+      auto *end_table = thd.lex->first_not_own_table();
+      if (open_tables_check_upgradable_mdl(thd, *start, end_table) ||
+          acquire_backup_lock_in_lock_tables_mode(thd, *start, end_table)) {
         error = true;
         goto err;
       }
     } else {
       Table_ref *table;
-      if (lock_table_names(thd, *start, thd->lex->first_not_own_table(),
+      if (lock_table_names(&thd, *start, thd.lex->first_not_own_table(),
                            ot_ctx.get_timeout(), flags)) {
         error = true;
         goto err;
       }
-      for (table = *start; table && table != thd->lex->first_not_own_table();
+      for (table = *start; table && table != thd.lex->first_not_own_table();
            table = table->next_global) {
         if (table->mdl_request.is_ddl_or_lock_tables_lock_request() ||
             table->open_strategy == Table_ref::OPEN_FOR_CREATE)
@@ -6096,7 +6096,7 @@ restart:
     elements in prelocking list/set.
   */
   while (*table_to_open ||
-         (thd->locked_tables_mode <= LTM_LOCK_TABLES && *sroutine_to_open)) {
+         (thd.locked_tables_mode <= LTM_LOCK_TABLES && *sroutine_to_open)) {
     /*
       For every table in the list of tables to open, try to find or open
       a table.
@@ -6104,7 +6104,7 @@ restart:
     for (tables = *table_to_open; tables;
          table_to_open = &tables->next_global, tables = tables->next_global) {
       old_table = (*table_to_open)->table;
-      error = open_and_process_table(*thd, thd->lex, tables, counter,
+      error = open_and_process_table(thd, thd.lex, tables, counter,
                                      prelocking_strategy, has_prelocking_list,
                                      &ot_ctx);
 
@@ -6125,7 +6125,7 @@ restart:
             have failed to open since closing tables can trigger removal of
             elements from the table list (if MERGE tables are involved),
           */
-          close_tables_for_reopen(*thd, start, ot_ctx.start_of_statement_svp());
+          close_tables_for_reopen(thd, start, ot_ctx.start_of_statement_svp());
 
           /*
             Here we rely on the fact that 'tables' still points to the valid
@@ -6135,7 +6135,7 @@ restart:
           if (ot_ctx.recover_from_failed_open()) goto err;
 
           /* Re-open temporary tables after close_tables_for_reopen(). */
-          if (open_temporary_tables(*thd, *start)) goto err;
+          if (open_temporary_tables(thd, *start)) goto err;
 
           error = false;
           goto restart;
@@ -6143,14 +6143,14 @@ restart:
         goto err;
       }
 
-      DEBUG_SYNC(thd, "open_tables_after_open_and_process_table");
+      DEBUG_SYNC(&thd, "open_tables_after_open_and_process_table");
     }
 
     /*
       Iterate through set of tables and generate table access audit events.
     */
     if (!audit_notified &&
-        mysql_event_tracking_table_access_notify(thd, *start)) {
+        mysql_event_tracking_table_access_notify(&thd, *start)) {
       error = true;
       goto err;
     }
@@ -6171,7 +6171,7 @@ restart:
       list, we still need to call open_and_process_routine() to take
       MDL locks on the routines.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
       bool routine_modifies_data;
       /*
         Process elements of the prelocking set which are present there
@@ -6185,25 +6185,25 @@ restart:
       for (Sroutine_hash_entry *rt = *sroutine_to_open; rt;
            sroutine_to_open = &rt->next, rt = rt->next) {
         bool need_prelocking = false;
-        Table_ref **save_query_tables_last = thd->lex->query_tables_last;
+        Table_ref **save_query_tables_last = thd.lex->query_tables_last;
 
         error = open_and_process_routine(
-            thd, thd->lex, rt, prelocking_strategy, has_prelocking_list,
+            &thd, thd.lex, rt, prelocking_strategy, has_prelocking_list,
             &ot_ctx, &need_prelocking, &routine_modifies_data);
 
-        if (need_prelocking && !thd->lex->requires_prelocking())
-          thd->lex->mark_as_requiring_prelocking(save_query_tables_last);
+        if (need_prelocking && !thd.lex->requires_prelocking())
+          thd.lex->mark_as_requiring_prelocking(save_query_tables_last);
 
-        if (need_prelocking && !*start) *start = thd->lex->query_tables;
+        if (need_prelocking && !*start) *start = thd.lex->query_tables;
 
         if (error) {
           if (ot_ctx.can_recover_from_failed_open()) {
-            close_tables_for_reopen(*thd, start,
+            close_tables_for_reopen(thd, start,
                                     ot_ctx.start_of_statement_svp());
             if (ot_ctx.recover_from_failed_open()) goto err;
 
             /* Re-open temporary tables after close_tables_for_reopen(). */
-            if (open_temporary_tables(*thd, *start)) goto err;
+            if (open_temporary_tables(thd, *start)) goto err;
 
             error = false;
             goto restart;
@@ -6224,18 +6224,18 @@ restart:
 
   /* Accessing data in XA_IDLE or XA_PREPARED is not allowed. */
   if (*start &&
-      (thd->get_transaction()->xid_state()->check_xa_idle_or_prepared(true) ||
-       thd->get_transaction()->xid_state()->xa_trans_rolled_back()))
+      (thd.get_transaction()->xid_state()->check_xa_idle_or_prepared(true) ||
+       thd.get_transaction()->xid_state()->xa_trans_rolled_back()))
     return true;
 
   /*
    If some routine is modifying the table then the statement is not read only.
    If timer is enabled then resetting the timer in this case.
   */
-  if (thd->timer && some_routine_modifies_data) {
-    reset_statement_timer(*thd);
-    push_warning(thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
-                 ER_THD(thd, ER_NON_RO_SELECT_DISABLE_TIMER));
+  if (thd.timer && some_routine_modifies_data) {
+    reset_statement_timer(thd);
+    push_warning(&thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
+                 ER_THD(&thd, ER_NON_RO_SELECT_DISABLE_TIMER));
   }
 
   for (tables = *start; tables; tables = tables->next_global) {
@@ -6244,10 +6244,10 @@ restart:
     /*
       This is to block below scenario where a normal view references a JDV.
     */
-    if (thd->lex->create_view_type == enum_view_type::SQL_VIEW ||
+    if (thd.lex->create_view_type == enum_view_type::SQL_VIEW ||
         tables->top_table() != tables) {
-      if (thd->lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+      if (thd.lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) {
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_JDV_CANNOT_BE_USED_WITH,
                             tables->get_table_name(), "a normal SQL view.");
         continue;
@@ -6257,7 +6257,7 @@ restart:
       return true;
     }
 
-    if (jdv::is_prepare_required(*thd, tables) && jdv::prepare(*thd, tables))
+    if (jdv::is_prepare_required(thd, tables) && jdv::prepare(thd, tables))
       return true;
   }
 
@@ -6293,12 +6293,12 @@ restart:
     if (tbl != nullptr && tbl->s->has_secondary_engine() &&
         ha_check_storage_engine_flag(tbl->s->db_type(),
                                      HTON_SUPPORTS_EXTERNAL_SOURCE)) {
-      thd->lex->set_has_external_tables();
+      thd.lex->set_has_external_tables();
     }
 
     if (tbl != nullptr && tbl->s->has_secondary_engine() &&
         is_temporary_table(tables)) {
-      thd->lex->set_execute_only_in_secondary_engine(true,
+      thd.lex->set_execute_only_in_secondary_engine(true,
                                                      TEMPORARY_TABLE_USAGE);
     }
 
@@ -6320,21 +6320,21 @@ restart:
     if (tables->lock_descriptor().type == TL_READ_WITH_SHARED_LOCKS &&
         tables->open_for_fk_name == nullptr &&
         !(flags & MYSQL_OPEN_FORCE_SHARED_MDL) &&
-        is_acl_table_in_non_LTM(tables, thd->locked_tables_mode)) {
+        is_acl_table_in_non_LTM(tables, thd.locked_tables_mode)) {
       tables->set_lock({TL_READ_DEFAULT, THR_DEFAULT});
       issue_warning_on_skipping_row_lock = true;
     }
 
     /* Set appropriate TABLE::lock_type. */
     if (tbl && tables->lock_descriptor().type != TL_UNLOCK &&
-        !thd->locked_tables_mode) {
+        !thd.locked_tables_mode) {
       if (tables->lock_descriptor().type == TL_WRITE_DEFAULT)
-        tbl->reginfo.lock_type = thd->update_lock_default;
+        tbl->reginfo.lock_type = thd.update_lock_default;
       else if (tables->lock_descriptor().type == TL_WRITE_CONCURRENT_DEFAULT)
-        tables->table->reginfo.lock_type = thd->insert_lock_default;
+        tables->table->reginfo.lock_type = thd.insert_lock_default;
       else if (tables->lock_descriptor().type == TL_READ_DEFAULT)
         tbl->reginfo.lock_type = read_lock_type_for_table(
-            *thd, thd->lex, tables, some_routine_modifies_data);
+            thd, thd.lex, tables, some_routine_modifies_data);
       else
         tbl->reginfo.lock_type = tables->lock_descriptor().type;
     }
@@ -6351,7 +6351,7 @@ restart:
     }
 
     // Setup lock type for DD tables used under I_S view.
-    if (set_non_locking_read_for_IS_view(*thd, tables)) {
+    if (set_non_locking_read_for_IS_view(thd, tables)) {
       error = true;
       goto err;
     }
@@ -6367,7 +6367,7 @@ restart:
     */
     if (!(flags & MYSQL_OPEN_FORCE_SHARED_MDL) &&
         set_non_locking_read_for_ACL_table(
-            *thd, tables, issue_warning_on_skipping_row_lock)) {
+            thd, tables, issue_warning_on_skipping_row_lock)) {
       error = true;
       goto err;
     }
@@ -6878,7 +6878,7 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
          (!thd->is_attachable_rw_transaction_active() ||
           !strcmp(tables->table_name, "gtid_executed")));
 
-  if (open_tables(thd, &tables, &counter, flags, prelocking_strategy)) goto err;
+  if (open_tables(*thd, &tables, &counter, flags, prelocking_strategy)) goto err;
 
   DBUG_EXECUTE_IF("sleep_open_and_lock_after_open", {
     const char *old_proc_info = thd->proc_info();
@@ -7172,7 +7172,7 @@ bool open_tables_for_query(THD &thd, Table_ref *tables, uint flags) {
 
   assert(tables == thd.lex->query_tables);
 
-  if (open_tables(&thd, &tables, &thd.lex->table_count, flags,
+  if (open_tables(thd, &tables, &thd.lex->table_count, flags,
                   &prelocking_strategy))
     goto end;
 
@@ -10748,7 +10748,7 @@ bool open_trans_system_tables_for_read(THD &thd, Table_ref *table_list) {
 
   // Open tables.
 
-  if (open_tables(&thd, &table_list, &counter, flags)) {
+  if (open_tables(thd, &table_list, &counter, flags)) {
     thd.end_attachable_transaction();
     return true;
   }

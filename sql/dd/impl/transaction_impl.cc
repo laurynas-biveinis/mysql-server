@@ -104,7 +104,7 @@ bool Open_dictionary_tables_ctx::open_tables() {
        (m_ignore_global_read_lock ? MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK : 0));
   uint counter;
 
-  if (::open_tables(m_thd, &table_list, &counter, flags)) return true;
+  if (::open_tables(*m_thd, &table_list, &counter, flags)) return true;
 
   /*
     Data-dictionary tables must use storage engine supporting attachable

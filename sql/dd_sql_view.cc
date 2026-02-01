@@ -511,7 +511,7 @@ static bool open_views_and_update_metadata(
     */
     MEM_ROOT *saved_arena_mem_root = thd->stmt_arena->mem_root;
     thd->stmt_arena->mem_root = thd->mem_root;
-    if (open_tables(thd, &view, &counter, MYSQL_OPEN_NO_NEW_TABLE_IN_SE,
+    if (open_tables(*thd, &view, &counter, MYSQL_OPEN_NO_NEW_TABLE_IN_SE,
                     &prelocking_strategy)) {
       thd->stmt_arena->mem_root = saved_arena_mem_root;
       thd->pop_internal_handler();

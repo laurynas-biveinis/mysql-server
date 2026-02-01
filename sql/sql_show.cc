@@ -1152,7 +1152,7 @@ bool mysqld_show_create(THD &thd, Table_ref *table_list) {
 
     const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     uint counter;
-    bool open_error = open_tables(&thd, &table_list, &counter,
+    bool open_error = open_tables(thd, &table_list, &counter,
                                   MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL);
     if (!open_error && table_list->is_view_or_derived() &&
         !table_list->derived_query_expression()->is_prepared()) {
@@ -5986,7 +5986,7 @@ bool show_create_trigger(THD &thd, const sp_name *trg_name) {
   /*
     Open the table by name in order to load Table_trigger_dispatcher object.
   */
-  if (open_tables(&thd, &lst, &num_tables,
+  if (open_tables(thd, &lst, &num_tables,
                   MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL)) {
     my_error(ER_TRG_CANT_OPEN_TABLE, MYF(0), trg_name->m_db.str,
              lst->table_name);

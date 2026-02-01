@@ -2760,7 +2760,7 @@ static bool lock_tables_open_and_lock_tables(THD &thd, Table_ref *tables) {
 
 retry:
 
-  if (open_tables(&thd, &tables, &counter, 0, &lock_tables_prelocking_strategy))
+  if (open_tables(thd, &tables, &counter, 0, &lock_tables_prelocking_strategy))
     goto err;
 
   deadlock_handler.init();

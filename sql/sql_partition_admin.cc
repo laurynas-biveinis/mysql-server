@@ -344,7 +344,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     to be able to verify the structure/metadata.
   */
   table_list->mdl_request.set_type(MDL_SHARED_NO_WRITE);
-  if (open_tables(thd, &table_list, &table_counter, 0,
+  if (open_tables(*thd, &table_list, &table_counter, 0,
                   &alter_prelocking_strategy))
     return true;
 
@@ -609,7 +609,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
 
   if (check_one_table_access(*thd, DROP_ACL, first_table)) return true;
 
-  if (open_tables(thd, &first_table, &table_counter, 0)) return true;
+  if (open_tables(*thd, &first_table, &table_counter, 0)) return true;
 
   if (!first_table->table || first_table->is_view() ||
       !first_table->table->file->ht->partition_flags ||
