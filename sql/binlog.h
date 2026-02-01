@@ -513,7 +513,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval false The thread is the leader for the stage and should do
                   the processing.
   */
-  bool change_stage(THD *thd, Commit_stage_manager::StageID stage, THD *queue,
+  bool change_stage(THD &thd, Commit_stage_manager::StageID stage, THD *queue,
                     mysql_mutex_t *leave_mutex, mysql_mutex_t *enter_mutex);
   std::pair<int, my_off_t> flush_thread_caches(THD &thd);
   int flush_cache_to_file(my_off_t *flush_end_pos);

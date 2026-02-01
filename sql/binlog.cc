@@ -7647,13 +7647,13 @@ static const char *g_stage_name[] = {"FLUSH", "SYNC", "COMMIT", "AFTER_COMMIT",
                                      "COMMIT_ORDER_FLUSH"};
 #endif
 
-bool MYSQL_BIN_LOG::change_stage(THD *thd [[maybe_unused]],
+bool MYSQL_BIN_LOG::change_stage(THD &thd [[maybe_unused]],
                                  Commit_stage_manager::StageID stage,
                                  THD *queue, mysql_mutex_t *leave_mutex,
                                  mysql_mutex_t *enter_mutex) {
   DBUG_TRACE;
-  DBUG_PRINT("enter", ("thd: 0x%llx, stage: %s, queue: 0x%llx", (ulonglong)thd,
-                       g_stage_name[stage], (ulonglong)queue));
+  DBUG_PRINT("enter", ("thd: 0x%llx, stage: %s, queue: 0x%llx",
+                       (ulonglong)&thd, g_stage_name[stage], (ulonglong)queue));
   assert(0 <= stage && stage < Commit_stage_manager::STAGE_COUNTER);
   assert(enter_mutex);
   assert(queue);
@@ -7663,7 +7663,7 @@ bool MYSQL_BIN_LOG::change_stage(THD *thd [[maybe_unused]],
   */
   if (!Commit_stage_manager::get_instance().enroll_for(
           stage, queue, leave_mutex, enter_mutex)) {
-    assert(!thd_get_cache_mngr(*thd)->dbug_any_finalized());
+    assert(!thd_get_cache_mngr(thd)->dbug_any_finalized());
     return true;
   }
 
@@ -7938,8 +7938,8 @@ int MYSQL_BIN_LOG::ordered_commit(THD &thd, bool all, bool skip_commit) {
     appointed itself leader for the flush phase.
   */
 
-  if (change_stage(&thd, Commit_stage_manager::BINLOG_FLUSH_STAGE, &thd,
-                   nullptr, &LOCK_log)) {
+  if (change_stage(thd, Commit_stage_manager::BINLOG_FLUSH_STAGE, &thd, nullptr,
+                   &LOCK_log)) {
     DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
                           thd.commit_error));
     return finish_commit(thd);
@@ -8006,7 +8006,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD &thd, bool all, bool skip_commit) {
     Stage #2: Syncing binary log file to disk
   */
 
-  if (change_stage(&thd, Commit_stage_manager::SYNC_STAGE, wait_queue, &LOCK_log,
+  if (change_stage(thd, Commit_stage_manager::SYNC_STAGE, wait_queue, &LOCK_log,
                    &LOCK_sync)) {
     DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
                           thd.commit_error));
@@ -8076,7 +8076,7 @@ commit_stage:
   /* Clone needs binlog commit order. */
   if ((opt_binlog_order_commits || Clone_handler::need_commit_order()) &&
       (sync_error == 0 || binlog_error_action != ABORT_SERVER)) {
-    if (change_stage(&thd, Commit_stage_manager::COMMIT_STAGE, final_queue,
+    if (change_stage(thd, Commit_stage_manager::COMMIT_STAGE, final_queue,
                      leave_mutex_before_commit_stage, &LOCK_commit)) {
       DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
                             thd.commit_error));
@@ -8111,8 +8111,8 @@ commit_stage:
     /**
      * After commit stage
      */
-    if (change_stage(&thd, Commit_stage_manager::AFTER_COMMIT_STAGE,
-                     commit_queue, &LOCK_commit, &LOCK_after_commit)) {
+    if (change_stage(thd, Commit_stage_manager::AFTER_COMMIT_STAGE, commit_queue,
+                     &LOCK_commit, &LOCK_after_commit)) {
       DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
                             thd.commit_error));
       return finish_commit(thd);
