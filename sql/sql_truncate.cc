@@ -354,7 +354,7 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
 
   /* Acquire an exclusive lock. */
   assert(table_ref->next_global == nullptr);
-  if (lock_table_names(thd, table_ref, nullptr,
+  if (lock_table_names(*thd, table_ref, nullptr,
                        thd->variables.lock_wait_timeout, 0))
     return true;
 

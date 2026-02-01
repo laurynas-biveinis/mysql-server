@@ -474,7 +474,7 @@ bool flush_tables_with_read_lock(THD &thd, Table_ref *all_tables) {
     IX and database-scope IX locks on the tables as this will make
     this statement incompatible with FLUSH TABLES WITH READ LOCK.
   */
-  if (lock_table_names(&thd, all_tables, nullptr,
+  if (lock_table_names(thd, all_tables, nullptr,
                        thd.variables.lock_wait_timeout,
                        MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK))
     goto error;

@@ -4299,7 +4299,7 @@ bool Open_table_context::recover_from_failed_open() {
     case OT_REOPEN_TABLES:
       break;
     case OT_DISCOVER: {
-      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
@@ -4322,7 +4322,7 @@ bool Open_table_context::recover_from_failed_open() {
       break;
     }
     case OT_REPAIR: {
-      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
@@ -4357,7 +4357,7 @@ bool Open_table_context::recover_from_failed_open() {
         break;
       }
 
-      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
@@ -5633,7 +5633,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
   @retval false  Success.
   @retval true   Failure (e.g. connection was killed)
 */
-bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
+bool lock_table_names(THD &thd, Table_ref *tables_start, Table_ref *tables_end,
                       ulong lock_wait_timeout, uint flags,
                       Prealloced_array<MDL_request *, 1> *schema_reqs) {
   MDL_request_list mdl_requests;
@@ -5655,8 +5655,8 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     exclusive locks on target table names, after checking that tables
     renamed are properly locked.
   */
-  assert(!thd->locked_tables_mode ||
-         thd->lex->sql_command == SQLCOM_RENAME_TABLE);
+  assert(!thd.locked_tables_mode ||
+         thd.lex->sql_command == SQLCOM_RENAME_TABLE);
 
   // Phase 1: Iterate over tables, collect set of unique schema names, and
   //          construct a list of requests for table MDL locks.
@@ -5680,7 +5680,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
         with requested MDL_SHARED_READ_ONLY lock. For example, such use case
         takes place when FLUSH PRIVILEGES executed.
       */
-      if (thd->lex->sql_command != SQLCOM_LOCK_TABLES &&
+      if (thd.lex->sql_command != SQLCOM_LOCK_TABLES &&
           table->mdl_request.type != MDL_SHARED_READ_ONLY)
         acquire_backup_lock = true;
     }
@@ -5688,7 +5688,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     if (table->mdl_request.type != MDL_SHARED_READ_ONLY) {
       /* Write lock on normal tables is not allowed in a read only transaction.
        */
-      if (thd->tx_read_only) {
+      if (thd.tx_read_only) {
         my_error(ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION, MYF(0));
         return true;
       }
@@ -5710,7 +5710,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
       schemas.
     */
     for (const Table_ref *table_l : schema_set) {
-      MDL_request *schema_request = new (thd->mem_root) MDL_request;
+      MDL_request *schema_request = new (thd.mem_root) MDL_request;
       if (schema_request == nullptr) return true;
       MDL_REQUEST_INIT(schema_request, MDL_key::SCHEMA, table_l->db, "",
                        MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
@@ -5724,7 +5724,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
         by acquiring global intention exclusive lock with statement
         duration.
       */
-      if (thd->global_read_lock.can_acquire_protection()) return true;
+      if (thd.global_read_lock.can_acquire_protection()) return true;
       MDL_REQUEST_INIT(&global_request, MDL_key::GLOBAL, "", "",
                        MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
       mdl_requests.push_front(&global_request);
@@ -5738,7 +5738,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   }
 
   // Phase 3: Acquire the locks which have been requested so far.
-  if (thd->mdl_context.acquire_locks(&mdl_requests, lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests, lock_wait_timeout))
     return true;
 
   /*
@@ -5750,12 +5750,12 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
   if (need_global_read_lock_protection &&
       !(flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK) &&
       !(flags & MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY) &&
-      check_readonly(*thd, true))
+      check_readonly(thd, true))
     return true;
 
   // Check schema read only for all schemas.
   for (const auto *table_l : schema_set)
-    if (check_schema_readonly(*thd, table_l->db)) return true;
+    if (check_schema_readonly(thd, table_l->db)) return true;
 
   /*
     Phase 4: Lock tablespace names. This cannot be done as part
@@ -5763,7 +5763,7 @@ bool lock_table_names(THD *thd, Table_ref *tables_start, Table_ref *tables_end,
     dictionary to get hold of the tablespace name, and in order
     to do this, we must have acquired a lock on the table.
   */
-  return get_and_lock_tablespace_names(thd, tables_start, tables_end,
+  return get_and_lock_tablespace_names(&thd, tables_start, tables_end,
                                        lock_wait_timeout, flags);
 }
 
@@ -6077,7 +6077,7 @@ restart:
       }
     } else {
       Table_ref *table;
-      if (lock_table_names(&thd, *start, thd.lex->first_not_own_table(),
+      if (lock_table_names(thd, *start, thd.lex->first_not_own_table(),
                            ot_ctx.get_timeout(), flags)) {
         error = true;
         goto err;

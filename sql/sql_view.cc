@@ -1854,7 +1854,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
     return true;
   }
 
-  if (lock_table_names(&thd, views, nullptr, thd.variables.lock_wait_timeout,
+  if (lock_table_names(thd, views, nullptr, thd.variables.lock_wait_timeout,
                        0))
     return true;
 

@@ -1642,7 +1642,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
 
   if (!drop_temporary) {
     if (!thd->locked_tables_mode) {
-      if (lock_table_names(thd, tables, nullptr,
+      if (lock_table_names(*thd, tables, nullptr,
                            thd->variables.lock_wait_timeout, 0) ||
           lock_trigger_names(*thd, tables))
         return true;

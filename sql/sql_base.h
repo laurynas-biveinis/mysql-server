@@ -280,7 +280,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
                                    Table_ref *tables_end,
                                    ulong lock_wait_timeout, uint flags);
 bool lock_table_names(
-    THD *thd, Table_ref *table_list, Table_ref *table_list_end,
+    THD &thd, Table_ref *table_list, Table_ref *table_list_end,
     ulong lock_wait_timeout, uint flags,
     Prealloced_array<MDL_request *, 1> *schema_reqs = nullptr);
 bool open_tables(THD &thd, Table_ref **tables, uint *counter, uint flags,

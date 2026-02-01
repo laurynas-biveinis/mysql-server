@@ -164,7 +164,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
     MDL_REQUEST_INIT(&table_list->mdl_request, MDL_key::TABLE, table_list->db,
                      table_list->table_name, MDL_EXCLUSIVE, MDL_TRANSACTION);
 
-    if (lock_table_names(&thd, table_list, table_list->next_global,
+    if (lock_table_names(thd, table_list, table_list->next_global,
                          thd.variables.lock_wait_timeout, 0))
       return 0;
     has_mdl_lock = true;

@@ -397,7 +397,7 @@ bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
                    new_table_ref->db, new_table_ref->table_name, MDL_EXCLUSIVE,
                    MDL_TRANSACTION);
 
-  if (lock_table_names(thd, new_table_ref, nullptr,
+  if (lock_table_names(*thd, new_table_ref, nullptr,
                        thd->variables.lock_wait_timeout, 0)) {
     return true;
   }
@@ -543,7 +543,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
       MDL_REQUEST_INIT(&final_table_ref.mdl_request, MDL_key::TABLE,
                        final_table_ref.db, final_table_ref.table_name,
                        MDL_EXCLUSIVE, MDL_TRANSACTION);
-      if (lock_table_names(thd, &final_table_ref, nullptr,
+      if (lock_table_names(*thd, &final_table_ref, nullptr,
                            thd->variables.lock_wait_timeout, 0)) {
         success = false;
       } else {
