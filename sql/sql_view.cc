@@ -1839,7 +1839,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
   @retval true Error
 */
 
-bool mysql_drop_view(THD *thd, Table_ref *views) {
+bool mysql_drop_view(THD &thd, Table_ref *views) {
   bool some_views_deleted = false;
 
   DBUG_TRACE;
@@ -1849,17 +1849,17 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
     might lead to deadlock. But since we can't really lock view with LOCK
     TABLES we have to simply prohibit dropping of views.
   */
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  if (lock_table_names(thd, views, nullptr, thd->variables.lock_wait_timeout,
+  if (lock_table_names(&thd, views, nullptr, thd.variables.lock_wait_timeout,
                        0))
     return true;
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
-  Security_context *sctx = thd->security_context();
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
+  auto *sctx = thd.security_context();
 
   String non_existant_views;
   bool view_does_not_exist = false;
@@ -1876,7 +1876,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
       different actions depending on the table type.
     */
     const dd::Abstract_table *at = nullptr;
-    if (thd->dd_client()->acquire(view->db, view->table_name, &at)) return true;
+    if (thd.dd_client()->acquire(view->db, view->table_name, &at)) return true;
 
     view_does_not_exist = (at == nullptr);
     base_table_with_same_name_exists =
@@ -1892,17 +1892,17 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
       tbl_name.append('.');
       tbl_name.append(String(view->table_name, system_charset_info));
 
-      if (thd->lex->drop_if_exists)
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_BAD_TABLE_ERROR,
-                            ER_THD(thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
+      if (thd.lex->drop_if_exists)
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_BAD_TABLE_ERROR,
+                            ER_THD(&thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
       else {
         if (non_existant_views.length()) non_existant_views.append(',');
         non_existant_views.append(tbl_name);
       }
     } else if (base_table_with_same_name_exists) {
-      if (thd->lex->drop_if_exists)
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_WRONG_OBJECT,
-                            ER_THD(thd, ER_WRONG_OBJECT), view->db,
+      if (thd.lex->drop_if_exists)
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_WRONG_OBJECT,
+                            ER_THD(&thd, ER_WRONG_OBJECT), view->db,
                             view->table_name, "VIEW");
       else {
         my_error(ER_WRONG_OBJECT, MYF(0), view->db, view->table_name, "VIEW");
@@ -1928,12 +1928,12 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
       different actions depending on the table type.
     */
     const dd::Abstract_table *at = nullptr;
-    if (thd->dd_client()->acquire(view->db, view->table_name, &at)) {
+    if (thd.dd_client()->acquire(view->db, view->table_name, &at)) {
       DBUG_EXECUTE_IF("fail_while_acquiring_view_obj",
                       DBUG_SET("-d,fail_while_acquiring_dd_object"););
-      trans_rollback_stmt(*thd);
+      trans_rollback_stmt(thd);
       // Full rollback in case we have THD::transaction_rollback_request.
-      trans_rollback(*thd);
+      trans_rollback(thd);
       return true;
     }
 
@@ -1942,7 +1942,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
         (at && (at->type() == dd::enum_table_type::BASE_TABLE));
 
     if (view_does_not_exist || base_table_with_same_name_exists) {
-      assert(thd->lex->drop_if_exists);
+      assert(thd.lex->drop_if_exists);
       continue;  // Warning reported above.
     }
 
@@ -1952,7 +1952,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
     const dd::View *vw = dynamic_cast<const dd::View *>(at);
     assert(vw);
 
-    if (secondary_engine_unload_materialized_view(thd, view, vw)) {
+    if (secondary_engine_unload_materialized_view(&thd, view, vw)) {
       return true;
     }
 
@@ -1963,7 +1963,7 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
     Auth_id definer(vw->definer_user().c_str(), vw->definer_host().c_str());
     if (sctx->can_operate_with(definer, consts::system_user, true)) return true;
 
-    Uncommitted_tables_guard uncommitted_tables(thd);
+    Uncommitted_tables_guard uncommitted_tables(&thd);
     /*
       For a view, there is a TABLE_SHARE object, but its
       ref_count never goes above 1. Remove it from the table
@@ -1975,43 +1975,43 @@ bool mysql_drop_view(THD *thd, Table_ref *views) {
       Remove view from DD tables and update metadata of other views
       referecing view being dropped.
     */
-    if (thd->dd_client()->drop(at) ||
-        update_referencing_views_metadata(thd, view, false,
+    if (thd.dd_client()->drop(at) ||
+        update_referencing_views_metadata(&thd, view, false,
                                           &uncommitted_tables)) {
-      trans_rollback_stmt(*thd);
+      trans_rollback_stmt(thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(*thd);
+      trans_rollback(thd);
       return true;
     }
 
-    thd->add_to_binlog_accessed_dbs(view->db);
+    thd.add_to_binlog_accessed_dbs(view->db);
     some_views_deleted = true;
   }
 
   if (some_views_deleted) sp_cache_invalidate();
 
-  if (write_bin_log(*thd, false, thd->query().str, thd->query().length,
+  if (write_bin_log(thd, false, thd.query().str, thd.query().length,
                     some_views_deleted) ||
       DBUG_EVALUATE_IF("simulate_drop_view_failure", true, false)) {
     DBUG_EXECUTE_IF("simulate_drop_view_failure",
                     my_error(ER_UNKNOWN_ERROR, MYF(0)););
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(*thd);
+    trans_rollback(thd);
     return true;
   }
 
-  if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
+  if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 

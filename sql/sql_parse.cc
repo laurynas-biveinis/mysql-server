@@ -4634,7 +4634,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (check_table_access(*thd, DROP_ACL, all_tables, false, UINT_MAX, false))
         goto error;
       /* Conditionally writes to binlog. */
-      res = mysql_drop_view(thd, first_table);
+      res = mysql_drop_view(*thd, first_table);
       break;
     }
     case SQLCOM_CREATE_TRIGGER:
