@@ -818,7 +818,7 @@ bool update_referencing_views_metadata(
   return error;
 }
 
-bool update_referencing_views_metadata(THD *thd, const sp_name *spname) {
+bool update_referencing_views_metadata(THD &thd, const sp_name *spname) {
   DBUG_TRACE;
   assert(spname);
 
@@ -827,9 +827,9 @@ bool update_referencing_views_metadata(THD *thd, const sp_name *spname) {
     any changes to non-atomic SE. Hence transaction is not committed in
     the update_view_metadata().
   */
-  Uncommitted_tables_guard uncommitted_tables(thd);
+  Uncommitted_tables_guard uncommitted_tables(&thd);
   const bool error = update_view_metadata<dd::View_routine>(
-      *thd, spname->m_db.str, spname->m_name.str, false, &uncommitted_tables);
+      thd, spname->m_db.str, spname->m_name.str, false, &uncommitted_tables);
   return error;
 }
 

@@ -156,7 +156,7 @@ bool update_referencing_views_metadata(
   @retval     true       Failure.
 */
 
-bool update_referencing_views_metadata(THD *thd, const sp_name *spname);
+bool update_referencing_views_metadata(THD &thd, const sp_name *spname);
 
 /**
   Mark views referencing the table as invalid.

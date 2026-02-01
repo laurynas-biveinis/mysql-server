@@ -915,7 +915,7 @@ bool sp_create_routine(THD &thd, sp_head *sp, const LEX_USER *definer,
   {
     const sp_name spname({sp->m_db.str, sp->m_db.length}, sp->m_name, false);
     if (sp->m_type == enum_sp_type::FUNCTION &&
-        update_referencing_views_metadata(&thd, &spname)) {
+        update_referencing_views_metadata(thd, &spname)) {
       /* If this happens, an error should have been reported. */
       goto err_with_rollback;
     }
@@ -1023,7 +1023,7 @@ enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type,
 
   // Update referencing views metadata.
   if (mdl_type == MDL_key::FUNCTION &&
-      update_referencing_views_metadata(&thd, name)) {
+      update_referencing_views_metadata(thd, name)) {
     /* If this happens, an error should have been reported. */
     goto err_with_rollback;
   }
