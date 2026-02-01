@@ -7396,18 +7396,18 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
    The current "global" transaction_counter is stepped and its new value
    is assigned to the transaction.
  */
-std::pair<int, my_off_t> MYSQL_BIN_LOG::flush_thread_caches(THD *thd) {
-  binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
+std::pair<int, my_off_t> MYSQL_BIN_LOG::flush_thread_caches(THD &thd) {
+  auto *cache_mngr = thd_get_cache_mngr(thd);
   my_off_t bytes = 0;
   bool wrote_xid = false;
-  int error = cache_mngr->flush(thd, &bytes, &wrote_xid);
+  int error = cache_mngr->flush(&thd, &bytes, &wrote_xid);
   if (!error && bytes > 0) {
     /*
       Note that set_trans_pos does not copy the file name. See
       this function documentation for more info.
     */
-    thd->set_trans_pos(log_file_name, m_binlog_file->position());
-    if (wrote_xid) inc_prep_xids(*thd);
+    thd.set_trans_pos(log_file_name, m_binlog_file->position());
+    if (wrote_xid) inc_prep_xids(thd);
   }
   DBUG_PRINT("debug", ("bytes: %llu", bytes));
   return std::make_pair(error, bytes);
@@ -7509,7 +7509,7 @@ int MYSQL_BIN_LOG::process_flush_stage_queue(my_off_t *total_bytes_var,
   /* Flush thread caches to binary log. */
   for (THD *head = first_seen; head; head = head->next_to_commit) {
     Thd_backup_and_restore switch_thd(current_thd, head);
-    const auto [error, flushed_bytes] = flush_thread_caches(head);
+    const auto [error, flushed_bytes] = flush_thread_caches(*head);
     total_bytes += flushed_bytes;
     if (flush_error == 1) flush_error = error;
 #ifndef NDEBUG
@@ -7546,10 +7546,10 @@ int MYSQL_BIN_LOG::process_flush_stage_queue(my_off_t *total_bytes_var,
   @param first First thread in the queue of threads to commit
  */
 
-void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
+void MYSQL_BIN_LOG::process_commit_stage_queue(THD &thd, THD *first) {
   mysql_mutex_assert_owner(&LOCK_commit);
 #ifndef NDEBUG
-  thd->get_transaction()->m_flags.ready_preempt =
+  thd.get_transaction()->m_flags.ready_preempt =
       true;  // formality by the leader
 #endif
   for (THD *head = first; head; head = head->next_to_commit) {
@@ -7558,7 +7558,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
                          YESNO(head->tx_commit_pending)));
     DBUG_EXECUTE_IF(
         "block_leader_after_delete",
-        if (thd != head) { DBUG_SET("+d,after_delete_wait"); };);
+        if (&thd != head) { DBUG_SET("+d,after_delete_wait"); };);
     /*
       If flushing failed, set commit_error for the session, skip the
       transaction and proceed with the next transaction instead. This
@@ -7577,11 +7577,11 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
     }
     /*
       Flush/Sync error should be ignored and continue
-      to commit phase. And thd->commit_error cannot be
+      to commit phase. And thd.commit_error cannot be
       COMMIT_ERROR at this moment.
     */
     assert(head->commit_error != THD::CE_COMMIT_ERROR);
-    Thd_backup_and_restore switch_thd(thd, head);
+    Thd_backup_and_restore switch_thd(&thd, head);
     bool all = head->get_transaction()->m_flags.real_commit;
     assert(!head->get_transaction()->m_flags.commit_low ||
            head->get_transaction()->m_flags.ready_preempt);
@@ -7598,7 +7598,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
   gtid_state->update_commit_group(*first);
 
   for (THD *head = first; head; head = head->next_to_commit) {
-    Thd_backup_and_restore switch_thd(thd, head);
+    Thd_backup_and_restore switch_thd(&thd, head);
     auto all = head->get_transaction()->m_flags.real_commit;
     // Mark transaction as prepared in TC, if applicable
     trx_coordinator::set_prepared_in_tc_in_engines(*head, all);
@@ -7619,7 +7619,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD *thd, THD *first) {
   @param first First thread in the queue of threads to commit
  */
 
-void MYSQL_BIN_LOG::process_after_commit_stage_queue(THD *thd, THD *first) {
+void MYSQL_BIN_LOG::process_after_commit_stage_queue(THD &thd, THD *first) {
   for (THD *head = first; head; head = head->next_to_commit) {
     if (head->get_transaction()->m_flags.run_hooks &&
         head->commit_error != THD::CE_COMMIT_ERROR) {
@@ -7628,7 +7628,7 @@ void MYSQL_BIN_LOG::process_after_commit_stage_queue(THD *thd, THD *first) {
               if and be the only after_commit invocation left in the
               code.
       */
-      Thd_backup_and_restore switch_thd(thd, head);
+      Thd_backup_and_restore switch_thd(&thd, head);
       bool all = head->get_transaction()->m_flags.real_commit;
       (void)RUN_HOOK(transaction, after_commit, (head, all));
       /*
@@ -8106,7 +8106,7 @@ commit_stage:
       Gtid_set, and adding and removing intervals requires a mutex,
       which would reduce performance.
     */
-    process_commit_stage_queue(thd, commit_queue);
+    process_commit_stage_queue(*thd, commit_queue);
 
     /**
      * After commit stage
@@ -8122,7 +8122,7 @@ commit_stage:
         Commit_stage_manager::get_instance().fetch_queue_acquire_lock(
             Commit_stage_manager::AFTER_COMMIT_STAGE);
 
-    process_after_commit_stage_queue(thd, after_commit_queue);
+    process_after_commit_stage_queue(*thd, after_commit_queue);
 
     final_queue = after_commit_queue;
     mysql_mutex_unlock(&LOCK_after_commit);
