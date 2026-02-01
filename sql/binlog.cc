@@ -6575,21 +6575,21 @@ bool MYSQL_BIN_LOG::do_write_cache(Binlog_cache_storage *cache,
   return false;
 }
 
-bool MYSQL_BIN_LOG::write_stmt_directly(THD *thd, const char *stmt,
+bool MYSQL_BIN_LOG::write_stmt_directly(THD &thd, const char *stmt,
                                         size_t stmt_len,
                                         enum_sql_command sql_command) {
   bool ret = false;
   /* backup the original command */
-  enum_sql_command save_sql_command = thd->lex->sql_command;
-  thd->lex->sql_command = sql_command;
+  enum_sql_command save_sql_command = thd.lex->sql_command;
+  thd.lex->sql_command = sql_command;
 
-  if (thd->binlog_query(THD::STMT_QUERY_TYPE, stmt, stmt_len, false, false,
-                        false, 0) ||
-      commit(*thd, false) != TC_LOG::RESULT_SUCCESS) {
+  if (thd.binlog_query(THD::STMT_QUERY_TYPE, stmt, stmt_len, false, false,
+                       false, 0) ||
+      commit(thd, false) != TC_LOG::RESULT_SUCCESS) {
     ret = true;
   }
 
-  thd->lex->sql_command = save_sql_command;
+  thd.lex->sql_command = save_sql_command;
   return ret;
 }
 

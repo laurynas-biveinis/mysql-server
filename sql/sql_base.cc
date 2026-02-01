@@ -3917,7 +3917,7 @@ static bool open_table_entry_fini(THD &thd, TABLE_SHARE *share, TABLE *entry) {
       auto *thd_manager = Global_THD_manager::get_instance();
       thd_manager->add_thd(new_thd);
       result = mysql_bin_log.write_stmt_directly(
-          &new_thd, temp_buf.c_ptr_safe(), temp_buf.length(), SQLCOM_TRUNCATE);
+          new_thd, temp_buf.c_ptr_safe(), temp_buf.length(), SQLCOM_TRUNCATE);
       new_thd.restore_globals();
       thd.store_globals();
       new_thd.release_resources();
