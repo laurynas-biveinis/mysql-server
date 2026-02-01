@@ -374,7 +374,7 @@ bool Sql_cmd_load_table::rename_table_for_incremental_bulk_load(
   new_table_ref.next_local = nullptr;
   old_table_ref.next_local = &new_table_ref;
 
-  return mysql_rename_tables(thd, &old_table_ref);
+  return mysql_rename_tables(*thd, &old_table_ref);
 }
 
 bool Sql_cmd_load_table::duplicate_table_for_bulk_load(

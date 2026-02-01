@@ -153,18 +153,18 @@ static void find_and_set_explicit_duration_for_schema_mdl(
   @return True - on failure, false - on success.
 */
 
-bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
+bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
   Table_ref *ren_table = nullptr;
   DBUG_TRACE;
 
-  mysql_ha_rm_tables(*thd, table_list);
+  mysql_ha_rm_tables(thd, table_list);
 
   /*
     The below Auto_releaser allows to keep uncommitted versions of data-
     dictionary objects cached in the Dictionary_client for the whole duration
     of the statement.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   if (query_logger.is_log_table_enabled(QUERY_LOG_GENERAL) ||
       query_logger.is_log_table_enabled(QUERY_LOG_SLOW)) {
@@ -238,7 +238,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   */
   Prealloced_array<MDL_request *, 1> schema_reqs(PSI_INSTRUMENT_ME);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     /*
       LOCK TABLES case.
 
@@ -270,7 +270,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
 
       auto new_name_it = new_names.find(ren_table);
       if (new_name_it == new_names.end()) {
-        if (check_if_owns_upgradable_mdl(*thd, ren_table->db,
+        if (check_if_owns_upgradable_mdl(thd, ren_table->db,
                                          ren_table->table_name))
           return true;
       } else {
@@ -287,15 +287,15 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
     */
   }
 
-  if (lock_table_names(thd, table_list, nullptr,
-                       thd->variables.lock_wait_timeout, 0, &schema_reqs) ||
-      lock_trigger_names(*thd, table_list))
+  if (lock_table_names(&thd, table_list, nullptr,
+                       thd.variables.lock_wait_timeout, 0, &schema_reqs) ||
+      lock_trigger_names(thd, table_list))
     return true;
 
   const dd::Table *table_def = nullptr;
   for (Table_ref *table = table_list; table && table->next_local;
        table = table->next_local) {
-    if (thd->dd_client()->acquire(table->db, table->table_name, &table_def)) {
+    if (thd.dd_client()->acquire(table->db, table->table_name, &table_def)) {
       return true;
     }
     if (table_def && table_def->hidden() == dd::Abstract_table::HT_HIDDEN_SE) {
@@ -305,11 +305,11 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   for (ren_table = table_list; ren_table; ren_table = ren_table->next_local) {
-    if (thd->locked_tables_mode)
-      close_all_tables_for_name(*thd, ren_table->db, ren_table->table_name,
+    if (thd.locked_tables_mode)
+      close_all_tables_for_name(thd, ren_table->db, ren_table->table_name,
                                 false);
     else
-      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, ren_table->db,
+      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, ren_table->db,
                        ren_table->table_name, false);
   }
   bool error = false;
@@ -325,7 +325,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
     An exclusive lock on table names is satisfactory to ensure
     no other thread accesses this table.
   */
-  if ((ren_table = rename_tables(*thd, table_list, &int_commit_done,
+  if ((ren_table = rename_tables(thd, table_list, &int_commit_done,
                                  &post_ddl_htons, &fk_invalidator))) {
     /* Rename didn't succeed;  rename back the tables in reverse order */
     Table_ref *table;
@@ -352,7 +352,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         new default and this engine supports atomic DDL, non-atomic RENAME
         TABLES, which this code deals with, is not the main use case anyway.
       */
-      int_commit_full_revert = !rename_tables(*thd, table, &int_commit_done,
+      int_commit_full_revert = !rename_tables(thd, table, &int_commit_done,
                                               &post_ddl_htons, &fk_invalidator);
 
       /* Revert the table list (for prepared statements) */
@@ -363,12 +363,12 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
   }
 
   if (!error) {
-    error = write_bin_log(*thd, true, thd->query().str, thd->query().length,
+    error = write_bin_log(thd, true, thd.query().str, thd.query().length,
                           !int_commit_done);
   }
 
   if (!error) {
-    Uncommitted_tables_guard uncommitted_tables(thd);
+    Uncommitted_tables_guard uncommitted_tables(&thd);
 
     for (ren_table = table_list; ren_table;
          ren_table = ren_table->next_local->next_local) {
@@ -379,7 +379,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       uncommitted_tables.add_table(new_table);
 
       if ((error = update_referencing_views_metadata(
-               thd, ren_table, new_table->db, new_table->table_name,
+               &thd, ren_table, new_table->db, new_table->table_name,
                int_commit_done, &uncommitted_tables)))
         break;
     }
@@ -390,34 +390,34 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
    calling my_ok, we do it for the main transaction in sql_load. The query would
    fail before reaching this phase if there are foreign keys in the table as we
    don't support that yet, so the fk_invalidator is irrelevant. */
-  if (thd_sql_command(thd) == SQLCOM_LOAD) {
+  if (thd_sql_command(&thd) == SQLCOM_LOAD) {
     return error;
   }
 
   if (!error && !int_commit_done) {
-    error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
+    error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
 
     if (!error) {
       /*
         Don't try to invalidate foreign key parents on error,
         as we might miss necessary locks on them.
       */
-      fk_invalidator.invalidate(thd);
+      fk_invalidator.invalidate(&thd);
     }
   }
 
   if (error) {
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(*thd);
+    trans_rollback(thd);
   }
 
-  for (handlerton *hton : post_ddl_htons) hton->post_ddl(thd);
-  if (thd->locked_tables_mode) {
+  for (handlerton *hton : post_ddl_htons) hton->post_ddl(&thd);
+  if (thd.locked_tables_mode) {
     if (!error) {
       /*
         Adjust locked tables list and reopen tables under new names.
@@ -440,7 +440,7 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
       for (ren_table = table_list; ren_table;
            ren_table = new_table->next_local) {
         new_table = ren_table->next_local;
-        thd->locked_tables_list.rename_locked_table(
+        thd.locked_tables_list.rename_locked_table(
             ren_table, new_table->db, new_table->table_name,
             new_table->mdl_request.ticket);
         to_release.insert(ren_table);
@@ -449,17 +449,17 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         to_release.erase(new_table);
       }
 
-      error = thd->locked_tables_list.reopen_tables(thd);
+      error = thd.locked_tables_list.reopen_tables(&thd);
 
       for (Table_ref *t : to_release) {
         // Also releases locks with EXPLICIT duration for the same name.
-        thd->mdl_context.release_all_locks_for_name(t->mdl_request.ticket);
+        thd.mdl_context.release_all_locks_for_name(t->mdl_request.ticket);
       }
 
       for (Table_ref *t : to_keep) {
-        thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
+        thd.mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
-        find_and_set_explicit_duration_for_schema_mdl(*thd, t, &schema_reqs);
+        find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
       }
     } else if (!int_commit_done || int_commit_full_revert) {
       /*
@@ -475,13 +475,13 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         which got new parents will keep these parents after reversal, but
         this is not important in this context.
       */
-      thd->locked_tables_list.reopen_tables(thd);
+      thd.locked_tables_list.reopen_tables(&thd);
     } else {
       /*
         Error happened and we failed to revert all changes. We simply close
         all tables involved.
       */
-      thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
       /*
         We need to keep metadata locks on both old and new table names
         to avoid breaking foreign key invariants for LOCK TABLES.
@@ -500,13 +500,13 @@ bool mysql_rename_tables(THD *thd, Table_ref *table_list) {
         to_keep.insert(new_table);
       }
       for (Table_ref *t : to_keep) {
-        thd->mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
+        thd.mdl_context.set_lock_duration(t->mdl_request.ticket, MDL_EXPLICIT);
         t->mdl_request.ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
-        find_and_set_explicit_duration_for_schema_mdl(*thd, t, &schema_reqs);
+        find_and_set_explicit_duration_for_schema_mdl(thd, t, &schema_reqs);
       }
     }
   }
-  if (!error) my_ok(*thd);
+  if (!error) my_ok(thd);
 
   return error;
 }
