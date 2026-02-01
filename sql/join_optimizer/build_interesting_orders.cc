@@ -472,11 +472,11 @@ static void CollectOrderingsFromSpatialIndex(
             index_info.key_idx = key_idx;
             bool parse_correct = false;
             if (item_func_arg1->type() == Item::FUNC_ITEM &&
-                !gis::knn_query_to_mbr(&thd, item_func_arg1,
+                !gis::knn_query_to_mbr(thd, item_func_arg1,
                                        index_info.coordinates)) {
               parse_correct = true;
             } else if (item_func_arg2->type() == Item::FUNC_ITEM &&
-                       !gis::knn_query_to_mbr(&thd, item_func_arg2,
+                       !gis::knn_query_to_mbr(thd, item_func_arg2,
                                               index_info.coordinates)) {
               parse_correct = true;
             }
