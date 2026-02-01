@@ -4379,11 +4379,11 @@ bool convert_heap_table_to_ondisk(THD *thd, TABLE *table, int error) {
   @returns true on failure.
            false on success.
 */
-bool make_table_list(THD *thd, Query_block *sel, const LEX_CSTRING &db_name,
+bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
                      const LEX_CSTRING &table_name) {
-  Table_ident *table_ident = new (thd->mem_root)
-      Table_ident(thd->get_protocol(), db_name, table_name, true);
-  if (!sel->add_table_to_list(thd, table_ident, nullptr, 0, TL_READ,
+  Table_ident *table_ident = new (thd.mem_root)
+      Table_ident(thd.get_protocol(), db_name, table_name, true);
+  if (!sel->add_table_to_list(&thd, table_ident, nullptr, 0, TL_READ,
                               MDL_SHARED_READ))
     return true;
   return false;
@@ -4493,7 +4493,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     temporary LEX. The latter is required to correctly open views and
     produce table describing their structure.
   */
-  if (make_table_list(thd, lex->query_block, db_name_lex_cstr,
+  if (make_table_list(*thd, lex->query_block, db_name_lex_cstr,
                       table_name_lex_cstr))
     goto end;
 

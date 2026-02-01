@@ -707,7 +707,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
     goto end;
   }
 
-  if (make_table_list(thd, lex->query_block, db_name_lex_cstr,
+  if (make_table_list(*thd, lex->query_block, db_name_lex_cstr,
                       table_name_lex_cstr)) {
     error = -1;
     goto end;
