@@ -431,7 +431,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
     }
   }
 
-  if (mysqld_show_create(thd, tbl)) return true;
+  if (mysqld_show_create(*thd, tbl)) return true;
 
   return false;
 }
@@ -1117,10 +1117,10 @@ class Show_create_error_handler : public Internal_error_handler {
   }
 };
 
-bool mysqld_show_create(THD *thd, Table_ref *table_list) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_show_create(THD &thd, Table_ref *table_list) {
+  auto *protocol = thd.get_protocol();
   char buff[2048];
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   String buffer(buff, sizeof(buff), system_charset_info);
   bool error = true;
   DBUG_TRACE;
@@ -1131,10 +1131,10 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
     Metadata locks taken during SHOW CREATE should be released when
     the statmement completes as it is an information statement.
   */
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   /* We want to preserve the tree for views. */
-  thd->lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
+  thd.lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
 
   {
     /*
@@ -1147,12 +1147,12 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
       this will ensure that tables are not closed on error, but remain open
       for the rest of the processing of the SHOW statement.
     */
-    Show_create_error_handler view_error_suppressor(thd, table_list);
-    thd->push_internal_handler(&view_error_suppressor);
+    Show_create_error_handler view_error_suppressor(&thd, table_list);
+    thd.push_internal_handler(&view_error_suppressor);
 
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     uint counter;
-    bool open_error = open_tables(thd, &table_list, &counter,
+    bool open_error = open_tables(&thd, &table_list, &counter,
                                   MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL);
     if (!open_error && table_list->is_view_or_derived() &&
         !table_list->derived_query_expression()->is_prepared()) {
@@ -1161,7 +1161,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
         Notice that Show_create_error_handler remains active, so that any
         errors due to missing underlying objects are converted to warnings.
       */
-      open_error = table_list->resolve_derived(thd, true);
+      open_error = table_list->resolve_derived(&thd, true);
 
       /*
         If a suppressed error occurred, the query expression may not be
@@ -1173,8 +1173,8 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
         table_list->derived_query_expression()->set_prepared();
       }
     }
-    thd->pop_internal_handler();
-    if (open_error && (thd->killed || thd->is_error())) goto exit;
+    thd.pop_internal_handler();
+    if (open_error && (thd.killed || thd.is_error())) goto exit;
 
     /*
       Table_function::print() only works after the table function has been
@@ -1195,7 +1195,7 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
   }
 
   /* TODO: add environment variables show when it become possible */
-  if (thd->lex->only_view && !table_list->is_view()) {
+  if (thd.lex->only_view && !table_list->is_view()) {
     my_error(ER_WRONG_OBJECT, MYF(0), table_list->db, table_list->table_name,
              "VIEW");
     goto exit;
@@ -1207,8 +1207,8 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
     buffer.set_charset(table_list->view_creation_ctx->get_client_cs());
   }
   if (table_list->is_view())
-    view_store_create_info(*thd, table_list, &buffer);
-  else if (store_create_info(*thd, table_list, &buffer, nullptr,
+    view_store_create_info(thd, table_list, &buffer);
+  else if (store_create_info(thd, table_list, &buffer, nullptr,
                              false /* show_database */,
                              true /* SHOW CREATE TABLE */))
     goto exit;
@@ -1228,8 +1228,8 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
         "Create Table", max<size_t>(buffer.length(), 1024U)));
   }
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     goto exit;
 
   protocol->start_row();
@@ -1259,16 +1259,16 @@ bool mysqld_show_create(THD *thd, Table_ref *table_list) {
   if (protocol->end_row()) goto exit;
 
   error = false;
-  my_eof(*thd);
+  my_eof(thd);
 
 exit:
   if (table_list->is_view()) {
     table_list->view_query()->cleanup(true);
     table_list->view_query()->destroy();
   }
-  close_thread_tables(*thd);
+  close_thread_tables(thd);
   /* Release any metadata locks taken during SHOW CREATE. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;
 }
 
