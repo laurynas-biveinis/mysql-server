@@ -228,9 +228,9 @@ void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list) {
   @retval false success
   @retval true failure
 */
-bool show_replicas(THD *thd) {
-  mem_root_deque<Item *> field_list(thd->mem_root);
-  Protocol *protocol = thd->get_protocol();
+bool show_replicas(THD &thd) {
+  mem_root_deque<Item *> field_list(thd.mem_root);
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   field_list.push_back(new Item_return_int("Server_Id", 10, MYSQL_TYPE_LONG));
@@ -243,8 +243,8 @@ bool show_replicas(THD *thd) {
   field_list.push_back(new Item_return_int("Source_Id", 10, MYSQL_TYPE_LONG));
   field_list.push_back(new Item_empty_string("Replica_UUID", UUID_LENGTH));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   mysql_mutex_lock(&LOCK_replica_list);
@@ -275,7 +275,7 @@ bool show_replicas(THD *thd) {
     }
   }
   mysql_mutex_unlock(&LOCK_replica_list);
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 }
 
