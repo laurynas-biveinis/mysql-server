@@ -294,7 +294,7 @@ TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
                                 Prelocking_strategy *prelocking_strategy);
 bool open_tables_for_query(THD &thd, Table_ref *tables, uint flags);
 bool lock_tables(THD &thd, Table_ref *tables, uint counter, uint flags);
-bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
+bool lock_dictionary_tables(THD &thd, Table_ref *tables, uint count,
                             uint flags);
 void free_io_cache(TABLE *entry);
 void intern_close_table(TABLE *entry);

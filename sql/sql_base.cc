@@ -7487,7 +7487,7 @@ bool lock_tables(THD &thd, Table_ref *tables, uint count, uint flags) {
         during DDL statement execution without hogging memory.
 */
 
-bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
+bool lock_dictionary_tables(THD &thd, Table_ref *tables, uint count,
                             uint flags) {
   DBUG_TRACE;
 
@@ -7497,10 +7497,10 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
     This function is supposed to be called after backing up and resetting
     to clean state Open_tables_state and Query_table_lists contexts.
   */
-  assert(thd->locked_tables_mode == LTM_NONE);
-  assert(!thd->lex->requires_prelocking());
-  assert(thd->lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
-  assert(thd->lock == nullptr);
+  assert(thd.locked_tables_mode == LTM_NONE);
+  assert(!thd.lex->requires_prelocking());
+  assert(thd.lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
+  assert(thd.lock == nullptr);
 
   TABLE **start, **ptr;
   if (!(ptr = start = (TABLE **)my_alloca(sizeof(TABLE *) * count)))
@@ -7515,12 +7515,12 @@ bool lock_dictionary_tables(THD *thd, Table_ref *tables, uint count,
     *(ptr++) = table->table;
   }
 
-  DEBUG_SYNC(thd, "before_lock_dictionary_tables_takes_lock");
+  DEBUG_SYNC(&thd, "before_lock_dictionary_tables_takes_lock");
 
-  if (!(thd->lock = mysql_lock_tables(*thd, start, (uint)(ptr - start), flags)))
+  if (!(thd.lock = mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
     return true;
 
-  thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
 
   return false;
 }
