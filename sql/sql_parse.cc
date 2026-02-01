@@ -5321,7 +5321,7 @@ void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
 
   if (!err) {
     err = parse_sql(*thd, parser_state, nullptr);
-    if (!err) err = invoke_post_parse_rewrite_plugins(thd, false);
+    if (!err) err = invoke_post_parse_rewrite_plugins(*thd, false);
 
     found_semicolon = parser_state->m_lip.found_semicolon;
     qlen = found_semicolon ? (found_semicolon - thd->query().str)

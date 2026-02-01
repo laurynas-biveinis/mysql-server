@@ -2535,7 +2535,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   }
   error |= thd->is_error();
   if (!error) {  // We've just created the statement maybe there is a rewrite
-    invoke_post_parse_rewrite_plugins(thd, true);
+    invoke_post_parse_rewrite_plugins(*thd, true);
     error |= thd->is_error();
   }
   if (!error && m_lex->param_list.elements > 0 && m_lex->m_sql_cmd != nullptr &&
