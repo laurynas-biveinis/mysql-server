@@ -4799,7 +4799,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
     return true;
   }
 
-  if (validate_comment_length(thd, sql_field->comment.str,
+  if (validate_comment_length(*thd, sql_field->comment.str,
                               &sql_field->comment.length, COLUMN_COMMENT_MAXLEN,
                               ER_TOO_LONG_FIELD_COMMENT, sql_field->field_name))
     return true;
@@ -7603,7 +7603,7 @@ static bool prepare_key(
     return true;
   }
 
-  if (validate_comment_length(thd, key_info->comment.str,
+  if (validate_comment_length(*thd, key_info->comment.str,
                               &key_info->comment.length, INDEX_COMMENT_MAXLEN,
                               ER_TOO_LONG_INDEX_COMMENT, key_info->name))
     return true;
@@ -8334,7 +8334,7 @@ bool mysql_prepare_create_table(
   }
 
   if (validate_comment_length(
-          thd, create_info->comment.str, &create_info->comment.length,
+          *thd, create_info->comment.str, &create_info->comment.length,
           TABLE_COMMENT_MAXLEN, ER_TOO_LONG_TABLE_COMMENT, error_table_name)) {
     return true;
   }
@@ -8740,7 +8740,7 @@ bool mysql_prepare_create_table(
     @retval       false           On success
 */
 
-bool validate_comment_length(THD *thd, const char *comment_str,
+bool validate_comment_length(THD &thd, const char *comment_str,
                              size_t *comment_len, uint max_len, uint err_code,
                              const char *comment_name) {
   size_t length = 0;
@@ -8753,17 +8753,17 @@ bool validate_comment_length(THD *thd, const char *comment_str,
   const size_t tmp_len = system_charset_info->cset->charpos(
       system_charset_info, comment_str, comment_str + *comment_len, max_len);
   if (tmp_len < *comment_len) {
-    if (thd->is_strict_mode()) {
+    if (thd.is_strict_mode()) {
       my_error(err_code, MYF(0), comment_name, static_cast<ulong>(max_len));
       return true;
     }
     char warn_buff[MYSQL_ERRMSG_SIZE];
     length =
-        snprintf(warn_buff, sizeof(warn_buff), ER_THD_NONCONST(thd, err_code),
+        snprintf(warn_buff, sizeof(warn_buff), ER_THD_NONCONST(&thd, err_code),
                  comment_name, static_cast<ulong>(max_len));
     /* do not push duplicate warnings */
-    if (!thd->get_stmt_da()->has_sql_condition(warn_buff, length))
-      push_warning(thd, Sql_condition::SL_WARNING, err_code, warn_buff);
+    if (!thd.get_stmt_da()->has_sql_condition(warn_buff, length))
+      push_warning(&thd, Sql_condition::SL_WARNING, err_code, warn_buff);
     *comment_len = tmp_len;
   }
   return false;
@@ -9696,7 +9696,7 @@ static bool create_table_impl(
           return true;
         }
 
-        if (validate_comment_length(thd, part_elem->part_comment, &comment_len,
+        if (validate_comment_length(*thd, part_elem->part_comment, &comment_len,
                                     TABLE_PARTITION_COMMENT_MAXLEN,
                                     ER_TOO_LONG_TABLE_PARTITION_COMMENT,
                                     part_elem->partition_name))
@@ -9724,7 +9724,7 @@ static bool create_table_impl(
               return true;
             }
 
-            if (validate_comment_length(thd, subpart_elem->part_comment,
+            if (validate_comment_length(*thd, subpart_elem->part_comment,
                                         &comment_len,
                                         TABLE_PARTITION_COMMENT_MAXLEN,
                                         ER_TOO_LONG_TABLE_PARTITION_COMMENT,

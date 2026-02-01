@@ -520,7 +520,7 @@ bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
 
 const CHARSET_INFO *get_sql_field_charset(const Create_field *sql_field,
                                           const HA_CREATE_INFO *create_info);
-bool validate_comment_length(THD *thd, const char *comment_str,
+bool validate_comment_length(THD &thd, const char *comment_str,
                              size_t *comment_len, uint max_len, uint err_code,
                              const char *comment_name);
 int write_bin_log(THD &thd, bool clear_error, const char *query,

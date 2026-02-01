@@ -549,7 +549,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
 
   size_t cl = m_options->ts_comment.length;
   if (validate_comment_length(
-          thd, m_options->ts_comment.str, &cl, TABLESPACE_COMMENT_MAXLEN,
+          *thd, m_options->ts_comment.str, &cl, TABLESPACE_COMMENT_MAXLEN,
           ER_TOO_LONG_TABLESPACE_COMMENT, m_tablespace_name.str)) {
     return true;
   }
