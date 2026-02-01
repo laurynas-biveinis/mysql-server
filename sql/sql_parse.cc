@@ -3494,7 +3494,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
 
     case SQLCOM_HELP:
-      res = mysqld_help(thd, lex->help_arg);
+      res = mysqld_help(*thd, lex->help_arg);
       break;
 
     case SQLCOM_PURGE: {

@@ -590,26 +590,26 @@ static unique_ptr_destroy_only<RowIterator> prepare_select_for_name(
     true  Error and send_error already committed
 */
 
-bool mysqld_help(THD *thd, const char *mask) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_help(THD &thd, const char *mask) {
+  auto *protocol = thd.get_protocol();
   st_find_field used_fields[array_elements(init_used_fields)];
   List<String> topics_list, categories_list, subcategories_list;
   String name, description, example;
   int count_topics, count_categories;
   const size_t mlen = strlen(mask);
   size_t i;
-  MEM_ROOT *mem_root = thd->mem_root;
-  Query_block *const query_block = thd->lex->query_block;
+  auto *mem_root = thd.mem_root;
+  auto *const query_block = thd.lex->query_block;
   DBUG_TRACE;
 
   Table_ref *tables[4];
-  tables[0] = new (thd->mem_root) Table_ref("mysql", "help_topic", TL_READ);
+  tables[0] = new (thd.mem_root) Table_ref("mysql", "help_topic", TL_READ);
   if (tables[0] == nullptr) return true;
-  tables[1] = new (thd->mem_root) Table_ref("mysql", "help_category", TL_READ);
+  tables[1] = new (thd.mem_root) Table_ref("mysql", "help_category", TL_READ);
   if (tables[1] == nullptr) return true;
-  tables[2] = new (thd->mem_root) Table_ref("mysql", "help_relation", TL_READ);
+  tables[2] = new (thd.mem_root) Table_ref("mysql", "help_relation", TL_READ);
   if (tables[2] == nullptr) return true;
-  tables[3] = new (thd->mem_root) Table_ref("mysql", "help_keyword", TL_READ);
+  tables[3] = new (thd.mem_root) Table_ref("mysql", "help_keyword", TL_READ);
   if (tables[3] == nullptr) return true;
 
   tables[0]->next_global = tables[0]->next_local =
@@ -622,7 +622,7 @@ bool mysqld_help(THD *thd, const char *mask) {
   /*
     HELP must be available under LOCK TABLES.
   */
-  if (open_trans_system_tables_for_read(*thd, tables[0])) goto error2;
+  if (open_trans_system_tables_for_read(thd, tables[0])) goto error2;
 
   /*
     Init tables and fields to be usable from items
@@ -630,20 +630,20 @@ bool mysqld_help(THD *thd, const char *mask) {
   */
   query_block->context.table_list =
       query_block->context.first_name_resolution_table = tables[0];
-  if (query_block->setup_tables(thd, tables[0], false)) goto error;
+  if (query_block->setup_tables(&thd, tables[0], false)) goto error;
   memcpy((char *)used_fields, (char *)init_used_fields, sizeof(used_fields));
-  if (init_fields(*thd, tables[0], used_fields, array_elements(used_fields)))
+  if (init_fields(thd, tables[0], used_fields, array_elements(used_fields)))
     goto error;
   for (i = 0; i < array_elements(tables); i++)
     tables[i]->table->file->init_table_handle_for_HANDLER();
 
   {
     unique_ptr_destroy_only<RowIterator> iterator = prepare_select_for_name(
-        *thd, mask, mlen, tables[0]->table, used_fields[help_topic_name].field);
+        thd, mask, mlen, tables[0]->table, used_fields[help_topic_name].field);
     if (iterator == nullptr) goto error;
 
     count_topics =
-        search_topics(*thd, iterator.get(), used_fields, &topics_list, &name,
+        search_topics(thd, iterator.get(), used_fields, &topics_list, &name,
                       &description, &example);
   }
 
@@ -651,7 +651,7 @@ bool mysqld_help(THD *thd, const char *mask) {
     int key_id = 0;
 
     unique_ptr_destroy_only<RowIterator> iterator =
-        prepare_select_for_name(*thd, mask, mlen, tables[3]->table,
+        prepare_select_for_name(thd, mask, mlen, tables[3]->table,
                                 used_fields[help_keyword_name].field);
     if (iterator == nullptr) goto error;
 
@@ -659,7 +659,7 @@ bool mysqld_help(THD *thd, const char *mask) {
     count_topics =
         (count_topics != 1)
             ? 0
-            : get_topics_for_keyword(*thd, tables[0]->table, tables[2]->table,
+            : get_topics_for_keyword(thd, tables[0]->table, tables[2]->table,
                                      used_fields, key_id, &topics_list, &name,
                                      &description, &example);
   }
@@ -669,19 +669,19 @@ bool mysqld_help(THD *thd, const char *mask) {
     Field *cat_cat_id = used_fields[help_category_parent_category_id].field;
     {
       unique_ptr_destroy_only<RowIterator> iterator =
-          prepare_select_for_name(*thd, mask, mlen, tables[1]->table,
+          prepare_select_for_name(thd, mask, mlen, tables[1]->table,
                                   used_fields[help_category_name].field);
       if (iterator == nullptr) goto error;
 
-      DEBUG_SYNC(thd, "before_help_record_read");
+      DEBUG_SYNC(&thd, "before_help_record_read");
 
-      count_categories = search_categories(*thd, iterator.get(), used_fields,
+      count_categories = search_categories(thd, iterator.get(), used_fields,
                                            &categories_list, &category_id);
     }
     if (!count_categories) {
-      if (send_header_2(*thd, false)) goto error;
+      if (send_header_2(thd, false)) goto error;
     } else if (count_categories > 1) {
-      if (send_header_2(*thd, false) ||
+      if (send_header_2(thd, false) ||
           send_variant_2_list(mem_root, protocol, &categories_list, "Y",
                               nullptr))
         goto error;
@@ -694,56 +694,56 @@ bool mysqld_help(THD *thd, const char *mask) {
 
       {
         unique_ptr_destroy_only<RowIterator> iterator =
-            prepare_simple_query_block(*thd, cond_topic_by_cat,
+            prepare_simple_query_block(thd, cond_topic_by_cat,
                                        tables[0]->table);
         if (iterator == nullptr) goto error;
-        get_all_items_for_category(*thd, iterator.get(),
+        get_all_items_for_category(thd, iterator.get(),
                                    used_fields[help_topic_name].field,
                                    &topics_list);
       }
       {
         unique_ptr_destroy_only<RowIterator> iterator =
-            prepare_simple_query_block(*thd, cond_cat_by_cat, tables[1]->table);
+            prepare_simple_query_block(thd, cond_cat_by_cat, tables[1]->table);
         if (iterator == nullptr) goto error;
-        get_all_items_for_category(*thd, iterator.get(),
+        get_all_items_for_category(thd, iterator.get(),
                                    used_fields[help_category_name].field,
                                    &subcategories_list);
       }
       String *cat = categories_list.head();
-      if (send_header_2(*thd, true) ||
+      if (send_header_2(thd, true) ||
           send_variant_2_list(mem_root, protocol, &topics_list, "N", cat) ||
           send_variant_2_list(mem_root, protocol, &subcategories_list, "Y",
                               cat))
         goto error;
     }
   } else if (count_topics == 1) {
-    if (send_answer_1(*thd, &name, &description, &example)) goto error;
+    if (send_answer_1(thd, &name, &description, &example)) goto error;
   } else {
     /* First send header and functions */
-    if (send_header_2(*thd, false) ||
+    if (send_header_2(thd, false) ||
         send_variant_2_list(mem_root, protocol, &topics_list, "N", nullptr))
       goto error;
 
     unique_ptr_destroy_only<RowIterator> iterator =
-        prepare_select_for_name(*thd, mask, mlen, tables[1]->table,
+        prepare_select_for_name(thd, mask, mlen, tables[1]->table,
                                 used_fields[help_category_name].field);
     if (iterator == nullptr) goto error;
-    search_categories(*thd, iterator.get(), used_fields, &categories_list,
+    search_categories(thd, iterator.get(), used_fields, &categories_list,
                       nullptr);
     /* Then send categories */
     if (send_variant_2_list(mem_root, protocol, &categories_list, "Y", nullptr))
       goto error;
   }
 
-  if (thd->killed) goto error;
+  if (thd.killed) goto error;
 
-  my_eof(*thd);
+  my_eof(thd);
 
-  close_trans_system_tables(*thd);
+  close_trans_system_tables(thd);
   return false;
 
 error:
-  close_trans_system_tables(*thd);
+  close_trans_system_tables(thd);
 
 error2:
   return true;
