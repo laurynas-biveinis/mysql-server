@@ -1375,7 +1375,7 @@ bool sp_drop_db_routines(THD &thd, const dd::Schema &schema) {
                         {const_cast<char *>(name.c_str()), name.length()},
                         false);
 
-        if (mark_referencing_views_invalid(&thd, &fn_name, &foreach_fn_root))
+        if (mark_referencing_views_invalid(thd, &fn_name, &foreach_fn_root))
           return true;
 
         foreach_fn_root.ClearForReuse();

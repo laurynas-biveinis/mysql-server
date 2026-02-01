@@ -3230,7 +3230,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
     to the same database if we know that they will be dropped atomically
     with our table.
   */
-  result |= mark_referencing_views_invalid(&thd, table,
+  result |= mark_referencing_views_invalid(thd, table,
                                            (drop_ctx.drop_database && atomic),
                                            !atomic, foreach_table_root);
 
@@ -3555,7 +3555,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       }
 
       if (thd->dd_client()->drop(view) ||
-          mark_referencing_views_invalid(thd, table, true, false,
+          mark_referencing_views_invalid(*thd, table, true, false,
                                          &foreach_table_root))
         goto err_with_rollback;
 

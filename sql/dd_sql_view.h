@@ -190,7 +190,7 @@ bool update_referencing_views_metadata(THD *thd, const sp_name *spname);
   @retval     true                    Failure.
 */
 
-bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
+bool mark_referencing_views_invalid(THD &thd, const Table_ref *table,
                                     bool skip_same_db, bool commit_dd_changes,
                                     MEM_ROOT *mem_root);
 
@@ -210,7 +210,7 @@ bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
   @retval     true       Failure.
 */
 
-bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
+bool mark_referencing_views_invalid(THD &thd, const sp_name *spname,
                                     MEM_ROOT *mem_root);
 
 /**

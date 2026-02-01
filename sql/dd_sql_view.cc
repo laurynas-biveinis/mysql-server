@@ -875,7 +875,7 @@ static bool mark_referencing_views_invalid(THD &thd, const char *db,
                                    skip_same_db, commit_dd_changes, mem_root);
 }
 
-bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
+bool mark_referencing_views_invalid(THD &thd, const Table_ref *table,
                                     bool skip_same_db, bool commit_dd_changes,
                                     MEM_ROOT *mem_root) {
   DBUG_TRACE;
@@ -887,10 +887,10 @@ bool mark_referencing_views_invalid(THD *thd, const Table_ref *table,
   if (dd::get_dictionary()->is_dd_table_name(db_name, table_name)) return false;
 
   return mark_referencing_views_invalid<dd::View_table>(
-      *thd, db_name, table_name, skip_same_db, commit_dd_changes, mem_root);
+      thd, db_name, table_name, skip_same_db, commit_dd_changes, mem_root);
 }
 
-bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
+bool mark_referencing_views_invalid(THD &thd, const sp_name *spname,
                                     MEM_ROOT *mem_root) {
   /*
     DROP DATABASE always drops routines atomically so we don't need to commit
@@ -898,7 +898,7 @@ bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
     there is no point in using skip-views-in-the-same-db optimization here.
   */
   return mark_referencing_views_invalid<dd::View_routine>(
-      *thd, spname->m_db.str, spname->m_name.str, false, false, mem_root);
+      thd, spname->m_db.str, spname->m_name.str, false, false, mem_root);
 }
 
 std::string push_view_warning_or_error(THD &thd, const char *db,
