@@ -112,7 +112,7 @@ int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk);
   @param[in] error   the error code returned previously.
   @return false on success, true on error.
 */
-bool convert_heap_table_to_ondisk(THD *thd, TABLE *table, int error);
+bool convert_heap_table_to_ondisk(THD &thd, TABLE *table, int error);
 void initialize_information_schema_acl();
 bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
                      const LEX_CSTRING &table_name);

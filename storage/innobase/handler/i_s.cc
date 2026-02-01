@@ -1273,7 +1273,7 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
         if (error) {
           dict_sys_mutex_exit();
 
-          if (convert_heap_table_to_ondisk(thd, table, error) != 0) {
+          if (convert_heap_table_to_ondisk(*thd, table, error) != 0) {
             if (index_rec != nullptr) {
               dd_table_close(index_rec->table, thd, &mdl_on_tab, false);
 
@@ -1402,7 +1402,7 @@ static int i_s_cmp_per_index_fill_low(
     auto error = schema_table_store_record2(thd, table, false);
     if (error) {
       dict_sys_mutex_exit();
-      if (convert_heap_table_to_ondisk(thd, table, error) != 0) {
+      if (convert_heap_table_to_ondisk(*thd, table, error) != 0) {
         status = 1;
         goto err;
       }

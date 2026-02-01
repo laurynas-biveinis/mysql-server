@@ -4349,7 +4349,7 @@ int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk) {
   if ((error = table->file->ha_write_row(table->record[0]))) {
     if (!make_ondisk) return error;
 
-    if (convert_heap_table_to_ondisk(thd, table, error)) return 1;
+    if (convert_heap_table_to_ondisk(*thd, table, error)) return 1;
   }
   return 0;
 }
@@ -4362,9 +4362,9 @@ int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk) {
   @param[in] error   the error code returned previously.
   @return false on success, true on error.
 */
-bool convert_heap_table_to_ondisk(THD *thd, TABLE *table, int error) {
+bool convert_heap_table_to_ondisk(THD &thd, TABLE *table, int error) {
   return (create_ondisk_from_heap(
-      *thd, table, error, /*insert_last_record=*/true,
+      thd, table, error, /*insert_last_record=*/true,
       /*ignore_last_dup=*/false, /*is_duplicate=*/nullptr));
 }
 
