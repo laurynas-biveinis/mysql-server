@@ -2975,7 +2975,7 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
     enum enum_schema_tables schema_table = m_sql_command == SQLCOM_SHOW_FIELDS
                                                ? SCH_TMP_TABLE_COLUMNS
                                                : SCH_TMP_TABLE_KEYS;
-    if (make_schema_query_block(thd, query_block, schema_table)) return true;
+    if (make_schema_query_block(*thd, query_block, schema_table)) return true;
 
     Table_ref *table_list = query_block->get_table_list();
     table_list->schema_query_block = schema_query_block;

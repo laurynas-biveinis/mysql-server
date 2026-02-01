@@ -119,7 +119,7 @@ bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
 
 ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name);
 ST_SCHEMA_TABLE *get_schema_table(enum enum_schema_tables schema_table_idx);
-bool make_schema_query_block(THD *thd, Query_block *sel,
+bool make_schema_query_block(THD &thd, Query_block *sel,
                              enum enum_schema_tables schema_table_idx);
 bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list);
 enum enum_schema_tables get_schema_table_idx(ST_SCHEMA_TABLE *schema_table);

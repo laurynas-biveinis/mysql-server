@@ -2645,7 +2645,7 @@ int prepare_schema_table(THD &thd, LEX *lex, Table_ident *table_ident,
   }
 
   auto *const query_block = lex->current_query_block();
-  if (make_schema_query_block(&thd, query_block, schema_table_idx)) {
+  if (make_schema_query_block(thd, query_block, schema_table_idx)) {
     return 1;
   }
   auto *const table_list = query_block->get_table_list();

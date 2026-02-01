@@ -5387,9 +5387,9 @@ bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list) {
   @return true on error, false otherwise
 */
 
-bool make_schema_query_block(THD *thd, Query_block *sel,
+bool make_schema_query_block(THD &thd, Query_block *sel,
                              enum enum_schema_tables schema_table_idx) {
-  ST_SCHEMA_TABLE *schema_table = get_schema_table(schema_table_idx);
+  auto *schema_table = get_schema_table(schema_table_idx);
   LEX_STRING db{nullptr, 0}, table{nullptr, 0};
   DBUG_TRACE;
   DBUG_PRINT("enter",
@@ -5398,19 +5398,19 @@ bool make_schema_query_block(THD *thd, Query_block *sel,
      We have to make non const db_name & table_name
      because of lower_case_table_names
   */
-  lex_string_strmake(thd->mem_root, &db, INFORMATION_SCHEMA_NAME.str,
+  lex_string_strmake(thd.mem_root, &db, INFORMATION_SCHEMA_NAME.str,
                      INFORMATION_SCHEMA_NAME.length);
-  lex_string_strmake(thd->mem_root, &table, schema_table->table_name,
+  lex_string_strmake(thd.mem_root, &table, schema_table->table_name,
                      strlen(schema_table->table_name));
 
-  if (schema_table->old_format(thd, schema_table)) { /* Handle old syntax */
+  if (schema_table->old_format(&thd, schema_table)) { /* Handle old syntax */
     return true;
   }
 
   Table_ref *const schema_tlist = sel->add_table_to_list(
-      thd,
-      new (thd->mem_root) Table_ident(thd->get_protocol(), to_lex_cstring(db),
-                                      to_lex_cstring(table), false),
+      &thd,
+      new (thd.mem_root) Table_ident(thd.get_protocol(), to_lex_cstring(db),
+                                     to_lex_cstring(table), false),
       nullptr, 0, TL_READ, MDL_SHARED_READ);
 
   if (schema_tlist == nullptr) {
