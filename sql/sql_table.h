@@ -515,7 +515,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
 bool quick_rm_table(THD &thd, handlerton *base, const char *db,
                     const char *table_name, uint flags);
 bool prepare_sp_create_field(THD &thd, Create_field *field_def);
-bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
+bool prepare_pack_create_field(THD &thd, Create_field *sql_field,
                                longlong table_flags);
 
 const CHARSET_INFO *get_sql_field_charset(const Create_field *sql_field,

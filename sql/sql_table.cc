@@ -4169,7 +4169,7 @@ static bool check_duplicates_in_interval(THD &thd, const char *set_or_name,
   @return true if error, false if ok
 */
 
-bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
+bool prepare_pack_create_field(THD &thd, Create_field *sql_field,
                                longlong table_flags) {
   unsigned int dup_val_count;
   DBUG_TRACE;
@@ -4212,7 +4212,7 @@ bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
     case MYSQL_TYPE_ENUM:
       assert(sql_field->auto_flags == Field::NONE ||
              sql_field->auto_flags == Field::GENERATED_FROM_EXPRESSION);
-      if (check_duplicates_in_interval(*thd, "ENUM", sql_field->field_name,
+      if (check_duplicates_in_interval(thd, "ENUM", sql_field->field_name,
                                        sql_field->interval, sql_field->charset,
                                        &dup_val_count))
         return true;
@@ -4224,7 +4224,7 @@ bool prepare_pack_create_field(THD *thd, Create_field *sql_field,
     case MYSQL_TYPE_SET:
       assert(sql_field->auto_flags == Field::NONE ||
              sql_field->auto_flags == Field::GENERATED_FROM_EXPRESSION);
-      if (check_duplicates_in_interval(*thd, "SET", sql_field->field_name,
+      if (check_duplicates_in_interval(thd, "SET", sql_field->field_name,
                                        sql_field->interval, sql_field->charset,
                                        &dup_val_count))
         return true;
@@ -4331,7 +4331,7 @@ bool prepare_sp_create_field(THD &thd, Create_field *field_def) {
 
   if (prepare_blob_field(thd, field_def, false)) return true;
 
-  return prepare_pack_create_field(&thd, field_def, HA_CAN_GEOMETRY);
+  return prepare_pack_create_field(thd, field_def, HA_CAN_GEOMETRY);
 }
 
 /**
@@ -4919,7 +4919,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
        create_info->row_type != ROW_TYPE_FIXED))
     create_info->table_options |= HA_OPTION_PACK_RECORD;
 
-  if (prepare_pack_create_field(thd, sql_field, file->ha_table_flags()))
+  if (prepare_pack_create_field(*thd, sql_field, file->ha_table_flags()))
     return true;
 
   return false;
