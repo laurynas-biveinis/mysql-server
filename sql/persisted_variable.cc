@@ -2205,13 +2205,13 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
     if ((!m_persisted_dynamic_variables.empty() ||
          !m_persisted_dynamic_parse_early_variables.empty() ||
          !m_persisted_dynamic_sensitive_variables.empty()) &&
-        check_priv(thd, false))
+        check_priv(*thd, false))
       goto end;
 
     if ((!m_persisted_static_parse_early_variables.empty() ||
          !m_persisted_static_variables.empty() ||
          !m_persisted_static_sensitive_variables.empty()) &&
-        check_priv(thd, true))
+        check_priv(*thd, true))
       goto end;
 
     auto clear_one = [&found](auto &variables) {
@@ -2244,7 +2244,7 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
               std::find_if(variables.begin(), variables.end(), checkvariable);
           if (it != variables.end()) {
             /* if variable is present in config file remove it */
-            if (check_priv(thd, false)) return true;
+            if (check_priv(*thd, false)) return true;
             variables.erase(it);
             found = true;
           }
@@ -2262,7 +2262,7 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
       auto update_map = [&thd, &found, &name_str](auto &variables) -> bool {
         auto it = variables.find(name_str);
         if (it != variables.end()) {
-          if (check_priv(thd, true)) return true;
+          if (check_priv(*thd, true)) return true;
           variables.erase(it);
           found = true;
         }

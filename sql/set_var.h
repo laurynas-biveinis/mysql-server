@@ -1153,7 +1153,7 @@ int sys_var_add_options(std::vector<my_option> *long_options, int parse_flags);
 void sys_var_end(void);
 
 /* check needed privileges to perform SET PERSIST[_only] or RESET PERSIST */
-bool check_priv(THD *thd, bool static_variable);
+bool check_priv(THD &thd, bool static_variable);
 
 #define PERSIST_ONLY_ADMIN_X509_SUBJECT "persist_only_admin_x509_subject"
 #define PERSISTED_GLOBALS_LOAD "persisted_globals_load"

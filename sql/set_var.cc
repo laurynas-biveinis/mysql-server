@@ -204,8 +204,8 @@ void sys_var_end() {
   @return 0 Success
   @return 1 Failure
 */
-bool check_priv(THD *thd, bool static_variable) {
-  Security_context *sctx = thd->security_context();
+bool check_priv(THD &thd, bool static_variable) {
+  auto *sctx = thd.security_context();
   /* for dynamic variables user needs SUPER_ACL or SYSTEM_VARIABLES_ADMIN */
   if (!static_variable) {
     if (!sctx->check_access(SUPER_ACL) &&
@@ -1682,12 +1682,12 @@ int set_var::resolve(THD *thd) {
     }
     if (type == OPT_GLOBAL || type == OPT_PERSIST) {
       /* Either the user has SUPER_ACL or she has SYSTEM_VARIABLES_ADMIN */
-      if (check_priv(thd, false)) {
+      if (check_priv(*thd, false)) {
         return -1;
       }
     }
     if (type == OPT_PERSIST_ONLY) {
-      if (check_priv(thd, true)) {
+      if (check_priv(*thd, true)) {
         return -1;
       }
     }
