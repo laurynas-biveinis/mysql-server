@@ -90,7 +90,7 @@ ulonglong get_status_vars_version(void);
 bool show_create_trigger(THD &thd, const sp_name *trg_name);
 void view_store_options(const THD *thd, Table_ref *table, String *buff);
 
-bool schema_table_store_record(THD *thd, TABLE *table);
+bool schema_table_store_record(THD &thd, TABLE *table);
 
 /**
   Store record to I_S table, convert HEAP table to InnoDB table if necessary.
@@ -102,7 +102,7 @@ bool schema_table_store_record(THD *thd, TABLE *table);
   @return 0 on success
   @return error code on failure.
 */
-int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk);
+int schema_table_store_record2(THD &thd, TABLE *table, bool make_ondisk);
 
 /**
   Convert HEAP table to InnoDB table if necessary

@@ -39,7 +39,7 @@
 #include "sql/sql_class.h" /* THD, Security context */
 
 /* Forward declaration */
-bool schema_table_store_record(THD *thd, TABLE *table);
+bool schema_table_store_record(THD &thd, TABLE *table);
 
 void thd_enter_cond(void *opaque_thd, mysql_cond_t *cond, mysql_mutex_t *mutex,
                     const PSI_stage_info *stage, PSI_stage_info *old_stage,
@@ -319,7 +319,7 @@ int connection_delay_IS_table_writer(const uchar *ptr,
                                              entry_info->get_length(),
                                              system_charset_info);
   connection_delay_IS_table->field[1]->store(entry_info->get_count(), true);
-  if (schema_table_store_record(&thd, connection_delay_IS_table)) return 1;
+  if (schema_table_store_record(thd, connection_delay_IS_table)) return 1;
   /* Always return "no match" so that we go over all entries in the hash */
   return 0;
 }
@@ -795,7 +795,7 @@ void Connection_delay_action::fill_IS_table(THD *thd, Table_ref *tables,
       table->field[0]->store(eq_arg.c_str(), eq_arg.length(),
                              system_charset_info);
       table->field[1]->store(current_count, true);
-      schema_table_store_record(thd, table);
+      schema_table_store_record(*thd, table);
     }
   } else
     m_userhost_hash.fill_IS_table(tables);

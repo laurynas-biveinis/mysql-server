@@ -686,7 +686,7 @@ int PROFILING::fill_statistics_info(THD *thd_arg, Table_ref *tables) {
         table->field[17]->set_notnull();
       }
 
-      if (schema_table_store_record(thd_arg, table)) return 1;
+      if (schema_table_store_record(*thd_arg, table)) return 1;
     }
   }
 

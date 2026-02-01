@@ -525,7 +525,7 @@ int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
                            system_charset_info);
     table->field[2]->store(info.missing_bytes, true);
     table->field[3]->store(info.missing_priv, true);
-    if (schema_table_store_record(thd, table)) return 1;
+    if (schema_table_store_record(*thd, table)) return 1;
   }
 
   return 0;

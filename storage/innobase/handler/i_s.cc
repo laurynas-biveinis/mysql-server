@@ -698,7 +698,7 @@ static int fill_innodb_trx_from_cache(
       fields[IDX_TRX_SCHEDULE_WEIGHT]->set_null();
     }
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
   }
 
   return 0;
@@ -950,7 +950,7 @@ static int i_s_cmp_fill_low(THD *thd,          /*!< in: thread */
       new (zip_stat) page_zip_stat_t();
     }
 
-    if (schema_table_store_record(thd, table)) {
+    if (schema_table_store_record(*thd, table)) {
       status = 1;
       break;
     }
@@ -1264,7 +1264,7 @@ static bool i_s_cmp_per_index_fill_low_slow(THD *thd,
 
         i_s_cmp_per_index_store(fields, snap_it->second, index_rec);
 
-        int error = schema_table_store_record2(thd, table, false);
+        int error = schema_table_store_record2(*thd, table, false);
 
         DBUG_EXECUTE_IF("cmp_per_index_store_error", error = 1;);
         DBUG_EXECUTE_IF("cmp_per_index_out_of_memory",
@@ -1399,7 +1399,7 @@ static int i_s_cmp_per_index_fill_low(
 
     i_s_cmp_per_index_store(fields, iter->second, index);
 
-    auto error = schema_table_store_record2(thd, table, false);
+    auto error = schema_table_store_record2(*thd, table, false);
     if (error) {
       dict_sys_mutex_exit();
       if (convert_heap_table_to_ondisk(*thd, table, error) != 0) {
@@ -1696,7 +1696,7 @@ static int i_s_cmpmem_fill_low(THD *thd, Table_ref *tables, bool reset) {
                                  .count(),
                              true);
 
-      if (schema_table_store_record(thd, table)) {
+      if (schema_table_store_record(*thd, table)) {
         status = 1;
         break;
       }
@@ -2243,7 +2243,7 @@ static int i_s_metrics_fill(
       OK(field_store_string(fields[METRIC_TYPE], "counter"));
     }
 
-    OK(schema_table_store_record(thd, table_to_fill));
+    OK(schema_table_store_record(*thd, table_to_fill));
   }
 
   return 0;
@@ -2370,7 +2370,7 @@ static int i_s_stopword_fill(THD *thd,          /*!< in: thread */
   while (fts_default_stopword[i]) {
     OK(field_store_string(fields[STOPWORD_VALUE], fts_default_stopword[i]));
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
     i++;
   }
 
@@ -2535,7 +2535,7 @@ static int i_s_fts_deleted_generic_fill(
 
     OK(fields[I_S_FTS_DOC_ID]->store(doc_id, true));
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
   }
 
   trx_free_for_background(trx);
@@ -2839,7 +2839,7 @@ static int i_s_fts_index_cache_fill_one_index(
 
           OK(fields[I_S_FTS_ILIST_DOC_POS]->store(pos, true));
 
-          OK(schema_table_store_record(thd, table));
+          OK(schema_table_store_record(*thd, table));
         }
 
         ++ptr;
@@ -3184,7 +3184,7 @@ static int i_s_fts_index_table_fill_one_fetch(
 
           OK(fields[I_S_FTS_ILIST_DOC_POS]->store(pos, true));
 
-          OK(schema_table_store_record(thd, table));
+          OK(schema_table_store_record(*thd, table));
         }
 
         ++ptr;
@@ -3519,7 +3519,7 @@ static int i_s_fts_config_fill(THD *thd,          /*!< in: thread */
 
     OK(field_store_string(fields[FTS_CONFIG_VALUE], (const char *)value.f_str));
 
-    OK(schema_table_store_record(thd, table));
+    OK(schema_table_store_record(*thd, table));
 
     i++;
   }
@@ -3674,7 +3674,7 @@ static int i_s_innodb_temp_table_info_fill(
 
   OK(fields[IDX_TEMP_TABLE_SPACE_ID]->store(info->m_space_id));
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
 /** Populate current table information to cache
@@ -4147,7 +4147,7 @@ static int i_s_innodb_stats_fill(
 
   OK(fields[IDX_BUF_STATS_UNZIP_CUR]->store(info->unzip_cur, true));
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
 /** This is the function that loops through each buffer pool and fetch buffer
@@ -4532,7 +4532,7 @@ static int i_s_innodb_buffer_page_fill(
     OK(field_store_string(fields[IDX_BUFFER_PAGE_IS_STALE],
                           (page_info->is_stale) ? "YES" : "NO"));
 
-    if (schema_table_store_record(thd, table)) {
+    if (schema_table_store_record(*thd, table)) {
       return 1;
     }
   }
@@ -5130,7 +5130,7 @@ static int i_s_innodb_buf_page_lru_fill(
     OK(fields[IDX_BUF_LRU_PAGE_FREE_CLOCK]->store(page_info->freed_page_clock,
                                                   true));
 
-    if (schema_table_store_record(thd, table)) {
+    if (schema_table_store_record(*thd, table)) {
       mem_heap_free(heap);
       return 1;
     }
@@ -5497,7 +5497,7 @@ static int i_s_dict_fill_innodb_tables(THD *thd, dict_table_t *table,
   OK(fields[INNODB_TABLES_TOTAL_COLUMN_COUNTS]->store(table->total_col_count));
 #endif
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -5797,7 +5797,7 @@ static int i_s_dict_fill_innodb_tablestats(THD *thd, dict_table_t *table,
 
   OK(fields[INNODB_TABLESTATS_TABLE_REF_COUNT]->store(ref_count, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6042,7 +6042,7 @@ static int i_s_dict_fill_innodb_indexes(THD *thd, const dict_index_t *index,
 
   OK(fields[SYS_INDEX_MERGE_THRESHOLD]->store(index->merge_threshold));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6367,7 +6367,7 @@ static int i_s_dict_fill_innodb_columns(THD *thd, table_id_t table_id,
 
 #endif
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -6644,7 +6644,7 @@ static int i_s_dict_fill_innodb_virtual(THD *thd, table_id_t table_id,
 
   OK(fields[INNODB_VIRTUAL_BASE_POS]->store(base_pos, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7037,7 +7037,7 @@ static int i_s_dict_fill_innodb_tablespaces(
 
   OK(field_store_string(fields[INNODB_TABLESPACES_STATE], state));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7238,7 +7238,7 @@ static int i_s_fill_innodb_cached_indexes_row(THD *thd, space_id_t space_id,
 
   OK(fields[CACHED_INDEXES_N_CACHED_PAGES]->store(n, true));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }
@@ -7480,7 +7480,7 @@ static int i_s_innodb_session_temp_tablespaces_fill_one(
 
   OK(field_store_string(fields[INNODB_SESSION_TEMP_TABLESPACES_PURPOSE], p));
 
-  OK(schema_table_store_record(thd, table_to_fill));
+  OK(schema_table_store_record(*thd, table_to_fill));
 
   return 0;
 }

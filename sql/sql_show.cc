@@ -897,7 +897,7 @@ static bool show_plugins(THD *thd, plugin_ref plugin, void *arg) {
       strlen(global_plugin_typelib_names[plugin_load_option(plugin)]), cs);
   mysql_mutex_unlock(&LOCK_plugin);
 
-  return schema_table_store_record(thd, table);
+  return schema_table_store_record(*thd, table);
 }
 
 static int fill_plugins(THD *thd, Table_ref *tables, Item *) {
@@ -3787,7 +3787,7 @@ class Fill_process_list : public Do_THD_Impl {
     else
       table->field[5]->store(0, false);
 
-    schema_table_store_record(m_client_thd, table);
+    schema_table_store_record(*m_client_thd, table);
   }
 };
 
@@ -4323,10 +4323,10 @@ extern ST_SCHEMA_TABLE schema_tables[];
     1	                  error
 */
 
-bool schema_table_store_record(THD *thd, TABLE *table) {
+bool schema_table_store_record(THD &thd, TABLE *table) {
   int error;
   if ((error = table->file->ha_write_row(table->record[0]))) {
-    if (create_ondisk_from_heap(*thd, table, error, /*insert_last_record=*/true,
+    if (create_ondisk_from_heap(thd, table, error, /*insert_last_record=*/true,
                                 /*ignore_last_dup=*/false,
                                 /*is_duplicate=*/nullptr))
       return true;
@@ -4344,12 +4344,12 @@ bool schema_table_store_record(THD *thd, TABLE *table) {
   @return 0 on success
   @return error code on failure.
 */
-int schema_table_store_record2(THD *thd, TABLE *table, bool make_ondisk) {
+int schema_table_store_record2(THD &thd, TABLE *table, bool make_ondisk) {
   int error;
   if ((error = table->file->ha_write_row(table->record[0]))) {
     if (!make_ondisk) return error;
 
-    if (convert_heap_table_to_ondisk(*thd, table, error)) return 1;
+    if (convert_heap_table_to_ondisk(thd, table, error)) return 1;
   }
   return 0;
 }
@@ -4714,7 +4714,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     } else
       table->field[TMP_TABLE_COLUMNS_GENERATION_EXPRESSION]->set_null();
 
-    if (schema_table_store_record(thd, table)) return 1;
+    if (schema_table_store_record(*thd, table)) return 1;
   }
 
   return 0;
@@ -4737,7 +4737,7 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
       table->field[0]->store(plug->name, strlen(plug->name), scs);
       table->field[1]->store(STRING_WITH_LEN("NO"), scs);
       table->field[2]->store(plug->descr, strlen(plug->descr), scs);
-      if (schema_table_store_record(thd, table)) return true;
+      if (schema_table_store_record(*thd, table)) return true;
     }
     return false;
   }
@@ -4769,7 +4769,7 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
       table->field[5]->store(tmp->str, tmp->length, scs);
       table->field[5]->set_notnull();
 
-      if (schema_table_store_record(thd, table)) return true;
+      if (schema_table_store_record(*thd, table)) return true;
     }
   }
   return false;
@@ -4967,7 +4967,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
         table->field[TMP_TABLE_KEYS_EXPRESSION]->set_null();
       }
 
-      if (schema_table_store_record(thd, table)) return 1;
+      if (schema_table_store_record(*thd, table)) return 1;
     }
   }
   return res;
@@ -5031,7 +5031,7 @@ static int fill_open_tables(THD *thd, Table_ref *tables, Item *) {
     table->field[1]->store(open_list->table, strlen(open_list->table), cs);
     table->field[2]->store((longlong)open_list->in_use, true);
     table->field[3]->store((longlong)open_list->locked, true);
-    if (schema_table_store_record(thd, table)) return 1;
+    if (schema_table_store_record(*thd, table)) return 1;
   }
   return 0;
 }

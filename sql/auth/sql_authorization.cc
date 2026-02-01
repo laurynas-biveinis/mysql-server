@@ -5531,7 +5531,7 @@ static bool update_schema_privilege(THD &thd, TABLE *table, char *buff,
   if (column) table->field[i++]->store(column, col_length, cs);
   table->field[i++]->store(priv, priv_length, cs);
   table->field[i]->store(is_grantable, strlen(is_grantable), cs);
-  return schema_table_store_record(&thd, table);
+  return schema_table_store_record(thd, table);
 }
 
 /*

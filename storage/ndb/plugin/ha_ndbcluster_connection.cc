@@ -526,7 +526,7 @@ static int ndb_transid_mysql_connection_map_fill_table(THD *thd,
           table->field[1]->store(g_pool[i]->node_id());
           table->field[2]->set_notnull();
           table->field[2]->store(p->getNextTransactionId(), true);
-          schema_table_store_record(thd, table);
+          schema_table_store_record(*thd, table);
         }
         p = g_pool[i]->get_next_ndb_object(p);
       }
