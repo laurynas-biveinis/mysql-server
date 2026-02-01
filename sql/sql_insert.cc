@@ -740,7 +740,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
           /* todo: consider removing */
           thd->clear_error();
         } else
-          errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+          errcode = query_error_code(*thd, thd->killed == THD::NOT_KILLED);
 
         /* bug#22725:
 
@@ -2508,7 +2508,7 @@ bool Query_result_insert::send_eof(THD *thd) {
     if (!error)
       thd->clear_error();
     else
-      errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
+      errcode = query_error_code(*thd, killed_status == THD::NOT_KILLED);
     if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
                           thd->query().length, stmt_binlog_is_trans(), false,
                           false, errcode)) {
@@ -2616,7 +2616,7 @@ void Query_result_insert::abort_result_set(THD *thd) {
     transactional_table = table->file->has_transactions();
     if (thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
       if (mysql_bin_log.is_open()) {
-        int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+        int errcode = query_error_code(*thd, thd->killed == THD::NOT_KILLED);
         /* error of writing binary log is ignored */
         (void)thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
                                 thd->query().length, transactional_table, false,
@@ -3064,7 +3064,7 @@ int Query_result_create::binlog_show_create_table(THD *thd) {
       If SE is transactional and supports atomic DDL, we log the Query_log
       event into transactional cache and do not flush it immediately.
     */
-    int errcode = query_error_code(thd, thd->killed == THD::NOT_KILLED);
+    int errcode = query_error_code(*thd, thd->killed == THD::NOT_KILLED);
 
     bool is_trans = false;
     bool direct = true;

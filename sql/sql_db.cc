@@ -267,7 +267,7 @@ bool check_schema_readonly(THD &thd, const char *schema_name,
 
 static bool write_db_cmd_to_binlog(THD &thd, const char *db, bool trx_cache) {
   if (mysql_bin_log.is_open()) {
-    const auto errcode = query_error_code(&thd, true);
+    const auto errcode = query_error_code(thd, true);
     Query_log_event qinfo(&thd, thd.query().str, thd.query().length, trx_cache,
                           false, /* suppress_use */ true, errcode);
     /*

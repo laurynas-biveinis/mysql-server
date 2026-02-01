@@ -1199,7 +1199,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       if (error < 0)
         thd->clear_error();
       else
-        errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(*thd, killed_status == THD::NOT_KILLED);
 
       if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
                             thd->query().length, transactional_table, false,
@@ -3029,7 +3029,7 @@ int UpdateRowsIterator::DoRead() {
       if (!local_error)
         thd()->clear_error();
       else
-        errcode = query_error_code(thd(), killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(*thd(), killed_status == THD::NOT_KILLED);
       if (thd()->binlog_query(THD::ROW_QUERY_TYPE, thd()->query().str,
                               thd()->query().length, transactional_tables,
                               false, false, errcode)) {

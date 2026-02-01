@@ -1089,7 +1089,7 @@ bool mysql_show_binlog_events(THD &thd);
 void check_binlog_cache_size(THD *thd);
 void check_binlog_stmt_cache_size(THD *thd);
 bool binlog_enabled();
-int query_error_code(const THD *thd, bool not_killed);
+int query_error_code(const THD &thd, bool not_killed);
 
 extern const char *log_bin_index;
 extern const char *log_bin_basename;

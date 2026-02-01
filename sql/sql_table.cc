@@ -1270,7 +1270,7 @@ int write_bin_log(THD &thd, bool clear_error, const char *query,
     if (clear_error)
       thd.clear_error();
     else
-      errcode = query_error_code(&thd, true);
+      errcode = query_error_code(thd, true);
     error = thd.binlog_query(THD::STMT_QUERY_TYPE, query, query_length,
                              is_trans, false, false, errcode);
   }

@@ -698,7 +698,7 @@ cleanup:
       if (error < 0)
         thd->clear_error();
       else
-        errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(*thd, killed_status == THD::NOT_KILLED);
 
       /*
         [binlog]: As we don't allow the use of 'handler:delete_all_rows()' when
@@ -1291,7 +1291,7 @@ int DeleteRowsIterator::DoRead() {
       if (!local_error)
         thd()->clear_error();
       else
-        errcode = query_error_code(thd(), killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(*thd(), killed_status == THD::NOT_KILLED);
       thd()->thread_specific_used = true;
       if (thd()->binlog_query(
               THD::ROW_QUERY_TYPE, thd()->query().str, thd()->query().length,

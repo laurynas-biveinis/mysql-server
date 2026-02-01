@@ -2920,7 +2920,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
     mysql_bin_log.stop_union_events(thd);
     thd.variables.option_bits = binlog_save_options;
     if (thd.binlog_evt_union.unioned_events) {
-      const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+      const auto errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
       Query_log_event qinfo(&thd, binlog_buf.ptr(), binlog_buf.length(),
                             thd.binlog_evt_union.unioned_events_trans, false,
                             false, errcode);

@@ -1262,7 +1262,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
         /* If the file was not empty, wrote_create_file is true */
         if (lf_info.logged_data_file) {
           const int errcode =
-              query_error_code(thd, killed_status == THD::NOT_KILLED);
+              query_error_code(*thd, killed_status == THD::NOT_KILLED);
 
           /* since there is already an error, the possible error of
              writing binary log will be ignored */
@@ -1307,7 +1307,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
       read_info.end_io_cache();
       if (lf_info.logged_data_file) {
         const int errcode =
-            query_error_code(thd, killed_status == THD::NOT_KILLED);
+            query_error_code(*thd, killed_status == THD::NOT_KILLED);
         error = write_execute_load_query_log_event(
             thd, table_list->db, table_list->table_name, is_concurrent,
             handle_duplicates, transactional_table, errcode);

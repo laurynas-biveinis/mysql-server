@@ -2943,7 +2943,7 @@ static int binlog_savepoint_set(handlerton *, THD &thd, void *sv) {
     append_identifier(&thd, &log_query, thd.lex->ident.str,
                       thd.lex->ident.length);
 
-  const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+  const auto errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
   Query_log_event qinfo(&thd, log_query.c_ptr_safe(), log_query.length(), true,
                         false, true, errcode);
   /*
@@ -3005,7 +3005,7 @@ static int binlog_savepoint_rollback(handlerton *, THD &thd, void *sv) {
                         thd.lex->ident.length);
     }
 
-    const auto errcode = query_error_code(&thd, thd.killed == THD::NOT_KILLED);
+    const auto errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
     Query_log_event qinfo(&thd, log_query.c_ptr_safe(), log_query.length(),
                           true, false, true, errcode);
     return mysql_bin_log.write_event(&qinfo);
@@ -3297,20 +3297,20 @@ bool purge_source_logs_before_date(THD &thd, time_t purge_time) {
 /*
   Helper function to get the error code of the query to be binlogged.
  */
-int query_error_code(const THD *thd, bool not_killed) {
+int query_error_code(const THD &thd, bool not_killed) {
   int error;
 
   if (not_killed) {
-    error = thd->is_error() ? thd->get_stmt_da()->mysql_errno() : 0;
+    error = thd.is_error() ? thd.get_stmt_da()->mysql_errno() : 0;
 
-    /* thd->get_stmt_da()->sql_errno() might be ER_SERVER_SHUTDOWN or
+    /* thd.get_stmt_da()->sql_errno() might be ER_SERVER_SHUTDOWN or
        ER_QUERY_INTERRUPTED, So here we need to make sure that error
        is not set to these errors when specified not_killed by the
        caller.
     */
     if (error == ER_SERVER_SHUTDOWN || error == ER_QUERY_INTERRUPTED) error = 0;
   } else
-    error = thd->killed;
+    error = thd.killed;
 
   return error;
 }

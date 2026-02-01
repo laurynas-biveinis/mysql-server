@@ -773,7 +773,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     buff.append(STRING_WITH_LEN(" AS "));
     buff.append(views->source.str, views->source.length);
 
-    int errcode = query_error_code(&thd, true);
+    int errcode = query_error_code(thd, true);
     thd.add_to_binlog_accessed_dbs(views->db);
 
     if ((res =
