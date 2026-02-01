@@ -10998,7 +10998,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
 
   // Prepare check constraints.
   if (prepare_check_constraints_for_create(
-          thd, create_table->db, create_table->table_name, alter_info)) {
+          *thd, create_table->db, create_table->table_name, alter_info)) {
     result = true;
     goto end;
   }
@@ -20030,7 +20030,7 @@ static bool push_check_constraint_mdl_request_to_list(
   return false;
 }
 
-bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
+bool prepare_check_constraints_for_create(THD &thd, const char *db_name,
                                           const char *table_name,
                                           Alter_info *alter_info) {
   DBUG_TRACE;
@@ -20041,7 +20041,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
     Do not process check constraint specification list if master is on version
     not supporting check constraints feature.
   */
-  if (is_slave_with_master_without_check_constraints_support(*thd)) {
+  if (is_slave_with_master_without_check_constraints_support(thd)) {
     alter_info->check_constraint_spec_list.clear();
     return false;
   }
@@ -20050,7 +20050,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
     // If check constraint name is omitted then generate name.
     if (cc_spec->name.length == 0) {
       if (generate_check_constraint_name(
-              *thd, table_name, ++cc_max_generated_number, cc_spec->name, false))
+              thd, table_name, ++cc_max_generated_number, cc_spec->name, false))
         return true;
     }
 
@@ -20059,12 +20059,12 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
 
     // Create MDL request for the check constraint.
     if (push_check_constraint_mdl_request_to_list(
-            *thd, db_name, cc_spec->name.str, cc_mdl_request_list))
+            thd, db_name, cc_spec->name.str, cc_mdl_request_list))
       return true;
   }
 
   // Make sure fields used by the check constraint exists in the create list.
-  mem_root_deque<Item_field *> fields(thd->mem_root);
+  mem_root_deque<Item_field *> fields(thd.mem_root);
   for (auto &cc_spec : alter_info->check_constraint_spec_list) {
     cc_spec->check_expr->walk(&Item::collect_item_field_processor,
                               enum_walk::POSTFIX, (uchar *)&fields);
@@ -20090,11 +20090,11 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
     fields.clear();
   }
 
-  DEBUG_SYNC(thd, "before_acquiring_lock_on_check_constraints");
-  if (thd->mdl_context.acquire_locks(&cc_mdl_request_list,
-                                     thd->variables.lock_wait_timeout))
+  DEBUG_SYNC(&thd, "before_acquiring_lock_on_check_constraints");
+  if (thd.mdl_context.acquire_locks(&cc_mdl_request_list,
+                                     thd.variables.lock_wait_timeout))
     return true;
-  DEBUG_SYNC(thd, "after_acquiring_lock_on_check_constraints");
+  DEBUG_SYNC(&thd, "after_acquiring_lock_on_check_constraints");
 
   return false;
 }

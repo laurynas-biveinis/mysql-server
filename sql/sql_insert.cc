@@ -2762,7 +2762,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
 
   // Prepare check constraints.
   if (prepare_check_constraints_for_create(
-          &thd, create_table->db, create_table->table_name, alter_info)) {
+          thd, create_table->db, create_table->table_name, alter_info)) {
     return nullptr;
   }
 

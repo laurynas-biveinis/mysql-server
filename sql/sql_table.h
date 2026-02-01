@@ -664,7 +664,7 @@ bool lock_check_constraint_names_for_rename(THD &thd, const char *db,
   @retval           false                    Success.
   @retval           true                     Failure.
 */
-bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
+bool prepare_check_constraints_for_create(THD &thd, const char *db_name,
                                           const char *table_name,
                                           Alter_info *alter_info);
 
