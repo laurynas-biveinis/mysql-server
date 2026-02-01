@@ -19715,9 +19715,9 @@ err:
  RETURN
     Like mysql_alter_table().
 */
-bool mysql_recreate_table(THD *thd, Table_ref *table_list, bool table_copy) {
+bool mysql_recreate_table(THD &thd, Table_ref *table_list, bool table_copy) {
   HA_CREATE_INFO create_info;
-  Alter_info alter_info(thd->mem_root);
+  Alter_info alter_info(thd.mem_root);
 
   DBUG_TRACE;
   assert(!table_list->next_global);
@@ -19736,7 +19736,7 @@ bool mysql_recreate_table(THD *thd, Table_ref *table_list, bool table_copy) {
   if (table_copy)
     alter_info.requested_algorithm = Alter_info::ALTER_TABLE_ALGORITHM_COPY;
 
-  const bool ret = mysql_alter_table(thd, NullS, NullS, &create_info,
+  const bool ret = mysql_alter_table(&thd, NullS, NullS, &create_info,
                                      table_list, &alter_info);
   return ret;
 }

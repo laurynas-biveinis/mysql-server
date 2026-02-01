@@ -1185,7 +1185,7 @@ static bool mysql_admin_table(
           {
             // binlogging is done by caller if wanted
             const Disable_binlog_guard binlog_guard(thd);
-            result_code = mysql_recreate_table(thd, table, false);
+            result_code = mysql_recreate_table(*thd, table, false);
           }
           /*
             mysql_recreate_table() can push OK or ERROR.
@@ -1398,7 +1398,7 @@ static bool mysql_admin_table(
             const Disable_binlog_guard binlog_guard(thd);
             /* Don't forget to pre-open temporary tables. */
             result_code = (open_temporary_tables(*thd, table) ||
-                           mysql_recreate_table(thd, table, false));
+                           mysql_recreate_table(*thd, table, false));
           }
           /*
             mysql_recreate_table() can push OK or ERROR.
@@ -2035,7 +2035,7 @@ bool Sql_cmd_optimize_table::execute(THD *thd) {
 
   thd->enable_slow_log = opt_log_slow_admin_statements;
   res = (specialflag & SPECIAL_NO_NEW_FUNC)
-            ? mysql_recreate_table(thd, first_table, true)
+            ? mysql_recreate_table(*thd, first_table, true)
             : mysql_admin_table(thd, first_table, &thd->lex->check_opt,
                                 "optimize", TL_WRITE, true, false, 0, nullptr,
                                 &handler::ha_optimize, 0, m_alter_info, true);
