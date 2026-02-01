@@ -5309,9 +5309,9 @@ static int make_tmp_table_columns_format(THD *thd,
   @return true on error, false otherwise.
 */
 
-bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
+bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list) {
   DBUG_TRACE;
-  auto *table = create_schema_table(*thd, table_list);
+  auto *table = create_schema_table(thd, table_list);
   if (table == nullptr) return true;
 
   table->s->tmp_table = SYSTEM_TMP_TABLE;
@@ -5336,26 +5336,25 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
     Query_block *sel = lex->current_query_block();
     Field_translator *transl;
 
-    const Access_bitmask want_privilege_saved = thd->want_privilege;
-    thd->want_privilege = SELECT_ACL;
-    const enum enum_mark_columns save_mark_used_columns =
-        thd->mark_used_columns;
-    thd->mark_used_columns = MARK_COLUMNS_READ;
+    const Access_bitmask want_privilege_saved = thd.want_privilege;
+    thd.want_privilege = SELECT_ACL;
+    const enum enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
+    thd.mark_used_columns = MARK_COLUMNS_READ;
 
     if (table_list->field_translation) {
       Field_translator *end = table_list->field_translation_end;
       for (transl = table_list->field_translation; transl < end; transl++) {
         if (!transl->item->fixed &&
-            transl->item->fix_fields(thd, &transl->item))
+            transl->item->fix_fields(&thd, &transl->item))
           return true;
       }
 
-      thd->want_privilege = want_privilege_saved;
-      thd->mark_used_columns = save_mark_used_columns;
+      thd.want_privilege = want_privilege_saved;
+      thd.mark_used_columns = save_mark_used_columns;
 
       return false;
     }
-    if (!(transl = (Field_translator *)(thd->stmt_arena->alloc(
+    if (!(transl = (Field_translator *)(thd.stmt_arena->alloc(
               sel->fields.size() * sizeof(Field_translator))))) {
       return true;
     }
@@ -5363,14 +5362,14 @@ bool mysql_schema_table(THD *thd, LEX *lex, Table_ref *table_list) {
     for (Item *item : sel->visible_fields()) {
       transl->item = item;
       transl->name = item->item_name.ptr();
-      if (!item->fixed && item->fix_fields(thd, &transl->item)) {
+      if (!item->fixed && item->fix_fields(&thd, &transl->item)) {
         return true;
       }
       ++transl;
     }
 
-    thd->want_privilege = want_privilege_saved;
-    thd->mark_used_columns = save_mark_used_columns;
+    thd.want_privilege = want_privilege_saved;
+    thd.mark_used_columns = save_mark_used_columns;
     table_list->field_translation = org_transl;
     table_list->field_translation_end = transl;
   }

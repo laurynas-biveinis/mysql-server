@@ -5178,7 +5178,7 @@ static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
     */
     assert(!tables->is_view());
 
-    if (!mysql_schema_table(&thd, lex, tables) &&
+    if (!mysql_schema_table(thd, lex, tables) &&
         !check_and_update_table_version(thd, tables, tables->table->s)) {
       goto end;
     }
