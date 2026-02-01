@@ -3345,7 +3345,7 @@ retry_share : {
 
     if (view_open_result) return true;
 
-    if (parse_view_definition(&thd, table_list)) return true;
+    if (parse_view_definition(thd, table_list)) return true;
 
     assert(table_list->is_view());
 
@@ -3853,7 +3853,7 @@ static bool tdc_open_view(THD &thd, Table_ref *table_list,
 
     if (view_open_result) return true;
 
-    return parse_view_definition(&thd, table_list);
+    return parse_view_definition(thd, table_list);
   }
 
   my_error(ER_WRONG_OBJECT, MYF(0), share->db.str, share->table_name.str,

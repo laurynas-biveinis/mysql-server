@@ -62,7 +62,7 @@ void make_valid_column_names(LEX *lex);
 
 bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref);
 
-bool parse_view_definition(THD *thd, Table_ref *view_ref);
+bool parse_view_definition(THD &thd, Table_ref *view_ref);
 
 /*
   Check if view is updatable.

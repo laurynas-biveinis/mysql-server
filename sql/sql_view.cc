@@ -1287,7 +1287,7 @@ void merge_query_blocks(LEX *view_lex, LEX *parent_lex) {
   @note In case true value returned an error has been already set in DA.
 */
 
-bool parse_view_definition(THD *thd, Table_ref *view_ref) {
+bool parse_view_definition(THD &thd, Table_ref *view_ref) {
   DBUG_TRACE;
 
   Table_ref *const top_view = view_ref->top_table();
@@ -1309,7 +1309,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
       of Opt_trace_start. Security context change is checked in
       prepare_security() below.
     */
-    if (!view_ref->prelocking_placeholder && view_ref->prepare_security(thd))
+    if (!view_ref->prelocking_placeholder && view_ref->prepare_security(&thd))
       return true;
 
     return false;
@@ -1330,34 +1330,34 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
   */
   view_ref->open_type = OT_BASE_ONLY;
 
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   // A parsed view requires its own LEX object
-  LEX *const old_lex = thd->lex;
-  LEX *const view_lex = (LEX *)new (thd->mem_root) st_lex_local;
+  auto *const old_lex = thd.lex;
+  auto *const view_lex = (LEX *)new (thd.mem_root) st_lex_local;
   if (!view_lex) return true;
 
   bool result = false;
-  Make_view_tracker view_tracker(thd, view_ref, &result);
+  Make_view_tracker view_tracker(&thd, view_ref, &result);
 
-  thd->lex = view_lex;
+  thd.lex = view_lex;
 
   view_ref->set_view_query(view_lex);
 
-  LEX_CSTRING current_db_name_saved = thd->db();
+  LEX_CSTRING current_db_name_saved = thd.db();
   Parser_state parser_state;
-  if ((result = parser_state.init(thd, view_ref->select_stmt.str,
+  if ((result = parser_state.init(&thd, view_ref->select_stmt.str,
                                   view_ref->select_stmt.length)))
     return true; /* purecov: inspected */
   /*
     Use view db name as thread default database, in order to ensure
     that the view is parsed and prepared correctly.
   */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->reset_db({view_ref->db, view_ref->db_length});
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.reset_db({view_ref->db, view_ref->db_length});
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
-  lex_start(thd);
+  lex_start(&thd);
 
   Query_block *const view_query_block = view_lex->query_block;
 
@@ -1367,8 +1367,8 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
   // Needed for correct units markup for EXPLAIN
   view_lex->explain_format = old_lex->explain_format;
 
-  bool parsing_json_duality_view_saved = thd->parsing_json_duality_view;
-  thd->parsing_json_duality_view = view_ref->is_json_duality_view();
+  bool parsing_json_duality_view_saved = thd.parsing_json_duality_view;
+  thd.parsing_json_duality_view = view_ref->is_json_duality_view();
 
   /*
     Push error handler allowing DD table access. Creating views referring
@@ -1385,39 +1385,39 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     is INFORMATION_SCHEMA system view and allowed to invoke native method. Error
     ER_NO_ACCESS_TO_NATIVE_FCT is reported otherwise.
   */
-  bool parsing_system_view_saved = thd->parsing_system_view;
+  bool parsing_system_view_saved = thd.parsing_system_view;
   bool parsing_system_view = dd::get_dictionary()->is_system_view_name(
       view_ref->db, view_ref->table_name);
-  thd->parsing_system_view = parsing_system_view;
+  thd.parsing_system_view = parsing_system_view;
 
-  if (thd->parsing_system_view) thd->push_internal_handler(&dd_access_handler);
+  if (thd.parsing_system_view) thd.push_internal_handler(&dd_access_handler);
 
   {
     // Switch off modes which can prevent normal parsing of VIEW
-    Sql_mode_parse_guard parse_guard(thd);
+    Sql_mode_parse_guard parse_guard(&thd);
 
     // Do not pollute the current statement
     // with a digest of the view definition
     assert(!parser_state.m_input.m_has_digest);
 
     // Parse the query text of the view
-    result = parse_sql(*thd, &parser_state, view_ref->view_creation_ctx);
+    result = parse_sql(thd, &parser_state, view_ref->view_creation_ctx);
   }
 
-  if (thd->parsing_system_view) thd->pop_internal_handler();
+  if (thd.parsing_system_view) thd.pop_internal_handler();
 
-  thd->parsing_system_view = parsing_system_view_saved;
+  thd.parsing_system_view = parsing_system_view_saved;
 
-  thd->parsing_json_duality_view = parsing_json_duality_view_saved;
+  thd.parsing_json_duality_view = parsing_json_duality_view_saved;
 
   // Restore environment
   if ((old_lex->sql_command == SQLCOM_SHOW_FIELDS) ||
       (old_lex->sql_command == SQLCOM_SHOW_CREATE))
     view_lex->sql_command = old_lex->sql_command;
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->reset_db(current_db_name_saved);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.reset_db(current_db_name_saved);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   if (result) return true; /* purecov: inspected */
 
@@ -1434,7 +1434,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
   */
   if (!view_ref->prelocking_placeholder && !parsing_system_view) {
     // If executing prepared statement: see "Optimizer trace" note above.
-    opt_trace_disable_if_no_view_access(thd, view_ref, view_tables);
+    opt_trace_disable_if_no_view_access(&thd, view_ref, view_tables);
 
     /*
       The user we run EXPLAIN as (either the connected user who issued
@@ -1468,9 +1468,9 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
 
     assert(view_tables == nullptr || view_tables->security_ctx == nullptr);
 
-    if (check_table_access(*thd, SELECT_ACL, view_tables, false, UINT_MAX,
+    if (check_table_access(thd, SELECT_ACL, view_tables, false, UINT_MAX,
                            true) ||
-        check_table_access(*thd, SHOW_VIEW_ACL, &view_no_suid, false, UINT_MAX,
+        check_table_access(thd, SHOW_VIEW_ACL, &view_no_suid, false, UINT_MAX,
                            true))
       view_ref->view_no_explain = true;
 
@@ -1487,7 +1487,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
       // SHOW CREATE statement should be allowed on views created in
       // information_schema
       if (!is_infoschema_db(view_ref->db) &&
-          check_table_access(*thd, SHOW_VIEW_ACL, view_ref, false, UINT_MAX,
+          check_table_access(thd, SHOW_VIEW_ACL, view_ref, false, UINT_MAX,
                              false)) {
         result = true;
         return true;
@@ -1496,7 +1496,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
   }
 
   if (!(view_ref->view_tables =
-            new (thd->mem_root) mem_root_deque<Table_ref *>(thd->mem_root))) {
+            new (thd.mem_root) mem_root_deque<Table_ref *>(thd.mem_root))) {
     result = true;
     return true;
   }
@@ -1672,8 +1672,8 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
       objects of the view.
     */
     try {
-      assert(thd->stmt_arena->mem_root);
-      view_ref->view_sctx = new (thd->stmt_arena->mem_root) Security_context();
+      assert(thd.stmt_arena->mem_root);
+      view_ref->view_sctx = new (thd.stmt_arena->mem_root) Security_context();
       if (view_ref->view_sctx == nullptr) return true;
     } catch (...) {
       return true;
@@ -1682,7 +1682,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     DBUG_PRINT("info",
                ("Allocated suid view. Active roles: %lu",
                 (ulong)view_ref->view_sctx->get_active_roles()->size()));
-    thd->m_view_ctx_list.push_back(view_ref->view_sctx);
+    thd.m_view_ctx_list.push_back(view_ref->view_sctx);
   } else {
     /*
       For non-suid views inherit security context from view's table list.
@@ -1715,7 +1715,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     sl->context.view_error_handler_arg = view_ref;
   }
 
-  merge_query_blocks(thd->lex, old_lex);
+  merge_query_blocks(thd.lex, old_lex);
 
   view_query_block->linkage = DERIVED_TABLE_TYPE;
 
@@ -1747,7 +1747,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
 
   view_ref->derived_key_list.clear();
 
-  assert(view_lex == thd->lex);
+  assert(view_lex == thd.lex);
   if (view_lex->can_execute_only_in_hypergraph_optimizer()) {
     old_lex->set_execute_only_in_hypergraph_optimizer(
         /*execute_in_hypergraph_optimizer_param=*/true,
@@ -1759,9 +1759,9 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
         view_lex->get_not_supported_in_primary_reason());
   }
 
-  thd->lex = old_lex;  // Needed for prepare_security
+  thd.lex = old_lex;  // Needed for prepare_security
 
-  result = view_ref->prepare_security(thd);
+  result = view_ref->prepare_security(&thd);
 
   if (!result && old_lex->sql_command == SQLCOM_LOCK_TABLES && view_tables) {
     /*
@@ -1776,7 +1776,7 @@ bool parse_view_definition(THD *thd, Table_ref *view_ref) {
     for (Table_ref *tbl = view_tables; tbl != view_tables_tail->next_global;
          tbl = tbl->next_global) {
       bool fake_lock_tables_acl;
-      if (check_lock_view_underlying_table_access(*thd, tbl,
+      if (check_lock_view_underlying_table_access(thd, tbl,
                                                   &fake_lock_tables_acl)) {
         result = true;
         break;

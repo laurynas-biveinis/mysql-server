@@ -1142,7 +1142,7 @@ class Query_expression {
     An exception: this is the only function that needs to adjust
     explain_marker.
   */
-  friend bool parse_view_definition(THD *thd, Table_ref *view_ref);
+  friend bool parse_view_definition(THD &thd, Table_ref *view_ref);
 };
 
 typedef Bounds_checked_array<Item *> Ref_item_array;
