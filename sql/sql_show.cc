@@ -588,7 +588,7 @@ bool Sql_cmd_show_profiles::execute_inner(THD *thd [[maybe_unused]]) {
 }
 
 bool Sql_cmd_show_privileges::execute_inner(THD *thd) {
-  return mysqld_show_privileges(thd);
+  return mysqld_show_privileges(*thd);
 }
 
 bool Sql_cmd_show_processlist::check_privileges(THD *thd) {
@@ -965,17 +965,17 @@ static struct show_privileges_st sys_privileges[] = {
     {"Usage", "Server Admin", "No privileges - allow connect only"},
     {NullS, NullS, NullS}};
 
-bool mysqld_show_privileges(THD *thd) {
-  Protocol *protocol = thd->get_protocol();
+bool mysqld_show_privileges(THD &thd) {
+  Protocol *protocol = thd.get_protocol();
   DBUG_TRACE;
 
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Privilege", 10));
   field_list.push_back(new Item_empty_string("Context", 15));
   field_list.push_back(new Item_empty_string("Comment", NAME_CHAR_LEN));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   show_privileges_st *privilege = sys_privileges;
@@ -986,7 +986,7 @@ bool mysqld_show_privileges(THD *thd) {
     protocol->store(privilege->comment, system_charset_info);
     if (protocol->end_row()) return true;
   }
-  if (iterate_all_dynamic_privileges(*thd,
+  if (iterate_all_dynamic_privileges(thd,
                                      /*
                                        For each registered dynamic privilege
                                        send a strz to this lambda function.
@@ -1002,7 +1002,7 @@ bool mysqld_show_privileges(THD *thd) {
                                      })) {
     return true;
   }
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 }
 
