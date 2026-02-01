@@ -4251,7 +4251,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd);
   @retval true Error. Error can happen if GTID_MODE=ON.  The error has
   been reported by (a function called by) this function.
 */
-bool gtid_pre_statement_post_implicit_commit_checks(THD *thd);
+bool gtid_pre_statement_post_implicit_commit_checks(THD &thd);
 
 /**
   Acquire ownership of the given Gtid_specification.
@@ -4314,7 +4314,7 @@ void gtid_set_performance_schema_values(const THD *thd);
 
   @retval false Success.
 */
-bool gtid_reacquire_ownership_if_anonymous(THD *thd);
+bool gtid_reacquire_ownership_if_anonymous(THD &thd);
 
 /**
   The function commits or rolls back the gtid state if it needs to.

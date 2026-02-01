@@ -388,9 +388,9 @@ static inline void skip_statement(THD &thd) {
 #endif
 }
 
-bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
+bool gtid_reacquire_ownership_if_anonymous(THD &thd) {
   DBUG_TRACE;
-  Gtid_specification *gtid_next = &thd->variables.gtid_next;
+  Gtid_specification *gtid_next = &thd.variables.gtid_next;
   /*
     When the slave applier thread executes a
     Format_description_log_event originating from a master
@@ -402,18 +402,18 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
   DBUG_PRINT("info", ("gtid_next->type=%d gtid_mode=%s", gtid_next->type,
                       global_gtid_mode.get_string()));
   if (gtid_next->type == NOT_YET_DETERMINED_GTID ||
-      (gtid_next->type == ANONYMOUS_GTID && thd->owned_gtid.sidno == 0)) {
+      (gtid_next->type == ANONYMOUS_GTID && thd.owned_gtid.sidno == 0)) {
     Gtid_specification spec;
     spec.set_anonymous();
     DBUG_PRINT("info", ("acquiring ANONYMOUS ownership"));
 
     global_tsid_lock->rdlock();
     // set_gtid_next releases global_tsid_lock
-    if (set_gtid_next(*thd, spec))
+    if (set_gtid_next(thd, spec))
       // this can happen if gtid_mode=on
       return true;
 
-    thd->set_original_commit_timestamp_for_slave_thread();
+    thd.set_original_commit_timestamp_for_slave_thread();
   }
   return false;
 }
@@ -574,7 +574,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
   return GTID_STATEMENT_CANCEL;
 }
 
-bool gtid_pre_statement_post_implicit_commit_checks(THD *thd) {
+bool gtid_pre_statement_post_implicit_commit_checks(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -594,12 +594,12 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD *thd) {
     warnings using SHOW WARNINGS, and to test this properly it is
     important to not affect the ownership status.
   */
-  if (!is_stmt_innocent(*thd))
+  if (!is_stmt_innocent(thd))
     if (gtid_reacquire_ownership_if_anonymous(thd))
       // this can happen if gtid_mode is on
       return true;
 
-  if (!thd->is_ddl_gtid_compatible()) return true;
+  if (!thd.is_ddl_gtid_compatible()) return true;
 
   return false;
 }

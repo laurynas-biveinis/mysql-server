@@ -3365,7 +3365,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
   DEBUG_SYNC(thd, "after_implicit_pre_commit");
 
-  if (gtid_pre_statement_post_implicit_commit_checks(thd)) return -1;
+  if (gtid_pre_statement_post_implicit_commit_checks(*thd)) return -1;
 
   if (mysql_event_tracking_query_notify(
           thd,

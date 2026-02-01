@@ -6087,7 +6087,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
     binlog_direct_non_transactional_updates=1).  So we need to
     re-acquire anonymous ownership.
   */
-  gtid_reacquire_ownership_if_anonymous(thd);
+  gtid_reacquire_ownership_if_anonymous(*thd);
   Relay_log_info *rli_ptr = const_cast<Relay_log_info *>(rli);
 
   /* For a slave Xid_log_event is COMMIT */
@@ -6329,7 +6329,7 @@ void XA_prepare_log_event::print(FILE *,
 bool XA_prepare_log_event::do_commit(THD *thd_arg) {
   enum_gtid_statement_status state = gtid_pre_statement_checks(thd_arg);
   if (state == GTID_STATEMENT_EXECUTE) {
-    if (gtid_pre_statement_post_implicit_commit_checks(thd_arg))
+    if (gtid_pre_statement_post_implicit_commit_checks(*thd_arg))
       state = GTID_STATEMENT_CANCEL;
   }
   if (state == GTID_STATEMENT_CANCEL) {
@@ -9470,7 +9470,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
 
     enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
     if (state == GTID_STATEMENT_EXECUTE) {
-      if (gtid_pre_statement_post_implicit_commit_checks(thd))
+      if (gtid_pre_statement_post_implicit_commit_checks(*thd))
         state = GTID_STATEMENT_CANCEL;
     }
 
@@ -12721,7 +12721,7 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
 
   enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
   if (state == GTID_STATEMENT_EXECUTE) {
-    if (gtid_pre_statement_post_implicit_commit_checks(thd))
+    if (gtid_pre_statement_post_implicit_commit_checks(*thd))
       state = GTID_STATEMENT_CANCEL;
   }
 
@@ -14051,7 +14051,7 @@ int View_change_log_event::do_apply_event(Relay_log_info const *rli) {
 
   if (state == GTID_STATEMENT_CANCEL ||
       (state == GTID_STATEMENT_EXECUTE &&
-       gtid_pre_statement_post_implicit_commit_checks(thd))) {
+       gtid_pre_statement_post_implicit_commit_checks(*thd))) {
     uint error = thd->get_stmt_da()->mysql_errno();
     assert(error != 0);
     rli->report(ERROR_LEVEL, error, "Error executing View Change event: '%s'",
