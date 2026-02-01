@@ -659,9 +659,9 @@ class binlog_cache_data {
   }
 
   Binlog_cache_storage *get_cache() { return &m_cache; }
-  int finalize(THD *thd, Log_event *end_event);
-  int finalize(THD *thd, Log_event *end_event, XID_STATE *xs);
-  int flush(THD *thd, my_off_t *bytes, bool *wrote_xid,
+  int finalize(THD &thd, Log_event *end_event);
+  int finalize(THD &thd, Log_event *end_event, XID_STATE *xs);
+  int flush(THD &thd, my_off_t *bytes, bool *wrote_xid,
             bool parallelization_barrier);
   int write_event(Log_event *event);
   void set_event_counter(size_t event_counter) {
@@ -896,11 +896,11 @@ class binlog_cache_data {
   /**
      Flush pending event to the cache buffer.
    */
-  int flush_pending_event(THD *thd) {
+  int flush_pending_event(THD &thd) {
     if (m_pending) {
       m_pending->set_flags(Rows_log_event::STMT_END_F);
       if (int error = write_event(m_pending)) return error;
-      thd->clear_binlog_table_maps();
+      thd.clear_binlog_table_maps();
     }
     return 0;
   }
@@ -981,7 +981,7 @@ class binlog_cache_data {
   /// @retval false Success: the transaction was either compressed
   /// successfully, or compression was not attempted, or compression
   /// failed and left the uncompressed transaction intact.
-  [[nodiscard]] bool compress(THD *thd);
+  [[nodiscard]] bool compress(THD &thd);
 
  private:
   /*
@@ -1039,14 +1039,14 @@ class binlog_stmt_cache_data : public binlog_cache_data {
 
   using binlog_cache_data::finalize;
 
-  int finalize(THD *thd);
+  int finalize(THD &thd);
 };
 
-int binlog_stmt_cache_data::finalize(THD *thd) {
+int binlog_stmt_cache_data::finalize(THD &thd) {
   if (flags.immediate) {
     if (int error = finalize(thd, nullptr)) return error;
   } else {
-    Query_log_event end_evt(thd, STRING_WITH_LEN("COMMIT"), false, false, true,
+    Query_log_event end_evt(&thd, STRING_WITH_LEN("COMMIT"), false, false, true,
                             0, true);
     if (int error = finalize(thd, &end_evt)) return error;
   }
@@ -1115,7 +1115,7 @@ class binlog_trx_cache_data : public binlog_cache_data {
 
   using binlog_cache_data::truncate;
 
-  void truncate(THD *thd, bool all);
+  void truncate(THD &thd, bool all);
 
  private:
   /*
@@ -1176,7 +1176,7 @@ class binlog_cache_mngr {
     return stmt_cache.is_binlog_empty() && trx_cache.is_binlog_empty();
   }
 
-  int handle_deferred_cache_write_incident(THD *thd);
+  int handle_deferred_cache_write_incident(THD &thd);
 
   /// Check if either of the caches have an incident
   /// @see handle_deferred_cache_write_incident
@@ -1212,7 +1212,7 @@ class binlog_cache_mngr {
                          be touched.
     @return Error code on error, zero if no error.
    */
-  int flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid) {
+  int flush(THD &thd, my_off_t *bytes_written, bool *wrote_xid) {
     my_off_t stmt_bytes = 0;
     my_off_t trx_bytes = 0;
     assert(stmt_cache.has_xid() == 0);
@@ -1221,7 +1221,7 @@ class binlog_cache_mngr {
     if (has_incident()) {
       if (int error = handle_deferred_cache_write_incident(thd)) return error;
       // Request force rotate
-      thd->rpl_thd_ctx.binlog_group_commit_ctx().set_force_rotate();
+      thd.rpl_thd_ctx.binlog_group_commit_ctx().set_force_rotate();
       // Set as parallelization_barrier so that dependency tracker marks all
       // subsequent transactions to depend on it.
       parallelization_barrier = true;
@@ -1230,7 +1230,7 @@ class binlog_cache_mngr {
     int error =
         stmt_cache.flush(thd, &stmt_bytes, wrote_xid, parallelization_barrier);
     if (error) return error;
-    DEBUG_SYNC(thd, "after_flush_stm_cache_before_flush_trx_cache");
+    DEBUG_SYNC(&thd, "after_flush_stm_cache_before_flush_trx_cache");
     error =
         trx_cache.flush(thd, &trx_bytes, wrote_xid, parallelization_barrier);
     if (error) return error;
@@ -2246,8 +2246,8 @@ class Binlog_cache_compressor {
   mysql::binlog::event::compression::type m_compression_type;
 };
 
-bool binlog_cache_data::compress(THD *thd) {
-  Binlog_cache_compressor binlog_cache_compressor(*thd, *this);
+bool binlog_cache_data::compress(THD &thd) {
+  Binlog_cache_compressor binlog_cache_compressor(thd, *this);
   return binlog_cache_compressor.compress();
 }
 
@@ -2266,7 +2266,7 @@ bool binlog_cache_data::compress(THD *thd) {
   @return
     nonzero if an error pops up when flushing the cache.
 */
-int binlog_cache_data::finalize(THD *thd, Log_event *end_event) {
+int binlog_cache_data::finalize(THD &thd, Log_event *end_event) {
   DBUG_TRACE;
   if (!is_binlog_empty()) {
     assert(!flags.finalized);
@@ -2286,12 +2286,12 @@ int binlog_cache_data::finalize(THD *thd, Log_event *end_event) {
    @return error code, 0 success
 */
 
-int binlog_cache_data::finalize(THD *thd, Log_event *end_event, XID_STATE *xs) {
+int binlog_cache_data::finalize(THD &thd, Log_event *end_event, XID_STATE *xs) {
   int error = 0;
   char buf[XID::ser_buf_size];
   char query[sizeof("XA END") + 1 + sizeof(buf)];
   int qlen = sprintf(query, "XA END %s", xs->get_xid()->serialize(buf));
-  Query_log_event qev(thd, query, qlen, true, false, true, 0);
+  Query_log_event qev(&thd, query, qlen, true, false, true, 0);
 
   if ((error = write_event(&qev))) return error;
 
@@ -2322,12 +2322,12 @@ int binlog_cache_data::finalize(THD *thd, Log_event *end_event, XID_STATE *xs) {
 ///   may also fail, but at least an attempt has been made to get something
 ///   sensible into the cache. Returning error invokes binlog_error_action.
 ///
-int binlog_cache_mngr::handle_deferred_cache_write_incident(THD *thd) {
+int binlog_cache_mngr::handle_deferred_cache_write_incident(THD &thd) {
   DBUG_TRACE;
   assert(has_incident());
   /// Construct the Incident_log_event before reset()
   Incident_log_event incident_log_ev(
-      thd, mysql::binlog::event::Incident_event::INCIDENT_LOST_EVENTS,
+      &thd, mysql::binlog::event::Incident_event::INCIDENT_LOST_EVENTS,
       m_incident);
   // Reset BOTH caches and clear the incident
   stmt_cache.reset();
@@ -2366,7 +2366,7 @@ int binlog_cache_mngr::handle_deferred_cache_write_incident(THD *thd) {
 
   @see binlog_cache_data::finalize
  */
-int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
+int binlog_cache_data::flush(THD &thd, my_off_t *bytes_written, bool *wrote_xid,
                              bool parallelization_barrier) {
   /*
     Doing a commit or a rollback including non-transactional tables,
@@ -2382,8 +2382,8 @@ int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
   DBUG_PRINT("debug", ("flags.finalized: %s", YESNO(flags.finalized)));
   int error = 0;
   if (flags.finalized) {
-    my_off_t bytes_in_cache = m_cache.length();
-    Transaction_ctx *trn_ctx = thd->get_transaction();
+    auto bytes_in_cache = m_cache.length();
+    auto *trn_ctx = thd.get_transaction();
 
     DBUG_PRINT("debug", ("bytes_in_cache: %llu", bytes_in_cache));
 
@@ -2416,12 +2416,12 @@ int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
     Binlog_event_writer writer(mysql_bin_log.get_binlog_file());
 
     /* The GTID ownership process might set the commit_error */
-    error = (thd->commit_error == THD::CE_FLUSH_ERROR ||
-             thd->commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR);
+    error = (thd.commit_error == THD::CE_FLUSH_ERROR ||
+             thd.commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR);
 
     DBUG_EXECUTE_IF("simulate_binlog_flush_error", {
       if (rand() % 3 == 0) {
-        thd->commit_error = THD::CE_FLUSH_ERROR;
+        thd.commit_error = THD::CE_FLUSH_ERROR;
       }
     };);
 
@@ -2429,9 +2429,9 @@ int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
                     { DBUG_SET("+d,fault_injection_reinit_io_cache"); });
 
     if (!error)
-      if ((error = mysql_bin_log.write_transaction(*thd, this, &writer,
+      if ((error = mysql_bin_log.write_transaction(thd, this, &writer,
                                                    parallelization_barrier)))
-        thd->commit_error = THD::CE_FLUSH_ERROR;
+        thd.commit_error = THD::CE_FLUSH_ERROR;
 
     DBUG_EXECUTE_IF("fault_injection_reinit_io_cache_while_flushing_to_file",
                     { DBUG_SET("-d,fault_injection_reinit_io_cache"); });
@@ -2458,13 +2458,13 @@ int binlog_cache_data::flush(THD *thd, my_off_t *bytes_written, bool *wrote_xid,
                     statement must be truncated.
 
 */
-void binlog_trx_cache_data::truncate(THD *thd, bool all) {
+void binlog_trx_cache_data::truncate(THD &thd, bool all) {
   DBUG_TRACE;
 
   DBUG_PRINT("info",
              ("thd->options={ %s %s}, transaction: %s",
-              FLAGSTR(thd->variables.option_bits, OPTION_NOT_AUTOCOMMIT),
-              FLAGSTR(thd->variables.option_bits, OPTION_BEGIN),
+              FLAGSTR(thd.variables.option_bits, OPTION_NOT_AUTOCOMMIT),
+              FLAGSTR(thd.variables.option_bits, OPTION_BEGIN),
               all ? "all" : "stmt"));
 
   remove_pending_event();
@@ -2476,7 +2476,7 @@ void binlog_trx_cache_data::truncate(THD *thd, bool all) {
     transaction the cache needs full resetting as there must
     be no other data in it but belonging to the DDL.
   */
-  if (ending_trans(*thd, all)) {
+  if (ending_trans(thd, all)) {
     reset();
   }
   /*
@@ -2486,7 +2486,7 @@ void binlog_trx_cache_data::truncate(THD *thd, bool all) {
   else if (get_prev_position() != MY_OFF_T_UNDEF)
     restore_prev_position();
 
-  thd->clear_binlog_table_maps();
+  thd.clear_binlog_table_maps();
 }
 
 inline enum xa_option_words get_xa_opt(const THD &thd) {
@@ -2734,7 +2734,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
       */
       cache_mngr->stmt_cache.reset();
     } else {
-      if ((error = cache_mngr->stmt_cache.finalize(&thd))) goto end;
+      if ((error = cache_mngr->stmt_cache.finalize(thd))) goto end;
       stuff_logged = true;
     }
   }
@@ -2761,15 +2761,15 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
       Query_log_event end_evt(&thd, query.data(), query.length(), true, false,
                               true, 0, true);
       error = thd.lex->sql_command != SQLCOM_XA_ROLLBACK
-                  ? cache_mngr->trx_cache.finalize(&thd, &end_evt)
-                  : cache_mngr->trx_cache.finalize(&thd, &end_evt, xs);
+                  ? cache_mngr->trx_cache.finalize(thd, &end_evt)
+                  : cache_mngr->trx_cache.finalize(thd, &end_evt, xs);
       stuff_logged = true;
     } else {
       /*
         If the transaction is being rolled back and its changes can be
         rolled back, the trx-cache's content is truncated.
       */
-      cache_mngr->trx_cache.truncate(&thd, all);
+      cache_mngr->trx_cache.truncate(thd, all);
 
       DBUG_EXECUTE_IF("ensure_binlog_cache_is_reset", {
         /* Assert that binlog cache is reset at rollback time. */
@@ -2815,7 +2815,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
         Otherwise, the statement's changes in the trx-cache are
         truncated.
       */
-      cache_mngr->trx_cache.truncate(&thd, all);
+      cache_mngr->trx_cache.truncate(thd, all);
     }
   }
   if (stuff_logged) {
@@ -2864,7 +2864,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
       We reach this point if the effect of a statement did not properly get into
       a cache and need to be rolled back.
     */
-    cache_mngr->trx_cache.truncate(&thd, all);
+    cache_mngr->trx_cache.truncate(thd, all);
   }
 
 end:
@@ -7193,7 +7193,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
     */
     trn_ctx->store_commit_parent(
         m_dependency_tracker.get_max_committed_timestamp());
-    if (cache_mngr->stmt_cache.finalize(&thd)) return RESULT_ABORTED;
+    if (cache_mngr->stmt_cache.finalize(thd)) return RESULT_ABORTED;
     stmt_stuff_logged = true;
   }
 
@@ -7245,7 +7245,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
 
       assert(!is_loggable_xa || skip_commit);
 
-      err = cache_mngr->trx_cache.finalize(&thd, &end_evt, xs);
+      err = cache_mngr->trx_cache.finalize(thd, &end_evt, xs);
       if (err) return RESULT_ABORTED;
       if (is_loggable_xa)
         if (DBUG_EVALUATE_IF("simulate_xa_prepare_failure_in_cache_finalize",
@@ -7256,7 +7256,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
       If is atomic DDL, finalize cache for DDL and no further logging is needed.
     */
     else if ((is_atomic_ddl = cache_mngr->trx_cache.has_xid())) {
-      if (cache_mngr->trx_cache.finalize(&thd, nullptr)) return RESULT_ABORTED;
+      if (cache_mngr->trx_cache.finalize(thd, nullptr)) return RESULT_ABORTED;
     }
     /*
       We are committing a 2PC transaction if it is a "real" transaction
@@ -7272,7 +7272,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
     else if (real_trans && xid && trn_ctx->rw_ha_count(trx_scope) > 1 &&
              !trn_ctx->no_2pc(trx_scope)) {
       Xid_log_event end_evt(&thd, xid);
-      if (cache_mngr->trx_cache.finalize(&thd, &end_evt)) return RESULT_ABORTED;
+      if (cache_mngr->trx_cache.finalize(thd, &end_evt)) return RESULT_ABORTED;
     }
     /*
       No further action needed and no special case applies, log a final
@@ -7284,7 +7284,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
     else {
       Query_log_event end_evt(&thd, STRING_WITH_LEN("COMMIT"), true, false, true,
                               0, true);
-      if (cache_mngr->trx_cache.finalize(&thd, &end_evt)) return RESULT_ABORTED;
+      if (cache_mngr->trx_cache.finalize(thd, &end_evt)) return RESULT_ABORTED;
     }
     trx_stuff_logged = true;
   }
@@ -7400,7 +7400,7 @@ std::pair<int, my_off_t> MYSQL_BIN_LOG::flush_thread_caches(THD &thd) {
   auto *cache_mngr = thd_get_cache_mngr(thd);
   my_off_t bytes = 0;
   bool wrote_xid = false;
-  int error = cache_mngr->flush(&thd, &bytes, &wrote_xid);
+  int error = cache_mngr->flush(thd, &bytes, &wrote_xid);
   if (!error && bytes > 0) {
     /*
       Note that set_trans_pos does not copy the file name. See
