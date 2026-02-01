@@ -9454,7 +9454,7 @@ longlong Item_func_can_access_view::val_int() {
   if (!is_view_valid &&
       !thd.lex->m_IS_table_stats.check_error_for_key(db_str, name_str)) {
     const auto err_message = push_view_warning_or_error(
-        &thd, schema_name_ptr->ptr(), table_name_ptr->ptr());
+        thd, schema_name_ptr->ptr(), table_name_ptr->ptr());
 
     /*
       Cache the error message, so that we do not show the same error multiple
@@ -10208,7 +10208,7 @@ longlong Item_func_internal_get_view_warning_or_error::val_int() {
     if (view_options->get("view_valid", &is_view_valid)) return 0;
 
     if (is_view_valid == false) {
-      push_view_warning_or_error(current_thd, schema_name_ptr->c_ptr_safe(),
+      push_view_warning_or_error(*current_thd, schema_name_ptr->c_ptr_safe(),
                                  table_name_ptr->c_ptr_safe());
       return 0;
     }

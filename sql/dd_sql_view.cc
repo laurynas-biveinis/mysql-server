@@ -901,15 +901,15 @@ bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
       *thd, spname->m_db.str, spname->m_name.str, false, false, mem_root);
 }
 
-std::string push_view_warning_or_error(THD *thd, const char *db,
+std::string push_view_warning_or_error(THD &thd, const char *db,
                                        const char *view_name) {
   // Report error for "SHOW FIELDS/DESCRIBE" operations.
-  if (thd->lex->sql_command == SQLCOM_SHOW_FIELDS)
+  if (thd.lex->sql_command == SQLCOM_SHOW_FIELDS)
     my_error(ER_VIEW_INVALID, MYF(0), db, view_name);
   else
     // Push invalid view warning.
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
-                        ER_THD(thd, ER_VIEW_INVALID), db, view_name);
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
+                        ER_THD(&thd, ER_VIEW_INVALID), db, view_name);
 
   /*
      We can probably fetch the error message string from DA. The problem
@@ -919,6 +919,6 @@ std::string push_view_warning_or_error(THD *thd, const char *db,
      simple, we just prepare the error/warning string.
    */
   char err_message[MYSQL_ERRMSG_SIZE];
-  sprintf(err_message, ER_THD(thd, ER_VIEW_INVALID), db, view_name);
+  sprintf(err_message, ER_THD(&thd, ER_VIEW_INVALID), db, view_name);
   return std::string(err_message);
 }

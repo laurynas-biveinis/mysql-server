@@ -223,7 +223,7 @@ bool mark_referencing_views_invalid(THD *thd, const sp_name *spname,
 
   returns The error/warning message string.
 */
-std::string push_view_warning_or_error(THD *thd, const char *db,
+std::string push_view_warning_or_error(THD &thd, const char *db,
                                        const char *view_name);
 
 #endif  // DD_SQL_VIEW_INCLUDED

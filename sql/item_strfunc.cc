@@ -4847,7 +4847,7 @@ String *Item_func_internal_get_comment_or_error::val_str(String *str) {
     if (view_options->get("view_valid", &is_view_valid)) return nullptr;
 
     if (is_view_valid == false && thd.lex->sql_command != SQLCOM_SHOW_TABLES) {
-      oss << push_view_warning_or_error(current_thd, schema_ptr->c_ptr_safe(),
+      oss << push_view_warning_or_error(*current_thd, schema_ptr->c_ptr_safe(),
                                         view_ptr->c_ptr_safe());
     } else
       oss << "VIEW";
