@@ -9005,7 +9005,7 @@ static Table_exists_result check_if_table_exists(
   return {false, false};
 }
 
-bool validate_secondary_engine_temporary_table(THD *thd,
+bool validate_secondary_engine_temporary_table(THD &thd,
                                                HA_CREATE_INFO *create_info) {
   /*
     Secondary engine for temporary tables leads to materialized
@@ -9020,7 +9020,7 @@ bool validate_secondary_engine_temporary_table(THD *thd,
                "Temporary table creation with unsupported secondary engine");
       return true;
     } else {
-      LEX *const lex = thd->lex;
+      LEX *const lex = thd.lex;
       if (lex->query_block->field_list_is_empty()) {
         // Temporary table with a secondary engine requires a select query.
         my_error(ER_SECONDARY_ENGINE, MYF(0),

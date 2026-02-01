@@ -694,7 +694,7 @@ bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
   2. Set the lex state indicating that the query can execute only
   on the secondary engine.
 */
-bool validate_secondary_engine_temporary_table(THD *thd,
+bool validate_secondary_engine_temporary_table(THD &thd,
                                                HA_CREATE_INFO *create_info);
 
 #endif /* SQL_TABLE_INCLUDED */

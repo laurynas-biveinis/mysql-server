@@ -190,7 +190,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     return true;
   }
 
-  if (validate_secondary_engine_temporary_table(thd, &create_info)) {
+  if (validate_secondary_engine_temporary_table(*thd, &create_info)) {
     return true;
   }
 
