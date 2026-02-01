@@ -52,27 +52,27 @@ using std::min;
   Create right type of Cached_item for an item.
 */
 
-Cached_item *new_Cached_item(THD *thd, Item *item) {
+Cached_item *new_Cached_item(THD &thd, Item *item) {
   switch (item->result_type()) {
     case STRING_RESULT:
       switch (item->data_type()) {
         case MYSQL_TYPE_TIME:
-          return new (thd->mem_root) Cached_item_time(item);
+          return new (thd.mem_root) Cached_item_time(item);
         case MYSQL_TYPE_DATE:
         case MYSQL_TYPE_DATETIME:
         case MYSQL_TYPE_TIMESTAMP:
-          return new (thd->mem_root) Cached_item_temporal(item);
+          return new (thd.mem_root) Cached_item_temporal(item);
         case MYSQL_TYPE_JSON:
-          return new (thd->mem_root) Cached_item_json(item);
+          return new (thd.mem_root) Cached_item_json(item);
         default:
-          return new (thd->mem_root) Cached_item_str(item);
+          return new (thd.mem_root) Cached_item_str(item);
       }
     case INT_RESULT:
-      return new (thd->mem_root) Cached_item_int(item);
+      return new (thd.mem_root) Cached_item_int(item);
     case REAL_RESULT:
-      return new (thd->mem_root) Cached_item_real(item);
+      return new (thd.mem_root) Cached_item_real(item);
     case DECIMAL_RESULT:
-      return new (thd->mem_root) Cached_item_decimal(item);
+      return new (thd.mem_root) Cached_item_decimal(item);
     case ROW_RESULT:
     default:
       assert(0);

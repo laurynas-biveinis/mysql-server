@@ -2951,7 +2951,7 @@ bool Item_in_subselect::init_left_expr_cache(THD *thd) {
 
   for (uint i = 0; i < left_expr->cols(); i++) {
     Cached_item *cur_item_cache =
-        new_Cached_item(thd, left_expr->element_index(i));
+        new_Cached_item(*thd, left_expr->element_index(i));
     if (cur_item_cache == nullptr ||
         m_left_expr_cache->push_front(cur_item_cache))
       return true;

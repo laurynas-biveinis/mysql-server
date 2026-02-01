@@ -665,7 +665,7 @@ bool Window::setup_ordering_cached_items(THD &thd, Query_block *select,
           new Item_ref(&select->context, order->item, "<window partition by>");
       if (ir == nullptr) return true;
 
-      auto *ci = new_Cached_item(&thd, ir);
+      auto *ci = new_Cached_item(thd, ir);
       if (ci == nullptr) return true;
 
       m_partition_items.push_back(ci);
@@ -674,7 +674,7 @@ bool Window::setup_ordering_cached_items(THD &thd, Query_block *select,
           new Item_ref(&select->context, order->item, "<window order by>");
       if (ir == nullptr) return true;
 
-      auto *ci = new_Cached_item(&thd, ir);
+      auto *ci = new_Cached_item(thd, ir);
       if (ci == nullptr) return true;
 
       m_order_by_items.push_back(ci);

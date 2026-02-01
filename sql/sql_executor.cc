@@ -4318,7 +4318,7 @@ bool make_group_fields(JOIN *main_join, JOIN *curr_join) {
 static bool alloc_group_fields(JOIN *join, ORDER *group) {
   if (group) {
     for (; group; group = group->next) {
-      Cached_item *tmp = new_Cached_item(join->thd, *group->item);
+      Cached_item *tmp = new_Cached_item(*join->thd, *group->item);
       if (!tmp || join->group_fields.push_front(tmp)) return true;
     }
   }

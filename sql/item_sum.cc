@@ -4971,7 +4971,7 @@ bool Item_rank::check_wf_semantics1(THD *thd, Query_block *select,
     Item_ref *ir = new Item_ref(&select->context, o->item, "<partition order>");
     if (ir == nullptr) return true;
 
-    m_previous.push_back(new_Cached_item(thd, ir));
+    m_previous.push_back(new_Cached_item(*thd, ir));
   }
   return false;
 }
