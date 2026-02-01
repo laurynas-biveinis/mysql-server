@@ -71,7 +71,7 @@ void mysqld_list_fields(THD *thd, Table_ref *table, const char *wild);
 bool mysqld_show_create(THD *thd, Table_ref *table_list);
 bool mysqld_show_create_db(THD *thd, char *dbname, HA_CREATE_INFO *create);
 
-void mysqld_list_processes(THD *thd, const char *user, bool verbose,
+void mysqld_list_processes(THD &thd, const char *user, bool verbose,
                            bool has_cursor);
 bool mysqld_show_privileges(THD &thd);
 void calc_sum_of_all_status(System_status_var *to);

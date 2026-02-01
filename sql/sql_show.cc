@@ -609,7 +609,7 @@ bool Sql_cmd_show_processlist::execute_inner(THD *thd) {
     return Sql_cmd_show::execute_inner(thd);
   } else {
     DEBUG_SYNC(thd, "pfs_show_processlist_legacy");
-    mysqld_list_processes(thd,
+    mysqld_list_processes(*thd,
                           thd->security_context()->check_access(PROCESS_ACL)
                               ? NullS
                               : thd->security_context()->priv_user().str,
@@ -3525,14 +3525,14 @@ class List_process_list : public Do_THD_Impl {
                     explicitly with my_eof() call.
 */
 
-void mysqld_list_processes(THD *thd, const char *user, bool verbose,
+void mysqld_list_processes(THD &thd, const char *user, bool verbose,
                            bool has_cursor) {
   Item *field;
-  mem_root_deque<Item *> field_list(thd->mem_root);
-  Thread_info_array thread_infos(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
+  Thread_info_array thread_infos(thd.mem_root);
   size_t max_query_length =
-      (verbose ? thd->variables.max_allowed_packet : PROCESS_LIST_WIDTH);
-  Protocol *protocol = thd->get_protocol();
+      (verbose ? thd.variables.max_allowed_packet : PROCESS_LIST_WIDTH);
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   field_list.push_back(
@@ -3548,13 +3548,13 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
   field->set_nullable(true);
   field_list.push_back(field = new Item_empty_string("Info", max_query_length));
   field->set_nullable(true);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return;
 
-  if (!thd->killed) {
+  if (!thd.killed) {
     thread_infos.reserve(Global_THD_manager::get_instance()->get_thd_count());
-    List_process_list list_process_list(user, &thread_infos, thd,
+    List_process_list list_process_list(user, &thread_infos, &thd,
                                         max_query_length);
     Global_THD_manager::get_instance()->do_for_all_thd_copy(&list_process_list);
   }
@@ -3594,9 +3594,9 @@ void mysqld_list_processes(THD *thd, const char *user, bool verbose,
     when this function is called as part of Sql_cmd execution.
   */
   if (has_cursor)
-    thd->lex->unit->query_result()->send_eof(thd);
+    thd.lex->unit->query_result()->send_eof(&thd);
   else
-    my_eof(*thd);
+    my_eof(thd);
 }
 
 /**
