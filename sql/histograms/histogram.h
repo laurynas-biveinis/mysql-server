@@ -893,11 +893,11 @@ bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
 
   @return false on success, true on error.
 */
-bool rename_histograms(THD *thd, const char *old_schema_name,
+bool rename_histograms(THD &thd, const char *old_schema_name,
                        const char *old_table_name, const char *new_schema_name,
                        const char *new_table_name, results_map &results);
 
-bool find_histogram(THD *thd, const std::string &schema_name,
+bool find_histogram(THD &thd, const std::string &schema_name,
                     const std::string &table_name,
                     const std::string &column_name,
                     const Histogram **histogram);

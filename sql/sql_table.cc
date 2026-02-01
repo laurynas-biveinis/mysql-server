@@ -11302,8 +11302,8 @@ static bool rename_histograms(THD &thd, const char *old_schema_name,
                               const char *new_schema_name,
                               const char *new_table_name) {
   histograms::results_map results;
-  bool res =
-      histograms::rename_histograms(&thd, old_schema_name, old_table_name,
+  auto res =
+      histograms::rename_histograms(thd, old_schema_name, old_table_name,
                                     new_schema_name, new_table_name, results);
 
   DBUG_EXECUTE_IF("fail_after_rename_histograms", {

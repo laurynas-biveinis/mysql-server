@@ -1555,8 +1555,8 @@ bool update_share_histograms(THD *thd, Table_ref *table) {
     if (field->is_hidden_by_system()) continue;
 
     const histograms::Histogram *histogram = nullptr;
-    if (histograms::find_histogram(thd, table->db, table->table_name,
-                                   field->field_name, &histogram)) {
+    if (histograms::find_histogram(*thd, table->db, table->table_name,
+                                    field->field_name, &histogram)) {
       return true;
     }
 
@@ -1663,8 +1663,8 @@ static bool retrieve_auto_update_histogram_settings(
     if (field->is_hidden_by_system()) continue;
 
     const Histogram *histogram = nullptr;
-    if (find_histogram(thd, table->db, table->table_name, field->field_name,
-                       &histogram)) {
+    if (find_histogram(*thd, table->db, table->table_name, field->field_name,
+                        &histogram)) {
       return true;
     }
 
@@ -1897,8 +1897,8 @@ bool auto_update_table_histograms_from_background_thread(
     if (is_hidden_by_system(col)) continue;
 
     const Histogram *histogram = nullptr;
-    if (find_histogram(thd, db_name, table_name, col->name().c_str(),
-                       &histogram)) {
+    if (find_histogram(*thd, db_name, table_name, col->name().c_str(),
+                        &histogram)) {
       return true;
     }
 
@@ -2117,17 +2117,17 @@ static bool rename_histogram(THD &thd, const char *old_schema_name,
   return false;
 }
 
-bool rename_histograms(THD *thd, const char *old_schema_name,
+bool rename_histograms(THD &thd, const char *old_schema_name,
                        const char *old_table_name, const char *new_schema_name,
                        const char *new_table_name, results_map &results) {
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, old_schema_name,
                    old_table_name, MDL_SHARED_READ_ONLY, MDL_TRANSACTION);
 
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout)) {
     // error has already been reported
     return true; /* purecov: deadcode */
   }
@@ -2137,7 +2137,7 @@ bool rename_histograms(THD *thd, const char *old_schema_name,
     point.
   */
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(new_schema_name, new_table_name, &table_def)) {
+  if (thd.dd_client()->acquire(new_schema_name, new_table_name, &table_def)) {
     // error has already been reported
     return false; /* purecov: deadcode */
   }
@@ -2148,7 +2148,7 @@ bool rename_histograms(THD *thd, const char *old_schema_name,
   }
 
   for (const auto &col : table_def->columns()) {
-    if (rename_histogram(*thd, old_schema_name, old_table_name, new_schema_name,
+    if (rename_histogram(thd, old_schema_name, old_table_name, new_schema_name,
                          new_table_name, col->name().c_str(), results))
       return true; /* purecov: deadcode */
   }
@@ -2156,7 +2156,7 @@ bool rename_histograms(THD *thd, const char *old_schema_name,
   return false;
 }
 
-bool find_histogram(THD *thd, const std::string &schema_name,
+bool find_histogram(THD &thd, const std::string &schema_name,
                     const std::string &table_name,
                     const std::string &column_name,
                     const Histogram **histogram) {
@@ -2165,11 +2165,12 @@ bool find_histogram(THD *thd, const std::string &schema_name,
   // We do not support histograms on the system schema.
   if (schema_name == "mysql") return false;
 
-  dd::String_type dd_name = dd::Column_statistics::create_name(
-      schema_name.c_str(), table_name.c_str(), column_name.c_str());
+  auto dd_name = dd::Column_statistics::create_name(schema_name.c_str(),
+                                                    table_name.c_str(),
+                                                    column_name.c_str());
 
   const dd::Column_statistics *column_statistics = nullptr;
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   if (client->acquire<dd::Column_statistics>(dd_name, &column_statistics))
     return true; /* purecov: deadcode */
 

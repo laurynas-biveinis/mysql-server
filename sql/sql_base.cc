@@ -652,9 +652,9 @@ static bool read_histograms(THD &thd, TABLE_SHARE *share,
     if (column->is_se_hidden()) continue;
 
     const histograms::Histogram *histogram = nullptr;
-    if (histograms::find_histogram(&thd, schema->name().c_str(),
-                                   table_def->name().c_str(),
-                                   column->name().c_str(), &histogram)) {
+    if (histograms::find_histogram(thd, schema->name().c_str(),
+                                    table_def->name().c_str(),
+                                    column->name().c_str(), &histogram)) {
       // Any error is reported by the dictionary subsystem.
       return true; /* purecov: deadcode */
     }
