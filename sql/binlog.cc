@@ -6144,14 +6144,14 @@ void MYSQL_BIN_LOG::update_thd_next_event_pos(THD *thd) {
   @param is_transactional  @c true indicates a transactional cache,
                            otherwise @c false a non-transactional.
 */
-int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD *thd,
+int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD &thd,
                                                     Rows_log_event *event,
                                                     bool is_transactional) {
   DBUG_TRACE;
   assert(mysql_bin_log.is_open());
   DBUG_PRINT("enter", ("event: %p", event));
 
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
 
   assert(cache_mngr);
 
@@ -6165,8 +6165,8 @@ int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD *thd,
       Write pending event to the cache.
     */
     if (cache_data->write_event(pending)) {
-      report_cache_write_error(thd, is_transactional);
-      if (check_write_error(thd) && stmt_cannot_safely_rollback(*thd))
+      report_cache_write_error(&thd, is_transactional);
+      if (check_write_error(&thd) && stmt_cannot_safely_rollback(thd))
         cache_data->set_incident();
       delete pending;
       cache_data->set_pending(nullptr);
@@ -9971,7 +9971,7 @@ Rows_log_event *THD::binlog_prepare_pending_rows_event(
       event...
     */
     if (unlikely(mysql_bin_log.flush_and_set_pending_rows_event(
-            this, ev, is_transactional))) {
+            *this, ev, is_transactional))) {
       delete ev;
       return nullptr;
     }
@@ -10444,7 +10444,7 @@ int THD::binlog_flush_pending_rows_event(bool stmt_end, bool is_transactional) {
       binlog_table_maps = 0;
     }
 
-    error = mysql_bin_log.flush_and_set_pending_rows_event(this, nullptr,
+    error = mysql_bin_log.flush_and_set_pending_rows_event(*this, nullptr,
                                                            is_transactional);
   }
 

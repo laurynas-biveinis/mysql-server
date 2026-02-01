@@ -654,7 +654,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
 #if defined(MYSQL_SERVER)
 
   void update_thd_next_event_pos(THD *thd);
-  int flush_and_set_pending_rows_event(THD *thd, Rows_log_event *event,
+  int flush_and_set_pending_rows_event(THD &thd, Rows_log_event *event,
                                        bool is_transactional);
 
 #endif /* defined(MYSQL_SERVER) */
