@@ -1127,11 +1127,11 @@ void Opt_trace_context::Opt_trace_context_impl::restore_I_S() {
 }
 
 /// Move unstructured trace text (as used by Hypergraph) into the JSON tree.
-void Opt_trace_context::ConsumeUnstructuredTrace(THD *thd) {
-  assert(thd->opt_trace.is_started());
+void Opt_trace_context::ConsumeUnstructuredTrace(THD &thd) {
+  assert(thd.opt_trace.is_started());
   const Opt_trace_object trace_wrapper{this};
   Opt_trace_array join_optimizer{this, "join_optimizer"};
-  Mem_root_array<char> line{thd->mem_root};
+  Mem_root_array<char> line{thd.mem_root};
 
   unstructured_trace()->contents().Consume([&](char ch) {
     if (ch == '\n') {

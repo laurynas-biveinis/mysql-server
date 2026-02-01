@@ -283,7 +283,7 @@ class Opt_trace_context {
 
   /// Move unstructured trace text (as produced by Hypergraph) into the JSON
   /// tree.
-  void ConsumeUnstructuredTrace(THD *thd);
+  void ConsumeUnstructuredTrace(THD &thd);
 
  private:
   /**

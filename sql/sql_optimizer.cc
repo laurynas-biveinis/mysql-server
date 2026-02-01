@@ -642,7 +642,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
     // this scope.
     const auto copy_trace = create_scope_guard([&]() {
       if (thd->opt_trace.is_started()) {
-        thd->opt_trace.ConsumeUnstructuredTrace(thd);
+        thd->opt_trace.ConsumeUnstructuredTrace(*thd);
         thd->opt_trace.set_unstructured_trace(nullptr);
       }
     });
