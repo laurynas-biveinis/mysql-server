@@ -2859,7 +2859,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
    */
   assert(!cache_mngr->has_incident());
 
-  if (check_write_error(&thd)) {
+  if (check_write_error(thd)) {
     /*
       We reach this point if the effect of a statement did not properly get into
       a cache and need to be rolled back.
@@ -5059,14 +5059,14 @@ int MYSQL_BIN_LOG::raw_get_current_log(Log_info *linfo) {
   return 0;
 }
 
-bool MYSQL_BIN_LOG::check_write_error(const THD *thd) {
+bool MYSQL_BIN_LOG::check_write_error(const THD &thd) {
   DBUG_TRACE;
 
   bool checked = false;
 
-  if (!thd->is_error()) return checked;
+  if (!thd.is_error()) return checked;
 
-  switch (thd->get_stmt_da()->mysql_errno()) {
+  switch (thd.get_stmt_da()->mysql_errno()) {
     case ER_TRANS_CACHE_FULL:
     case ER_STMT_CACHE_FULL:
     case ER_ERROR_ON_WRITE:
@@ -5078,7 +5078,7 @@ bool MYSQL_BIN_LOG::check_write_error(const THD *thd) {
   return checked;
 }
 
-void MYSQL_BIN_LOG::report_cache_write_error(THD *thd, bool is_transactional) {
+void MYSQL_BIN_LOG::report_cache_write_error(THD &thd, bool is_transactional) {
   DBUG_TRACE;
 
   write_error = true;
@@ -6165,8 +6165,8 @@ int MYSQL_BIN_LOG::flush_and_set_pending_rows_event(THD &thd,
       Write pending event to the cache.
     */
     if (cache_data->write_event(pending)) {
-      report_cache_write_error(&thd, is_transactional);
-      if (check_write_error(&thd) && stmt_cannot_safely_rollback(thd))
+      report_cache_write_error(thd, is_transactional);
+      if (check_write_error(thd) && stmt_cannot_safely_rollback(thd))
         cache_data->set_incident();
       delete pending;
       cache_data->set_pending(nullptr);
@@ -6326,8 +6326,8 @@ bool MYSQL_BIN_LOG::write_event(Log_event *event_info) {
     return false;
 
   err:
-    report_cache_write_error(&thd, is_trans_cache);
-    if (check_write_error(&thd) && stmt_cannot_safely_rollback(thd))
+    report_cache_write_error(thd, is_trans_cache);
+    if (check_write_error(thd) && stmt_cannot_safely_rollback(thd))
       cache_data->set_incident();
   }
 
@@ -7879,7 +7879,7 @@ void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD &thd,
       binlog_error_action=IGNORE_ERROR, clear the error
       and allow the commit to happen in storage engine.
     */
-    if (check_write_error(&thd)) thd.clear_error();
+    if (check_write_error(thd)) thd.clear_error();
 
     if (need_lock_log) mysql_mutex_unlock(&LOCK_log);
     DEBUG_SYNC(&thd, "after_binlog_closed_due_to_error");

@@ -765,8 +765,8 @@ class MYSQL_BIN_LOG : public TC_LOG {
   bool write_stmt_directly(THD *thd, const char *stmt, size_t stmt_len,
                            enum enum_sql_command sql_command);
 
-  void report_cache_write_error(THD *thd, bool is_transactional);
-  bool check_write_error(const THD *thd);
+  void report_cache_write_error(THD &thd, bool is_transactional);
+  bool check_write_error(const THD &thd);
   bool write_event_to_binlog(Log_event *ev);
   bool write_event_to_binlog_and_sync(Log_event *ev);
   void start_union_events(THD &thd, query_id_t query_id_param);
