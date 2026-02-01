@@ -268,20 +268,20 @@ void decrease_user_connections(USER_CONN *uc) {
      release_user_connection()
      THD  Thread context object.
  */
-void release_user_connection(THD *thd) {
-  const USER_CONN *uc = thd->get_user_connect();
+void release_user_connection(THD &thd) {
+  const USER_CONN *uc = thd.get_user_connect();
   DBUG_TRACE;
 
   if (uc) {
     mysql_mutex_lock(&LOCK_user_conn);
     assert(uc->connections > 0);
-    thd->decrement_user_connections_counter();
+    thd.decrement_user_connections_counter();
     if (!uc->connections && !mqh_used) {
       /* Last connection for user; Delete it */
       hash_user_connections->erase(std::string(uc->user, uc->len));
     }
     mysql_mutex_unlock(&LOCK_user_conn);
-    thd->set_user_connect(nullptr);
+    thd.set_user_connect(nullptr);
   }
 }
 
@@ -747,7 +747,7 @@ void end_connection(THD *thd) {
     that doesn't have a limit. Ensure the user is not using resources
     of someone else.
   */
-  release_user_connection(thd);
+  release_user_connection(*thd);
 
   if (thd->killed || (net->error && net->vio != nullptr)) {
     aborted_threads++;

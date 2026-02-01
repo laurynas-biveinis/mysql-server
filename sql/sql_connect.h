@@ -99,7 +99,7 @@ void free_max_user_conn(void);
 void reset_mqh(THD *thd, LEX_USER *lu, bool get_them);
 bool check_mqh(THD &thd, uint check_command);
 void decrease_user_connections(USER_CONN *uc);
-void release_user_connection(THD *thd);
+void release_user_connection(THD &thd);
 bool thd_init_client_charset(THD &thd, uint cs_number);
 bool thd_prepare_connection(THD *thd);
 void close_connection(THD *thd, uint sql_errno = 0,

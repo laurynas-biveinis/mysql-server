@@ -4428,7 +4428,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
 
     if (command == COM_CONNECT &&
         check_restrictions_for_com_connect_command(thd)) {
-      release_user_connection(&thd);
+      release_user_connection(thd);
       goto end;
     }
 
@@ -4443,7 +4443,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
     if (mpvio.db.length) {
       if (mysql_change_db(thd, to_lex_cstring(mpvio.db), false)) {
         /* mysql_change_db() has pushed the error message. */
-        release_user_connection(&thd);
+        release_user_connection(thd);
         Host_errors errors;
         errors.m_default_database = 1;
         inc_host_errors(mpvio.ip, &errors);
