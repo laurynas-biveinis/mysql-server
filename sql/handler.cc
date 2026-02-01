@@ -8089,7 +8089,7 @@ int binlog_log_row(TABLE *table, const uchar *before_record,
       for (auto rec : records) {
         if (rec != nullptr) {
           assert(rec == table->record[0] || rec == table->record[1]);
-          bool res = add_pke(table, thd, rec);
+          bool res = add_pke(table, *thd, rec);
           if (res) return HA_ERR_RBR_LOGGING_FAILED;
         }
       }

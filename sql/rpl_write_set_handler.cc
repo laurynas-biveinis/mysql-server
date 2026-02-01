@@ -812,7 +812,7 @@ static bool generate_mv_hash_pke(const std::string &prefix_pke, THD &thd,
   return false;
 }
 
-bool add_pke(TABLE *table, THD *thd, const uchar *record) {
+bool add_pke(TABLE *table, THD &thd, const uchar *record) {
   DBUG_TRACE;
   assert(record == table->record[0] || record == table->record[1]);
   /*
@@ -849,8 +849,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
     Finally these value are hashed using the murmur hash function to prevent
     sending more for certification algorithm.
   */
-  Rpl_transaction_write_set_ctx *ws_ctx =
-      thd->get_transaction()->get_transaction_write_set_ctx();
+  auto *ws_ctx = thd.get_transaction()->get_transaction_write_set_ctx();
   bool writeset_hashes_added = false;
 
   if (table->key_info && (table->s->primary_key < MAX_KEY)) {
@@ -977,7 +976,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
         if (i == table->key_info[key_number].user_defined_key_parts) {
           if (mv_field) {
             mv_field->move_field_offset(ptrdiff);
-            if (generate_mv_hash_pke(pke, *thd, mv_field
+            if (generate_mv_hash_pke(pke, thd, mv_field
 #ifndef NDEBUG
                                      ,
                                      write_sets, hash_list
@@ -986,7 +985,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
               return true;
             mv_field->move_field_offset(-ptrdiff);
           } else {
-            if (generate_hash_pke(pke, *thd
+            if (generate_hash_pke(pke, thd
 #ifndef NDEBUG
                                   ,
                                   write_sets, hash_list
@@ -1024,7 +1023,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
       the foreign key information as they should not participate
       in the conflicts detecting algorithm.
     */
-    if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) &&
+    if (!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) &&
         table->s->foreign_keys > 0) {
       TABLE_SHARE_FOREIGN_KEY_INFO *fk = table->s->foreign_key;
       for (uint fk_number = 0; fk_number < table->s->foreign_keys;
@@ -1121,7 +1120,7 @@ bool add_pke(TABLE *table, THD *thd, const uchar *record) {
           }
         }
 
-        if (generate_hash_pke(pke, *thd
+        if (generate_hash_pke(pke, thd
 #ifndef NDEBUG
                               ,
                               write_sets, hash_list

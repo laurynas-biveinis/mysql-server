@@ -161,7 +161,7 @@ int injector::transaction::write_row(server_id_type sid, table tbl,
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, record)) {
+      if (add_pke(tbl.get_table(), *m_thd,record)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
@@ -186,7 +186,7 @@ int injector::transaction::delete_row(server_id_type sid, table tbl,
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, record)) {
+      if (add_pke(tbl.get_table(), *m_thd,record)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
@@ -213,10 +213,10 @@ int injector::transaction::update_row(server_id_type sid, table tbl,
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
     try {
-      if (add_pke(tbl.get_table(), m_thd, before)) {
+      if (add_pke(tbl.get_table(), *m_thd,before)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
-      if (add_pke(tbl.get_table(), m_thd, after)) {
+      if (add_pke(tbl.get_table(), *m_thd,after)) {
         return HA_ERR_RBR_LOGGING_FAILED;
       }
     } catch (const std::bad_alloc &) {
