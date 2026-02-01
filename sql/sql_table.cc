@@ -4321,17 +4321,17 @@ TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def) {
   @return Error status.
 */
 
-bool prepare_sp_create_field(THD *thd, Create_field *field_def) {
+bool prepare_sp_create_field(THD &thd, Create_field *field_def) {
   if (field_def->sql_type == MYSQL_TYPE_SET) {
-    if (prepare_set_field(*thd, field_def)) return true;
+    if (prepare_set_field(thd, field_def)) return true;
   } else if (field_def->sql_type == MYSQL_TYPE_ENUM) {
-    if (prepare_enum_field(*thd, field_def)) return true;
+    if (prepare_enum_field(thd, field_def)) return true;
   } else if (field_def->sql_type == MYSQL_TYPE_BIT)
     field_def->treat_bit_as_char = true;
 
-  if (prepare_blob_field(*thd, field_def, false)) return true;
+  if (prepare_blob_field(thd, field_def, false)) return true;
 
-  return prepare_pack_create_field(thd, field_def, HA_CAN_GEOMETRY);
+  return prepare_pack_create_field(&thd, field_def, HA_CAN_GEOMETRY);
 }
 
 /**
