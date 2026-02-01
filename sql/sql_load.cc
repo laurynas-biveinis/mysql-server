@@ -562,7 +562,7 @@ bool Sql_cmd_load_table::execute_bulk(THD *thd) {
         old_table_ref.db_length = schema_name.length();
         old_table_ref.alias = old_table_ref.table_name;
         close_thread_tables(*thd);
-        mysql_rm_table(thd, &old_table_ref, false, false);
+        mysql_rm_table(*thd, &old_table_ref, false, false);
       }
     }
 

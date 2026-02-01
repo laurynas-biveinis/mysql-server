@@ -1610,7 +1610,7 @@ void Foreign_key_parents_invalidator::invalidate(THD *thd) {
 
 */
 
-bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
+bool mysql_rm_table(THD &thd, Table_ref *tables, bool if_exists,
                     bool drop_temporary) {
   bool error;
   Drop_table_error_handler err_handler;
@@ -1620,7 +1620,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
   DBUG_TRACE;
 
   // DROP table is not allowed in the XA_IDLE or XA_PREPARED transaction states.
-  if (thd->get_transaction()->xid_state()->check_xa_idle_or_prepared(true)) {
+  if (thd.get_transaction()->xid_state()->check_xa_idle_or_prepared(true)) {
     return true;
   }
 
@@ -1628,7 +1628,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
     DROP tables need to have their logging format determined if
     in MIXED mode and dropping a TEMP table.
   */
-  if (thd->decide_logging_format(tables)) {
+  if (thd.decide_logging_format(tables)) {
     return true;
   }
 
@@ -1641,13 +1641,13 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
   }
 
   if (!drop_temporary) {
-    if (!thd->locked_tables_mode) {
-      if (lock_table_names(*thd, tables, nullptr,
-                           thd->variables.lock_wait_timeout, 0) ||
-          lock_trigger_names(*thd, tables))
+    if (!thd.locked_tables_mode) {
+      if (lock_table_names(thd, tables, nullptr,
+                           thd.variables.lock_wait_timeout, 0) ||
+          lock_trigger_names(thd, tables))
         return true;
 
-      DEBUG_SYNC(thd, "mysql_rm_table_after_lock_table_names");
+      DEBUG_SYNC(&thd, "mysql_rm_table_after_lock_table_names");
 
       for (table = tables; table; table = table->next_local) {
         if (is_temporary_table(table)) continue;
@@ -1682,12 +1682,12 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
             by parser) it is safe to cache pointer to the TABLE instances
             in its elements.
           */
-          table->table = find_table_for_mdl_upgrade(*thd, table->db,
+          table->table = find_table_for_mdl_upgrade(thd, table->db,
                                                      table->table_name, false);
           if (!table->table) return true;
           table->mdl_request.ticket = table->table->mdl_ticket;
 
-          if (wait_while_table_is_used(*thd, table->table,
+          if (wait_while_table_is_used(thd, table->table,
                                        HA_EXTRA_FORCE_REOPEN))
             return true;
 
@@ -1698,13 +1698,13 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
         }
 
       if (acquire_backup_lock &&
-          acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+          acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
         return true;
     }
 
-    if (rm_table_do_discovery_and_lock_fk_tables(*thd, tables)) return true;
+    if (rm_table_do_discovery_and_lock_fk_tables(thd, tables)) return true;
 
-    if (lock_check_constraint_names(thd, tables)) return true;
+    if (lock_check_constraint_names(&thd, tables)) return true;
   }
 
   std::vector<MDL_ticket *> safe_to_release_mdl;
@@ -1714,18 +1714,18 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
     // metadata locks below. Otherwise we end up having acquired objects for
     // which we no longer have any locks held.
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     std::set<handlerton *> post_ddl_htons;
     Foreign_key_parents_invalidator fk_invalidator;
     bool not_used;
 
     /* mark for close and remove all cached entries */
-    thd->push_internal_handler(&err_handler);
+    thd.push_internal_handler(&err_handler);
     error = mysql_rm_table_no_locks(
-        thd, tables, if_exists, drop_temporary, false, nullptr, false,
+        &thd, tables, if_exists, drop_temporary, false, nullptr, false,
         &not_used, &post_ddl_htons, &fk_invalidator, &safe_to_release_mdl);
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
   }
 
   if (!drop_temporary) {
@@ -1737,17 +1737,17 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
       locked. Additional check for 'non_temp_tables_count' is to avoid
       leaving LOCK TABLES mode if we have dropped only temporary tables.
     */
-    if (thd->locked_tables_mode) {
+    if (thd.locked_tables_mode) {
       /*
         First we need to reopen tables which data-dictionary entries were
         updated/invalidated (and thus they were closed) due to fact that
         they participate in the same FKs as tables which were dropped.
       */
-      if (thd->locked_tables_list.reopen_tables(thd)) error = true;
+      if (thd.locked_tables_list.reopen_tables(&thd)) error = true;
 
-      if (thd->lock && thd->lock->table_count == 0 && have_non_tmp_table > 0) {
-        thd->mdl_context.release_statement_locks();
-        thd->locked_tables_list.unlock_locked_tables(thd);
+      if (thd.lock && thd.lock->table_count == 0 && have_non_tmp_table > 0) {
+        thd.mdl_context.release_statement_locks();
+        thd.locked_tables_list.unlock_locked_tables(&thd);
       } else {
         for (MDL_ticket *mdl_ticket : safe_to_release_mdl) {
           /*
@@ -1755,7 +1755,7 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
             and locked and therefore have to remove several metadata lock
             requests associated with them.
           */
-          thd->mdl_context.release_all_locks_for_name(mdl_ticket);
+          thd.mdl_context.release_all_locks_for_name(mdl_ticket);
         }
       }
     }
@@ -1763,19 +1763,19 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
 
   if (error) return true;
 
-  if (thd->lex->drop_temporary && thd->in_multi_stmt_transaction_mode()) {
+  if (thd.lex->drop_temporary && thd.in_multi_stmt_transaction_mode()) {
     /*
       When autocommit is disabled, dropping temporary table sets this flag
       to start transaction in any case (regardless of binlog=on/off,
       binlog format and transactional/non-transactional engine) to make
       behavior consistent.
     */
-    thd->server_status |= SERVER_STATUS_IN_TRANS;
+    thd.server_status |= SERVER_STATUS_IN_TRANS;
   }
 
-  if (thd->variables.binlog_format == BINLOG_FORMAT_STMT &&
-      thd->lex->drop_temporary && (thd->in_sub_stmt & SUB_STMT_FUNCTION) &&
-      thd->binlog_evt_union.do_union) {
+  if (thd.variables.binlog_format == BINLOG_FORMAT_STMT &&
+      thd.lex->drop_temporary && (thd.in_sub_stmt & SUB_STMT_FUNCTION) &&
+      thd.binlog_evt_union.do_union) {
     /*
       This does not write the query into binary log, it just sets
       thd->binlog_evt_union.unioned_events to true for writing
@@ -1783,11 +1783,11 @@ bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
       in mixed mode and statement mode. So this does not cause
       any error.
     */
-    write_bin_log(*thd, true, thd->query().str, thd->query().length, true);
+    write_bin_log(thd, true, thd.query().str, thd.query().length, true);
   }
 
-  if (thd_sql_command(thd) != SQLCOM_LOAD) {
-    my_ok(*thd);
+  if (thd_sql_command(&thd) != SQLCOM_LOAD) {
+    my_ok(thd);
   }
   return false;
 }

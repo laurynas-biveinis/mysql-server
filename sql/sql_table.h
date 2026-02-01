@@ -487,7 +487,7 @@ bool mysql_rename_table(THD *thd, handlerton *base, const char *old_db,
 
 bool mysql_checksum_table(THD &thd, Table_ref *table_list,
                           HA_CHECK_OPT *check_opt);
-bool mysql_rm_table(THD *thd, Table_ref *tables, bool if_exists,
+bool mysql_rm_table(THD &thd, Table_ref *tables, bool if_exists,
                     bool drop_temporary);
 bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
                              bool drop_temporary, bool drop_database,
