@@ -715,9 +715,9 @@ const Mem_root_array<Item *> *GetExtraHashJoinConditions(
 }
 
 unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, MEM_ROOT *mem_root, AccessPath *top_path, JOIN *top_join,
+    THD &thd, MEM_ROOT *mem_root, AccessPath *top_path, JOIN *top_join,
     bool top_eligible_for_batch_mode) {
-  assert(IteratorsAreNeeded(*thd, top_path));
+  assert(IteratorsAreNeeded(thd, top_path));
 
   unique_ptr_destroy_only<RowIterator> ret;
   Mem_root_array<IteratorToBeCreated> todo(mem_root);
@@ -761,18 +761,18 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
       case AccessPath::TABLE_SCAN: {
         const auto &param = path->table_scan();
         iterator = NewIterator<TableScanIterator>(
-            thd, mem_root, param.table, path->num_output_rows(), examined_rows);
+            &thd, mem_root, param.table, path->num_output_rows(), examined_rows);
         break;
       }
       case AccessPath::INDEX_SCAN: {
         const auto &param = path->index_scan();
         if (param.reverse) {
           iterator = NewIterator<IndexScanIterator<true>>(
-              thd, mem_root, param.table, param.idx, param.use_order,
+              &thd, mem_root, param.table, param.idx, param.use_order,
               path->num_output_rows(), examined_rows);
         } else {
           iterator = NewIterator<IndexScanIterator<false>>(
-              thd, mem_root, param.table, param.idx, param.use_order,
+              &thd, mem_root, param.table, param.idx, param.use_order,
               path->num_output_rows(), examined_rows);
         }
         break;
@@ -780,7 +780,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
       case AccessPath::INDEX_DISTANCE_SCAN: {
         const auto &param = path->index_distance_scan();
         iterator = NewIterator<IndexDistanceScanIterator>(
-            thd, mem_root, param.table, param.idx, param.range,
+            &thd, mem_root, param.table, param.idx, param.range,
             path->num_output_rows(), examined_rows);
         break;
       }
@@ -788,11 +788,11 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         const auto &param = path->ref();
         if (param.reverse) {
           iterator = NewIterator<RefIterator<true>>(
-              thd, mem_root, param.table, param.ref, param.use_order,
+              &thd, mem_root, param.table, param.ref, param.use_order,
               path->num_output_rows(), examined_rows);
         } else {
           iterator = NewIterator<RefIterator<false>>(
-              thd, mem_root, param.table, param.ref, param.use_order,
+              &thd, mem_root, param.table, param.ref, param.use_order,
               path->num_output_rows(), examined_rows);
         }
         break;
@@ -800,33 +800,33 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
       case AccessPath::REF_OR_NULL: {
         const auto &param = path->ref_or_null();
         iterator = NewIterator<RefOrNullIterator>(
-            thd, mem_root, param.table, param.ref, param.use_order,
+            &thd, mem_root, param.table, param.ref, param.use_order,
             path->num_output_rows(), examined_rows);
         break;
       }
       case AccessPath::EQ_REF: {
         const auto &param = path->eq_ref();
-        iterator = NewIterator<EQRefIterator>(thd, mem_root, param.table,
+        iterator = NewIterator<EQRefIterator>(&thd, mem_root, param.table,
                                               param.ref, examined_rows);
         break;
       }
       case AccessPath::PUSHED_JOIN_REF: {
         const auto &param = path->pushed_join_ref();
         iterator = NewIterator<PushedJoinRefIterator>(
-            thd, mem_root, param.table, param.ref, param.use_order,
+            &thd, mem_root, param.table, param.ref, param.use_order,
             param.is_unique, examined_rows);
         break;
       }
       case AccessPath::FULL_TEXT_SEARCH: {
         const auto &param = path->full_text_search();
         iterator = NewIterator<FullTextSearchIterator>(
-            thd, mem_root, param.table, param.ref, param.ft_func,
+            &thd, mem_root, param.table, param.ref, param.ft_func,
             param.use_order, param.use_limit, examined_rows);
         break;
       }
       case AccessPath::CONST_TABLE: {
         const auto &param = path->const_table();
-        iterator = NewIterator<ConstIterator>(thd, mem_root, param.table,
+        iterator = NewIterator<ConstIterator>(&thd, mem_root, param.table,
                                               param.ref, examined_rows);
         break;
       }
@@ -834,7 +834,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         const auto &param = path->mrr();
         const auto &bka_param = param.bka_path->bka_join();
         iterator = NewIterator<MultiRangeRowIterator>(
-            thd, mem_root, param.table, param.ref, param.mrr_flags,
+            &thd, mem_root, param.table, param.ref, param.mrr_flags,
             bka_param.join_type,
             GetUsedTables(bka_param.outer, /*include_pruned_tables=*/true),
             bka_param.store_rowids, bka_param.tables_to_get_rowid_for);
@@ -843,7 +843,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
       case AccessPath::FOLLOW_TAIL: {
         const auto &param = path->follow_tail();
         iterator = NewIterator<FollowTailIterator>(
-            thd, mem_root, param.table, path->num_output_rows(), examined_rows);
+            &thd, mem_root, param.table, path->num_output_rows(), examined_rows);
         break;
       }
       case AccessPath::INDEX_RANGE_SCAN: {
@@ -851,19 +851,19 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         TABLE *table = param.used_key_part[0].field->table;
         if (param.geometry) {
           iterator = NewIterator<GeometryIndexRangeScanIterator>(
-              thd, mem_root, table, examined_rows, path->num_output_rows(),
+              &thd, mem_root, table, examined_rows, path->num_output_rows(),
               param.index, param.need_rows_in_rowid_order, param.reuse_handler,
               mem_root, param.mrr_flags, param.mrr_buf_size,
               Bounds_checked_array{param.ranges, param.num_ranges});
         } else if (param.reverse) {
           iterator = NewIterator<ReverseIndexRangeScanIterator>(
-              thd, mem_root, table, examined_rows, path->num_output_rows(),
+              &thd, mem_root, table, examined_rows, path->num_output_rows(),
               param.index, mem_root, param.mrr_flags,
               Bounds_checked_array{param.ranges, param.num_ranges},
               param.using_extended_key_parts);
         } else {
           iterator = NewIterator<IndexRangeScanIterator>(
-              thd, mem_root, table, examined_rows, path->num_output_rows(),
+              &thd, mem_root, table, examined_rows, path->num_output_rows(),
               param.index, param.need_rows_in_rowid_order, param.reuse_handler,
               mem_root, param.mrr_flags, param.mrr_buf_size,
               Bounds_checked_array{param.ranges, param.num_ranges});
@@ -903,7 +903,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         }
 
         iterator = NewIterator<IndexMergeIterator>(
-            thd, mem_root, mem_root, param.table, std::move(pk_quick_select),
+            &thd, mem_root, mem_root, param.table, std::move(pk_quick_select),
             std::move(children));
         break;
       }
@@ -945,7 +945,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           cpk_child = std::move(job.children[param.children->size()]);
         }
         iterator = NewIterator<RowIDIntersectionIterator>(
-            thd, mem_root, mem_root, param.table, param.retrieve_full_rows,
+            &thd, mem_root, mem_root, param.table, param.retrieve_full_rows,
             param.need_rows_in_rowid_order, std::move(children),
             std::move(cpk_child));
         break;
@@ -973,13 +973,13 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           children.push_back(std::move(child));
         }
         iterator = NewIterator<RowIDUnionIterator>(
-            thd, mem_root, mem_root, param.table, std::move(children));
+            &thd, mem_root, mem_root, param.table, std::move(children));
         break;
       }
       case AccessPath::INDEX_SKIP_SCAN: {
         const IndexSkipScanParameters *param = path->index_skip_scan().param;
         iterator = NewIterator<IndexSkipScanIterator>(
-            thd, mem_root, path->index_skip_scan().table, param->index_info,
+            &thd, mem_root, path->index_skip_scan().table, param->index_info,
             path->index_skip_scan().index, param->eq_prefix_len,
             param->eq_prefix_key_parts, param->eq_prefixes,
             path->index_skip_scan().num_used_key_parts, mem_root,
@@ -992,7 +992,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         const GroupIndexSkipScanParameters *param =
             path->group_index_skip_scan().param;
         iterator = NewIterator<GroupIndexSkipScanIterator>(
-            thd, mem_root, path->group_index_skip_scan().table,
+            &thd, mem_root, path->group_index_skip_scan().table,
             &param->min_functions, &param->max_functions,
             param->have_agg_distinct, param->min_max_arg_part,
             param->group_prefix_len, param->group_key_parts,
@@ -1006,28 +1006,28 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
       case AccessPath::DYNAMIC_INDEX_RANGE_SCAN: {
         const auto &param = path->dynamic_index_range_scan();
         iterator = NewIterator<DynamicRangeIterator>(
-            thd, mem_root, param.table, param.qep_tab, examined_rows);
+            &thd, mem_root, param.table, param.qep_tab, examined_rows);
         break;
       }
       case AccessPath::TABLE_VALUE_CONSTRUCTOR: {
         assert(join != nullptr);
         Query_block *query_block = join->query_block;
         iterator = NewIterator<TableValueConstructorIterator>(
-            thd, mem_root, examined_rows, *query_block->row_value_list,
+            &thd, mem_root, examined_rows, *query_block->row_value_list,
             path->table_value_constructor().output_refs);
         break;
       }
       case AccessPath::FAKE_SINGLE_ROW:
         iterator =
-            NewIterator<FakeSingleRowIterator>(thd, mem_root, examined_rows);
+            NewIterator<FakeSingleRowIterator>(&thd, mem_root, examined_rows);
         break;
       case AccessPath::ZERO_ROWS: {
-        iterator = NewIterator<ZeroRowsIterator>(thd, mem_root,
-                                                 CollectTables(*thd, path));
+        iterator = NewIterator<ZeroRowsIterator>(&thd, mem_root,
+                                                 CollectTables(thd, path));
         break;
       }
       case AccessPath::ZERO_ROWS_AGGREGATED:
-        iterator = NewIterator<ZeroRowsAggregatedIterator>(thd, mem_root, join,
+        iterator = NewIterator<ZeroRowsAggregatedIterator>(&thd, mem_root, join,
                                                            examined_rows);
         break;
       case AccessPath::MATERIALIZED_TABLE_FUNCTION: {
@@ -1038,12 +1038,12 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<MaterializedTableFunctionIterator>(
-            thd, mem_root, param.table_function, param.table,
+            &thd, mem_root, param.table_function, param.table,
             std::move(job.children[0]));
         break;
       }
       case AccessPath::UNQUALIFIED_COUNT:
-        iterator = NewIterator<UnqualifiedCountIterator>(thd, mem_root, join);
+        iterator = NewIterator<UnqualifiedCountIterator>(&thd, mem_root, join);
         break;
       case AccessPath::NESTED_LOOP_JOIN: {
         const auto &param = path->nested_loop_join();
@@ -1054,7 +1054,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         }
 
         iterator = NewIterator<NestedLoopIterator>(
-            thd, mem_root, std::move(job.children[0]),
+            &thd, mem_root, std::move(job.children[0]),
             std::move(job.children[1]), param.join_type, param.pfs_batch_mode);
         break;
       }
@@ -1066,7 +1066,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<NestedLoopSemiJoinWithDuplicateRemovalIterator>(
-            thd, mem_root, std::move(job.children[0]),
+            &thd, mem_root, std::move(job.children[0]),
             std::move(job.children[1]), param.table, param.key, param.key_len);
         break;
       }
@@ -1086,12 +1086,12 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
             down_cast<MultiRangeRowIterator *>(
                 mrr_path->iterator->real_iterator());
         iterator = NewIterator<BKAIterator>(
-            thd, mem_root, std::move(job.children[0]),
+            &thd, mem_root, std::move(job.children[0]),
             GetUsedTables(param.outer, /*include_pruned_tables=*/true),
-            std::move(job.children[1]), thd->variables.join_buff_size,
+            std::move(job.children[1]), thd.variables.join_buff_size,
             param.mrr_length_per_rec, param.rec_per_key, param.store_rowids,
             param.tables_to_get_rowid_for, mrr_iterator,
-            CollectSingleRowIndexLookups(*thd, path), param.join_type);
+            CollectSingleRowIndexLookups(thd, path), param.join_type);
         break;
       }
       case AccessPath::HASH_JOIN: {
@@ -1106,11 +1106,11 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         vector<HashJoinCondition> conditions;
         conditions.reserve(join_predicate->expr->equijoin_conditions.size());
         for (Item_eq_base *cond : join_predicate->expr->equijoin_conditions) {
-          conditions.emplace_back(cond, thd->mem_root);
+          conditions.emplace_back(cond, thd.mem_root);
         }
         const Mem_root_array<Item *> *extra_conditions =
             GetExtraHashJoinConditions(
-                mem_root, thd->lex->using_hypergraph_optimizer(), conditions,
+                mem_root, thd.lex->using_hypergraph_optimizer(), conditions,
                 join_predicate->expr->join_conditions);
         if (extra_conditions == nullptr) return nullptr;
         const bool probe_input_batch_mode =
@@ -1164,7 +1164,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         // path instead of being computed here? We do make the same checks in
         // the cost model, so perhaps it should set the flag as well.
         uint64_t *hash_table_generation =
-            (thd->lex->using_hypergraph_optimizer() &&
+            (thd.lex->using_hypergraph_optimizer() &&
              path->parameter_tables == 0)
                 ? &join->hash_table_generation
                 : nullptr;
@@ -1178,20 +1178,20 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         // change existing behavior.) Note that we always try the probe input
         // first for left join and antijoin.
         const HashJoinInput first_input =
-            (thd->lex->using_hypergraph_optimizer() &&
+            (thd.lex->using_hypergraph_optimizer() &&
              param.inner->first_row_cost() > param.outer->first_row_cost())
                 ? HashJoinInput::kProbe
                 : HashJoinInput::kBuild;
 
         iterator = NewIterator<HashJoinIterator>(
-            thd, mem_root, std::move(job.children[1]),
+            &thd, mem_root, std::move(job.children[1]),
             GetUsedTables(param.inner, /*include_pruned_tables=*/true),
             estimated_build_rows, std::move(job.children[0]),
             GetUsedTables(param.outer, /*include_pruned_tables=*/true),
             param.store_rowids, param.tables_to_get_rowid_for,
-            thd->variables.join_buff_size, std::move(conditions),
+            thd.variables.join_buff_size, std::move(conditions),
             param.allow_spill_to_disk, join_type, *extra_conditions,
-            CollectSingleRowIndexLookups(*thd, path), first_input,
+            CollectSingleRowIndexLookups(thd, path), first_input,
             probe_input_batch_mode, hash_table_generation);
         break;
       }
@@ -1202,11 +1202,11 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
                                eligible_for_batch_mode, &job, &todo);
           continue;
         }
-        if (FinalizeMaterializedSubqueries(*thd, join, path)) {
+        if (FinalizeMaterializedSubqueries(thd, join, path)) {
           return nullptr;
         }
         iterator = NewIterator<FilterIterator>(
-            thd, mem_root, std::move(job.children[0]), param.condition);
+            &thd, mem_root, std::move(job.children[0]), param.condition);
         break;
       }
       case AccessPath::SORT: {
@@ -1221,8 +1221,8 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
                                         : lrint(param.child->num_output_rows());
         Filesort *filesort = param.filesort;
         iterator = NewIterator<SortingIterator>(
-            thd, mem_root, filesort, std::move(job.children[0]),
-            CollectSingleRowIndexLookups(*thd, param.child), num_rows_estimate,
+            &thd, mem_root, filesort, std::move(job.children[0]),
+            CollectSingleRowIndexLookups(thd, param.child), num_rows_estimate,
             param.tables_to_get_rowid_for, examined_rows);
         if (filesort->m_remove_duplicates) {
           filesort->tables[0]->duplicate_removal_iterator =
@@ -1243,10 +1243,10 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         Prealloced_array<TABLE *, 4> tables =
             GetUsedTables(param.child, /*include_pruned_tables=*/true);
         iterator = NewIterator<AggregateIterator>(
-            thd, mem_root, std::move(job.children[0]), join,
+            &thd, mem_root, std::move(job.children[0]), join,
             TableCollection(tables, /*store_rowids=*/false,
                             /*tables_to_get_rowid_for=*/0),
-            CollectSingleRowIndexLookups(*thd, path), param.olap == ROLLUP_TYPE);
+            CollectSingleRowIndexLookups(thd, path), param.olap == ROLLUP_TYPE);
         break;
       }
       case AccessPath::TEMPTABLE_AGGREGATE: {
@@ -1269,7 +1269,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
 
         iterator = unique_ptr_destroy_only<RowIterator>(
             temptable_aggregate_iterator::CreateIterator(
-                thd, std::move(job.children[0]), param.temp_table_param,
+                &thd, std::move(job.children[0]), param.temp_table_param,
                 param.table, std::move(job.children[1]), join,
                 param.ref_slice));
 
@@ -1289,7 +1289,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           send_records = &join->send_records;
         }
         iterator = NewIterator<LimitOffsetIterator>(
-            thd, mem_root, std::move(job.children[0]), param.limit,
+            &thd, mem_root, std::move(job.children[0]), param.limit,
             param.offset, param.count_all_rows, param.reject_multiple_rows,
             send_records);
         break;
@@ -1302,7 +1302,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<StreamingIterator>(
-            thd, mem_root, std::move(job.children[0]), param.temp_table_param,
+            &thd, mem_root, std::move(job.children[0]), param.temp_table_param,
             param.table, param.provide_rowid, param.join, param.ref_slice);
         break;
       }
@@ -1346,7 +1346,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         unique_ptr_destroy_only<RowIterator> table_iterator =
             std::move(job.children[0]);
         Mem_root_array<materialize_iterator::Operand> operands(
-            thd->mem_root, param->m_operands.size());
+            thd.mem_root, param->m_operands.size());
         for (size_t i = 0; i < param->m_operands.size(); ++i) {
           const MaterializePathParameters::Operand &from = param->m_operands[i];
           materialize_iterator::Operand &to = operands[i];
@@ -1383,7 +1383,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
 
         iterator = unique_ptr_destroy_only<RowIterator>(
             materialize_iterator::CreateIterator(
-                thd, std::move(operands), param, std::move(table_iterator),
+                &thd, std::move(operands), param, std::move(table_iterator),
                 subjoin));
 
         break;
@@ -1396,7 +1396,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<MaterializeInformationSchemaTableIterator>(
-            thd, mem_root, std::move(job.children[0]), param.table_list,
+            &thd, mem_root, std::move(job.children[0]), param.table_list,
             param.condition);
         break;
       }
@@ -1425,7 +1425,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           children.push_back(std::move(child));
         }
         iterator =
-            NewIterator<AppendIterator>(thd, mem_root, std::move(children));
+            NewIterator<AppendIterator>(&thd, mem_root, std::move(children));
         break;
       }
       case AccessPath::WINDOW: {
@@ -1437,11 +1437,11 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
         }
         if (param.needs_buffering) {
           iterator = NewIterator<BufferingWindowIterator>(
-              thd, mem_root, std::move(job.children[0]), param.temp_table_param,
+              &thd, mem_root, std::move(job.children[0]), param.temp_table_param,
               join, param.ref_slice);
         } else {
           iterator = NewIterator<WindowIterator>(
-              thd, mem_root, std::move(job.children[0]), param.temp_table_param,
+              &thd, mem_root, std::move(job.children[0]), param.temp_table_param,
               join, param.ref_slice);
         }
         break;
@@ -1454,7 +1454,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<WeedoutIterator>(
-            thd, mem_root, std::move(job.children[0]), param.weedout_table,
+            &thd, mem_root, std::move(job.children[0]), param.weedout_table,
             param.tables_to_get_rowid_for);
         break;
       }
@@ -1466,7 +1466,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<RemoveDuplicatesIterator>(
-            thd, mem_root, std::move(job.children[0]), join,
+            &thd, mem_root, std::move(job.children[0]), join,
             param.group_items());
         break;
       }
@@ -1478,7 +1478,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<RemoveDuplicatesOnIndexIterator>(
-            thd, mem_root, std::move(job.children[0]), param.table, param.key,
+            &thd, mem_root, std::move(job.children[0]), param.table, param.key,
             param.loosescan_key_len);
         break;
       }
@@ -1500,7 +1500,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<AlternativeIterator>(
-            thd, mem_root, param.table_scan_path->table_scan().table,
+            &thd, mem_root, param.table_scan_path->table_scan().table,
             std::move(job.children[0]), std::move(job.children[1]),
             param.used_ref);
         break;
@@ -1513,7 +1513,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           continue;
         }
         iterator = NewIterator<CacheInvalidatorIterator>(
-            thd, mem_root, std::move(job.children[0]), param.name);
+            &thd, mem_root, std::move(job.children[0]), param.name);
         break;
       }
       case AccessPath::DELETE_ROWS: {
@@ -1523,13 +1523,13 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
           // iterators are created, as some of the child iterators need to see
           // the final read set when they are constructed, so doing it in
           // DeleteRowsIterator's constructor or Init() is too late.
-          SetUpTablesForDelete(*thd, join);
+          SetUpTablesForDelete(thd, join);
           SetupJobsForChildren(mem_root, param.child, join,
                                eligible_for_batch_mode, &job, &todo);
           continue;
         }
         iterator = NewIterator<DeleteRowsIterator>(
-            thd, mem_root, std::move(job.children[0]), join,
+            &thd, mem_root, std::move(job.children[0]), join,
             param.tables_to_delete_from, param.immediate_tables);
         break;
       }
@@ -1545,7 +1545,7 @@ unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
                                eligible_for_batch_mode, &job, &todo);
           continue;
         }
-        iterator = CreateUpdateRowsIterator(thd, mem_root, join,
+        iterator = CreateUpdateRowsIterator(&thd, mem_root, join,
                                             std::move(job.children[0]));
         break;
       }

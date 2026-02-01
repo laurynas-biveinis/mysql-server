@@ -666,7 +666,7 @@ bool Query_expression::create_iterators(THD *thd) {
 
   JOIN *const top_join = query_term()->query_block()->join;
   m_root_iterator =
-      CreateIteratorFromAccessPath(thd, m_root_access_path, top_join,
+      CreateIteratorFromAccessPath(*thd, m_root_access_path, top_join,
                                    /*eligible_for_batch_mode=*/true);
 
   if (m_root_iterator == nullptr) return true;

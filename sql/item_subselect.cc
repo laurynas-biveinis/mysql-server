@@ -3771,7 +3771,7 @@ void subselect_hash_sj_engine::create_iterators(THD *thd) {
     m_root_access_path =
         NewZeroRowsAccessPath(*thd, "Not optimized, outer query is empty");
     m_iterator =
-        CreateIteratorFromAccessPath(thd, m_root_access_path, /*join=*/nullptr,
+        CreateIteratorFromAccessPath(*thd, m_root_access_path, /*join=*/nullptr,
                                      /*eligible_for_batch_mode=*/true);
     return;
   }
@@ -3826,7 +3826,7 @@ void subselect_hash_sj_engine::create_iterators(THD *thd) {
                    ? nullptr
                    : m_query_expr->first_query_block()->join;
   m_query_expr->finalize(thd);
-  m_iterator = CreateIteratorFromAccessPath(thd, path, join,
+  m_iterator = CreateIteratorFromAccessPath(*thd, path, join,
                                             /*eligible_for_batch_mode=*/true);
 
   // The query expression is not supposed to be executed by itself now.

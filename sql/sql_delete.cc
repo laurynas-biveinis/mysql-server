@@ -548,7 +548,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
           /*force_sort_rowids=*/true, /*unwrap_rollup=*/false));
       path = NewSortAccessPath(*thd, path, fsort.get(), order,
                                /*count_examined_rows=*/false);
-      iterator = CreateIteratorFromAccessPath(thd, path, &join,
+      iterator = CreateIteratorFromAccessPath(*thd, path, &join,
                                               /*eligible_for_batch_mode=*/true);
       // Prevent cleanup in JOIN::destroy() and in the cleanup condition guard,
       // to avoid double-destroy of the SortingIterator.
@@ -562,7 +562,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       */
       conds = nullptr;
     } else {
-      iterator = CreateIteratorFromAccessPath(thd, path, &join,
+      iterator = CreateIteratorFromAccessPath(*thd, path, &join,
                                               /*eligible_for_batch_mode=*/true);
       // Prevent cleanup in JOIN::destroy() and in the cleanup condition guard,
       // to avoid double-destroy of the SortingIterator.

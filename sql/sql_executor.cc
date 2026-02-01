@@ -4970,7 +4970,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
   } else {
     AccessPath *path = create_table_access_path(
         thd, table, range_scan, table_ref, position, count_examined_rows);
-    iterator = CreateIteratorFromAccessPath(&thd, path,
+    iterator = CreateIteratorFromAccessPath(thd, path,
                                             /*join=*/nullptr,
                                             /*eligible_for_batch_mode=*/false);
   }

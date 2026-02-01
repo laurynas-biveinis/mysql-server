@@ -686,7 +686,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         path = NewSortAccessPath(*thd, path, fsort.get(), order,
                                  /*count_examined_rows=*/false);
         iterator = CreateIteratorFromAccessPath(
-            thd, path, &join, /*eligible_for_batch_mode=*/true);
+            *thd, path, &join, /*eligible_for_batch_mode=*/true);
         // Prevent cleanup in JOIN::destroy() and in the cleanup condition
         // guard, to avoid double-destroy of the SortingIterator.
         table->sorting_iterator = nullptr;
@@ -748,7 +748,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
 
         iterator = CreateIteratorFromAccessPath(
-            thd, path, /*join=*/nullptr, /*eligible_for_batch_mode=*/true);
+            *thd, path, /*join=*/nullptr, /*eligible_for_batch_mode=*/true);
         // Prevent cleanup in JOIN::destroy() and in the cleanup condition
         // guard, to avoid double-destroy of the SortingIterator.
         table->sorting_iterator = nullptr;

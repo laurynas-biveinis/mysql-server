@@ -1896,15 +1896,15 @@ AccessPath *NewUpdateRowsAccessPath(THD &thd, AccessPath *child,
 void FindTablesToGetRowidFor(AccessPath *path);
 
 unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, MEM_ROOT *mem_root, AccessPath *path, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, AccessPath *path, JOIN *join,
     bool eligible_for_batch_mode);
 
 // A short form of CreateIteratorFromAccessPath() that implicitly uses the THD's
 // MEM_ROOT for storage, which is nearly always what you want. (The only caller
 // that does anything else is DynamicRangeIterator.)
 inline unique_ptr_destroy_only<RowIterator> CreateIteratorFromAccessPath(
-    THD *thd, AccessPath *path, JOIN *join, bool eligible_for_batch_mode) {
-  return CreateIteratorFromAccessPath(thd, thd->mem_root, path, join,
+    THD &thd, AccessPath *path, JOIN *join, bool eligible_for_batch_mode) {
+  return CreateIteratorFromAccessPath(thd, thd.mem_root, path, join,
                                       eligible_for_batch_mode);
 }
 

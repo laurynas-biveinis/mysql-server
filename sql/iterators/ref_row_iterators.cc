@@ -558,7 +558,7 @@ bool DynamicRangeIterator::DoInit() {
   if (range_scan == nullptr) {
     m_qep_tab->set_type(JT_ALL);
   } else {
-    qck = CreateIteratorFromAccessPath(thd(), &m_mem_root, range_scan,
+    qck = CreateIteratorFromAccessPath(*thd(), &m_mem_root, range_scan,
                                        /*join=*/nullptr,
                                        /*eligible_for_batch_mode=*/false);
     if (qck == nullptr || thd()->is_error()) {

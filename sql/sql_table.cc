@@ -19557,7 +19557,7 @@ static int copy_data_between_tables(
 
   if (!unit->is_prepared()) unit->set_prepared();
 
-  iterator = CreateIteratorFromAccessPath(thd, path, /*join=*/nullptr,
+  iterator = CreateIteratorFromAccessPath(*thd, path, /*join=*/nullptr,
                                           /*eligible_for_batch_mode=*/true);
   // Prevent cleanup in QEP_shared_owner::qs_cleanup(),
   // to avoid double-destroy of the SortingIterator.
