@@ -296,7 +296,7 @@ static bool fill_defined_view_parts(THD &thd, Table_ref *view) {
     return true;
   }
 
-  const bool view_open_result = open_and_read_view(&thd, share, &decoy);
+  const bool view_open_result = open_and_read_view(thd, share, &decoy);
 
   release_table_share(share);
   mysql_mutex_unlock(&LOCK_open);
@@ -1172,7 +1172,7 @@ class Make_view_tracker {
   @note In case true value returned an error has been already set in DA.
 */
 
-bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref) {
+bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref) {
   DBUG_TRACE;
 
   Table_ref *const top_view = view_ref->top_table();
@@ -1183,7 +1183,7 @@ bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref) {
     return true;
   }
 
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   if (view_ref->is_view()) {
     DBUG_PRINT("info",
@@ -1223,17 +1223,17 @@ bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref) {
   assert(share->view_object);
 
   // Read view details from the view object.
-  if (dd::read_view(view_ref, *share->view_object, thd->mem_root))
+  if (dd::read_view(view_ref, *share->view_object, thd.mem_root))
     return true; /* purecov: inspected */
 
   // Check old format view.
   if (!view_ref->definer.user.str) {
     assert(!view_ref->definer.host.str && !view_ref->definer.user.length &&
            !view_ref->definer.host.length);
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_FRM_NO_USER,
-                        ER_THD(thd, ER_VIEW_FRM_NO_USER), view_ref->db,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_FRM_NO_USER,
+                        ER_THD(&thd, ER_VIEW_FRM_NO_USER), view_ref->db,
                         view_ref->table_name);
-    get_default_definer(*thd, &view_ref->definer);
+    get_default_definer(thd, &view_ref->definer);
   }
 
   /*
@@ -1241,7 +1241,7 @@ bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref) {
     the view definition file. Use UTF8 character set if view definition
     file is of old version and does not contain the character set names.
   */
-  view_ref->view_creation_ctx = View_creation_ctx::create(thd, view_ref);
+  view_ref->view_creation_ctx = View_creation_ctx::create(&thd, view_ref);
 
   return false;
 }

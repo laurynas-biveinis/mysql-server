@@ -3336,7 +3336,7 @@ retry_share : {
       /*
         Read definition of existing view.
       */
-      view_open_result = open_and_read_view(&thd, share, table_list);
+      view_open_result = open_and_read_view(thd, share, table_list);
     }
 
     /* TODO: Don't free this */
@@ -3846,7 +3846,7 @@ static bool tdc_open_view(THD &thd, Table_ref *table_list,
   }
 
   if (share->is_view) {
-    const bool view_open_result = open_and_read_view(&thd, share, table_list);
+    const bool view_open_result = open_and_read_view(thd, share, table_list);
 
     release_table_share(share);
     mysql_mutex_unlock(&LOCK_open);

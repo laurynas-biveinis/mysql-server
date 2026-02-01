@@ -60,7 +60,7 @@ bool check_duplicate_names(const Create_col_name_list *column_names,
                            bool gen_unique_view_names);
 void make_valid_column_names(LEX *lex);
 
-bool open_and_read_view(THD *thd, TABLE_SHARE *share, Table_ref *view_ref);
+bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref);
 
 bool parse_view_definition(THD *thd, Table_ref *view_ref);
 
