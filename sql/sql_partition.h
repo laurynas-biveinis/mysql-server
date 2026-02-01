@@ -103,7 +103,7 @@ bool partition_key_modified(TABLE *table, const MY_BITMAP *fields);
 void get_partition_set(const TABLE *table, uchar *buf, const uint index,
                        const key_range *key_spec, part_id_range *part_spec);
 uint get_partition_field_store_length(Field *field);
-bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
+bool get_cs_converted_part_value_from_string(THD &thd, Item *item,
                                              String *input_str,
                                              String *output_str,
                                              const CHARSET_INFO *cs,

@@ -4997,7 +4997,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
     false                          Ok
 */
 
-bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
+bool get_cs_converted_part_value_from_string(THD &thd, Item *item,
                                              String *input_str,
                                              String *output_str,
                                              const CHARSET_INFO *cs,
@@ -5011,7 +5011,7 @@ bool get_cs_converted_part_value_from_string(THD *thd, Item *item,
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  get_cs_converted_string_value(*thd, input_str, output_str, cs, use_hex);
+  get_cs_converted_string_value(thd, input_str, output_str, cs, use_hex);
   return false;
 }
 

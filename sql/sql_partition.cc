@@ -2103,7 +2103,7 @@ int expr_to_string(String *val_conv, Item *item_expr, Field *field,
   }
   val_conv->set_charset(system_charset_info);
   res = item_expr->val_str(&str);
-  if (get_cs_converted_part_value_from_string(current_thd, item_expr, res,
+  if (get_cs_converted_part_value_from_string(*current_thd, item_expr, res,
                                               val_conv, field_cs, false)) {
     return 1;
   }
