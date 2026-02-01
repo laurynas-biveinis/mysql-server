@@ -48,7 +48,7 @@ namespace info_schema {
   @returns false on success.
            true on failure.
 */
-bool update_table_stats(THD *thd, Table_ref *table);
+bool update_table_stats(THD &thd, Table_ref *table);
 
 /**
   Get dynamic index statistics of a table and store them into
@@ -60,7 +60,7 @@ bool update_table_stats(THD *thd, Table_ref *table);
   @returns false on success.
            true on failure.
 */
-bool update_index_stats(THD *thd, Table_ref *table);
+bool update_index_stats(THD &thd, Table_ref *table);
 
 /**
   If the db is 'information_schema' then convert 'db' to

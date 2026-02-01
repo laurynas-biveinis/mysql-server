@@ -1246,8 +1246,8 @@ static bool mysql_admin_table(
 
       if (!read_only && ignore_grl_on_analyze) {
         // Acquire the lock
-        if (dd::info_schema::update_table_stats(thd, table) ||
-            dd::info_schema::update_index_stats(thd, table)) {
+        if (dd::info_schema::update_table_stats(*thd, table) ||
+            dd::info_schema::update_index_stats(*thd, table)) {
           // Play safe, rollback possible changes to the data-dictionary.
           trans_rollback_stmt(*thd);
           trans_rollback_implicit(*thd);

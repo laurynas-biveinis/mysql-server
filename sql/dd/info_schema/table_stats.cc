@@ -315,12 +315,12 @@ static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
 namespace dd {
 namespace info_schema {
 
-bool update_table_stats(THD *thd, Table_ref *table) {
+bool update_table_stats(THD &thd, Table_ref *table) {
   // Update the object properties
   HA_CREATE_INFO create_info;
 
-  TABLE *analyze_table = table->table;
-  handler *file = analyze_table->file;
+  auto *analyze_table = table->table;
+  auto *file = analyze_table->file;
   if (analyze_table->file->info(HA_STATUS_VARIABLE | HA_STATUS_TIME |
                                 HA_STATUS_VARIABLE_EXTRA | HA_STATUS_AUTO) != 0)
     return true;
@@ -331,20 +331,20 @@ bool update_table_stats(THD *thd, Table_ref *table) {
   std::unique_ptr<Table_stat> ts_obj(create_object<Table_stat>());
 
   setup_table_stats_record(
-      *thd, ts_obj.get(), dd::String_type(table->db, strlen(table->db)),
+      thd, ts_obj.get(), dd::String_type(table->db, strlen(table->db)),
       dd::String_type(table->alias, strlen(table->alias)), file->stats,
       file->checksum(), file->ha_table_flags() & (ulong)HA_HAS_CHECKSUM,
       analyze_table->found_next_number_field);
 
   // Store the object
-  return thd->dd_client()->store(ts_obj.get()) &&
-         report_error_except_ignore_dup(*thd, "table");
+  return thd.dd_client()->store(ts_obj.get()) &&
+         report_error_except_ignore_dup(thd, "table");
 }
 
-bool update_index_stats(THD *thd, Table_ref *table) {
+bool update_index_stats(THD &thd, Table_ref *table) {
   // Update the object properties
-  TABLE *analyze_table = table->table;
-  KEY *key_info = analyze_table->s->key_info;
+  auto *analyze_table = table->table;
+  auto *key_info = analyze_table->s->key_info;
   if (analyze_table->file->info(HA_STATUS_VARIABLE | HA_STATUS_TIME |
                                 HA_STATUS_VARIABLE_EXTRA | HA_STATUS_AUTO) != 0)
     return true;
@@ -353,13 +353,13 @@ bool update_index_stats(THD *thd, Table_ref *table) {
   std::unique_ptr<Index_stat> obj(create_object<Index_stat>());
 
   for (uint i = 0; i < analyze_table->s->keys; i++, key_info++) {
-    KEY_PART_INFO *key_part = key_info->key_part;
+    auto *key_part = key_info->key_part;
     const char *str;
     ha_rows records;
     for (uint j = 0; j < key_info->user_defined_key_parts; j++, key_part++) {
       str = (key_part->field ? key_part->field->field_name : "?unknown field?");
 
-      KEY *key = analyze_table->key_info + i;
+      auto *key = analyze_table->key_info + i;
       if (key->has_records_per_key(j)) {
         double recs =
             (analyze_table->file->stats.records / key->records_per_key(j));
@@ -368,14 +368,14 @@ bool update_index_stats(THD *thd, Table_ref *table) {
         records = -1;  // Treated as NULL
 
       setup_index_stats_record(
-          *thd, obj.get(), dd::String_type(table->db, strlen(table->db)),
+          thd, obj.get(), dd::String_type(table->db, strlen(table->db)),
           dd::String_type(table->alias, strlen(table->alias)),
           dd::String_type(key_info->name, strlen(key_info->name)),
           dd::String_type(str, strlen(str)), records);
 
       // Store the object
-      if (thd->dd_client()->store(obj.get()) &&
-          report_error_except_ignore_dup(*thd, "index")) {
+      if (thd.dd_client()->store(obj.get()) &&
+          report_error_except_ignore_dup(thd, "index")) {
         return true;
       }
     }  // Key part info
