@@ -2966,14 +2966,14 @@ static int binlog_savepoint_set(handlerton *, THD &thd, void *sv) {
 }
 
 bool MYSQL_BIN_LOG::is_current_stmt_binlog_enabled_and_caches_empty(
-    const THD *thd) const {
+    const THD &thd) const {
   DBUG_TRACE;
-  if (!(thd->variables.option_bits & OPTION_BIN_LOG) ||
+  if (!(thd.variables.option_bits & OPTION_BIN_LOG) ||
       !mysql_bin_log.is_open()) {
     // thd_get_cache_mngr requires binlog to option to be enabled
     return false;
   }
-  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(*thd);
+  binlog_cache_mngr *const cache_mngr = thd_get_cache_mngr(thd);
   if (cache_mngr == nullptr) {
     return true;
   }
@@ -7139,7 +7139,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
   Scope_guard guard_applier_wait_enabled(
       [&thd]() { thd.disable_low_level_commit_ordering(); });
 
-  if (is_current_stmt_binlog_enabled_and_caches_empty(&thd)) {
+  if (is_current_stmt_binlog_enabled_and_caches_empty(thd)) {
     thd.enable_low_level_commit_ordering();
   }
   /*

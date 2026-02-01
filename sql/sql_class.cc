@@ -3117,7 +3117,7 @@ bool THD::is_current_stmt_binlog_log_replica_updates_disabled() const {
 }
 
 bool THD::is_current_stmt_binlog_enabled_and_caches_empty() const {
-  return mysql_bin_log.is_current_stmt_binlog_enabled_and_caches_empty(this);
+  return mysql_bin_log.is_current_stmt_binlog_enabled_and_caches_empty(*this);
 }
 
 bool THD::is_current_stmt_binlog_row_enabled_with_write_set_extraction() const {

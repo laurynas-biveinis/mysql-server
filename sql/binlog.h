@@ -240,7 +240,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     @retval false binlog local caches are enabled and contain data or binlogging
     is disabled
   */
-  bool is_current_stmt_binlog_enabled_and_caches_empty(const THD *thd) const;
+  bool is_current_stmt_binlog_enabled_and_caches_empty(const THD &thd) const;
 
  private:
   int new_file_impl(bool need_lock,
