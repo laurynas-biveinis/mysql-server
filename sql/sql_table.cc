@@ -1911,7 +1911,7 @@ class Drop_tables_ctx {
       auto *table = tr->table;
       if (table->s->has_secondary_engine()) {
         if (secondary_engine_unload_table_inner(
-                thd, table->s->db.str, table->s->path.str,
+                *thd, table->s->db.str, table->s->path.str,
                 table->s->secondary_engine, false, false)) {
           return true;
         }
@@ -2844,7 +2844,7 @@ static bool secondary_engine_unload_table(THD &thd, const char *db_name,
   }
 
   const bool is_partitioned = table_def.partition_type() != dd::Table::PT_NONE;
-  return secondary_engine_unload_table_inner(&thd, db_name, table_name,
+  return secondary_engine_unload_table_inner(thd, db_name, table_name,
                                              secondary_engine, is_partitioned,
                                              error_if_not_loaded);
 }
@@ -2857,7 +2857,7 @@ bool secondary_engine_unload_materialized_view(THD *thd, const Table_ref *view,
     // update.
     LEX_CSTRING value{};
     table_options.get("materialization_engine", &value, thd->mem_root);
-    if (secondary_engine_unload_table_inner(thd, view->db, view->table_name,
+    if (secondary_engine_unload_table_inner(*thd, view->db, view->table_name,
                                             value, false, false)) {
       return true;
     }
@@ -2865,7 +2865,7 @@ bool secondary_engine_unload_materialized_view(THD *thd, const Table_ref *view,
   return false;
 }
 
-bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
+bool secondary_engine_unload_table_inner(THD &thd, const char *db_name,
                                          const char *table_name,
                                          LEX_CSTRING secondary_engine,
                                          bool is_partitioned,
@@ -2875,13 +2875,13 @@ bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
   // was never loaded either) or if the secondary engine has been uninstalled
   // after tables were loaded into it (in which case the tables have already
   // been unloaded).
-  plugin_ref plugin = ha_resolve_by_name(thd, &secondary_engine, false);
+  plugin_ref plugin = ha_resolve_by_name(&thd, &secondary_engine, false);
   if ((plugin == nullptr) ||
       !plugin_is_ready(secondary_engine, MYSQL_STORAGE_ENGINE_PLUGIN)) {
     if (error_if_not_loaded) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-          ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), secondary_engine.str);
+          &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
+          ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), secondary_engine.str);
     }
     return false;
   }
@@ -2908,7 +2908,7 @@ bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
 
   // Get handler for table in secondary engine.
   unique_ptr_destroy_only<handler> handler(
-      get_new_handler(nullptr, is_partitioned, thd->mem_root, hton));
+      get_new_handler(nullptr, is_partitioned, thd.mem_root, hton));
   if (handler == nullptr) {
     return true;
   }

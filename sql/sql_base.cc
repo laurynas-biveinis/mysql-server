@@ -2073,7 +2073,7 @@ bool close_temporary_tables(THD &thd) {
     } else {
       if (table->s->has_secondary_engine()) {
         error = secondary_engine_unload_table_inner(
-            &thd, table->s->db.str, table->s->path.str,
+            thd, table->s->db.str, table->s->path.str,
             table->s->secondary_engine, false, false);
       }
       next = table->next;

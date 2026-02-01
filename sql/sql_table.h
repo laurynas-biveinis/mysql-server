@@ -682,7 +682,7 @@ bool secondary_engine_unload_materialized_view(THD *thd, const Table_ref *view,
   Resolves the secondary engine handled via its name and calls the unload
   table function
 */
-bool secondary_engine_unload_table_inner(THD *thd, const char *db_name,
+bool secondary_engine_unload_table_inner(THD &thd, const char *db_name,
                                          const char *table_name,
                                          LEX_CSTRING secondary_engine,
                                          bool is_partitioned,
