@@ -2707,7 +2707,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
 
   /* Add selected items to field list */
   for (Item *item : VisibleFields(items)) {
-    Create_field *create_field = generate_create_field(&thd, item, &tmp_table);
+    Create_field *create_field = generate_create_field(thd, item, &tmp_table);
     if (create_field == nullptr) return nullptr; /* purecov: deadcode */
 
     // Array columns may be returned if show_hidden_columns is enabled. Raise an

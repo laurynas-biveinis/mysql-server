@@ -8193,7 +8193,7 @@ static Create_field *add_functional_index_to_create_list(
   tmp_table.s->db_low_byte_first = false;
   tmp_table.set_not_started();
 
-  Create_field *cr = generate_create_field(thd, item, &tmp_table);
+  Create_field *cr = generate_create_field(*thd, item, &tmp_table);
   if (cr == nullptr) {
     return nullptr; /* purecov: deadcode */
   }

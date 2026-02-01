@@ -10445,7 +10445,7 @@ uint32 Create_field_wrapper::max_display_length() const {
   return m_field->max_display_width_in_codepoints();
 }
 
-Create_field *generate_create_field(THD *thd, Item *source_item,
+Create_field *generate_create_field(THD &thd, Item *source_item,
                                     TABLE *tmp_table) {
   Field *tmp_table_field;
   if (source_item->type() == Item::FUNC_ITEM) {
@@ -10465,7 +10465,7 @@ Create_field *generate_create_field(THD *thd, Item *source_item,
     Field *from_field;
     Field *default_field;
     tmp_table_field = create_tmp_field(
-        *thd, tmp_table, source_item, source_item->type(), nullptr, &from_field,
+        thd, tmp_table, source_item, source_item->type(), nullptr, &from_field,
         &default_field, false, false, false);
   }
   if (!tmp_table_field) return nullptr; /* purecov: inspected */
@@ -10491,7 +10491,7 @@ Create_field *generate_create_field(THD *thd, Item *source_item,
        */
       if (!source_item->is_nullable() &&
           ((is_temporal_type_with_date(tmp_table_field->type()) &&
-            thd->is_strict_mode() /*(1)*/) ||
+            thd.is_strict_mode() /*(1)*/) ||
            (tmp_table_field->type() == MYSQL_TYPE_GEOMETRY) /*(2)*/)) {
         tmp_table_field->set_flag(NO_DEFAULT_VALUE_FLAG);
       }
@@ -10501,7 +10501,7 @@ Create_field *generate_create_field(THD *thd, Item *source_item,
   assert(tmp_table_field->gcol_info == nullptr &&
          tmp_table_field->stored_in_db);
   Create_field *create_field =
-      new (thd->mem_root) Create_field(tmp_table_field, table_field);
+      new (thd.mem_root) Create_field(tmp_table_field, table_field);
   if (!create_field) return nullptr; /* purecov: inspected */
 
   // Mark if collation was specified explicitly by user for the column.
@@ -10512,11 +10512,11 @@ Create_field *generate_create_field(THD *thd, Item *source_item,
     const dd::Table *table_obj =
         table->s->tmp_table ? table->s->tmp_table_def : nullptr;
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     if (!table_obj && table->s->table_category != TABLE_UNKNOWN_CATEGORY) {
-      if (thd->dd_client()->acquire(table->s->db.str, table->s->table_name.str,
-                                    &table_obj)) {
+      if (thd.dd_client()->acquire(table->s->db.str, table->s->table_name.str,
+                                   &table_obj)) {
         return nullptr; /* purecov: inspected */
       }
     }
