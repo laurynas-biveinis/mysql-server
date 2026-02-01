@@ -728,7 +728,7 @@ static bool fill_share_from_dd(THD &thd, TABLE_SHARE *share,
   table_options.get("key_block_size", &share->key_block_size);
 
   // Prepare the default_value buffer.
-  if (prepare_default_value_buffer_and_table_share(&thd, tab_obj, share)) {
+  if (prepare_default_value_buffer_and_table_share(thd, tab_obj, share)) {
     return true;
   }
 
@@ -2400,7 +2400,7 @@ bool open_view_def(THD &thd, TABLE_SHARE *share,
     share->secondary_engine = engine_name;
     auto error = set_table_share_db_plugin(thd, share, engine_name, false) ||
                  prepare_default_value_buffer_and_table_share(
-                     &thd, abstract_table, share) ||
+                     thd, abstract_table, share) ||
                  fill_columns_from_dd(thd, share, abstract_table);
     thd.mem_root = old_root;
     if (error || prepare_share(thd, share, nullptr)) {

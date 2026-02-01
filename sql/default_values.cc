@@ -189,10 +189,10 @@ size_t max_pack_length(const List<Create_field> &create_fields) {
   return max_pack_length;
 }
 
-bool prepare_default_value(THD *thd, uchar *buf, TABLE *table,
+bool prepare_default_value(THD &thd, uchar *buf, TABLE *table,
                            const Create_field &field, dd::Column *col_obj) {
   // Create a fake field with a real data buffer in which to store the value.
-  Field *regfield = make_field(field, table->s, buf + 1, buf, 0 /* null_bit */);
+  auto *regfield = make_field(field, table->s, buf + 1, buf, 0 /* null_bit */);
 
   bool retval = true;
   if (!regfield) goto err;
@@ -205,22 +205,21 @@ bool prepare_default_value(THD *thd, uchar *buf, TABLE *table,
   if (field.constant_default) {
     // Pointless to store the value of a function as it may not be constant.
     assert(field.constant_default->type() != Item::FUNC_ITEM);
-    const type_conversion_status res =
-        field.constant_default->save_in_field(regfield, true);
+    const auto res = field.constant_default->save_in_field(regfield, true);
     if (res != TYPE_OK && res != TYPE_NOTE_TIME_TRUNCATED &&
         res != TYPE_NOTE_TRUNCATED) {
       // Clear current error and report ER_INVALID_DEFAULT.
-      if (thd->is_error()) thd->clear_error();
+      if (thd.is_error()) thd.clear_error();
 
       my_error(ER_INVALID_DEFAULT, MYF(0), regfield->field_name);
       goto err;
     }
-    if (res != TYPE_OK && thd->is_error()) {
+    if (res != TYPE_OK && thd.is_error()) {
       // Conversion errors may be reported as errors or warnings depending on
       // user-configurable settings.
       goto err;
     }
-    assert(!thd->is_error());
+    assert(!thd.is_error());
   } else if (regfield->real_type() == MYSQL_TYPE_ENUM &&
              (field.flags & NOT_NULL_FLAG)) {
     regfield->set_notnull();
@@ -264,7 +263,7 @@ err:
 }
 
 bool prepare_default_value_buffer_and_table_share(
-    THD *thd, const dd::Abstract_table *table, TABLE_SHARE *share) {
+    THD &thd, const dd::Abstract_table *table, TABLE_SHARE *share) {
   assert(share);
 
   // Get the handler temporarily, needed to get minimal record length as
@@ -274,8 +273,8 @@ bool prepare_default_value_buffer_and_table_share(
           ? false
           : dynamic_cast<const dd::Table *>(table)->partition_type() !=
                 dd::Table::PT_NONE;
-  handlerton *engine = share->db_type();
-  handler *file = get_new_handler(nullptr, partitioned, thd->mem_root, engine);
+  auto *engine = share->db_type();
+  auto *file = get_new_handler(nullptr, partitioned, thd.mem_root, engine);
   if (file == nullptr) {
     my_error(ER_OUTOFMEMORY, MYF(ME_FATALERROR),
              static_cast<int>(sizeof(handler)));
