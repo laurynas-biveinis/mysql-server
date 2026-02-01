@@ -864,7 +864,7 @@ bool Srv_session::open() {
     No store_globals() here as the session is always created in a detached
     state. Attachment with store_globals() will happen on demand.
   */
-  if (thd_init_client_charset(m_thd, my_charset_utf8mb3_general_ci.number)) {
+  if (thd_init_client_charset(*m_thd, my_charset_utf8mb3_general_ci.number)) {
     connection_errors_internal++;
     if (m_err_protocol_ctx.handler)
       m_err_protocol_ctx.handler(m_err_protocol_ctx.handler_context,
@@ -1149,7 +1149,7 @@ int Srv_session::execute_command(enum enum_server_command command,
   if (backup.attach_error) return 1;
 
   if (client_cs && m_thd->variables.character_set_results != client_cs &&
-      thd_init_client_charset(m_thd, client_cs->number))
+      thd_init_client_charset(*m_thd, client_cs->number))
     return 1;
 
   /* Switch to different callbacks */

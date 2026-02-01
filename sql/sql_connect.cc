@@ -290,19 +290,19 @@ void release_user_connection(THD *thd) {
   returns 0 if OK.
 */
 
-bool check_mqh(THD *thd, uint check_command) {
+bool check_mqh(THD &thd, uint check_command) {
   bool error = false;
-  const USER_CONN *uc = thd->get_user_connect();
+  const auto *uc = thd.get_user_connect();
   DBUG_TRACE;
   assert(uc != nullptr);
 
   mysql_mutex_lock(&LOCK_user_conn);
 
-  thd->time_out_user_resource_limits();
+  thd.time_out_user_resource_limits();
 
   /* Check that we have not done too many questions / hour */
   if (uc->user_resources.questions) {
-    thd->increment_questions_counter();
+    thd.increment_questions_counter();
     if ((uc->questions - 1) >= uc->user_resources.questions) {
       my_error(ER_USER_LIMIT_REACHED, MYF(0), uc->user, "max_questions",
                (long)uc->user_resources.questions);
@@ -314,7 +314,7 @@ bool check_mqh(THD *thd, uint check_command) {
     /* Check that we have not done too many updates / hour */
     if (uc->user_resources.updates &&
         (sql_command_flags[check_command] & CF_CHANGES_DATA)) {
-      thd->increment_updates_counter();
+      thd.increment_updates_counter();
       if ((uc->updates - 1) >= uc->user_resources.updates) {
         my_error(ER_USER_LIMIT_REACHED, MYF(0), uc->user, "max_updates",
                  (long)uc->user_resources.updates);
@@ -387,7 +387,7 @@ void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
               Corresponding SQL error is sent.
 */
 
-bool thd_init_client_charset(THD *thd, uint cs_number) {
+bool thd_init_client_charset(THD &thd, uint cs_number) {
   CHARSET_INFO *cs;
   /*
    Use server character set and collation if
@@ -406,11 +406,11 @@ bool thd_init_client_charset(THD *thd, uint cs_number) {
                global_system_variables.character_set_client->csname);
       return true;
     }
-    thd->variables.character_set_client =
+    thd.variables.character_set_client =
         global_system_variables.character_set_client;
-    thd->variables.collation_connection =
+    thd.variables.collation_connection =
         global_system_variables.collation_connection;
-    thd->variables.character_set_results =
+    thd.variables.character_set_results =
         global_system_variables.character_set_results;
   } else {
     if (!is_supported_parser_charset(cs)) {
@@ -419,8 +419,8 @@ bool thd_init_client_charset(THD *thd, uint cs_number) {
                cs->csname);
       return true;
     }
-    thd->variables.character_set_results = thd->variables.collation_connection =
-        thd->variables.character_set_client = cs;
+    thd.variables.character_set_results = thd.variables.collation_connection =
+        thd.variables.character_set_client = cs;
   }
   return false;
 }

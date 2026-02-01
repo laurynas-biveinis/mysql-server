@@ -1345,7 +1345,7 @@ char *auth_rsa_public_key_path;
 Rsa_authentication_keys *g_sha256_rsa_keys = nullptr;
 
 bool Thd_charset_adapter::init_client_charset(uint cs_number) {
-  if (thd_init_client_charset(thd, cs_number)) return true;
+  if (thd_init_client_charset(*thd, cs_number)) return true;
   thd->update_charset();
   return thd->is_error();
 }

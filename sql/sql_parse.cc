@@ -5394,7 +5394,7 @@ void dispatch_sql_command(THD *thd, Parser_state *parser_state, bool is_retry) {
     }
 
     if (mqh_used && thd->get_user_connect() &&
-        check_mqh(thd, lex->sql_command)) {
+        check_mqh(*thd, lex->sql_command)) {
       if (thd->is_classic_protocol())
         thd->get_protocol_classic()->get_net()->error = NET_ERROR_UNSET;
     } else {
