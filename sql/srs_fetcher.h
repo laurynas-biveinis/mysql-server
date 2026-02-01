@@ -77,7 +77,7 @@ class Srs_fetcher {
   bool acquire_for_modification(gis::srid_t srid,
                                 dd::Spatial_reference_system **srs);
 
-  static bool srs_exists(THD *thd, gis::srid_t srid, bool *exists);
+  static bool srs_exists(THD &thd, gis::srid_t srid, bool *exists);
 };
 
 #endif  // SRS_FETCHER_H_INCLUDED

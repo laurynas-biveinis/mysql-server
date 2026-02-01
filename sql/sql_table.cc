@@ -4808,7 +4808,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
   // in the data dictionary.
   if (sql_field->m_srid.has_value() && sql_field->m_srid.value() != 0) {
     bool exists = false;
-    if (Srs_fetcher::srs_exists(thd, sql_field->m_srid.value(), &exists)) {
+    if (Srs_fetcher::srs_exists(*thd, sql_field->m_srid.value(), &exists)) {
       // An error has already been raised
       return true; /* purecov: deadcode */
     }

@@ -280,7 +280,7 @@ static bool verify_srid_is_defined(gis::srid_t srid) {
         new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
     Srs_fetcher fetcher(&thd);
     bool srs_exists = false;
-    if (fetcher.srs_exists(&thd, srid, &srs_exists))
+    if (Srs_fetcher::srs_exists(thd, srid, &srs_exists))
       return true;  // Error has already been flagged.
 
     if (!srs_exists) {
@@ -5446,7 +5446,7 @@ String *Item_func_st_srid_mutator::val_str(String *str) {
   }
   if (target_srid != 0) {
     bool srs_exists = false;
-    if (Srs_fetcher::srs_exists(current_thd, target_srid, &srs_exists))
+    if (Srs_fetcher::srs_exists(*current_thd, target_srid, &srs_exists))
       return error_str();
     if (!srs_exists) {
       my_error(ER_SRS_NOT_FOUND, MYF(0), target_srid);
