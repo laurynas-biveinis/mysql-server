@@ -2985,10 +2985,10 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
     switch (m_sql_command) {
       case SQLCOM_SHOW_FIELDS:
         sel = dd::info_schema::build_show_columns_query(
-            m_pos, thd, m_table_ident, lex->wild, m_where);
+            m_pos, *thd, m_table_ident, lex->wild, m_where);
         break;
       case SQLCOM_SHOW_KEYS:
-        sel = dd::info_schema::build_show_keys_query(m_pos, thd, m_table_ident,
+        sel = dd::info_schema::build_show_keys_query(m_pos, *thd, m_table_ident,
                                                      m_where);
         break;
       default:
@@ -3051,7 +3051,7 @@ Sql_cmd *PT_show_charsets::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_character_set_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_character_set_query(m_pos, *thd, lex->wild,
                                                       m_where) == nullptr)
     return nullptr;
 
@@ -3064,7 +3064,7 @@ Sql_cmd *PT_show_collations::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_collation_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_collation_query(m_pos, *thd, lex->wild,
                                                   m_where) == nullptr)
     return nullptr;
 
@@ -3195,7 +3195,7 @@ Sql_cmd *PT_show_databases::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_databases_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_databases_query(m_pos, *thd, lex->wild,
                                                   m_where) == nullptr)
     return nullptr;
 
@@ -3294,7 +3294,7 @@ Sql_cmd *PT_show_events::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_events_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_events_query(m_pos, *thd, lex->wild,
                                                m_where) == nullptr)
     return nullptr;
 
@@ -3438,7 +3438,7 @@ Sql_cmd *PT_show_status_library::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_library_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_library_query(m_pos, *thd, lex->wild,
                                                 m_where) == nullptr)
     return nullptr;
 
@@ -3451,7 +3451,7 @@ Sql_cmd *PT_show_status_func::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_procedures_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_procedures_query(m_pos, *thd, lex->wild,
                                                    m_where) == nullptr)
     return nullptr;
 
@@ -3464,7 +3464,7 @@ Sql_cmd *PT_show_status_proc::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_procedures_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_procedures_query(m_pos, *thd, lex->wild,
                                                    m_where) == nullptr)
     return nullptr;
 
@@ -3479,7 +3479,7 @@ Sql_cmd *PT_show_table_status::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_tables_query(m_pos, thd, lex->wild, m_where,
+  if (dd::info_schema::build_show_tables_query(m_pos, *thd, lex->wild, m_where,
                                                true) == nullptr)
     return nullptr;
 
@@ -3495,7 +3495,7 @@ Sql_cmd *PT_show_tables::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_tables_query(m_pos, thd, lex->wild, m_where,
+  if (dd::info_schema::build_show_tables_query(m_pos, *thd, lex->wild, m_where,
                                                false) == nullptr)
     return nullptr;
 
@@ -3510,7 +3510,7 @@ Sql_cmd *PT_show_triggers::make_cmd(THD *thd) {
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_triggers_query(m_pos, thd, lex->wild,
+  if (dd::info_schema::build_show_triggers_query(m_pos, *thd, lex->wild,
                                                  m_where) == nullptr)
     return nullptr;
 

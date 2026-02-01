@@ -44,7 +44,7 @@ namespace info_schema {
 
 //  Build a substitute query for SHOW CHARSETS.
 
-Query_block *build_show_character_set_query(const POS &pos, THD *thd,
+Query_block *build_show_character_set_query(const POS &pos, THD &thd,
                                             const String *wild,
                                             Item *where_cond) {
   static const LEX_CSTRING system_view_name = {
@@ -77,16 +77,16 @@ Query_block *build_show_character_set_query(const POS &pos, THD *thd,
        MAXLEN as `Maxlen`
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_charset, alias_charset) ||
       sub_query.add_select_item(field_desc, alias_desc))
     return nullptr;
 
-  if (thd->variables.default_collation_for_utf8mb4 ==
+  if (thd.variables.default_collation_for_utf8mb4 ==
       &my_charset_utf8mb4_0900_ai_ci) {
     if (sub_query.add_select_item(field_collate, alias_collate)) return nullptr;
   } else {
-    MEM_ROOT *const mem_root = thd->mem_root;
+    auto *const mem_root = thd.mem_root;
 
     // ... CHARACTER_SETS ...
     Item *charset_item =
@@ -131,7 +131,7 @@ Query_block *build_show_character_set_query(const POS &pos, THD *thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -141,7 +141,7 @@ Query_block *build_show_character_set_query(const POS &pos, THD *thd,
 
   // SELECT * FROM <sub_query> WHERE Charset LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_charset, wild);
+    auto *like = top_query.prepare_like_item(alias_charset, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   } else if (where_cond && top_query.add_condition(where_cond))
     return nullptr;
@@ -149,17 +149,17 @@ Query_block *build_show_character_set_query(const POS &pos, THD *thd,
   // ... ORDER BY 'Charset' ...
   if (top_query.add_order_by(alias_charset)) return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_CHARSETS;
+  thd.lex->sql_command = SQLCOM_SHOW_CHARSETS;
 
   return sl;
 }
 
 // Build a substitute query for SHOW COLLATION.
 
-Query_block *build_show_collation_query(const POS &pos, THD *thd,
+Query_block *build_show_collation_query(const POS &pos, THD &thd,
                                         const String *wild, Item *where_cond) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("COLLATIONS")};
 
@@ -202,17 +202,17 @@ Query_block *build_show_collation_query(const POS &pos, THD *thd,
              PAD_ATTRIBUTE AS `Pad_attribute`
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_collation, alias_collation) ||
       sub_query.add_select_item(field_charset, alias_charset) ||
       sub_query.add_select_item(field_id, alias_id))
     return nullptr;
 
-  if (thd->variables.default_collation_for_utf8mb4 ==
+  if (thd.variables.default_collation_for_utf8mb4 ==
       &my_charset_utf8mb4_0900_ai_ci) {
     if (sub_query.add_select_item(field_default, alias_default)) return nullptr;
   } else {
-    MEM_ROOT *const mem_root = thd->mem_root;
+    auto *const mem_root = thd.mem_root;
 
     // ... `ID` ...
     Item *case_value_item =
@@ -274,7 +274,7 @@ Query_block *build_show_collation_query(const POS &pos, THD *thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -284,7 +284,7 @@ Query_block *build_show_collation_query(const POS &pos, THD *thd,
 
   // SELECT * FROM <sub_query> WHERE Collation LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_collation, wild);
+    auto *like = top_query.prepare_like_item(alias_collation, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   } else if (where_cond && top_query.add_condition(where_cond))
     return nullptr;
@@ -292,17 +292,17 @@ Query_block *build_show_collation_query(const POS &pos, THD *thd,
   // ... ORDER BY 'Collation' ...
   if (top_query.add_order_by(alias_collation)) return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_COLLATIONS;
+  thd.lex->sql_command = SQLCOM_SHOW_COLLATIONS;
 
   return sl;
 }
 
 // Build a substitute query for SHOW DATABASES.
 
-Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_databases_query(const POS &pos, THD &thd, String *wild,
                                         Item *where_cond) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("SCHEMATA")};
 
@@ -318,7 +318,7 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
     alias.append(wild->ptr(), wild->length());
     alias.append(")");
   }
-  char *tmp = static_cast<char *>(thd->alloc(alias.length() + 1));
+  auto *tmp = static_cast<char *>(thd.alloc(alias.length() + 1));
   memcpy(tmp, alias.c_str(), alias.length());
   *(tmp + alias.length()) = '\0';
   LEX_CSTRING alias_lex_string = {tmp, alias.length()};
@@ -331,7 +331,7 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
           FROM information_schema.schemata;
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_schema_name, alias_database) ||
       sub_query.add_from_item(INFORMATION_SCHEMA_NAME, system_view_name))
     return nullptr;
@@ -340,7 +340,7 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_database, alias_lex_string) ||
@@ -353,7 +353,7 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
     // Convert IS db and table name to desired form.
     dd::info_schema::convert_table_name_case(wild->ptr(), nullptr);
 
-    Item *like = top_query.prepare_like_item(alias_database, wild);
+    auto *like = top_query.prepare_like_item(alias_database, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   } else if (where_cond && top_query.add_condition(where_cond))
     return nullptr;
@@ -361,10 +361,10 @@ Query_block *build_show_databases_query(const POS &pos, THD *thd, String *wild,
   // ... ORDER BY 'Database' ...
   if (top_query.add_order_by(alias_database)) return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_DATABASES;
+  thd.lex->sql_command = SQLCOM_SHOW_DATABASES;
 
   return sl;
 }
@@ -495,7 +495,7 @@ static bool add_table_status_fields(Select_lex_builder *query,
 
 // Build a substitute query for SHOW TABLES / TABLE STATUS.
 
-Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_tables_query(const POS &pos, THD &thd, String *wild,
                                      Item *where_cond,
                                      bool include_status_fields) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("TABLES")};
@@ -512,16 +512,16 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
 
   // Get the current logged in schema name
   size_t dummy;
-  if (thd->lex->query_block->db == nullptr &&
-      thd->lex->copy_db_to(&thd->lex->query_block->db, &dummy))
+  if (thd.lex->query_block->db == nullptr &&
+      thd.lex->copy_db_to(&thd.lex->query_block->db, &dummy))
     return nullptr;
 
   // Convert IS db and table name to desired form.
-  dd::info_schema::convert_table_name_case(thd->lex->query_block->db,
+  dd::info_schema::convert_table_name_case(thd.lex->query_block->db,
                                            wild ? wild->ptr() : nullptr);
 
-  LEX_STRING cur_db = {thd->lex->query_block->db,
-                       strlen(thd->lex->query_block->db)};
+  LEX_STRING cur_db = {thd.lex->query_block->db,
+                       strlen(thd.lex->query_block->db)};
 
   if (check_and_convert_db_name(&cur_db, false) != Ident_name_check::OK)
     return nullptr;
@@ -545,7 +545,7 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
       alias.append(")");
     }
   }
-  char *tmp = static_cast<char *>(thd->alloc(alias.length() + 1));
+  auto *tmp = static_cast<char *>(thd.alloc(alias.length() + 1));
   memcpy(tmp, alias.c_str(), alias.length());
   *(tmp + alias.length()) = '\0';
   LEX_CSTRING alias_lex_string = {tmp, alias.length()};
@@ -554,12 +554,12 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_lex_string) ||
       (include_status_fields == true &&
        add_table_status_fields(&sub_query, false)) ||
-      (include_status_fields == false && thd->lex->verbose &&
+      (include_status_fields == false && thd.lex->verbose &&
        sub_query.add_select_item(field_table_type, alias_table_type)))
     return nullptr;
 
@@ -571,26 +571,26 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_lex_string, alias_lex_string) ||
       (include_status_fields == true &&
        add_table_status_fields(&top_query, true)) ||
-      (include_status_fields == false && thd->lex->verbose &&
+      (include_status_fields == false && thd.lex->verbose &&
        top_query.add_select_item(alias_table_type, alias_table_type)) ||
       top_query.add_from_item(
           sub_query.prepare_derived_table(system_view_name)))
     return nullptr;
 
   // ... WHERE 'Database' = <dbname> ...
-  Item *database_condition =
+  auto *database_condition =
       top_query.prepare_equal_item(alias_database, to_lex_cstring(cur_db));
   if (top_query.add_condition(database_condition)) return nullptr;
 
   // ... [ AND ] Table LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_lex_string, wild);
+    auto *like = top_query.prepare_like_item(alias_lex_string, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -600,20 +600,20 @@ Query_block *build_show_tables_query(const POS &pos, THD *thd, String *wild,
   // ... ORDER BY 'Table' ...
   if (top_query.add_order_by(alias_lex_string)) return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
   if (include_status_fields)
-    thd->lex->sql_command = SQLCOM_SHOW_TABLE_STATUS;
+    thd.lex->sql_command = SQLCOM_SHOW_TABLE_STATUS;
   else
-    thd->lex->sql_command = SQLCOM_SHOW_TABLES;
+    thd.lex->sql_command = SQLCOM_SHOW_TABLES;
 
   return sl;
 }
 
 // Build a substitute query for SHOW COLUMNS/FIELDS OR DESCRIBE.
 
-Query_block *build_show_columns_query(const POS &pos, THD *thd,
+Query_block *build_show_columns_query(const POS &pos, THD &thd,
                                       Table_ident *table_ident,
                                       const String *wild, Item *where_cond) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("COLUMNS")};
@@ -663,7 +663,7 @@ Query_block *build_show_columns_query(const POS &pos, THD *thd,
   if (table_ident->db.str) {
     cur_db.str = table_ident->db.str;
     cur_db.length = table_ident->db.length;
-  } else if (thd->lex->copy_db_to(&cur_db.str, &cur_db.length))
+  } else if (thd.lex->copy_db_to(&cur_db.str, &cur_db.length))
     return nullptr;
 
   // Convert IS db and table name to desired form.
@@ -675,20 +675,20 @@ Query_block *build_show_columns_query(const POS &pos, THD *thd,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_table) ||
       sub_query.add_select_item(field_field, alias_field) ||
       sub_query.add_select_item(field_column_type, alias_column_type) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        sub_query.add_select_item(field_collation, alias_collation)) ||
       sub_query.add_select_item(field_null, alias_null) ||
       sub_query.add_select_item(field_key, alias_key) ||
       sub_query.add_select_item(field_default, alias_default) ||
       sub_query.add_select_item(field_extra, alias_extra) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        sub_query.add_select_item(field_privileges, alias_privileges)) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        sub_query.add_select_item(field_comment, alias_comment)) ||
       sub_query.add_select_item(field_ordinal_position, alias_ordinal_position))
     return nullptr;
@@ -701,40 +701,40 @@ Query_block *build_show_columns_query(const POS &pos, THD *thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_field, alias_field) ||
       top_query.add_select_item(alias_column_type, alias_column_type) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        top_query.add_select_item(alias_collation, alias_collation)) ||
       top_query.add_select_item(alias_null, alias_null) ||
       top_query.add_select_item(alias_key, alias_key) ||
       top_query.add_select_item(alias_default, alias_default) ||
       top_query.add_select_item(alias_extra, alias_extra) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        top_query.add_select_item(alias_privileges, alias_privileges)) ||
-      (thd->lex->verbose == true &&
+      (thd.lex->verbose == true &&
        top_query.add_select_item(alias_comment, alias_comment)) ||
       top_query.add_from_item(
           sub_query.prepare_derived_table(system_view_name)))
     return nullptr;
 
   // ... WHERE 'Database' = <dbname> ...
-  Item *database_condition =
+  auto *database_condition =
       top_query.prepare_equal_item(alias_database, cur_db);
   if (!database_condition || top_query.add_condition(database_condition))
     return nullptr;
 
   // ... AND Table = table_ident->table->str ...
-  Item *table_condition =
+  auto *table_condition =
       top_query.prepare_equal_item(alias_table, table_ident->table);
   if (!table_condition || top_query.add_condition(table_condition))
     return nullptr;
 
   // ... [ AND ] Field LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_field, wild);
+    auto *like = top_query.prepare_like_item(alias_field, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -745,18 +745,18 @@ Query_block *build_show_columns_query(const POS &pos, THD *thd,
   if (top_query.add_order_by(alias_ordinal_position)) return nullptr;
 
   // Prepare the Query_block
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
   if (sl == nullptr) return nullptr;
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_FIELDS;
+  thd.lex->sql_command = SQLCOM_SHOW_FIELDS;
 
   return sl;
 }
 
 // Build a substitute query for SHOW INDEX|KEYS|INDEXES
 
-Query_block *build_show_keys_query(const POS &pos, THD *thd,
+Query_block *build_show_keys_query(const POS &pos, THD &thd,
                                    Table_ident *table_ident, Item *where_cond) {
   LEX_CSTRING system_view_name = {STRING_WITH_LEN("SHOW_STATISTICS")};
 
@@ -825,7 +825,7 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
   if (table_ident->db.str) {
     cur_db.str = table_ident->db.str;
     cur_db.length = table_ident->db.length;
-  } else if (thd->lex->copy_db_to(&cur_db.str, &cur_db.length))
+  } else if (thd.lex->copy_db_to(&cur_db.str, &cur_db.length))
     return nullptr;
 
   // Convert IS db and table name to desired form.
@@ -837,7 +837,7 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_table) ||
       sub_query.add_select_item(field_non_unique, alias_non_unique) ||
@@ -866,7 +866,7 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_table, alias_table) ||
@@ -889,13 +889,13 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
     return nullptr;
 
   // ... WHERE 'Database' = <dbname> ...
-  Item *database_condition =
+  auto *database_condition =
       top_query.prepare_equal_item(alias_database, cur_db);
   if (!database_condition || top_query.add_condition(database_condition))
     return nullptr;
 
   // ... AND Table = table_ident->table->str ...
-  Item *table_condition =
+  auto *table_condition =
       top_query.prepare_equal_item(alias_table, table_ident->table);
   if (!table_condition || top_query.add_condition(table_condition))
     return nullptr;
@@ -909,18 +909,18 @@ Query_block *build_show_keys_query(const POS &pos, THD *thd,
     return nullptr;
 
   // Prepare the Query_block
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
   if (sl == nullptr) return nullptr;
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_KEYS;
+  thd.lex->sql_command = SQLCOM_SHOW_KEYS;
 
   return sl;
 }
 
 // Build a substitute query for SHOW TRIGGERS
 
-Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_triggers_query(const POS &pos, THD &thd, String *wild,
                                        Item *where_cond) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("TRIGGERS")};
 
@@ -978,16 +978,16 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
 
   // Get the current logged in schema name
   size_t dummy;
-  if (thd->lex->query_block->db == nullptr &&
-      thd->lex->copy_db_to(&thd->lex->query_block->db, &dummy))
+  if (thd.lex->query_block->db == nullptr &&
+      thd.lex->copy_db_to(&thd.lex->query_block->db, &dummy))
     return nullptr;
 
   // Convert IS db and table name to desired form.
-  dd::info_schema::convert_table_name_case(thd->lex->query_block->db,
+  dd::info_schema::convert_table_name_case(thd.lex->query_block->db,
                                            wild ? wild->ptr() : nullptr);
 
-  LEX_STRING cur_db = {thd->lex->query_block->db,
-                       strlen(thd->lex->query_block->db)};
+  LEX_STRING cur_db = {thd.lex->query_block->db,
+                       strlen(thd.lex->query_block->db)};
 
   if (check_and_convert_db_name(&cur_db, false) != Ident_name_check::OK)
     return nullptr;
@@ -996,7 +996,7 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_trigger, alias_trigger) ||
       sub_query.add_select_item(field_manipulation, alias_manipulation) ||
@@ -1020,7 +1020,7 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_trigger, alias_trigger) ||
@@ -1039,13 +1039,13 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
     return nullptr;
 
   // ... WHERE 'Database' = <dbname> ...
-  Item *database_condition =
+  auto *database_condition =
       top_query.prepare_equal_item(alias_database, to_lex_cstring(cur_db));
   if (top_query.add_condition(database_condition)) return nullptr;
 
   // ... [ AND ] Table LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_table, wild);
+    auto *like = top_query.prepare_like_item(alias_table, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -1059,19 +1059,19 @@ Query_block *build_show_triggers_query(const POS &pos, THD *thd, String *wild,
       top_query.add_order_by(alias_action_order))
     return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_TRIGGERS;
+  thd.lex->sql_command = SQLCOM_SHOW_TRIGGERS;
 
   return sl;
 }
 
 // Build a substitute query for SHOW PROCEDURES / FUNCTIONS
 
-Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_procedures_query(const POS &pos, THD &thd, String *wild,
                                          Item *where_cond) {
-  enum_sql_command current_cmd = thd->lex->sql_command;
+  auto current_cmd = thd.lex->sql_command;
 
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("ROUTINES")};
 
@@ -1125,7 +1125,7 @@ Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_type, alias_type) ||
@@ -1148,7 +1148,7 @@ Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -1157,17 +1157,17 @@ Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
     return nullptr;
 
   // ... WHERE 'Type' = 'PROCEDURE | FUNCTION'
-  const char *current_type = thd->lex->sql_command == SQLCOM_SHOW_STATUS_PROC
+  const char *current_type = thd.lex->sql_command == SQLCOM_SHOW_STATUS_PROC
                                  ? "PROCEDURE"
                                  : "FUNCTION";
   LEX_CSTRING tmp_lex_string = {current_type, strlen(current_type)};
-  Item *type_condition =
+  auto *type_condition =
       top_query.prepare_equal_item(alias_type, tmp_lex_string);
   if (top_query.add_condition(type_condition)) return nullptr;
 
   // ... [ AND ] Name LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_name, wild);
+    auto *like = top_query.prepare_like_item(alias_name, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -1178,19 +1178,19 @@ Query_block *build_show_procedures_query(const POS &pos, THD *thd, String *wild,
   if (top_query.add_order_by(alias_db) || top_query.add_order_by(alias_name))
     return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = current_cmd;
+  thd.lex->sql_command = current_cmd;
 
   return sl;
 }
 
 // Build a substitute query for SHOW LIBRARY
 
-Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_library_query(const POS &pos, THD &thd, String *wild,
                                       Item *where_cond) {
-  enum_sql_command current_cmd = thd->lex->sql_command;
+  auto current_cmd = thd.lex->sql_command;
 
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("LIBRARIES")};
 
@@ -1220,7 +1220,7 @@ Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_language, alias_language) ||
@@ -1238,7 +1238,7 @@ Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -1248,7 +1248,7 @@ Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
 
   // ... [ AND ] Name LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_name, wild);
+    auto *like = top_query.prepare_like_item(alias_name, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -1259,17 +1259,17 @@ Query_block *build_show_library_query(const POS &pos, THD *thd, String *wild,
   if (top_query.add_order_by(alias_db) || top_query.add_order_by(alias_name))
     return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = current_cmd;
+  thd.lex->sql_command = current_cmd;
 
   return sl;
 }
 
 // Build a substitute query for SHOW EVENTS
 
-Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
+Query_block *build_show_events_query(const POS &pos, THD &thd, String *wild,
                                      Item *where_cond) {
   static const LEX_CSTRING system_view_name = {STRING_WITH_LEN("EVENTS")};
 
@@ -1331,16 +1331,16 @@ Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
 
   // Get the current logged in schema name
   size_t dummy;
-  if (thd->lex->query_block->db == nullptr &&
-      thd->lex->copy_db_to(&thd->lex->query_block->db, &dummy))
+  if (thd.lex->query_block->db == nullptr &&
+      thd.lex->copy_db_to(&thd.lex->query_block->db, &dummy))
     return nullptr;
 
   // Convert IS db and table name to desired form.
-  dd::info_schema::convert_table_name_case(thd->lex->query_block->db,
+  dd::info_schema::convert_table_name_case(thd.lex->query_block->db,
                                            wild ? wild->ptr() : nullptr);
 
-  LEX_STRING cur_db = {thd->lex->query_block->db,
-                       strlen(thd->lex->query_block->db)};
+  LEX_STRING cur_db = {thd.lex->query_block->db,
+                       strlen(thd.lex->query_block->db)};
 
   if (check_and_convert_db_name(&cur_db, false) != Ident_name_check::OK)
     return nullptr;
@@ -1349,7 +1349,7 @@ Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, thd);
+  Select_lex_builder sub_query(&pos, &thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_definer, alias_definer) ||
@@ -1375,7 +1375,7 @@ Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, thd);
+  Select_lex_builder top_query(&pos, &thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -1384,13 +1384,13 @@ Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
     return nullptr;
 
   // ... WHERE 'Database' = <dbname> ...
-  Item *database_condition =
+  auto *database_condition =
       top_query.prepare_equal_item(alias_db, to_lex_cstring(cur_db));
   if (top_query.add_condition(database_condition)) return nullptr;
 
   // ... [ AND ] Name LIKE <value> ...
   if (wild) {
-    Item *like = top_query.prepare_like_item(alias_name, wild);
+    auto *like = top_query.prepare_like_item(alias_name, wild);
     if (!like || top_query.add_condition(like)) return nullptr;
   }
 
@@ -1401,10 +1401,10 @@ Query_block *build_show_events_query(const POS &pos, THD *thd, String *wild,
   if (top_query.add_order_by(alias_db) || top_query.add_order_by(alias_name))
     return nullptr;
 
-  Query_block *sl = top_query.prepare_query_block();
+  auto *sl = top_query.prepare_query_block();
 
   // sql_command is set to SQL_QUERY after above call, so.
-  thd->lex->sql_command = SQLCOM_SHOW_EVENTS;
+  thd.lex->sql_command = SQLCOM_SHOW_EVENTS;
 
   return sl;
 }
