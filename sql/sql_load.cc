@@ -873,7 +873,7 @@ bool Sql_cmd_load_table::execute_inner(THD *thd,
                  ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
 
-  if (open_and_lock_tables(thd, table_list, 0)) return true;
+  if (open_and_lock_tables(*thd, table_list, 0)) return true;
 
   THD_STAGE_INFO(thd, stage_executing);
   if (select->setup_tables(thd, table_list, false)) return true;

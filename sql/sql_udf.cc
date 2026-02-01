@@ -651,7 +651,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
   */
   Table_ref tables("mysql", "func", TL_WRITE, MDL_SHARED_NO_READ_WRITE);
 
-  if (open_and_lock_tables(thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
+  if (open_and_lock_tables(*thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
     return error;
   table = tables.table;
 
@@ -788,7 +788,7 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
 
   Table_ref tables("mysql", "func", TL_WRITE, MDL_SHARED_NO_READ_WRITE);
 
-  if (open_and_lock_tables(thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
+  if (open_and_lock_tables(*thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
     return error;
   table = tables.table;
 

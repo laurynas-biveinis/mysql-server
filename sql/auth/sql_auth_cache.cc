@@ -2050,7 +2050,7 @@ bool check_engine_type_for_acl_table(THD &thd, bool mdl_locked) {
   */
 
   acl_tables_setup_for_read(tables);
-  const bool result = open_and_lock_tables(&thd, tables, flags);
+  const bool result = open_and_lock_tables(thd, tables, flags);
 
   if (!result) {
     check_engine_type_for_acl_table(tables, false);
@@ -2140,7 +2140,7 @@ bool check_acl_tables_intact(THD &thd, bool mdl_locked) {
                          : MYSQL_LOCK_IGNORE_TIMEOUT;
 
   acl_tables_setup_for_read(tables);
-  const bool result_acl = open_and_lock_tables(&thd, tables, flags);
+  const bool result_acl = open_and_lock_tables(thd, tables, flags);
 
   thd.push_internal_handler(&acl_ignore_handler);
   if (!result_acl) {
@@ -2358,7 +2358,7 @@ bool acl_reload(THD &thd, bool mdl_locked,
   tables[3].open_strategy = tables[4].open_strategy = tables[5].open_strategy =
       Table_ref::OPEN_IF_EXISTS;
 
-  if (open_and_lock_tables(&thd, tables, flags)) {
+  if (open_and_lock_tables(thd, tables, flags)) {
     /*
       Execution might have been interrupted; only print the error message
       if a user error condition has been raised. Also do not print expected/
@@ -2823,7 +2823,7 @@ bool grant_reload(THD &thd, bool mdl_locked) {
   tables[0].open_type = tables[1].open_type = tables[2].open_type =
       OT_BASE_ONLY;
 
-  if (open_and_lock_tables(&thd, tables, flags)) {
+  if (open_and_lock_tables(thd, tables, flags)) {
     if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
              thd.get_stmt_da()->message_text());
@@ -3906,7 +3906,7 @@ bool reload_acl_caches(THD &thd, bool mdl_locked,
       instead and make sure that proper cleanup is done in case we encounter
       an error.
     */
-    const bool result = open_and_lock_tables(&thd, tables, flags);
+    const bool result = open_and_lock_tables(thd, tables, flags);
     if (!result)
       close_thread_tables(thd);
     else {

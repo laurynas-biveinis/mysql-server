@@ -6733,7 +6733,7 @@ TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
   table_l->required_type = dd::enum_table_type::BASE_TABLE;
 
   /* Open the table. */
-  if (open_and_lock_tables(thd, table_l, flags, prelocking_strategy))
+  if (open_and_lock_tables(*thd, table_l, flags, prelocking_strategy))
     table_l->table = nullptr; /* Just to be sure. */
 
   /* Restore list. */
@@ -6859,10 +6859,10 @@ end:
   @retval true   Error
 */
 
-bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
+bool open_and_lock_tables(THD &thd, Table_ref *tables, uint flags,
                           Prelocking_strategy *prelocking_strategy) {
   uint counter;
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
   DBUG_TRACE;
 
   /*
@@ -6874,28 +6874,28 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
     the global transaction state is inflicted when the attachable one
     will commit.
   */
-  assert(!thd->is_attachable_ro_transaction_active() &&
-         (!thd->is_attachable_rw_transaction_active() ||
+  assert(!thd.is_attachable_ro_transaction_active() &&
+         (!thd.is_attachable_rw_transaction_active() ||
           !strcmp(tables->table_name, "gtid_executed")));
 
-  if (open_tables(*thd, &tables, &counter, flags, prelocking_strategy)) goto err;
+  if (open_tables(thd, &tables, &counter, flags, prelocking_strategy)) goto err;
 
   DBUG_EXECUTE_IF("sleep_open_and_lock_after_open", {
-    const char *old_proc_info = thd->proc_info();
-    thd->set_proc_info("DBUG sleep");
+    const char *old_proc_info = thd.proc_info();
+    thd.set_proc_info("DBUG sleep");
     my_sleep(6000000);
-    thd->set_proc_info(old_proc_info);
+    thd.set_proc_info(old_proc_info);
   });
 
-  if (lock_tables(*thd, tables, counter, flags)) goto err;
+  if (lock_tables(thd, tables, counter, flags)) goto err;
 
   return false;
 err:
   // Rollback the statement execution done so far
-  if (!thd->in_sub_stmt) trans_rollback_stmt(*thd);
-  close_thread_tables(*thd);
+  if (!thd.in_sub_stmt) trans_rollback_stmt(thd);
+  close_thread_tables(thd);
   /* Don't keep locks for a failed statement. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return true;
 }
 

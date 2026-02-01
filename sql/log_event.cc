@@ -9544,7 +9544,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
           "now SIGNAL before_open_table WAIT_FOR go_ahead_sql";
       assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
     };);
-    if (open_and_lock_tables(thd, rli->tables_to_lock, 0)) {
+    if (open_and_lock_tables(*thd, rli->tables_to_lock, 0)) {
       if (thd->is_error()) {
         uint actual_error = thd->get_stmt_da()->mysql_errno();
         if (ignored_error_code(actual_error)) {

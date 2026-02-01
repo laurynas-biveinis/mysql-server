@@ -922,7 +922,7 @@ static bool mysql_admin_table(
           open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
-            open_error = open_and_lock_tables(thd, table, 0);
+            open_error = open_and_lock_tables(*thd, table, 0);
 
             if (!open_error && need_to_acquire_shared_backup_lock &&
                 /*
@@ -956,7 +956,7 @@ static bool mysql_admin_table(
           open_error = open_temporary_tables(*thd, table);
 
           if (!open_error) {
-            open_error = open_and_lock_tables(thd, table, 0);
+            open_error = open_and_lock_tables(*thd, table, 0);
 
             if (!open_error && need_to_acquire_shared_backup_lock &&
                 /*
@@ -1798,7 +1798,7 @@ static bool open_table_and_lock_histograms(THD &thd, Table_ref *table,
     return true;
   }
 
-  if (open_and_lock_tables(&thd, table, 0)) {
+  if (open_and_lock_tables(thd, table, 0)) {
     return true;
   }
 

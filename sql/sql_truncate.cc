@@ -200,7 +200,7 @@ static Truncate_result handler_truncate_base(THD &thd, Table_ref *table_ref,
   table_ref->mdl_request.ticket = nullptr;
 
   /* Open the table as it will handle some required preparations. */
-  if (open_and_lock_tables(&thd, table_ref, flags))
+  if (open_and_lock_tables(thd, table_ref, flags))
     return Truncate_result::FAILED_OPEN;
 
   /*
@@ -268,7 +268,7 @@ static Truncate_result handler_truncate_temporary(THD &thd,
   */
 
   /* Open the table as it will handle some required preparations. */
-  if (open_and_lock_tables(&thd, table_ref, 0))
+  if (open_and_lock_tables(thd, table_ref, 0))
     return Truncate_result::FAILED_OPEN;
 
   const int error =

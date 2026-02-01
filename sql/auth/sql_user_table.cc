@@ -2361,7 +2361,7 @@ int open_grant_tables(THD &thd, Table_ref *tables, bool *transactional_tables) {
 
   const uint flags = MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
                      MYSQL_OPEN_IGNORE_FLUSH;
-  if (open_and_lock_tables(&thd, tables,
+  if (open_and_lock_tables(thd, tables,
                            flags)) {  // This should never happen
     thd.mdl_context.release_transactional_locks();
     return -1;

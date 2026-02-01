@@ -293,7 +293,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
      Open user table so we later can read the JSON data in the user_attribute
      field. All tables must be opened before the acl_cache_lock
   */
-  if (open_and_lock_tables(&thd, &table_list, MYSQL_LOCK_IGNORE_TIMEOUT)) {
+  if (open_and_lock_tables(thd, &table_list, MYSQL_LOCK_IGNORE_TIMEOUT)) {
     if (!is_expected_or_transient_error(thd)) {
       LogErr(ERROR_LEVEL, ER_AUTHCACHE_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
              thd.get_stmt_da()->message_text());

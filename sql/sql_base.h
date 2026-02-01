@@ -286,7 +286,7 @@ bool lock_table_names(
 bool open_tables(THD &thd, Table_ref **tables, uint *counter, uint flags,
                  Prelocking_strategy *prelocking_strategy);
 /* open_and_lock_tables */
-bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
+bool open_and_lock_tables(THD &thd, Table_ref *tables, uint flags,
                           Prelocking_strategy *prelocking_strategy);
 /* simple open_and_lock_tables for single table */
 TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
@@ -500,7 +500,7 @@ inline TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
 }
 
 // open_and_lock_tables with default prelocking strategy
-inline bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags) {
+inline bool open_and_lock_tables(THD &thd, Table_ref *tables, uint flags) {
   DML_prelocking_strategy prelocking_strategy;
 
   return open_and_lock_tables(thd, tables, flags, &prelocking_strategy);

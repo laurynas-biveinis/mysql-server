@@ -145,7 +145,7 @@ bool Rpl_sys_table_access::open(enum thr_lock_type lock_type) {
   uint flags =
       (MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK | MYSQL_LOCK_IGNORE_GLOBAL_READ_ONLY |
        MYSQL_OPEN_IGNORE_FLUSH | MYSQL_LOCK_IGNORE_TIMEOUT);
-  if (open_and_lock_tables(m_thd, m_table_list, flags)) {
+  if (open_and_lock_tables(*m_thd, m_table_list, flags)) {
     /* purecov: begin inspected */
     m_error = true;
     goto err;

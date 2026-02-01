@@ -12155,7 +12155,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
   /* Do not open views. */
   table_list->required_type = dd::enum_table_type::BASE_TABLE;
 
-  if (open_and_lock_tables(thd, table_list, 0, &alter_prelocking_strategy)) {
+  if (open_and_lock_tables(*thd, table_list, 0, &alter_prelocking_strategy)) {
     /* purecov: begin inspected */
     return true;
     /* purecov: end */
@@ -12389,7 +12389,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
 
   auto before_lock_acquire = std::chrono::steady_clock::now();
   table_list->required_type = dd::enum_table_type::BASE_TABLE;
-  if (open_and_lock_tables(thd, table_list, 0, &alter_prelocking_strategy))
+  if (open_and_lock_tables(*thd, table_list, 0, &alter_prelocking_strategy))
     return true;
   auto after_lock_acquire = std::chrono::steady_clock::now();
 
@@ -19787,7 +19787,7 @@ bool mysql_checksum_table(THD &thd, Table_ref *tables,
     table->required_type = dd::enum_table_type::BASE_TABLE;
 
     if (open_temporary_tables(thd, table) ||
-        open_and_lock_tables(&thd, table, 0)) {
+        open_and_lock_tables(thd, table, 0)) {
       t = nullptr;
     } else
       t = table->table;

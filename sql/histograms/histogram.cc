@@ -1915,7 +1915,7 @@ bool auto_update_table_histograms_from_background_thread(
 
   Table_ref table(db_name.c_str(), table_name.c_str(), thr_lock_type::TL_UNLOCK,
                   enum_mdl_type::MDL_SHARED_READ);
-  if (open_and_lock_tables(thd, &table, MYSQL_OPEN_HAS_MDL_LOCK)) return true;
+  if (open_and_lock_tables(*thd, &table, MYSQL_OPEN_HAS_MDL_LOCK)) return true;
   error_handler_guard.release();
   thd->pop_internal_handler();
 

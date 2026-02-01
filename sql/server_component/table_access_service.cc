@@ -815,7 +815,7 @@ int Table_access_impl::begin() {
     }
   }
 
-  if (open_and_lock_tables(m_child_thd, m_table_array,
+  if (open_and_lock_tables(*m_child_thd, m_table_array,
                            MYSQL_LOCK_IGNORE_TIMEOUT)) {
     return TA_ERROR_OPEN;
   }
