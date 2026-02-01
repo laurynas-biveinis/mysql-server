@@ -304,7 +304,7 @@ Viability get_viability(const handlerton &hton, const HA_CREATE_INFO &ci) {
   return {};
 }
 
-handlerton *get_viable_handlerton_for_create_impl(THD *thd,
+handlerton *get_viable_handlerton_for_create_impl(THD &thd,
                                                   const char *table_name,
                                                   const HA_CREATE_INFO &ci,
                                                   Handlerton_pair hp) {
@@ -328,7 +328,7 @@ handlerton *get_viable_handlerton_for_create_impl(THD *thd,
     viability.emit_error(en);
     return nullptr;
   }
-  viability.emit_substitution_warning(thd, en, an, table_name);
+  viability.emit_substitution_warning(&thd, en, an, table_name);
   return hp.alternate;
 }
 
@@ -361,14 +361,14 @@ handlerton *get_viable_handlerton_for_create_impl(THD *thd,
   @retval nullptr if error (source not viable and substitution
           not possible).
 */
-handlerton *get_viable_handlerton_for_create_like(THD *thd,
+handlerton *get_viable_handlerton_for_create_like(THD &thd,
                                                   const char *table_name,
                                                   const HA_CREATE_INFO &ci,
                                                   handlerton *source) {
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
-      {source, is_engine_substitution_allowed(thd) || is_temp_table(ci)
-                   ? default_handlerton(thd, ci)
+      {source, is_engine_substitution_allowed(&thd) || is_temp_table(ci)
+                   ? default_handlerton(&thd, ci)
                    : nullptr});
 }
 
@@ -435,13 +435,13 @@ handlerton *get_viable_handlerton_for_alter(THD *thd, const HA_CREATE_INFO &ci,
   @retval nullptr if error (specified ENGINE not viable and substitution
           not permitted).
 */
-handlerton *get_viable_handlerton_for_create(THD *thd, const char *table_name,
+handlerton *get_viable_handlerton_for_create(THD &thd, const char *table_name,
                                              const HA_CREATE_INFO &ci) {
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
-      {requested_handlerton(thd, ci),
-       (is_engine_specified(ci) && is_engine_substitution_allowed(thd))
-           ? default_handlerton(thd, ci)
+      {requested_handlerton(&thd, ci),
+       (is_engine_specified(ci) && is_engine_substitution_allowed(&thd))
+           ? default_handlerton(&thd, ci)
            : nullptr});
 }
 
@@ -10911,7 +10911,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
   DBUG_TRACE;
 
   handlerton *actual_hton = get_viable_handlerton_for_create(
-      thd, create_table->table_name, *create_info);
+      *thd, create_table->table_name, *create_info);
   if (actual_hton == nullptr) return true;
 
   create_info->db_type = actual_hton;
@@ -11761,7 +11761,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
   /* Fill HA_CREATE_INFO and Alter_info with description of source table. */
   HA_CREATE_INFO local_create_info;
   local_create_info.db_type = get_viable_handlerton_for_create_like(
-      thd, table->table_name, *create_info, src_table->table->s->db_type());
+      *thd, table->table_name, *create_info, src_table->table->s->db_type());
   if (local_create_info.db_type == nullptr) return true;
 
   // This should be ok even if engine substitution has taken place since

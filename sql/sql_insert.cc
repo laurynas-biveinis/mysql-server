@@ -2687,7 +2687,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
   DBUG_TRACE;
 
   // Check that the specified ENGINE exists and is enabled.
-  if (get_viable_handlerton_for_create(&thd, create_table->table_name,
+  if (get_viable_handlerton_for_create(thd, create_table->table_name,
                                        *create_info) == nullptr) {
     return nullptr;
   }
