@@ -1106,8 +1106,8 @@ bool Event_job_data::execute(THD &thd, bool drop) {
   DBUG_EXECUTE_IF("log_event_query_string", {
     LEX_STRING sm1;
     LEX_STRING sm2;
-    sql_mode_string_representation(&thd, thd.variables.sql_mode, &sm1);
-    sql_mode_string_representation(&thd, m_sql_mode, &sm2);
+    sql_mode_string_representation(thd, thd.variables.sql_mode, &sm1);
+    sql_mode_string_representation(thd, m_sql_mode, &sm2);
     LogEvent()
         .errcode(ER_CONDITIONAL_DEBUG)
         .prio(SYSTEM_LEVEL)

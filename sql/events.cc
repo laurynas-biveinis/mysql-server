@@ -805,7 +805,7 @@ static bool send_show_create_event(THD &thd, Event_timed *et,
 
   field_list.push_back(new Item_empty_string("Event", NAME_CHAR_LEN));
 
-  if (sql_mode_string_representation(&thd, et->m_sql_mode, &sql_mode))
+  if (sql_mode_string_representation(thd, et->m_sql_mode, &sql_mode))
     return true;
 
   field_list.push_back(

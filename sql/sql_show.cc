@@ -5731,7 +5731,7 @@ static bool show_create_trigger_impl(THD &thd, Trigger *trigger) {
 
   LEX_STRING sql_mode_str;
 
-  if (sql_mode_string_representation(&thd, trigger->get_sql_mode(),
+  if (sql_mode_string_representation(thd, trigger->get_sql_mode(),
                                      &sql_mode_str))
     return true;
 

@@ -1448,7 +1448,7 @@ static bool send_show_create_stored_function_and_procedure(
     bool full_access) {
   // Prepare sql_mode string representation.
   LEX_STRING sql_mode;
-  sql_mode_string_representation(thd, routine->sql_mode(), &sql_mode);
+  sql_mode_string_representation(*thd, routine->sql_mode(), &sql_mode);
 
   /* Send header. */
   mem_root_deque<Item *> fields(thd->mem_root);
@@ -1540,7 +1540,7 @@ static bool send_show_create_library(THD &thd, const dd::Routine *library,
                                      String &defstr, bool full_access) {
   // Prepare sql_mode string representation.
   LEX_STRING sql_mode;
-  sql_mode_string_representation(&thd, library->sql_mode(), &sql_mode);
+  sql_mode_string_representation(thd, library->sql_mode(), &sql_mode);
   /* Send header. */
   mem_root_deque<Item *> fields(thd.mem_root);
   // Column type
