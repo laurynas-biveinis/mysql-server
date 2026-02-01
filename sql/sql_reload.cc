@@ -238,7 +238,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
        */
       tmp_write_to_binlog = 0;
       if (mysql_bin_log.is_open()) {
-        if (mysql_bin_log.rotate_and_purge(thd, true)) *write_to_binlog = -1;
+        if (mysql_bin_log.rotate_and_purge(*thd, true)) *write_to_binlog = -1;
       }
     }
     if (options & REFRESH_RELAY_LOG) {

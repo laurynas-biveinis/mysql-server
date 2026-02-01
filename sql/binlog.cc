@@ -6441,7 +6441,7 @@ void MYSQL_BIN_LOG::auto_purge() {
   @retval
     nonzero - error in rotating routine.
 */
-int MYSQL_BIN_LOG::rotate_and_purge(THD *thd, bool force_rotate) {
+int MYSQL_BIN_LOG::rotate_and_purge(THD &thd, bool force_rotate) {
   int error = 0;
   DBUG_TRACE;
   bool check_purge = false;
@@ -6451,13 +6451,13 @@ int MYSQL_BIN_LOG::rotate_and_purge(THD *thd, bool force_rotate) {
     the transaction READ ONLY mode options so that it can update
     'mysql.gtid_executed' replication repository table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   /*
     Wait for handlerton to insert any pending information into the binlog.
     For e.g. ha_ndbcluster which updates the binlog asynchronously this is
     needed so that the user see its own commands in the binlog.
   */
-  ha_binlog_wait(*thd);
+  ha_binlog_wait(thd);
 
   assert(!is_relay_log);
   mysql_mutex_lock(&LOCK_log);

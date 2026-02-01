@@ -849,7 +849,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
     purge can be done and does if it can.
    */
   void auto_purge_at_server_startup();
-  int rotate_and_purge(THD *thd, bool force_rotate);
+  int rotate_and_purge(THD &thd, bool force_rotate);
 
   bool flush();
   /**
