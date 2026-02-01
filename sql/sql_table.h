@@ -627,7 +627,7 @@ TYPELIB *create_typelib(MEM_ROOT *mem_root, Create_field *field_def);
   @retval       false   Success.
   @retval       true    Failure.
 */
-bool lock_check_constraint_names(THD *thd, Table_ref *tables);
+bool lock_check_constraint_names(THD &thd, Table_ref *tables);
 
 /**
   Method to lock check constraint names for rename table operation.

@@ -888,7 +888,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
     if (lock_table_names(thd, tables, nullptr, thd.variables.lock_wait_timeout,
                          0) ||
         rm_table_do_discovery_and_lock_fk_tables(thd, tables) ||
-        lock_check_constraint_names(&thd, tables) ||
+        lock_check_constraint_names(thd, tables) ||
         Events::lock_schema_events(thd, *schema) ||
         lock_db_routines(thd, *schema) || lock_trigger_names(thd, tables))
       return true;

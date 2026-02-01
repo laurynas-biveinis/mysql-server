@@ -1704,7 +1704,7 @@ bool mysql_rm_table(THD &thd, Table_ref *tables, bool if_exists,
 
     if (rm_table_do_discovery_and_lock_fk_tables(thd, tables)) return true;
 
-    if (lock_check_constraint_names(&thd, tables)) return true;
+    if (lock_check_constraint_names(thd, tables)) return true;
   }
 
   std::vector<MDL_ticket *> safe_to_release_mdl;
@@ -20808,7 +20808,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
   return false;
 }
 
-bool lock_check_constraint_names(THD *thd, Table_ref *tables) {
+bool lock_check_constraint_names(THD &thd, Table_ref *tables) {
   DBUG_TRACE;
   MEM_ROOT mdl_reqs_root(key_memory_rm_db_mdl_reqs_root, MEM_ROOT_BLOCK_SIZE);
   MDL_request_list mdl_requests;
@@ -20817,10 +20817,10 @@ bool lock_check_constraint_names(THD *thd, Table_ref *tables) {
     if (table->open_type != OT_BASE_ONLY && is_temporary_table(table)) continue;
 
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     const dd::Abstract_table *abstract_table_def = nullptr;
-    if (thd->dd_client()->acquire(table->db, table->table_name,
+    if (thd.dd_client()->acquire(table->db, table->table_name,
                                   &abstract_table_def))
       return true;
 
@@ -20837,22 +20837,22 @@ bool lock_check_constraint_names(THD *thd, Table_ref *tables) {
       have been acquired. This reduces memory usage in cases when we have
       DROP DATABASE that needs to drop lots of different objects.
     */
-    MEM_ROOT *save_thd_mem_root = thd->mem_root;
+    MEM_ROOT *save_thd_mem_root = thd.mem_root;
     auto restore_thd_mem_root =
-        create_scope_guard([&]() { thd->mem_root = save_thd_mem_root; });
-    thd->mem_root = &mdl_reqs_root;
+        create_scope_guard([&]() { thd.mem_root = save_thd_mem_root; });
+    thd.mem_root = &mdl_reqs_root;
 
     for (auto &cc : table_def->check_constraints()) {
       if (push_check_constraint_mdl_request_to_list(
-              *thd, table->db, cc->name().c_str(), mdl_requests))
+              thd, table->db, cc->name().c_str(), mdl_requests))
         return false;
     }
   }
 
   // Acquire MDL lock on all the check constraint names.
   if (!mdl_requests.is_empty() &&
-      thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+      thd.mdl_context.acquire_locks(&mdl_requests,
+                                     thd.variables.lock_wait_timeout))
     return true;
 
   return false;
