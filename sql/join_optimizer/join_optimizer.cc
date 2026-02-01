@@ -6565,9 +6565,9 @@ AccessPath *CostingReceiver::ProposeAccessPath(
         "force_subplan_" + GetForceSubplanToken(path, m_query_block->join);
     DBUG_EXECUTE_IF(token.c_str(), path->forced_by_dbug = true;);
   });
-  assert(!IsSecondaryEngineNrowsHookApplicable(path, m_thd, m_graph) ||
+  assert(!IsSecondaryEngineNrowsHookApplicable(path, *m_thd, m_graph) ||
          path->signature > 0 ||
-         !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
+         !IsSecondaryNrowsHookEnabledAndApplicable(path, *m_thd, m_graph));
   if (existing_paths->empty()) {
     if (TraceStarted(*m_thd)) {
       Trace(*m_thd) << " - "
@@ -6576,10 +6576,10 @@ AccessPath *CostingReceiver::ProposeAccessPath(
                    << " is first alternative, keeping\n";
     }
     AccessPath *insert_position = new (m_thd->mem_root) AccessPath(*path);
-    assert(!IsSecondaryEngineNrowsHookApplicable(insert_position, m_thd,
+    assert(!IsSecondaryEngineNrowsHookApplicable(insert_position, *m_thd,
                                                  m_graph) ||
            insert_position->signature > 0 ||
-           !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
+           !IsSecondaryNrowsHookEnabledAndApplicable(path, *m_thd, m_graph));
     existing_paths->push_back(insert_position);
     CommitBitsetsToHeap(insert_position);
     return insert_position;
@@ -6655,7 +6655,7 @@ AccessPath *CostingReceiver::ProposeAccessPath(
         }
 #ifndef NDEBUG
         if (!has_known_row_count_inconsistency_bugs &&
-            !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph)) {
+            !IsSecondaryNrowsHookEnabledAndApplicable(path, *m_thd, m_graph)) {
           assert(false &&
                  "Inconsistent row counts for different AccessPath objects.");
         }
@@ -6705,9 +6705,9 @@ AccessPath *CostingReceiver::ProposeAccessPath(
       }
     }
   }
-  assert(!IsSecondaryEngineNrowsHookApplicable(path, m_thd, m_graph) ||
+  assert(!IsSecondaryEngineNrowsHookApplicable(path, *m_thd, m_graph) ||
          path->signature > 0 ||
-         !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
+         !IsSecondaryNrowsHookEnabledAndApplicable(path, *m_thd, m_graph));
   if (insert_position == nullptr) {
     if (TraceStarted(*m_thd)) {
       Trace(*m_thd) << " - "
@@ -6716,10 +6716,10 @@ AccessPath *CostingReceiver::ProposeAccessPath(
                    << " is potential alternative, keeping\n";
     }
     insert_position = new (m_thd->mem_root) AccessPath(*path);
-    assert(!IsSecondaryEngineNrowsHookApplicable(insert_position, m_thd,
+    assert(!IsSecondaryEngineNrowsHookApplicable(insert_position, *m_thd,
                                                  m_graph) ||
            insert_position->signature > 0 ||
-           !IsSecondaryNrowsHookEnabledAndApplicable(path, m_thd, m_graph));
+           !IsSecondaryNrowsHookEnabledAndApplicable(path, *m_thd, m_graph));
     existing_paths->emplace_back(insert_position);
     CommitBitsetsToHeap(insert_position);
     return insert_position;
@@ -9777,7 +9777,7 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
       root_path, join, WalkAccessPathPolicy::ENTIRE_QUERY_BLOCK,
       [&secondary_engine_cost_hook, &thd, &graph](AccessPath *path,
                                                   const JOIN *) {
-        if (!IsSecondaryEngineNrowsHookApplicable(path, &thd, &graph)) {
+        if (!IsSecondaryEngineNrowsHookApplicable(path, thd, &graph)) {
           assert(path->HasConsistentCostsAndRows(graph));
           // For RAPID, these row counts may not be consistent at this
           // point, see PopulateNrowsStatisticFromQkrnToAp().

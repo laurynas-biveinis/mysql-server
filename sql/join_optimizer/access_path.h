@@ -1939,7 +1939,7 @@ bool ApplySecondaryEngineNrowsHook(
 
   @return true if nrows hook is applicable.
 */
-bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD &thd,
                                           const JoinHypergraph *graph);
 
 /**
@@ -1952,7 +1952,7 @@ bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
 
   @return true if nrows hook enabled and is applicable.
 */
-bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD &thd,
                                               const JoinHypergraph *graph);
 
 /**

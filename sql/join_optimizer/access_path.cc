@@ -98,14 +98,14 @@ static bool IsSecondaryNrowsHookIneligiblePath(AccessPath *path) {
          path->type == AccessPath::ZERO_ROWS_AGGREGATED;
 }
 
-bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD &thd,
                                           const JoinHypergraph *graph) {
   assert(path != nullptr);
   if (path == nullptr || IsSecondaryNrowsHookIneligiblePath(path) ||
       (path->type == AccessPath::SORT &&
        IsSecondaryNrowsHookIneligiblePath(path->sort().child)) ||
       graph->nodes.size() <= 2U ||
-      thd->secondary_engine_optimization() ==
+      thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY) {
     // do not apply for fast, possibly point-select queries.
     // not yet applied to secondary.
@@ -114,9 +114,9 @@ bool IsSecondaryEngineNrowsHookApplicable(AccessPath *path, THD *thd,
   return true;
 }
 
-bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD *thd,
+bool IsSecondaryNrowsHookEnabledAndApplicable(AccessPath *path, THD &thd,
                                               const JoinHypergraph *graph) {
-  SecondaryEngineNrowsParameters params{thd};
+  SecondaryEngineNrowsParameters params{&thd};
   const auto nrow_hook = RetrieveSecondaryEngineNrowsHook(*params.thd);
   if (!nrow_hook.has_value()) {
     return false;
@@ -137,7 +137,7 @@ bool ApplySecondaryEngineNrowsHook(
     return false;
   }
 
-  if (!IsSecondaryEngineNrowsHookApplicable(params.access_path, params.thd,
+  if (!IsSecondaryEngineNrowsHookApplicable(params.access_path, *params.thd,
                                             params.graph)) {
     return false;
   }
