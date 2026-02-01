@@ -517,7 +517,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
                     mysql_mutex_t *leave_mutex, mysql_mutex_t *enter_mutex);
   std::pair<int, my_off_t> flush_thread_caches(THD *thd);
   int flush_cache_to_file(my_off_t *flush_end_pos);
-  int finish_commit(THD *thd);
+  int finish_commit(THD &thd);
   std::pair<bool, bool> sync_binlog_file(bool force);
   void process_commit_stage_queue(THD *thd, THD *queue);
   void process_after_commit_stage_queue(THD *thd, THD *first);

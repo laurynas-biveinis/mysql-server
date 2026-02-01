@@ -7734,53 +7734,53 @@ std::pair<bool, bool> MYSQL_BIN_LOG::sync_binlog_file(bool force) {
    @return Error code if the session commit failed, or zero on
    success.
  */
-int MYSQL_BIN_LOG::finish_commit(THD *thd) {
+int MYSQL_BIN_LOG::finish_commit(THD &thd) {
   DBUG_TRACE;
-  DEBUG_SYNC(thd, "reached_finish_commit");
+  DEBUG_SYNC(&thd, "reached_finish_commit");
   /*
     In some unlikely situations, it can happen that binary
     log is closed before the thread flushes it's cache.
     In that case, clear the caches before doing commit.
   */
   if (unlikely(!is_open())) {
-    binlog_cache_mngr *cache_mngr = thd_get_cache_mngr(*thd);
+    auto *cache_mngr = thd_get_cache_mngr(thd);
     if (cache_mngr) cache_mngr->reset();
   }
 
-  if (thd->get_transaction()->sequence_number != SEQ_UNINIT) {
+  if (thd.get_transaction()->sequence_number != SEQ_UNINIT) {
     mysql_mutex_lock(&LOCK_replica_trans_dep_tracker);
-    m_dependency_tracker.update_max_committed(*thd);
+    m_dependency_tracker.update_max_committed(thd);
     mysql_mutex_unlock(&LOCK_replica_trans_dep_tracker);
   }
 
-  auto all = thd->get_transaction()->m_flags.real_commit;
-  auto committed_low = thd->get_transaction()->m_flags.commit_low;
+  auto all = thd.get_transaction()->m_flags.real_commit;
+  auto committed_low = thd.get_transaction()->m_flags.commit_low;
 
-  assert(thd->commit_error != THD::CE_COMMIT_ERROR);
-  ::finish_transaction_in_engines(*thd, all, false);
+  assert(thd.commit_error != THD::CE_COMMIT_ERROR);
+  ::finish_transaction_in_engines(thd, all, false);
 
   // If the ordered commit didn't updated the GTIDs for this thd yet
   // at process_commit_stage_queue (i.e. --binlog-order-commits=0)
   // the thd still has the ownership of a GTID and we must handle it.
-  if (!thd->owned_gtid_is_empty()) {
-    if (thd->commit_error == THD::CE_NONE) {
-      gtid_state->update_on_commit(*thd);
+  if (!thd.owned_gtid_is_empty()) {
+    if (thd.commit_error == THD::CE_NONE) {
+      gtid_state->update_on_commit(thd);
     } else
-      gtid_state->update_on_rollback(*thd);
+      gtid_state->update_on_rollback(thd);
   }
 
   // If not yet done, mark transaction as prepared in TC, if applicable and
   // unfence the rotation of the binary log
-  if (thd->get_transaction()->m_flags.xid_written) {
-    trx_coordinator::set_prepared_in_tc_in_engines(*thd, all);
-    dec_prep_xids(*thd);
+  if (thd.get_transaction()->m_flags.xid_written) {
+    trx_coordinator::set_prepared_in_tc_in_engines(thd, all);
+    dec_prep_xids(thd);
   }
 
   // If the transaction was committed successfully, run the after_commit
-  if (committed_low && (thd->commit_error != THD::CE_COMMIT_ERROR) &&
-      thd->get_transaction()->m_flags.run_hooks) {
-    (void)RUN_HOOK(transaction, after_commit, (thd, all));
-    thd->get_transaction()->m_flags.run_hooks = false;
+  if (committed_low && (thd.commit_error != THD::CE_COMMIT_ERROR) &&
+      thd.get_transaction()->m_flags.run_hooks) {
+    (void)RUN_HOOK(transaction, after_commit, (&thd, all));
+    thd.get_transaction()->m_flags.run_hooks = false;
   }
 
   DBUG_EXECUTE_IF("leaving_finish_commit", {
@@ -7788,15 +7788,15 @@ int MYSQL_BIN_LOG::finish_commit(THD *thd) {
     assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
   };);
 
-  assert(thd->commit_error || !thd->get_transaction()->m_flags.run_hooks);
-  assert(!thd_get_cache_mngr(*thd)->dbug_any_finalized());
-  DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
-                        thd->commit_error));
+  assert(thd.commit_error || !thd.get_transaction()->m_flags.run_hooks);
+  assert(!thd_get_cache_mngr(thd)->dbug_any_finalized());
+  DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
+                        thd.commit_error));
   /*
     flush or sync errors are handled by the leader of the group
     (using binlog_error_action). Hence treat only COMMIT_ERRORs as errors.
   */
-  return thd->commit_error == THD::CE_COMMIT_ERROR;
+  return thd.commit_error == THD::CE_COMMIT_ERROR;
 }
 
 /**
@@ -7942,7 +7942,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
                    &LOCK_log)) {
     DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
                           thd->commit_error));
-    return finish_commit(thd);
+    return finish_commit(*thd);
   }
 
   THD *wait_queue = nullptr, *final_queue = nullptr;
@@ -8010,7 +8010,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
                    &LOCK_sync)) {
     DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
                           thd->commit_error));
-    return finish_commit(thd);
+    return finish_commit(*thd);
   }
 
   /*
@@ -8080,7 +8080,7 @@ commit_stage:
                      leave_mutex_before_commit_stage, &LOCK_commit)) {
       DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
                             thd->commit_error));
-      return finish_commit(thd);
+      return finish_commit(*thd);
     }
     THD *commit_queue =
         Commit_stage_manager::get_instance().fetch_queue_acquire_lock(
@@ -8115,7 +8115,7 @@ commit_stage:
                      commit_queue, &LOCK_commit, &LOCK_after_commit)) {
       DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
                             thd->commit_error));
-      return finish_commit(thd);
+      return finish_commit(*thd);
     }
 
     THD *after_commit_queue =
@@ -8156,7 +8156,7 @@ commit_stage:
     deadlock. We don't need the return value here since it is in
     thd->commit_error, which is returned below.
   */
-  (void)finish_commit(thd);
+  (void)finish_commit(*thd);
   DEBUG_SYNC(thd, "bgc_after_commit_stage_before_rotation");
 
   /*
