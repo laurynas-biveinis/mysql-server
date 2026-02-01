@@ -153,7 +153,7 @@
 #include "thr_lock.h"
 
 /* @see dynamic_privileges_table.cc */
-bool iterate_all_dynamic_privileges(THD *thd,
+bool iterate_all_dynamic_privileges(THD &thd,
                                     std::function<bool(const char *)> action);
 using std::max;
 using std::min;
@@ -986,7 +986,7 @@ bool mysqld_show_privileges(THD *thd) {
     protocol->store(privilege->comment, system_charset_info);
     if (protocol->end_row()) return true;
   }
-  if (iterate_all_dynamic_privileges(thd,
+  if (iterate_all_dynamic_privileges(*thd,
                                      /*
                                        For each registered dynamic privilege
                                        send a strz to this lambda function.

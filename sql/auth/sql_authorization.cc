@@ -384,7 +384,7 @@ bool Grant_validator::validate_dynamic_privileges() {
   /* Sanity checks for dynamic privileges */
   if (!m_db && (m_dynamic_privilege.elements > 0 || m_grant_all)) {
     LEX_CSTRING *priv;
-    const Update_dynamic_privilege_table update_table(m_thd,
+    const Update_dynamic_privilege_table update_table(*m_thd,
                                                       m_dynamic_priv_table);
     List<LEX_CSTRING> *privileges_to_check;
     if (m_grant_all) {
@@ -393,7 +393,7 @@ bool Grant_validator::validate_dynamic_privileges() {
         dynamic privileges to grant.
       */
       privileges_to_check = new (m_thd->mem_root) List<LEX_CSTRING>;
-      iterate_all_dynamic_privileges(m_thd, [&](const char *str) {
+      iterate_all_dynamic_privileges(*m_thd, [&](const char *str) {
         LEX_CSTRING *new_str =
             reinterpret_cast<LEX_CSTRING *>(m_thd->alloc(sizeof(LEX_CSTRING)));
         new_str->str = str;
@@ -3621,7 +3621,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
       if (!db &&
           (dynamic_privilege.elements > 0 || grant_all_current_privileges)) {
         LEX_CSTRING *priv;
-        Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
+        Update_dynamic_privilege_table update_table(thd, dynpriv_table);
         List<LEX_CSTRING> *privileges_to_check;
         if (grant_all_current_privileges) {
           /*
@@ -3629,7 +3629,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
             dynamic privileges to grant.
           */
           privileges_to_check = new (thd.mem_root) List<LEX_CSTRING>;
-          iterate_all_dynamic_privileges(&thd, [&](const char *str) {
+          iterate_all_dynamic_privileges(thd, [&](const char *str) {
             LEX_CSTRING *new_str = reinterpret_cast<LEX_CSTRING *>(
                 thd.alloc(sizeof(LEX_CSTRING)));
             new_str->str = str;
@@ -3666,7 +3666,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
       }
       if (!db && grant_option) {
         bool dynamic_privileges_error = false;
-        Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
+        Update_dynamic_privilege_table update_table(thd, dynpriv_table);
         if (!revoke_grant)
           dynamic_privileges_error =
               grant_grant_option_for_all_dynamic_privileges(
@@ -5243,7 +5243,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
           continue;
         }
       }
-      Update_dynamic_privilege_table update_table(&thd, dynpriv_table);
+      Update_dynamic_privilege_table update_table(thd, dynpriv_table);
       if ((result = revoke_all_dynamic_privileges(
                lex_user->user, lex_user->host, update_table))) {
         break;

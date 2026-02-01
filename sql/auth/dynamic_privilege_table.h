@@ -37,7 +37,7 @@ class Table_ref;
 typedef std::unordered_set<std::string> Dynamic_privilege_register;
 
 bool populate_dynamic_privilege_caches(THD &thd, Table_ref *tablelst);
-bool modify_dynamic_privileges_in_table(THD *thd, TABLE *table,
+bool modify_dynamic_privileges_in_table(THD &thd, TABLE *table,
                                         const Auth_id_ref &auth_id,
                                         const LEX_CSTRING &privilege,
                                         bool with_grant_option,
@@ -46,14 +46,14 @@ class Update_dynamic_privilege_table {
  public:
   enum Operation { GRANT, REVOKE };
   Update_dynamic_privilege_table() : m_no_update(true) {}
-  Update_dynamic_privilege_table(THD *thd, TABLE *table)
-      : m_thd(thd), m_table(table), m_no_update(false) {}
+  Update_dynamic_privilege_table(THD &thd, TABLE *table)
+      : m_thd(&thd), m_table(table), m_no_update(false) {}
   bool operator()(const std::string &priv, const Auth_id_ref &auth_id,
                   bool grant_option,
                   Update_dynamic_privilege_table::Operation op) {
     if (m_no_update) return false;
     const LEX_CSTRING cstr_priv = {priv.c_str(), priv.length()};
-    return modify_dynamic_privileges_in_table(m_thd, m_table, auth_id,
+    return modify_dynamic_privileges_in_table(*m_thd, m_table, auth_id,
                                               cstr_priv, grant_option,
                                               op == Operation::REVOKE);
   }
@@ -67,11 +67,11 @@ class Update_dynamic_privilege_table {
 extern Dynamic_privilege_register *get_dynamic_privilege_register(void);
 extern bool is_dynamic_privilege_defined(const std::string &str);
 extern bool iterate_all_dynamic_privileges(
-    THD *thd, std::function<bool(const char *)> action);
+    THD &thd, std::function<bool(const char *)> action);
 
 extern Dynamic_privilege_register *get_dynamic_privilege_deprecations(void);
 extern bool is_dynamic_privilege_deprecated(const std::string &str);
 extern bool iterate_all_dynamic_non_deprecated_privileges(
-    THD *thd, std::function<bool(const char *)> action);
+    THD &thd, std::function<bool(const char *)> action);
 
 #endif

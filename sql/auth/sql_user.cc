@@ -2533,7 +2533,7 @@ static int handle_grant_data(THD &thd, Table_ref *tables, bool drop,
     }
     /* Remove all associated dynamic privileges on a best effort basis */
     Update_dynamic_privilege_table update_table(
-        &thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
+        thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
     result = revoke_all_dynamic_privileges(user_from->user, user_from->host,
                                            update_table);
   }
@@ -3403,7 +3403,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
       }
 
       Update_dynamic_privilege_table update_table(
-          &thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
+          thd, tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table);
       if (rename_dynamic_grant(user_from->user, user_from->host, user_to->user,
                                user_to->host, update_table)) {
         result = 1;
