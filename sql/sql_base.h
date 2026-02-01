@@ -276,7 +276,7 @@ void update_non_unique_table_error(Table_ref *update, const char *operation,
 int setup_ftfuncs(const THD &thd, Query_block *select);
 bool init_ftfuncs(THD &thd, Query_block *select);
 int run_before_dml_hook(THD &thd);
-bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
+bool get_and_lock_tablespace_names(THD &thd, Table_ref *tables_start,
                                    Table_ref *tables_end,
                                    ulong lock_wait_timeout, uint flags);
 bool lock_table_names(

@@ -5504,7 +5504,7 @@ static inline bool is_temporary_table_being_opened(const Table_ref *table) {
   @retval true   Failure (e.g. connection was killed)
   @retval false  Success.
 */
-bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
+bool get_and_lock_tablespace_names(THD &thd, Table_ref *tables_start,
                                    Table_ref *tables_end,
                                    ulong lock_wait_timeout, uint flags) {
   // If this is a DISCARD or IMPORT TABLESPACE command (indicated by
@@ -5513,14 +5513,14 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
   // do not lock.  We also skip this phase if we are within the
   // context of a FLUSH TABLE WITH READ LOCK or FLUSH TABLE FOR EXPORT
   // statement, indicated by the MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK flag.
-  if (flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK || thd_tablespace_op(thd))
+  if (flags & MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK || thd_tablespace_op(&thd))
     return false;
 
   // Add tablespace names used under partition/subpartition definitions.
   Tablespace_hash_set tablespace_set(PSI_INSTRUMENT_ME);
-  if ((thd->lex->sql_command == SQLCOM_CREATE_TABLE ||
-       thd->lex->sql_command == SQLCOM_ALTER_TABLE) &&
-      fill_partition_tablespace_names(thd->work_part_info, &tablespace_set))
+  if ((thd.lex->sql_command == SQLCOM_CREATE_TABLE ||
+       thd.lex->sql_command == SQLCOM_ALTER_TABLE) &&
+      fill_partition_tablespace_names(thd.work_part_info, &tablespace_set))
     return true;
 
   // The first step is to loop over the tables, make sure we have
@@ -5567,7 +5567,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
       if (table->open_strategy != Table_ref::OPEN_FOR_CREATE) {
         // Assert that we have an MDL lock on the table name. Needed to read
         // the dictionary safely.
-        assert(thd->mdl_context.owns_equal_or_stronger_lock(
+        assert(thd.mdl_context.owns_equal_or_stronger_lock(
             MDL_key::TABLE, table->db, table->table_name, MDL_SHARED));
 
         /*
@@ -5576,7 +5576,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
           the information.
         */
         if (dd::fill_table_and_parts_tablespace_names(
-                *thd, table->db, table->table_name, &tablespace_set))
+                thd, table->db, table->table_name, &tablespace_set))
           return true;
       }
     }
@@ -5587,7 +5587,7 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
     over the names and acquire IX locks on each of them.
   */
 
-  if (thd->lex->sql_command == SQLCOM_DROP_DB) {
+  if (thd.lex->sql_command == SQLCOM_DROP_DB) {
     /*
       In case of DROP DATABASE we might have to lock many thousands of
       tablespaces in extreme cases. Ensure that we don't hold memory used
@@ -5596,12 +5596,12 @@ bool get_and_lock_tablespace_names(THD *thd, Table_ref *tables_start,
     */
     MEM_ROOT mdl_reqs_root(key_memory_rm_db_mdl_reqs_root, MEM_ROOT_BLOCK_SIZE);
 
-    if (lock_tablespace_names(*thd, &tablespace_set, lock_wait_timeout,
+    if (lock_tablespace_names(thd, &tablespace_set, lock_wait_timeout,
                               &mdl_reqs_root))
       return true;
   } else {
-    if (lock_tablespace_names(*thd, &tablespace_set, lock_wait_timeout,
-                              thd->mem_root))
+    if (lock_tablespace_names(thd, &tablespace_set, lock_wait_timeout,
+                              thd.mem_root))
       return true;
   }
 
@@ -5763,7 +5763,7 @@ bool lock_table_names(THD &thd, Table_ref *tables_start, Table_ref *tables_end,
     dictionary to get hold of the tablespace name, and in order
     to do this, we must have acquired a lock on the table.
   */
-  return get_and_lock_tablespace_names(&thd, tables_start, tables_end,
+  return get_and_lock_tablespace_names(thd, tables_start, tables_end,
                                        lock_wait_timeout, flags);
 }
 
