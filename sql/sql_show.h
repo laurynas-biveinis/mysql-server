@@ -69,7 +69,7 @@ void append_identifier(const THD *thd, String *packet, const char *name,
 
 void mysqld_list_fields(THD &thd, Table_ref *table, const char *wild);
 bool mysqld_show_create(THD &thd, Table_ref *table_list);
-bool mysqld_show_create_db(THD *thd, char *dbname, HA_CREATE_INFO *create);
+bool mysqld_show_create_db(THD &thd, char *dbname, HA_CREATE_INFO *create);
 
 void mysqld_list_processes(THD &thd, const char *user, bool verbose,
                            bool has_cursor);

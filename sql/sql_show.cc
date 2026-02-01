@@ -334,7 +334,7 @@ bool Sql_cmd_show_create_database::execute_inner(THD *thd) {
                   return true;);
   if (check_and_convert_db_name(&lex->name, true) != Ident_name_check::OK)
     return true;
-  return mysqld_show_create_db(thd, lex->name.str, lex->create_info);
+  return mysqld_show_create_db(*thd, lex->name.str, lex->create_info);
 }
 
 bool Sql_cmd_show_create_event::check_privileges(THD *) { return false; }
@@ -1272,16 +1272,16 @@ exit:
   return error;
 }
 
-bool mysqld_show_create_db(THD *thd, char *dbname,
+bool mysqld_show_create_db(THD &thd, char *dbname,
                            HA_CREATE_INFO *create_info) {
   char buff[2048], orig_dbname[NAME_LEN];
   String buffer(buff, sizeof(buff), system_charset_info);
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   Access_bitmask db_access;
   HA_CREATE_INFO create;
   bool schema_read_only{false};
   const uint create_options = create_info ? create_info->options : 0;
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   strcpy(orig_dbname, dbname);
@@ -1292,14 +1292,14 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   else
     db_access =
         (Security_context::check_db_level_access(
-             thd, dbname ? sctx : nullptr, sctx->host().str, sctx->ip().str,
+             &thd, dbname ? sctx : nullptr, sctx->host().str, sctx->ip().str,
              sctx->priv_user().str, dbname, strlen(dbname)) |
          sctx->master_access(dbname ? dbname : ""));
-  if (!(db_access & DB_OP_ACLS) && check_grant_db(*thd, dbname, true)) {
+  if (!(db_access & DB_OP_ACLS) && check_grant_db(thd, dbname, true)) {
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
              sctx->host_or_ip().str, dbname);
     query_logger.general_log_print(
-        thd, COM_INIT_DB, ER_DEFAULT(ER_DBACCESS_DENIED_ERROR),
+        &thd, COM_INIT_DB, ER_DEFAULT(ER_DBACCESS_DENIED_ERROR),
         sctx->priv_user().str, sctx->host_or_ip().str, dbname);
     return true;
   }
@@ -1308,12 +1308,12 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   if (is_infoschema_db(dbname)) {
     create.default_table_charset = system_charset_info;
   } else {
-    dd::Schema_MDL_locker mdl_handler(thd);
+    dd::Schema_MDL_locker mdl_handler(&thd);
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Schema *schema = nullptr;
     if (mdl_handler.ensure_locked(dbname) ||
-        thd->dd_client()->acquire(dbname, &schema))
+        thd.dd_client()->acquire(dbname, &schema))
       return true;
 
     if (schema == nullptr) {
@@ -1322,23 +1322,23 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
     }
 
     if (get_default_db_collation(*schema, &create.default_table_charset)) {
-      assert(thd->is_error() || thd->killed);
+      assert(thd.is_error() || thd.killed);
       return true;
     }
 
     schema_read_only = schema->read_only();
 
     if (create.default_table_charset == nullptr)
-      create.default_table_charset = thd->collation();
+      create.default_table_charset = thd.collation();
 
     is_encrypted_schema = schema->default_encryption();
   }
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   field_list.push_back(new Item_empty_string("Database", NAME_CHAR_LEN));
   field_list.push_back(new Item_empty_string("Create Database", 1024));
 
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   protocol->start_row();
@@ -1347,7 +1347,7 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   buffer.append(STRING_WITH_LEN("CREATE DATABASE "));
   if (create_options & HA_LEX_CREATE_IF_NOT_EXISTS)
     buffer.append(STRING_WITH_LEN("/*!32312 IF NOT EXISTS*/ "));
-  append_identifier(thd, &buffer, orig_dbname, strlen(orig_dbname));
+  append_identifier(&thd, &buffer, orig_dbname, strlen(orig_dbname));
 
   if (create.default_table_charset) {
     buffer.append(STRING_WITH_LEN(" /*!40100"));
@@ -1377,7 +1377,7 @@ bool mysqld_show_create_db(THD *thd, char *dbname,
   protocol->store_string(buffer.ptr(), buffer.length(), buffer.charset());
 
   if (protocol->end_row()) return true;
-  my_eof(*thd);
+  my_eof(thd);
   return false;
 }
 
