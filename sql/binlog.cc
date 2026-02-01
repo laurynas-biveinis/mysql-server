@@ -7838,7 +7838,7 @@ static inline int call_after_sync_hook(THD *queue_head) {
                          error)
   @param message Message stating the reason of the failure
 */
-void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD *thd,
+void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD &thd,
                                                       bool need_lock_log,
                                                       const char *message) {
   char errmsg[MYSQL_ERRMSG_SIZE] = {0};
@@ -7847,7 +7847,7 @@ void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD *thd,
         errmsg,
         "An error occurred during %s stage of the commit. "
         "'binlog_error_action' is set to '%s'.",
-        thd->commit_error == THD::CE_FLUSH_ERROR ? "flush" : "sync",
+        thd.commit_error == THD::CE_FLUSH_ERROR ? "flush" : "sync",
         binlog_error_action == ABORT_SERVER ? "ABORT_SERVER" : "IGNORE_ERROR");
   else
     strncpy(errmsg, message, MYSQL_ERRMSG_SIZE - 1);
@@ -7856,7 +7856,7 @@ void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD *thd,
     sprintf(err_buff, "%s Server is being stopped.", errmsg);
     exec_binlog_error_action_abort(err_buff);
   } else {
-    DEBUG_SYNC(thd, "before_binlog_closed_due_to_error");
+    DEBUG_SYNC(&thd, "before_binlog_closed_due_to_error");
     if (need_lock_log)
       mysql_mutex_lock(&LOCK_log);
     else
@@ -7879,10 +7879,10 @@ void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD *thd,
       binlog_error_action=IGNORE_ERROR, clear the error
       and allow the commit to happen in storage engine.
     */
-    if (check_write_error(thd)) thd->clear_error();
+    if (check_write_error(&thd)) thd.clear_error();
 
     if (need_lock_log) mysql_mutex_unlock(&LOCK_log);
-    DEBUG_SYNC(thd, "after_binlog_closed_due_to_error");
+    DEBUG_SYNC(&thd, "after_binlog_closed_due_to_error");
   }
 }
 
@@ -7994,7 +7994,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD &thd, bool all, bool skip_commit) {
       Handle flush error (if any) after leader finishes it's flush stage.
     */
     handle_binlog_flush_or_sync_error(
-        &thd, false /* need_lock_log */,
+        thd, false /* need_lock_log */,
         (thd.commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR)
             ? ER_THD(&thd, ER_GNO_EXHAUSTED)
             : nullptr);
@@ -8137,7 +8137,7 @@ commit_stage:
     Handle sync error after we release all locks in order to avoid deadlocks
   */
   if (sync_error)
-    handle_binlog_flush_or_sync_error(&thd, true /* need_lock_log */, nullptr);
+    handle_binlog_flush_or_sync_error(thd, true /* need_lock_log */, nullptr);
 
   /* Extract the rotate settings of all thread before signal done */
   const auto [check_rotate, force_rotate] =
