@@ -87,7 +87,7 @@ bool get_recursive_status_var(THD *thd, const char *name, char *const value,
                               const CHARSET_INFO **charset);
 void reset_status_vars();
 ulonglong get_status_vars_version(void);
-bool show_create_trigger(THD *thd, const sp_name *trg_name);
+bool show_create_trigger(THD &thd, const sp_name *trg_name);
 void view_store_options(const THD *thd, Table_ref *table, String *buff);
 
 bool schema_table_store_record(THD *thd, TABLE *table);

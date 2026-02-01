@@ -444,7 +444,7 @@ bool Sql_cmd_show_create_trigger::execute_inner(THD *thd) {
     return true;
   }
 
-  return show_create_trigger(thd, lex->spname);
+  return show_create_trigger(*thd, lex->spname);
 }
 
 bool Sql_cmd_show_create_user::check_privileges(THD *) { return false; }
@@ -5955,7 +5955,7 @@ static Trigger *find_trigger_in_share(TABLE_SHARE *share,
     @retval false Success.
 */
 
-bool show_create_trigger(THD *thd, const sp_name *trg_name) {
+bool show_create_trigger(THD &thd, const sp_name *trg_name) {
   uint num_tables; /* NOTE: unused, only to pass to open_tables(). */
   bool error = true;
   Trigger *trigger;
@@ -5964,30 +5964,30 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
     Metadata locks taken during SHOW CREATE TRIGGER should be released when
     the statement completes as it is an information statement.
   */
-  MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
-  if (acquire_shared_mdl_for_trigger(*thd, trg_name->m_db.str,
+  if (acquire_shared_mdl_for_trigger(thd, trg_name->m_db.str,
                                      trg_name->m_name.str))
     return true;
 
-  Table_ref *lst = get_trigger_table(*thd, trg_name);
+  Table_ref *lst = get_trigger_table(thd, trg_name);
 
   if (!lst) return true;
 
-  if (check_table_access(*thd, TRIGGER_ACL, lst, false, 1, true)) {
+  if (check_table_access(thd, TRIGGER_ACL, lst, false, 1, true)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "TRIGGER");
     return true;
   }
 
-  DEBUG_SYNC(thd, "show_create_trigger_before_table_lock");
+  DEBUG_SYNC(&thd, "show_create_trigger_before_table_lock");
 
-  if (acquire_mdl_for_table(*thd, trg_name->m_db.str, lst->table_name))
+  if (acquire_mdl_for_table(thd, trg_name->m_db.str, lst->table_name))
     return true;
 
   /*
     Open the table by name in order to load Table_trigger_dispatcher object.
   */
-  if (open_tables(thd, &lst, &num_tables,
+  if (open_tables(&thd, &lst, &num_tables,
                   MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL)) {
     my_error(ER_TRG_CANT_OPEN_TABLE, MYF(0), trg_name->m_db.str,
              lst->table_name);
@@ -6011,7 +6011,7 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
     goto exit;
   }
 
-  error = show_create_trigger_impl(*thd, trigger);
+  error = show_create_trigger_impl(thd, trigger);
 
   /*
     NOTE: if show_create_trigger_impl() failed, that means we could not
@@ -6020,9 +6020,9 @@ bool show_create_trigger(THD *thd, const sp_name *trg_name) {
   */
 
 exit:
-  close_thread_tables(*thd);
+  close_thread_tables(thd);
   /* Release any metadata locks taken during SHOW CREATE TRIGGER. */
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   return error;
 }
 
