@@ -1431,7 +1431,7 @@ static bool mysql_admin_table(
               table->mdl_request.set_type(MDL_SHARED_READ);
               if (!open_temporary_tables(*thd, table) &&
                   (table->table = open_n_lock_single_table(
-                       thd, table, TL_READ_NO_INSERT, 0))) {
+                       *thd, table, TL_READ_NO_INSERT, 0))) {
                 /*
                   Reset the ALTER_ADMIN_PARTITION bit in alter_info->flags
                   to force analyze on all partitions.

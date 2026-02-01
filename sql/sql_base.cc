@@ -6716,7 +6716,7 @@ static bool check_lock_and_start_stmt(THD &thd,
     and locking issues because it does not call lock_tables().
 */
 
-TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
+TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
                                 thr_lock_type lock_type, uint flags,
                                 Prelocking_strategy *prelocking_strategy) {
   Table_ref *save_next_global;
@@ -6733,7 +6733,7 @@ TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
   table_l->required_type = dd::enum_table_type::BASE_TABLE;
 
   /* Open the table. */
-  if (open_and_lock_tables(*thd, table_l, flags, prelocking_strategy))
+  if (open_and_lock_tables(thd, table_l, flags, prelocking_strategy))
     table_l->table = nullptr; /* Just to be sure. */
 
   /* Restore list. */

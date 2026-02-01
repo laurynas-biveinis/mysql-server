@@ -289,7 +289,7 @@ bool open_tables(THD &thd, Table_ref **tables, uint *counter, uint flags,
 bool open_and_lock_tables(THD &thd, Table_ref *tables, uint flags,
                           Prelocking_strategy *prelocking_strategy);
 /* simple open_and_lock_tables for single table */
-TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
+TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
                                 thr_lock_type lock_type, uint flags,
                                 Prelocking_strategy *prelocking_strategy);
 bool open_tables_for_query(THD &thd, Table_ref *tables, uint flags);
@@ -491,7 +491,7 @@ inline bool open_tables(THD &thd, Table_ref **tables, uint *counter,
   return open_tables(thd, tables, counter, flags, &prelocking_strategy);
 }
 
-inline TABLE *open_n_lock_single_table(THD *thd, Table_ref *table_l,
+inline TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
                                        thr_lock_type lock_type, uint flags) {
   DML_prelocking_strategy prelocking_strategy;
 
