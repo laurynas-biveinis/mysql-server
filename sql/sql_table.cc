@@ -19351,7 +19351,7 @@ err_with_mdl:
   Prepare the transaction for the alter table's copy phase.
 */
 
-bool mysql_trans_prepare_alter_copy_data(THD *thd) {
+bool mysql_trans_prepare_alter_copy_data(THD &thd) {
   DBUG_TRACE;
   /*
     Turn off recovery logging since rollback of an alter table is to
@@ -19361,9 +19361,9 @@ bool mysql_trans_prepare_alter_copy_data(THD *thd) {
 
     Also this prevent intermediate commits to invoke commit order.
   */
-  const Implicit_substatement_state_guard substatement_guard(thd);
+  const Implicit_substatement_state_guard substatement_guard(&thd);
 
-  if (ha_enable_transaction(*thd, false)) return true;
+  if (ha_enable_transaction(thd, false)) return true;
   return false;
 }
 
@@ -19371,7 +19371,7 @@ bool mysql_trans_prepare_alter_copy_data(THD *thd) {
   Commit the copy phase of the alter table.
 */
 
-bool mysql_trans_commit_alter_copy_data(THD *thd) {
+bool mysql_trans_commit_alter_copy_data(THD &thd) {
   bool error = false;
   DBUG_TRACE;
   /*
@@ -19379,8 +19379,8 @@ bool mysql_trans_commit_alter_copy_data(THD *thd) {
     ha_enable_transaction() doesn't update GTID and slave info states.
     Also this prevent intermediate commits to invoke commit order.
   */
-  const Implicit_substatement_state_guard substatement_guard(thd);
-  if (ha_enable_transaction(*thd, true)) return true;
+  const Implicit_substatement_state_guard substatement_guard(&thd);
+  if (ha_enable_transaction(thd, true)) return true;
 
   /*
     Ensure that the new table is saved properly to disk before installing
@@ -19388,8 +19388,8 @@ bool mysql_trans_commit_alter_copy_data(THD *thd) {
     And that InnoDB's internal latches are released, to avoid deadlock
     when waiting on other instances of the table before rename (Bug#54747).
   */
-  if (trans_commit_stmt(*thd)) error = true;
-  if (trans_commit_implicit(*thd)) error = true;
+  if (trans_commit_stmt(thd)) error = true;
+  if (trans_commit_implicit(thd)) error = true;
 
   return error;
 }
@@ -19424,7 +19424,7 @@ static int copy_data_between_tables(
   */
   if ((!(to->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) ||
        from->s->tmp_table) &&
-      mysql_trans_prepare_alter_copy_data(thd))
+      mysql_trans_prepare_alter_copy_data(*thd))
     return -1;
 
   if (!(copy = new (thd->mem_root) Copy_field[to->s->fields]))
@@ -19687,7 +19687,7 @@ static int copy_data_between_tables(
   DBUG_EXECUTE_IF("crash_copy_before_commit", DBUG_SUICIDE(););
   if ((!(to->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) ||
        from->s->tmp_table) &&
-      mysql_trans_commit_alter_copy_data(thd))
+      mysql_trans_commit_alter_copy_data(*thd))
     error = 1;
 
 err:
@@ -20041,7 +20041,7 @@ bool prepare_check_constraints_for_create(THD *thd, const char *db_name,
     Do not process check constraint specification list if master is on version
     not supporting check constraints feature.
   */
-  if (is_slave_with_master_without_check_constraints_support(thd)) {
+  if (is_slave_with_master_without_check_constraints_support(*thd)) {
     alter_info->check_constraint_spec_list.clear();
     return false;
   }
@@ -20198,7 +20198,7 @@ static bool prepare_check_constraints_for_alter(
     Do not process check constraint specification list if master is on version
     not supporting check constraints feature.
   */
-  if (is_slave_with_master_without_check_constraints_support(&thd)) {
+  if (is_slave_with_master_without_check_constraints_support(thd)) {
     alter_info->check_constraint_spec_list.clear();
     return false;
   }

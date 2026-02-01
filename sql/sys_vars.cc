@@ -4145,7 +4145,7 @@ bool Sys_var_gtid_next::session_update(THD *thd, set_var *var) {
     return true;
   }
 
-  bool ret = set_gtid_next(thd, spec);
+  bool ret = set_gtid_next(*thd, spec);
   // set_gtid_next releases global_tsid_lock
   return ret;
 }

@@ -13451,7 +13451,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
   }
 
   // set_gtid_next releases global_tsid_lock
-  if (set_gtid_next(thd, spec))
+  if (set_gtid_next(*thd, spec))
     // This can happen e.g. if gtid_mode is incompatible with spec.
     return 1;
 

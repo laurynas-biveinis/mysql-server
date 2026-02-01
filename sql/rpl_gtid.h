@@ -4278,7 +4278,7 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD *thd);
   @retval true Failure; the thread was killed or an error occurred.
   The error has been reported using my_error.
 */
-bool set_gtid_next(THD *thd, const Gtid_specification &spec);
+bool set_gtid_next(THD &thd, const Gtid_specification &spec);
 #ifdef HAVE_GTID_NEXT_LIST
 int gtid_acquire_ownership_multiple(THD *thd);
 #endif

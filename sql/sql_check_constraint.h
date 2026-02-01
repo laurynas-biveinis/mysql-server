@@ -198,7 +198,7 @@ using Sql_table_check_constraint_list =
                   not supporting check constraints feature.
   @retval  false  Otherwise.
 */
-bool is_slave_with_master_without_check_constraints_support(THD *thd);
+bool is_slave_with_master_without_check_constraints_support(THD &thd);
 
 /**
   Check if constraint expression refers to only "column_name" column of the

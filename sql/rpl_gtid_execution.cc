@@ -43,7 +43,7 @@
 #include "sql/sql_parse.h"  // stmt_causes_implicit_commit
 #include "sql/system_variables.h"
 
-bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
+bool set_gtid_next(THD &thd, const Gtid_specification &spec) {
   DBUG_TRACE;
 
   bool is_tagged = false;
@@ -57,17 +57,17 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
   bool ret = true;
 
   // Check that we don't own a GTID or ANONYMOUS.
-  if (thd->owned_gtid.sidno > 0 ||
-      thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+  if (thd.owned_gtid.sidno > 0 ||
+      thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
     char buf[Gtid::MAX_TEXT_LENGTH + 1];
-    if (thd->owned_gtid.sidno > 0) {
+    if (thd.owned_gtid.sidno > 0) {
 #ifndef NDEBUG
       global_tsid_lock->unlock();
       global_tsid_lock->wrlock();
       assert(gtid_state->get_owned_gtids()->thread_owns_anything(
-          thd->thread_id()));
+          thd.thread_id()));
 #endif
-      thd->owned_gtid.to_string(thd->owned_tsid, buf);
+      thd.owned_gtid.to_string(thd.owned_tsid, buf);
     } else {
       assert(gtid_state->get_anonymous_ownership_count() > 0);
       strcpy(buf, "ANONYMOUS");
@@ -77,7 +77,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
   }
 
   // At this point we should not own any GTID.
-  assert(thd->owned_gtid_is_empty());
+  assert(thd.owned_gtid_is_empty());
 
   switch (spec.type) {
     case AUTOMATIC_GTID:
@@ -90,7 +90,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
           goto err;
         }
       }
-      thd->variables.gtid_next.set(spec);
+      thd.variables.gtid_next.set(spec);
       break;
 
     case ANONYMOUS_GTID:
@@ -104,10 +104,10 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
         The 'has_gtid_consistency_violation' must not be set,
         since 'set_gtid_next' is invoked outside a transaction.
       */
-      assert(!thd->has_gtid_consistency_violation);
-      thd->variables.gtid_next.set_anonymous();
-      thd->owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
-      thd->owned_gtid.gno = 0;
+      assert(!thd.has_gtid_consistency_violation);
+      thd.variables.gtid_next.set_anonymous();
+      thd.owned_gtid.sidno = THD::OWNED_SIDNO_ANONYMOUS;
+      thd.owned_gtid.gno = 0;
       gtid_state->acquire_anonymous_ownership();
       break;
 
@@ -137,7 +137,7 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
 
         // GTID already logged
         if (gtid_state->is_executed(spec.gtid)) {
-          thd->variables.gtid_next = spec;
+          thd.variables.gtid_next = spec;
           /*
             Don't skip the statement here, skip it in
             gtid_pre_statement_checks.
@@ -147,34 +147,34 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
 
         // GTID not owned by anyone: acquire ownership
         if (!gtid_state->is_owned(spec.gtid)) {
-          if (gtid_state->acquire_ownership(*thd, spec.gtid)) goto err;
-          thd->variables.gtid_next = spec;
-          assert(thd->owned_gtid.sidno >= 1);
-          assert(thd->owned_gtid.gno >= 1);
-          assert(thd->owned_gtid.gno < GNO_END);
+          if (gtid_state->acquire_ownership(thd, spec.gtid)) goto err;
+          thd.variables.gtid_next = spec;
+          assert(thd.owned_gtid.sidno >= 1);
+          assert(thd.owned_gtid.gno >= 1);
+          assert(thd.owned_gtid.gno < GNO_END);
           break;
         }
         // GTID owned by someone (other thread)
         else {
           // The call below releases the read lock on global_tsid_lock and
           // the mutex lock on SIDNO.
-          gtid_state->wait_for_gtid(*thd, spec.gtid);
+          gtid_state->wait_for_gtid(thd, spec.gtid);
 
           // global_tsid_lock and mutex are now released
           lock_count = 0;
 
           // Check if thread was killed.
-          if (thd->killed || connection_events_loop_aborted()) {
+          if (thd.killed || connection_events_loop_aborted()) {
             goto err;
           }
           // If this thread is a slave SQL thread or slave SQL worker
           // thread, we need this additional condition to determine if it
           // has been stopped by STOP REPLICA [SQL_THREAD].
-          if ((thd->system_thread &
+          if ((thd.system_thread &
                (SYSTEM_THREAD_SLAVE_SQL | SYSTEM_THREAD_SLAVE_WORKER)) != 0) {
             // TODO: error is *not* reported on cancel
-            assert(thd->rli_slave != nullptr);
-            Relay_log_info *c_rli = thd->rli_slave->get_c_rli();
+            assert(thd.rli_slave != nullptr);
+            Relay_log_info *c_rli = thd.rli_slave->get_c_rli();
             if (c_rli->abort_slave) {
               goto err;
             }
@@ -191,9 +191,9 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
       lock_count = 2;
       new_spec.gtid.gno = gtid_state->get_automatic_gno(new_spec.gtid.sidno);
       if (new_spec.gtid.gno == -1) goto err;
-      if (gtid_state->acquire_ownership(*thd, new_spec.gtid)) goto err;
+      if (gtid_state->acquire_ownership(thd, new_spec.gtid)) goto err;
       new_spec.type = ASSIGNED_GTID;
-      thd->variables.gtid_next = new_spec;
+      thd.variables.gtid_next = new_spec;
       break;
     }
 
@@ -203,13 +203,13 @@ bool set_gtid_next(THD *thd, const Gtid_specification &spec) {
       break;
   }
 
-  if (thd->has_incremented_gtid_automatic_count) {
+  if (thd.has_incremented_gtid_automatic_count) {
     gtid_state->decrease_gtid_automatic_tagged_count();
   }
   if (spec.is_automatic_tagged()) {
     gtid_state->increase_gtid_automatic_tagged_count();
   }
-  thd->has_incremented_gtid_automatic_count = spec.is_automatic_tagged();
+  thd.has_incremented_gtid_automatic_count = spec.is_automatic_tagged();
 
   ret = false;
 
@@ -218,8 +218,8 @@ err:
 
   if (lock_count >= 1) global_tsid_lock->unlock();
 
-  if (!ret) gtid_set_performance_schema_values(thd);
-  thd->owned_gtid.dbug_print(nullptr, "Set owned_gtid in set_gtid_next");
+  if (!ret) gtid_set_performance_schema_values(&thd);
+  thd.owned_gtid.dbug_print(nullptr, "Set owned_gtid in set_gtid_next");
 
   return ret;
 }
@@ -409,7 +409,7 @@ bool gtid_reacquire_ownership_if_anonymous(THD *thd) {
 
     global_tsid_lock->rdlock();
     // set_gtid_next releases global_tsid_lock
-    if (set_gtid_next(thd, spec))
+    if (set_gtid_next(*thd, spec))
       // this can happen if gtid_mode=on
       return true;
 
