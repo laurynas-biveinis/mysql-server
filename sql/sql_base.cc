@@ -4488,7 +4488,7 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
     my_casedn_str(&my_charset_utf8mb3_tolower_ci, tbl_str);
   }
 
-  if (is_foreign_key_table_opened(thd, db_str, tbl_str, fk_name)) {
+  if (is_foreign_key_table_opened(*thd, db_str, tbl_str, fk_name)) {
     DBUG_PRINT("fk",
                ("add_fk_tables_to_table_list:Table %s.%s for foreign key %s "
                 "found in opentables",

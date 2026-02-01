@@ -47,7 +47,7 @@ enum class enum_fk_dml_type {
  * @return true        If table for foreign key is already opened.
  * @return false       If table is not opened.
  */
-bool is_foreign_key_table_opened(THD *thd, const char *db_name,
+bool is_foreign_key_table_opened(THD &thd, const char *db_name,
                                  const char *table_name, const char *fk_name);
 
 /**

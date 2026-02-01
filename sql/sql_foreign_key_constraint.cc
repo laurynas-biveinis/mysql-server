@@ -1669,9 +1669,9 @@ bool check_all_child_fk_ref(THD *thd, const TABLE *table,
   return check_all_child_fk_ref(*thd, table, dml_type, nullptr);
 }
 
-bool is_foreign_key_table_opened(THD *thd, const char *db_name,
+bool is_foreign_key_table_opened(THD &thd, const char *db_name,
                                  const char *table_name, const char *fk_name) {
   auto *fk_table =
-      find_fk_table_from_open_tables(*thd, db_name, table_name, fk_name);
+      find_fk_table_from_open_tables(thd, db_name, table_name, fk_name);
   return fk_table != nullptr;
 }
