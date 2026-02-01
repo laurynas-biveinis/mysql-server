@@ -2318,7 +2318,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       // See comment in opt_trace_disable_if_no_security_context_access()
       const Opt_trace_start ots(thd, &table_list, thd->lex->sql_command,
                                 nullptr, nullptr, 0, nullptr, nullptr);
-      mysqld_list_fields(thd, &table_list, fields);
+      mysqld_list_fields(*thd, &table_list, fields);
       thd->lex->cleanup(true);
       /* No need to rollback statement transaction, it's not started. */
       assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
