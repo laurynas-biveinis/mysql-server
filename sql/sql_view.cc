@@ -1118,7 +1118,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
 
     assert(new_view != nullptr);
 
-    if (secondary_engine_unload_materialized_view(&thd, view, new_view)) {
+    if (secondary_engine_unload_materialized_view(thd, view, new_view)) {
       return true;
     }
 
@@ -1952,7 +1952,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
     const dd::View *vw = dynamic_cast<const dd::View *>(at);
     assert(vw);
 
-    if (secondary_engine_unload_materialized_view(&thd, view, vw)) {
+    if (secondary_engine_unload_materialized_view(thd, view, vw)) {
       return true;
     }
 
