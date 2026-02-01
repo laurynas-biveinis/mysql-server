@@ -791,7 +791,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
      @param thd          THD handle
      @return error code, 0 success
   */
-  int write_xa_to_cache(THD *thd);
+  int write_xa_to_cache(THD &thd);
 
   ///
   /// Write an incident and call commit.
@@ -807,7 +807,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   ///
   /// @return Returns false if succeeds, otherwise true is returned.
   ///
-  bool write_incident_commit(THD *thd, std::string_view incident_message);
+  bool write_incident_commit(THD &thd, std::string_view incident_message);
 
  private:
   bool after_write_to_relay_log(Master_info *mi);

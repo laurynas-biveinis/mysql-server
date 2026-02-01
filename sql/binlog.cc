@@ -2542,42 +2542,42 @@ static int binlog_prepare(handlerton *, THD &thd, bool all) {
 
 static int binlog_set_prepared_in_tc(handlerton *, THD &) { return 0; }
 
-int MYSQL_BIN_LOG::write_xa_to_cache(THD *thd) {
-  assert(thd->lex->sql_command == SQLCOM_XA_COMMIT ||
-         thd->lex->sql_command == SQLCOM_XA_ROLLBACK);
+int MYSQL_BIN_LOG::write_xa_to_cache(THD &thd) {
+  assert(thd.lex->sql_command == SQLCOM_XA_COMMIT ||
+         thd.lex->sql_command == SQLCOM_XA_ROLLBACK);
 
-  if (get_xa_opt(*thd) == XA_ONE_PHASE) return 0;
+  if (get_xa_opt(thd) == XA_ONE_PHASE) return 0;
 
-  auto xid_state = thd->get_transaction()->xid_state();
+  auto xid_state = thd.get_transaction()->xid_state();
   if (!xid_state->is_binlogged())
     return 0;  // nothing was really logged at prepare
 
-  if (thd->is_error() && DBUG_EVALUATE_IF("simulate_xa_rm_error", 0, 1))
+  if (thd.is_error() && DBUG_EVALUATE_IF("simulate_xa_rm_error", 0, 1))
     return 0;  // don't binlog if there are some errors.
 
   auto xid_to_write = xid_state->get_xid();
   assert(xid_to_write != nullptr);
   assert(!xid_to_write->is_null() ||
-         !(thd->variables.option_bits & OPTION_BIN_LOG));
+         !(thd.variables.option_bits & OPTION_BIN_LOG));
 
   std::ostringstream oss;
   oss << "XA "
-      << (thd->lex->sql_command == SQLCOM_XA_COMMIT ? "COMMIT" : "ROLLBACK")
+      << (thd.lex->sql_command == SQLCOM_XA_COMMIT ? "COMMIT" : "ROLLBACK")
       << " " << *xid_to_write << std::flush;
   auto query = oss.str();
-  Query_log_event qinfo(thd, query.data(), query.length(), false, true, true, 0,
-                        false);
+  Query_log_event qinfo(&thd, query.data(), query.length(), false, true, true,
+                        0, false);
   return this->write_event(&qinfo);
 }
 
-bool MYSQL_BIN_LOG::write_incident_commit(THD *thd,
+bool MYSQL_BIN_LOG::write_incident_commit(THD &thd,
                                           std::string_view incident_message) {
   DBUG_TRACE;
   if (incident_message.empty()) return true;
 
-  if (thd->binlog_setup_trx_data()) return true;
+  if (thd.binlog_setup_trx_data()) return true;
 
-  binlog_cache_data *const cache = &thd_get_cache_mngr(*thd)->trx_cache;
+  binlog_cache_data *const cache = &thd_get_cache_mngr(thd)->trx_cache;
 
   // Mark the transaction as having an incident
   cache->set_incident(incident_message);
@@ -2585,9 +2585,9 @@ bool MYSQL_BIN_LOG::write_incident_commit(THD *thd,
   // Write a dummy event to form the transaction which will be committed, this
   // event will never end up in the binlog since cache is marked as having an
   // incident and thus it will be replaced with an Incident_log_event
-  Query_log_event qinfo(thd, STRING_WITH_LEN("INCIDENT"), true, false, true, 0,
+  Query_log_event qinfo(&thd, STRING_WITH_LEN("INCIDENT"), true, false, true, 0,
                         true);
-  if (cache->write_event(&qinfo) || commit(*thd, true)) return true;
+  if (cache->write_event(&qinfo) || commit(thd, true)) return true;
 
   return false;
 }
@@ -2696,7 +2696,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
 
     is_empty = !xs->is_binlogged();
 
-    if ((error = this->write_xa_to_cache(&thd)) != 0) goto end;
+    if ((error = this->write_xa_to_cache(thd)) != 0) goto end;
 
     cache_mngr = thd_get_cache_mngr(thd);
   } else if (thd.lex->sql_command != SQLCOM_ROLLBACK_TO_SAVEPOINT)
@@ -7128,7 +7128,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
       SQLCOM_XA_COMMIT) {  // XA commit must be written to the binary log prior
                            // to retrieving cache manager
     DBUG_EXECUTE_IF("simulate_xa_commit_log_abort", { return RESULT_ABORTED; });
-    if (this->write_xa_to_cache(&thd)) return RESULT_ABORTED;
+    if (this->write_xa_to_cache(thd)) return RESULT_ABORTED;
   }
 
   auto *cache_mngr = thd_get_cache_mngr(thd);

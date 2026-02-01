@@ -260,5 +260,5 @@ void injector::free_instance() {
 }
 
 int injector::record_incident(THD *thd, std::string_view message) {
-  return mysql_bin_log.write_incident_commit(thd, message);
+  return mysql_bin_log.write_incident_commit(*thd, message);
 }
