@@ -2299,7 +2299,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       thd->lex->add_to_query_tables(&table_list);
       if (is_infoschema_db(table_list.db, table_list.db_length)) {
         ST_SCHEMA_TABLE *schema_table =
-            find_schema_table(thd, table_list.alias);
+            find_schema_table(*thd, table_list.alias);
         if (schema_table) table_list.schema_table = schema_table;
       }
       if (!(fields =
@@ -6160,7 +6160,7 @@ Table_ref *Query_block::add_table_to_list(
           return nullptr;
       }
     } else {
-      schema_table = find_schema_table(thd, ptr->table_name);
+      schema_table = find_schema_table(*thd, ptr->table_name);
       /*
         Report an error
           if hidden schema table name is used in the statement other than

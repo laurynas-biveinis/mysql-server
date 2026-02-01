@@ -5082,9 +5082,9 @@ static bool find_schema_table_in_plugin(THD *, plugin_ref plugin,
     #   pointer to 'schema_tables' element
 */
 
-ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name) {
+ST_SCHEMA_TABLE *find_schema_table(THD &thd, const char *table_name) {
   schema_table_ref schema_table_a;
-  ST_SCHEMA_TABLE *schema_table = schema_tables;
+  auto *schema_table = schema_tables;
   DBUG_TRACE;
 
   for (; schema_table->table_name; schema_table++) {
@@ -5094,7 +5094,7 @@ ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name) {
   }
 
   schema_table_a.table_name = table_name;
-  if (plugin_foreach(thd, find_schema_table_in_plugin,
+  if (plugin_foreach(&thd, find_schema_table_in_plugin,
                      MYSQL_INFORMATION_SCHEMA_PLUGIN, &schema_table_a))
     return schema_table_a.schema_table;
 

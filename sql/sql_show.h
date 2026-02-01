@@ -117,7 +117,7 @@ void initialize_information_schema_acl();
 bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
                      const LEX_CSTRING &table_name);
 
-ST_SCHEMA_TABLE *find_schema_table(THD *thd, const char *table_name);
+ST_SCHEMA_TABLE *find_schema_table(THD &thd, const char *table_name);
 ST_SCHEMA_TABLE *get_schema_table(enum enum_schema_tables schema_table_idx);
 bool make_schema_query_block(THD &thd, Query_block *sel,
                              enum enum_schema_tables schema_table_idx);
