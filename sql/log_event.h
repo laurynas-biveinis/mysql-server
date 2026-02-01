@@ -3864,7 +3864,7 @@ class Heartbeat_log_event_v2 : public mysql::binlog::event::Heartbeat_event_v2,
    with Query-log-event into an array to execute
    them once the fate of the Query is determined for execution.
 */
-bool slave_execute_deferred_events(THD *thd);
+bool slave_execute_deferred_events(THD &thd);
 #endif
 
 int append_query_string(const THD *thd, const CHARSET_INFO *csinfo,

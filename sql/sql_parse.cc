@@ -3278,7 +3278,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
     /*
        Execute deferred events first
     */
-    if (slave_execute_deferred_events(thd)) return -1;
+    if (slave_execute_deferred_events(*thd)) return -1;
 
     const int ret = launch_hook_trans_begin(thd, all_tables);
     if (ret) {

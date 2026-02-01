@@ -5876,9 +5876,9 @@ Log_event::enum_skip_reason Rand_log_event::do_shall_skip(Relay_log_info *rli) {
 
    @return false on success, true if a failure in an event applying occurred.
 */
-bool slave_execute_deferred_events(THD *thd) {
+bool slave_execute_deferred_events(THD &thd) {
   bool res = false;
-  Relay_log_info *rli = thd->rli_slave;
+  auto *rli = thd.rli_slave;
 
   assert(rli && (!rli->deferred_events_collecting || rli->deferred_events));
 
