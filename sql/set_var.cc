@@ -551,7 +551,7 @@ Item *sys_var::copy_value(THD *thd) {
 
   @retval         true on error, false otherwise (warning or ok)
  */
-bool throw_bounds_warning(THD *thd, const char *name, bool fixed,
+bool throw_bounds_warning(THD &thd, const char *name, bool fixed,
                           bool is_unsigned, longlong v) {
   if (fixed) {
     char buf[22];
@@ -561,31 +561,31 @@ bool throw_bounds_warning(THD *thd, const char *name, bool fixed,
     else
       llstr(v, buf);
 
-    if (thd->variables.sql_mode & MODE_STRICT_ALL_TABLES) {
+    if (thd.variables.sql_mode & MODE_STRICT_ALL_TABLES) {
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
-                        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
+                        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }
   return false;
 }
 
-bool throw_bounds_warning(THD *thd, const char *name, bool fixed, double v) {
+bool throw_bounds_warning(THD &thd, const char *name, bool fixed, double v) {
   if (fixed) {
     char buf[64];
 
     my_gcvt(v, MY_GCVT_ARG_DOUBLE, static_cast<int>(sizeof(buf)) - 1, buf,
             nullptr);
 
-    if (thd->variables.sql_mode & MODE_STRICT_ALL_TABLES) {
+    if (thd.variables.sql_mode & MODE_STRICT_ALL_TABLES) {
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
-                        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
+                        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }
   return false;
 }

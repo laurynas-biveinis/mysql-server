@@ -622,7 +622,7 @@ int check_func_int(THD *thd, SYS_VAR *var, void *save, st_mysql_value *value) {
     *(int *)save = (int)getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -643,7 +643,7 @@ int check_func_long(THD *thd, SYS_VAR *var, void *save, st_mysql_value *value) {
     *(long *)save = (long)getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -665,7 +665,7 @@ int check_func_longlong(THD *thd, SYS_VAR *var, void *save,
     *(longlong *)save = getopt_ll_limit_value(val, &options, &fixed2);
   }
 
-  return throw_bounds_warning(thd, var->name, fixed1 || fixed2,
+  return throw_bounds_warning(*thd, var->name, fixed1 || fixed2,
                               value->is_unsigned(value), orig);
 }
 
@@ -753,7 +753,7 @@ int check_func_double(THD *thd, SYS_VAR *var, void *save,
   plugin_opt_set_limits(&option, var);
   *(double *)save = getopt_double_limit_value(v, &option, &fixed);
 
-  return throw_bounds_warning(thd, var->name, fixed, v);
+  return throw_bounds_warning(*thd, var->name, fixed, v);
 }
 
 void update_func_bool(THD *, SYS_VAR *, void *tgt, const void *save) {

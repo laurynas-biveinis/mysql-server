@@ -294,7 +294,7 @@ class Sys_var_integer : public sys_var {
     }
 
     return throw_bounds_warning(
-        thd, name.str, var->save_result.ulonglong_value != (ulonglong)v,
+        *thd, name.str, var->save_result.ulonglong_value != (ulonglong)v,
         var->value->unsigned_flag, v);
   }
   bool session_update(THD *thd, set_var *var) override {
@@ -1419,7 +1419,7 @@ class Sys_var_double : public sys_var {
     var->save_result.double_value =
         getopt_double_limit_value(v, &option, &fixed);
 
-    return throw_bounds_warning(thd, name.str, fixed, v);
+    return throw_bounds_warning(*thd, name.str, fixed, v);
   }
   bool session_update(THD *thd, set_var *var) override {
     session_var(thd, double) = var->save_result.double_value;
