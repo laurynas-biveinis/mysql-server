@@ -1439,7 +1439,7 @@ int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
     thd->lex->unit->set_prepared();
     if (!thd->stmt_arena->is_regular()) thd->lex->save_cmd_properties(thd);
   }
-  if (opened && lock_tables(thd, lex->query_tables, lex->table_count, 0)) {
+  if (opened && lock_tables(*thd, lex->query_tables, lex->table_count, 0)) {
     error = 1;
     goto err;
   }

@@ -14492,7 +14492,7 @@ static bool mysql_inplace_alter_table(
   }
 
   // It's now safe to take the table level lock.
-  if (lock_tables(thd, table_list, alter_ctx->tables_opened, 0)) goto cleanup;
+  if (lock_tables(*thd, table_list, alter_ctx->tables_opened, 0)) goto cleanup;
 
   if (alter_ctx->error_if_not_empty) {
     /*
@@ -16750,7 +16750,7 @@ static bool simple_rename_or_index_change(
       return true;
 
     // It's now safe to take the table level lock.
-    if (lock_tables(thd, table_list, alter_ctx->tables_opened, 0)) return true;
+    if (lock_tables(*thd, table_list, alter_ctx->tables_opened, 0)) return true;
 
     if (keys_onoff == Alter_info::ENABLE) {
       DEBUG_SYNC(thd, "alter_table_enable_indexes");
@@ -18682,7 +18682,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     */
 
     // It's now safe to take the table level lock.
-    if (lock_tables(thd, table_list, alter_ctx.tables_opened, 0))
+    if (lock_tables(*thd, table_list, alter_ctx.tables_opened, 0))
       goto err_new_table_cleanup;
   }
 

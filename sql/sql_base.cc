@@ -6887,7 +6887,7 @@ bool open_and_lock_tables(THD *thd, Table_ref *tables, uint flags,
     thd->set_proc_info(old_proc_info);
   });
 
-  if (lock_tables(thd, tables, counter, flags)) goto err;
+  if (lock_tables(*thd, tables, counter, flags)) goto err;
 
   return false;
 err:
@@ -7264,7 +7264,7 @@ static void mark_real_tables_as_free_for_reuse(Table_ref *table_list) {
   @retval true          A lock wait timeout, deadlock or out of memory.
 */
 
-bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
+bool lock_tables(THD &thd, Table_ref *tables, uint count, uint flags) {
   Table_ref *table;
 
   DBUG_TRACE;
@@ -7272,42 +7272,42 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     We can't meet statement requiring prelocking if we already
     in prelocked mode.
   */
-  assert(thd->locked_tables_mode <= LTM_LOCK_TABLES ||
-         !thd->lex->requires_prelocking());
+  assert(thd.locked_tables_mode <= LTM_LOCK_TABLES ||
+         !thd.lex->requires_prelocking());
 
   /*
     lock_tables() should not be called if this statement has
     already locked its tables.
   */
-  assert(thd->lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
+  assert(thd.lex->lock_tables_state == Query_tables_list::LTS_NOT_LOCKED);
 
-  if (!tables && !thd->lex->requires_prelocking()) {
+  if (!tables && !thd.lex->requires_prelocking()) {
     /*
       Even though we are not really locking any tables mark this
       statement as one that has locked its tables, so we won't
       call this function second time for the same execution of
       the same statement.
     */
-    thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
-    const int ret = thd->decide_logging_format(tables);
+    thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+    const int ret = thd.decide_logging_format(tables);
     return ret;
   }
 
   /*
-    Check for thd->locked_tables_mode to avoid a redundant
+    Check for thd.locked_tables_mode to avoid a redundant
     and harmful attempt to lock the already locked tables again.
-    Checking for thd->lock is not enough in some situations. For example,
+    Checking for thd.lock is not enough in some situations. For example,
     if a stored function contains
     "drop table t3; create temporary t3 ..; insert into t3 ...;"
-    thd->lock may be 0 after drop tables, whereas locked_tables_mode
+    thd.lock may be 0 after drop tables, whereas locked_tables_mode
     is still on. In this situation an attempt to lock temporary
     table t3 will lead to a memory leak.
   */
-  if (!thd->locked_tables_mode) {
-    assert(thd->lock == nullptr);  // You must lock everything at once
+  if (!thd.locked_tables_mode) {
+    assert(thd.lock == nullptr);  // You must lock everything at once
     TABLE **start, **ptr;
 
-    if (!(ptr = start = (TABLE **)thd->alloc(sizeof(TABLE *) * count)))
+    if (!(ptr = start = (TABLE **)thd.alloc(sizeof(TABLE *) * count)))
       return true;
     for (table = tables; table; table = table->next_global) {
       if (!table->is_placeholder() &&
@@ -7350,17 +7350,17 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       }
     }
 
-    DEBUG_SYNC(thd, "before_lock_tables_takes_lock");
+    DEBUG_SYNC(&thd, "before_lock_tables_takes_lock");
 
-    if (!(thd->lock =
-              mysql_lock_tables(*thd, start, (uint)(ptr - start), flags)))
+    if (!(thd.lock =
+              mysql_lock_tables(thd, start, (uint)(ptr - start), flags)))
       return true;
 
-    DEBUG_SYNC(thd, "after_lock_tables_takes_lock");
+    DEBUG_SYNC(&thd, "after_lock_tables_takes_lock");
 
-    if (thd->lex->requires_prelocking() &&
-        thd->lex->sql_command != SQLCOM_LOCK_TABLES) {
-      Table_ref *first_not_own = thd->lex->first_not_own_table();
+    if (thd.lex->requires_prelocking() &&
+        thd.lex->sql_command != SQLCOM_LOCK_TABLES) {
+      auto *first_not_own = thd.lex->first_not_own_table();
       /*
         We just have done implicit LOCK TABLES, and now we have
         to emulate first open_and_lock_tables() after it.
@@ -7375,10 +7375,10 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       for (table = tables; table && table != first_not_own;
            table = table->next_global) {
         if (!table->is_placeholder()) {
-          table->table->query_id = thd->query_id;
-          if (check_lock_and_start_stmt(*thd, thd->lex, table)) {
-            mysql_unlock_tables(*thd, thd->lock);
-            thd->lock = nullptr;
+          table->table->query_id = thd.query_id;
+          if (check_lock_and_start_stmt(thd, thd.lex, table)) {
+            mysql_unlock_tables(thd, thd.lock);
+            thd.lock = nullptr;
             return true;
           }
         }
@@ -7389,7 +7389,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       */
       mark_real_tables_as_free_for_reuse(first_not_own);
       DBUG_PRINT("info", ("locked_tables_mode= LTM_PRELOCKED"));
-      thd->enter_locked_tables_mode(LTM_PRELOCKED);
+      thd.enter_locked_tables_mode(LTM_PRELOCKED);
     }
   } else {
     /*
@@ -7407,18 +7407,18 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
             should be adjusted to not to call ha_external_lock in sub-statement
             mode (similar to how code in close_thread_table() behaves).
     */
-    if (in_LTM(*thd)) {
+    if (in_LTM(thd)) {
       for (table = tables; table; table = table->next_global) {
-        TABLE *tbl = table->table;
+        auto *tbl = table->table;
         if (tbl && belongs_to_dd_table(table)) {
           assert(tbl->file->get_lock_type() == F_UNLCK);
           tbl->file->init_table_handle_for_HANDLER();
-          tbl->file->ha_external_lock(thd, F_RDLCK);
+          tbl->file->ha_external_lock(&thd, F_RDLCK);
         }
       }
     }
 
-    Table_ref *first_not_own = thd->lex->first_not_own_table();
+    auto *first_not_own = thd.lex->first_not_own_table();
     /*
       When open_and_lock_tables() is called for a single table out of
       a table list, the 'next_global' chain is temporarily broken. We
@@ -7435,9 +7435,9 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         In a stored function or trigger we should ensure that we won't change
         a table that is already used by the calling statement.
       */
-      if (thd->locked_tables_mode >= LTM_PRELOCKED &&
+      if (thd.locked_tables_mode >= LTM_PRELOCKED &&
           table->lock_descriptor().type >= TL_WRITE_ALLOW_WRITE) {
-        for (TABLE *opentab = thd->open_tables; opentab;
+        for (TABLE *opentab = thd.open_tables; opentab;
              opentab = opentab->next) {
           if (table->table->s == opentab->s && opentab->query_id &&
               table->table->query_id != opentab->query_id) {
@@ -7448,7 +7448,7 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
         }
       }
 
-      if (check_lock_and_start_stmt(*thd, thd->lex, table)) {
+      if (check_lock_and_start_stmt(thd, thd.lex, table)) {
         return true;
       }
     }
@@ -7457,11 +7457,11 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
       prelocking, we should mark all "additional" tables as free for use
       and enter prelocked mode.
     */
-    if (thd->lex->requires_prelocking()) {
+    if (thd.lex->requires_prelocking()) {
       mark_real_tables_as_free_for_reuse(first_not_own);
       DBUG_PRINT("info",
-                 ("thd->locked_tables_mode= LTM_PRELOCKED_UNDER_LOCK_TABLES"));
-      thd->locked_tables_mode = LTM_PRELOCKED_UNDER_LOCK_TABLES;
+                 ("thd.locked_tables_mode= LTM_PRELOCKED_UNDER_LOCK_TABLES"));
+      thd.locked_tables_mode = LTM_PRELOCKED_UNDER_LOCK_TABLES;
     }
   }
 
@@ -7470,9 +7470,9 @@ bool lock_tables(THD *thd, Table_ref *tables, uint count, uint flags) {
     of Query_tables_list::lock_tables_state we treat any
     statement which passes through lock_tables() as such.
   */
-  thd->lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
+  thd.lex->lock_tables_state = Query_tables_list::LTS_LOCKED;
 
-  const int ret = thd->decide_logging_format(tables);
+  const int ret = thd.decide_logging_format(tables);
   return ret;
 }
 
@@ -10780,7 +10780,7 @@ bool open_trans_system_tables_for_read(THD &thd, Table_ref *table_list) {
 
   // Lock the tables.
 
-  if (lock_tables(&thd, table_list, counter, flags)) {
+  if (lock_tables(thd, table_list, counter, flags)) {
     thd.end_attachable_transaction();
     return true;
   }

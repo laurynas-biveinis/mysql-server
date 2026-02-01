@@ -359,7 +359,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
           partition_name->c_ptr(), partition_name->length()))
     return true;
 
-  if (lock_tables(thd, table_list, table_counter, 0)) return true;
+  if (lock_tables(*thd, table_list, table_counter, 0)) return true;
 
   THD_STAGE_INFO(thd, stage_verifying_table);
 
@@ -741,7 +741,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
       }
     }
   } else {
-    if (lock_tables(thd, first_table, table_counter, 0)) return true;
+    if (lock_tables(*thd, first_table, table_counter, 0)) return true;
 
     tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, first_table->db,
                      first_table->table_name, false);

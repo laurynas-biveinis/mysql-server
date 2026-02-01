@@ -110,7 +110,7 @@ static bool populate_table(THD &thd, LEX *lex) {
   */
   if (unit->query_result()->create_table_for_query_block(&thd)) return true;
 
-  if (lock_tables(&thd, lex->query_tables, lex->table_count, 0)) return true;
+  if (lock_tables(thd, lex->query_tables, lex->table_count, 0)) return true;
 
   if (unit->optimize(&thd, nullptr, /*finalize_access_paths=*/true)) return true;
 
