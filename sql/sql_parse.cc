@@ -3025,9 +3025,9 @@ bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   @retval true        Error
 */
 
-int mysql_execute_command(THD *thd, bool first_level) {
+int mysql_execute_command(THD &thd, bool first_level) {
   int res = false;
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
   Query_block *const query_block = lex->query_block;
   /* first table of first Query_block */
@@ -3036,22 +3036,22 @@ int mysql_execute_command(THD *thd, bool first_level) {
   Table_ref *all_tables;
   // keep GTID violation state in order to roll it back on statement failure
   const bool gtid_consistency_violation_state =
-      thd->has_gtid_consistency_violation;
+      thd.has_gtid_consistency_violation;
   assert(query_block->master_query_expression() == lex->unit);
   DBUG_TRACE;
   /* EXPLAIN OTHER isn't explainable command, but can have describe flag. */
   assert(!lex->is_explain() || is_explainable_query(lex->sql_command) ||
          lex->sql_command == SQLCOM_EXPLAIN_OTHER);
 
-  assert(!thd->m_transactional_ddl.inited() ||
-         thd->in_active_multi_stmt_transaction());
+  assert(!thd.m_transactional_ddl.inited() ||
+         thd.in_active_multi_stmt_transaction());
 
   bool early_error_on_rep_command{false};
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_execute_command");
 
   if (!first_level) {
-    DEBUG_SYNC(thd, "execute_command_next_level");
+    DEBUG_SYNC(&thd, "execute_command_next_level");
   }
 
   /*
@@ -3060,17 +3060,17 @@ int mysql_execute_command(THD *thd, bool first_level) {
     BINLOG INSERT, COMMIT or ROLLBACK command.
     TODO: Should we really check name of table when we cable BINLOG INSERT ?
   */
-  if (thd->m_transactional_ddl.inited() && lex->sql_command != SQLCOM_COMMIT &&
+  if (thd.m_transactional_ddl.inited() && lex->sql_command != SQLCOM_COMMIT &&
       lex->sql_command != SQLCOM_ROLLBACK &&
       lex->sql_command != SQLCOM_BINLOG_BASE64_EVENT) {
     my_error(ER_STATEMENT_NOT_ALLOWED_AFTER_START_TRANSACTION, MYF(0));
-    binlog_gtid_end_transaction(*thd);
+    binlog_gtid_end_transaction(thd);
     return 1;
   }
 
-  thd->work_part_info = nullptr;
+  thd.work_part_info = nullptr;
 
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED))
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED))
     lex->add_statement_options(OPTION_NO_CONST_TABLES);
 
   /*
@@ -3079,17 +3079,17 @@ int mysql_execute_command(THD *thd, bool first_level) {
     the next statement transaction rollback request should be fulfilled
     already.
   */
-  assert(!thd->transaction_rollback_request || thd->in_sub_stmt);
+  assert(!thd.transaction_rollback_request || thd.in_sub_stmt);
 
   char saved_schema_name_buf[NAME_LEN + 1];
   LEX_STRING saved_schema_name{saved_schema_name_buf,
                                sizeof(saved_schema_name_buf)};
   bool cur_db_changed = false;
   if (lex->is_explain() && lex->explain_format->is_explain_for_schema() &&
-      mysql_opt_change_db(*thd, lex->explain_format->m_schema_name_for_explain,
+      mysql_opt_change_db(thd, lex->explain_format->m_schema_name_for_explain,
                           &saved_schema_name, false, &cur_db_changed)) {
     /* purecov: begin inspected */
-    binlog_gtid_end_transaction(*thd);
+    binlog_gtid_end_transaction(thd);
     return 1;
     /* purecov: end */
   }
@@ -3116,33 +3116,33 @@ int mysql_execute_command(THD *thd, bool first_level) {
   query_block->context.resolve_in_table_list_only(
       query_block->get_table_list());
 
-  thd->get_stmt_da()->reset_diagnostics_area();
-  if ((thd->lex->keep_diagnostics != DA_KEEP_PARSE_ERROR) &&
-      (thd->lex->keep_diagnostics != DA_KEEP_DIAGNOSTICS)) {
+  thd.get_stmt_da()->reset_diagnostics_area();
+  if ((thd.lex->keep_diagnostics != DA_KEEP_PARSE_ERROR) &&
+      (thd.lex->keep_diagnostics != DA_KEEP_DIAGNOSTICS)) {
     /*
       No parse errors, and it's not a diagnostic statement:
       remove the sql conditions from the DA!
       For diagnostic statements we need to keep the conditions
       around so we can inspec them.
     */
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd.get_stmt_da()->reset_condition_info(&thd);
   }
 
-  if (thd->resource_group_ctx()->m_warn != 0) {
-    auto res_grp_name = thd->resource_group_ctx()->m_switch_resource_group_str;
-    switch (thd->resource_group_ctx()->m_warn) {
+  if (thd.resource_group_ctx()->m_warn != 0) {
+    auto res_grp_name = thd.resource_group_ctx()->m_switch_resource_group_str;
+    switch (thd.resource_group_ctx()->m_warn) {
       case WARN_RESOURCE_GROUP_UNSUPPORTED: {
         auto res_grp_mgr = resourcegroups::Resource_group_mgr::instance();
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_FEATURE_UNSUPPORTED,
-                            ER_THD(thd, ER_FEATURE_UNSUPPORTED),
+                            ER_THD(&thd, ER_FEATURE_UNSUPPORTED),
                             "Resource groups", res_grp_mgr->unsupport_reason());
         break;
       }
       case WARN_RESOURCE_GROUP_UNSUPPORTED_HINT:
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_UNSUPPORTED_HINT,
-                            ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
+                            ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
                             "Subquery or Stored procedure or Trigger");
         break;
       case WARN_RESOURCE_GROUP_TYPE_MISMATCH: {
@@ -3155,9 +3155,9 @@ int mysql_execute_command(THD *thd, bool first_level) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
         pfs_thread_id = PSI_THREAD_CALL(get_current_thread_internal_id)();
 #endif  // HAVE_PSI_THREAD_INTERFACE
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_RESOURCE_GROUP_BIND_FAILED,
-                            ER_THD(thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                            ER_THD(&thd, ER_RESOURCE_GROUP_BIND_FAILED),
                             res_grp_name, pfs_thread_id,
                             "System resource group can't be bound"
                             " with a session thread");
@@ -3165,27 +3165,27 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
       case WARN_RESOURCE_GROUP_NOT_EXISTS:
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_RESOURCE_GROUP_NOT_EXISTS,
-            ER_THD(thd, ER_RESOURCE_GROUP_NOT_EXISTS), res_grp_name);
+            &thd, Sql_condition::SL_WARNING, ER_RESOURCE_GROUP_NOT_EXISTS,
+            ER_THD(&thd, ER_RESOURCE_GROUP_NOT_EXISTS), res_grp_name);
         break;
       case WARN_RESOURCE_GROUP_ACCESS_DENIED:
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_SPECIFIC_ACCESS_DENIED_ERROR,
-                            ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED_ERROR),
+                            ER_THD(&thd, ER_SPECIFIC_ACCESS_DENIED_ERROR),
                             "SUPER OR RESOURCE_GROUP_ADMIN OR "
                             "RESOURCE_GROUP_USER");
     }
-    thd->resource_group_ctx()->m_warn = 0;
+    thd.resource_group_ctx()->m_warn = 0;
     res_grp_name[0] = '\0';
   }
 
-  if (unlikely(thd->get_protocol()->has_client_capability(CLIENT_NO_SCHEMA))) {
-    push_warning(thd, ER_WARN_DEPRECATED_CLIENT_NO_SCHEMA_OPTION);
+  if (unlikely(thd.get_protocol()->has_client_capability(CLIENT_NO_SCHEMA))) {
+    push_warning(&thd, ER_WARN_DEPRECATED_CLIENT_NO_SCHEMA_OPTION);
   }
 
-  if (unlikely(thd->slave_thread)) {
-    if (!check_database_filters(*thd, thd->db().str, lex->sql_command)) {
-      binlog_gtid_end_transaction(*thd);
+  if (unlikely(thd.slave_thread)) {
+    if (!check_database_filters(thd, thd.db().str, lex->sql_command)) {
+      binlog_gtid_end_transaction(thd);
       return 0;
     }
 
@@ -3195,7 +3195,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         before checking slave filter rules.
       */
       Table_ref *trigger_table = nullptr;
-      (void)get_table_for_trigger(*thd, lex->spname->m_db, lex->spname->m_name,
+      (void)get_table_for_trigger(thd, lex->spname->m_db, lex->spname->m_name,
                                   true, &trigger_table);
       if (trigger_table != nullptr) {
         lex->add_to_query_tables(trigger_table);
@@ -3208,7 +3208,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           according to slave filtering rules.
           Returning success without producing any errors in this case.
         */
-        binlog_gtid_end_transaction(*thd);
+        binlog_gtid_end_transaction(thd);
         return 0;
       }
 
@@ -3219,19 +3219,19 @@ int mysql_execute_command(THD *thd, bool first_level) {
     /*
       For fix of BUG#37051, the master stores the table map for update
       in the Query_log_event, and the value is assigned to
-      thd->table_map_for_update before executing the update
+      thd.table_map_for_update before executing the update
       query.
 
-      If thd->table_map_for_update is set, then we are
+      If thd.table_map_for_update is set, then we are
       replicating from a new master, we can use this value to apply
       filter rules without opening all the tables. However If
-      thd->table_map_for_update is not set, then we are
+      thd.table_map_for_update is not set, then we are
       replicating from an old master, so we just skip this and
       continue with the old method. And of course, the bug would still
       exist for old masters.
     */
-    if (lex->sql_command == SQLCOM_UPDATE_MULTI && thd->table_map_for_update) {
-      const table_map table_map_for_update = thd->table_map_for_update;
+    if (lex->sql_command == SQLCOM_UPDATE_MULTI && thd.table_map_for_update) {
+      const table_map table_map_for_update = thd.table_map_for_update;
       uint nr = 0;
       Table_ref *table;
       for (table = all_tables; table; table = table->next_global, nr++) {
@@ -3241,10 +3241,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
           table->updating = false;
       }
 
-      if (all_tables_not_ok(*thd, all_tables)) {
+      if (all_tables_not_ok(thd, all_tables)) {
         /* we warn the slave SQL thread */
         my_error(ER_REPLICA_IGNORED_TABLE, MYF(0));
-        binlog_gtid_end_transaction(*thd);
+        binlog_gtid_end_transaction(thd);
         return 0;
       }
 
@@ -3269,25 +3269,25 @@ int mysql_execute_command(THD *thd, bool first_level) {
         !(lex->sql_command == SQLCOM_SET_OPTION) &&
         !(lex->sql_command == SQLCOM_DROP_TABLE && lex->drop_temporary &&
           lex->drop_if_exists) &&
-        all_tables_not_ok(*thd, all_tables)) {
+        all_tables_not_ok(thd, all_tables)) {
       /* we warn the slave SQL thread */
       my_error(ER_REPLICA_IGNORED_TABLE, MYF(0));
-      binlog_gtid_end_transaction(*thd);
+      binlog_gtid_end_transaction(thd);
       return 0;
     }
     /*
        Execute deferred events first
     */
-    if (slave_execute_deferred_events(*thd)) return -1;
+    if (slave_execute_deferred_events(thd)) return -1;
 
-    const int ret = launch_hook_trans_begin(thd, all_tables);
+    const int ret = launch_hook_trans_begin(&thd, all_tables);
     if (ret) {
       my_error(ret, MYF(0));
       return -1;
     }
 
   } else {
-    const int ret = launch_hook_trans_begin(thd, all_tables);
+    const int ret = launch_hook_trans_begin(&thd, all_tables);
     if (ret) {
       my_error(ret, MYF(0));
       return -1;
@@ -3297,42 +3297,42 @@ int mysql_execute_command(THD *thd, bool first_level) {
       When option readonly is set deny operations which change non-temporary
       tables. Except for the replication thread and the 'super' users.
     */
-    if (deny_updates_if_read_only_option(*thd, all_tables)) {
-      err_readonly(*thd);
+    if (deny_updates_if_read_only_option(thd, all_tables)) {
+      err_readonly(thd);
       return -1;
     }
   } /* endif unlikely slave */
 
-  thd->status_var.com_stat[lex->sql_command]++;
-  global_aggregated_stats.get_shard(thd->thread_id())
+  thd.status_var.com_stat[lex->sql_command]++;
+  global_aggregated_stats.get_shard(thd.thread_id())
       .com_stat[lex->sql_command]++;
 
-  Opt_trace_start ots(thd, all_tables, lex->sql_command, &lex->var_list,
-                      thd->query().str, thd->query().length, nullptr,
-                      thd->variables.character_set_client);
+  Opt_trace_start ots(&thd, all_tables, lex->sql_command, &lex->var_list,
+                      thd.query().str, thd.query().length, nullptr,
+                      thd.variables.character_set_client);
 
-  const Opt_trace_object trace_command(&thd->opt_trace);
-  const Opt_trace_array trace_command_steps(&thd->opt_trace, "steps");
+  const Opt_trace_object trace_command(&thd.opt_trace);
+  const Opt_trace_array trace_command_steps(&thd.opt_trace, "steps");
 
   if (lex->m_sql_cmd && lex->m_sql_cmd->owner())
-    lex->m_sql_cmd->owner()->trace_parameter_types(thd);
+    lex->m_sql_cmd->owner()->trace_parameter_types(&thd);
 
-  assert(thd->get_transaction()->cannot_safely_rollback(
+  assert(thd.get_transaction()->cannot_safely_rollback(
              Transaction_ctx::STMT) == false);
 
-  switch (gtid_pre_statement_checks(thd)) {
+  switch (gtid_pre_statement_checks(&thd)) {
     case GTID_STATEMENT_EXECUTE:
       break;
     case GTID_STATEMENT_CANCEL:
       return -1;
     case GTID_STATEMENT_SKIP:
-      my_ok(*thd);
-      binlog_gtid_end_transaction(*thd);
+      my_ok(thd);
+      binlog_gtid_end_transaction(thd);
       return 0;
   }
 
-  if (check_and_report_require_row_format_violation(*thd) ||
-      run_post_replication_filters_actions(*thd))
+  if (check_and_report_require_row_format_violation(thd) ||
+      run_post_replication_filters_actions(thd))
     return -1;
 
   /*
@@ -3341,34 +3341,34 @@ int mysql_execute_command(THD *thd, bool first_level) {
     not run in it's own transaction it may simply never appear on
     the slave in case the outside transaction rolls back.
   */
-  if (stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_BEGIN)) {
+  if (stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_BEGIN)) {
     /*
       Note that this should never happen inside of stored functions
       or triggers as all such statements prohibited there.
     */
-    assert(!thd->in_sub_stmt);
+    assert(!thd.in_sub_stmt);
     /* Statement transaction still should not be started. */
-    assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
+    assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
 
     /*
       Implicit commit is not allowed with an active XA transaction.
       In this case we should not release metadata locks as the XA transaction
       will not be rolled back. Therefore we simply return here.
     */
-    if (trans_check_state(*thd)) return -1;
+    if (trans_check_state(thd)) return -1;
 
     /* Commit the normal transaction if one is active. */
-    if (trans_commit_implicit(*thd)) return -1;
+    if (trans_commit_implicit(thd)) return -1;
     /* Release metadata locks acquired in this transaction. */
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
   }
 
-  DEBUG_SYNC(thd, "after_implicit_pre_commit");
+  DEBUG_SYNC(&thd, "after_implicit_pre_commit");
 
-  if (gtid_pre_statement_post_implicit_commit_checks(*thd)) return -1;
+  if (gtid_pre_statement_post_implicit_commit_checks(thd)) return -1;
 
   if (mysql_event_tracking_query_notify(
-          thd,
+          &thd,
           first_level ? EVENT_TRACKING_QUERY_START
                       : EVENT_TRACKING_QUERY_NESTED_START,
           first_level ? "EVENT_TRACKING_QUERY_START"
@@ -3378,7 +3378,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
 #ifndef NDEBUG
   if (lex->sql_command != SQLCOM_SET_OPTION)
-    DEBUG_SYNC(thd, "before_execute_sql_command");
+    DEBUG_SYNC(&thd, "before_execute_sql_command");
 #endif
 
   /*
@@ -3386,9 +3386,9 @@ int mysql_execute_command(THD *thd, bool first_level) {
     Disable binlog so that the BEGIN is not logged in binlog.
    */
   if (lex->create_info && lex->create_info->m_transactional_ddl &&
-      !thd->slave_thread) {
-    const Disable_binlog_guard binlog_guard(thd);
-    if (trans_begin(*thd, MYSQL_START_TRANS_OPT_READ_WRITE)) return true;
+      !thd.slave_thread) {
+    const Disable_binlog_guard binlog_guard(&thd);
+    if (trans_begin(thd, MYSQL_START_TRANS_OPT_READ_WRITE)) return true;
   }
 
   /*
@@ -3397,8 +3397,8 @@ int mysql_execute_command(THD *thd, bool first_level) {
     closed after being updated.
   */
   const Disable_autocommit_guard autocommit_guard(
-      sqlcom_needs_autocommit_off(lex) && !thd->is_plugin_fake_ddl() ? thd
-                                                                     : nullptr);
+      sqlcom_needs_autocommit_off(lex) && !thd.is_plugin_fake_ddl() ? &thd
+                                                                    : nullptr);
 
   /*
     Check if we are in a read-only transaction and we're trying to
@@ -3406,7 +3406,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
     Note that this check is done after any implicit commits.
   */
-  if (thd->tx_read_only &&
+  if (thd.tx_read_only &&
       (sql_command_flags[lex->sql_command] & CF_DISALLOW_IN_RO_TRANS)) {
     my_error(ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION, MYF(0));
     goto error;
@@ -3425,12 +3425,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
     HANDLER doesn't require any privileges anyway.
   */
   if (sql_command_flags[lex->sql_command] & CF_HA_CLOSE)
-    mysql_ha_rm_tables(*thd, all_tables);
+    mysql_ha_rm_tables(thd, all_tables);
 
   /*
     Check that the command is allowed on the PROTOCOL_PLUGIN
   */
-  if (thd->get_protocol()->type() == Protocol::PROTOCOL_PLUGIN &&
+  if (thd.get_protocol()->type() == Protocol::PROTOCOL_PLUGIN &&
       !(sql_command_flags[lex->sql_command] & CF_ALLOW_PROTOCOL_PLUGIN)) {
     my_error(ER_PLUGGABLE_PROTOCOL_COMMAND_NOT_SUPPORTED, MYF(0));
     goto error;
@@ -3442,17 +3442,17 @@ int mysql_execute_command(THD *thd, bool first_level) {
     however a table must be opened in order to identify it as a temporary table.
   */
   if (sql_command_flags[lex->sql_command] & CF_PREOPEN_TMP_TABLES) {
-    if (open_temporary_tables(*thd, all_tables)) goto error;
+    if (open_temporary_tables(thd, all_tables)) goto error;
   }
 
   // Save original info for EXPLAIN FOR CONNECTION
-  if (!thd->in_sub_stmt)
-    thd->query_plan.set_query_plan(lex->sql_command, lex,
-                                   !thd->stmt_arena->is_regular());
+  if (!thd.in_sub_stmt)
+    thd.query_plan.set_query_plan(lex->sql_command, lex,
+                                  !thd.stmt_arena->is_regular());
 
   /* Update system variables specified in SET_VAR hints. */
   if (lex->opt_hints_global && lex->opt_hints_global->sys_var_hint)
-    lex->opt_hints_global->sys_var_hint->update_vars(*thd);
+    lex->opt_hints_global->sys_var_hint->update_vars(thd);
 
   /* Check if the statement fulfill the requirements on ACL CACHE */
   if (!command_satisfy_acl_cache_requirement(lex->sql_command)) {
@@ -3462,8 +3462,8 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
   DBUG_EXECUTE_IF(
       "force_rollback_in_replica_on_transactional_ddl_commit",
-      if (thd->m_transactional_ddl.inited() &&
-          thd->lex->sql_command == SQLCOM_COMMIT) {
+      if (thd.m_transactional_ddl.inited() &&
+          thd.lex->sql_command == SQLCOM_COMMIT) {
         lex->sql_command = SQLCOM_ROLLBACK;
       });
 
@@ -3473,32 +3473,32 @@ int mysql_execute_command(THD *thd, bool first_level) {
     until we have the MDL, and LOCK TABLE could massively delay this.
   */
 
-  DEBUG_SYNC(thd, "execute_command_before_main_switch");
+  DEBUG_SYNC(&thd, "execute_command_before_main_switch");
 
   switch (lex->sql_command) {
     case SQLCOM_PREPARE: {
-      mysql_sql_stmt_prepare(*thd);
+      mysql_sql_stmt_prepare(thd);
       break;
     }
     case SQLCOM_EXECUTE: {
-      mysql_sql_stmt_execute(*thd);
+      mysql_sql_stmt_execute(thd);
       break;
     }
     case SQLCOM_DEALLOCATE_PREPARE: {
-      mysql_sql_stmt_close(*thd);
+      mysql_sql_stmt_close(thd);
       break;
     }
 
     case SQLCOM_EMPTY_QUERY:
-      my_ok(*thd);
+      my_ok(thd);
       break;
 
     case SQLCOM_HELP:
-      res = mysqld_help(*thd, lex->help_arg);
+      res = mysqld_help(thd, lex->help_arg);
       break;
 
     case SQLCOM_PURGE: {
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       if (!sctx->check_access(SUPER_ACL) &&
           !sctx->has_global_grant(STRING_WITH_LEN("BINLOG_ADMIN")).first) {
         my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -3506,12 +3506,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
         goto error;
       }
       /* PURGE BINARY LOGS TO 'file' */
-      res = purge_source_logs_to_file(*thd, lex->to_log);
+      res = purge_source_logs_to_file(thd, lex->to_log);
       break;
     }
     case SQLCOM_PURGE_BEFORE: {
       Item *it;
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       if (!sctx->check_access(SUPER_ACL) &&
           !sctx->has_global_grant(STRING_WITH_LEN("BINLOG_ADMIN")).first) {
         my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -3531,12 +3531,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
       */
       it->quick_fix_field();
       const time_t purge_time = static_cast<time_t>(it->val_int());
-      if (thd->is_error()) goto error;
-      res = purge_source_logs_before_date(*thd, purge_time);
+      if (thd.is_error()) goto error;
+      res = purge_source_logs_before_date(thd, purge_time);
       break;
     }
     case SQLCOM_CHANGE_REPLICATION_SOURCE: {
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       if (!sctx->check_access(SUPER_ACL) &&
           !sctx->has_global_grant(STRING_WITH_LEN("REPLICATION_SLAVE_ADMIN"))
                .first) {
@@ -3544,11 +3544,11 @@ int mysql_execute_command(THD *thd, bool first_level) {
                  "SUPER or REPLICATION_SLAVE_ADMIN");
         goto error;
       }
-      res = change_master_cmd(thd);
+      res = change_master_cmd(&thd);
       break;
     }
     case SQLCOM_START_GROUP_REPLICATION: {
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       if (!sctx->check_access(SUPER_ACL) &&
           !sctx->has_global_grant(STRING_WITH_LEN("GROUP_REPLICATION_ADMIN"))
                .first) {
@@ -3572,14 +3572,14 @@ int mysql_execute_command(THD *thd, bool first_level) {
         To prevent that, refuse START GROUP_REPLICATION if the
         client thread has locked tables
       */
-      if (thd->locked_tables_mode || thd->in_active_multi_stmt_transaction() ||
-          thd->in_sub_stmt) {
+      if (thd.locked_tables_mode || thd.in_active_multi_stmt_transaction() ||
+          thd.in_sub_stmt) {
         my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
         goto error;
       }
 
-      if (thd->variables.gtid_next.type == ASSIGNED_GTID &&
-          thd->owned_gtid.sidno > 0) {
+      if (thd.variables.gtid_next.type == ASSIGNED_GTID &&
+          thd.owned_gtid.sidno > 0) {
         my_error(ER_CANT_EXECUTE_COMMAND_WITH_ASSIGNED_GTID_NEXT, MYF(0));
         early_error_on_rep_command = true;
         goto error;
@@ -3594,7 +3594,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
 
       char *error_message = nullptr;
-      res = group_replication_start(&error_message, thd);
+      res = group_replication_start(&error_message, &thd);
 
       // To reduce server dependency, server errors are not used here
       switch (res) {
@@ -3635,13 +3635,13 @@ int mysql_execute_command(THD *thd, bool first_level) {
           my_error(ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING, MYF(0));
           goto error;
       }
-      my_ok(*thd);
+      my_ok(thd);
       res = 0;
       break;
     }
 
     case SQLCOM_STOP_GROUP_REPLICATION: {
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       if (!sctx->check_access(SUPER_ACL) &&
           !sctx->has_global_grant(STRING_WITH_LEN("GROUP_REPLICATION_ADMIN"))
                .first) {
@@ -3652,17 +3652,17 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
       /*
         Please see explanation @SQLCOM_REPLICA_STOP case
-        to know the reason for thd->locked_tables_mode in
+        to know the reason for thd.locked_tables_mode in
         the below if condition.
       */
-      if (thd->locked_tables_mode || thd->in_active_multi_stmt_transaction() ||
-          thd->in_sub_stmt) {
+      if (thd.locked_tables_mode || thd.in_active_multi_stmt_transaction() ||
+          thd.in_sub_stmt) {
         my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
         goto error;
       }
 
-      if (thd->variables.gtid_next.type == ASSIGNED_GTID &&
-          thd->owned_gtid.sidno > 0) {
+      if (thd.variables.gtid_next.type == ASSIGNED_GTID &&
+          thd.owned_gtid.sidno > 0) {
         my_error(ER_CANT_EXECUTE_COMMAND_WITH_ASSIGNED_GTID_NEXT, MYF(0));
         early_error_on_rep_command = true;
         goto error;
@@ -3694,20 +3694,20 @@ int mysql_execute_command(THD *thd, bool first_level) {
         goto error;
       }
       if (res == 11)  // GROUP_REPLICATION_STOP_WITH_RECOVERY_TIMEOUT
-        push_warning(thd, Sql_condition::SL_WARNING,
+        push_warning(&thd, Sql_condition::SL_WARNING,
                      ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING,
-                     ER_THD(thd, ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING));
+                     ER_THD(&thd, ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING));
 
       // Allow the command to commit any underlying transaction
       lex->set_was_replication_command_executed();
-      thd->set_skip_readonly_check();
-      my_ok(*thd);
+      thd.set_skip_readonly_check();
+      my_ok(thd);
       res = 0;
       break;
     }
 
     case SQLCOM_REPLICA_START: {
-      res = start_slave_cmd(thd);
+      res = start_slave_cmd(&thd);
       break;
     }
     case SQLCOM_REPLICA_STOP: {
@@ -3724,23 +3724,23 @@ int mysql_execute_command(THD *thd, bool first_level) {
         To prevent that, refuse SLAVE STOP if the
         client thread has locked tables
       */
-      if (thd->locked_tables_mode || thd->in_active_multi_stmt_transaction() ||
-          thd->global_read_lock.is_acquired()) {
+      if (thd.locked_tables_mode || thd.in_active_multi_stmt_transaction() ||
+          thd.global_read_lock.is_acquired()) {
         my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
         goto error;
       }
 
-      res = stop_slave_cmd(thd);
+      res = stop_slave_cmd(&thd);
       break;
     }
     case SQLCOM_RENAME_TABLE: {
       assert(first_table == all_tables && first_table != nullptr);
       Table_ref *table;
       for (table = first_table; table; table = table->next_local->next_local) {
-        if (check_access(*thd, ALTER_ACL | DROP_ACL, table->db,
+        if (check_access(thd, ALTER_ACL | DROP_ACL, table->db,
                          &table->grant.privilege, &table->grant.m_internal,
                          false, false) ||
-            check_access(*thd, INSERT_ACL | CREATE_ACL, table->next_local->db,
+            check_access(thd, INSERT_ACL | CREATE_ACL, table->next_local->db,
                          &table->next_local->grant.privilege,
                          &table->next_local->grant.m_internal, false, false))
           goto error;
@@ -3755,25 +3755,25 @@ int mysql_execute_command(THD *thd, bool first_level) {
         old_list.mdl_request = MDL_request();
         new_list.mdl_request = MDL_request();
 
-        if (check_grant(*thd, ALTER_ACL | DROP_ACL, &old_list, false, 1,
+        if (check_grant(thd, ALTER_ACL | DROP_ACL, &old_list, false, 1,
                         false) ||
             (!test_all_bits(table->next_local->grant.privilege,
                             INSERT_ACL | CREATE_ACL) &&
-             check_grant(*thd, INSERT_ACL | CREATE_ACL, &new_list, false, 1,
+             check_grant(thd, INSERT_ACL | CREATE_ACL, &new_list, false, 1,
                          false)))
           goto error;
       }
 
-      if (mysql_rename_tables(*thd, first_table)) goto error;
+      if (mysql_rename_tables(thd, first_table)) goto error;
       break;
     }
     case SQLCOM_CHECKSUM: {
       assert(first_table == all_tables && first_table != nullptr);
-      if (check_table_access(*thd, SELECT_ACL, all_tables, false, UINT_MAX,
+      if (check_table_access(thd, SELECT_ACL, all_tables, false, UINT_MAX,
                              false))
         goto error; /* purecov: inspected */
 
-      res = mysql_checksum_table(*thd, first_table, &lex->check_opt);
+      res = mysql_checksum_table(thd, first_table, &lex->check_opt);
       break;
     }
     case SQLCOM_REPLACE:
@@ -3792,32 +3792,32 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_LOAD: {
       assert(first_table == all_tables && first_table != nullptr);
       assert(lex->m_sql_cmd != nullptr);
-      res = lex->m_sql_cmd->execute(thd);
+      res = lex->m_sql_cmd->execute(&thd);
       break;
     }
     case SQLCOM_DROP_TABLE: {
       assert(first_table == all_tables && first_table != nullptr);
       if (!lex->drop_temporary) {
-        if (check_table_access(*thd, DROP_ACL, all_tables, false, UINT_MAX,
+        if (check_table_access(thd, DROP_ACL, all_tables, false, UINT_MAX,
                                false))
           goto error; /* purecov: inspected */
       }
       /* DDL and binlog write order are protected by metadata locks. */
-      res = mysql_rm_table(thd, first_table, lex->drop_if_exists,
+      res = mysql_rm_table(&thd, first_table, lex->drop_if_exists,
                            lex->drop_temporary);
       /* when dropping temporary tables if @@session_track_state_change is ON
          then send the boolean tracker in the OK packet */
       if (!res && lex->drop_temporary) {
-        if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+        if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
                 ->is_enabled())
-          thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-              ->mark_as_changed(*thd, {});
+          thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+              ->mark_as_changed(thd, {});
       }
     } break;
     case SQLCOM_CHANGE_DB: {
       const LEX_CSTRING db_str = {query_block->db, strlen(query_block->db)};
 
-      if (!mysql_change_db(*thd, db_str, false)) my_ok(*thd);
+      if (!mysql_change_db(thd, db_str, false)) my_ok(thd);
 
       break;
     }
@@ -3825,30 +3825,30 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_SET_OPTION: {
       List<set_var_base> *lex_var_list = &lex->var_list;
 
-      if (check_table_access(*thd, SELECT_ACL, all_tables, false, UINT_MAX,
+      if (check_table_access(thd, SELECT_ACL, all_tables, false, UINT_MAX,
                              false))
         goto error;
 
-      if (open_tables_for_query(thd, all_tables, false)) goto error;
-      if (!thd->stmt_arena->is_regular() &&
-          (thd->stmt_arena->get_state() == Query_arena::STMT_PREPARED ||
-           thd->stmt_arena->get_state() == Query_arena::STMT_EXECUTED)) {
+      if (open_tables_for_query(&thd, all_tables, false)) goto error;
+      if (!thd.stmt_arena->is_regular() &&
+          (thd.stmt_arena->get_state() == Query_arena::STMT_PREPARED ||
+           thd.stmt_arena->get_state() == Query_arena::STMT_EXECUTED)) {
         lex->restore_cmd_properties();
-        bind_fields(thd->stmt_arena->item_list());
+        bind_fields(thd.stmt_arena->item_list());
         if (all_tables != nullptr &&
-            !thd->stmt_arena->is_stmt_prepare_or_first_stmt_execute() &&
-            query_block->check_privileges_for_subqueries(thd))
+            !thd.stmt_arena->is_stmt_prepare_or_first_stmt_execute() &&
+            query_block->check_privileges_for_subqueries(&thd))
           return true;
       }
-      if (!(res = sql_set_variables(thd, lex_var_list, true)))
-        my_ok(*thd);
+      if (!(res = sql_set_variables(&thd, lex_var_list, true)))
+        my_ok(thd);
       else {
         /*
           We encountered some sort of error, but no message was sent.
           Send something semi-generic here since we don't know which
           assignment in the list caused the error.
         */
-        if (!thd->is_error()) my_error(ER_WRONG_ARGUMENTS, MYF(0), "SET");
+        if (!thd.is_error()) my_error(ER_WRONG_ARGUMENTS, MYF(0), "SET");
         goto error;
       }
 
@@ -3870,7 +3870,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
       assert(lex_var_list->elements == 1);
       assert(all_tables == nullptr);
       Userhostpassword_list generated_passwords;
-      if (!(res = sql_set_variables(thd, lex_var_list, false))) {
+      if (!(res = sql_set_variables(&thd, lex_var_list, false))) {
         List_iterator_fast<set_var_base> it(*lex_var_list);
         set_var_base *var;
         while ((var = it++)) {
@@ -3885,12 +3885,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
         }
         if (generated_passwords.size() > 0) {
-          if (send_password_result_set(*thd, generated_passwords)) goto error;
+          if (send_password_result_set(thd, generated_passwords)) goto error;
         }  // end if generated_passwords
-        if (generated_passwords.size() == 0) my_ok(*thd);
+        if (generated_passwords.size() == 0) my_ok(thd);
       } else {
         // We encountered some sort of error, but no message was sent.
-        if (!thd->is_error())
+        if (!thd.is_error())
           my_error(ER_WRONG_ARGUMENTS, MYF(0), "SET PASSWORD");
         goto error;
       }
@@ -3905,33 +3905,33 @@ int mysql_execute_command(THD *thd, bool first_level) {
         done FLUSH TABLES WITH READ LOCK + BEGIN. If this assumption becomes
         false, mysqldump will not work.
       */
-      if (thd->variables.option_bits & OPTION_TABLE_LOCK) {
+      if (thd.variables.option_bits & OPTION_TABLE_LOCK) {
         /*
           Can we commit safely? If not, return to avoid releasing
           transactional metadata locks.
         */
-        if (trans_check_state(*thd)) return -1;
-        res = trans_commit_implicit(*thd);
-        thd->locked_tables_list.unlock_locked_tables(thd);
-        thd->mdl_context.release_transactional_locks();
-        thd->variables.option_bits &= ~(OPTION_TABLE_LOCK);
+        if (trans_check_state(thd)) return -1;
+        res = trans_commit_implicit(thd);
+        thd.locked_tables_list.unlock_locked_tables(&thd);
+        thd.mdl_context.release_transactional_locks();
+        thd.variables.option_bits &= ~(OPTION_TABLE_LOCK);
       }
-      if (thd->global_read_lock.is_acquired())
-        thd->global_read_lock.unlock_global_read_lock(thd);
+      if (thd.global_read_lock.is_acquired())
+        thd.global_read_lock.unlock_global_read_lock(&thd);
       if (res) goto error;
-      my_ok(*thd);
+      my_ok(thd);
       break;
     case SQLCOM_LOCK_TABLES:
       /*
         Can we commit safely? If not, return to avoid releasing
         transactional metadata locks.
       */
-      if (trans_check_state(*thd)) return -1;
+      if (trans_check_state(thd)) return -1;
       /* We must end the transaction first, regardless of anything */
-      res = trans_commit_implicit(*thd);
-      thd->locked_tables_list.unlock_locked_tables(thd);
+      res = trans_commit_implicit(thd);
+      thd.locked_tables_list.unlock_locked_tables(&thd);
       /* Release transactional metadata locks. */
-      thd->mdl_context.release_transactional_locks();
+      thd.mdl_context.release_transactional_locks();
       if (res) goto error;
 
       /*
@@ -3944,31 +3944,31 @@ int mysql_execute_command(THD *thd, bool first_level) {
         in a usual way, they would have been closed.
       */
 
-      if (open_temporary_tables(*thd, all_tables)) goto error;
+      if (open_temporary_tables(thd, all_tables)) goto error;
 
-      if (lock_tables_precheck(*thd, all_tables)) goto error;
+      if (lock_tables_precheck(thd, all_tables)) goto error;
 
-      thd->variables.option_bits |= OPTION_TABLE_LOCK;
+      thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
-      res = lock_tables_open_and_lock_tables(*thd, all_tables);
+      res = lock_tables_open_and_lock_tables(thd, all_tables);
 
       if (res) {
-        thd->variables.option_bits &= ~(OPTION_TABLE_LOCK);
+        thd.variables.option_bits &= ~(OPTION_TABLE_LOCK);
       } else {
-        my_ok(*thd);
+        my_ok(thd);
       }
       break;
 
     case SQLCOM_IMPORT:
-      res = lex->m_sql_cmd->execute(thd);
+      res = lex->m_sql_cmd->execute(&thd);
       break;
     case SQLCOM_CREATE_DB: {
       const char *alias;
-      if (!(alias = thd->strmake(lex->name.str, lex->name.length)) ||
+      if (!(alias = thd.strmake(lex->name.str, lex->name.length)) ||
           (check_and_convert_db_name(&lex->name, false) !=
            Ident_name_check::OK))
         break;
-      if (check_access(*thd, CREATE_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(thd, CREATE_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
       /*
@@ -3978,23 +3978,23 @@ int mysql_execute_command(THD *thd, bool first_level) {
       */
       HA_CREATE_INFO create_info(*lex->create_info);
       res = mysql_create_db(
-          *thd, (lower_case_table_names == 2 ? alias : lex->name.str),
+          thd, (lower_case_table_names == 2 ? alias : lex->name.str),
           &create_info);
       break;
     }
     case SQLCOM_DROP_DB: {
       if (check_and_convert_db_name(&lex->name, false) != Ident_name_check::OK)
         break;
-      if (check_access(*thd, DROP_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(thd, DROP_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
-      res = mysql_rm_db(*thd, to_lex_cstring(lex->name), lex->drop_if_exists);
+      res = mysql_rm_db(thd, to_lex_cstring(lex->name), lex->drop_if_exists);
       break;
     }
     case SQLCOM_ALTER_DB: {
       if (check_and_convert_db_name(&lex->name, false) != Ident_name_check::OK)
         break;
-      if (check_access(*thd, ALTER_ACL, lex->name.str, nullptr, nullptr, true,
+      if (check_access(thd, ALTER_ACL, lex->name.str, nullptr, nullptr, true,
                        false))
         break;
       /*
@@ -4003,34 +4003,34 @@ int mysql_execute_command(THD *thd, bool first_level) {
         prepared statement- safe.
       */
       HA_CREATE_INFO create_info(*lex->create_info);
-      res = mysql_alter_db(*thd, lex->name.str, &create_info);
+      res = mysql_alter_db(thd, lex->name.str, &create_info);
       break;
     }
     case SQLCOM_CREATE_EVENT:
     case SQLCOM_ALTER_EVENT:
     case SQLCOM_DROP_EVENT:
-      res = lex->m_sql_cmd->execute(thd) ? 1 : 0;
+      res = lex->m_sql_cmd->execute(&thd) ? 1 : 0;
       break;
 
     case SQLCOM_CREATE_FUNCTION:  // UDF function
     {
-      if (check_access(*thd, INSERT_ACL, "mysql", nullptr, nullptr, true, false))
+      if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true, false))
         break;
       if (!(res = mysql_create_function(
-                thd, &lex->udf,
+                &thd, &lex->udf,
                 lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS)))
-        my_ok(*thd);
+        my_ok(thd);
       break;
     }
     case SQLCOM_CREATE_USER: {
-      if (check_access(*thd, INSERT_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(*thd, CREATE_USER_ACL))
+          check_global_access(thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
       const HA_CREATE_INFO create_info(*lex->create_info);
       if (!(res = mysql_create_user(
-                *thd, lex->users_list,
+                thd, lex->users_list,
                 create_info.options & HA_LEX_CREATE_IF_NOT_EXISTS, false))) {
         // OK or result set was already sent.
       }
@@ -4038,37 +4038,37 @@ int mysql_execute_command(THD *thd, bool first_level) {
       break;
     }
     case SQLCOM_DROP_USER: {
-      if (check_access(*thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(*thd, CREATE_USER_ACL))
+          check_global_access(thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
-      if (!(res = mysql_drop_user(*thd, lex->users_list, lex->drop_if_exists,
+      if (!(res = mysql_drop_user(thd, lex->users_list, lex->drop_if_exists,
                                   false)))
-        my_ok(*thd);
+        my_ok(thd);
 
       break;
     }
     case SQLCOM_RENAME_USER: {
-      if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(*thd, CREATE_USER_ACL))
+          check_global_access(thd, CREATE_USER_ACL))
         break;
       /* Conditionally writes to binlog */
-      if (!(res = mysql_rename_user(*thd, lex->users_list))) my_ok(*thd);
+      if (!(res = mysql_rename_user(thd, lex->users_list))) my_ok(thd);
       break;
     }
     case SQLCOM_REVOKE_ALL: {
-      if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+      if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                        true) &&
-          check_global_access(*thd, CREATE_USER_ACL))
+          check_global_access(thd, CREATE_USER_ACL))
         break;
 
       /* Replicate current user as grantor */
-      thd->binlog_invoker();
+      thd.binlog_invoker();
 
       /* Conditionally writes to binlog */
-      if (!(res = mysql_revoke_all(*thd, lex->users_list))) my_ok(*thd);
+      if (!(res = mysql_revoke_all(thd, lex->users_list))) my_ok(thd);
       break;
     }
     case SQLCOM_REVOKE:
@@ -4094,7 +4094,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             check_access sets DA error message based on GRANT arguments.
           */
           if (check_access(
-                  *thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
+                  thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
                   first_table ? first_table->db : query_block->db,
                   first_table ? &first_table->grant.privilege : nullptr,
                   first_table ? &first_table->grant.m_internal : nullptr,
@@ -4114,7 +4114,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             return value isn't interesting as we'll check for dynamic global
             privileges later.
           */
-          check_access(*thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
+          check_access(thd, lex->grant | lex->grant_tot_col | GRANT_ACL,
                        first_table ? first_table->db : query_block->db,
                        first_table ? &first_table->grant.privilege : nullptr,
                        first_table ? &first_table->grant.m_internal : nullptr,
@@ -4123,21 +4123,21 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
 
       /* Replicate current user as grantor */
-      thd->binlog_invoker();
+      thd.binlog_invoker();
 
-      if (thd->security_context()->user().str)  // If not replication
+      if (thd.security_context()->user().str)  // If not replication
       {
         LEX_USER *user, *tmp_user;
         bool first_user = true;
 
         List_iterator<LEX_USER> user_list(lex->users_list);
         while ((tmp_user = user_list++)) {
-          if (!(user = get_current_user(*thd, tmp_user))) goto error;
+          if (!(user = get_current_user(thd, tmp_user))) goto error;
           if (specialflag & SPECIAL_NO_RESOLVE &&
               hostname_requires_resolving(user->host.str))
-            push_warning(thd, Sql_condition::SL_WARNING,
+            push_warning(&thd, Sql_condition::SL_WARNING,
                          ER_WARN_HOSTNAME_WONT_WORK,
-                         ER_THD(thd, ER_WARN_HOSTNAME_WONT_WORK));
+                         ER_THD(&thd, ER_WARN_HOSTNAME_WONT_WORK));
           // Are we trying to change a password of another user
           assert(user->host.str != nullptr);
 
@@ -4146,7 +4146,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
            */
           if (lex->type == TYPE_ENUM_PROXY && first_user) {
             first_user = false;
-            if (acl_check_proxy_grant_access(*thd, user->host.str,
+            if (acl_check_proxy_grant_access(thd, user->host.str,
                                              user->user.str,
                                              lex->grant & GRANT_ACL))
               goto error;
@@ -4155,10 +4155,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
       if (first_table) {
         if (lex->dynamic_privileges.elements > 0) {
-          if (thd->lex->grant_if_exists) {
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+          if (thd.lex->grant_if_exists) {
+            push_warning_printf(&thd, Sql_condition::SL_WARNING,
                                 ER_ILLEGAL_PRIVILEGE_LEVEL,
-                                ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL),
+                                ER_THD(&thd, ER_ILLEGAL_PRIVILEGE_LEVEL),
                                 all_tables->table_name);
           } else {
             my_error(ER_ILLEGAL_PRIVILEGE_LEVEL, MYF(0),
@@ -4171,22 +4171,22 @@ int mysql_execute_command(THD *thd, bool first_level) {
           uint grants = lex->all_privileges
                             ? (PROC_OP_ACLS) | (lex->grant & GRANT_ACL)
                             : lex->grant;
-          if (check_grant_routine(*thd, grants | GRANT_ACL, all_tables,
+          if (check_grant_routine(thd, grants | GRANT_ACL, all_tables,
                                   lex_type_to_acl_type(lex->type), false))
             goto error;
           /* Conditionally writes to binlog */
           res = mysql_routine_grant(
-              *thd, all_tables, lex_type_to_acl_type(lex->type), lex->users_list,
+              thd, all_tables, lex_type_to_acl_type(lex->type), lex->users_list,
               grants, lex->sql_command == SQLCOM_REVOKE, true,
               lex->all_privileges);
-          if (!res) my_ok(*thd);
+          if (!res) my_ok(thd);
         } else {
-          if (check_grant(*thd, (lex->grant | lex->grant_tot_col | GRANT_ACL),
+          if (check_grant(thd, (lex->grant | lex->grant_tot_col | GRANT_ACL),
                           all_tables, false, UINT_MAX, false))
             goto error;
           /* Conditionally writes to binlog */
           res = mysql_table_grant(
-              *thd, all_tables, lex->users_list, lex->columns, lex->grant,
+              thd, all_tables, lex->users_list, lex->columns, lex->grant,
               lex->sql_command == SQLCOM_REVOKE, lex->all_privileges);
         }
       } else {
@@ -4204,10 +4204,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
               privs.append(priv.str, priv.length);
               comma = true;
             }
-            if (thd->lex->grant_if_exists) {
+            if (thd.lex->grant_if_exists) {
               push_warning_printf(
-                  thd, Sql_condition::SL_WARNING, ER_ILLEGAL_PRIVILEGE_LEVEL,
-                  ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL), privs.c_ptr());
+                  &thd, Sql_condition::SL_WARNING, ER_ILLEGAL_PRIVILEGE_LEVEL,
+                  ER_THD(&thd, ER_ILLEGAL_PRIVILEGE_LEVEL), privs.c_ptr());
             } else {
               my_error(ER_ILLEGAL_PRIVILEGE_LEVEL, MYF(0), privs.c_ptr());
               goto error;
@@ -4215,7 +4215,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
           /* Conditionally writes to binlog */
           res = mysql_grant(
-              *thd, query_block->db, lex->users_list, lex->grant,
+              thd, query_block->db, lex->users_list, lex->grant,
               lex->sql_command == SQLCOM_REVOKE, lex->type == TYPE_ENUM_PROXY,
               lex->dynamic_privileges, lex->all_privileges, &lex->grant_as);
         }
@@ -4232,32 +4232,32 @@ int mysql_execute_command(THD *thd, bool first_level) {
         Persisted_variables_cache *pv =
             Persisted_variables_cache::get_instance();
         if (pv)
-          if (pv->reset_persisted_variables(thd, lex->name.str,
+          if (pv->reset_persisted_variables(&thd, lex->name.str,
                                             lex->drop_if_exists))
             goto error;
-        my_ok(*thd);
+        my_ok(thd);
         break;
       }
       [[fallthrough]];
     case SQLCOM_FLUSH: {
       int write_to_binlog;
-      if (is_reload_request_denied(*thd, lex->type)) goto error;
+      if (is_reload_request_denied(thd, lex->type)) goto error;
 
       if (first_table && lex->type & REFRESH_READ_LOCK) {
         /* Check table-level privileges. */
-        if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
+        if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
-        if (flush_tables_with_read_lock(*thd, all_tables)) goto error;
-        my_ok(*thd);
+        if (flush_tables_with_read_lock(thd, all_tables)) goto error;
+        my_ok(thd);
         break;
       } else if (first_table && lex->type & REFRESH_FOR_EXPORT) {
         /* Check table-level privileges. */
-        if (check_table_access(*thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
+        if (check_table_access(thd, LOCK_TABLES_ACL | SELECT_ACL, all_tables,
                                false, UINT_MAX, false))
           goto error;
-        if (flush_tables_for_export(*thd, all_tables)) goto error;
-        my_ok(*thd);
+        if (flush_tables_for_export(thd, all_tables)) goto error;
+        my_ok(thd);
         break;
       }
 
@@ -4265,7 +4265,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         handle_reload_request() will tell us if we are allowed to write to the
         binlog or not.
       */
-      if (!handle_reload_request(thd, lex->type, first_table,
+      if (!handle_reload_request(&thd, lex->type, first_table,
                                  &write_to_binlog)) {
         /*
           We WANT to write and we CAN write.
@@ -4278,8 +4278,8 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (write_to_binlog > 0)  // we should write
         {
           if (!lex->no_write_to_binlog)
-            res = write_bin_log(*thd, false, thd->query().str,
-                                thd->query().length);
+            res = write_bin_log(thd, false, thd.query().str,
+                                thd.query().length);
         } else if (write_to_binlog < 0) {
           /*
              We should not write, but rather report error because
@@ -4288,7 +4288,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           res = 1;
         }
 
-        if (!res) my_ok(*thd);
+        if (!res) my_ok(thd);
       }
 
       break;
@@ -4309,86 +4309,86 @@ int mysql_execute_command(THD *thd, bool first_level) {
       }
 
       const my_thread_id thread_id = static_cast<my_thread_id>(it->val_int());
-      if (thd->is_error()) goto error;
+      if (thd.is_error()) goto error;
 
-      sql_kill(*thd, thread_id, lex->type & ONLY_KILL_QUERY);
+      sql_kill(thd, thread_id, lex->type & ONLY_KILL_QUERY);
       break;
     }
     case SQLCOM_SHOW_CREATE_USER: {
-      LEX_USER *show_user = get_current_user(*thd, lex->grant_user);
-      Security_context *sctx = thd->security_context();
+      LEX_USER *show_user = get_current_user(thd, lex->grant_user);
+      auto *sctx = thd.security_context();
       const bool are_both_users_same =
           !strcmp(sctx->priv_user().str, show_user->user.str) &&
           !my_strcasecmp(system_charset_info, show_user->host.str,
                          sctx->priv_host().str);
-      if (are_both_users_same || !check_access(*thd, SELECT_ACL, "mysql",
+      if (are_both_users_same || !check_access(thd, SELECT_ACL, "mysql",
                                                nullptr, nullptr, true, false))
-        res = mysql_show_create_user(*thd, show_user, are_both_users_same);
+        res = mysql_show_create_user(thd, show_user, are_both_users_same);
       break;
     }
     case SQLCOM_BEGIN:
-      if (trans_begin(*thd, lex->start_transaction_opt)) goto error;
-      my_ok(*thd);
+      if (trans_begin(thd, lex->start_transaction_opt)) goto error;
+      my_ok(thd);
       break;
     case SQLCOM_COMMIT: {
-      assert(thd->lock == nullptr ||
-             thd->locked_tables_mode == LTM_LOCK_TABLES);
+      assert(thd.lock == nullptr ||
+             thd.locked_tables_mode == LTM_LOCK_TABLES);
       const bool tx_chain =
           (lex->tx_chain == TVL_YES ||
-           (thd->variables.completion_type == 1 && lex->tx_chain != TVL_NO));
+           (thd.variables.completion_type == 1 && lex->tx_chain != TVL_NO));
       const bool tx_release =
           (lex->tx_release == TVL_YES ||
-           (thd->variables.completion_type == 2 && lex->tx_release != TVL_NO));
-      if (trans_commit(*thd)) goto error;
-      thd->mdl_context.release_transactional_locks();
+           (thd.variables.completion_type == 2 && lex->tx_release != TVL_NO));
+      if (trans_commit(thd)) goto error;
+      thd.mdl_context.release_transactional_locks();
       /* Begin transaction with the same isolation level. */
       if (tx_chain) {
-        if (trans_begin(*thd)) goto error;
+        if (trans_begin(thd)) goto error;
       } else {
         /* Reset the isolation level and access mode if no chaining
          * transaction.*/
-        trans_reset_one_shot_chistics(*thd);
+        trans_reset_one_shot_chistics(thd);
       }
       /* Disconnect the current client connection. */
-      if (tx_release) thd->killed = THD::KILL_CONNECTION;
-      my_ok(*thd);
+      if (tx_release) thd.killed = THD::KILL_CONNECTION;
+      my_ok(thd);
       break;
     }
     case SQLCOM_ROLLBACK: {
-      assert(thd->lock == nullptr ||
-             thd->locked_tables_mode == LTM_LOCK_TABLES);
+      assert(thd.lock == nullptr ||
+             thd.locked_tables_mode == LTM_LOCK_TABLES);
       const bool tx_chain =
           (lex->tx_chain == TVL_YES ||
-           (thd->variables.completion_type == 1 && lex->tx_chain != TVL_NO));
+           (thd.variables.completion_type == 1 && lex->tx_chain != TVL_NO));
       const bool tx_release =
           (lex->tx_release == TVL_YES ||
-           (thd->variables.completion_type == 2 && lex->tx_release != TVL_NO));
-      if (trans_rollback(*thd)) goto error;
-      thd->mdl_context.release_transactional_locks();
+           (thd.variables.completion_type == 2 && lex->tx_release != TVL_NO));
+      if (trans_rollback(thd)) goto error;
+      thd.mdl_context.release_transactional_locks();
       /* Begin transaction with the same isolation level. */
       if (tx_chain) {
-        if (trans_begin(*thd)) goto error;
+        if (trans_begin(thd)) goto error;
       } else {
         /* Reset the isolation level and access mode if no chaining
          * transaction.*/
-        trans_reset_one_shot_chistics(*thd);
+        trans_reset_one_shot_chistics(thd);
       }
       /* Disconnect the current client connection. */
-      if (tx_release) thd->killed = THD::KILL_CONNECTION;
-      my_ok(*thd);
+      if (tx_release) thd.killed = THD::KILL_CONNECTION;
+      my_ok(thd);
       break;
     }
     case SQLCOM_RELEASE_SAVEPOINT:
-      if (trans_release_savepoint(*thd, lex->ident)) goto error;
-      my_ok(*thd);
+      if (trans_release_savepoint(thd, lex->ident)) goto error;
+      my_ok(thd);
       break;
     case SQLCOM_ROLLBACK_TO_SAVEPOINT:
-      if (trans_rollback_to_savepoint(*thd, lex->ident)) goto error;
-      my_ok(*thd);
+      if (trans_rollback_to_savepoint(thd, lex->ident)) goto error;
+      my_ok(thd);
       break;
     case SQLCOM_SAVEPOINT:
-      if (trans_savepoint(*thd, lex->ident)) goto error;
-      my_ok(*thd);
+      if (trans_savepoint(thd, lex->ident)) goto error;
+      my_ok(thd);
       break;
     case SQLCOM_CREATE_PROCEDURE:
     case SQLCOM_CREATE_SPFUNCTION: {
@@ -4425,11 +4425,11 @@ int mysql_execute_command(THD *thd, bool first_level) {
           my_service<SERVICE_TYPE(external_program_execution)> sp_service(
               "external_program_execution", srv_registry);
           if (!sp_service.is_valid())
-            push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+            push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
           else if (lex->sphead->init_external_routine(&sp_service))
             goto error;
         } else {
-          push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+          push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
         }
       } else {
         // Also do this check for SQL and when language service is not
@@ -4450,7 +4450,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
           Ident_name_check::OK)
         goto error;
 
-      if (check_access(*thd, CREATE_PROC_ACL, lex->sphead->m_db.str, nullptr,
+      if (check_access(thd, CREATE_PROC_ACL, lex->sphead->m_db.str, nullptr,
                        nullptr, false, false))
         goto error;
 
@@ -4462,9 +4462,9 @@ int mysql_execute_command(THD *thd, bool first_level) {
           same name.
         */
         if (udf) {
-          push_warning_printf(thd, Sql_condition::SL_NOTE,
+          push_warning_printf(&thd, Sql_condition::SL_NOTE,
                               ER_WARN_SF_UDF_NAME_COLLISION,
-                              ER_THD(thd, ER_WARN_SF_UDF_NAME_COLLISION), name);
+                              ER_THD(&thd, ER_WARN_SF_UDF_NAME_COLLISION), name);
         }
       }
 
@@ -4473,14 +4473,14 @@ int mysql_execute_command(THD *thd, bool first_level) {
       if (imports_library) {
         auto import_error = false;
         for (const auto &import : *imported_libraries) {
-          if (check_routine_access(*thd, EXECUTE_ACL, import.m_db.str,
+          if (check_routine_access(thd, EXECUTE_ACL, import.m_db.str,
                                    import.m_name.str, Acl_type::LIBRARY,
                                    false)) {
             import_error = true;
             break;
           }
           auto lib_name = sp_name{import.m_db, import.m_name, true};
-          if (sp_exists_library(*thd, &lib_name)) {
+          if (sp_exists_library(thd, &lib_name)) {
             my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "LIBRARY",
                      import.m_name.str);
             import_error = true;
@@ -4490,28 +4490,28 @@ int mysql_execute_command(THD *thd, bool first_level) {
         if (import_error) goto error;
       }
 
-      if (sp_process_definer(*thd)) goto error;
+      if (sp_process_definer(thd)) goto error;
 
       /*
         Record the CURRENT_USER in binlog. The CURRENT_USER is used on slave to
         grant default privileges when sp_automatic_privileges variable is set.
       */
-      thd->binlog_invoker();
+      thd.binlog_invoker();
 
       bool sp_already_exists = false;
       if (!(res = sp_create_routine(
-                *thd, lex->sphead, thd->lex->definer,
-                thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
+                thd, lex->sphead, thd.lex->definer,
+                thd.lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
                 sp_already_exists))) {
         if (!sp_already_exists) {
           const enum_sp_type sp_type =
               (lex->sql_command == SQLCOM_CREATE_PROCEDURE)
                   ? enum_sp_type::PROCEDURE
                   : enum_sp_type::FUNCTION;
-          add_automatic_sp_privileges(*thd, sp_type, lex->sphead->m_db.str,
+          add_automatic_sp_privileges(thd, sp_type, lex->sphead->m_db.str,
                                       name);
         }
-        my_ok(*thd);
+        my_ok(thd);
       }
       break; /* break super switch */
     }        /* end case group bracket */
@@ -4522,7 +4522,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
                                        ? enum_sp_type::PROCEDURE
                                        : enum_sp_type::FUNCTION;
 
-      if (check_routine_access(*thd, ALTER_PROC_ACL, lex->spname->m_db.str,
+      if (check_routine_access(thd, ALTER_PROC_ACL, lex->spname->m_db.str,
                                lex->spname->m_name.str,
                                enum_sp_type_to_acl_type(sp_type), false))
         goto error;
@@ -4534,10 +4534,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
         already puts on CREATE FUNCTION.
       */
       /* Conditionally writes to binlog */
-      res = sp_update_routine(*thd, sp_type, lex->spname, &lex->sp_chistics);
-      if (res || thd->killed) goto error;
+      res = sp_update_routine(thd, sp_type, lex->spname, &lex->sp_chistics);
+      if (res || thd.killed) goto error;
 
-      my_ok(*thd);
+      my_ok(thd);
       break;
     }
     case SQLCOM_DROP_PROCEDURE:
@@ -4548,12 +4548,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
         udf_func *udf =
             find_udf(lex->spname->m_name.str, lex->spname->m_name.length);
         if (udf) {
-          if (check_access(*thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
+          if (check_access(thd, DELETE_ACL, "mysql", nullptr, nullptr, true,
                            false))
             goto error;
 
-          if (!(res = mysql_drop_function(thd, &lex->spname->m_name))) {
-            my_ok(*thd);
+          if (!(res = mysql_drop_function(&thd, &lex->spname->m_name))) {
+            my_ok(thd);
             break;
           }
           my_error(ER_SP_DROP_FAILED, MYF(0), "FUNCTION (UDF)",
@@ -4563,12 +4563,12 @@ int mysql_execute_command(THD *thd, bool first_level) {
 
         if (lex->spname->m_db.str == nullptr) {
           if (lex->drop_if_exists) {
-            push_warning_printf(thd, Sql_condition::SL_NOTE,
+            push_warning_printf(&thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
-                                ER_THD(thd, ER_SP_DOES_NOT_EXIST),
+                                ER_THD(&thd, ER_SP_DOES_NOT_EXIST),
                                 "FUNCTION (UDF)", lex->spname->m_name.str);
             res = false;
-            my_ok(*thd);
+            my_ok(thd);
             break;
           }
           my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "FUNCTION (UDF)",
@@ -4584,32 +4584,32 @@ int mysql_execute_command(THD *thd, bool first_level) {
       const enum_sp_type sp_type = (lex->sql_command == SQLCOM_DROP_PROCEDURE)
                                        ? enum_sp_type::PROCEDURE
                                        : enum_sp_type::FUNCTION;
-      if (check_routine_access(*thd, ALTER_PROC_ACL, db, name,
+      if (check_routine_access(thd, ALTER_PROC_ACL, db, name,
                                enum_sp_type_to_acl_type(sp_type), false))
         goto error;
 
       /* Conditionally writes to binlog */
-      const auto sp_result = sp_drop_routine(*thd, sp_type, lex->spname);
+      const auto sp_result = sp_drop_routine(thd, sp_type, lex->spname);
 
       if (remove_automatic_sp_privileges(
-              *thd, sp_type, sp_result == SP_DOES_NOT_EXISTS, db, name)) {
+              thd, sp_type, sp_result == SP_DOES_NOT_EXISTS, db, name)) {
         goto error;
       }
 
       res = sp_result;
       switch (sp_result) {
         case SP_OK:
-          my_ok(*thd);
+          my_ok(thd);
           break;
         case SP_DOES_NOT_EXISTS:
           if (lex->drop_if_exists) {
             res =
-                write_bin_log(*thd, true, thd->query().str, thd->query().length);
-            push_warning_printf(thd, Sql_condition::SL_NOTE,
+                write_bin_log(thd, true, thd.query().str, thd.query().length);
+            push_warning_printf(&thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
-                                ER_THD(thd, ER_SP_DOES_NOT_EXIST),
+                                ER_THD(&thd, ER_SP_DOES_NOT_EXIST),
                                 SP_COM_STRING(lex), lex->spname->m_qname.str);
-            if (!res) my_ok(*thd);
+            if (!res) my_ok(thd);
             break;
           }
           my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_COM_STRING(lex),
@@ -4625,16 +4625,16 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_CREATE_VIEW: {
       /*
         Note: SQLCOM_CREATE_VIEW also handles 'ALTER VIEW' commands
-        as specified through the thd->lex->create_view_mode flag.
+        as specified through the thd.lex->create_view_mode flag.
       */
-      res = mysql_create_view(*thd, first_table, thd->lex->create_view_mode);
+      res = mysql_create_view(thd, first_table, thd.lex->create_view_mode);
       break;
     }
     case SQLCOM_DROP_VIEW: {
-      if (check_table_access(*thd, DROP_ACL, all_tables, false, UINT_MAX, false))
+      if (check_table_access(thd, DROP_ACL, all_tables, false, UINT_MAX, false))
         goto error;
       /* Conditionally writes to binlog. */
-      res = mysql_drop_view(*thd, first_table);
+      res = mysql_drop_view(thd, first_table);
       break;
     }
     case SQLCOM_CREATE_TRIGGER:
@@ -4644,11 +4644,11 @@ int mysql_execute_command(THD *thd, bool first_level) {
       static_cast<Sql_cmd_ddl_trigger_common *>(lex->m_sql_cmd)
           ->set_table(all_tables);
 
-      res = lex->m_sql_cmd->execute(thd);
+      res = lex->m_sql_cmd->execute(&thd);
       break;
     }
     case SQLCOM_BINLOG_BASE64_EVENT: {
-      mysql_client_binlog_statement(thd);
+      mysql_client_binlog_statement(&thd);
       break;
     }
     case SQLCOM_ANALYZE:
@@ -4751,14 +4751,14 @@ int mysql_execute_command(THD *thd, bool first_level) {
     case SQLCOM_ALTER_LIBRARY: {
       assert(lex->m_sql_cmd != nullptr);
 
-      res = lex->m_sql_cmd->execute(thd);
+      res = lex->m_sql_cmd->execute(&thd);
 
       break;
     }
     case SQLCOM_ALTER_USER: {
       LEX_USER *user, *tmp_user;
       bool changing_own_password = false;
-      Security_context *sctx = thd->security_context();
+      auto *sctx = thd.security_context();
       const bool own_password_expired = sctx->password_expired();
       bool check_permission = true;
       /* track if it is ALTER USER registration step */
@@ -4789,10 +4789,10 @@ int mysql_execute_command(THD *thd, bool first_level) {
           tmp_user->user.str = sctx->user().str;
           tmp_user->user.length = strlen(sctx->user().str);
         }
-        if (!(user = get_current_user(*thd, tmp_user))) goto error;
+        if (!(user = get_current_user(thd, tmp_user))) goto error;
 
         /* copy password expire attributes to individual lex user */
-        user->alter_status = thd->lex->alter_password;
+        user->alter_status = thd.lex->alter_password;
         /*
           Only self password change is non-privileged operation. To detect the
           same, we find :
@@ -4801,7 +4801,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         */
         if (user->first_factor_auth_info.uses_identified_by_clause &&
             !user->first_factor_auth_info.uses_identified_with_clause &&
-            !thd->lex->mqh.specified_limits &&
+            !thd.lex->mqh.specified_limits &&
             !user->alter_status.update_account_locked_column &&
             !user->alter_status.update_password_expired_column &&
             !user->alter_status.expire_after_days &&
@@ -4812,7 +4812,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             !user->alter_status.update_password_reuse_interval &&
             !user->alter_status.update_failed_login_attempts &&
             !user->alter_status.update_password_lock_time &&
-            (thd->lex->ssl_type == SSL_TYPE_NOT_SPECIFIED))
+            (thd.lex->ssl_type == SSL_TYPE_NOT_SPECIFIED))
           update_password_only = true;
 
         is_self = !strcmp(sctx->user().length ? sctx->user().str : "",
@@ -4841,7 +4841,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
             is_self) {
           changing_own_password = update_password_only;
           if (second_password) {
-            if (check_access(*thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+            if (check_access(thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                              nullptr, true, true) &&
                 !sctx->check_access(CREATE_USER_ACL, consts::mysql.c_str()) &&
                 !(sctx->has_global_grant(
@@ -4854,9 +4854,9 @@ int mysql_execute_command(THD *thd, bool first_level) {
           }
           continue;
         } else if (check_permission) {
-          if (check_access(*thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
+          if (check_access(thd, UPDATE_ACL, "mysql", nullptr, nullptr, true,
                            true) &&
-              check_global_access(*thd, CREATE_USER_ACL))
+              check_global_access(thd, CREATE_USER_ACL))
             goto error;
 
           check_permission = false;
@@ -4883,7 +4883,7 @@ int mysql_execute_command(THD *thd, bool first_level) {
         goto error;
       }
       /* Conditionally writes to binlog */
-      res = mysql_alter_user(*thd, lex->users_list, lex->drop_if_exists);
+      res = mysql_alter_user(thd, lex->users_list, lex->drop_if_exists);
       /*
         Iterate over list of MFA methods, check if all auth plugin methods
         which need registration steps have completed, then turn OFF server
@@ -4891,13 +4891,13 @@ int mysql_execute_command(THD *thd, bool first_level) {
       */
       tmp_user = lex->users_list[0];
       if (!res && is_self && finish_reg) {
-        if (turn_off_sandbox_mode(*thd, tmp_user)) return true;
+        if (turn_off_sandbox_mode(thd, tmp_user)) return true;
       }
       break;
     }
     default:
       assert(0); /* Impossible */
-      my_ok(*thd);
+      my_ok(thd);
       break;
   }
   goto finish;
@@ -4908,28 +4908,28 @@ error:
 finish:
   /* Restore system variables which were changed by SET_VAR hint. */
   if (lex->opt_hints_global && lex->opt_hints_global->sys_var_hint)
-    lex->opt_hints_global->sys_var_hint->restore_vars(*thd);
+    lex->opt_hints_global->sys_var_hint->restore_vars(thd);
 
-  THD_STAGE_INFO(thd, stage_query_end);
+  THD_STAGE_INFO(&thd, stage_query_end);
 
   // Check for receiving a recent kill signal
-  if (thd->killed) {
-    thd->send_kill_message();
-    res = thd->is_error();
+  if (thd.killed) {
+    thd.send_kill_message();
+    res = thd.is_error();
   }
   if (res) {
-    if (thd->get_reprepare_observer() != nullptr &&
-        thd->get_reprepare_observer()->is_invalidated() &&
-        thd->get_reprepare_observer()->can_retry())
-      thd->skip_gtid_rollback = true;
+    if (thd.get_reprepare_observer() != nullptr &&
+        thd.get_reprepare_observer()->is_invalidated() &&
+        thd.get_reprepare_observer()->can_retry())
+      thd.skip_gtid_rollback = true;
   } else {
     lex->set_exec_started();
   }
 
   // Cleanup EXPLAIN info
-  if (!thd->in_sub_stmt) {
+  if (!thd.in_sub_stmt) {
     if (is_explainable_query(lex->sql_command)) {
-      DEBUG_SYNC(thd, "before_reset_query_plan");
+      DEBUG_SYNC(&thd, "before_reset_query_plan");
       /*
         We want EXPLAIN CONNECTION to work until the explained statement ends,
         thus it is only now that we may fully clean up any unit of this
@@ -4937,84 +4937,84 @@ finish:
       */
       lex->unit->assert_not_fully_clean();
     }
-    thd->query_plan.set_query_plan(SQLCOM_END, nullptr, false);
+    thd.query_plan.set_query_plan(SQLCOM_END, nullptr, false);
   }
 
-  assert(!thd->in_active_multi_stmt_transaction() ||
-         thd->in_multi_stmt_transaction_mode());
+  assert(!thd.in_active_multi_stmt_transaction() ||
+         thd.in_multi_stmt_transaction_mode());
 
-  if (!thd->in_sub_stmt) {
+  if (!thd.in_sub_stmt) {
     mysql_event_tracking_query_notify(
-        thd,
+        &thd,
         first_level ? EVENT_TRACKING_QUERY_STATUS_END
                     : EVENT_TRACKING_QUERY_NESTED_STATUS_END,
         first_level ? "EVENT_TRACKING_QUERY_STATUS_END"
                     : "EVENT_TRACKING_QUERY_NESTED_STATUS_END");
 
     /* report error issued during command execution */
-    if ((thd->is_error() && !early_error_on_rep_command) ||
-        (thd->variables.option_bits & OPTION_MASTER_SQL_ERROR))
-      trans_rollback_stmt(*thd);
+    if ((thd.is_error() && !early_error_on_rep_command) ||
+        (thd.variables.option_bits & OPTION_MASTER_SQL_ERROR))
+      trans_rollback_stmt(thd);
     else {
       /* If commit fails, we should be able to reset the OK status. */
-      thd->get_stmt_da()->set_overwrite_status(true);
-      trans_commit_stmt(*thd);
-      thd->get_stmt_da()->set_overwrite_status(false);
+      thd.get_stmt_da()->set_overwrite_status(true);
+      trans_commit_stmt(thd);
+      thd.get_stmt_da()->set_overwrite_status(false);
     }
     /*
       Reset thd killed flag during cleanup so that commands which are
       dispatched using service session API's start with a clean state.
     */
-    if (thd->killed == THD::KILL_QUERY || thd->killed == THD::KILL_TIMEOUT) {
-      thd->killed = THD::NOT_KILLED;
-      thd->reset_query_for_display();
+    if (thd.killed == THD::KILL_QUERY || thd.killed == THD::KILL_TIMEOUT) {
+      thd.killed = THD::NOT_KILLED;
+      thd.reset_query_for_display();
     }
   }
 
-  if (thd->get_command() == COM_STMT_EXECUTE) {
-    if (!thd->is_error() && !thd->killed)
+  if (thd.get_command() == COM_STMT_EXECUTE) {
+    if (!thd.is_error() && !thd.killed)
       mysql_event_tracking_general_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_RESULT), 0, nullptr, 0);
+          &thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_RESULT), 0, nullptr, 0);
 
-    const std::string &cn = Command_names::str_global(thd->get_command());
+    const std::string &cn = Command_names::str_global(thd.get_command());
     mysql_event_tracking_general_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
-        thd->get_stmt_da()->is_error() ? thd->get_stmt_da()->mysql_errno() : 0,
+        &thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
+        thd.get_stmt_da()->is_error() ? thd.get_stmt_da()->mysql_errno() : 0,
         cn.c_str(), cn.length());
   }
 
   lex->cleanup(true);
 
   /* Free tables */
-  THD_STAGE_INFO(thd, stage_closing_tables);
-  close_thread_tables(*thd);
+  THD_STAGE_INFO(&thd, stage_closing_tables);
+  close_thread_tables(thd);
 
   // Rollback any item transformations made during optimization and execution
-  thd->rollback_item_tree_changes();
+  thd.rollback_item_tree_changes();
 
 #ifndef NDEBUG
-  if (lex->sql_command != SQLCOM_SET_OPTION && !thd->in_sub_stmt)
-    DEBUG_SYNC(thd, "execute_command_after_close_tables");
+  if (lex->sql_command != SQLCOM_SET_OPTION && !thd.in_sub_stmt)
+    DEBUG_SYNC(&thd, "execute_command_after_close_tables");
 #endif
 
-  if (!thd->in_sub_stmt && thd->transaction_rollback_request) {
+  if (!thd.in_sub_stmt && thd.transaction_rollback_request) {
     /*
       We are not in sub-statement and transaction rollback was requested by
       one of storage engines (e.g. due to deadlock). Rollback transaction in
       all storage engines including binary log.
     */
-    trans_rollback_implicit(*thd);
-    thd->mdl_context.release_transactional_locks();
-  } else if (stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END)) {
+    trans_rollback_implicit(thd);
+    thd.mdl_context.release_transactional_locks();
+  } else if (stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END)) {
     /* No transaction control allowed in sub-statements. */
-    assert(!thd->in_sub_stmt);
+    assert(!thd.in_sub_stmt);
     /* If commit fails, we should be able to reset the OK status. */
-    thd->get_stmt_da()->set_overwrite_status(true);
+    thd.get_stmt_da()->set_overwrite_status(true);
     /* Commit the normal transaction if one is active. */
-    trans_commit_implicit(*thd);
-    thd->get_stmt_da()->set_overwrite_status(false);
-    thd->mdl_context.release_transactional_locks();
-  } else if (!thd->in_sub_stmt && !thd->in_multi_stmt_transaction_mode()) {
+    trans_commit_implicit(thd);
+    thd.get_stmt_da()->set_overwrite_status(false);
+    thd.mdl_context.release_transactional_locks();
+  } else if (!thd.in_sub_stmt && !thd.in_multi_stmt_transaction_mode()) {
     /*
       - If inside a multi-statement transaction,
       defer the release of metadata locks until the current
@@ -5025,23 +5025,23 @@ finish:
       - If in autocommit mode, or outside a transactional context,
       automatically release metadata locks of the current statement.
     */
-    thd->mdl_context.release_transactional_locks();
-  } else if (!thd->in_sub_stmt &&
-             (thd->lex->sql_command != SQLCOM_CREATE_TABLE ||
-              !thd->lex->create_info->m_transactional_ddl)) {
-    thd->mdl_context.release_statement_locks();
+    thd.mdl_context.release_transactional_locks();
+  } else if (!thd.in_sub_stmt &&
+             (thd.lex->sql_command != SQLCOM_CREATE_TABLE ||
+              !thd.lex->create_info->m_transactional_ddl)) {
+    thd.mdl_context.release_statement_locks();
   }
 
   // If the client wishes to have transaction state reported, we add whatever
   // is set on THD to our set here.
   {
-    TX_TRACKER_GET(*thd, tst);
+    TX_TRACKER_GET(thd, tst);
 
-    if (thd->variables.session_track_transaction_info > TX_TRACK_NONE)
-      tst->add_trx_state_from_thd(*thd);
+    if (thd.variables.session_track_transaction_info > TX_TRACK_NONE)
+      tst->add_trx_state_from_thd(thd);
 
     // We're done. Clear "is DML" flag.
-    tst->clear_trx_state(*thd, TX_STMT_DML);
+    tst->clear_trx_state(thd, TX_STMT_DML);
   }
 
 #ifdef HAVE_LSAN_DO_RECOVERABLE_LEAK_CHECK
@@ -5052,7 +5052,7 @@ finish:
     int have_leaks = __lsan_do_recoverable_leak_check();
     if (have_leaks > 0) {
       fprintf(stderr, "LSAN found leaks for Query: %*s\n",
-              static_cast<int>(thd->query().length), thd->query().str);
+              static_cast<int>(thd.query().length), thd.query().str);
       fflush(stderr);
     }
   }
@@ -5080,30 +5080,30 @@ finish:
     VALGRIND_COUNT_LEAKS(leaked, dubious, reachable, suppressed);
     if (leaked > total_leaked_bytes) {
       LogErr(ERROR_LEVEL, ER_VALGRIND_COUNT_LEAKS, leaked - total_leaked_bytes,
-             static_cast<int>(thd->query().length), thd->query().str);
+             static_cast<int>(thd.query().length), thd.query().str);
     }
     total_leaked_bytes = leaked;
   }
 #endif
 
   if (cur_db_changed &&
-      mysql_change_db(*thd, to_lex_cstring(saved_schema_name), true)) {
+      mysql_change_db(thd, to_lex_cstring(saved_schema_name), true)) {
     res = true; /* purecov: inspected */
   }
 
-  if (!res && !thd->is_error()) {      // if statement succeeded
-    binlog_gtid_end_transaction(*thd);  // finalize GTID life-cycle
-    DEBUG_SYNC(thd, "persist_new_state_after_statement_succeeded");
+  if (!res && !thd.is_error()) {      // if statement succeeded
+    binlog_gtid_end_transaction(thd);  // finalize GTID life-cycle
+    DEBUG_SYNC(&thd, "persist_new_state_after_statement_succeeded");
   } else if (!gtid_consistency_violation_state &&    // if the consistency state
-             thd->has_gtid_consistency_violation) {  // was set by the failing
+             thd.has_gtid_consistency_violation) {  // was set by the failing
                                                      // statement
-    gtid_state->end_gtid_violating_transaction(*thd);  // just roll it back
-    DEBUG_SYNC(thd, "restore_previous_state_after_statement_failed");
+    gtid_state->end_gtid_violating_transaction(thd);  // just roll it back
+    DEBUG_SYNC(&thd, "restore_previous_state_after_statement_failed");
   }
 
-  thd->skip_gtid_rollback = false;
+  thd.skip_gtid_rollback = false;
 
-  return res || thd->is_error();
+  return res || thd.is_error();
 }
 
 /**
@@ -5424,7 +5424,7 @@ void dispatch_sql_command(THD &thd, Parser_state *parser_state, bool is_retry) {
           const bool switched = mgr_ptr->switch_resource_group_if_needed(
               &thd, &src_res_grp, &dest_res_grp, &ticket, &cur_ticket);
 
-          error = mysql_execute_command(&thd, true);
+          error = mysql_execute_command(thd, true);
 
           if (switched)
             mgr_ptr->restore_original_resource_group(&thd, src_res_grp,

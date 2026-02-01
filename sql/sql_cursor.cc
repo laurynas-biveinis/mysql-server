@@ -237,7 +237,7 @@ bool mysql_open_cursor(THD &thd, Query_result *result,
   thd.m_statement_psi = nullptr;
   DBUG_EXECUTE_IF("bug33218625_kill_injection", thd.killed = THD::KILL_QUERY;);
 
-  const bool rc = mysql_execute_command(&thd);
+  const bool rc = mysql_execute_command(thd);
 
   thd.m_digest = parent_digest;
   DEBUG_SYNC(&thd, "after_table_close");

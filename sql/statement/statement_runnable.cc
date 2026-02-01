@@ -105,7 +105,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
 
   set_query_for_display(*thd);
 
-  error = mysql_execute_command(thd);
+  error = mysql_execute_command(*thd);
 
 end:
   /*

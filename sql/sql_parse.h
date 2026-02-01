@@ -111,7 +111,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
 bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                                     bool sp_did_not_exist, const char *db_name,
                                     const char *sp_name);
-int mysql_execute_command(THD *thd, bool first_level = false);
+int mysql_execute_command(THD &thd, bool first_level = false);
 bool do_command(THD *thd);
 bool dispatch_command(THD *thd, const COM_DATA *com_data,
                       enum enum_server_command command);

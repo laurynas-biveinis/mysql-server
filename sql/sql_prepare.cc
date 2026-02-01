@@ -3797,7 +3797,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
   resource_group_switched = mgr_ptr->switch_resource_group_if_needed(
       thd, &src_res_grp, &dest_res_grp, &ticket, &cur_ticket);
 
-  status = mysql_execute_command(thd, true);
+  status = mysql_execute_command(*thd, true);
   if (status) return true;
 
   if (open_cursor) {
