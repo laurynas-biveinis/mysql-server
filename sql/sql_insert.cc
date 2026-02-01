@@ -2816,7 +2816,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
                        create_table->table_name, false);
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-        quick_rm_table(&thd, create_info->db_type, create_table->db,
+        quick_rm_table(thd, create_info->db_type, create_table->db,
                        create_table->table_name, 0);
       }
 
@@ -3315,7 +3315,7 @@ void Query_result_create::drop_open_table(THD *thd) {
       trans_rollback_stmt(*thd);
       if (thd->transaction_rollback_request) trans_rollback_implicit(*thd);
 
-      quick_rm_table(thd, table_type, create_table->db,
+      quick_rm_table(*thd, table_type, create_table->db,
                      create_table->table_name, 0);
     }
 #ifdef HAVE_PSI_TABLE_INTERFACE

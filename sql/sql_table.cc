@@ -4018,7 +4018,7 @@ err_with_rollback:
   @return False in case of success, True otherwise.
 */
 
-bool quick_rm_table(THD *thd, handlerton *base, const char *db,
+bool quick_rm_table(THD &thd, handlerton *base, const char *db,
                     const char *table_name, uint flags) {
   DBUG_TRACE;
 
@@ -4027,12 +4027,12 @@ bool quick_rm_table(THD *thd, handlerton *base, const char *db,
   (void)build_table_filename(path, sizeof(path) - 1, db, table_name, "", flags);
 
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(db, table_name, &table_def)) return true;
+  if (thd.dd_client()->acquire(db, table_name, &table_def)) return true;
 
   /* We try to remove non-existing tables in some scenarios. */
   if (!table_def) return false;
 
-  if (ha_delete_table(*thd, base, path, db, table_name, table_def, false))
+  if (ha_delete_table(thd, base, path, db, table_name, table_def, false))
     return true;
 
   // Remove the table object from the data dictionary. If this fails, the
@@ -4041,11 +4041,11 @@ bool quick_rm_table(THD *thd, handlerton *base, const char *db,
   // because the DDL code will handle situations where a table is present
   // in the DD while missing from the SE, but not the opposite.
   if (!dd::get_dictionary()->is_dd_table_name(db, table_name)) {
-    bool result = dd::drop_table(*thd, db, table_name, *table_def);
+    bool result = dd::drop_table(thd, db, table_name, *table_def);
     if (!(flags & NO_DD_COMMIT))
-      result = trans_intermediate_ddl_commit(*thd, result);
+      result = trans_intermediate_ddl_commit(thd, result);
     if (result) {
-      assert(thd->is_error() || thd->killed);
+      assert(thd.is_error() || thd.killed);
       return true;
     }
   }
@@ -18877,7 +18877,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       }
 
       if (!atomic_replace) {
-        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
       }
       goto err_with_mdl;
@@ -18889,7 +18889,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       my_error(ER_TABLE_EXISTS_ERROR, MYF(0), backup_name);
 
       if (!atomic_replace) {
-        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
       }
       goto err_with_mdl;
@@ -18910,7 +18910,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         mysql_rename_table() call.
       */
       assert(!thd->transaction_rollback_request);
-      (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
+      (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
                            alter_ctx.tmp_name, FN_IS_TMP);
     }
     goto err_with_mdl;
@@ -18990,7 +18990,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       */
       assert(!thd->transaction_rollback_request);
 
-      (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
+      (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
                            alter_ctx.tmp_name, FN_IS_TMP);
 
       // Restore the backup of the original table to its original name.
@@ -19091,7 +19091,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   }
 
   // ALTER TABLE succeeded, delete the backup of the old table.
-  if (quick_rm_table(thd, old_db_type, alter_ctx.db, backup_name,
+  if (quick_rm_table(*thd, old_db_type, alter_ctx.db, backup_name,
                      FN_IS_TMP | (atomic_replace ? NO_DD_COMMIT : 0))) {
     /*
       The fact that deletion of the backup failed is not critical
@@ -19237,7 +19237,7 @@ err_new_table_cleanup:
           (void)trans_intermediate_ddl_commit(*thd, result);
         }
       } else  // Remove from both DD and SE.
-        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
     } else {
       trans_rollback_stmt(*thd);
