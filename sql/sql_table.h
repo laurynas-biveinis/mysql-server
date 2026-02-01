@@ -644,7 +644,7 @@ bool lock_check_constraint_names(THD &thd, Table_ref *tables);
   @retval       false               Success.
   @retval       true                Failure.
 */
-bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
+bool lock_check_constraint_names_for_rename(THD &thd, const char *db,
                                             const char *table_name,
                                             const dd::Table *table_def,
                                             const char *target_db,

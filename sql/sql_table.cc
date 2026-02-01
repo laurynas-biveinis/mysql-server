@@ -16855,7 +16855,7 @@ static bool simple_rename_or_index_change(
     }
 
     if (lock_check_constraint_names_for_rename(
-            thd, table_list->db, table_list->table_name, table_def,
+            *thd, table_list->db, table_list->table_name, table_def,
             alter_ctx->new_db, alter_ctx->new_alias))
       return true;
 
@@ -20748,7 +20748,7 @@ static bool is_any_check_constraints_evaluation_required(
   return false;
 }
 
-bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
+bool lock_check_constraint_names_for_rename(THD &thd, const char *db,
                                             const char *table_name,
                                             const dd::Table *table_def,
                                             const char *target_db,
@@ -20759,7 +20759,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
 
   // Push lock requests for the check constraints defined on db.table_name.
   for (auto &cc : table_def->check_constraints()) {
-    if (push_check_constraint_mdl_request_to_list(*thd, db, cc->name().c_str(),
+    if (push_check_constraint_mdl_request_to_list(thd, db, cc->name().c_str(),
                                                   mdl_requests))
       return true;
   }
@@ -20780,7 +20780,7 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
                           sizeof(dd::CHECK_CONSTRAINT_NAME_SUBSTR) - 1,
                       &end, 10);
       LEX_STRING name;
-      if (generate_check_constraint_name(*thd, target_table_name, number, name,
+      if (generate_check_constraint_name(thd, target_table_name, number, name,
                                          true))
         return true;
       cc_name = name.str;
@@ -20792,18 +20792,18 @@ bool lock_check_constraint_names_for_rename(THD *thd, const char *db,
     */
     if ((is_generated_name ||
          my_strcasecmp(table_alias_charset, db, target_db)) &&
-        push_check_constraint_mdl_request_to_list(*thd, target_db, cc_name,
+        push_check_constraint_mdl_request_to_list(thd, target_db, cc_name,
                                                   mdl_requests))
       return true;
   }
 
   // Acquire locks on all the collected check constraint names.
   if (!mdl_requests.is_empty() &&
-      thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+      thd.mdl_context.acquire_locks(&mdl_requests,
+                                     thd.variables.lock_wait_timeout))
     return true;
 
-  DEBUG_SYNC(thd, "after_acquiring_lock_on_check_constraints_for_rename");
+  DEBUG_SYNC(&thd, "after_acquiring_lock_on_check_constraints_for_rename");
 
   return false;
 }

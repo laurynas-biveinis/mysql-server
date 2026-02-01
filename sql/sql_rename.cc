@@ -745,7 +745,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       }
 
       if (lock_check_constraint_names_for_rename(
-              &thd, ren_table->db, old_alias, from_table, new_db, new_alias)) {
+              thd, ren_table->db, old_alias, from_table, new_db, new_alias)) {
         /*
           Preserve the invariant that FK invalidator is empty after each
           step of non-atomic RENAME TABLE.
