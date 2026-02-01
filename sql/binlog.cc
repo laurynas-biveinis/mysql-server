@@ -2844,7 +2844,7 @@ int MYSQL_BIN_LOG::rollback(THD &thd, bool all) {
                 ->get_rpl_transaction_ctx()
                 ->is_transaction_rollback());
 
-    error = ordered_commit(&thd, all, /* skip_commit */ true);
+    error = ordered_commit(thd, all, /* skip_commit */ true);
 
     // Inform hook listeners that a XA ROLLBACK did commit, that
     // is, did log a transaction to the binary log.
@@ -7346,7 +7346,7 @@ TC_LOG::enum_result MYSQL_BIN_LOG::commit(THD &thd, bool all) {
     }
 
     if (DBUG_EVALUATE_IF("simulate_xa_commit_log_inconsistency", true, false) ||
-        ordered_commit(&thd, all, skip_commit)) {
+        ordered_commit(thd, all, skip_commit)) {
       thd_get_cache_mngr(thd)->reset();
       if (thd.get_stmt_da()->is_ok())
         thd.get_stmt_da()->reset_diagnostics_area();
@@ -7886,13 +7886,13 @@ void MYSQL_BIN_LOG::handle_binlog_flush_or_sync_error(THD *thd,
   }
 }
 
-int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
+int MYSQL_BIN_LOG::ordered_commit(THD &thd, bool all, bool skip_commit) {
   DBUG_TRACE;
   int flush_error = 0, sync_error = 0;
   my_off_t total_bytes = 0;
 
   CONDITIONAL_SYNC_POINT_FOR_TIMESTAMP("before_assign_session_to_bgc_ticket");
-  thd->rpl_thd_ctx.binlog_group_commit_ctx().assign_ticket();
+  thd.rpl_thd_ctx.binlog_group_commit_ctx().assign_ticket();
 
   DBUG_EXECUTE_IF("syncpoint_before_wait_on_ticket_3",
                   binlog::Bgc_ticket_manager::instance().push_new_ticket(););
@@ -7900,12 +7900,12 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
                   binlog::Bgc_ticket_manager::instance().push_new_ticket(););
 
   DBUG_EXECUTE_IF("crash_commit_before_log", DBUG_SUICIDE(););
-  init_thd_variables(*thd, all, skip_commit);
+  init_thd_variables(thd, all, skip_commit);
   DBUG_PRINT("enter", ("commit_pending: %s, commit_error: %d, thread_id: %u",
-                       YESNO(thd->tx_commit_pending), thd->commit_error,
-                       thd->thread_id()));
+                       YESNO(thd.tx_commit_pending), thd.commit_error,
+                       thd.thread_id()));
 
-  DEBUG_SYNC(thd, "bgc_before_flush_stage");
+  DEBUG_SYNC(&thd, "bgc_before_flush_stage");
   DBUG_EXECUTE_IF("ordered_commit_blocked", {
     const char act[] =
         "now signal signal.ordered_commit_waiting wait_for "
@@ -7921,11 +7921,11 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     Commit_order_manager maintains it own queue and its own order for the
     commit. So Stage#0 doesn't maintain separate StageID.
   */
-  if (Commit_order_manager::wait_for_its_turn_before_flush_stage(*thd) ||
-      ending_trans(*thd, all) ||
-      Commit_order_manager::get_rollback_status(*thd)) {
-    if (Commit_order_manager::wait(*thd)) {
-      return thd->commit_error;
+  if (Commit_order_manager::wait_for_its_turn_before_flush_stage(thd) ||
+      ending_trans(thd, all) ||
+      Commit_order_manager::get_rollback_status(thd)) {
+    if (Commit_order_manager::wait(thd)) {
+      return thd.commit_error;
     }
   }
 
@@ -7938,11 +7938,11 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     appointed itself leader for the flush phase.
   */
 
-  if (change_stage(thd, Commit_stage_manager::BINLOG_FLUSH_STAGE, thd, nullptr,
-                   &LOCK_log)) {
-    DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
-                          thd->commit_error));
-    return finish_commit(*thd);
+  if (change_stage(&thd, Commit_stage_manager::BINLOG_FLUSH_STAGE, &thd,
+                   nullptr, &LOCK_log)) {
+    DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
+                          thd.commit_error));
+    return finish_commit(thd);
   }
 
   THD *wait_queue = nullptr, *final_queue = nullptr;
@@ -7960,7 +7960,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     */
     goto commit_stage;
   }
-  DEBUG_SYNC(thd, "waiting_in_the_middle_of_flush_stage");
+  DEBUG_SYNC(&thd, "waiting_in_the_middle_of_flush_stage");
   flush_error = process_flush_stage_queue(&total_bytes, &wait_queue);
 
   if (flush_error == 0 && total_bytes > 0)
@@ -7979,7 +7979,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     const char *file_name_ptr = log_file_name + dirname_length(log_file_name);
     assert(flush_end_pos != 0);
     if (RUN_HOOK(binlog_storage, after_flush,
-                 (thd, file_name_ptr, flush_end_pos))) {
+                 (&thd, file_name_ptr, flush_end_pos))) {
       LogErr(ERROR_LEVEL, ER_BINLOG_FAILED_TO_RUN_AFTER_FLUSH_HOOK);
       flush_error = ER_ERROR_ON_WRITE;
     }
@@ -7994,23 +7994,23 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
       Handle flush error (if any) after leader finishes it's flush stage.
     */
     handle_binlog_flush_or_sync_error(
-        thd, false /* need_lock_log */,
-        (thd->commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR)
-            ? ER_THD(thd, ER_GNO_EXHAUSTED)
+        &thd, false /* need_lock_log */,
+        (thd.commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR)
+            ? ER_THD(&thd, ER_GNO_EXHAUSTED)
             : nullptr);
   }
 
-  DEBUG_SYNC(thd, "bgc_after_flush_stage_before_sync_stage");
+  DEBUG_SYNC(&thd, "bgc_after_flush_stage_before_sync_stage");
 
   /*
     Stage #2: Syncing binary log file to disk
   */
 
-  if (change_stage(thd, Commit_stage_manager::SYNC_STAGE, wait_queue, &LOCK_log,
+  if (change_stage(&thd, Commit_stage_manager::SYNC_STAGE, wait_queue, &LOCK_log,
                    &LOCK_sync)) {
-    DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
-                          thd->commit_error));
-    return finish_commit(*thd);
+    DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
+                          thd.commit_error));
+    return finish_commit(thd);
   }
 
   /*
@@ -8030,7 +8030,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
       Commit_stage_manager::SYNC_STAGE);
 
   if (flush_error == 0 && total_bytes > 0) {
-    DEBUG_SYNC(thd, "before_sync_binlog_file");
+    DEBUG_SYNC(&thd, "before_sync_binlog_file");
     std::pair<bool, bool> result = sync_binlog_file(false);
     sync_error = result.first;
   }
@@ -8052,7 +8052,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD *thd, bool all, bool skip_commit) {
     }
   }
 
-  DEBUG_SYNC(thd, "bgc_after_sync_stage_before_commit_stage");
+  DEBUG_SYNC(&thd, "bgc_after_sync_stage_before_commit_stage");
 
   leave_mutex_before_commit_stage = &LOCK_sync;
   /*
@@ -8076,17 +8076,17 @@ commit_stage:
   /* Clone needs binlog commit order. */
   if ((opt_binlog_order_commits || Clone_handler::need_commit_order()) &&
       (sync_error == 0 || binlog_error_action != ABORT_SERVER)) {
-    if (change_stage(thd, Commit_stage_manager::COMMIT_STAGE, final_queue,
+    if (change_stage(&thd, Commit_stage_manager::COMMIT_STAGE, final_queue,
                      leave_mutex_before_commit_stage, &LOCK_commit)) {
-      DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
-                            thd->commit_error));
-      return finish_commit(*thd);
+      DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
+                            thd.commit_error));
+      return finish_commit(thd);
     }
     THD *commit_queue =
         Commit_stage_manager::get_instance().fetch_queue_acquire_lock(
             Commit_stage_manager::COMMIT_STAGE);
     DBUG_EXECUTE_IF("semi_sync_3-way_deadlock",
-                    DEBUG_SYNC(thd, "before_process_commit_stage_queue"););
+                    DEBUG_SYNC(&thd, "before_process_commit_stage_queue"););
 
     if (flush_error == 0 && sync_error == 0)
       sync_error = call_after_sync_hook(commit_queue);
@@ -8106,23 +8106,23 @@ commit_stage:
       Gtid_set, and adding and removing intervals requires a mutex,
       which would reduce performance.
     */
-    process_commit_stage_queue(*thd, commit_queue);
+    process_commit_stage_queue(thd, commit_queue);
 
     /**
      * After commit stage
      */
-    if (change_stage(thd, Commit_stage_manager::AFTER_COMMIT_STAGE,
+    if (change_stage(&thd, Commit_stage_manager::AFTER_COMMIT_STAGE,
                      commit_queue, &LOCK_commit, &LOCK_after_commit)) {
-      DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd->thread_id(),
-                            thd->commit_error));
-      return finish_commit(*thd);
+      DBUG_PRINT("return", ("Thread ID: %u, commit_error: %d", thd.thread_id(),
+                            thd.commit_error));
+      return finish_commit(thd);
     }
 
     THD *after_commit_queue =
         Commit_stage_manager::get_instance().fetch_queue_acquire_lock(
             Commit_stage_manager::AFTER_COMMIT_STAGE);
 
-    process_after_commit_stage_queue(*thd, after_commit_queue);
+    process_after_commit_stage_queue(thd, after_commit_queue);
 
     final_queue = after_commit_queue;
     mysql_mutex_unlock(&LOCK_after_commit);
@@ -8137,34 +8137,34 @@ commit_stage:
     Handle sync error after we release all locks in order to avoid deadlocks
   */
   if (sync_error)
-    handle_binlog_flush_or_sync_error(thd, true /* need_lock_log */, nullptr);
+    handle_binlog_flush_or_sync_error(&thd, true /* need_lock_log */, nullptr);
 
   /* Extract the rotate settings of all thread before signal done */
   const auto [check_rotate, force_rotate] =
       Binlog_group_commit_ctx::aggregate_rotate_settings(final_queue);
 
-  DEBUG_SYNC(thd, "before_signal_done");
+  DEBUG_SYNC(&thd, "before_signal_done");
   /* Commit done so signal all waiting threads */
   Commit_stage_manager::get_instance().signal_done(final_queue);
   DBUG_EXECUTE_IF("block_leader_after_delete", {
     const char action[] = "now SIGNAL leader_proceed";
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
   };);
 
   /*
     Finish the commit before executing a rotate, or run the risk of a
     deadlock. We don't need the return value here since it is in
-    thd->commit_error, which is returned below.
+    thd.commit_error, which is returned below.
   */
-  (void)finish_commit(*thd);
-  DEBUG_SYNC(thd, "bgc_after_commit_stage_before_rotation");
+  (void)finish_commit(thd);
+  DEBUG_SYNC(&thd, "bgc_after_commit_stage_before_rotation");
 
   /*
     If we need to rotate, we do it without commit error.
-    Otherwise the thd->commit_error will be possibly reset.
+    Otherwise the thd.commit_error will be possibly reset.
    */
   if (DBUG_EVALUATE_IF("force_rotate", 1, 0) || force_rotate ||
-      (check_rotate && thd->commit_error == THD::CE_NONE)) {
+      (check_rotate && thd.commit_error == THD::CE_NONE)) {
     /*
       Normally the rotate is not forced as several consecutive groups may
       request unnecessary rotations. Without force, rotate() will double check
@@ -8175,7 +8175,7 @@ commit_stage:
       need the mutex. Otherwise causes various deadlocks.
     */
 
-    DEBUG_SYNC(thd, "ready_to_do_rotation");
+    DEBUG_SYNC(&thd, "ready_to_do_rotation");
     bool check_purge = false;
     mysql_mutex_lock(&LOCK_log);
     /*
@@ -8186,7 +8186,7 @@ commit_stage:
     mysql_mutex_unlock(&LOCK_log);
 
     if (error)
-      thd->commit_error = THD::CE_COMMIT_ERROR;
+      thd.commit_error = THD::CE_COMMIT_ERROR;
     else if (check_purge)
       auto_purge();
   }
@@ -8194,7 +8194,7 @@ commit_stage:
     flush or sync errors are handled above (using binlog_error_action).
     Hence treat only COMMIT_ERRORs as errors.
   */
-  return thd->commit_error == THD::CE_COMMIT_ERROR;
+  return thd.commit_error == THD::CE_COMMIT_ERROR;
 }
 
 void MYSQL_BIN_LOG::report_missing_purged_gtids(

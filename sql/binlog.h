@@ -637,7 +637,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
                    This is @c true if the call to @c ha_commit_low should
                    be skipped and @c false otherwise (the normal case).
   */
-  int ordered_commit(THD *thd, bool all, bool skip_commit = false);
+  int ordered_commit(THD &thd, bool all, bool skip_commit = false);
   void handle_binlog_flush_or_sync_error(THD *thd, bool need_lock_log,
                                          const char *message);
   bool do_write_cache(Binlog_cache_storage *cache,
