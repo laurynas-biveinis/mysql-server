@@ -5135,7 +5135,7 @@ std::pair<int, std::list<std::string>> MYSQL_BIN_LOG::get_log_index(
   @retval
     1   error
 */
-bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
+bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
   Log_info linfo;
   bool error = false;
   int err;
@@ -5147,15 +5147,15 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
     Flush logs for storage engines, so that the last transaction
     is persisted inside storage engines.
   */
-  assert(!thd->is_log_reset());
-  thd->set_log_reset();
+  assert(!thd.is_log_reset());
+  thd.set_log_reset();
   if (ha_flush_logs()) {
-    thd->clear_log_reset();
+    thd.clear_log_reset();
     return true;
   }
-  thd->clear_log_reset();
+  thd.clear_log_reset();
 
-  ha_reset_logs(*thd);
+  ha_reset_logs(thd);
 
   /*
     We need to get both locks to be sure that no one is trying to
@@ -5254,7 +5254,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
   }
   DBUG_EXECUTE_IF("wait_for_kill_gtid_state_clear", {
     const char action[] = "now WAIT_FOR kill_gtid_state_clear";
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(action)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(action)));
   };);
 
   /*
@@ -5262,7 +5262,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
     in the purge_relay_logs()
   */
   if (!is_relay_log) {
-    if (gtid_state->clear(*thd)) {
+    if (gtid_state->clear(thd)) {
       error = true;
     }
     /*
@@ -5278,7 +5278,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD *thd, bool delete_only) {
       error = open_binlog(save_name, nullptr, max_size, false,
                           false /*need_lock_index=false*/,
                           false /*need_tsid_lock=false*/, nullptr,
-                          thd->lex->next_binlog_file_nr) ||
+                          thd.lex->next_binlog_file_nr) ||
               error;
   }
   /* String has been duplicated, free old file-name */

@@ -873,7 +873,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
   int purge_logs_before_date(time_t purge_time, bool auto_purge);
   int purge_index_entry(THD *thd, ulonglong *decrease_log_space,
                         bool need_lock_index);
-  bool reset_logs(THD *thd, bool delete_only = false);
+  bool reset_logs(THD &thd, bool delete_only = false);
   void close(uint exiting, bool need_lock_log, bool need_lock_index);
 
   // iterating through the log index file

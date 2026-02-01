@@ -1149,7 +1149,7 @@ int Relay_log_info::purge_relay_logs(THD &thd, const char **errmsg,
   (const_cast<Gtid_set *>(get_gtid_set()))->clear_set_and_tsid_map();
   get_tsid_lock()->unlock();
 
-  if (relay_log.reset_logs(&thd, delete_only)) {
+  if (relay_log.reset_logs(thd, delete_only)) {
     *errmsg = "Failed during log reset";
     error = 1;
     goto err;

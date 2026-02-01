@@ -1220,7 +1220,7 @@ bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
       the point where the gtid_executed table is cleared. This would
       lead to an inconsistent state.
     */
-    ret = mysql_bin_log.reset_logs(thd);
+    ret = mysql_bin_log.reset_logs(*thd);
   } else {
     global_tsid_lock->wrlock();
     ret = (gtid_state->clear(*thd) != 0);
