@@ -471,7 +471,7 @@ bool mysql_prepare_alter_table(THD &thd, const dd::Table *src_table,
                                Alter_table_ctx *alter_ctx);
 bool mysql_trans_prepare_alter_copy_data(THD &thd);
 bool mysql_trans_commit_alter_copy_data(THD &thd);
-bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
+bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
                        HA_CREATE_INFO *create_info, Table_ref *table_list,
                        Alter_info *alter_info);
 bool mysql_compare_tables(THD &thd, TABLE *table, Alter_info *alter_info,

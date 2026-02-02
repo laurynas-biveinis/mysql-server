@@ -588,7 +588,7 @@ bool Sql_cmd_create_or_drop_index_base::execute(THD *thd) {
   if (thd->is_strict_mode()) thd->push_internal_handler(&strict_handler);
   assert(!query_block->order_list.elements);
   const bool res =
-      mysql_alter_table(thd, first_table->db, first_table->table_name,
+      mysql_alter_table(*thd, first_table->db, first_table->table_name,
                         &create_info, first_table, &alter_info);
   /* Pop Strict_error_handler */
   if (thd->is_strict_mode()) thd->pop_internal_handler();

@@ -348,7 +348,7 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
   if (!thd->lex->is_ignore() && thd->is_strict_mode())
     thd->push_internal_handler(&strict_handler);
 
-  result = mysql_alter_table(thd, alter_info.new_db_name.str,
+  result = mysql_alter_table(*thd, alter_info.new_db_name.str,
                              alter_info.new_table_name.str, &create_info,
                              first_table, &alter_info);
 

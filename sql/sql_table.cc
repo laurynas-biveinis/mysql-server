@@ -17239,7 +17239,7 @@ static bool handle_rename_functional_index(THD &thd, Alter_info *alter_info,
   based on information about the table changes from fill_alter_inplace_info().
 */
 
-bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
+bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
                        HA_CREATE_INFO *create_info, Table_ref *table_list,
                        Alter_info *alter_info) {
   DBUG_TRACE;
@@ -17295,15 +17295,15 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         // ALTER TABLE .. DEFAULT (NDF function) should be rejected for mixed or
         // row binlog_format. For statement binlog_format it should be allowed
         // to continue and warning should be logged and/or pushed to the client
-        if ((thd->variables.option_bits & OPTION_BIN_LOG) &&
-            thd->lex->is_stmt_unsafe(
+        if ((thd.variables.option_bits & OPTION_BIN_LOG) &&
+            thd.lex->is_stmt_unsafe(
                 Query_tables_list::BINLOG_STMT_UNSAFE_SYSTEM_FUNCTION)) {
-          if (thd->variables.binlog_format == BINLOG_FORMAT_STMT) {
+          if (thd.variables.binlog_format == BINLOG_FORMAT_STMT) {
             LogErr(WARNING_LEVEL, ER_SERVER_BINLOG_UNSAFE_SYSTEM_FUNCTION,
                    "ALTER TABLE .. DEFAULT (NDF function)");
-            push_warning(thd, Sql_condition::SL_WARNING,
+            push_warning(&thd, Sql_condition::SL_WARNING,
                          ER_BINLOG_UNSAFE_SYSTEM_FUNCTION,
-                         ER_THD(thd, ER_BINLOG_UNSAFE_SYSTEM_FUNCTION));
+                         ER_THD(&thd, ER_BINLOG_UNSAFE_SYSTEM_FUNCTION));
             break;
           } else {
             my_error(ER_BINLOG_UNSAFE_SYSTEM_FUNCTION, MYF(0));
@@ -17323,10 +17323,10 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     return true;
   }
 
-  THD_STAGE_INFO(thd, stage_init);
+  THD_STAGE_INFO(&thd, stage_init);
 
   // Reject invalid usage of the 'mysql' tablespace.
-  if (dd::invalid_tablespace_usage(*thd, table_list->db, table_list->table_name,
+  if (dd::invalid_tablespace_usage(thd, table_list->db, table_list->table_name,
                                    create_info))
     return true;
 
@@ -17338,7 +17338,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   if (create_info->tablespace) {
     if (validate_tablespace_name_length(create_info->tablespace)) return true;
 
-    if (lex_string_strmake(thd->mem_root, &table_list->target_tablespace_name,
+    if (lex_string_strmake(thd.mem_root, &table_list->target_tablespace_name,
                            create_info->tablespace,
                            strlen(create_info->tablespace))) {
       my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
@@ -17359,7 +17359,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     Reject invalid tablespace name lengths specified for partitions.
     Names will be validated after the table has been opened.
   */
-  if (validate_partition_tablespace_name_lengths(thd->lex->part_info))
+  if (validate_partition_tablespace_name_lengths(thd.lex->part_info))
     return true;
 
   /*
@@ -17367,7 +17367,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     assigned for any new partitions added would be acquired during
     open_table.
   */
-  thd->work_part_info = thd->lex->part_info;
+  thd.work_part_info = thd.lex->part_info;
 
   /*
     Code below can handle only base tables so ensure that we won't open a view.
@@ -17381,32 +17381,32 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     from/notify interested storage engines.
   */
   Table_ddl_hton_notification_guard notification_guard{
-      thd, &table_list->mdl_request.key, HA_ALTER_DDL};
+      &thd, &table_list->mdl_request.key, HA_ALTER_DDL};
 
   if (!is_temporary_table(table_list) && notification_guard.notify())
     return true;
 
   Alter_table_prelocking_strategy alter_prelocking_strategy;
 
-  DEBUG_SYNC(thd, "alter_table_before_open_tables");
+  DEBUG_SYNC(&thd, "alter_table_before_open_tables");
   uint tables_opened;
-  bool error = open_tables(*thd, &table_list, &tables_opened, 0,
+  bool error = open_tables(thd, &table_list, &tables_opened, 0,
                            &alter_prelocking_strategy);
 
-  DEBUG_SYNC(thd, "alter_opened_table");
+  DEBUG_SYNC(&thd, "alter_opened_table");
 
   if (error) return true;
 
   // If we are removing a functional index, add any related hidden generated
   // columns to the drop list as well.
-  if (handle_drop_functional_index(*thd, alter_info, table_list)) {
+  if (handle_drop_functional_index(thd, alter_info, table_list)) {
     return true;
   }
 
   // If we are renaming a functional index, rename any related hidden generated
   // columns as well.
   if (alter_info->flags & Alter_info::ALTER_RENAME_INDEX) {
-    if (handle_rename_functional_index(*thd, alter_info, table_list)) {
+    if (handle_rename_functional_index(thd, alter_info, table_list)) {
       return true; /* purecov: deadcode */
     }
   }
@@ -17440,25 +17440,25 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
 
     // Reject invalid tablespace names specified for partitions.
-    if (validate_partition_tablespace_names(thd->lex->part_info,
+    if (validate_partition_tablespace_names(thd.lex->part_info,
                                             target_handlerton))
       return true;
   }
 
-  if (validate_secondary_engine_option(*thd, *alter_info, *create_info,
+  if (validate_secondary_engine_option(thd, *alter_info, *create_info,
                                        *table_list->table))
     return true;
 
-  if (lock_trigger_names(*thd, table_list)) return true;
+  if (lock_trigger_names(thd, table_list)) return true;
 
   /*
     If we're in LOCK TABLE mode, we must lock the target tablespace name
     as well as the currently used tablesapces (since these may have been
     introduced by a previous ALTER while already in LOCK TABLE mode).
   */
-  if (thd->locked_tables_mode &&
-      get_and_lock_tablespace_names(*thd, table_list, nullptr,
-                                    thd->variables.lock_wait_timeout, MYF(0))) {
+  if (thd.locked_tables_mode &&
+      get_and_lock_tablespace_names(thd, table_list, nullptr,
+                                    thd.variables.lock_wait_timeout, MYF(0))) {
     return true;
   }
 
@@ -17466,7 +17466,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       (alter_info->flags & Alter_info::ALTER_OPTIONS) &&
       (create_info->used_fields & HA_CREATE_USED_ENGINE)) {
     auto *actual_hton = get_viable_handlerton_for_alter(
-        *thd, *create_info, table_list->table->s->db_type());
+        thd, *create_info, table_list->table->s->db_type());
     if (actual_hton == nullptr) return true;
 
     create_info->db_type = actual_hton;
@@ -17495,21 +17495,21 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     set of tables from the old table or to open a new TABLE object for
     an extended list and verify that they belong to locked tables.
   */
-  if ((thd->locked_tables_mode == LTM_LOCK_TABLES ||
-       thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) &&
+  if ((thd.locked_tables_mode == LTM_LOCK_TABLES ||
+       thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) &&
       (create_info->used_fields & HA_CREATE_USED_UNION) &&
       (table->s->tmp_table == NO_TMP_TABLE)) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  Alter_table_ctx alter_ctx(thd, table_list, tables_opened, new_db, new_name);
+  Alter_table_ctx alter_ctx(&thd, table_list, tables_opened, new_db, new_name);
 
   /*
     Acquire and keep schema locks until commit time, so the DD layer can
     safely assert that we have proper MDL on objects stored in the DD.
   */
-  dd::Schema_MDL_locker mdl_locker_1(thd), mdl_locker_2(thd);
+  dd::Schema_MDL_locker mdl_locker_1(&thd), mdl_locker_2(&thd);
   const dd::Schema *schema = nullptr;
   const dd::Schema *new_schema = nullptr;
   const dd::Table *old_table_def = nullptr;
@@ -17517,16 +17517,16 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     This releaser allows us to keep uncommitted DD objects cached
     in the Dictionary_client until commit time.
   */
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (mdl_locker_1.ensure_locked(alter_ctx.db) ||
       mdl_locker_2.ensure_locked(alter_ctx.new_db) ||
-      thd->dd_client()->acquire(alter_ctx.db, &schema) ||
-      thd->dd_client()->acquire(alter_ctx.new_db, &new_schema))
+      thd.dd_client()->acquire(alter_ctx.db, &schema) ||
+      thd.dd_client()->acquire(alter_ctx.new_db, &new_schema))
     return true;
 
   if ((table->s->tmp_table == NO_TMP_TABLE) &&
-      thd->dd_client()->acquire(alter_ctx.db, alter_ctx.table_name,
-                                &old_table_def))
+      thd.dd_client()->acquire(alter_ctx.db, alter_ctx.table_name,
+                               &old_table_def))
     return true;
 
   // If this is a temporary table, the schema might not exist even
@@ -17548,9 +17548,9 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     Add old and new (if any) databases to the list of accessed databases
     for this statement. Needed for MTS.
   */
-  thd->add_to_binlog_accessed_dbs(alter_ctx.db);
+  thd.add_to_binlog_accessed_dbs(alter_ctx.db);
   if (alter_ctx.is_database_changed())
-    thd->add_to_binlog_accessed_dbs(alter_ctx.new_db);
+    thd.add_to_binlog_accessed_dbs(alter_ctx.new_db);
 
   // Ensure that triggers are in the same schema as their subject table.
   if (alter_ctx.is_database_changed() && old_table_def != nullptr &&
@@ -17562,7 +17562,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   /* Check that we are not trying to rename to an existing table */
   if (alter_ctx.is_table_renamed()) {
     if (table->s->tmp_table != NO_TMP_TABLE) {
-      if (find_temporary_table(*thd, alter_ctx.new_db, alter_ctx.new_name)) {
+      if (find_temporary_table(thd, alter_ctx.new_db, alter_ctx.new_name)) {
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), alter_ctx.new_alias);
         return true;
       }
@@ -17582,20 +17582,20 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         Global intention exclusive lock must have been already acquired when
         table to be altered was open, so there is no need to do it here.
       */
-      assert(thd->mdl_context.owns_equal_or_stronger_lock(
+      assert(thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::GLOBAL, "", "", MDL_INTENTION_EXCLUSIVE));
 
-      if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                         thd->variables.lock_wait_timeout))
+      if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                        thd.variables.lock_wait_timeout))
         return true;
 
-      DEBUG_SYNC(thd, "locked_table_name");
+      DEBUG_SYNC(&thd, "locked_table_name");
       /*
         Table maybe does not exist, but we got an exclusive lock
         on the name, now we can safely try to find out for sure.
       */
       const dd::Abstract_table *at = nullptr;
-      if (thd->dd_client()->acquire(alter_ctx.new_db, alter_ctx.new_name, &at))
+      if (thd.dd_client()->acquire(alter_ctx.new_db, alter_ctx.new_name, &at))
         return true;
 
       if (at != nullptr) {
@@ -17644,7 +17644,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
    till this point for the alter operation.
   */
   if ((alter_info->flags & Alter_info::ADD_FOREIGN_KEY) &&
-      check_fk_parent_table_access(*thd, create_info, alter_info))
+      check_fk_parent_table_access(thd, create_info, alter_info))
     return true;
 
   Foreign_key_parents_invalidator fk_invalidator;
@@ -17653,7 +17653,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     MDL_request_list mdl_requests;
 
     if (collect_fk_parents_for_new_fks(
-            *thd, table_list->db, table_list->table_name, alter_info,
+            thd, table_list->db, table_list->table_name, alter_info,
             MDL_SHARED_UPGRADABLE, nullptr, &mdl_requests, nullptr))
       return true;
 
@@ -17668,7 +17668,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
             might affect indexes somehow?
     */
     if (!is_simple_rename_or_index_change(alter_info)) {
-      if (collect_fk_parents_for_all_fks(*thd, old_table_def, nullptr,
+      if (collect_fk_parents_for_all_fks(thd, old_table_def, nullptr,
                                          MDL_SHARED_UPGRADABLE, &mdl_requests,
                                          nullptr))
         return true;
@@ -17690,18 +17690,18 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         */
         assert(old_table_def->foreign_key_parents().size() == 0);
 
-        if (collect_fk_children(*thd, table_list->db, table_list->table_name,
+        if (collect_fk_children(thd, table_list->db, table_list->table_name,
                                 create_info->db_type, MDL_SHARED_UPGRADABLE,
                                 &mdl_requests))
           return true;
       } else {
-        if (collect_fk_children(*thd, old_table_def, MDL_SHARED_UPGRADABLE,
+        if (collect_fk_children(thd, old_table_def, MDL_SHARED_UPGRADABLE,
                                 &mdl_requests))
           return true;
       }
 
       if (alter_ctx.is_table_renamed() &&
-          collect_fk_children(*thd, alter_ctx.new_db, alter_ctx.new_alias,
+          collect_fk_children(thd, alter_ctx.new_db, alter_ctx.new_alias,
                               create_info->db_type, MDL_SHARED_UPGRADABLE,
                               &mdl_requests))
         return true;
@@ -17714,7 +17714,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       because database in which they will be created depends on ALTER
       TABLE algorithm we are going to choose later.
     */
-    if (collect_fk_names_for_dropped_fks(*thd, table_list->db, alter_info,
+    if (collect_fk_names_for_dropped_fks(thd, table_list->db, alter_info,
                                          old_table_def, &mdl_requests))
       return true;
 
@@ -17724,15 +17724,15 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       locked for WRITE, without corresponding parent tables locked and thus
       without ability to perform FK checks when child table is modified.
     */
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-        thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+        thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
       MDL_request_list::Iterator it(mdl_requests);
       MDL_request *mdl_request;
 
       while ((mdl_request = it++) != nullptr) {
         if (mdl_request->key.mdl_namespace() != MDL_key::TABLE) continue;
 
-        if (!thd->mdl_context.owns_equal_or_stronger_lock(
+        if (!thd.mdl_context.owns_equal_or_stronger_lock(
                 MDL_key::TABLE, mdl_request->key.db_name(),
                 mdl_request->key.name(), MDL_SHARED_READ_ONLY)) {
           my_error(ER_TABLE_NOT_LOCKED, MYF(0), mdl_request->key.name());
@@ -17742,11 +17742,11 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
 
     if (!mdl_requests.is_empty() &&
-        thd->mdl_context.acquire_locks(&mdl_requests,
-                                       thd->variables.lock_wait_timeout))
+        thd.mdl_context.acquire_locks(&mdl_requests,
+                                      thd.variables.lock_wait_timeout))
       return true;
 
-    DEBUG_SYNC(thd, "alter_table_after_mdl_lock_fk");
+    DEBUG_SYNC(&thd, "alter_table_after_mdl_lock_fk");
 
     /*
       If we are executing ALTER TABLE RENAME under LOCK TABLES we also need
@@ -17767,19 +17767,19 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       severe restriction since many 3rd-party online ALTER tools use ALTER
       TABLE RENAME under LOCK TABLES and are unaware of it.
     */
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-        thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+        thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
       MDL_request_list orphans_mdl_requests;
 
       if (create_info->db_type != table->s->db_type()) {
         assert(old_table_def->foreign_key_parents().size() == 0);
-        if (collect_fk_children(*thd, table_list->db, table_list->table_name,
+        if (collect_fk_children(thd, table_list->db, table_list->table_name,
                                 create_info->db_type, MDL_EXCLUSIVE,
                                 &orphans_mdl_requests))
           return true;
       }
       if (alter_ctx.is_table_renamed() &&
-          collect_fk_children(*thd, alter_ctx.new_db, alter_ctx.new_alias,
+          collect_fk_children(thd, alter_ctx.new_db, alter_ctx.new_alias,
                               create_info->db_type, MDL_EXCLUSIVE,
                               &orphans_mdl_requests))
         return true;
@@ -17791,7 +17791,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         while ((mdl_request = it++) != nullptr) {
           if (mdl_request->key.mdl_namespace() != MDL_key::TABLE) continue;
 
-          if (!thd->mdl_context.owns_equal_or_stronger_lock(
+          if (!thd.mdl_context.owns_equal_or_stronger_lock(
                   MDL_key::TABLE, mdl_request->key.db_name(),
                   mdl_request->key.name(), MDL_SHARED_NO_READ_WRITE)) {
             my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0),
@@ -17828,7 +17828,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     return true;
   }
 
-  THD_STAGE_INFO(thd, stage_setup);
+  THD_STAGE_INFO(&thd, stage_setup);
 
   if (is_simple_rename_or_index_change(alter_info) && !table->s->tmp_table) {
     // This requires X-lock, no other lock levels supported.
@@ -17838,7 +17838,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                "LOCK=EXCLUSIVE");
       return true;
     }
-    return simple_rename_or_index_change(*thd, *new_schema, table_list,
+    return simple_rename_or_index_change(thd, *new_schema, table_list,
                                          alter_info->keys_onoff, &alter_ctx);
   }
 
@@ -17846,7 +17846,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   bool partition_changed = false;
   partition_info *new_part_info = nullptr;
   {
-    if (prep_alter_part_table(thd, table, alter_info, create_info, &alter_ctx,
+    if (prep_alter_part_table(&thd, table, alter_info, create_info, &alter_ctx,
                               &partition_changed, &new_part_info)) {
       return true;
     }
@@ -17857,18 +17857,18 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     auto downgrade_guard = create_scope_guard(
         [mdl_ticket, mdl_type] { mdl_ticket->downgrade_lock(mdl_type); });
 
-    if (thd->mdl_context.upgrade_shared_lock(mdl_ticket, MDL_EXCLUSIVE,
-                                             thd->variables.lock_wait_timeout))
+    if (thd.mdl_context.upgrade_shared_lock(mdl_ticket, MDL_EXCLUSIVE,
+                                            thd.variables.lock_wait_timeout))
       return true;
 
     const dd::Table *table_def = nullptr;
-    if (thd->dd_client()->acquire(table_list->db, table_list->table_name,
-                                  &table_def))
+    if (thd.dd_client()->acquire(table_list->db, table_list->table_name,
+                                 &table_def))
       return true;
 
     table_list->partition_names = &alter_info->partition_names;
     if (secondary_engine_unload_table(
-            *thd, table_list->db, table_list->table_name, *table_def, false))
+            thd, table_list->db, table_list->table_name, *table_def, false))
       return true;
   }
 
@@ -17903,7 +17903,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   Drop_constraint_type_resolver drop_constraint_type_resolver(alter_info);
   if (drop_constraint_type_resolver.is_type_resolution_needed() &&
-      (drop_constraint_type_resolver.resolve_constraints_type(thd, table,
+      (drop_constraint_type_resolver.resolve_constraints_type(&thd, table,
                                                               old_table_def)))
     return true;
 
@@ -17914,20 +17914,20 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   Enforce_constraint_type_resolver enforce_constraint_type_resolver(alter_info);
   if (enforce_constraint_type_resolver.is_type_resolution_needed() &&
       (enforce_constraint_type_resolver.resolve_constraints_type(
-          thd, table, old_table_def)))
+          &thd, table, old_table_def)))
     return true;
 
   // Prepare check constraints for alter table operation.
-  if (prepare_check_constraints_for_alter(*thd, table, alter_info, &alter_ctx))
+  if (prepare_check_constraints_for_alter(thd, table, alter_info, &alter_ctx))
     return true;
 
-  if (mysql_prepare_alter_table(*thd, old_table_def, table, create_info,
+  if (mysql_prepare_alter_table(thd, old_table_def, table, create_info,
                                 alter_info, &alter_ctx)) {
     return true;
   }
 
   // Check restrictions on ALTER TABLE operations that affects GIPK and PK.
-  if (check_primary_key_alter_restrictions(thd, create_info->db_type,
+  if (check_primary_key_alter_restrictions(&thd, create_info->db_type,
                                            alter_info, table))
     return true;
 
@@ -17939,7 +17939,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (!is_alter_geometry_column_valid(alter_info)) return true;
 
-  if (set_table_default_charset(*thd, create_info, *schema)) return true;
+  if (set_table_default_charset(thd, create_info, *schema)) return true;
 
   /*
     Use copy algorithm if:
@@ -17952,7 +17952,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       can do partitioning changes using in-place using mark-up in
       partition_info object).
   */
-  if ((thd->variables.old_alter_table &&
+  if ((thd.variables.old_alter_table &&
        alter_info->requested_algorithm !=
            Alter_info::ALTER_TABLE_ALGORITHM_INPLACE &&
        alter_info->requested_algorithm !=
@@ -18044,13 +18044,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     create_info->data_file_name = create_info->index_file_name = nullptr;
   }
 
-  DEBUG_SYNC(thd, "alter_table_before_create_table_no_lock");
+  DEBUG_SYNC(&thd, "alter_table_before_create_table_no_lock");
   DBUG_EXECUTE_IF("sleep_before_create_table_no_lock", my_sleep(100000););
   /*
     Promote first timestamp column, when explicit_defaults_for_timestamp
     is not set
   */
-  if (!thd->variables.explicit_defaults_for_timestamp)
+  if (!thd.variables.explicit_defaults_for_timestamp)
     promote_first_timestamp_column(&alter_info->create_list);
 
   /*
@@ -18086,13 +18086,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   if (!is_tmp_table) {
     MDL_REQUEST_INIT(&tmp_name_mdl_request, MDL_key::TABLE, alter_ctx.new_db,
                      alter_ctx.tmp_name, MDL_EXCLUSIVE, MDL_STATEMENT);
-    if (thd->mdl_context.acquire_lock(&tmp_name_mdl_request,
-                                      thd->variables.lock_wait_timeout))
+    if (thd.mdl_context.acquire_lock(&tmp_name_mdl_request,
+                                     thd.variables.lock_wait_timeout))
       return true;
   }
 
   // Stop if we have invalid encryption clause.
-  if (!is_tmp_table && validate_table_encryption(*thd, create_info)) return true;
+  if (!is_tmp_table && validate_table_encryption(thd, create_info)) return true;
 
   /*
     For temporary tables or tables in SEs supporting atomic DDL dd::Table
@@ -18106,13 +18106,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   std::unique_ptr<dd::Table> non_dd_table_def;
 
   {
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(&thd);
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(
-        thd, enum_implicit_substatement_guard_mode ::
-                 DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+        &thd, enum_implicit_substatement_guard_mode ::
+                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
     error = create_table_impl(
-        *thd, *new_schema, alter_ctx.new_db, alter_ctx.tmp_name,
+        thd, *new_schema, alter_ctx.new_db, alter_ctx.tmp_name,
         alter_ctx.table_name, alter_ctx.get_tmp_path(), create_info, alter_info,
         true, 0, true, true,
         /*
@@ -18136,8 +18136,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       require rollback in the caller. Also do full rollback in unlikely
       case we have THD::transaction_rollback_request.
     */
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
     return true;
   }
 
@@ -18171,8 +18171,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   dd::Table *table_def = non_dd_table_def.get();
   if (!table_def) {
-    if (thd->dd_client()->acquire_for_modification(
-            alter_ctx.new_db, alter_ctx.tmp_name, &table_def))
+    if (thd.dd_client()->acquire_for_modification(alter_ctx.new_db,
+                                                  alter_ctx.tmp_name, &table_def))
       goto err_new_table_cleanup;
 
     set_check_constraints_alter_mode(table_def, alter_info);
@@ -18187,7 +18187,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       goto err_new_table_cleanup;
   }
 
-  if (remove_secondary_engine(*thd, *table_list, *create_info, old_table_def))
+  if (remove_secondary_engine(thd, *table_list, *create_info, old_table_def))
     goto err_new_table_cleanup;
 
   // If we are changing the tablespace or the table encryption type.
@@ -18202,7 +18202,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     bool destination_encrytion_type{false};
 
     // Determine source tablespace type and encryption type.
-    old_er = dd::is_tablespace_encrypted(*thd, *old_table_def,
+    old_er = dd::is_tablespace_encrypted(thd, *old_table_def,
                                          &source_is_general_tablespace);
     if (old_er.error) {
       goto err_new_table_cleanup;
@@ -18217,7 +18217,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
 
     // Determine destination tablespace type and encryption type.
-    new_er = dd::is_tablespace_encrypted(*thd, *table_def,
+    new_er = dd::is_tablespace_encrypted(thd, *table_def,
                                          &destination_is_general_tablespace);
     if (new_er.error) {
       goto err_new_table_cleanup;
@@ -18264,15 +18264,15 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
           source_encrytion_type == destination_encrytion_type;
 
       if (!show_warning && opt_table_encryption_privilege_check) {
-        if (check_table_encryption_admin_access(*thd)) {
+        if (check_table_encryption_admin_access(thd)) {
           my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
           return true;
         }
       } else if (new_schema->default_encryption() &&
                  !destination_encrytion_type) {
-        push_warning(thd, Sql_condition::SL_WARNING,
+        push_warning(&thd, Sql_condition::SL_WARNING,
                      WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                     ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                     ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
       }
     }
   }
@@ -18311,19 +18311,19 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       assert(old_table_def->foreign_key_parents().size() == 0);
 
       if (check_fk_children_after_parent_def_change(
-              *thd, table_list->db, table_list->table_name, nullptr, nullptr,
+              thd, table_list->db, table_list->table_name, nullptr, nullptr,
               new_db_type, table_def))
         goto err_new_table_cleanup;
     } else {
       if (check_fk_children_after_parent_def_change(
-              *thd, table_list->db, table_list->table_name, new_db_type,
+              thd, table_list->db, table_list->table_name, new_db_type,
               old_table_def, table_def, alter_info))
         goto err_new_table_cleanup;
     }
 
     if (alter_ctx.is_table_renamed() &&
         check_fk_children_after_parent_def_change(
-            *thd, alter_ctx.new_db, alter_ctx.new_alias, table_list->db,
+            thd, alter_ctx.new_db, alter_ctx.new_alias, table_list->db,
             table_list->table_name, new_db_type, table_def))
       goto err_new_table_cleanup;
   }
@@ -18332,12 +18332,12 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       Alter_info::ALTER_TABLE_ALGORITHM_COPY) {
     Alter_inplace_info ha_alter_info(create_info, alter_info,
                                      alter_ctx.error_if_not_empty, key_info,
-                                     key_count, thd->work_part_info);
+                                     key_count, thd.work_part_info);
     TABLE *altered_table = nullptr;
     bool use_inplace = true;
 
     /* Fill the Alter_inplace_info structure. */
-    if (fill_alter_inplace_info(*thd, table, &ha_alter_info))
+    if (fill_alter_inplace_info(thd, table, &ha_alter_info))
       goto err_new_table_cleanup;
 
     DBUG_EXECUTE_IF("innodb_index_drop_count_zero", {
@@ -18360,7 +18360,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     assert(!table->s->tmp_table);
 
     if (!(altered_table = open_table_uncached(
-              *thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
+              thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
               alter_ctx.tmp_name, true, false, *table_def)))
       goto err_new_table_cleanup;
 
@@ -18390,13 +18390,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
         Also note that we ignore the LOCK clause here.
       */
-      close_temporary_table(*thd, altered_table, true, false);
+      close_temporary_table(thd, altered_table, true, false);
 
       if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
         // Delete temporary table object from data dictionary.
-        const bool result = dd::drop_table(*thd, alter_ctx.new_db,
-                                           alter_ctx.tmp_name, *table_def);
-        (void)trans_intermediate_ddl_commit(*thd, result);
+        const bool result =
+            dd::drop_table(thd, alter_ctx.new_db, alter_ctx.tmp_name, *table_def);
+        (void)trans_intermediate_ddl_commit(thd, result);
       }
 
       is_noop = true;
@@ -18415,7 +18415,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         inplace_supported != HA_ALTER_ERROR) {
       ha_alter_info.report_unsupported_error("ALGORITHM=INSTANT",
                                              "ALGORITHM=COPY/INPLACE");
-      close_temporary_table(*thd, altered_table, true, false);
+      close_temporary_table(thd, altered_table, true, false);
       goto err_new_table_cleanup;
     }
 
@@ -18434,7 +18434,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                      Alter_info::ALTER_TABLE_LOCK_SHARED) {
           ha_alter_info.report_unsupported_error("LOCK=NONE/SHARED",
                                                  "LOCK=EXCLUSIVE");
-          close_temporary_table(*thd, altered_table, true, false);
+          close_temporary_table(thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         break;
@@ -18443,7 +18443,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         // If weaker lock was requested, report error.
         if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
           ha_alter_info.report_unsupported_error("LOCK=NONE", "LOCK=SHARED");
-          close_temporary_table(*thd, altered_table, true, false);
+          close_temporary_table(thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         break;
@@ -18471,13 +18471,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
             Alter_info::ALTER_TABLE_ALGORITHM_INPLACE) {
           ha_alter_info.report_unsupported_error("ALGORITHM=INPLACE",
                                                  "ALGORITHM=COPY");
-          close_temporary_table(*thd, altered_table, true, false);
+          close_temporary_table(thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         // COPY with LOCK=NONE is not supported, no point in trying.
         if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
           ha_alter_info.report_unsupported_error("LOCK=NONE", "LOCK=SHARED");
-          close_temporary_table(*thd, altered_table, true, false);
+          close_temporary_table(thd, altered_table, true, false);
           goto err_new_table_cleanup;
         }
         // Otherwise use COPY
@@ -18485,12 +18485,12 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         break;
       case HA_ALTER_ERROR:
       default:
-        close_temporary_table(*thd, altered_table, true, false);
+        close_temporary_table(thd, altered_table, true, false);
         goto err_new_table_cleanup;
     }
 
     if (use_inplace) {
-      if (mysql_inplace_alter_table(thd, *schema, *new_schema, old_table_def,
+      if (mysql_inplace_alter_table(&thd, *schema, *new_schema, old_table_def,
                                     table_def, table_list, table, altered_table,
                                     &ha_alter_info, inplace_supported,
                                     &alter_ctx, columns, fk_key_info,
@@ -18500,14 +18500,14 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
       goto end_inplace;
     } else {
-      close_temporary_table(*thd, altered_table, true, false);
+      close_temporary_table(thd, altered_table, true, false);
     }
   }
 
   /* ALTER TABLE using copy algorithm. */
 
   /* Check if ALTER TABLE is compatible with foreign key definitions. */
-  if (fk_check_copy_alter_table(*thd, table_list, old_table_def, alter_info))
+  if (fk_check_copy_alter_table(thd, table_list, old_table_def, alter_info))
     goto err_new_table_cleanup;
 
   if (!table->s->tmp_table) {
@@ -18516,14 +18516,14 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     // COPY algorithm doesn't work with concurrent writes.
     if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
       my_error(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0), "LOCK=NONE",
-               ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_COPY),
+               ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_COPY),
                "LOCK=SHARED");
       goto err_new_table_cleanup;
     }
 
     // If EXCLUSIVE lock is requested, upgrade already.
     if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_EXCLUSIVE &&
-        wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+        wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
       goto err_new_table_cleanup;
 
     /*
@@ -18531,11 +18531,11 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       Note that under LOCK TABLES, we will already have SHARED_NO_READ_WRITE.
     */
     if (alter_info->requested_lock != Alter_info::ALTER_TABLE_LOCK_EXCLUSIVE &&
-        thd->mdl_context.upgrade_shared_lock(mdl_ticket, MDL_SHARED_NO_WRITE,
-                                             thd->variables.lock_wait_timeout))
+        thd.mdl_context.upgrade_shared_lock(mdl_ticket, MDL_SHARED_NO_WRITE,
+                                            thd.variables.lock_wait_timeout))
       goto err_new_table_cleanup;
 
-    DEBUG_SYNC(thd, "alter_table_copy_after_lock_upgrade");
+    DEBUG_SYNC(&thd, "alter_table_copy_after_lock_upgrade");
 
     /*
       COPY algorithm creates new table version in the new database.
@@ -18548,11 +18548,11 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       names).
     */
     if (alter_ctx.is_database_changed()) {
-      if (collect_fk_names(*thd, alter_ctx.new_db, table_def, &mdl_requests))
+      if (collect_fk_names(thd, alter_ctx.new_db, table_def, &mdl_requests))
         goto err_new_table_cleanup;
     } else {
       if (collect_fk_names_for_new_fks(
-              *thd, alter_ctx.new_db, table_list->table_name, alter_info,
+              thd, alter_ctx.new_db, table_list->table_name, alter_info,
               new_db_type,
               get_fk_max_generated_name_number(table_list->table_name,
                                                old_table_def, new_db_type),
@@ -18562,7 +18562,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
     if (alter_ctx.is_table_renamed() &&
         collect_fk_names_for_rename_table(
-            *thd, table_list->db, table_list->table_name, table_def, new_db_type,
+            thd, table_list->db, table_list->table_name, table_def, new_db_type,
             alter_ctx.new_db, alter_ctx.new_name, &mdl_requests))
       goto err_new_table_cleanup;
 
@@ -18582,13 +18582,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       connections.
     */
     if (collect_fk_parents_for_new_fks(
-            *thd, table_list->db, table_list->table_name, alter_info,
+            thd, table_list->db, table_list->table_name, alter_info,
             MDL_SHARED_READ_ONLY, nullptr, &mdl_requests, nullptr))
       goto err_new_table_cleanup;
 
     if (!mdl_requests.is_empty() &&
-        thd->mdl_context.acquire_locks(&mdl_requests,
-                                       thd->variables.lock_wait_timeout))
+        thd.mdl_context.acquire_locks(&mdl_requests,
+                                      thd.variables.lock_wait_timeout))
       goto err_new_table_cleanup;
 
     /*
@@ -18607,8 +18607,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         for (FOREIGN_KEY *fk = fk_key_info; fk < fk_key_info + fk_key_count;
              ++fk) {
           bool exists;
-          if (thd->dd_client()->check_foreign_key_exists(*new_schema, fk->name,
-                                                         &exists))
+          if (thd.dd_client()->check_foreign_key_exists(*new_schema, fk->name,
+                                                        &exists))
             goto err_new_table_cleanup;
 
           if (exists) {
@@ -18621,8 +18621,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         for (FOREIGN_KEY *fk = fk_key_info + alter_ctx.fk_count;
              fk < fk_key_info + fk_key_count; ++fk) {
           bool exists;
-          if (thd->dd_client()->check_foreign_key_exists(*new_schema, fk->name,
-                                                         &exists))
+          if (thd.dd_client()->check_foreign_key_exists(*new_schema, fk->name,
+                                                        &exists))
             goto err_new_table_cleanup;
 
           if (exists) {
@@ -18633,38 +18633,37 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       }
 
       if (alter_ctx.is_table_renamed() &&
-          check_fk_names_before_rename(*thd, table_list, *table_def, new_db_type,
+          check_fk_names_before_rename(thd, table_list, *table_def, new_db_type,
                                        *new_schema, alter_ctx))
         goto err_new_table_cleanup;
     }
   }
 
   {
-    if (ha_create_table(*thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
-                        alter_ctx.tmp_name, create_info, false, true,
-                        table_def))
+    if (ha_create_table(thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
+                        alter_ctx.tmp_name, create_info, false, true, table_def))
       goto err_new_table_cleanup;
 
     /* Mark that we have created table in storage engine. */
     no_ha_table = false;
 
     if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-      if (thd->decide_logging_format(table_list) ||
-          !open_table_uncached(*thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
+      if (thd.decide_logging_format(table_list) ||
+          !open_table_uncached(thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
                                alter_ctx.tmp_name, true, true, *table_def))
         goto err_new_table_cleanup;
       /* in case of alter temp table send the tracker in OK packet */
-      if (thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+      if (thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
               ->is_enabled())
-        thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-            ->mark_as_changed(*thd, {});
+        thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+            ->mark_as_changed(thd, {});
     }
 
     /* Open the table since we need to copy the data. */
     if (table->s->tmp_table != NO_TMP_TABLE) {
       Table_ref tbl(alter_ctx.new_db, alter_ctx.tmp_name, TL_READ_NO_INSERT);
       /* Table is in thd->temporary_tables */
-      (void)open_temporary_table(*thd, &tbl);
+      (void)open_temporary_table(thd, &tbl);
       new_table = tbl.table;
       /* Transfer dd::Table ownership to temporary table's share. */
       new_table->s->tmp_table_def = non_dd_table_def.release();
@@ -18672,7 +18671,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       /* table is a normal table: Create temporary table in same directory */
       /* Open our intermediate table. */
       new_table =
-          open_table_uncached(*thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
+          open_table_uncached(thd, alter_ctx.get_tmp_path(), alter_ctx.new_db,
                               alter_ctx.tmp_name, true, true, *table_def);
     }
     if (!new_table) goto err_new_table_cleanup;
@@ -18682,7 +18681,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     */
 
     // It's now safe to take the table level lock.
-    if (lock_tables(*thd, table_list, alter_ctx.tables_opened, 0))
+    if (lock_tables(thd, table_list, alter_ctx.tables_opened, 0))
       goto err_new_table_cleanup;
   }
 
@@ -18692,80 +18691,80 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (!(new_table->file->ha_table_flags() & HA_NO_COPY_ON_ALTER)) {
     new_table->next_number_field = new_table->found_next_number_field;
-    THD_STAGE_INFO(thd, stage_copy_to_tmp_table);
+    THD_STAGE_INFO(&thd, stage_copy_to_tmp_table);
     DBUG_EXECUTE_IF("abort_copy_table", {
       my_error(ER_LOCK_WAIT_TIMEOUT, MYF(0));
       goto err_new_table_cleanup;
     });
 
-    if (copy_data_between_tables(*thd, thd->m_stage_progress_psi, table,
-                                 new_table, alter_info->create_list, &copied,
-                                 &deleted, alter_info->keys_onoff, &alter_ctx))
+    if (copy_data_between_tables(thd, thd.m_stage_progress_psi, table, new_table,
+                                 alter_info->create_list, &copied, &deleted,
+                                 alter_info->keys_onoff, &alter_ctx))
       goto err_new_table_cleanup;
 
-    DEBUG_SYNC(thd, "alter_after_copy_table");
+    DEBUG_SYNC(&thd, "alter_after_copy_table");
   } else {
     /* Should be MERGE only */
     assert(new_table->file->ht->db_type == DB_TYPE_MRG_MYISAM);
     if (!table->s->tmp_table &&
-        wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+        wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
       goto err_new_table_cleanup;
-    THD_STAGE_INFO(thd, stage_manage_keys);
-    DEBUG_SYNC(thd, "alter_table_manage_keys");
-    alter_table_manage_keys(*thd, table, table->file->indexes_are_disabled(),
+    THD_STAGE_INFO(&thd, stage_manage_keys);
+    DEBUG_SYNC(&thd, "alter_table_manage_keys");
+    alter_table_manage_keys(thd, table, table->file->indexes_are_disabled(),
                             alter_info->keys_onoff);
     assert(!(new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(
-        thd, enum_implicit_substatement_guard_mode ::
-                 DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+        &thd, enum_implicit_substatement_guard_mode ::
+                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
 
-    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
+    if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
       goto err_new_table_cleanup;
   }
 
   if (table->s->tmp_table != NO_TMP_TABLE) {
     /* Close lock if this is a transactional table */
-    if (thd->lock) {
-      if (thd->locked_tables_mode != LTM_LOCK_TABLES &&
-          thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES) {
-        mysql_unlock_tables(*thd, thd->lock);
-        thd->lock = nullptr;
+    if (thd.lock) {
+      if (thd.locked_tables_mode != LTM_LOCK_TABLES &&
+          thd.locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+        mysql_unlock_tables(thd, thd.lock);
+        thd.lock = nullptr;
       } else {
         /*
           If LOCK TABLES list is not empty and contains this table,
           unlock the table and remove the table from this list.
         */
-        mysql_lock_remove(*thd, thd->lock, table);
+        mysql_lock_remove(thd, thd.lock, table);
       }
     }
     /* Remove link to old table and rename the new one */
-    close_temporary_table(*thd, table, true, true);
+    close_temporary_table(thd, table, true, true);
     /* Should pass the 'new_name' as we store table name in the cache */
-    if (rename_temporary_table(*thd, new_table, alter_ctx.new_db,
+    if (rename_temporary_table(thd, new_table, alter_ctx.new_db,
                                alter_ctx.new_name))
       goto err_new_table_cleanup;
     /*
       We don't replicate alter table statement on temporary tables
       in RBR mode.
     */
-    if (!thd->is_current_stmt_binlog_format_row() &&
-        write_bin_log(*thd, true, thd->query().str, thd->query().length)) {
+    if (!thd.is_current_stmt_binlog_format_row() &&
+        write_bin_log(thd, true, thd.query().str, thd.query().length)) {
       /*
         We can't revert replacement of old table version with a new one
         at this point. So, if possible, commit the statement to avoid
         new table version being emptied by statement rollback.
       */
-      if (!thd->transaction_rollback_request) {
-        (void)trans_commit_stmt(*thd);
-        (void)trans_commit_implicit(*thd);
+      if (!thd.transaction_rollback_request) {
+        (void)trans_commit_stmt(thd);
+        (void)trans_commit_implicit(thd);
       }
       return true;
     }
 
     // Do implicit commit for consistency with non-temporary table case/
-    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) return true;
+    if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
 
     goto end_temporary;
   }
@@ -18775,10 +18774,10 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     not delete it! Even though MERGE tables do not have their children
     attached here it is safe to call close_temporary_table().
   */
-  close_temporary_table(*thd, new_table, true, false);
+  close_temporary_table(thd, new_table, true, false);
   new_table = nullptr;
 
-  DEBUG_SYNC(thd, "alter_table_before_rename_result_table");
+  DEBUG_SYNC(&thd, "alter_table_before_rename_result_table");
   DBUG_EXECUTE_IF("exit_after_alter_table_before_rename", {
     my_error(ER_UNKNOWN_ERROR, MYF(0));
     return true;
@@ -18801,13 +18800,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       (mysql_execute_command()) to release metadata locks.
   */
 
-  THD_STAGE_INFO(thd, stage_rename_result_table);
+  THD_STAGE_INFO(&thd, stage_rename_result_table);
 
-  if (wait_while_table_is_used(*thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
+  if (wait_while_table_is_used(thd, table, HA_EXTRA_PREPARE_FOR_RENAME))
     goto err_new_table_cleanup;
 
   if (collect_and_lock_fk_tables_for_complex_alter_table(
-          *thd, table_list, old_table_def, &alter_ctx, alter_info, old_db_type,
+          thd, table_list, old_table_def, &alter_ctx, alter_info, old_db_type,
           new_db_type, &fk_invalidator))
     goto err_new_table_cleanup;
 
@@ -18823,13 +18822,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (!atomic_replace) {
     if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
-        thd->dd_client()->store(non_dd_table_def.get()))
+        thd.dd_client()->store(non_dd_table_def.get()))
       goto err_new_table_cleanup;
 
     /* Prevent intermediate commits to invoke commit order */
-    const Implicit_substatement_state_guard substatement_guard(thd);
+    const Implicit_substatement_state_guard substatement_guard(&thd);
 
-    if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd))
+    if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
       goto err_new_table_cleanup;
 
     // Safety, in-memory dd::Table is no longer totally correct.
@@ -18839,10 +18838,10 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   char backup_name[32];
   assert(sizeof(my_thread_id) == 4);
   snprintf(backup_name, sizeof(backup_name), "%s2-%lx-%x", tmp_file_prefix,
-           current_pid, thd->thread_id());
+           current_pid, thd.thread_id());
   if (lower_case_table_names) my_casedn_str(files_charset_info, backup_name);
 
-  close_all_tables_for_name(*thd, table->s, false, nullptr);
+  close_all_tables_for_name(thd, table->s, false, nullptr);
   table_list->table = table = nullptr; /* Safety */
 
   /*
@@ -18859,25 +18858,25 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     MDL_REQUEST_INIT(&backup_name_mdl_request, MDL_key::TABLE, alter_ctx.db,
                      backup_name, MDL_EXCLUSIVE, MDL_STATEMENT);
     const dd::cache::Dictionary_client::Auto_releaser releaser_2(
-        thd->dd_client());
+        thd.dd_client());
     const dd::Table *backup_table = nullptr;
 
-    if (thd->mdl_context.acquire_lock(&backup_name_mdl_request,
-                                      thd->variables.lock_wait_timeout) ||
-        thd->dd_client()->acquire(alter_ctx.db, backup_name, &backup_table)) {
+    if (thd.mdl_context.acquire_lock(&backup_name_mdl_request,
+                                     thd.variables.lock_wait_timeout) ||
+        thd.dd_client()->acquire(alter_ctx.db, backup_name, &backup_table)) {
       /* purecov: begin tested */
       /*
         We need to clear THD::transaction_rollback_request (which might
         be set due to MDL deadlock) before attempting to remove new version
         of table.
       */
-      if (thd->transaction_rollback_request) {
-        trans_rollback_stmt(*thd);
-        trans_rollback(*thd);
+      if (thd.transaction_rollback_request) {
+        trans_rollback_stmt(thd);
+        trans_rollback(thd);
       }
 
       if (!atomic_replace) {
-        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
       }
       goto err_with_mdl;
@@ -18889,7 +18888,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       my_error(ER_TABLE_EXISTS_ERROR, MYF(0), backup_name);
 
       if (!atomic_replace) {
-        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
       }
       goto err_with_mdl;
@@ -18897,7 +18896,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     }
   }
 
-  if (mysql_rename_table(*thd, old_db_type, alter_ctx.db, alter_ctx.table_name,
+  if (mysql_rename_table(thd, old_db_type, alter_ctx.db, alter_ctx.table_name,
                          alter_ctx.db, alter_ctx.table_name, *schema,
                          alter_ctx.db, backup_name,
                          FN_TO_IS_TMP | (atomic_replace ? NO_DD_COMMIT : 0) |
@@ -18909,8 +18908,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         should be handled already, by executing rollback right inside
         mysql_rename_table() call.
       */
-      assert(!thd->transaction_rollback_request);
-      (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
+      assert(!thd.transaction_rollback_request);
+      (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                            alter_ctx.tmp_name, FN_IS_TMP);
     }
     goto err_with_mdl;
@@ -18944,11 +18943,11 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (atomic_replace) {
     if (alter_ctx.fk_count > 0 &&
-        adjust_foreign_key_names_for_old_table_version(*thd, alter_ctx.db,
+        adjust_foreign_key_names_for_old_table_version(thd, alter_ctx.db,
                                                        backup_name))
       goto err_with_mdl;
 
-    if (thd->dd_client()->store(non_dd_table_def.get())) goto err_with_mdl;
+    if (thd.dd_client()->store(non_dd_table_def.get())) goto err_with_mdl;
 
     // Safety, in-memory dd::Table is no longer totally correct.
     non_dd_table_def.reset();
@@ -18956,7 +18955,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
   // Rename the new table to the correct name.
   if (mysql_rename_table(
-          *thd, new_db_type, alter_ctx.new_db, alter_ctx.tmp_name, alter_ctx.db,
+          thd, new_db_type, alter_ctx.new_db, alter_ctx.tmp_name, alter_ctx.db,
           alter_ctx.table_name, *new_schema, alter_ctx.new_db,
           alter_ctx.new_alias,
           (FN_FROM_IS_TMP |
@@ -18964,7 +18963,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                                                             : 0) |
            (alter_ctx.is_table_renamed() ? 0 : NO_FK_RENAME | NO_CC_RENAME))) ||
       ((new_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
-       adjust_fks_for_complex_alter_table(*thd, table_list, &alter_ctx,
+       adjust_fks_for_complex_alter_table(thd, table_list, &alter_ctx,
                                           alter_info, new_db_type,
                                           &fk_invalidator)) ||
       /*
@@ -18972,7 +18971,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         not done this in the above mysql_rename_table() call.
       */
       (!atomic_replace && (new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
-       trans_intermediate_ddl_commit(*thd, false))) {
+       trans_intermediate_ddl_commit(thd, false))) {
     // Rename failed, delete the temporary table.
     if (!atomic_replace) {
       if (new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) {
@@ -18981,16 +18980,16 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
           FK changes have failed without cleaning up after themselves,
           we need to do this now.
         */
-        (void)trans_intermediate_ddl_commit(*thd, true);
+        (void)trans_intermediate_ddl_commit(thd, true);
       }
 
       /*
         In non-atomic mode situations when the SE has requested rollback
         should be handled already.
       */
-      assert(!thd->transaction_rollback_request);
+      assert(!thd.transaction_rollback_request);
 
-      (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
+      (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                            alter_ctx.tmp_name, FN_IS_TMP);
 
       // Restore the backup of the original table to its original name.
@@ -19002,7 +19001,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       uint retries = 20;
       while (retries-- &&
              mysql_rename_table(
-                 *thd, old_db_type, alter_ctx.db, backup_name, alter_ctx.db,
+                 thd, old_db_type, alter_ctx.db, backup_name, alter_ctx.db,
                  backup_name, *schema, alter_ctx.db, alter_ctx.alias,
                  FN_FROM_IS_TMP | NO_FK_CHECKS | NO_FK_RENAME | NO_CC_RENAME))
         ;
@@ -19021,9 +19020,9 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   {
     dd::Table *backup_table = nullptr;
     dd::Table *new_dd_table = nullptr;
-    if (thd->dd_client()->acquire_for_modification(alter_ctx.db, backup_name,
-                                                   &backup_table) ||
-        thd->dd_client()->acquire_for_modification(
+    if (thd.dd_client()->acquire_for_modification(alter_ctx.db, backup_name,
+                                                  &backup_table) ||
+        thd.dd_client()->acquire_for_modification(
             alter_ctx.new_db, alter_ctx.new_alias, &new_dd_table))
       goto err_with_mdl;
     assert(backup_table != nullptr && new_dd_table != nullptr);
@@ -19036,7 +19035,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       Do this before the commit for non-transactional tables, because the
       new_dd_table is invalidated on commit.
     */
-    if (alter_table_drop_histograms(*thd, table_list, alter_info, create_info,
+    if (alter_table_drop_histograms(thd, table_list, alter_info, create_info,
                                     columns, backup_table, new_dd_table))
       goto err_with_mdl; /* purecov: deadcode */
 
@@ -19049,7 +19048,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       both table version exists. Adjust check constraint names in old table
       version.
     */
-    if (adjust_check_constraint_names_for_old_table_version(*thd, alter_ctx.db,
+    if (adjust_check_constraint_names_for_old_table_version(thd, alter_ctx.db,
                                                             backup_table))
       goto err_with_mdl;
 
@@ -19072,26 +19071,26 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       update = true;
     }
     if (update) {
-      if (thd->dd_client()->update(backup_table) ||
-          thd->dd_client()->update(new_dd_table))
+      if (thd.dd_client()->update(backup_table) ||
+          thd.dd_client()->update(new_dd_table))
         goto err_with_mdl;
 
       /* Prevent intermediate commits to invoke commit order */
-      const Implicit_substatement_state_guard substatement_guard(thd);
-      if (!atomic_replace && (trans_commit_stmt(*thd) || trans_commit(*thd)))
+      const Implicit_substatement_state_guard substatement_guard(&thd);
+      if (!atomic_replace && (trans_commit_stmt(thd) || trans_commit(thd)))
         goto err_with_mdl;
     }
   }
 
   // If the ALTER command was a rename, rename any existing histograms.
   if (alter_ctx.is_table_renamed() &&
-      rename_histograms(*thd, table_list->db, table_list->table_name, new_db,
+      rename_histograms(thd, table_list->db, table_list->table_name, new_db,
                         new_name)) {
     goto err_with_mdl; /* purecov: deadcode */
   }
 
   // ALTER TABLE succeeded, delete the backup of the old table.
-  if (quick_rm_table(*thd, old_db_type, alter_ctx.db, backup_name,
+  if (quick_rm_table(thd, old_db_type, alter_ctx.db, backup_name,
                      FN_IS_TMP | (atomic_replace ? NO_DD_COMMIT : 0))) {
     /*
       The fact that deletion of the backup failed is not critical
@@ -19108,17 +19107,17 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
 end_inplace_noop:
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   DBUG_EXECUTE_IF("sleep_alter_before_main_binlog", my_sleep(6000000););
-  DEBUG_SYNC(thd, "alter_table_before_main_binlog");
+  DEBUG_SYNC(&thd, "alter_table_before_main_binlog");
 
-  ha_binlog_log_query(*thd, create_info->db_type, LOGCOM_ALTER_TABLE,
-                      thd->query().str, thd->query().length, alter_ctx.db,
+  ha_binlog_log_query(thd, create_info->db_type, LOGCOM_ALTER_TABLE,
+                      thd.query().str, thd.query().length, alter_ctx.db,
                       alter_ctx.table_name);
 
   assert(!(mysql_bin_log.is_open() &&
-           thd->is_current_stmt_binlog_format_row() &&
+           thd.is_current_stmt_binlog_format_row() &&
            (create_info->options & HA_LEX_CREATE_TMP_TABLE)));
 
   /*
@@ -19126,32 +19125,32 @@ end_inplace_noop:
     We can't use binlog's trx cache in this case as it requires active
     transaction with valid XID.
   */
-  if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+  if (write_bin_log(thd, true, thd.query().str, thd.query().length,
                     atomic_replace && !is_noop))
     goto err_with_mdl;
 
   if (!is_noop) {
-    Uncommitted_tables_guard uncommitted_tables(thd);
+    Uncommitted_tables_guard uncommitted_tables(&thd);
 
     uncommitted_tables.add_table(table_list);
 
-    if (update_referencing_views_metadata(thd, table_list, new_db, new_name,
+    if (update_referencing_views_metadata(&thd, table_list, new_db, new_name,
                                           !atomic_replace, &uncommitted_tables))
       goto err_with_mdl;
 
     if (alter_ctx.is_table_renamed())
-      tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx.new_db,
+      tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx.new_db,
                        alter_ctx.new_name, false);
   }
 
   // Commit if it was not done before in order to be able to reopen tables.
-  if (atomic_replace && (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)))
+  if (atomic_replace && (trans_commit_stmt(thd) || trans_commit_implicit(thd)))
     goto err_with_mdl;
 
   if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && new_db_type->post_ddl)
-    new_db_type->post_ddl(thd);
+    new_db_type->post_ddl(&thd);
   if ((old_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && old_db_type->post_ddl)
-    old_db_type->post_ddl(thd);
+    old_db_type->post_ddl(&thd);
 
 #ifndef WORKAROUND_TO_BE_REMOVED_BY_WL6049
   {
@@ -19161,42 +19160,42 @@ end_inplace_noop:
         alter_ctx.is_table_renamed() ? alter_ctx.target_mdl_request.ticket
                                      : mdl_ticket;
 
-    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
 
-    if (open_table(*thd,&table_list_reopen, &ot_ctx)) return true;
+    if (open_table(thd, &table_list_reopen, &ot_ctx)) return true;
 
-    assert(table_list_reopen.table == thd->open_tables);
-    close_thread_table(*thd, &thd->open_tables);
+    assert(table_list_reopen.table == thd.open_tables);
+    close_thread_table(thd, &thd.open_tables);
   }
 #endif
 
 end_inplace:
 
-  fk_invalidator.invalidate(*thd);
+  fk_invalidator.invalidate(thd);
 
   if (alter_ctx.is_table_renamed())
-    thd->locked_tables_list.rename_locked_table(
+    thd.locked_tables_list.rename_locked_table(
         table_list, alter_ctx.new_db, alter_ctx.new_name,
         alter_ctx.target_mdl_request.ticket);
 
   {
-    bool reopen_error = thd->locked_tables_list.reopen_tables(thd);
+    bool reopen_error = thd.locked_tables_list.reopen_tables(&thd);
 
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-        thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+        thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
       if (alter_ctx.is_table_renamed()) {
         /*
           Release metadata lock on old table name and keep the lock
           on the new one. We have to ignore reopen_error in this case
           as we will mess up FK invariants for LOCK TABLES otherwise.
         */
-        thd->mdl_context.release_all_locks_for_name(mdl_ticket);
-        thd->mdl_context.set_lock_duration(alter_ctx.target_mdl_request.ticket,
-                                           MDL_EXPLICIT);
+        thd.mdl_context.release_all_locks_for_name(mdl_ticket);
+        thd.mdl_context.set_lock_duration(alter_ctx.target_mdl_request.ticket,
+                                          MDL_EXPLICIT);
         alter_ctx.target_mdl_request.ticket->downgrade_lock(
             MDL_SHARED_NO_READ_WRITE);
         if (alter_ctx.is_database_changed())
-          thd->mdl_context.set_lock_duration(
+          thd.mdl_context.set_lock_duration(
               alter_ctx.target_db_mdl_request.ticket, MDL_EXPLICIT);
       } else
         mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
@@ -19207,50 +19206,50 @@ end_inplace:
 
 end_temporary:
   snprintf(alter_ctx.tmp_name, sizeof(alter_ctx.tmp_name),
-           ER_THD(thd, ER_INSERT_INFO), (long)(copied + deleted), (long)deleted,
-           (long)thd->get_stmt_da()->current_statement_cond_count());
-  my_ok(*thd, copied + deleted, 0L, alter_ctx.tmp_name);
+           ER_THD(&thd, ER_INSERT_INFO), (long)(copied + deleted), (long)deleted,
+           (long)thd.get_stmt_da()->current_statement_cond_count());
+  my_ok(thd, copied + deleted, 0L, alter_ctx.tmp_name);
   return false;
 
 err_new_table_cleanup:
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
     if (new_table)
-      close_temporary_table(*thd, new_table, true, true);
+      close_temporary_table(thd, new_table, true, true);
     else if (!no_ha_table)
-      rm_temporary_table(*thd, new_db_type, alter_ctx.get_tmp_path(),
+      rm_temporary_table(thd, new_db_type, alter_ctx.get_tmp_path(),
                          non_dd_table_def.get());
   } else {
     /* close_temporary_table() frees the new_table pointer. */
-    if (new_table) close_temporary_table(*thd, new_table, true, false);
+    if (new_table) close_temporary_table(thd, new_table, true, false);
 
     if (!(new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
       if (no_ha_table)  // Only remove from DD.
       {
         const dd::cache::Dictionary_client::Auto_releaser releaser_3(
-            thd->dd_client());
+            thd.dd_client());
         const dd::Table *drop_table_def = nullptr;
-        if (!thd->dd_client()->acquire(alter_ctx.new_db, alter_ctx.tmp_name,
-                                       &drop_table_def)) {
+        if (!thd.dd_client()->acquire(alter_ctx.new_db, alter_ctx.tmp_name,
+                                      &drop_table_def)) {
           assert(drop_table_def != nullptr);
           const bool result = dd::drop_table(
-              *thd, alter_ctx.new_db, alter_ctx.tmp_name, *drop_table_def);
-          (void)trans_intermediate_ddl_commit(*thd, result);
+              thd, alter_ctx.new_db, alter_ctx.tmp_name, *drop_table_def);
+          (void)trans_intermediate_ddl_commit(thd, result);
         }
       } else  // Remove from both DD and SE.
-        (void)quick_rm_table(*thd, new_db_type, alter_ctx.new_db,
+        (void)quick_rm_table(thd, new_db_type, alter_ctx.new_db,
                              alter_ctx.tmp_name, FN_IS_TMP);
     } else {
-      trans_rollback_stmt(*thd);
+      trans_rollback_stmt(thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(*thd);
+      trans_rollback(thd);
     }
     if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
         new_db_type->post_ddl)
-      new_db_type->post_ddl(thd);
+      new_db_type->post_ddl(&thd);
   }
 
   if (alter_ctx.error_if_not_empty &
@@ -19267,9 +19266,9 @@ err_new_table_cleanup:
   */
   if ((alter_ctx.error_if_not_empty &
        Alter_table_ctx::DATETIME_WITHOUT_DEFAULT) &&
-      (thd->variables.sql_mode & MODE_NO_ZERO_DATE) &&
-      thd->get_stmt_da()->current_row_for_condition()) {
-    (void)push_zero_date_warning(*thd, alter_ctx.datetime_field);
+      (thd.variables.sql_mode & MODE_NO_ZERO_DATE) &&
+      thd.get_stmt_da()->current_row_for_condition()) {
+    (void)push_zero_date_warning(thd, alter_ctx.datetime_field);
   }
   return true;
 
@@ -19283,17 +19282,17 @@ err_with_mdl:
     if possible.
   */
 
-  trans_rollback_stmt(*thd);
+  trans_rollback_stmt(thd);
   /*
     Full rollback in case we have THD::transaction_rollback_request
     and to synchronize DD state in cache and on disk (as statement
     rollback doesn't clear DD cache of modified uncommitted objects).
   */
-  trans_rollback(*thd);
+  trans_rollback(thd);
   if ((new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && new_db_type->post_ddl)
-    new_db_type->post_ddl(thd);
+    new_db_type->post_ddl(&thd);
   if ((old_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) && old_db_type->post_ddl)
-    old_db_type->post_ddl(thd);
+    old_db_type->post_ddl(&thd);
 
   if (atomic_replace) {
     /*
@@ -19308,7 +19307,7 @@ err_with_mdl:
       from the list of locked tables.
     */
     if (alter_ctx.is_table_renamed())
-      thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
   }
 
   /*
@@ -19318,12 +19317,12 @@ err_with_mdl:
     objects for parent tables to avoid creating discrepancy between
     data-dictionary and cache contents.
   */
-  if (invalidate_fk_parents_on_error) fk_invalidator.invalidate(*thd);
+  if (invalidate_fk_parents_on_error) fk_invalidator.invalidate(thd);
 
-  (void)thd->locked_tables_list.reopen_tables(thd);
+  (void)thd.locked_tables_list.reopen_tables(&thd);
 
-  if ((thd->locked_tables_mode == LTM_LOCK_TABLES ||
-       thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
+  if ((thd.locked_tables_mode == LTM_LOCK_TABLES ||
+       thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
     /*
       Non-atomic ALTER TABLE ... RENAME ... ALGORITHM=COPY can add
       foreign keys if at the same time SE is changed from, e.g.,
@@ -19332,12 +19331,12 @@ err_with_mdl:
       scenarios we keep both of them.
     */
     if (!atomic_replace && alter_ctx.is_table_renamed()) {
-      thd->mdl_context.set_lock_duration(alter_ctx.target_mdl_request.ticket,
-                                         MDL_EXPLICIT);
+      thd.mdl_context.set_lock_duration(alter_ctx.target_mdl_request.ticket,
+                                        MDL_EXPLICIT);
       alter_ctx.target_mdl_request.ticket->downgrade_lock(
           MDL_SHARED_NO_READ_WRITE);
       if (alter_ctx.is_database_changed())
-        thd->mdl_context.set_lock_duration(
+        thd.mdl_context.set_lock_duration(
             alter_ctx.target_db_mdl_request.ticket, MDL_EXPLICIT);
     }
     mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
@@ -19736,7 +19735,7 @@ bool mysql_recreate_table(THD &thd, Table_ref *table_list, bool table_copy) {
   if (table_copy)
     alter_info.requested_algorithm = Alter_info::ALTER_TABLE_ALGORITHM_COPY;
 
-  const bool ret = mysql_alter_table(&thd, NullS, NullS, &create_info,
+  const bool ret = mysql_alter_table(thd, NullS, NullS, &create_info,
                                      table_list, &alter_info);
   return ret;
 }
