@@ -1096,7 +1096,7 @@ static bool rea_create_tmp_table(
 */
 
 static bool rea_create_base_table(
-    THD *thd, const char *path, const dd::Schema &sch_obj, const char *db,
+    THD &thd, const char *path, const dd::Schema &sch_obj, const char *db,
     const char *table_name, HA_CREATE_INFO *create_info,
     List<Create_field> &create_fields, uint keys, KEY *key_info,
     Alter_info::enum_enable_or_disable keys_onoff, uint fk_keys,
@@ -1108,12 +1108,12 @@ static bool rea_create_base_table(
   DBUG_TRACE;
 
   std::unique_ptr<dd::Table> table_def_res = dd::create_table(
-      *thd, sch_obj, table_name, create_info, create_fields, key_info, keys,
+      thd, sch_obj, table_name, create_info, create_fields, key_info, keys,
       keys_onoff, fk_key_info, fk_keys, check_cons_spec, file);
 
   if (!table_def_res) return true;
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
 
   if (do_not_store_in_dd) {
@@ -1135,15 +1135,15 @@ static bool rea_create_base_table(
 
     table_def = table_def_ptr->get();
   } else {
-    bool result = thd->dd_client()->store(table_def_res.get());
+    bool result = thd.dd_client()->store(table_def_res.get());
 
     if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
-        !thd->is_plugin_fake_ddl())
-      result = trans_intermediate_ddl_commit(*thd, result);
+        !thd.is_plugin_fake_ddl())
+      result = trans_intermediate_ddl_commit(thd, result);
 
     if (result) return true;
 
-    if (thd->dd_client()->acquire_for_modification(db, table_name, &table_def))
+    if (thd.dd_client()->acquire_for_modification(db, table_name, &table_def))
       return true;
   }
 
@@ -1162,11 +1162,11 @@ static bool rea_create_base_table(
       TABLE table;
       TABLE_SHARE share;
 
-      init_tmp_table_share(*thd, &share, db, 0, table_name, path, nullptr);
+      init_tmp_table_share(thd, &share, db, 0, table_name, path, nullptr);
 
       const bool result =
-          open_table_def(*thd, &share, *table_def) ||
-          open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0, &table,
+          open_table_def(thd, &share, *table_def) ||
+          open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0, &table,
                                 true, nullptr);
 
       /*
@@ -1174,7 +1174,7 @@ static bool rea_create_base_table(
         needs to modify item tree. May need call THD::rollback_item_tree_changes
         later before calling closefrm if the change list is not empty.
       */
-      assert(thd->change_list.is_empty());
+      assert(thd.change_list.is_empty());
       if (!result) (void)closefrm(&table, false);
 
       free_table_share(&share);
@@ -1187,8 +1187,8 @@ static bool rea_create_base_table(
         */
         if (!(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
           const bool drop_result =
-              dd::drop_table(*thd, db, table_name, *table_def);
-          (void)trans_intermediate_ddl_commit(*thd, drop_result);
+              dd::drop_table(thd, db, table_name, *table_def);
+          (void)trans_intermediate_ddl_commit(thd, drop_result);
         }
 
         return true;
@@ -1202,7 +1202,7 @@ static bool rea_create_base_table(
       create_info->db_type->post_ddl)
     *post_ddl_ht = create_info->db_type;
 
-  if (ha_create_table(*thd, path, db, table_name, create_info, false, false,
+  if (ha_create_table(thd, path, db, table_name, create_info, false, false,
                       table_def)) {
     /*
       Remove table from data-dictionary if it was added and rollback
@@ -1213,9 +1213,9 @@ static bool rea_create_base_table(
         We ignore error from dd_drop_table() as we anyway
         return 'true' failure below.
       */
-      const bool result = dd::drop_table(*thd, db, table_name, *table_def);
-      if (!thd->is_plugin_fake_ddl())
-        (void)trans_intermediate_ddl_commit(*thd, result);
+      const bool result = dd::drop_table(thd, db, table_name, *table_def);
+      if (!thd.is_plugin_fake_ddl())
+        (void)trans_intermediate_ddl_commit(thd, result);
     }
     return true;
   }
@@ -1230,7 +1230,7 @@ static bool rea_create_base_table(
 
   std::tuple hook_params{create_info, db, table_name};
   plugin_foreach(
-      thd, ([](THD *, plugin_ref plugin, void *arg) -> bool {
+      &thd, ([](THD *, plugin_ref plugin, void *arg) -> bool {
         handlerton *hton = plugin_data<handlerton *>(plugin);
         if (hton->notify_create_table != nullptr) {
           const auto &[c_i, d, t] = *static_cast<
@@ -9881,7 +9881,7 @@ static bool create_table_impl(
                              file.get(), no_ha_table, is_trans, table_def))
       return true;
   } else {
-    if (rea_create_base_table(thd, path, schema, db, table_name, create_info,
+    if (rea_create_base_table(*thd, path, schema, db, table_name, create_info,
                               alter_info->create_list, *key_count, *key_info,
                               keys_onoff, *fk_key_count, *fk_key_info,
                               &alter_info->check_constraint_spec_list,
