@@ -8112,7 +8112,7 @@ static bool is_not_slave_or_master_sorts_functional_index_columns_last(
   @returns The newly added Create_field on success, of nullptr in case of errors
 */
 static Create_field *add_functional_index_to_create_list(
-    THD *thd, Key_spec *key_spec, Alter_info *alter_info, Key_part_spec *kp,
+    THD &thd, Key_spec *key_spec, Alter_info *alter_info, Key_part_spec *kp,
     uint key_part_number, HA_CREATE_INFO *create_info) {
   // A functional index cannot be a primary key
   if (key_spec->type == KEYTYPE_PRIMARY) {
@@ -8134,25 +8134,25 @@ static Create_field *add_functional_index_to_create_list(
     }
 
     key_spec->name.length = key_name.size();
-    key_spec->name.str = strmake_root(thd->stmt_arena->mem_root,
+    key_spec->name.str = strmake_root(thd.stmt_arena->mem_root,
                                       key_name.c_str(), key_name.size());
   }
 
   // First we need to resolve the expression in the functional index so that we
   // know the correct collation, data type, length etc...
-  const Access_bitmask saved_privilege = thd->want_privilege;
-  thd->want_privilege = SELECT_ACL;
+  const auto saved_privilege = thd.want_privilege;
+  thd.want_privilege = SELECT_ACL;
 
   {
     // Create a scope guard so that we are guaranteed that the privileges are
     // set back to the original value.
     auto handler_guard = create_scope_guard(
-        [thd, saved_privilege]() { thd->want_privilege = saved_privilege; });
+        [&thd, saved_privilege]() { thd.want_privilege = saved_privilege; });
 
     const Functional_index_error_handler error_handler(
-        {key_spec->name.str, key_spec->name.length}, *thd);
+        {key_spec->name.str, key_spec->name.length}, thd);
 
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
     Item *expr = kp->get_expression();
     if (expr->type() == Item::FIELD_ITEM) {
@@ -8166,18 +8166,18 @@ static Create_field *add_functional_index_to_create_list(
     }
 
     Replace_field_processor_arg replace_field_argument(
-        *thd, &alter_info->create_list, create_info, key_spec->name.str);
+        thd, &alter_info->create_list, create_info, key_spec->name.str);
     if (expr->walk(&Item::replace_field_processor, enum_walk::PREFIX,
                    reinterpret_cast<uchar *>(&replace_field_argument))) {
       return nullptr;
     }
 
-    if (kp->resolve_expression(thd)) return nullptr;
+    if (kp->resolve_expression(&thd)) return nullptr;
   }
 
-  const char *field_name = make_functional_index_column_name(
+  const auto *field_name = make_functional_index_column_name(
       {key_spec->name.str, key_spec->name.length}, key_part_number,
-      alter_info->create_list, thd->stmt_arena->mem_root);
+      alter_info->create_list, thd.stmt_arena->mem_root);
 
   Item *item = kp->get_expression();
 
@@ -8187,13 +8187,13 @@ static Create_field *add_functional_index_to_create_list(
   TABLE tmp_table;
   TABLE_SHARE share;
   tmp_table.s = &share;
-  init_tmp_table_share(*thd, &share, "", 0, "", "", nullptr);
+  init_tmp_table_share(thd, &share, "", 0, "", "", nullptr);
 
   tmp_table.s->db_create_options = 0;
   tmp_table.s->db_low_byte_first = false;
   tmp_table.set_not_started();
 
-  Create_field *cr = generate_create_field(*thd, item, &tmp_table);
+  auto *cr = generate_create_field(thd, item, &tmp_table);
   if (cr == nullptr) {
     return nullptr; /* purecov: deadcode */
   }
@@ -8214,14 +8214,14 @@ static Create_field *add_functional_index_to_create_list(
   cr->hidden = dd::Column::enum_hidden_type::HT_HIDDEN_SQL;
   cr->stored_in_db = false;
 
-  Value_generator *gcol_info = new (thd->mem_root) Value_generator();
+  auto *gcol_info = new (thd.mem_root) Value_generator();
   gcol_info->expr_item = kp->get_expression();
   gcol_info->set_field_stored(false);
   gcol_info->set_field_type(cr->sql_type);
   cr->gcol_info = gcol_info;
 
   if (is_not_slave_or_master_sorts_functional_index_columns_last(
-          thd->variables.original_server_version)) {
+          thd.variables.original_server_version)) {
     // Ensure that we insert the new hidden column in the correct place. That
     // is, hidden generated columns for functional indexes should be placed at
     // the end, sorted on their column name.
@@ -8414,8 +8414,8 @@ bool mysql_prepare_create_table(
         continue;
       }
 
-      Create_field *new_create_field = add_functional_index_to_create_list(
-          thd, key, alter_info, key_part_spec, j, create_info);
+      auto *new_create_field = add_functional_index_to_create_list(
+          *thd, key, alter_info, key_part_spec, j, create_info);
       if (new_create_field == nullptr) {
         return true;
       }
