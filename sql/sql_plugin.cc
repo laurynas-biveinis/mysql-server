@@ -2854,30 +2854,30 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
   mysql_rwlock_unlock(&LOCK_system_variables_hash);
 }
 
-void plugin_thdvar_init(THD *thd, bool enable_plugins) {
-  plugin_ref old_table_plugin = thd->variables.table_plugin;
-  plugin_ref old_temp_table_plugin = thd->variables.temp_table_plugin;
+void plugin_thdvar_init(THD &thd, bool enable_plugins) {
+  auto old_table_plugin = thd.variables.table_plugin;
+  auto old_temp_table_plugin = thd.variables.temp_table_plugin;
   DBUG_TRACE;
 
-  thd->variables.table_plugin = nullptr;
-  thd->variables.temp_table_plugin = nullptr;
-  cleanup_variables(thd, &thd->variables);
+  thd.variables.table_plugin = nullptr;
+  thd.variables.temp_table_plugin = nullptr;
+  cleanup_variables(&thd, &thd.variables);
 
   mysql_mutex_lock(&LOCK_global_system_variables);
-  thd->variables = global_system_variables;
-  thd->variables.table_plugin = nullptr;
-  thd->variables.temp_table_plugin = nullptr;
+  thd.variables = global_system_variables;
+  thd.variables.table_plugin = nullptr;
+  thd.variables.temp_table_plugin = nullptr;
 
-  thd->variables.dynamic_variables_version = 0;
-  thd->variables.dynamic_variables_size = 0;
-  thd->variables.dynamic_variables_ptr = nullptr;
+  thd.variables.dynamic_variables_version = 0;
+  thd.variables.dynamic_variables_size = 0;
+  thd.variables.dynamic_variables_ptr = nullptr;
 
   if (enable_plugins) {
     mysql_mutex_lock(&LOCK_plugin);
-    thd->variables.table_plugin =
+    thd.variables.table_plugin =
         my_intern_plugin_lock(nullptr, global_system_variables.table_plugin);
     intern_plugin_unlock(nullptr, old_table_plugin);
-    thd->variables.temp_table_plugin = my_intern_plugin_lock(
+    thd.variables.temp_table_plugin = my_intern_plugin_lock(
         nullptr, global_system_variables.temp_table_plugin);
     intern_plugin_unlock(nullptr, old_temp_table_plugin);
     mysql_mutex_unlock(&LOCK_plugin);
@@ -2887,7 +2887,7 @@ void plugin_thdvar_init(THD *thd, bool enable_plugins) {
   /* Initialize all Sys_var_charptr variables here. */
 
   // @@session.session_track_system_variables
-  thd->session_sysvar_res_mgr.init(&thd->variables.track_sysvars_ptr);
+  thd.session_sysvar_res_mgr.init(&thd.variables.track_sysvars_ptr);
 }
 
 /*

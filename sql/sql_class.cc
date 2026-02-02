@@ -1145,7 +1145,7 @@ Sql_condition *THD::raise_condition(uint sql_errno, const char *sqlstate,
 */
 
 void THD::init(void) {
-  plugin_thdvar_init(this, m_enable_plugins);
+  plugin_thdvar_init(*this, m_enable_plugins);
   /*
     variables= global_system_variables above has reset
     variables.pseudo_thread_id to 0. We need to correct it here to
