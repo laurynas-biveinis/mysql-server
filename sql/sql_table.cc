@@ -9607,7 +9607,7 @@ static bool convert_to_engine_attribute(THD &thd, HA_CREATE_INFO *create_info,
 */
 
 static bool create_table_impl(
-    THD *thd, const dd::Schema &schema, const char *db, const char *table_name,
+    THD &thd, const dd::Schema &schema, const char *db, const char *table_name,
     const char *error_table_name, const char *path, HA_CREATE_INFO *create_info,
     Alter_info *alter_info, bool internal_tmp_table, uint select_field_count,
     bool find_parent_keys, bool no_ha_table, bool do_not_store_in_dd,
@@ -9631,18 +9631,18 @@ static bool create_table_impl(
     return true;
   }
 
-  if (set_table_default_charset(*thd, create_info, schema)) return true;
+  if (set_table_default_charset(thd, create_info, schema)) return true;
 
   const char *alias = table_case_name(create_info, table_name);
 
-  partition_info *part_info = thd->work_part_info;
+  auto *part_info = thd.work_part_info;
 
   std::unique_ptr<handler, Destroy_only<handler>> file(get_new_handler(
       (TABLE_SHARE *)nullptr,
       (part_info ||
        (create_info->db_type->partition_flags &&
         (create_info->db_type->partition_flags() & HA_USE_AUTO_PARTITION))),
-      thd->mem_root, create_info->db_type));
+      thd.mem_root, create_info->db_type));
   if (file.get() == nullptr) {
     mem_alloc_error(sizeof(handler));
     return true;
@@ -9658,7 +9658,7 @@ static bool create_table_impl(
       all tables as partitioned. The handler will set up the partition info
       object with the default settings.
     */
-    thd->work_part_info = part_info = new (thd->mem_root) partition_info();
+    thd.work_part_info = part_info = new (thd.mem_root) partition_info();
     if (!part_info) {
       mem_alloc_error(sizeof(partition_info));
       return true;
@@ -9696,7 +9696,7 @@ static bool create_table_impl(
           return true;
         }
 
-        if (validate_comment_length(*thd, part_elem->part_comment, &comment_len,
+        if (validate_comment_length(thd, part_elem->part_comment, &comment_len,
                                     TABLE_PARTITION_COMMENT_MAXLEN,
                                     ER_TOO_LONG_TABLE_PARTITION_COMMENT,
                                     part_elem->partition_name))
@@ -9724,7 +9724,7 @@ static bool create_table_impl(
               return true;
             }
 
-            if (validate_comment_length(*thd, subpart_elem->part_comment,
+            if (validate_comment_length(thd, subpart_elem->part_comment,
                                         &comment_len,
                                         TABLE_PARTITION_COMMENT_MAXLEN,
                                         ER_TOO_LONG_TABLE_PARTITION_COMMENT,
@@ -9744,14 +9744,14 @@ static bool create_table_impl(
     } else {
       if (part_info->default_engine_type == nullptr) {
         part_info->default_engine_type =
-            ha_checktype(thd, DB_TYPE_DEFAULT, false, false);
+            ha_checktype(&thd, DB_TYPE_DEFAULT, false, false);
       }
     }
     DBUG_PRINT("info",
                ("db_type = %s create_info->db_type = %s",
                 ha_resolve_storage_engine_name(part_info->default_engine_type),
                 ha_resolve_storage_engine_name(create_info->db_type)));
-    if (part_info->check_partition_info(thd, &engine_type, file.get(),
+    if (part_info->check_partition_info(&thd, &engine_type, file.get(),
                                         create_info, false))
       return true;
     part_info->default_engine_type = engine_type;
@@ -9770,7 +9770,7 @@ static bool create_table_impl(
         We have switched engine from defaults, most likely only specified
         engines in partition clauses.
       */
-      file.reset(get_new_handler((TABLE_SHARE *)nullptr, true, thd->mem_root,
+      file.reset(get_new_handler((TABLE_SHARE *)nullptr, true, thd.mem_root,
                                  engine_type));
       if (file.get() == nullptr) {
         mem_alloc_error(sizeof(handler));
@@ -9781,7 +9781,7 @@ static bool create_table_impl(
   }
 
   const auto ter = check_if_table_exists(
-      *thd, db, table_name, alias,
+      thd, db, table_name, alias,
       (create_info->options & HA_LEX_CREATE_TMP_TABLE),
       (create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS), internal_tmp_table);
   if (ter.m_error) {
@@ -9796,23 +9796,23 @@ static bool create_table_impl(
   bool is_whitelisted_table =
       (create_info->options & HA_LEX_CREATE_TMP_TABLE) !=
           HA_LEX_CREATE_TMP_TABLE &&
-      (thd->is_server_upgrade_thread() ||
+      (thd.is_server_upgrade_thread() ||
        create_info->db_type->db_type == DB_TYPE_INNODB) &&
       (dd::get_dictionary()->is_dd_table_name(db, error_table_name) ||
        dd::get_dictionary()->is_system_table_name(db, error_table_name));
-  if (is_whitelisted_table) thd->push_internal_handler(&error_handler);
+  if (is_whitelisted_table) thd.push_internal_handler(&error_handler);
 
   bool prepare_error = mysql_prepare_create_table(
-      thd, db, error_table_name, create_info, alter_info, file.get(),
+      &thd, db, error_table_name, create_info, alter_info, file.get(),
       (part_info != nullptr), key_info, key_count, fk_key_info, fk_key_count,
       existing_fk_info, existing_fk_count, existing_fk_table,
       fk_max_generated_name_number, select_field_count, find_parent_keys);
 
-  if (is_whitelisted_table) thd->pop_internal_handler();
+  if (is_whitelisted_table) thd.pop_internal_handler();
 
   if (prepare_error) return true;
 
-  THD_STAGE_INFO(thd, stage_creating_table);
+  THD_STAGE_INFO(&thd, stage_creating_table);
 
   {
     size_t dirlen;
@@ -9849,23 +9849,23 @@ static bool create_table_impl(
     }
   }
 
-  if (check_partition_dirs(thd->lex->part_info)) return true;
+  if (check_partition_dirs(thd.lex->part_info)) return true;
 
-  if (thd->variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
+  if (thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
     if (create_info->data_file_name)
-      push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                          ER_THD(&thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (create_info->index_file_name)
-      push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+      push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                          ER_THD(&thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
     create_info->data_file_name = create_info->index_file_name = nullptr;
   }
 
-  if (thd->variables.keep_files_on_create)
+  if (thd.variables.keep_files_on_create)
     create_info->options |= HA_CREATE_KEEP_FILES;
 
   StringBuffer<STRING_BUFFER_USUAL_SIZE> engine_attr_buffer;
-  if (convert_to_engine_attribute(*thd, create_info, engine_attr_buffer)) {
+  if (convert_to_engine_attribute(thd, create_info, engine_attr_buffer)) {
     return true;
   }
 
@@ -9874,14 +9874,14 @@ static bool create_table_impl(
     If "no_ha_table" is false also create table in storage engine.
   */
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-    if (rea_create_tmp_table(*thd, path, schema, db, table_name, create_info,
+    if (rea_create_tmp_table(thd, path, schema, db, table_name, create_info,
                              alter_info->create_list, *key_count, *key_info,
                              keys_onoff,
                              &alter_info->check_constraint_spec_list,
                              file.get(), no_ha_table, is_trans, table_def))
       return true;
   } else {
-    if (rea_create_base_table(*thd, path, schema, db, table_name, create_info,
+    if (rea_create_base_table(thd, path, schema, db, table_name, create_info,
                               alter_info->create_list, *key_count, *key_info,
                               keys_onoff, *fk_key_count, *fk_key_info,
                               &alter_info->check_constraint_spec_list,
@@ -9890,16 +9890,16 @@ static bool create_table_impl(
       return true;
   }
 
-  THD_STAGE_INFO(thd, stage_after_create);
+  THD_STAGE_INFO(&thd, stage_after_create);
   if ((create_info->options & HA_LEX_CREATE_TMP_TABLE) &&
-      thd->in_multi_stmt_transaction_mode()) {
+      thd.in_multi_stmt_transaction_mode()) {
     /*
       When autocommit is disabled, creating temporary table sets this
       flag to start transaction in any case (regardless of binlog=on/off,
       binlog format and transactional/non-transactional engine) to make
       behavior consistent.
     */
-    thd->server_status |= SERVER_STATUS_IN_TRANS;
+    thd.server_status |= SERVER_STATUS_IN_TRANS;
   }
   return false;
 }
@@ -10107,7 +10107,7 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
   if (thd->is_plugin_fake_ddl()) no_ha_table = true;
 
   return create_table_impl(
-      thd, *schema, db, table_name, table_name, path, create_info, alter_info,
+      *thd, *schema, db, table_name, table_name, path, create_info, alter_info,
       false, select_field_count, find_parent_keys, no_ha_table, false, is_trans,
       &not_used_1, &not_used_2, Alter_info::ENABLE, &not_used_3, &not_used_4,
       nullptr, 0, nullptr, 0, &not_used_5, post_ddl_ht);
@@ -18112,7 +18112,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         thd, enum_implicit_substatement_guard_mode ::
                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
     error = create_table_impl(
-        thd, *new_schema, alter_ctx.new_db, alter_ctx.tmp_name,
+        *thd, *new_schema, alter_ctx.new_db, alter_ctx.tmp_name,
         alter_ctx.table_name, alter_ctx.get_tmp_path(), create_info, alter_info,
         true, 0, true, true,
         /*
