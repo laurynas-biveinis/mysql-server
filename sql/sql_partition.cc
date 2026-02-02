@@ -1494,21 +1494,21 @@ NOTES
     of an error that is not discovered until here.
 */
 
-bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
+bool fix_partition_func(THD &thd, TABLE *table, bool is_create_table_ind) {
   bool result = true;
-  partition_info *part_info = table->part_info;
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
+  auto *part_info = table->part_info;
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
   Partition_handler *part_handler;
-  const Access_bitmask save_want_privilege = thd->want_privilege;
+  const Access_bitmask save_want_privilege = thd.want_privilege;
   DBUG_TRACE;
 
   if (part_info->fixed) {
     return false;
   }
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
-  thd->want_privilege = 0;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
+  thd.want_privilege = 0;
 
-  if (!is_create_table_ind || thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+  if (!is_create_table_ind || thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
     if (partition_default_handling(table, part_info, is_create_table_ind,
                                    table->s->normalized_path.str)) {
       return true;
@@ -1526,7 +1526,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       List_iterator<char> it(part_info->subpart_field_list);
       if (unlikely(handle_list_of_fields(it, table, part_info, true))) goto end;
     } else {
-      if (unlikely(fix_fields_part_func(*thd, part_info->subpart_expr, table,
+      if (unlikely(fix_fields_part_func(thd, part_info->subpart_expr, table,
                                         true, is_create_table_ind)))
         goto end;
       if (unlikely(part_info->subpart_expr->result_type() != INT_RESULT)) {
@@ -1548,7 +1548,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       if (unlikely(handle_list_of_fields(it, table, part_info, false)))
         goto end;
     } else {
-      if (unlikely(fix_fields_part_func(*thd, part_info->part_expr, table, false,
+      if (unlikely(fix_fields_part_func(thd, part_info->part_expr, table, false,
                                         is_create_table_ind)))
         goto end;
       if (unlikely(part_info->part_expr->result_type() != INT_RESULT)) {
@@ -1564,17 +1564,17 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
       if (unlikely(handle_list_of_fields(it, table, part_info, false)))
         goto end;
     } else {
-      if (unlikely(fix_fields_part_func(*thd, part_info->part_expr, table, false,
+      if (unlikely(fix_fields_part_func(thd, part_info->part_expr, table, false,
                                         is_create_table_ind)))
         goto end;
     }
     part_info->fixed = true;
     if (part_info->part_type == partition_type::RANGE) {
       error_str = partition_keywords[PKW_RANGE].str;
-      if (unlikely(part_info->check_range_constants(thd))) goto end;
+      if (unlikely(part_info->check_range_constants(&thd))) goto end;
     } else if (part_info->part_type == partition_type::LIST) {
       error_str = partition_keywords[PKW_LIST].str;
-      if (unlikely(part_info->check_list_constants(thd))) goto end;
+      if (unlikely(part_info->check_list_constants(&thd))) goto end;
     } else {
       assert(0);
       my_error(ER_INCONSISTENT_PARTITION_INFO_ERROR, MYF(0));
@@ -1604,7 +1604,7 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     goto end;
   }
-  if (unlikely(create_full_part_field_array(*thd, table, part_info))) goto end;
+  if (unlikely(create_full_part_field_array(thd, table, part_info))) goto end;
   if (unlikely(check_primary_key(table))) goto end;
   if (unlikely((!(table->s->db_type()->partition_flags &&
                   (table->s->db_type()->partition_flags() &
@@ -1633,9 +1633,9 @@ bool fix_partition_func(THD *thd, TABLE *table, bool is_create_table_ind) {
     my_error(ER_PARTITION_MGMT_ON_NONPARTITIONED, MYF(0));
   }
 end:
-  thd->mark_used_columns = save_mark_used_columns;
-  thd->want_privilege = save_want_privilege;
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  thd.mark_used_columns = save_mark_used_columns;
+  thd.want_privilege = save_want_privilege;
+  DBUG_PRINT("info", ("thd.mark_used_columns: %d", thd.mark_used_columns));
   return result;
 }
 

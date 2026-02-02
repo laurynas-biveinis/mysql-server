@@ -98,7 +98,7 @@ int get_part_for_delete(const uchar *buf, const uchar *rec0,
                         partition_info *part_info, uint32 *part_id);
 void prune_partition_set(const TABLE *table, part_id_range *part_spec);
 void set_linear_hash_mask(partition_info *part_info, uint num_parts);
-bool fix_partition_func(THD *thd, TABLE *table, bool create_table_ind);
+bool fix_partition_func(THD &thd, TABLE *table, bool create_table_ind);
 bool partition_key_modified(TABLE *table, const MY_BITMAP *fields);
 void get_partition_set(const TABLE *table, uchar *buf, const uint index,
                        const key_range *key_spec, part_id_range *part_spec);

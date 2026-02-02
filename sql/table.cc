@@ -2794,12 +2794,12 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
     caller's arena depending on work_part_info_used value.
   */
   if (!work_part_info_used)
-    tmp = fix_partition_func(thd, outparam, is_create_table);
+    tmp = fix_partition_func(*thd, outparam, is_create_table);
   thd->stmt_arena = backup_stmt_arena_ptr;
   thd->swap_query_arena(backup_arena, &part_func_arena);
   if (!tmp) {
     if (work_part_info_used)
-      tmp = fix_partition_func(thd, outparam, is_create_table);
+      tmp = fix_partition_func(*thd, outparam, is_create_table);
   }
   outparam->part_info->item_list = part_func_arena.item_list();
   // TODO: Compare with share->part_info for validation of code!
