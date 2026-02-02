@@ -7818,10 +7818,10 @@ namespace {
 */
 class Replace_field_processor_arg {
  public:
-  Replace_field_processor_arg(THD *thd, List<Create_field> *fields,
+  Replace_field_processor_arg(THD &thd, List<Create_field> *fields,
                               const HA_CREATE_INFO *create_info,
                               const char *functional_index_name)
-      : m_thd(thd),
+      : m_thd(&thd),
         m_fields(fields),
         m_create_info(create_info),
         m_functional_index_name(functional_index_name) {}
@@ -8166,7 +8166,7 @@ static Create_field *add_functional_index_to_create_list(
     }
 
     Replace_field_processor_arg replace_field_argument(
-        thd, &alter_info->create_list, create_info, key_spec->name.str);
+        *thd, &alter_info->create_list, create_info, key_spec->name.str);
     if (expr->walk(&Item::replace_field_processor, enum_walk::PREFIX,
                    reinterpret_cast<uchar *>(&replace_field_argument))) {
       return nullptr;
