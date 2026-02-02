@@ -167,7 +167,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
     if (thd) {
       const auto reload_acl_failed =
           reload_acl_caches(*thd, false, false, nullptr);
-      const auto reload_servers_failed = servers_reload(thd);
+      const auto reload_servers_failed = servers_reload(*thd);
       notify_flush_event(*thd);
       if (reload_acl_failed || reload_servers_failed) {
         result = true;

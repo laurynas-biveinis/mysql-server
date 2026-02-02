@@ -219,11 +219,11 @@ bool servers_init(THD *thd) {
       which will be freed there are global static objects and thus are
       initialized by zeros at startup.
     */
-    return_val = servers_reload(thd);
+    return_val = servers_reload(*thd);
     delete thd;
     return return_val;
   }
-  return servers_reload(thd);
+  return servers_reload(*thd);
 }
 
 /*
@@ -282,7 +282,7 @@ static bool servers_load(THD &thd, TABLE *table) {
     true   Failure
 */
 
-bool servers_reload(THD *thd) {
+bool servers_reload(THD &thd) {
   bool return_val = true;
   DBUG_TRACE;
 
@@ -290,26 +290,26 @@ bool servers_reload(THD *thd) {
   mysql_rwlock_wrlock(&THR_LOCK_servers);
 
   Table_ref tables("mysql", "servers", TL_READ);
-  if (open_trans_system_tables_for_read(*thd, &tables)) {
+  if (open_trans_system_tables_for_read(thd, &tables)) {
     /*
       Execution might have been interrupted; only print the error message
       if an error condition has been raised.
     */
-    if (thd->get_stmt_da()->is_error())
+    if (thd.get_stmt_da()->is_error())
       LogErr(ERROR_LEVEL, ER_CANT_OPEN_AND_LOCK_PRIVILEGE_TABLES,
-             thd->get_stmt_da()->message_text());
+             thd.get_stmt_da()->message_text());
     goto end;
   }
 
   if ((return_val =
-           servers_load(*thd, tables.table))) {  // Error. Revert to old list
+           servers_load(thd, tables.table))) {  // Error. Revert to old list
     /* blast, for now, we have no servers, discuss later way to preserve */
 
     DBUG_PRINT("error", ("Reverting to old privileges"));
     servers_free();
   }
 
-  close_trans_system_tables(*thd);
+  close_trans_system_tables(thd);
 end:
   DBUG_PRINT("info", ("unlocking servers_cache"));
   mysql_rwlock_unlock(&THR_LOCK_servers);
