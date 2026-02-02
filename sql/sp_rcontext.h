@@ -181,7 +181,7 @@ class sp_rcontext {
 
   Field *get_return_field() const { return m_return_value_fld; }
 
-  bool set_return_value(THD *thd, bool standalone, Item **return_value_item);
+  bool set_return_value(THD &thd, bool standalone, Item **return_value_item);
 
   bool is_return_value_set() const { return m_return_value_set; }
 
@@ -299,7 +299,7 @@ class sp_rcontext {
   ///   In order to cope with this problem, we check type each time, when we
   ///   use already created object. If the type does not match, we re-create
   ///   Item.  This also can (should?) be optimized.
-  bool set_case_expr(THD *thd, bool standalone, int case_expr_id,
+  bool set_case_expr(THD &thd, bool standalone, int case_expr_id,
                      Item **case_expr_item_ptr);
 
   Item *get_case_expr(int case_expr_id) const {
@@ -425,7 +425,7 @@ class sp_cursor {
 
   virtual ~sp_cursor() { destroy(); }
 
-  bool open(THD *thd);
+  bool open(THD &thd);
 
   bool close();
 

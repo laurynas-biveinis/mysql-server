@@ -1446,7 +1446,7 @@ bool sp_instr_freturn::exec_core(THD *thd, uint *nextp) {
     do it in scope of execution the current context/block.
   */
 
-  return thd->sp_runtime_ctx->set_return_value(thd, true, &m_expr_item);
+  return thd->sp_runtime_ctx->set_return_value(*thd, true, &m_expr_item);
 }
 
 void sp_instr_freturn::print(const THD *thd, String *str) {
@@ -1640,7 +1640,7 @@ bool sp_instr_cpush::exec_core(THD *thd, uint *) {
   // sp_instr_cpush::exec_core() opens the cursor (it's called from
   // sp_instr_copen::execute().
 
-  return c ? c->open(thd) : true;
+  return c ? c->open(*thd) : true;
 }
 
 void sp_instr_cpush::print(const THD *, String *str) {
@@ -1868,14 +1868,14 @@ bool sp_instr_set_case_expr::exec_core(THD *thd, uint *nextp) {
   sp_rcontext *rctx = thd->sp_runtime_ctx;
 
   // LEX of instruction keeps execution state of the case expression
-  if (rctx->set_case_expr(thd, true, m_case_expr_id, &m_expr_item)) {
+  if (rctx->set_case_expr(*thd, true, m_case_expr_id, &m_expr_item)) {
     if (!rctx->get_case_expr(m_case_expr_id)) {
       // Failed to evaluate the value, the case expression is still not
       // initialized. Set to NULL so we can continue.
       Item *null_item = new Item_null();
 
       if (null_item == nullptr ||
-          rctx->set_case_expr(thd, true, m_case_expr_id, &null_item)) {
+          rctx->set_case_expr(*thd, true, m_case_expr_id, &null_item)) {
         // If this also failed, we have to abort.
         my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
       }

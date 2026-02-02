@@ -146,13 +146,13 @@ bool sp_rcontext::init_var_items(THD *thd) {
   return false;
 }
 
-bool sp_rcontext::set_return_value(THD *thd, bool standalone,
+bool sp_rcontext::set_return_value(THD &thd, bool standalone,
                                    Item **return_value_item) {
   assert(m_return_value_fld);
 
   m_return_value_set = true;
 
-  return sp_eval_expr(*thd, standalone, m_return_value_fld, return_value_item);
+  return sp_eval_expr(thd, standalone, m_return_value_fld, return_value_item);
 }
 
 bool sp_rcontext::push_cursor(sp_instr_cpush *i) {
@@ -426,17 +426,17 @@ Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
   return holder;
 }
 
-bool sp_rcontext::set_case_expr(THD *thd, bool standalone, int case_expr_id,
+bool sp_rcontext::set_case_expr(THD &thd, bool standalone, int case_expr_id,
                                 Item **case_expr_item_ptr) {
   auto *const case_expr_item =
-      sp_prepare_func_item(*thd, standalone, case_expr_item_ptr);
+      sp_prepare_func_item(thd, standalone, case_expr_item_ptr);
   if (case_expr_item == nullptr) return true;
 
   if (!m_case_expr_holders[case_expr_id] ||
       m_case_expr_holders[case_expr_id]->result_type() !=
           case_expr_item->result_type()) {
     m_case_expr_holders[case_expr_id] =
-        create_case_expr_holder(thd, case_expr_item);
+        create_case_expr_holder(&thd, case_expr_item);
   }
 
   m_case_expr_holders[case_expr_id]->store(case_expr_item);
@@ -456,13 +456,13 @@ bool sp_rcontext::set_case_expr(THD *thd, bool standalone, int case_expr_id,
   @return Error status
 */
 
-bool sp_cursor::open(THD *thd) {
+bool sp_cursor::open(THD &thd) {
   if (m_server_side_cursor != nullptr) {
     my_error(ER_SP_CURSOR_ALREADY_OPEN, MYF(0));
     return true;
   }
 
-  const bool rc = mysql_open_cursor(*thd, &m_result, &m_server_side_cursor);
+  const bool rc = mysql_open_cursor(thd, &m_result, &m_server_side_cursor);
 
   // If execution failed, ensure that the cursor is closed.
   if (rc && m_server_side_cursor != nullptr) {
