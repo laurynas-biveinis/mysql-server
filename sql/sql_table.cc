@@ -510,9 +510,9 @@ class Disable_slave_info_update_guard {
   bool m_flag;
 
  public:
-  Disable_slave_info_update_guard(THD *thd)
-      : m_rli(thd->rli_slave), m_flag(false) {
-    if (!thd->slave_thread) {
+  Disable_slave_info_update_guard(THD &thd)
+      : m_rli(thd.rli_slave), m_flag(false) {
+    if (!thd.slave_thread) {
       assert(!m_rli);
 
       return;
@@ -520,7 +520,7 @@ class Disable_slave_info_update_guard {
 
     assert(m_rli->current_event);
 
-    m_flag = static_cast<Query_log_event *>(thd->rli_slave->current_event)
+    m_flag = static_cast<Query_log_event *>(thd.rli_slave->current_event)
                  ->has_ddl_committed;
     static_cast<Query_log_event *>(m_rli->current_event)->has_ddl_committed =
         true;
@@ -3990,7 +3990,7 @@ err_with_rollback:
       // We need to turn off updating of slave info
       // without conflicting with GTID update.
       {
-        const Disable_slave_info_update_guard substatement_guard(thd);
+        const Disable_slave_info_update_guard substatement_guard(*thd);
 
         (void)trans_commit_stmt(*thd);
         (void)trans_commit_implicit(*thd);
