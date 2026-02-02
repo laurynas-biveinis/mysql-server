@@ -16621,36 +16621,36 @@ static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
 }
 
 bool collect_and_lock_fk_tables_for_rename_table(
-    THD *thd, const char *db, const char *table_name,
+    THD &thd, const char *db, const char *table_name,
     const dd::Table *table_def, const char *new_db, const char *new_table_name,
     handlerton *hton, Foreign_key_parents_invalidator *fk_invalidator) {
   MDL_request_list mdl_requests;
 
-  if (collect_fk_children(*thd, db, table_name, hton, MDL_EXCLUSIVE,
+  if (collect_fk_children(thd, db, table_name, hton, MDL_EXCLUSIVE,
                           &mdl_requests) ||
-      collect_fk_children(*thd, new_db, new_table_name, hton, MDL_EXCLUSIVE,
+      collect_fk_children(thd, new_db, new_table_name, hton, MDL_EXCLUSIVE,
                           &mdl_requests) ||
-      collect_fk_parents_for_all_fks(*thd, table_def, hton, MDL_EXCLUSIVE,
+      collect_fk_parents_for_all_fks(thd, table_def, hton, MDL_EXCLUSIVE,
                                      &mdl_requests, fk_invalidator) ||
-      collect_fk_names_for_rename_table(*thd, db, table_name, table_def, hton,
+      collect_fk_names_for_rename_table(thd, db, table_name, table_def, hton,
                                         new_db, new_table_name, &mdl_requests))
     return true;
 
   if (!mdl_requests.is_empty() &&
-      thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+      thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   return false;
 }
 
 bool adjust_adopted_self_ref_fk_for_simple_rename_table(
-    THD *thd, const char *db, const char *table_name, const char *new_db,
+    THD &thd, const char *db, const char *table_name, const char *new_db,
     const char *new_table_name, handlerton *hton) {
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification(db, table_name, &table_def))
+  if (thd.dd_client()->acquire_for_modification(db, table_name, &table_def))
     return true;
 
   if (table_def->foreign_keys()->empty()) return false;
@@ -16672,7 +16672,7 @@ bool adjust_adopted_self_ref_fk_for_simple_rename_table(
           return true;
       }
 
-      if (prepare_fk_parent_key(*thd, hton, table_def, nullptr, nullptr, true,
+      if (prepare_fk_parent_key(thd, hton, table_def, nullptr, nullptr, true,
                                 fk))
         return true;
 
@@ -16680,28 +16680,28 @@ bool adjust_adopted_self_ref_fk_for_simple_rename_table(
     }
   }
 
-  return (has_adopted_fk && thd->dd_client()->update(table_def));
+  return (has_adopted_fk && thd.dd_client()->update(table_def));
 }
 
-bool adjust_fks_for_rename_table(THD *thd, const char *db,
+bool adjust_fks_for_rename_table(THD &thd, const char *db,
                                  const char *table_name, const char *new_db,
                                  const char *new_table_name, handlerton *hton) {
   const dd::Table *new_table = nullptr;
 
-  if (thd->dd_client()->acquire(new_db, new_table_name, &new_table))
+  if (thd.dd_client()->acquire(new_db, new_table_name, &new_table))
     return true;
 
   assert(new_table != nullptr);
 
-  if (adjust_fk_children_after_parent_rename(*thd, db, table_name, hton, new_db,
+  if (adjust_fk_children_after_parent_rename(thd, db, table_name, hton, new_db,
                                              new_table_name))
     return true;
 
-  if (adjust_fk_children_after_parent_def_change(*thd, new_db, new_table_name,
+  if (adjust_fk_children_after_parent_def_change(thd, new_db, new_table_name,
                                                  hton, new_table, nullptr))
     return true;
 
-  if (adjust_fk_parents(*thd, new_db, new_table_name, true, nullptr))
+  if (adjust_fk_parents(thd, new_db, new_table_name, true, nullptr))
     return true;
 
   return false;
@@ -16848,7 +16848,7 @@ static bool simple_rename_or_index_change(
 
     if ((old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
         collect_and_lock_fk_tables_for_rename_table(
-            thd, table_list->db, table_list->table_name, table_def,
+            *thd, table_list->db, table_list->table_name, table_def,
             alter_ctx->new_db, alter_ctx->new_alias, old_db_type,
             &fk_invalidator)) {
       return true;
@@ -16869,7 +16869,7 @@ static bool simple_rename_or_index_change(
     */
     if ((old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
         adjust_adopted_self_ref_fk_for_simple_rename_table(
-            thd, table_list->db, table_list->table_name, alter_ctx->new_db,
+            *thd, table_list->db, table_list->table_name, alter_ctx->new_db,
             alter_ctx->new_alias, old_db_type))
       error = -1;
 
@@ -16889,7 +16889,7 @@ static bool simple_rename_or_index_change(
         assert(atomic_ddl);
 
         if (adjust_fks_for_rename_table(
-                thd, table_list->db, table_list->table_name, alter_ctx->new_db,
+                *thd, table_list->db, table_list->table_name, alter_ctx->new_db,
                 alter_ctx->new_alias, old_db_type))
           error = -1;
       }

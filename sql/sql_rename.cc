@@ -727,7 +727,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
         }
 
         if (collect_and_lock_fk_tables_for_rename_table(
-                &thd, ren_table->db, old_alias, from_table, new_db, new_alias,
+                thd, ren_table->db, old_alias, from_table, new_db, new_alias,
                 hton, fk_invalidator)) {
           /*
             If we are performing RENAME TABLES with intermediate commits
@@ -762,7 +762,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
       */
       if ((hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
           adjust_adopted_self_ref_fk_for_simple_rename_table(
-              &thd, ren_table->db, old_alias, new_db, new_alias, hton)) {
+              thd, ren_table->db, old_alias, new_db, new_alias, hton)) {
         if (*int_commit_done) {
           Implicit_substatement_state_guard substatement_guard(&thd);
           trans_rollback_stmt(thd);
@@ -796,7 +796,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
               *to_schema, new_db, new_alias,
               ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) ? NO_DD_COMMIT : 0)) ||
           ((hton->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
-           adjust_fks_for_rename_table(&thd, ren_table->db, old_alias, new_db,
+           adjust_fks_for_rename_table(thd, ren_table->db, old_alias, new_db,
                                        new_alias, hton))) {
         /*
           If RENAME TABLE is non-atomic as whole but we didn't try to commit

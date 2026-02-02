@@ -357,7 +357,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool collect_and_lock_fk_tables_for_rename_table(
-    THD *thd, const char *db, const char *table_name,
+    THD &thd, const char *db, const char *table_name,
     const dd::Table *table_def, const char *new_db, const char *new_table_name,
     handlerton *hton, Foreign_key_parents_invalidator *fk_invalidator);
 
@@ -377,7 +377,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool adjust_adopted_self_ref_fk_for_simple_rename_table(
-    THD *thd, const char *db, const char *table_name, const char *new_db,
+    THD &thd, const char *db, const char *table_name, const char *new_db,
     const char *new_table_name, handlerton *hton);
 
 /**
@@ -393,7 +393,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
 
   @retval operation outcome, false if no error.
 */
-[[nodiscard]] bool adjust_fks_for_rename_table(THD *thd, const char *db,
+[[nodiscard]] bool adjust_fks_for_rename_table(THD &thd, const char *db,
                                                const char *table_name,
                                                const char *new_db,
                                                const char *new_table_name,
