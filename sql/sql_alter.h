@@ -646,7 +646,7 @@ class Sql_cmd_discard_import_tablespace : public Sql_cmd_common_alter_table {
   bool execute(THD *thd) override;
 
  private:
-  bool mysql_discard_or_import_tablespace(THD *thd, Table_ref *table_list);
+  bool mysql_discard_or_import_tablespace(THD &thd, Table_ref *table_list);
 };
 
 /**

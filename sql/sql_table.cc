@@ -12120,7 +12120,7 @@ err:
 
 /* table_list should contain just one table */
 bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
-    THD *thd, Table_ref *table_list) {
+    THD &thd, Table_ref *table_list) {
   Alter_table_prelocking_strategy alter_prelocking_strategy;
   int error;
   DBUG_TRACE;
@@ -12144,7 +12144,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
     return true;
   }
 
-  THD_STAGE_INFO(thd, stage_discard_or_import_tablespace);
+  THD_STAGE_INFO(&thd, stage_discard_or_import_tablespace);
 
   /*
     Adjust values of table-level and metadata which was set in parser
@@ -12155,7 +12155,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
   /* Do not open views. */
   table_list->required_type = dd::enum_table_type::BASE_TABLE;
 
-  if (open_and_lock_tables(*thd, table_list, 0, &alter_prelocking_strategy)) {
+  if (open_and_lock_tables(thd, table_list, 0, &alter_prelocking_strategy)) {
     /* purecov: begin inspected */
     return true;
     /* purecov: end */
@@ -12186,12 +12186,13 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       (table_list->table->s->tmp_table == NO_TMP_TABLE);
   handlerton *hton = table_list->table->s->db_type();
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
 
   if (is_non_tmp_table) {
-    if (thd->dd_client()->acquire_for_modification(
-            table_list->db, table_list->table_name, &table_def))
+    if (thd.dd_client()->acquire_for_modification(table_list->db,
+                                                  table_list->table_name,
+                                                  &table_def))
       return true;
 
     /* Table was successfully opened above. */
@@ -12210,12 +12211,12 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
   */
   MDL_ticket *mdl_ticket = nullptr;
 
-  if (is_non_tmp_table &&
-      (thd->locked_tables_mode == LTM_LOCK_TABLES ||
-       thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
+  if (is_non_tmp_table && (thd.locked_tables_mode == LTM_LOCK_TABLES ||
+                           thd.locked_tables_mode ==
+                               LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
     mdl_ticket = table_list->table->mdl_ticket;
-    if (thd->mdl_context.upgrade_shared_lock(mdl_ticket, MDL_EXCLUSIVE,
-                                             thd->variables.lock_wait_timeout))
+    if (thd.mdl_context.upgrade_shared_lock(mdl_ticket, MDL_EXCLUSIVE,
+                                            thd.variables.lock_wait_timeout))
       return true;
   }
 
@@ -12237,7 +12238,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
   error = table_list->table->file->ha_discard_or_import_tablespace(discard,
                                                                    table_def);
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   if (error) {
     table_list->table->file->print_error(error, MYF(0));
@@ -12249,8 +12250,8 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       // When we have imported tablespaces for individual partitions, we must
       // limit SDI removal to the tablespaces for the mentioned partitions.
       if (m_alter_info->partition_names.elements > 0) {
-        DBUG_PRINT("ddsdi", ("Import partition tablespace for query:%s",
-                             thd->query().str));
+        DBUG_PRINT("ddsdi",
+                   ("Import partition tablespace for query:%s", thd.query().str));
         const auto &pi = *table_list->table->part_info;
 #ifndef NDEBUG
         for (const auto &pn : *table_list->partition_names) {
@@ -12275,7 +12276,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
                       lp->name().c_str(), pa_id,
                       pi.is_partition_used(pa_id) ? "true" : "false"));
           if (pi.is_partition_used(pa_id) &&
-              dd::sdi::drop_all_for_part(*thd, lp)) {
+              dd::sdi::drop_all_for_part(thd, lp)) {
             error = 1;
             break;
           }
@@ -12286,7 +12287,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
         // We get here when we have imported a table tablespace, or all
         // partition tablespaces. In this case, we remove SDIs from all
         // tablespaces associated with the table.
-        if (dd::sdi::drop_all_for_table(*thd, table_def)) {
+        if (dd::sdi::drop_all_for_table(thd, table_def)) {
           error = 1;
         }
       }
@@ -12303,11 +12304,11 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
     */
     if (!error && is_non_tmp_table &&
         (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
-        thd->dd_client()->update(table_def))
+        thd.dd_client()->update(table_def))
       error = 1;
 
     if (!error)
-      error = write_bin_log(*thd, false, thd->query().str, thd->query().length,
+      error = write_bin_log(thd, false, thd.query().str, thd.query().length,
                             (hton->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
       /*
@@ -12320,29 +12321,29 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       */
 #ifdef NEEDS_SUPPORT_FROM_INNODB
     if (is_non_tmp_table)
-      close_all_tables_for_name(*thd, table_list->table->s, false, nullptr);
+      close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
     table_list->table = nullptr;  // Safety.
 #endif
   }
 
-  if (!error) error = trans_commit_stmt(*thd) || trans_commit_implicit(*thd);
+  if (!error) error = trans_commit_stmt(thd) || trans_commit_implicit(thd);
 
   if (error) {
-    trans_rollback_stmt(*thd);
-    trans_rollback_implicit(*thd);
+    trans_rollback_stmt(thd);
+    trans_rollback_implicit(thd);
   }
 
   if (is_non_tmp_table && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
       hton->post_ddl)
-    hton->post_ddl(thd);
+    hton->post_ddl(&thd);
 
-  if (thd->locked_tables_mode && thd->locked_tables_list.reopen_tables(thd))
+  if (thd.locked_tables_mode && thd.locked_tables_list.reopen_tables(&thd))
     error = 1;
 
   if (mdl_ticket) mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
 
   if (error == 0) {
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
 

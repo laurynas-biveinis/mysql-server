@@ -420,7 +420,7 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
   */
   thd->add_to_binlog_accessed_dbs(table_list->db);
 
-  return mysql_discard_or_import_tablespace(thd, table_list);
+  return mysql_discard_or_import_tablespace(*thd, table_list);
 }
 
 bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
