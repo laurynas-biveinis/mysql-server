@@ -243,12 +243,12 @@ bool is_engine_specified(const HA_CREATE_INFO &ci) {
   return (ci.used_fields & HA_CREATE_USED_ENGINE);
 }
 
-handlerton *default_handlerton(THD *thd, const HA_CREATE_INFO &ci) {
-  return is_temp_table(ci) ? ha_default_temp_handlerton(*thd)
-                           : ha_default_handlerton(*thd);
+handlerton *default_handlerton(THD &thd, const HA_CREATE_INFO &ci) {
+  return is_temp_table(ci) ? ha_default_temp_handlerton(thd)
+                           : ha_default_handlerton(thd);
 }
 
-handlerton *requested_handlerton(THD *thd, const HA_CREATE_INFO &ci) {
+handlerton *requested_handlerton(THD &thd, const HA_CREATE_INFO &ci) {
   return is_engine_specified(ci) ? ci.db_type : default_handlerton(thd, ci);
 }
 
@@ -368,7 +368,7 @@ handlerton *get_viable_handlerton_for_create_like(THD &thd,
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
       {source, is_engine_substitution_allowed(&thd) || is_temp_table(ci)
-                   ? default_handlerton(&thd, ci)
+                   ? default_handlerton(thd, ci)
                    : nullptr});
 }
 
@@ -439,9 +439,9 @@ handlerton *get_viable_handlerton_for_create(THD &thd, const char *table_name,
                                              const HA_CREATE_INFO &ci) {
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
-      {requested_handlerton(&thd, ci),
+      {requested_handlerton(thd, ci),
        (is_engine_specified(ci) && is_engine_substitution_allowed(&thd))
-           ? default_handlerton(&thd, ci)
+           ? default_handlerton(thd, ci)
            : nullptr});
 }
 
