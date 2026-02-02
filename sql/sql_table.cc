@@ -14941,7 +14941,7 @@ cleanup2:
     if (!(db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
         alter_ctx->is_table_renamed()) {
       assert(!(db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS));
-      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
     }
 
     (void)thd.locked_tables_list.reopen_tables(&thd);
@@ -16967,7 +16967,7 @@ static bool simple_rename_or_index_change(
         closed by FK invalidator.
       */
       assert(!(old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS));
-      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
     }
   }
 
@@ -19308,7 +19308,7 @@ err_with_mdl:
       from the list of locked tables.
     */
     if (alter_ctx.is_table_renamed())
-      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
   }
 
   /*

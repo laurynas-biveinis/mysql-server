@@ -481,7 +481,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
         Error happened and we failed to revert all changes. We simply close
         all tables involved.
       */
-      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
       /*
         We need to keep metadata locks on both old and new table names
         to avoid breaking foreign key invariants for LOCK TABLES.

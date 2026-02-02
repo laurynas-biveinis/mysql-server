@@ -234,10 +234,10 @@ void Locked_tables_list::unlink_from_list(const THD *thd, Table_ref *table_list,
   @note This function is a no-op if we're not under LOCK TABLES.
 */
 
-void Locked_tables_list::unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
+void Locked_tables_list::unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                                                   size_t reopen_count) {
   /* If we managed to take a lock, unlock tables and free the lock. */
-  if (lock) mysql_unlock_tables(*thd, lock);
+  if (lock) mysql_unlock_tables(thd, lock);
   /*
     If a failure happened in reopen_tables(), we may have succeeded
     reopening some tables, but not all.
@@ -247,16 +247,16 @@ void Locked_tables_list::unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
     while (reopen_count--) {
       /*
         When closing the table, we must remove it
-        from thd->open_tables list.
+        from thd.open_tables list.
         We rely on the fact that open_table() that was used
         in reopen_tables() always links the opened table
         to the beginning of the open_tables list.
       */
-      assert(thd->open_tables == m_reopen_array[reopen_count]);
+      assert(thd.open_tables == m_reopen_array[reopen_count]);
 
-      thd->open_tables->pos_in_locked_tables->table = nullptr;
+      thd.open_tables->pos_in_locked_tables->table = nullptr;
 
-      close_thread_table(*thd, &thd->open_tables);
+      close_thread_table(thd, &thd.open_tables);
     }
   }
   /* Exclude all closed tables from the LOCK TABLES list. */
@@ -307,7 +307,7 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
 
     /* Links into thd->open_tables upon success */
     if (open_table(*thd, table_list, &ot_ctx)) {
-      unlink_all_closed_tables(thd, nullptr, reopen_count);
+      unlink_all_closed_tables(*thd, nullptr, reopen_count);
       thd->pop_diagnostics_area();
       if (!thd->get_stmt_da()->is_error() && tmp_da.is_error()) {
         // Copy the exception condition information.
@@ -346,7 +346,7 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
     thd->in_lock_tables = false;
     if (lock == nullptr ||
         (merged_lock = mysql_lock_merge(thd->lock, lock)) == nullptr) {
-      unlink_all_closed_tables(thd, lock, reopen_count);
+      unlink_all_closed_tables(*thd, lock, reopen_count);
       if (!thd->killed) my_error(ER_LOCK_DEADLOCK, MYF(0));
       return true;
     }

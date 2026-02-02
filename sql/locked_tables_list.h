@@ -122,7 +122,7 @@ class Locked_tables_list {
   Table_ref *locked_tables() const { return m_locked_tables; }
   void unlink_from_list(const THD *thd, Table_ref *table_list,
                         bool remove_from_locked_tables);
-  void unlink_all_closed_tables(THD *thd, MYSQL_LOCK *lock,
+  void unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                                 size_t reopen_count);
   bool reopen_tables(THD *thd);
   void rename_locked_table(Table_ref *old_table_list, const char *new_db,

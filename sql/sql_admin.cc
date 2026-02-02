@@ -269,7 +269,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
   }
 
 end:
-  thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
+  thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
   if (table == &tmp_table) {
     mysql_mutex_lock(&LOCK_open);
     // If we acquired histograms when opening the table we have to release them
