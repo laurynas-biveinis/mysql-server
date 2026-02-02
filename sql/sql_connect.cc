@@ -738,7 +738,7 @@ void end_connection(THD &thd) {
   PSI_THREAD_CALL(notify_session_disconnect)(thd.get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-  plugin_thdvar_cleanup(&thd, thd.m_enable_plugins);
+  plugin_thdvar_cleanup(thd, thd.m_enable_plugins);
 
   thd.release_external_store();
 

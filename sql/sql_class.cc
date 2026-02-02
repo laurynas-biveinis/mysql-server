@@ -1484,7 +1484,7 @@ void THD::release_resources() {
   debug_sync_end_thread(*this);
 #endif /* defined(ENABLED_DEBUG_SYNC) */
 
-  plugin_thdvar_cleanup(this, m_enable_plugins);
+  plugin_thdvar_cleanup(*this, m_enable_plugins);
 
   assert(timer == nullptr);
 

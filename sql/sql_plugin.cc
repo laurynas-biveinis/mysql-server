@@ -2927,25 +2927,25 @@ static void cleanup_variables(THD *thd, struct System_variables *vars) {
   if (thd) mysql_mutex_unlock(&thd->LOCK_thd_data);
 }
 
-void plugin_thdvar_cleanup(THD *thd, bool enable_plugins) {
+void plugin_thdvar_cleanup(THD &thd, bool enable_plugins) {
   DBUG_TRACE;
 
   if (enable_plugins) {
-    ha_reset_plugin_vars(*thd);
+    ha_reset_plugin_vars(thd);
     MUTEX_LOCK(plugin_lock, &LOCK_plugin);
-    unlock_variables(&thd->variables);
+    unlock_variables(&thd.variables);
     size_t idx;
-    if ((idx = thd->lex->plugins.size())) {
-      plugin_ref *list = thd->lex->plugins.end() - 1;
+    if ((idx = thd.lex->plugins.size())) {
+      plugin_ref *list = thd.lex->plugins.end() - 1;
       DBUG_PRINT("info", ("unlocking %u plugins", static_cast<uint>(idx)));
-      while (list >= thd->lex->plugins.begin())
-        intern_plugin_unlock(thd->lex, *list--);
+      while (list >= thd.lex->plugins.begin())
+        intern_plugin_unlock(thd.lex, *list--);
     }
 
     reap_plugins();
-    thd->lex->plugins.clear();
+    thd.lex->plugins.clear();
   }
-  cleanup_variables(thd, &thd->variables);
+  cleanup_variables(&thd, &thd.variables);
 }
 
 /**
