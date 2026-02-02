@@ -127,7 +127,7 @@ bool sets_var_optimizer_trace(enum enum_sql_command sql_command,
   return false;
 }
 
-void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl);
+void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl);
 
 }  // namespace
 
@@ -233,7 +233,7 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
         ctx->set_query(query, query_length, query_charset);
     }
   }
-  opt_trace_disable_if_no_tables_access(thd, tbl);
+  opt_trace_disable_if_no_tables_access(*thd, tbl);
 }
 
 Opt_trace_start::~Opt_trace_start() {
@@ -399,7 +399,7 @@ void opt_trace_disable_if_no_view_access(THD &thd, Table_ref *view,
 
     Now we check underlying tables/views of our view:
   */
-  opt_trace_disable_if_no_tables_access(&thd, underlying_tables);
+  opt_trace_disable_if_no_tables_access(thd, underlying_tables);
 }
 
 namespace {
@@ -419,21 +419,21 @@ namespace {
    @param thd thread context
    @param tbl list of tables to check
 */
-void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
+void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
-  Security_context *const backup_thd_sctx = thd->security_context();
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const Table_ref *const first_not_own_table = thd->lex->first_not_own_table();
+  auto *const backup_thd_sctx = thd.security_context();
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto *const first_not_own_table = thd.lex->first_not_own_table();
   for (Table_ref *t = tbl; t != nullptr && t != first_not_own_table;
        t = t->next_global) {
     DBUG_PRINT("opt", ("table: '%s'", t->table_name));
@@ -453,7 +453,7 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
       */
 
       bool rc =
-          check_table_access(*thd, SELECT_ACL, t, false, 1, true) ||  // (1)
+          check_table_access(thd, SELECT_ACL, t, false, 1, true) ||  // (1)
           ((t->grant.privilege & SELECT_ACL) == 0);                   // (2)
       if (t->is_view()) {
         /*
@@ -462,7 +462,7 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
           tables. So underlying tables will be automatically checked in the
           present function, but we need an explicit check of SHOW VIEW:
         */
-        rc |= check_table_access(*thd, SHOW_VIEW_ACL, t, false, 1, true);
+        rc |= check_table_access(thd, SHOW_VIEW_ACL, t, false, 1, true);
       }
       t->security_ctx = backup_table_sctx;
       t->grant = backup_grant_info;
@@ -472,7 +472,7 @@ void opt_trace_disable_if_no_tables_access(THD *thd, Table_ref *tbl) {
       }
     }
   }
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(backup_thd_sctx);
 }
 
 }  // namespace
