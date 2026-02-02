@@ -15051,7 +15051,7 @@ static void to_lex_cstring(MEM_ROOT *mem_root, LEX_CSTRING *target,
 */
 
 static bool transfer_preexisting_foreign_keys(
-    THD *thd, const dd::Table *src_table, const char *src_db_name,
+    THD &thd, const dd::Table *src_table, const char *src_db_name,
     const char *src_table_name, handlerton *hton, const Alter_info *alter_info,
     List<Create_field> *new_create_list, Alter_table_ctx *alter_ctx,
     Prealloced_array<const Alter_drop *, 1> *drop_list) {
@@ -15063,12 +15063,12 @@ static bool transfer_preexisting_foreign_keys(
   alter_ctx->fk_info = (FOREIGN_KEY *)sql_calloc(
       sizeof(FOREIGN_KEY) * src_table->foreign_keys().size());
   for (size_t i = 0; i < src_table->foreign_keys().size(); i++) {
-    const dd::Foreign_key *dd_fk = src_table->foreign_keys()[i];
+    const auto *dd_fk = src_table->foreign_keys()[i];
 
     // Skip foreign keys that are to be dropped
     size_t k = 0;
     while (k < drop_list->size()) {
-      const Alter_drop *drop = (*drop_list)[k];
+      const auto *drop = (*drop_list)[k];
       // Index names are always case insensitive
       if (drop->type == Alter_drop::FOREIGN_KEY &&
           my_strcasecmp(system_charset_info, drop->name,
@@ -15091,21 +15091,21 @@ static bool transfer_preexisting_foreign_keys(
                       dd_fk->referenced_table_name().c_str(),
                       src_table_name) == 0;
 
-    FOREIGN_KEY *sql_fk = &alter_ctx->fk_info[alter_ctx->fk_count++];
+    auto *sql_fk = &alter_ctx->fk_info[alter_ctx->fk_count++];
 
-    sql_fk->name = strmake_root(thd->mem_root, dd_fk->name().c_str(),
+    sql_fk->name = strmake_root(thd.mem_root, dd_fk->name().c_str(),
                                 dd_fk->name().length() + 1);
 
     sql_fk->unique_index_name =
-        strmake_root(thd->mem_root, dd_fk->unique_constraint_name().c_str(),
+        strmake_root(thd.mem_root, dd_fk->unique_constraint_name().c_str(),
                      dd_fk->unique_constraint_name().length() + 1);
 
     sql_fk->key_parts = dd_fk->elements().size();
 
-    to_lex_cstring(thd->mem_root, &sql_fk->ref_db,
+    to_lex_cstring(thd.mem_root, &sql_fk->ref_db,
                    dd_fk->referenced_table_schema_name());
 
-    to_lex_cstring(thd->mem_root, &sql_fk->ref_table,
+    to_lex_cstring(thd.mem_root, &sql_fk->ref_table,
                    dd_fk->referenced_table_name());
 
     sql_fk->delete_opt = to_fk_option(dd_fk->delete_rule());
@@ -15197,11 +15197,11 @@ static bool transfer_preexisting_foreign_keys(
         }
       }
       if (!col_renamed)  // Use old name
-        to_lex_cstring(thd->mem_root, &sql_fk->key_part[j],
+        to_lex_cstring(thd.mem_root, &sql_fk->key_part[j],
                        dd_fk_ele->column().name());
 
       if (!ref_col_renamed)
-        to_lex_cstring(thd->mem_root, &sql_fk->fk_key_part[j],
+        to_lex_cstring(thd.mem_root, &sql_fk->fk_key_part[j],
                        dd_fk_ele->referenced_column_name());
 
       /*
@@ -16133,7 +16133,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
   */
   if (create_info->db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) {
     if (transfer_preexisting_foreign_keys(
-            thd, src_table, table->s->db.str, table->s->table_name.str,
+            *thd, src_table, table->s->db.str, table->s->table_name.str,
             table->s->db_type(), alter_info, &new_create_list, alter_ctx,
             &drop_list))
       return true;
