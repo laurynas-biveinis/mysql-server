@@ -2607,7 +2607,7 @@ static bool rm_table_check_fks(THD &thd, Drop_tables_ctx *drop_ctx) {
   @retval operation outcome, false if no error.
 */
 static bool adjust_fk_children_for_parent_drop(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     const dd::Table *parent_table_def, handlerton *hton [[maybe_unused]]) {
   for (const dd::Foreign_key_parent *parent_fk :
        parent_table_def->foreign_key_parents()) {
@@ -2621,7 +2621,7 @@ static bool adjust_fk_children_for_parent_drop(
 
     dd::Table *child_table_def = nullptr;
 
-    if (thd->dd_client()->acquire_for_modification(
+    if (thd.dd_client()->acquire_for_modification(
             parent_fk->child_schema_name().c_str(),
             parent_fk->child_table_name().c_str(), &child_table_def))
       return true;
@@ -2640,7 +2640,7 @@ static bool adjust_fk_children_for_parent_drop(
       }
     }
 
-    if (thd->dd_client()->update(child_table_def)) return true;
+    if (thd.dd_client()->update(child_table_def)) return true;
 
     char buff_db[NAME_LEN + 1];
     char buff_table[NAME_LEN + 1];
@@ -2658,8 +2658,8 @@ static bool adjust_fk_children_for_parent_drop(
       my_casedn_str(system_charset_info, buff_table);
     }
 
-    mysql_ha_flush_table(*thd, buff_db, buff_table);
-    close_all_tables_for_name(*thd, buff_db, buff_table, false);
+    mysql_ha_flush_table(thd, buff_db, buff_table);
+    close_all_tables_for_name(thd, buff_db, buff_table, false);
 
 #ifdef DISABLED_UNTIL_WL9533
     /*
@@ -3171,7 +3171,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
     Don't commit the changes if table belongs to SE supporting atomic DDL.
   */
 
-  if (adjust_fk_children_for_parent_drop(&thd, table->db, table->table_name,
+  if (adjust_fk_children_for_parent_drop(thd, table->db, table->table_name,
                                          table_def, hton) ||
       adjust_fk_parents(thd, table->db, table->table_name, false, nullptr))
     return true;
