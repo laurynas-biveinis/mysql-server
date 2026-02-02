@@ -2252,8 +2252,8 @@ static bool rm_table_sort_into_groups(THD &thd, Drop_tables_ctx *drop_ctx,
 */
 
 static bool rm_table_eval_gtid_and_table_groups_state(
-    THD *thd, Drop_tables_ctx *drop_ctx) {
-  if (thd->variables.gtid_next.type == ASSIGNED_GTID) {
+    THD &thd, Drop_tables_ctx *drop_ctx) {
+  if (thd.variables.gtid_next.type == ASSIGNED_GTID) {
     /*
       This statement has been assigned GTID.
 
@@ -3314,7 +3314,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
     Figure out in which situation we are regarding GTID and different
     table groups.
   */
-  if (rm_table_eval_gtid_and_table_groups_state(thd, &drop_ctx)) return true;
+  if (rm_table_eval_gtid_and_table_groups_state(*thd, &drop_ctx)) return true;
 
   if (!drop_ctx.if_exists && drop_ctx.has_any_nonexistent_tables()) {
     /*
