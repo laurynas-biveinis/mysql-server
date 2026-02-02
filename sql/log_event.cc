@@ -9619,7 +9619,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
         RPL_Table_ref *ptr = static_cast<RPL_Table_ref *>(table_list_ptr);
         assert(ptr->m_tabledef_valid);
         TABLE *conv_table;
-        if (!ptr->m_tabledef.compatible_with(thd,
+        if (!ptr->m_tabledef.compatible_with(*thd,
                                              const_cast<Relay_log_info *>(rli),
                                              ptr->table, &conv_table)) {
           DBUG_PRINT("debug",

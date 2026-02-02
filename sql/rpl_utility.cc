@@ -472,7 +472,7 @@ static bool can_convert_field_to(Field *field, enum_field_types source_type,
   @retval false When the table belongs to the data dictionary or
                 master table is not compatible with slave table.
 */
-bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
+bool table_def::compatible_with(THD &thd, Relay_log_info *rli, TABLE *table,
                                 TABLE **conv_table_var) {
   /*
     Prohibit replication into dictionary internal tables. We know this is
@@ -480,7 +480,7 @@ bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
     corresponding check for SQL statements), thus 'false' in the call below.
     Also sserting that this is not a DD system thread.
   */
-  assert(!thd->is_dd_system_thread());
+  assert(!thd.is_dd_system_thread());
   const dd::Dictionary *dictionary = dd::get_dictionary();
   if (dictionary && !dictionary->is_dd_table_access_allowed(
                         false, false, table->s->db.str, table->s->db.length,
@@ -489,22 +489,22 @@ bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
                          table->s->db.str, table->s->table_name.str));
     rli->report(
         ERROR_LEVEL, ER_SERVER_NO_SYSTEM_TABLE_ACCESS,
-        ER_THD(thd, ER_SERVER_NO_SYSTEM_TABLE_ACCESS),
-        ER_THD_NONCONST(thd, dictionary->table_type_error_code(
-                                 table->s->db.str, table->s->table_name.str)),
+        ER_THD(&thd, ER_SERVER_NO_SYSTEM_TABLE_ACCESS),
+        ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
+                                  table->s->db.str, table->s->table_name.str)),
         table->s->db.str, table->s->table_name.str);
     return false;
   }
 
-  if (compute_source_table_gipk_info(*thd, table)) {
+  if (compute_source_table_gipk_info(thd, table)) {
     rli->report(ERROR_LEVEL, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK,
-                ER_THD(thd, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK),
+                ER_THD(&thd, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK),
                 static_cast<int>(size()),
                 decimal_numeric_version_to_string(
-                    thd->variables.immediate_server_version)
+                    thd.variables.immediate_server_version)
                     .c_str(),
                 table->s->db.str, table->s->table_name.str, table->s->fields);
-    thd->is_slave_error = true;
+    thd.is_slave_error = true;
     return false;
   }
 
@@ -603,7 +603,7 @@ bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
       field->sql_type(target_type);
       if (!ignored_error_code(ER_SERVER_REPLICA_CONVERSION_FAILED)) {
         report_level = ERROR_LEVEL;
-        thd->is_slave_error = true;
+        thd.is_slave_error = true;
       } else if (log_error_verbosity >= 2)
         report_level = WARNING_LEVEL;
 
@@ -622,7 +622,7 @@ bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
 
       if (report_level != INFORMATION_LEVEL)
         rli->report(report_level, ER_SERVER_REPLICA_CONVERSION_FAILED,
-                    ER_THD(thd, ER_SERVER_REPLICA_CONVERSION_FAILED),
+                    ER_THD(&thd, ER_SERVER_REPLICA_CONVERSION_FAILED),
                     (static_cast<int>(col)) + 1, db_name, tbl_name,
                     source_type.c_ptr_safe(), target_type.c_ptr_safe());
       return false;
@@ -662,7 +662,7 @@ bool table_def::compatible_with(THD *thd, Relay_log_info *rli, TABLE *table,
   conversion table.
  */
 
-TABLE *table_def::create_conversion_table(THD *thd, Relay_log_info *rli,
+TABLE *table_def::create_conversion_table(THD &thd, Relay_log_info *rli,
                                           TABLE *target_table,
                                           bool replica_has_gipk) const {
   DBUG_TRACE;
@@ -698,7 +698,7 @@ TABLE *table_def::create_conversion_table(THD *thd, Relay_log_info *rli,
 
   // When the GIPK is only on the replica, add a GIPK to the conv table
   if (replica_has_gipk && !source_has_gipk) {
-    Create_field *field_def = new (thd->mem_root) Create_field();
+    Create_field *field_def = new (thd.mem_root) Create_field();
     if (field_list.push_back(field_def)) return nullptr;
     field_def->init_for_tmp_table(MYSQL_TYPE_LONGLONG, 20, 0,
                                   true,           // maybe_null
@@ -711,7 +711,7 @@ TABLE *table_def::create_conversion_table(THD *thd, Relay_log_info *rli,
   for (auto it = fields->begin(); it.filtered_pos() < cols_to_create; ++it) {
     size_t col_i = it.translated_pos();
 
-    Create_field *field_def = new (thd->mem_root) Create_field();
+    Create_field *field_def = new (thd.mem_root) Create_field();
     if (field_list.push_back(field_def)) return nullptr;
 
     uint decimals = 0;
@@ -785,19 +785,19 @@ TABLE *table_def::create_conversion_table(THD *thd, Relay_log_info *rli,
 
   conv_table = DBUG_EVALUATE_IF(
       "simulate_out_of_memory_while_creating_temp_table_for_conversion",
-      nullptr, create_tmp_table_from_fields(*thd, field_list));
+      nullptr, create_tmp_table_from_fields(thd, field_list));
 err:
   if (conv_table == nullptr) {
     enum loglevel report_level = INFORMATION_LEVEL;
     if (!ignored_error_code(ER_REPLICA_CANT_CREATE_CONVERSION)) {
       report_level = ERROR_LEVEL;
-      thd->is_slave_error = true;
+      thd.is_slave_error = true;
     } else if (log_error_verbosity >= 2)
       report_level = WARNING_LEVEL;
 
     if (report_level != INFORMATION_LEVEL)
       rli->report(report_level, ER_REPLICA_CANT_CREATE_CONVERSION,
-                  ER_THD(thd, ER_REPLICA_CANT_CREATE_CONVERSION),
+                  ER_THD(&thd, ER_REPLICA_CANT_CREATE_CONVERSION),
                   target_table->s->db.str, target_table->s->table_name.str);
   }
   return conv_table;
