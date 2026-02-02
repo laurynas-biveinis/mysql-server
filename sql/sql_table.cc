@@ -16388,7 +16388,7 @@ enum fk_column_change_type {
 
 template <class F>
 static fk_column_change_type fk_check_column_changes(
-    THD *thd, Alter_info *alter_info, uint fk_col_count, const F &fk_columns,
+    THD &thd, Alter_info *alter_info, uint fk_col_count, const F &fk_columns,
     const char **bad_column_name) {
   *bad_column_name = nullptr;
 
@@ -16397,7 +16397,7 @@ static fk_column_change_type fk_check_column_changes(
     const Create_field *new_field = get_field_by_old_name(alter_info, column);
 
     if (new_field) {
-      Field *old_field = new_field->field;
+      auto *old_field = new_field->field;
 
       if (my_strcasecmp(system_charset_info, old_field->field_name,
                         new_field->field_name)) {
@@ -16414,7 +16414,7 @@ static fk_column_change_type fk_check_column_changes(
       if ((old_field->is_equal(new_field) == IS_EQUAL_NO) ||
           ((new_field->flags & NOT_NULL_FLAG) &&
            !old_field->is_flag_set(NOT_NULL_FLAG))) {
-        if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
+        if (!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
           /*
             Column in a FK has changed significantly. Unless
             foreign_key_checks are off we prohibit this since this
@@ -16532,7 +16532,7 @@ static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
       auto fk_columns_lambda = [fk](uint i) {
         return fk->elements()[i]->referenced_column_name().c_str();
       };
-      changes = fk_check_column_changes(&thd, alter_info, fk->elements().size(),
+      changes = fk_check_column_changes(thd, alter_info, fk->elements().size(),
                                         fk_columns_lambda, &bad_column_name);
 
       switch (changes) {
@@ -16589,7 +16589,7 @@ static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
     auto fk_columns_lambda = [fk](uint i) {
       return fk->elements()[i]->column().name().c_str();
     };
-    changes = fk_check_column_changes(&thd, alter_info, fk->elements().size(),
+    changes = fk_check_column_changes(thd, alter_info, fk->elements().size(),
                                       fk_columns_lambda, &bad_column_name);
 
     switch (changes) {
