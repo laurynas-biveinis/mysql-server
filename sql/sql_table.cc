@@ -10133,11 +10133,11 @@ typedef std::set<std::pair<dd::String_type, dd::String_type>>
 */
 
 static bool fetch_fk_children_uncached_uncommitted_normalized(
-    THD *thd, const char *parent_schema, const char *parent_name,
+    THD &thd, const char *parent_schema, const char *parent_name,
     const char *parent_engine, Normalized_fk_children *fk_children) {
   std::vector<dd::String_type> children_dbs, children_names;
 
-  if (thd->dd_client()->fetch_fk_children_uncached(
+  if (thd.dd_client()->fetch_fk_children_uncached(
           parent_schema, parent_name, parent_engine, true, &children_dbs,
           &children_names))
     return true;
@@ -10170,7 +10170,7 @@ static bool fetch_fk_children_uncached_uncommitted_normalized(
   return false;
 }
 
-bool collect_fk_children(THD *thd, const char *db, const char *arg_table_name,
+bool collect_fk_children(THD &thd, const char *db, const char *arg_table_name,
                          handlerton *hton, enum_mdl_type lock_type,
                          MDL_request_list *mdl_requests) {
   Normalized_fk_children fk_children;
@@ -10180,17 +10180,17 @@ bool collect_fk_children(THD *thd, const char *db, const char *arg_table_name,
     return true;
 
   for (auto fk_children_it : fk_children) {
-    const char *schema_name = fk_children_it.first.c_str();
-    const char *table_name = fk_children_it.second.c_str();
+    const auto *schema_name = fk_children_it.first.c_str();
+    const auto *table_name = fk_children_it.second.c_str();
 
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    auto *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, schema_name, table_name,
                      lock_type, MDL_STATEMENT);
     mdl_requests->push_front(mdl_request);
 
-    mdl_request = new (thd->mem_root) MDL_request;
+    mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::SCHEMA, schema_name, "",
@@ -10545,13 +10545,13 @@ bool adjust_fk_children_after_parent_def_change(
     bool invalidate_tdc) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          thd, parent_table_db, parent_table_name,
+          *thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
   for (auto fk_children_it : fk_children) {
-    const char *schema_name = fk_children_it.first.c_str();
-    const char *table_name = fk_children_it.second.c_str();
+    const auto *schema_name = fk_children_it.first.c_str();
+    const auto *table_name = fk_children_it.second.c_str();
 
     if (my_strcasecmp(table_alias_charset, schema_name, parent_table_db) == 0 &&
         my_strcasecmp(table_alias_charset, table_name, parent_table_name) ==
@@ -10671,13 +10671,13 @@ static bool check_fk_children_after_parent_def_change(
     handlerton *hton, const dd::Table *parent_table_def) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          thd, parent_table_db, parent_table_name,
+          *thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
   for (auto fk_children_it : fk_children) {
-    const char *schema_name = fk_children_it.first.c_str();
-    const char *table_name = fk_children_it.second.c_str();
+    const auto *schema_name = fk_children_it.first.c_str();
+    const auto *table_name = fk_children_it.second.c_str();
 
     if (my_strcasecmp(table_alias_charset, schema_name, parent_table_db) == 0 &&
         my_strcasecmp(table_alias_charset, table_name, parent_table_name) ==
@@ -10731,13 +10731,13 @@ static bool adjust_fk_children_after_parent_rename(
     handlerton *hton, const char *new_db, const char *new_table_name) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          thd, parent_table_db, parent_table_name,
+          *thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
   for (auto fk_children_it : fk_children) {
-    const char *schema_name = fk_children_it.first.c_str();
-    const char *table_name = fk_children_it.second.c_str();
+    const auto *schema_name = fk_children_it.first.c_str();
+    const auto *table_name = fk_children_it.second.c_str();
 
     if (my_strcasecmp(table_alias_charset, schema_name, parent_table_db) == 0 &&
         my_strcasecmp(table_alias_charset, table_name, parent_table_name) ==
@@ -10980,7 +10980,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
                                        &mdl_requests, &fk_invalidator) ||
         (!dd::get_dictionary()->is_dd_table_name(create_table->db,
                                                  create_table->table_name) &&
-         collect_fk_children(thd, create_table->db, create_table->table_name,
+         collect_fk_children(*thd, create_table->db, create_table->table_name,
                              create_info->db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
         collect_fk_names_for_new_fks(*thd, create_table->db,
@@ -11893,7 +11893,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
 
     if ((!dd::get_dictionary()->is_dd_table_name(table->db,
                                                  table->table_name) &&
-         collect_fk_children(thd, table->db, table->table_name,
+         collect_fk_children(*thd, table->db, table->table_name,
                              local_create_info.db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
         (!mdl_requests.is_empty() &&
@@ -14023,7 +14023,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
     */
     assert(old_table_def->foreign_key_parents().size() == 0);
 
-    if (collect_fk_children(thd, table_list->db, table_list->table_name,
+    if (collect_fk_children(*thd, table_list->db, table_list->table_name,
                             new_hton, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   } else {
@@ -14032,7 +14032,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
   }
 
   if (alter_ctx->is_table_renamed()) {
-    if (collect_fk_children(thd, alter_ctx->new_db, alter_ctx->new_alias,
+    if (collect_fk_children(*thd, alter_ctx->new_db, alter_ctx->new_alias,
                             new_hton, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   }
@@ -16626,9 +16626,9 @@ bool collect_and_lock_fk_tables_for_rename_table(
     handlerton *hton, Foreign_key_parents_invalidator *fk_invalidator) {
   MDL_request_list mdl_requests;
 
-  if (collect_fk_children(thd, db, table_name, hton, MDL_EXCLUSIVE,
+  if (collect_fk_children(*thd, db, table_name, hton, MDL_EXCLUSIVE,
                           &mdl_requests) ||
-      collect_fk_children(thd, new_db, new_table_name, hton, MDL_EXCLUSIVE,
+      collect_fk_children(*thd, new_db, new_table_name, hton, MDL_EXCLUSIVE,
                           &mdl_requests) ||
       collect_fk_parents_for_all_fks(*thd, table_def, hton, MDL_EXCLUSIVE,
                                      &mdl_requests, fk_invalidator) ||
@@ -17690,7 +17690,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         */
         assert(old_table_def->foreign_key_parents().size() == 0);
 
-        if (collect_fk_children(thd, table_list->db, table_list->table_name,
+        if (collect_fk_children(*thd, table_list->db, table_list->table_name,
                                 create_info->db_type, MDL_SHARED_UPGRADABLE,
                                 &mdl_requests))
           return true;
@@ -17701,7 +17701,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       }
 
       if (alter_ctx.is_table_renamed() &&
-          collect_fk_children(thd, alter_ctx.new_db, alter_ctx.new_alias,
+          collect_fk_children(*thd, alter_ctx.new_db, alter_ctx.new_alias,
                               create_info->db_type, MDL_SHARED_UPGRADABLE,
                               &mdl_requests))
         return true;
@@ -17773,13 +17773,13 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
       if (create_info->db_type != table->s->db_type()) {
         assert(old_table_def->foreign_key_parents().size() == 0);
-        if (collect_fk_children(thd, table_list->db, table_list->table_name,
+        if (collect_fk_children(*thd, table_list->db, table_list->table_name,
                                 create_info->db_type, MDL_EXCLUSIVE,
                                 &orphans_mdl_requests))
           return true;
       }
       if (alter_ctx.is_table_renamed() &&
-          collect_fk_children(thd, alter_ctx.new_db, alter_ctx.new_alias,
+          collect_fk_children(*thd, alter_ctx.new_db, alter_ctx.new_alias,
                               create_info->db_type, MDL_EXCLUSIVE,
                               &orphans_mdl_requests))
         return true;

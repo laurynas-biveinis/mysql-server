@@ -281,7 +281,7 @@ inline bool adjust_fk_children_after_parent_def_change(
 
   @retval operation outcome, false if no error.
 */
-[[nodiscard]] bool collect_fk_children(THD *thd, const char *schema,
+[[nodiscard]] bool collect_fk_children(THD &thd, const char *schema,
                                        const char *table_name, handlerton *hton,
                                        enum_mdl_type lock_type,
                                        MDL_request_list *mdl_requests);

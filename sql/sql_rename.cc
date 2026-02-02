@@ -704,7 +704,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
         if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
             thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
           MDL_request_list orphans_mdl_requests;
-          if (collect_fk_children(&thd, new_db, new_alias, hton, MDL_EXCLUSIVE,
+          if (collect_fk_children(thd, new_db, new_alias, hton, MDL_EXCLUSIVE,
                                   &orphans_mdl_requests)) {
             // See explanation for clearing foreign key invalidator below.
             fk_invalidator->clear();
