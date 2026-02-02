@@ -8933,14 +8933,14 @@ struct Table_exists_result {
    @return false if successful, true otherwise.
 */
 static Table_exists_result check_if_table_exists(
-    THD *thd, const char *schema_name, const char *table_name,
+    THD &thd, const char *schema_name, const char *table_name,
     const char *alias, bool ha_lex_create_tmp_table,
     bool ha_create_if_not_exists, bool internal_tmp_table) {
   if (ha_lex_create_tmp_table &&
-      find_temporary_table(*thd, schema_name, table_name)) {
+      find_temporary_table(thd, schema_name, table_name)) {
     if (ha_create_if_not_exists) {
-      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                          ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
+      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
+                          ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
       return {true, false};
     }
     my_error(ER_TABLE_EXISTS_ERROR, MYF(0), alias);
@@ -8950,14 +8950,14 @@ static Table_exists_result check_if_table_exists(
   if (!internal_tmp_table && !ha_lex_create_tmp_table &&
       !dd::get_dictionary()->is_dd_table_name(schema_name, table_name)) {
     const dd::Abstract_table *at = nullptr;
-    if (thd->dd_client()->acquire(schema_name, table_name, &at)) {
+    if (thd.dd_client()->acquire(schema_name, table_name, &at)) {
       return {false, true};
     }
 
     if (at != nullptr) {
       if (ha_create_if_not_exists) {
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                            ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
+                            ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
         return {true, false};
       }
       my_error(ER_TABLE_EXISTS_ERROR, MYF(0), table_name);
@@ -8976,7 +8976,7 @@ static Table_exists_result check_if_table_exists(
   */
   if (!ha_lex_create_tmp_table &&
       !dd::get_dictionary()->is_dd_table_name(schema_name, table_name)) {
-    const auto retcode = ha_table_exists_in_engine(*thd, schema_name, table_name);
+    const auto retcode = ha_table_exists_in_engine(thd, schema_name, table_name);
     DBUG_PRINT("info", ("exists_in_engine: %u", retcode));
     switch (retcode) {
       case HA_ERR_NO_SUCH_TABLE:
@@ -8987,9 +8987,9 @@ static Table_exists_result check_if_table_exists(
         DBUG_PRINT("info", ("Table existed in handler"));
 
         if (ha_create_if_not_exists) {
-          push_warning_printf(thd, Sql_condition::SL_NOTE,
+          push_warning_printf(&thd, Sql_condition::SL_NOTE,
                               ER_TABLE_EXISTS_ERROR,
-                              ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
+                              ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
           return {true, false};
         }
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), table_name);
@@ -9780,8 +9780,8 @@ static bool create_table_impl(
     }
   }
 
-  const Table_exists_result ter = check_if_table_exists(
-      thd, db, table_name, alias,
+  const auto ter = check_if_table_exists(
+      *thd, db, table_name, alias,
       (create_info->options & HA_LEX_CREATE_TMP_TABLE),
       (create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS), internal_tmp_table);
   if (ter.m_error) {
