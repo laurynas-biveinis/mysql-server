@@ -1147,7 +1147,7 @@ bool Persisted_variables_cache::set_persisted_options(
         LEX *saved_lex = thd->lex, lex_tmp;
         thd->lex = &lex_tmp;
         lex_start(*thd);
-        if (sql_set_variables(thd, &tmp_var_list, false)) {
+        if (sql_set_variables(*thd, &tmp_var_list, false)) {
           thd->lex = saved_lex;
           /*
            If there is a connection and an error occurred during install

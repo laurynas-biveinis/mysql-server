@@ -6936,7 +6936,7 @@ static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
     tmp_var_list.push_back(new (thd.mem_root) set_var_user(
         new Item_func_set_user_var(name, source)));
     /* Create the variable */
-    if (sql_set_variables(&thd, &tmp_var_list, false)) {
+    if (sql_set_variables(thd, &tmp_var_list, false)) {
       thd.lex = sav_lex;
       return 1;
     }

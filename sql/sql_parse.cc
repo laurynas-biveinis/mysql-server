@@ -3840,7 +3840,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
             query_block->check_privileges_for_subqueries(&thd))
           return true;
       }
-      if (!(res = sql_set_variables(&thd, lex_var_list, true)))
+      if (!(res = sql_set_variables(thd, lex_var_list, true)))
         my_ok(thd);
       else {
         /*
@@ -3870,7 +3870,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       assert(lex_var_list->elements == 1);
       assert(all_tables == nullptr);
       Userhostpassword_list generated_passwords;
-      if (!(res = sql_set_variables(&thd, lex_var_list, false))) {
+      if (!(res = sql_set_variables(thd, lex_var_list, false))) {
         List_iterator_fast<set_var_base> it(*lex_var_list);
         set_var_base *var;
         while ((var = it++)) {

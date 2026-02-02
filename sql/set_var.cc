@@ -1416,37 +1416,37 @@ sys_var *check_find_sys_var(THD *thd, const char *str, size_t length,
     -1  ERROR, message not sent
 */
 
-int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
+int sql_set_variables(THD &thd, List<set_var_base> *var_list, bool opened) {
   int error;
   List_iterator_fast<set_var_base> it(*var_list);
   DBUG_TRACE;
 
-  DEBUG_SYNC(thd, "after_error_checking");
+  DEBUG_SYNC(&thd, "after_error_checking");
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   set_var_base *var;
-  if (!thd->lex->unit->is_prepared()) {
+  if (!thd.lex->unit->is_prepared()) {
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    const Prepare_error_tracker tracker(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepare_error_tracker tracker(&thd);
 
     while ((var = it++)) {
-      if ((error = var->resolve(thd))) goto err;
+      if ((error = var->resolve(&thd))) goto err;
     }
-    if ((error = thd->is_error())) goto err;
-    thd->lex->unit->set_prepared();
-    if (!thd->stmt_arena->is_regular()) thd->lex->save_cmd_properties(thd);
+    if ((error = thd.is_error())) goto err;
+    thd.lex->unit->set_prepared();
+    if (!thd.stmt_arena->is_regular()) thd.lex->save_cmd_properties(&thd);
   }
-  if (opened && lock_tables(*thd, lex->query_tables, lex->table_count, 0)) {
+  if (opened && lock_tables(thd, lex->query_tables, lex->table_count, 0)) {
     error = 1;
     goto err;
   }
-  thd->lex->set_exec_started();
+  thd.lex->set_exec_started();
   it.rewind();
   while ((var = it++)) {
-    if ((error = var->check(thd))) goto err;
+    if ((error = var->check(&thd))) goto err;
 
     set_var *setvar = dynamic_cast<set_var *>(var);
     if (setvar &&
@@ -1507,16 +1507,16 @@ int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
             error = 1;
           }
         };
-        setvar->m_var_tracker.access_system_variable(thd, f);
+        setvar->m_var_tracker.access_system_variable(&thd, f);
         if (error) goto err;
       }
     }
   }
-  if ((error = thd->is_error())) goto err;
+  if ((error = thd.is_error())) goto err;
 
   it.rewind();
   while ((var = it++)) {
-    if ((error = var->update(thd)))  // Returns 0, -1 or 1
+    if ((error = var->update(&thd)))  // Returns 0, -1 or 1
       goto err;
   }
   if (!error) {
@@ -1529,7 +1529,7 @@ int sql_set_variables(THD *thd, List<set_var_base> *var_list, bool opened) {
           (setvar->type == OPT_PERSIST || setvar->type == OPT_PERSIST_ONLY)) {
         pv = Persisted_variables_cache::get_instance();
         /* update in-memory copy of persistent options */
-        if (pv->set_variable(thd, setvar)) return 1;
+        if (pv->set_variable(&thd, setvar)) return 1;
       }
     }
     /* flush all persistent options to a file */
@@ -1553,7 +1553,7 @@ err:
   for (set_var_base &v : *var_list) {
     v.cleanup();
   }
-  free_underlaid_joins(thd->lex->query_block);
+  free_underlaid_joins(thd.lex->query_block);
   return error;
 }
 

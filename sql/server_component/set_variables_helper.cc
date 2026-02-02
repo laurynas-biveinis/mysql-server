@@ -63,7 +63,7 @@ bool Set_variables_helper::add_variable(
 
 bool Set_variables_helper::execute() {
   return m_sysvar_list.elements > 0 &&
-         sql_set_variables(m_thd, &m_sysvar_list, false);
+         sql_set_variables(*m_thd, &m_sysvar_list, false);
 }
 
 bool Set_variables_helper::check_variable_update_type(const char *prefix,
