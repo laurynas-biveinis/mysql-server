@@ -10374,17 +10374,17 @@ static bool check_table_has_col_compatible_with_fk_ref_col(
   @retval operation outcome, false if no error.
 */
 static bool adjust_fk_child_after_parent_def_change(
-    THD *thd, bool check_only, bool check_charsets, const char *child_table_db,
+    THD &thd, bool check_only, bool check_charsets, const char *child_table_db,
     const char *child_table_name, const char *parent_table_db,
     const char *parent_table_name, handlerton *hton,
     const dd::Table *parent_table_def, Alter_info *parent_alter_info,
     const dd::Table *old_parent_table_def) {
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   dd::Table *child_table_def = nullptr;
   const dd::Table *old_child_table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification(
+  if (thd.dd_client()->acquire_for_modification(
           child_table_db, child_table_name, &child_table_def))
     return true;
 
@@ -10406,7 +10406,7 @@ static bool adjust_fk_child_after_parent_def_change(
   }
 
   if (old_parent_table_def != nullptr &&
-      thd->dd_client()->acquire(child_table_db, child_table_name,
+      thd.dd_client()->acquire(child_table_db, child_table_name,
                                 &old_child_table_def))
     return true;
 
@@ -10526,14 +10526,14 @@ static bool adjust_fk_child_after_parent_def_change(
                            fk->referenced_table_name().c_str(),
                            child_table_name));
 
-      if (prepare_fk_parent_key(*thd, hton, parent_table_def,
+      if (prepare_fk_parent_key(thd, hton, parent_table_def,
                                 old_parent_table_def, old_child_table_def,
                                 false, fk))
         return true;
     }
   }
 
-  if (!check_only && thd->dd_client()->update(child_table_def)) return true;
+  if (!check_only && thd.dd_client()->update(child_table_def)) return true;
 
   return false;
 }
@@ -10569,7 +10569,7 @@ bool adjust_fk_children_after_parent_def_change(
       to check_fk_children_after_parent_def_change().
     */
     if (adjust_fk_child_after_parent_def_change(
-            thd, false /* Update FKs. */, check_charsets, schema_name,
+            *thd, false /* Update FKs. */, check_charsets, schema_name,
             table_name, parent_table_db, parent_table_name, hton,
             parent_table_def, parent_alter_info, nullptr))
       return true;
@@ -10627,7 +10627,7 @@ static bool check_fk_children_after_parent_def_change(
       continue;
 
     if (adjust_fk_child_after_parent_def_change(
-            thd, true,  // Check only.
+            *thd, true,  // Check only.
             /*
               Allow charset discrepancies between child and parent columns
               in FOREIGN_KEY_CHECKS=0 mode. This provides a way to change
@@ -10704,7 +10704,7 @@ static bool check_fk_children_after_parent_def_change(
     }
 
     if (adjust_fk_child_after_parent_def_change(
-            thd, true,  // Check only.
+            *thd, true,  // Check only.
             true,       // Check that charsets match.
             schema_name, table_name, parent_table_db, parent_table_name, hton,
             parent_table_def, nullptr, nullptr))
