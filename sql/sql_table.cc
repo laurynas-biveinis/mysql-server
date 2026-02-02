@@ -454,7 +454,7 @@ static const dd::Index *find_fk_supporting_key(handlerton *hton,
                                                const dd::Foreign_key *fk);
 
 namespace {
-const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
+const dd::Index *find_fk_parent_key(THD &thd, handlerton *hton,
                                     const dd::Index *supporting_key,
                                     const dd::Table *parent_table_def,
                                     const dd::Foreign_key *fk);
@@ -5762,7 +5762,7 @@ void warn_fk_on_non_standard_key(THD &thd, const char *key_name) {
   @retval Operation result. False if success.
 */
 static bool prepare_self_ref_fk_parent_key(
-    THD *thd, handlerton *hton, Alter_info *alter_info,
+    THD &thd, handlerton *hton, Alter_info *alter_info,
     const KEY *key_info_buffer, const uint key_count, const KEY *supporting_key,
     const dd::Table *old_fk_table, FOREIGN_KEY *fk) {
   auto fk_columns_lambda = [fk](uint i) { return fk->fk_key_part[i].str; };
@@ -5820,7 +5820,7 @@ static bool prepare_self_ref_fk_parent_key(
 
       bool is_standard_fk = (key->flags & HA_NOSAME) &&
                             fk_is_key_exact_match_order(alter_info, fk, key);
-      if (thd->variables.restrict_fk_on_non_standard_key) {
+      if (thd.variables.restrict_fk_on_non_standard_key) {
         if (is_standard_fk) {
           fk->unique_index_name = key->name;
           return false;
@@ -5829,8 +5829,8 @@ static bool prepare_self_ref_fk_parent_key(
         if (fk_key_is_full_prefix_match(alter_info, fk->key_parts,
                                         fk_columns_lambda, key,
                                         hidden_cols_key)) {
-          if (!is_standard_fk && !thd->slave_thread)
-            warn_fk_on_non_standard_key(*thd, key->name);
+          if (!is_standard_fk && !thd.slave_thread)
+            warn_fk_on_non_standard_key(thd, key->name);
           /*
             We only store names of PK or UNIQUE keys in UNIQUE_CONSTRAINT_NAME.
             InnoDB allows non-unique indexes as parent keys for which NULL is
@@ -5861,7 +5861,7 @@ static bool prepare_self_ref_fk_parent_key(
   //  No matching parent key!
   if (old_fk_table == nullptr) {
     // This is new foreign key for which parent key is missing.
-    report_fk_index_error(*thd, fk->name, fk->ref_table.str);
+    report_fk_index_error(thd, fk->name, fk->ref_table.str);
   } else {
     /*
       Old foreign key for which parent key or supporting key must have
@@ -6436,7 +6436,7 @@ namespace {
   @retval nullptr     - if no parent key were found.
 */
 template <class F>
-const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
+const dd::Index *find_fk_parent_key(THD &thd, handlerton *hton,
                                     const dd::Index *supporting_key,
                                     const dd::Table *parent_table_def,
                                     const char *fk_name, uint fk_col_count,
@@ -6514,13 +6514,13 @@ const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
           (idx->type() == dd::Index::IT_PRIMARY ||
            idx->type() == dd::Index::IT_UNIQUE) &&
           fk_is_key_exact_match_order(fk_col_count, fk_columns, idx);
-      if (thd->variables.restrict_fk_on_non_standard_key) {
+      if (thd.variables.restrict_fk_on_non_standard_key) {
         if (is_standard_fk) return idx;
       } else {
         if (fk_key_is_full_prefix_match(fk_col_count, fk_columns, idx,
                                         use_hidden)) {
-          if (!is_standard_fk && !thd->slave_thread)
-            warn_fk_on_non_standard_key(*thd, fk_name);
+          if (!is_standard_fk && !thd.slave_thread)
+            warn_fk_on_non_standard_key(thd, fk_name);
           return idx;
         }
       }
@@ -6646,7 +6646,7 @@ namespace {
 
   @retval Operation result. False if success.
 */
-bool prepare_fk_parent_key(THD *thd, handlerton *hton,
+bool prepare_fk_parent_key(THD &thd, handlerton *hton,
                            const dd::Table *parent_table_def, FOREIGN_KEY *fk) {
   auto fk_columns_lambda = [fk](uint i) { return fk->fk_key_part[i].str; };
 
@@ -6671,7 +6671,7 @@ bool prepare_fk_parent_key(THD *thd, handlerton *hton,
     }
     return false;
   }
-  report_fk_index_error(*thd, fk->name, fk->ref_table.str);
+  report_fk_index_error(thd, fk->name, fk->ref_table.str);
   return true;
 }
 
@@ -6688,7 +6688,7 @@ bool prepare_fk_parent_key(THD *thd, handlerton *hton,
   @retval non-nullptr - pointer to dd::Index object describing the parent key.
   @retval nullptr     - if no parent key were found.
 */
-const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
+const dd::Index *find_fk_parent_key(THD &thd, handlerton *hton,
                                     const dd::Index *supporting_key,
                                     const dd::Table *parent_table_def,
                                     const dd::Foreign_key *fk) {
@@ -6701,7 +6701,7 @@ const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
 }
 }  // namespace
 
-bool prepare_fk_parent_key(THD *thd, handlerton *hton,
+bool prepare_fk_parent_key(THD &thd, handlerton *hton,
                            const dd::Table *parent_table_def,
                            const dd::Table *old_parent_table_def,
                            const dd::Table *old_child_table_def,
@@ -6735,7 +6735,7 @@ bool prepare_fk_parent_key(THD *thd, handlerton *hton,
         No old version of parent table definition. This must be CREATE
         TABLE or RENAME TABLE (or possibly ALTER TABLE RENAME).
       */
-      report_fk_index_error(*thd, fk->name().c_str(),
+      report_fk_index_error(thd, fk->name().c_str(),
                             fk->referenced_table_name().c_str());
     } else {
       /*
@@ -7135,7 +7135,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
         fk_info->fk_key_part[i].length = std::strlen(field->field_name);
       }
 
-      if (prepare_self_ref_fk_parent_key(&thd, create_info->db_type, alter_info,
+      if (prepare_self_ref_fk_parent_key(thd, create_info->db_type, alter_info,
                                          key_info_buffer, key_count,
                                          supporting_key, nullptr, fk_info))
         return true;
@@ -7236,7 +7236,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
           fk_info->fk_key_part[i].length = (*ref_column)->name().length();
         }
 
-        if (prepare_fk_parent_key(&thd, create_info->db_type, parent_table_def,
+        if (prepare_fk_parent_key(thd, create_info->db_type, parent_table_def,
                                   fk_info))
           return true;
       }
@@ -7325,7 +7325,7 @@ static bool prepare_preexisting_self_ref_foreign_key(
     Check that foreign key still has matching parent key and adjust
     DD.UNIQUE_CONSTRAINT_NAME accordingly.
   */
-  if (prepare_self_ref_fk_parent_key(thd, create_info->db_type, alter_info,
+  if (prepare_self_ref_fk_parent_key(*thd, create_info->db_type, alter_info,
                                      key_info, key_count, supporting_key,
                                      existing_fks_table, fk))
     return true;
@@ -10526,7 +10526,7 @@ static bool adjust_fk_child_after_parent_def_change(
                            fk->referenced_table_name().c_str(),
                            child_table_name));
 
-      if (prepare_fk_parent_key(thd, hton, parent_table_def,
+      if (prepare_fk_parent_key(*thd, hton, parent_table_def,
                                 old_parent_table_def, old_child_table_def,
                                 false, fk))
         return true;
@@ -16672,7 +16672,7 @@ bool adjust_adopted_self_ref_fk_for_simple_rename_table(
           return true;
       }
 
-      if (prepare_fk_parent_key(thd, hton, table_def, nullptr, nullptr, true,
+      if (prepare_fk_parent_key(*thd, hton, table_def, nullptr, nullptr, true,
                                 fk))
         return true;
 
