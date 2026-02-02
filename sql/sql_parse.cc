@@ -4017,7 +4017,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       if (check_access(thd, INSERT_ACL, "mysql", nullptr, nullptr, true, false))
         break;
       if (!(res = mysql_create_function(
-                &thd, &lex->udf,
+                thd, &lex->udf,
                 lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS)))
         my_ok(thd);
       break;
@@ -4552,7 +4552,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
                            false))
             goto error;
 
-          if (!(res = mysql_drop_function(&thd, &lex->spname->m_name))) {
+          if (!(res = mysql_drop_function(thd, &lex->spname->m_name))) {
             my_ok(thd);
             break;
           }

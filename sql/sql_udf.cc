@@ -609,7 +609,7 @@ static bool udf_end_transaction(THD &thd, bool rollback, udf_func *udf,
   end of dispatch_command().
 */
 
-bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
+bool mysql_create_function(THD &thd, udf_func *udf, bool if_not_exists) {
   bool error = true;
   void *dl = nullptr;
   int new_dl = 0;
@@ -651,7 +651,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
   */
   Table_ref tables("mysql", "func", TL_WRITE, MDL_SHARED_NO_READ_WRITE);
 
-  if (open_and_lock_tables(*thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
+  if (open_and_lock_tables(thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
     return error;
   table = tables.table;
 
@@ -671,14 +671,14 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
   }
 
   // CREATE FUNCTION operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(thd);
-  if (table_intact.check(thd, table, &mysql_udf_table_def)) return error;
+  System_table_intact table_intact(&thd);
+  if (table_intact.check(&thd, table, &mysql_udf_table_def)) return error;
 
   /*
     Turn off row binlogging of this statement and use statement-based
     so that all supporting tables are updated for CREATE FUNCTION command.
   */
-  Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   mysql_rwlock_rdlock(&THR_LOCK_udf);
   if (udf_hash->count(to_string(udf->name)) != 0) {
@@ -686,11 +686,11 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
 
     // UDF with the same name already exists
     if (if_not_exists) {
-      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
-                          ER_THD(thd, ER_UDF_EXISTS), udf->name.str);
-      error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
+                          ER_THD(&thd, ER_UDF_EXISTS), udf->name.str);
+      error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                              false) != 0);
-      if (error) error = udf_end_transaction(*thd, error, nullptr, false);
+      if (error) error = udf_end_transaction(thd, error, nullptr, false);
 
     } else {
       my_error(ER_UDF_EXISTS, MYF(0), udf->name.str);
@@ -740,10 +740,10 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
 
   // Binlog the create function.
   if (!error)
-    error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                            true) != 0);
 
-  error = udf_end_transaction(*thd, error, udf, true);
+  error = udf_end_transaction(thd, error, udf, true);
 
   if (error) {
     char errbuf[MYSYS_STRERROR_SIZE];
@@ -771,7 +771,7 @@ bool mysql_create_function(THD *thd, udf_func *udf, bool if_not_exists) {
   @param udf_name            Name of the UDF function.
 */
 
-bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
+bool mysql_drop_function(THD &thd, const LEX_STRING *udf_name) {
   TABLE *table;
   udf_func *udf;
   bool error = true;
@@ -788,7 +788,7 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
 
   Table_ref tables("mysql", "func", TL_WRITE, MDL_SHARED_NO_READ_WRITE);
 
-  if (open_and_lock_tables(*thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
+  if (open_and_lock_tables(thd, &tables, MYSQL_LOCK_IGNORE_TIMEOUT))
     return error;
   table = tables.table;
 
@@ -807,14 +807,14 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
   }
 
   // DROP FUNCTION operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(thd);
-  if (table_intact.check(thd, table, &mysql_udf_table_def)) return error;
+  System_table_intact table_intact(&thd);
+  if (table_intact.check(&thd, table, &mysql_udf_table_def)) return error;
 
   /*
     Turn off row binlogging of this statement and use statement-based
     so that all supporting tables are updated for DROP FUNCTION command.
   */
-  Save_and_Restore_binlog_format_state binlog_format_state(thd);
+  Save_and_Restore_binlog_format_state binlog_format_state(&thd);
 
   mysql_rwlock_rdlock(&THR_LOCK_udf);
   const auto it = udf_hash->find(to_string(*udf_name));
@@ -848,10 +848,10 @@ bool mysql_drop_function(THD *thd, const LEX_STRING *udf_name) {
     while binlogging, to avoid binlog inconsistency.
   */
   if (!error)
-    error = (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+    error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                            true) != 0);
 
-  error = udf_end_transaction(*thd, error, udf, false);
+  error = udf_end_transaction(thd, error, udf, false);
 
   /*
     Close the handle if this was function that was found during boot or
