@@ -4094,10 +4094,10 @@ static void set_engine_all_partitions(partition_info *part_info,
 */
 
 static bool check_native_partitioned(HA_CREATE_INFO *create_info, bool *ret_val,
-                                     partition_info *part_info, THD *thd) {
+                                     partition_info *part_info, THD &thd) {
   bool table_engine_set;
-  handlerton *engine_type = part_info->default_engine_type;
-  handlerton *old_engine_type = engine_type;
+  auto *engine_type = part_info->default_engine_type;
+  auto *old_engine_type = engine_type;
   DBUG_TRACE;
 
   if (create_info->used_fields & HA_CREATE_USED_ENGINE) {
@@ -4105,7 +4105,7 @@ static bool check_native_partitioned(HA_CREATE_INFO *create_info, bool *ret_val,
     engine_type = create_info->db_type;
   } else {
     table_engine_set = false;
-    if (thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+    if (thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
       table_engine_set = true;
     }
   }
@@ -5189,7 +5189,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           part_info->default_engine_type = create_info->db_type;
       }
       if (check_native_partitioned(create_info, &is_native_partitioned,
-                                   part_info, thd)) {
+                                   part_info, *thd)) {
         goto err;
       }
       if (!is_native_partitioned) {
