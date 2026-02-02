@@ -1967,10 +1967,10 @@ static void append_table_name(String *to, const Table_ref *table) {
 
 class Drop_tables_query_builder {
  public:
-  Drop_tables_query_builder(THD *thd, bool temporary, bool if_exists,
+  Drop_tables_query_builder(THD &thd, bool temporary, bool if_exists,
                             bool is_trans, bool no_db)
       : m_bin_log_is_open(mysql_bin_log.is_open()),
-        m_thd(thd),
+        m_thd(&thd),
         m_is_trans(is_trans),
         m_no_db(no_db) {
     if (m_bin_log_is_open) {
@@ -1988,9 +1988,9 @@ class Drop_tables_query_builder {
     - write to binlog trx cache
     - Database exists
   */
-  Drop_tables_query_builder(THD *thd, bool if_exists)
+  Drop_tables_query_builder(THD &thd, bool if_exists)
       : m_bin_log_is_open(mysql_bin_log.is_open()),
-        m_thd(thd),
+        m_thd(&thd),
         m_is_trans(true),
         m_no_db(false) {
     if (m_bin_log_is_open) {
@@ -3440,7 +3440,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
           }
         } else {
           Drop_tables_query_builder built_query(
-              thd, false /* no TEMPORARY */, drop_ctx.if_exists,
+              *thd, false /* no TEMPORARY */, drop_ctx.if_exists,
               false /* stmt binlog cache */, false /* db exists */);
 
           built_query.add_table(table);
@@ -3609,7 +3609,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
         XID.
       */
       Drop_tables_query_builder built_query(
-          thd, false /* no TEMPORARY */, drop_ctx.if_exists,
+          *thd, false /* no TEMPORARY */, drop_ctx.if_exists,
           /* stmt or trx cache. */
           drop_ctx.has_base_atomic_tables(), false /* db exists */);
 
@@ -3691,7 +3691,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       our transaction is properly recovered in case of crash/restart.
     */
     Drop_tables_query_builder built_query(
-        thd, false /* no TEMPORARY */, drop_ctx.if_exists,
+        *thd, false /* no TEMPORARY */, drop_ctx.if_exists,
         /* trx or stmt cache */
         drop_ctx.has_base_atomic_tables(), false /* db exists */);
 
@@ -3764,7 +3764,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
     const bool is_drop_tmp_if_exists_with_no_defaultdb =
         (drop_ctx.if_exists && default_db_doesnt_exist);
     Drop_tables_query_builder built_query(
-        thd, true /* DROP TEMPORARY */, drop_ctx.if_exists,
+        *thd, true /* DROP TEMPORARY */, drop_ctx.if_exists,
         false /* stmt cache */, is_drop_tmp_if_exists_with_no_defaultdb);
 
     built_query.add_array(drop_ctx.tmp_non_trans_tables_to_binlog);
@@ -3872,7 +3872,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
         (drop_ctx.if_exists && default_db_doesnt_exist);
 
     Drop_tables_query_builder built_query(
-        thd, true /* DROP TEMPORARY */, drop_ctx.if_exists,
+        *thd, true /* DROP TEMPORARY */, drop_ctx.if_exists,
         drop_ctx.drop_temporary /* trx/stmt cache */,
         is_drop_tmp_if_exists_with_no_defaultdb);
 
@@ -3978,7 +3978,7 @@ err_with_rollback:
 
       */
       Drop_tables_query_builder built_query(
-          thd, false /* no TEMPORARY */, drop_ctx.if_exists,
+          *thd, false /* no TEMPORARY */, drop_ctx.if_exists,
           false /* stmt cache*/, false /* db exists */);
 
       built_query.add_array(drop_ctx.dropped_non_atomic);
