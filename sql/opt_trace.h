@@ -1023,7 +1023,7 @@ void opt_trace_disable_if_no_security_context_access(THD &thd);
    @param view              view to check
    @param underlying_tables underlying tables/views of 'view'
  */
-void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
+void opt_trace_disable_if_no_view_access(THD &thd, Table_ref *view,
                                          Table_ref *underlying_tables);
 
 /**

@@ -1434,7 +1434,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
   */
   if (!view_ref->prelocking_placeholder && !parsing_system_view) {
     // If executing prepared statement: see "Optimizer trace" note above.
-    opt_trace_disable_if_no_view_access(&thd, view_ref, view_tables);
+    opt_trace_disable_if_no_view_access(thd, view_ref, view_tables);
 
     /*
       The user we run EXPLAIN as (either the connected user who issued

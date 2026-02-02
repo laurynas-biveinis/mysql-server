@@ -362,31 +362,31 @@ void opt_trace_disable_if_no_stored_proc_func_access(THD &thd, sp_head *sp) {
   if (rc) trace->missing_privilege();
 }
 
-void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
+void opt_trace_disable_if_no_view_access(THD &thd, Table_ref *view,
                                          Table_ref *underlying_tables) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
   DBUG_PRINT("opt", ("view: '%s'", view->table_name));
-  Security_context *const backup_table_sctx = view->security_ctx;
-  Security_context *const backup_thd_sctx = thd->security_context();
+  auto *const backup_table_sctx = view->security_ctx;
+  auto *const backup_thd_sctx = thd.security_context();
   const GRANT_INFO backup_grant_info = view->grant;
 
   view->security_ctx = nullptr;  // no SUID context for view
   // no SUID context for THD
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const int rc = check_table_access(*thd, SHOW_VIEW_ACL, view, false, 1, true);
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto rc = check_table_access(thd, SHOW_VIEW_ACL, view, false, 1, true);
 
   view->security_ctx = backup_table_sctx;
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(backup_thd_sctx);
   view->grant = backup_grant_info;
 
   if (rc) {
@@ -399,7 +399,7 @@ void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
 
     Now we check underlying tables/views of our view:
   */
-  opt_trace_disable_if_no_tables_access(thd, underlying_tables);
+  opt_trace_disable_if_no_tables_access(&thd, underlying_tables);
 }
 
 namespace {
