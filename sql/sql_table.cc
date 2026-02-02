@@ -15579,14 +15579,14 @@ static bool check_if_field_used_by_generated_column_or_default(
 }
 
 // Prepare Create_field and Key_spec objects for ALTER and upgrade.
-bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
+bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
                              HA_CREATE_INFO *create_info,
                              Alter_info *alter_info, Alter_table_ctx *alter_ctx,
                              const uint &used_fields) {
   /* New column definitions are added here */
   List<Create_field> new_create_list;
   /* New key definitions are added here */
-  Mem_root_array<Key_spec *> new_key_list(thd->mem_root);
+  Mem_root_array<Key_spec *> new_key_list(thd.mem_root);
 
   /*
     Original Alter_info::drop_list is used by foreign key handling code and
@@ -15736,7 +15736,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
       if (def->sql_type == MYSQL_TYPE_GEOMETRY &&
           (def->flags & (NO_DEFAULT_VALUE_FLAG | NOT_NULL_FLAG)) &&
           field->type() != MYSQL_TYPE_GEOMETRY && field->is_nullable() &&
-          !thd->is_strict_mode() && !def->is_gcol()) {
+          !thd.is_strict_mode() && !def->is_gcol()) {
         alter_ctx->error_if_not_empty |=
             Alter_table_ctx::GEOMETRY_WITHOUT_DEFAULT;
       }
@@ -15745,7 +15745,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
         This field was not dropped and the definition is not changed, add
         it to the list for the new table.
       */
-      def = new (thd->mem_root) Create_field(field, field);
+      def = new (thd.mem_root) Create_field(field, field);
 
       // Mark if collation was specified explicitly by user for the column.
       const dd::Table *obj =
@@ -15763,7 +15763,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
       // table, sorted on their name.
       if (is_field_for_functional_index(def) &&
           is_not_slave_or_master_sorts_functional_index_columns_last(
-              thd->variables.original_server_version)) {
+              thd.variables.original_server_version)) {
         functional_index_columns.push_back(def);
       } else {
         new_create_list.push_back(def);
@@ -15906,7 +15906,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
 
   // Make sure generated invisible primary key column is at the first position.
   if (adjust_generated_invisible_primary_key_column_position(
-          thd, create_info->db_type, table, &new_create_list))
+          &thd, create_info->db_type, table, &new_create_list))
     return true;
 
   /*
@@ -16005,10 +16005,10 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
                      ? ORDER_NOT_RELEVANT
                      : ORDER_ASC);
       if (key_part->field->is_field_for_functional_index()) {
-        key_parts.push_back(new (thd->mem_root) Key_part_spec(
+        key_parts.push_back(new (thd.mem_root) Key_part_spec(
             cfield->field_name, key_part->field->gcol_info->expr_item, order));
       } else {
-        key_parts.push_back(new (thd->mem_root) Key_part_spec(
+        key_parts.push_back(new (thd.mem_root) Key_part_spec(
             to_lex_cstring(cfield->field_name), key_part_length, order));
       }
     }
@@ -16112,8 +16112,8 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
         If we have dropped a column associated with an index,
         this warrants a check for duplicate indexes
       */
-      new_key_list.push_back(new (thd->mem_root) Key_spec(
-          thd->mem_root, key_type, to_lex_cstring(key_name), &key_create_info,
+      new_key_list.push_back(new (thd.mem_root) Key_spec(
+          thd.mem_root, key_type, to_lex_cstring(key_name), &key_create_info,
           (key_info->flags & HA_GENERATED_KEY), index_column_dropped,
           key_parts));
     }
@@ -16133,7 +16133,7 @@ bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
   */
   if (create_info->db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) {
     if (transfer_preexisting_foreign_keys(
-            *thd, src_table, table->s->db.str, table->s->table_name.str,
+            thd, src_table, table->s->db.str, table->s->table_name.str,
             table->s->db_type(), alter_info, &new_create_list, alter_ctx,
             &drop_list))
       return true;
@@ -16273,7 +16273,7 @@ bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
     create_info->auto_increment_value = table->file->stats.auto_increment_value;
   }
 
-  if (prepare_fields_and_keys(thd, src_table, table, create_info, alter_info,
+  if (prepare_fields_and_keys(*thd, src_table, table, create_info, alter_info,
                               alter_ctx, used_fields))
     return true;
 

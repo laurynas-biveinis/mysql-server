@@ -460,7 +460,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
   @retval false  success
 
 */
-bool prepare_fields_and_keys(THD *thd, const dd::Table *src_table, TABLE *table,
+bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
                              HA_CREATE_INFO *create_info,
                              Alter_info *alter_info, Alter_table_ctx *alter_ctx,
                              const uint &used_fields);
