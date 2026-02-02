@@ -11117,7 +11117,7 @@ bool mysql_create_table(THD &thd, Table_ref *create_table,
 
         // if CREATE EXTERNAL TABLE, then rewrite for binlog
         if ((create_info->options & HA_LEX_CREATE_EXTERNAL_TABLE) != 0) {
-          mysql_rewrite_query_for_binlog(&thd);
+          mysql_rewrite_query_for_binlog(thd);
           const auto &rewritten_query = thd.rewritten_query();
           if (rewritten_query.length() > 0) {
             query_str = rewritten_query.ptr();

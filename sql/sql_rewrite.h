@@ -100,7 +100,7 @@ class Grant_params : public Rewrite_params {
   It either sets the thd->rewritten_query with a rewritten query,
   or clears it if no rewriting took place.
 */
-void mysql_rewrite_query(THD *thd, Consumer_type type = Consumer_type::TEXTLOG,
+void mysql_rewrite_query(THD &thd, Consumer_type type = Consumer_type::TEXTLOG,
                          const Rewrite_params *params = nullptr);
 /**
   Provides the default interface to rewrite the ACL query.
@@ -113,7 +113,7 @@ void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
 /**
   Rewrite query for binary log
 */
-void mysql_rewrite_query_for_binlog(THD *thd);
+void mysql_rewrite_query_for_binlog(THD &thd);
 
 /**
   An abstract base class to enable the implementation of various query

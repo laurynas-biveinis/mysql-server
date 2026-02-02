@@ -247,7 +247,7 @@ void rewrite_query(THD &thd) {
     Now replace the "PREPARE ..." with the obfuscated version of the
     actual query were prepare.
   */
-  mysql_rewrite_query(&thd);
+  mysql_rewrite_query(thd);
 }
 
 /**

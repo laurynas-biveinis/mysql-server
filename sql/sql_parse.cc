@@ -5351,7 +5351,7 @@ void dispatch_sql_command(THD &thd, Parser_state *parser_state, bool is_retry) {
       If rewriting does not happen here, thd.m_rewritten_query is still
       empty from being reset in alloc_query().
     */
-    if (thd.rewritten_query().length() == 0) mysql_rewrite_query(&thd);
+    if (thd.rewritten_query().length() == 0) mysql_rewrite_query(thd);
 
     if (thd.rewritten_query().length()) {
       lex->safe_to_cache_query = false;  // see comments below

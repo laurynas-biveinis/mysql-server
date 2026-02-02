@@ -411,21 +411,19 @@ void redact_pattern(String orig, String &output,
   @param params     Wrapper object of parameters in case needed by a SQL
                       rewriter.
 */
-void mysql_rewrite_query(THD *thd, Consumer_type type,
+void mysql_rewrite_query(THD &thd, Consumer_type type,
                          const Rewrite_params *params) {
   String rlb;
 
   DBUG_TRACE;
-  assert(thd);
 
   // We should not come through here twice for the same query.
-  assert(thd->rewritten_query().length() == 0);
+  assert(thd.rewritten_query().length() == 0);
 
-  if (thd->lex->contains_plaintext_password ||
-      thd->lex->is_rewrite_required() ||
-      thd->lex->export_result_to_object_storage()) {
-    rewrite_query(thd, type, params, rlb);
-    if (rlb.length() > 0) thd->swap_rewritten_query(rlb);
+  if (thd.lex->contains_plaintext_password || thd.lex->is_rewrite_required() ||
+      thd.lex->export_result_to_object_storage()) {
+    rewrite_query(&thd, type, params, rlb);
+    if (rlb.length() > 0) thd.swap_rewritten_query(rlb);
     // The previous rewritten query is in rlb now, which now goes out of scope.
   }
 }
@@ -480,13 +478,13 @@ void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
 
   @param thd        The THD to rewrite for.
 */
-void mysql_rewrite_query_for_binlog(THD *thd) {
+void mysql_rewrite_query_for_binlog(THD &thd) {
   String rlb;
-  if (rewrite_query(thd, Consumer_type::BINLOG, nullptr, rlb) &&
+  if (rewrite_query(&thd, Consumer_type::BINLOG, nullptr, rlb) &&
       (rlb.length() > 0)) {
-    thd->swap_rewritten_query(rlb);
-    thd->set_query_for_display(thd->rewritten_query().ptr(),
-                               thd->rewritten_query().length());
+    thd.swap_rewritten_query(rlb);
+    thd.set_query_for_display(thd.rewritten_query().ptr(),
+                              thd.rewritten_query().length());
   }
 }
 

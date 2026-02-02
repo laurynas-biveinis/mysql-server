@@ -452,7 +452,7 @@ inline const char *thd_get_audit_query(THD *thd,
     If we haven't tried to rewrite the query to obfuscate passwords
     etc. yet, do so now.
   */
-  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(thd);
+  if (thd->rewritten_query().length() == 0) mysql_rewrite_query(*thd);
 
   /*
     If there was something to rewrite, use the rewritten query;
