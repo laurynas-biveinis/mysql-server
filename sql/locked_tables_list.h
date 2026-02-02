@@ -120,7 +120,7 @@ class Locked_tables_list {
   }
   bool init_locked_tables(THD *thd);
   Table_ref *locked_tables() const { return m_locked_tables; }
-  void unlink_from_list(const THD *thd, Table_ref *table_list,
+  void unlink_from_list(const THD &thd, Table_ref *table_list,
                         bool remove_from_locked_tables);
   void unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                                 size_t reopen_count);

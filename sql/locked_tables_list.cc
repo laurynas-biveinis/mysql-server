@@ -191,13 +191,13 @@ void Locked_tables_list::unlock_locked_tables(THD *thd)
   @sa Locked_tables_list::reopen_tables()
 */
 
-void Locked_tables_list::unlink_from_list(const THD *thd, Table_ref *table_list,
+void Locked_tables_list::unlink_from_list(const THD &thd, Table_ref *table_list,
                                           bool remove_from_locked_tables) {
   /*
     If mode is not LTM_LOCK_TABLES, we needn't do anything. Moreover,
     outside this mode pos_in_locked_tables value is not trustworthy.
   */
-  if (thd->locked_tables_mode != LTM_LOCK_TABLES) return;
+  if (thd.locked_tables_mode != LTM_LOCK_TABLES) return;
 
   /*
     table_list must be set and point to pos_in_locked_tables of some

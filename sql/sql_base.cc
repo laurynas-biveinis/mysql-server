@@ -1494,7 +1494,7 @@ static void close_all_tables_for_name(THD &thd, const char *key,
     if (table->s->table_cache_key.length == key_length &&
         !memcmp(table->s->table_cache_key.str, key, key_length) &&
         table != skip_table) {
-      thd.locked_tables_list.unlink_from_list(&thd, table->pos_in_locked_tables,
+      thd.locked_tables_list.unlink_from_list(thd, table->pos_in_locked_tables,
                                               remove_from_locked_tables);
       /*
         Does nothing if the table is not locked.
