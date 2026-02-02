@@ -14121,7 +14121,7 @@ static bool adjust_fks_for_complex_alter_table(
 */
 
 static bool collect_fk_names_for_rename_table(
-    THD *thd, const char *db, const char *table_name,
+    THD &thd, const char *db, const char *table_name,
     const dd::Table *table_def, handlerton *hton, const char *new_db,
     const char *new_table_name, MDL_request_list *mdl_requests)
 
@@ -14155,7 +14155,7 @@ static bool collect_fk_names_for_rename_table(
     strmake(fk_name, fk->name().c_str(), NAME_LEN);
     my_casedn_str(system_charset_info, fk_name);
 
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    auto *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db, fk_name,
@@ -14176,7 +14176,7 @@ static bool collect_fk_names_for_rename_table(
       strxnmov(new_fk_name, NAME_LEN, new_table_name_lc,
                fk->name().c_str() + old_table_name_norm_len, NullS);
 
-      MDL_request *mdl_request2 = new (thd->mem_root) MDL_request;
+      auto *mdl_request2 = new (thd.mem_root) MDL_request;
       if (mdl_request2 == nullptr) return true;
 
       MDL_REQUEST_INIT(mdl_request2, MDL_key::FOREIGN_KEY, new_db, new_fk_name,
@@ -14184,7 +14184,7 @@ static bool collect_fk_names_for_rename_table(
 
       mdl_requests->push_front(mdl_request2);
     } else if (is_db_changed) {
-      MDL_request *mdl_request2 = new (thd->mem_root) MDL_request;
+      auto *mdl_request2 = new (thd.mem_root) MDL_request;
       if (mdl_request2 == nullptr) return true;
 
       MDL_REQUEST_INIT(mdl_request2, MDL_key::FOREIGN_KEY, new_db, fk_name,
@@ -14457,7 +14457,7 @@ static bool mysql_inplace_alter_table(
           &mdl_requests) ||
       (alter_ctx->is_table_renamed() &&
        collect_fk_names_for_rename_table(
-           thd, table_list->db, table_list->table_name, altered_table_def,
+           *thd, table_list->db, table_list->table_name, altered_table_def,
            db_type, alter_ctx->new_db, alter_ctx->new_name, &mdl_requests)))
     goto cleanup;
 
@@ -16632,7 +16632,7 @@ bool collect_and_lock_fk_tables_for_rename_table(
                           &mdl_requests) ||
       collect_fk_parents_for_all_fks(*thd, table_def, hton, MDL_EXCLUSIVE,
                                      &mdl_requests, fk_invalidator) ||
-      collect_fk_names_for_rename_table(thd, db, table_name, table_def, hton,
+      collect_fk_names_for_rename_table(*thd, db, table_name, table_def, hton,
                                         new_db, new_table_name, &mdl_requests))
     return true;
 
@@ -18562,7 +18562,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
 
     if (alter_ctx.is_table_renamed() &&
         collect_fk_names_for_rename_table(
-            thd, table_list->db, table_list->table_name, table_def, new_db_type,
+            *thd, table_list->db, table_list->table_name, table_def, new_db_type,
             alter_ctx.new_db, alter_ctx.new_name, &mdl_requests))
       goto err_new_table_cleanup;
 
