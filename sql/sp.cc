@@ -207,37 +207,37 @@ Stored_routine_creation_ctx::create_routine_creation_ctx(
 /*************************************************************************/
 
 Stored_routine_creation_ctx *Stored_routine_creation_ctx::load_from_db(
-    THD *thd, const sp_name *name, TABLE *proc_tbl) {
+    THD &thd, const sp_name *name, TABLE *proc_tbl) {
   // Load character set/collation attributes.
 
   const CHARSET_INFO *client_cs;
   const CHARSET_INFO *connection_cl;
   const CHARSET_INFO *db_cl;
 
-  const char *db_name = thd->strmake(name->m_db.str, name->m_db.length);
-  const char *sr_name = thd->strmake(name->m_name.str, name->m_name.length);
+  const auto *db_name = thd.strmake(name->m_db.str, name->m_db.length);
+  const auto *sr_name = thd.strmake(name->m_name.str, name->m_name.length);
 
   bool invalid_creation_ctx = false;
 
-  if (load_charset(thd->mem_root,
+  if (load_charset(thd.mem_root,
                    proc_tbl->field[MYSQL_PROC_FIELD_CHARACTER_SET_CLIENT],
-                   thd->variables.character_set_client, &client_cs)) {
+                   thd.variables.character_set_client, &client_cs)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
            "mysql.proc.character_set_client");
 
     invalid_creation_ctx = true;
   }
 
-  if (load_collation(thd->mem_root,
+  if (load_collation(thd.mem_root,
                      proc_tbl->field[MYSQL_PROC_FIELD_COLLATION_CONNECTION],
-                     thd->variables.collation_connection, &connection_cl)) {
+                     thd.variables.collation_connection, &connection_cl)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
            "mysql.proc.collation_connection.");
 
     invalid_creation_ctx = true;
   }
 
-  if (load_collation(thd->mem_root,
+  if (load_collation(thd.mem_root,
                      proc_tbl->field[MYSQL_PROC_FIELD_DB_COLLATION], nullptr,
                      &db_cl)) {
     LogErr(WARNING_LEVEL, ER_SR_BOGUS_VALUE, db_name, sr_name,
@@ -255,11 +255,11 @@ Stored_routine_creation_ctx *Stored_routine_creation_ctx::load_from_db(
     from the disk.
   */
 
-  if (!db_cl) get_default_db_collation(*thd, name->m_db.str, &db_cl);
+  if (!db_cl) get_default_db_collation(thd, name->m_db.str, &db_cl);
 
   /* Create the context. */
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Stored_routine_creation_ctx(client_cs, connection_cl, db_cl);
 }
 
@@ -1444,14 +1444,14 @@ static constexpr const char *get_create_routine_string(enum_sp_type type) {
   @retval    true        on error
 */
 static bool send_show_create_stored_function_and_procedure(
-    THD *thd, enum_sp_type type, const dd::Routine *routine, String &defstr,
+    THD &thd, enum_sp_type type, const dd::Routine *routine, String &defstr,
     bool full_access) {
   // Prepare sql_mode string representation.
   LEX_STRING sql_mode;
-  sql_mode_string_representation(*thd, routine->sql_mode(), &sql_mode);
+  sql_mode_string_representation(thd, routine->sql_mode(), &sql_mode);
 
   /* Send header. */
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   // Column type
   const char *col1_caption = get_routine_string_camel_case(type);
   fields.push_back(new Item_empty_string(col1_caption, NAME_CHAR_LEN));
@@ -1486,12 +1486,12 @@ static bool send_show_create_stored_function_and_procedure(
   fields.push_back(
       new Item_empty_string("Database Collation", MY_CS_NAME_SIZE));
 
-  if (thd->send_result_metadata(fields,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+  if (thd.send_result_metadata(fields,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
 
   /* Send data. */
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   protocol->start_row();
 
   // Routine Name
@@ -1520,7 +1520,7 @@ static bool send_show_create_stored_function_and_procedure(
 
   const bool err_status = protocol->end_row();
 
-  if (!err_status) my_eof(*thd);
+  if (!err_status) my_eof(thd);
 
   return err_status;
 }
@@ -1646,7 +1646,7 @@ static bool show_create_routine_from_dd_routine(THD &thd, enum_sp_type type,
     return true;
   if (type == enum_sp_type::LIBRARY)
     return send_show_create_library(thd, routine, defstr, full_access);
-  return send_show_create_stored_function_and_procedure(&thd, type, routine,
+  return send_show_create_stored_function_and_procedure(thd, type, routine,
                                                         defstr, full_access);
 }
 
