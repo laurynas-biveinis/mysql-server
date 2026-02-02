@@ -248,7 +248,7 @@ bool adjust_fk_parents(THD &thd, const char *db, const char *name,
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool adjust_fk_children_after_parent_def_change(
-    THD *thd, bool check_charsets, const char *parent_table_db,
+    THD &thd, bool check_charsets, const char *parent_table_db,
     const char *parent_table_name, handlerton *hton,
     const dd::Table *parent_table_def, Alter_info *parent_alter_info,
     bool invalidate_tdc);
@@ -260,7 +260,7 @@ bool adjust_fk_parents(THD &thd, const char *db, const char *name,
   set checks and TDC invalidation.
 */
 inline bool adjust_fk_children_after_parent_def_change(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     handlerton *hton, const dd::Table *parent_table_def,
     Alter_info *parent_alter_info) {
   return adjust_fk_children_after_parent_def_change(
@@ -306,7 +306,7 @@ inline bool adjust_fk_children_after_parent_def_change(
   @retval operation outcome, false if no error.
 */
 [[nodiscard]] bool collect_fk_parents_for_new_fks(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     const Alter_info *alter_info, enum_mdl_type lock_type, handlerton *hton,
     MDL_request_list *mdl_requests,
     Foreign_key_parents_invalidator *fk_invalidator);

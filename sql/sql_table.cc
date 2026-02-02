@@ -10539,13 +10539,13 @@ static bool adjust_fk_child_after_parent_def_change(
 }
 
 bool adjust_fk_children_after_parent_def_change(
-    THD *thd, bool check_charsets, const char *parent_table_db,
+    THD &thd, bool check_charsets, const char *parent_table_db,
     const char *parent_table_name, handlerton *hton,
     const dd::Table *parent_table_def, Alter_info *parent_alter_info,
     bool invalidate_tdc) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          *thd, parent_table_db, parent_table_name,
+          thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
@@ -10569,14 +10569,14 @@ bool adjust_fk_children_after_parent_def_change(
       to check_fk_children_after_parent_def_change().
     */
     if (adjust_fk_child_after_parent_def_change(
-            *thd, false /* Update FKs. */, check_charsets, schema_name,
+            thd, false /* Update FKs. */, check_charsets, schema_name,
             table_name, parent_table_db, parent_table_name, hton,
             parent_table_def, parent_alter_info, nullptr))
       return true;
 
     if (invalidate_tdc) {
-      mysql_ha_flush_table(*thd, schema_name, table_name);
-      close_all_tables_for_name(*thd, schema_name, table_name, false);
+      mysql_ha_flush_table(thd, schema_name, table_name);
+      close_all_tables_for_name(thd, schema_name, table_name, false);
     }
 
 #ifdef DISABLED_UNTIL_WL9533
@@ -10727,11 +10727,11 @@ static bool check_fk_children_after_parent_def_change(
   @retval operation outcome, false if no error.
 */
 static bool adjust_fk_children_after_parent_rename(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     handlerton *hton, const char *new_db, const char *new_table_name) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          *thd, parent_table_db, parent_table_name,
+          thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
@@ -10747,7 +10747,7 @@ static bool adjust_fk_children_after_parent_rename(
 
     dd::Table *child_table_def = nullptr;
 
-    if (thd->dd_client()->acquire_for_modification(schema_name, table_name,
+    if (thd.dd_client()->acquire_for_modification(schema_name, table_name,
                                                    &child_table_def))
       return true;
 
@@ -10765,10 +10765,10 @@ static bool adjust_fk_children_after_parent_rename(
       }
     }
 
-    if (thd->dd_client()->update(child_table_def)) return true;
+    if (thd.dd_client()->update(child_table_def)) return true;
 
-    mysql_ha_flush_table(*thd, schema_name, table_name);
-    close_all_tables_for_name(*thd, schema_name, table_name, false);
+    mysql_ha_flush_table(thd, schema_name, table_name);
+    close_all_tables_for_name(thd, schema_name, table_name, false);
 
 #ifdef DISABLED_UNTIL_WL9533
     /*
@@ -10786,7 +10786,7 @@ static bool adjust_fk_children_after_parent_rename(
 }
 
 bool collect_fk_parents_for_new_fks(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     const Alter_info *alter_info, enum_mdl_type lock_type, handlerton *hton,
     MDL_request_list *mdl_requests,
     Foreign_key_parents_invalidator *fk_invalidator) {
@@ -10799,7 +10799,7 @@ bool collect_fk_parents_for_new_fks(
               0)
         continue;
 
-      MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+      auto *mdl_request = new (thd.mem_root) MDL_request;
       if (mdl_request == nullptr) return true;
 
       MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, fk->ref_db.str,
@@ -10807,7 +10807,7 @@ bool collect_fk_parents_for_new_fks(
 
       mdl_requests->push_front(mdl_request);
 
-      mdl_request = new (thd->mem_root) MDL_request;
+      mdl_request = new (thd.mem_root) MDL_request;
       if (mdl_request == nullptr) return true;
 
       MDL_REQUEST_INIT(mdl_request, MDL_key::SCHEMA, fk->ref_db.str, "",
@@ -10974,7 +10974,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
 
     MDL_request_list mdl_requests;
 
-    if (collect_fk_parents_for_new_fks(thd, create_table->db,
+    if (collect_fk_parents_for_new_fks(*thd, create_table->db,
                                        create_table->table_name, alter_info,
                                        MDL_EXCLUSIVE, create_info->db_type,
                                        &mdl_requests, &fk_invalidator) ||
@@ -11154,7 +11154,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           assert(is_trans);
 
           if (adjust_fk_children_after_parent_def_change(
-                  thd, create_table->db, create_table->table_name,
+                  *thd, create_table->db, create_table->table_name,
                   create_info->db_type, new_table, nullptr) ||
               adjust_fk_parents(*thd, create_table->db, create_table->table_name,
                                 true, nullptr))
@@ -12070,7 +12070,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
         assert(is_trans);
 
         if (adjust_fk_children_after_parent_def_change(
-                thd, table->db, table->table_name, local_create_info.db_type,
+                *thd, table->db, table->table_name, local_create_info.db_type,
                 new_table, nullptr) ||
             adjust_fk_parents(*thd, table->db, table->table_name, true, nullptr))
           goto err;
@@ -13997,7 +13997,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
   MDL_request_list mdl_requests;
 
   if (collect_fk_parents_for_new_fks(
-          thd, table_list->db, table_list->table_name, alter_info,
+          *thd, table_list->db, table_list->table_name, alter_info,
           MDL_EXCLUSIVE, new_hton, &mdl_requests, fk_invalidator))
     return true;
 
@@ -14076,7 +14076,7 @@ static bool adjust_fks_for_complex_alter_table(
   assert(new_table != nullptr);
 
   if (adjust_fk_children_after_parent_def_change(
-          thd,
+          *thd,
           /*
             For consistency with check_fk_children_after_parent_def_change(),
             allow charset discrepancies between child and parent columns in
@@ -14089,12 +14089,12 @@ static bool adjust_fks_for_complex_alter_table(
 
   if (alter_ctx->is_table_renamed()) {
     if (adjust_fk_children_after_parent_rename(
-            thd, table_list->db, table_list->table_name, new_hton,
+            *thd, table_list->db, table_list->table_name, new_hton,
             alter_ctx->new_db, alter_ctx->new_alias))
       return true;
 
     if (adjust_fk_children_after_parent_def_change(
-            thd, alter_ctx->new_db, alter_ctx->new_alias, new_hton, new_table,
+            *thd, alter_ctx->new_db, alter_ctx->new_alias, new_hton, new_table,
             nullptr))
       return true;
   }
@@ -16693,11 +16693,11 @@ bool adjust_fks_for_rename_table(THD *thd, const char *db,
 
   assert(new_table != nullptr);
 
-  if (adjust_fk_children_after_parent_rename(thd, db, table_name, hton, new_db,
+  if (adjust_fk_children_after_parent_rename(*thd, db, table_name, hton, new_db,
                                              new_table_name))
     return true;
 
-  if (adjust_fk_children_after_parent_def_change(thd, new_db, new_table_name,
+  if (adjust_fk_children_after_parent_def_change(*thd, new_db, new_table_name,
                                                  hton, new_table, nullptr))
     return true;
 
@@ -17653,7 +17653,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     MDL_request_list mdl_requests;
 
     if (collect_fk_parents_for_new_fks(
-            thd, table_list->db, table_list->table_name, alter_info,
+            *thd, table_list->db, table_list->table_name, alter_info,
             MDL_SHARED_UPGRADABLE, nullptr, &mdl_requests, nullptr))
       return true;
 
@@ -18582,7 +18582,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       connections.
     */
     if (collect_fk_parents_for_new_fks(
-            thd, table_list->db, table_list->table_name, alter_info,
+            *thd, table_list->db, table_list->table_name, alter_info,
             MDL_SHARED_READ_ONLY, nullptr, &mdl_requests, nullptr))
       goto err_new_table_cleanup;
 

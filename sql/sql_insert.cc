@@ -2743,7 +2743,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
     MDL_request_list mdl_requests;
 
     if (collect_fk_parents_for_new_fks(
-            &thd, create_table->db, create_table->table_name, alter_info,
+            thd, create_table->db, create_table->table_name, alter_info,
             MDL_SHARED_UPGRADABLE, nullptr, &mdl_requests, nullptr) ||
         collect_fk_names_for_new_fks(thd, create_table->db,
                                      create_table->table_name, alter_info,
@@ -3136,7 +3136,7 @@ bool Query_result_create::send_eof(THD *thd) {
          collect_fk_children(*thd, create_table->db, create_table->table_name,
                              create_info->db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
-        collect_fk_parents_for_new_fks(thd, create_table->db,
+        collect_fk_parents_for_new_fks(*thd, create_table->db,
                                        create_table->table_name, alter_info,
                                        MDL_EXCLUSIVE, create_info->db_type,
                                        &mdl_requests, &fk_invalidator) ||
@@ -3161,7 +3161,7 @@ bool Query_result_create::send_eof(THD *thd) {
         assert(create_info->db_type->flags & HTON_SUPPORTS_ATOMIC_DDL);
 
         if (adjust_fk_children_after_parent_def_change(
-                thd, create_table->db, create_table->table_name,
+                *thd, create_table->db, create_table->table_name,
                 create_info->db_type, new_table, nullptr) ||
             adjust_fk_parents(*thd, create_table->db, create_table->table_name,
                               true, nullptr))
