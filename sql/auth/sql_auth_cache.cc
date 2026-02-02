@@ -1831,7 +1831,7 @@ bool acl_init(bool dont_read_acl_tables) {
     Don't log warning in case partial_revokes is already ON.
   */
   if (mysqld_partial_revokes() == false &&
-      check_and_update_partial_revokes_sysvar(thd)) {
+      check_and_update_partial_revokes_sysvar(*thd)) {
     LogErr(WARNING_LEVEL, ER_TURNING_ON_PARTIAL_REVOKES);
   }
   thd->release_resources();
@@ -3925,7 +3925,7 @@ bool reload_acl_caches(THD &thd, bool mdl_locked,
     goto end;
   }
   // If there exists at least a partial revoke then update the sys variable
-  check_and_update_partial_revokes_sysvar(&thd);
+  check_and_update_partial_revokes_sysvar(thd);
   retval = false;
   DBUG_EXECUTE_IF("wl14084_trigger_acl_ddl_timeout", sleep(2););
 

@@ -806,7 +806,7 @@ bool mysqld_partial_revokes();
 */
 void set_mysqld_partial_revokes(bool value);
 
-bool check_and_update_partial_revokes_sysvar(THD *thd);
+bool check_and_update_partial_revokes_sysvar(THD &thd);
 
 #ifdef _WIN32
 
