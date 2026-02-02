@@ -5116,11 +5116,11 @@ finish:
   @returns false if check is successful, true if error
 */
 
-bool show_precheck(THD *thd, LEX *lex, bool lock [[maybe_unused]]) {
+bool show_precheck(THD &thd, LEX *lex, bool lock [[maybe_unused]]) {
   assert(lex->sql_command == SQLCOM_SHOW_CREATE_USER);
-  Table_ref *const tables = lex->query_tables;
+  auto *const tables = lex->query_tables;
   if (tables != nullptr) {
-    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
       return true;
   }
   return false;
