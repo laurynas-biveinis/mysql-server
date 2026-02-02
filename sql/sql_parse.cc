@@ -4648,7 +4648,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       break;
     }
     case SQLCOM_BINLOG_BASE64_EVENT: {
-      mysql_client_binlog_statement(&thd);
+      mysql_client_binlog_statement(thd);
       break;
     }
     case SQLCOM_ANALYZE:

@@ -125,15 +125,15 @@ static int check_event_type(int type, Relay_log_info *rli) {
   statement.
 */
 
-void mysql_client_binlog_statement(THD *thd) {
+void mysql_client_binlog_statement(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("info", ("binlog base64: '%*s'",
-                      (int)(thd->lex->binlog_stmt_arg.length < 2048
-                                ? thd->lex->binlog_stmt_arg.length
+                      (int)(thd.lex->binlog_stmt_arg.length < 2048
+                                ? thd.lex->binlog_stmt_arg.length
                                 : 2048),
-                      thd->lex->binlog_stmt_arg.str));
+                      thd.lex->binlog_stmt_arg.str));
 
-  Security_context *sctx = thd->security_context();
+  auto *sctx = thd.security_context();
   if (!(sctx->check_access(SUPER_ACL) ||
         sctx->has_global_grant(STRING_WITH_LEN("BINLOG_ADMIN")).first ||
         sctx->has_global_grant(STRING_WITH_LEN("REPLICATION_APPLIER")).first)) {
@@ -142,25 +142,25 @@ void mysql_client_binlog_statement(THD *thd) {
     return;
   }
 
-  size_t coded_len = thd->lex->binlog_stmt_arg.length;
+  auto coded_len = thd.lex->binlog_stmt_arg.length;
   if (!coded_len) {
     my_error(ER_SYNTAX_ERROR, MYF(0));
     return;
   }
-  const size_t decoded_len = base64_needed_decoded_length(coded_len);
+  const auto decoded_len = base64_needed_decoded_length(coded_len);
 
   /*
     option_bits will be changed when applying the event. But we don't expect
     it be changed permanently after BINLOG statement, so backup it first.
     It will be restored at the end of this function.
   */
-  const ulonglong thd_options = thd->variables.option_bits;
+  const auto thd_options = thd.variables.option_bits;
 
   /*
     Allocation
   */
   int err = 0;
-  Relay_log_info *rli = thd->rli_fake;
+  Relay_log_info *rli = thd.rli_fake;
   if (!rli) {
     /*
       We create a Relay_log_info object with a INFO_REPOSITORY_DUMMY because
@@ -172,8 +172,8 @@ void mysql_client_binlog_statement(THD *thd) {
     /* when trying to create an rli from a client, there is no channel*/
     if ((rli = Rpl_info_factory::create_rli(INFO_REPOSITORY_DUMMY, false,
                                             (const char *)""))) {
-      thd->rli_fake = rli;
-      rli->info_thd = thd;
+      thd.rli_fake = rli;
+      rli->info_thd = &thd;
     }
   }
 
@@ -192,9 +192,9 @@ void mysql_client_binlog_statement(THD *thd) {
 
   assert(rli->belongs_to_client());
 
-  for (char const *strptr = thd->lex->binlog_stmt_arg.str;
+  for (char const *strptr = thd.lex->binlog_stmt_arg.str;
        strptr <
-       thd->lex->binlog_stmt_arg.str + thd->lex->binlog_stmt_arg.length;) {
+       thd.lex->binlog_stmt_arg.str + thd.lex->binlog_stmt_arg.length;) {
     char const *endptr = nullptr;
     int64 bytes_decoded = base64_decode(strptr, coded_len, buf, &endptr,
                                         MY_BASE64_DECODE_ALLOW_MULTIPLE_CHUNKS);
@@ -267,7 +267,7 @@ void mysql_client_binlog_statement(THD *thd) {
       bufptr += event_len;
 
       DBUG_PRINT("info", ("ev->common_header()=%d", ev->get_type_code()));
-      ev->thd = thd;
+      ev->thd = &thd;
       /*
         We go directly to the application phase, since we don't need
         to check if the event shall be skipped or not.
@@ -303,7 +303,7 @@ void mysql_client_binlog_statement(THD *thd) {
   }
 
   DBUG_PRINT("info", ("binlog base64 execution finished successfully"));
-  my_ok(*thd);
+  my_ok(thd);
 
 end:
   if (rli) {
@@ -311,8 +311,8 @@ end:
       delete rli->rows_query_ev;
       rli->rows_query_ev = nullptr;
     }
-    rli->slave_close_thread_tables(*thd);
+    rli->slave_close_thread_tables(thd);
   }
-  thd->variables.option_bits = thd_options;
+  thd.variables.option_bits = thd_options;
   my_free(buf);
 }
