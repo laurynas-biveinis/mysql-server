@@ -465,7 +465,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     /* regular create */
     if (create_info.options & HA_LEX_CREATE_TABLE_LIKE) {
       /* CREATE TABLE ... LIKE ... */
-      res = mysql_create_like_table(thd, create_table, query_expression_tables,
+      res = mysql_create_like_table(*thd, create_table, query_expression_tables,
                                     &create_info);
     } else {
       /* Regular CREATE TABLE */

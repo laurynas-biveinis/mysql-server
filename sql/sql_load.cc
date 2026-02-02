@@ -405,7 +405,7 @@ bool Sql_cmd_load_table::duplicate_table_for_bulk_load(
   original_table_ref->table = nullptr;
   thd->lex->create_info = &info;
   thd->lex->sql_command = SQLCOM_CREATE_TABLE;
-  auto res = mysql_create_like_table(thd, new_table_ref, original_table_ref,
+  auto res = mysql_create_like_table(*thd, new_table_ref, original_table_ref,
                                      &info, MYSQL_OPEN_HAS_MDL_LOCK, true);
   thd->lex->sql_command = SQLCOM_LOAD;
   return res;

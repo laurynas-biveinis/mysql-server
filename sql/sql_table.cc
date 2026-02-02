@@ -11714,16 +11714,16 @@ bool mysql_rename_table(THD &thd, handlerton *base, const char *old_db,
     true  error
 */
 
-bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
+bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
                              HA_CREATE_INFO *create_info, uint open_flags,
                              bool skip_post_ddl_operations) {
-  Alter_info local_alter_info(thd->mem_root);
+  Alter_info local_alter_info(thd.mem_root);
   Alter_table_ctx local_alter_ctx;  // Not used
   bool is_trans = false;
   uint not_used;
   Tablespace_hash_set tablespace_set(PSI_INSTRUMENT_ME);
   handlerton *post_ddl_ht = nullptr;
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   DBUG_TRACE;
 
@@ -11741,34 +11741,34 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     CREATE LIKE needs to have the logging format determined if in
     MIXED mode and creating LIKE a TEMP table.
   */
-  if (open_tables(*thd, &thd->lex->query_tables, &not_used, open_flags) ||
-      thd->decide_logging_format(thd->lex->query_tables))
+  if (open_tables(thd, &thd.lex->query_tables, &not_used, open_flags) ||
+      thd.decide_logging_format(thd.lex->query_tables))
     return true;
   src_table->table->use_all_columns();
 
   const dd::Table *src_table_obj = nullptr;
   if (!src_table->table->s->tmp_table) {
-    if (thd->dd_client()->acquire(src_table->db, src_table->table_name,
-                                  &src_table_obj)) {
+    if (thd.dd_client()->acquire(src_table->db, src_table->table_name,
+                                 &src_table_obj)) {
       return true;
     }
     // Should not happen, we know the table exists and can be opened.
     assert(src_table_obj != nullptr);
   }
 
-  DEBUG_SYNC(thd, "create_table_like_after_open");
+  DEBUG_SYNC(&thd, "create_table_like_after_open");
 
   /* Fill HA_CREATE_INFO and Alter_info with description of source table. */
   HA_CREATE_INFO local_create_info;
   local_create_info.db_type = get_viable_handlerton_for_create_like(
-      *thd, table->table_name, *create_info, src_table->table->s->db_type());
+      thd, table->table_name, *create_info, src_table->table->s->db_type());
   if (local_create_info.db_type == nullptr) return true;
 
   // This should be ok even if engine substitution has taken place since
   // row_type denontes the desired row_type, and a different row_type may be
   // assigned to real_row_type later.
   local_create_info.row_type = src_table->table->s->row_type;
-  if (mysql_prepare_alter_table(thd, src_table_obj, src_table->table,
+  if (mysql_prepare_alter_table(&thd, src_table_obj, src_table->table,
                                 &local_create_info, &local_alter_info,
                                 &local_alter_ctx))
     return true;
@@ -11776,14 +11776,14 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
   /* reset secondary_load information copied from source table */
   local_create_info.secondary_load = false;
 
-  if (prepare_check_constraints_for_create_like_table(*thd, src_table, table,
+  if (prepare_check_constraints_for_create_like_table(thd, src_table, table,
                                                       &local_alter_info))
     return true;
 
-  for (const Create_field &sql_field : local_alter_info.create_list) {
-    warn_on_deprecated_float_precision(*thd, sql_field);
-    warn_on_deprecated_float_unsigned(*thd, sql_field);
-    warn_on_deprecated_zerofill(*thd, sql_field);
+  for (const auto &sql_field : local_alter_info.create_list) {
+    warn_on_deprecated_float_precision(thd, sql_field);
+    warn_on_deprecated_float_unsigned(thd, sql_field);
+    warn_on_deprecated_zerofill(thd, sql_field);
   }
 
   /*
@@ -11805,14 +11805,14 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
 
   /* Partition info is not handled by mysql_prepare_alter_table() call. */
   if (src_table->table->part_info)
-    thd->work_part_info = src_table->table->part_info->get_clone(thd);
+    thd.work_part_info = src_table->table->part_info->get_clone(&thd);
 
   // Add the tablespace name, if used.
   if (src_table->table->s->tablespace &&
       strlen(src_table->table->s->tablespace) > 0) {
     assert(
         src_table->table->s->tmp_table ||
-        thd->mdl_context.owns_equal_or_stronger_lock(
+        thd.mdl_context.owns_equal_or_stronger_lock(
             MDL_key::TABLE, src_table->db, src_table->table_name, MDL_SHARED));
 
     tablespace_set.insert(src_table->table->s->tablespace);
@@ -11827,8 +11827,8 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     After we have identified the tablespace names, we iterate
     over the names and acquire MDL lock for each of them.
   */
-  if (lock_tablespace_names(*thd, &tablespace_set,
-                            thd->variables.lock_wait_timeout, thd->mem_root)) {
+  if (lock_tablespace_names(thd, &tablespace_set, thd.variables.lock_wait_timeout,
+                            thd.mem_root)) {
     return true;
   }
 
@@ -11886,24 +11886,24 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
       are properly locked and there are no orphan child tables for which
       table being created will become parent.
     */
-    assert(thd->locked_tables_mode != LTM_LOCK_TABLES &&
-           thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
+    assert(thd.locked_tables_mode != LTM_LOCK_TABLES &&
+           thd.locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
 
     MDL_request_list mdl_requests;
 
     if ((!dd::get_dictionary()->is_dd_table_name(table->db,
                                                  table->table_name) &&
-         collect_fk_children(*thd, table->db, table->table_name,
+         collect_fk_children(thd, table->db, table->table_name,
                              local_create_info.db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
         (!mdl_requests.is_empty() &&
-         thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout)))
+         thd.mdl_context.acquire_locks(&mdl_requests,
+                                       thd.variables.lock_wait_timeout)))
       return true;
   }
 
   if (mysql_create_table_no_lock(
-          *thd, table->db, table->table_name, &local_create_info,
+          thd, table->db, table->table_name, &local_create_info,
           &local_alter_info, 0,
           false,  // No FKs, no need to lookup parent keys
           &is_trans, &post_ddl_ht))
@@ -11919,15 +11919,15 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
   assert(
       table->table || table->is_view() ||
       (create_info->options & HA_LEX_CREATE_TMP_TABLE) ||
-      (thd->locked_tables_mode != LTM_LOCK_TABLES &&
-       thd->mdl_context.owns_equal_or_stronger_lock(
+      (thd.locked_tables_mode != LTM_LOCK_TABLES &&
+       thd.mdl_context.owns_equal_or_stronger_lock(
            MDL_key::TABLE, table->db, table->table_name, MDL_EXCLUSIVE)) ||
-      (thd->locked_tables_mode == LTM_LOCK_TABLES &&
+      (thd.locked_tables_mode == LTM_LOCK_TABLES &&
        (create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) &&
-       thd->mdl_context.owns_equal_or_stronger_lock(
+       thd.mdl_context.owns_equal_or_stronger_lock(
            MDL_key::TABLE, table->db, table->table_name, MDL_SHARED_NO_WRITE)));
 
-  DEBUG_SYNC(thd, "create_table_like_before_binlog");
+  DEBUG_SYNC(&thd, "create_table_like_before_binlog");
 
   /*
     CREATE TEMPORARY TABLE doesn't terminate a transaction. Calling
@@ -11935,13 +11935,13 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     correctly.
   */
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
-    thd->get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
+    thd.get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
 
   /*
     We have to write the query before we unlock the tables.
   */
-  if (!thd->is_current_stmt_binlog_disabled() &&
-      thd->is_current_stmt_binlog_format_row()) {
+  if (!thd.is_current_stmt_binlog_disabled() &&
+      thd.is_current_stmt_binlog_format_row()) {
     /*
        Since temporary tables are not replicated under row-based
        replication, CREATE TABLE ... LIKE ... needs special
@@ -11963,7 +11963,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
         char buf[2048];
         String query(buf, sizeof(buf), system_charset_info);
         query.length(0);  // Have to zero it since constructor doesn't
-        Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
+        Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
         bool new_table = false;  // Whether newly created table is open.
 
         /*
@@ -11981,13 +11981,13 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
               lock on this table. The table will be closed by
               close_thread_table() at the end of this branch.
             */
-            const bool result = open_table(*thd,table, &ot_ctx);
+            const bool result = open_table(thd, table, &ot_ctx);
 
             /*
               Play safe, ensure that we won't poison TDC/TC by storing
               not-yet-committed table definition there.
             */
-            tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, table->db,
+            tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, table->db,
                              table->table_name, false);
 
             if (result) goto err;
@@ -12002,8 +12002,8 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
           */
           if (table->table->file->ha_extra(HA_EXTRA_ADD_CHILDREN_LIST)) {
             if (new_table) {
-              assert(thd->open_tables == table->table);
-              close_thread_table(*thd, &thd->open_tables);
+              assert(thd.open_tables == table->table);
+              close_thread_table(thd, &thd.open_tables);
               table->table = nullptr;
             }
             goto err;
@@ -12017,28 +12017,28 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
           create_info->used_fields |= HA_CREATE_USED_EXPLICIT_ENGINE;
 
           const bool result [[maybe_unused]] = store_create_info(
-              *thd, table, &query, create_info, true /* show_database */,
+              thd, table, &query, create_info, true /* show_database */,
               false /* SHOW CREATE TABLE */);
 
           assert(result == 0);  // store_create_info() always return 0
 
           if (new_table) {
-            assert(thd->open_tables == table->table);
+            assert(thd.open_tables == table->table);
             /*
               When opening the table, we ignored the locked tables
               (MYSQL_OPEN_GET_NEW_TABLE). Now we can close the table
               without risking to close some locked table.
             */
-            close_thread_table(*thd, &thd->open_tables);
+            close_thread_table(thd, &thd.open_tables);
             table->table = nullptr;
           }
 
-          if (write_bin_log(*thd, true, query.ptr(), query.length(), is_trans))
+          if (write_bin_log(thd, true, query.ptr(), query.length(), is_trans))
             goto err;
         }
         // clang-format off
       } else  // Case 1
-          if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+          if (write_bin_log(thd, true, thd.query().str, thd.query().length,
                             is_trans))
         goto err;
       // clang-format on
@@ -12046,7 +12046,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
     /*
       Case 3 and 4 does nothing under RBR
     */
-  } else if (write_bin_log(*thd, true, thd->query().str, thd->query().length,
+  } else if (write_bin_log(thd, true, thd.query().str, thd.query().length,
                            is_trans))
     goto err;
 
@@ -12058,7 +12058,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
         !dd::get_dictionary()->is_dd_table_name(table->db, table->table_name) &&
         (local_create_info.db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS)) {
       const dd::Table *new_table = nullptr;
-      if (thd->dd_client()->acquire(table->db, table->table_name, &new_table))
+      if (thd.dd_client()->acquire(table->db, table->table_name, &new_table))
         goto err;
       else {
         assert(new_table != nullptr);
@@ -12070,9 +12070,9 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
         assert(is_trans);
 
         if (adjust_fk_children_after_parent_def_change(
-                *thd, table->db, table->table_name, local_create_info.db_type,
+                thd, table->db, table->table_name, local_create_info.db_type,
                 new_table, nullptr) ||
-            adjust_fk_parents(*thd, table->db, table->table_name, true, nullptr))
+            adjust_fk_parents(thd, table->db, table->table_name, true, nullptr))
           goto err;
       }
     }
@@ -12082,12 +12082,12 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
       invalidation happens before commit.
     */
     {
-      Uncommitted_tables_guard uncommitted_tables(thd);
+      Uncommitted_tables_guard uncommitted_tables(&thd);
 
       if (!table->table && !table->is_view())
         uncommitted_tables.add_table(table);
 
-      if (update_referencing_views_metadata(thd, table, !is_trans,
+      if (update_referencing_views_metadata(&thd, table, !is_trans,
                                             &uncommitted_tables))
         goto err;
     }
@@ -12096,8 +12096,8 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
      and rollback in the main statement in sql_load. Same goes for post_ddl,
      skip it here. */
     if (!skip_post_ddl_operations) {
-      if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) goto err;
-      if (post_ddl_ht) post_ddl_ht->post_ddl(thd);
+      if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) goto err;
+      if (post_ddl_ht) post_ddl_ht->post_ddl(&thd);
     }
   }
   return false;
@@ -12105,15 +12105,15 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
 err:
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE) &&
       !skip_post_ddl_operations) {
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(*thd);
+    trans_rollback(thd);
 
-    if (post_ddl_ht) post_ddl_ht->post_ddl(thd);
+    if (post_ddl_ht) post_ddl_ht->post_ddl(&thd);
   }
   return true;
 }
