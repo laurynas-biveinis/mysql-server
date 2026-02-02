@@ -13785,7 +13785,7 @@ static bool push_zero_date_warning(THD &thd, Create_field *datetime_field) {
 */
 
 static bool alter_table_manage_keys(
-    THD *thd, TABLE *table, int indexes_were_disabled,
+    THD &thd, TABLE *table, int indexes_were_disabled,
     Alter_info::enum_enable_or_disable keys_onoff) {
   int error = 0;
   DBUG_TRACE;
@@ -13805,8 +13805,8 @@ static bool alter_table_manage_keys(
   }
 
   if (error == HA_ERR_WRONG_COMMAND) {
-    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
-                        ER_THD(thd, ER_ILLEGAL_HA), table->s->table_name.str);
+    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
+                        ER_THD(&thd, ER_ILLEGAL_HA), table->s->table_name.str);
     error = 0;
   } else if (error)
     table->file->print_error(error, MYF(0));
@@ -18712,7 +18712,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       goto err_new_table_cleanup;
     THD_STAGE_INFO(thd, stage_manage_keys);
     DEBUG_SYNC(thd, "alter_table_manage_keys");
-    alter_table_manage_keys(thd, table, table->file->indexes_are_disabled(),
+    alter_table_manage_keys(*thd, table, table->file->indexes_are_disabled(),
                             alter_info->keys_onoff);
     assert(!(new_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
@@ -19442,7 +19442,7 @@ static int copy_data_between_tables(
   }
 
   /* We need external lock before we can disable/enable keys */
-  alter_table_manage_keys(thd, to, from->file->indexes_are_disabled(),
+  alter_table_manage_keys(*thd, to, from->file->indexes_are_disabled(),
                           keys_onoff);
 
   if (unit->is_prepared()) {
