@@ -6036,12 +6036,12 @@ static const KEY *find_fk_supporting_key(handlerton *hton,
 */
 
 static bool adjust_foreign_key_names_for_old_table_version(
-    THD *thd, const char *db_name, const char *backup_name) {
+    THD &thd, const char *db_name, const char *backup_name) {
   dd::Table *table_def = nullptr;
   MDL_request_list mdl_requests;
 
-  if (thd->dd_client()->acquire_for_modification(db_name, backup_name,
-                                                 &table_def))
+  if (thd.dd_client()->acquire_for_modification(db_name, backup_name,
+                                                &table_def))
     return true;
   assert(table_def != nullptr);
 
@@ -6056,7 +6056,7 @@ static bool adjust_foreign_key_names_for_old_table_version(
       just in case somebody tries to create foreign keys with names like
       #fk_<number> concurrently.
     */
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    auto *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
     MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db_name, temp_fk_name,
                      MDL_EXCLUSIVE, MDL_STATEMENT);
@@ -6068,11 +6068,11 @@ static bool adjust_foreign_key_names_for_old_table_version(
 
   assert(!mdl_requests.is_empty());
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
-  return thd->dd_client()->update(table_def);
+  return thd.dd_client()->update(table_def);
 }
 
 /**
@@ -18944,7 +18944,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   */
   if (atomic_replace) {
     if (alter_ctx.fk_count > 0 &&
-        adjust_foreign_key_names_for_old_table_version(thd, alter_ctx.db,
+        adjust_foreign_key_names_for_old_table_version(*thd, alter_ctx.db,
                                                        backup_name))
       goto err_with_mdl;
 
