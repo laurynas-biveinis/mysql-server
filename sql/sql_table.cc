@@ -5709,9 +5709,9 @@ bool fk_is_key_exact_match_order(Alter_info *alter_info, FOREIGN_KEY *fk,
   @param  fk_name         Name of the foreign key.
   @param  table_name      Name of the referenced table name.
 */
-void report_fk_index_error(THD *thd, const char *fk_name,
+void report_fk_index_error(THD &thd, const char *fk_name,
                            const char *table_name) {
-  if (thd->variables.restrict_fk_on_non_standard_key)
+  if (thd.variables.restrict_fk_on_non_standard_key)
     my_error(ER_FK_NO_UNIQUE_INDEX_PARENT, MYF(0), fk_name, table_name);
   else
     my_error(ER_FK_NO_INDEX_PARENT, MYF(0), fk_name, table_name);
@@ -5724,12 +5724,12 @@ void report_fk_index_error(THD *thd, const char *fk_name,
   @param  thd             Thread handle.
   @param  key_name        Name of the index key name.
 */
-void warn_fk_on_non_standard_key(THD *thd, const char *key_name) {
+void warn_fk_on_non_standard_key(THD &thd, const char *key_name) {
   deprecated_use_fk_on_non_standard_key_last_timestamp = my_micro_time();
   deprecated_use_fk_on_non_standard_key_count++;
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_NON_STANDARD_KEY,
-      ER_THD(thd, ER_WARN_DEPRECATED_NON_STANDARD_KEY), key_name);
+      &thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_NON_STANDARD_KEY,
+      ER_THD(&thd, ER_WARN_DEPRECATED_NON_STANDARD_KEY), key_name);
 }
 }  // namespace
 
@@ -5830,7 +5830,7 @@ static bool prepare_self_ref_fk_parent_key(
                                         fk_columns_lambda, key,
                                         hidden_cols_key)) {
           if (!is_standard_fk && !thd->slave_thread)
-            warn_fk_on_non_standard_key(thd, key->name);
+            warn_fk_on_non_standard_key(*thd, key->name);
           /*
             We only store names of PK or UNIQUE keys in UNIQUE_CONSTRAINT_NAME.
             InnoDB allows non-unique indexes as parent keys for which NULL is
@@ -5861,7 +5861,7 @@ static bool prepare_self_ref_fk_parent_key(
   //  No matching parent key!
   if (old_fk_table == nullptr) {
     // This is new foreign key for which parent key is missing.
-    report_fk_index_error(thd, fk->name, fk->ref_table.str);
+    report_fk_index_error(*thd, fk->name, fk->ref_table.str);
   } else {
     /*
       Old foreign key for which parent key or supporting key must have
@@ -6520,7 +6520,7 @@ const dd::Index *find_fk_parent_key(THD *thd, handlerton *hton,
         if (fk_key_is_full_prefix_match(fk_col_count, fk_columns, idx,
                                         use_hidden)) {
           if (!is_standard_fk && !thd->slave_thread)
-            warn_fk_on_non_standard_key(thd, fk_name);
+            warn_fk_on_non_standard_key(*thd, fk_name);
           return idx;
         }
       }
@@ -6671,7 +6671,7 @@ bool prepare_fk_parent_key(THD *thd, handlerton *hton,
     }
     return false;
   }
-  report_fk_index_error(thd, fk->name, fk->ref_table.str);
+  report_fk_index_error(*thd, fk->name, fk->ref_table.str);
   return true;
 }
 
@@ -6735,7 +6735,7 @@ bool prepare_fk_parent_key(THD *thd, handlerton *hton,
         No old version of parent table definition. This must be CREATE
         TABLE or RENAME TABLE (or possibly ALTER TABLE RENAME).
       */
-      report_fk_index_error(thd, fk->name().c_str(),
+      report_fk_index_error(*thd, fk->name().c_str(),
                             fk->referenced_table_name().c_str());
     } else {
       /*
