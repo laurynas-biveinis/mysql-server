@@ -256,7 +256,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
     goto end;
   }
 
-  if (thd.locked_tables_list.reopen_tables(&thd)) goto end;
+  if (thd.locked_tables_list.reopen_tables(thd)) goto end;
 
   /*
     Now we should be able to open the partially repaired table

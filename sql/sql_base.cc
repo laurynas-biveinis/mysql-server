@@ -1340,7 +1340,7 @@ err_with_reopen:
       old locks. This should succeed unless any dictionary operations fail
       (e.g. when opening a dictionary table on cache miss).
     */
-    result |= thd->locked_tables_list.reopen_tables(thd);
+    result |= thd->locked_tables_list.reopen_tables(*thd);
     /*
       Since downgrade_lock() won't do anything with shared
       metadata lock it is much simpler to go through all open tables rather

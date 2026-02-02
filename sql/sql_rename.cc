@@ -449,7 +449,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
         to_release.erase(new_table);
       }
 
-      error = thd.locked_tables_list.reopen_tables(&thd);
+      error = thd.locked_tables_list.reopen_tables(thd);
 
       for (Table_ref *t : to_release) {
         // Also releases locks with EXPLICIT duration for the same name.
@@ -475,7 +475,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
         which got new parents will keep these parents after reversal, but
         this is not important in this context.
       */
-      thd.locked_tables_list.reopen_tables(&thd);
+      thd.locked_tables_list.reopen_tables(thd);
     } else {
       /*
         Error happened and we failed to revert all changes. We simply close

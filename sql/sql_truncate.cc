@@ -402,7 +402,7 @@ void Sql_cmd_truncate_table::cleanup_base(THD *thd, const handlerton *hton) {
       hton->post_ddl)
     hton->post_ddl(thd);
 
-  if (thd->locked_tables_mode && thd->locked_tables_list.reopen_tables(thd))
+  if (thd->locked_tables_mode && thd->locked_tables_list.reopen_tables(*thd))
     thd->locked_tables_list.unlink_all_closed_tables(*thd, nullptr, 0);
 
   /*

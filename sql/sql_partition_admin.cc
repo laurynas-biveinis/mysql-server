@@ -474,7 +474,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     (void)trans_rollback(*thd);
     if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)
       hton->post_ddl(thd);
-    (void)thd->locked_tables_list.reopen_tables(thd);
+    (void)thd->locked_tables_list.reopen_tables(*thd);
     return true;
   } else {
     bool drop_sdi_res = dd::sdi::drop_all_for_table(*thd, swap_table_def) ||
@@ -508,7 +508,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
           Call SE post DDL hook. This handles both rollback and commit cases.
         */
         if (hton->post_ddl) hton->post_ddl(thd_arg);
-        (void)thd_arg->locked_tables_list.reopen_tables(thd_arg);
+        (void)thd_arg->locked_tables_list.reopen_tables(*thd_arg);
       };
 
       std::unique_ptr<THD, decltype(rollback_post_ddl_reopen_lambda)>
@@ -530,7 +530,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
       */
       close_all_tables_for_name(*thd, swap_table->s, false, nullptr);
       close_all_tables_for_name(*thd, part_table->s, false, nullptr);
-      (void)thd->locked_tables_list.reopen_tables(thd);
+      (void)thd->locked_tables_list.reopen_tables(*thd);
 
       if (drop_sdi_res ||
           write_bin_log(*thd, true, thd->query().str, thd->query().length))
@@ -804,7 +804,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
   if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)
     hton->post_ddl(thd);
 
-  (void)thd->locked_tables_list.reopen_tables(thd);
+  (void)thd->locked_tables_list.reopen_tables(*thd);
 
   if (!error) my_ok(*thd);
 

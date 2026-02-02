@@ -124,7 +124,7 @@ class Locked_tables_list {
                         bool remove_from_locked_tables);
   void unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                                 size_t reopen_count);
-  bool reopen_tables(THD *thd);
+  bool reopen_tables(THD &thd);
   void rename_locked_table(Table_ref *old_table_list, const char *new_db,
                            const char *new_table_name,
                            MDL_ticket *target_mdl_ticket);

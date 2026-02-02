@@ -1743,7 +1743,7 @@ bool mysql_rm_table(THD &thd, Table_ref *tables, bool if_exists,
         updated/invalidated (and thus they were closed) due to fact that
         they participate in the same FKs as tables which were dropped.
       */
-      if (thd.locked_tables_list.reopen_tables(&thd)) error = true;
+      if (thd.locked_tables_list.reopen_tables(thd)) error = true;
 
       if (thd.lock && thd.lock->table_count == 0 && have_non_tmp_table > 0) {
         thd.mdl_context.release_statement_locks();
@@ -12337,7 +12337,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
       hton->post_ddl)
     hton->post_ddl(&thd);
 
-  if (thd.locked_tables_mode && thd.locked_tables_list.reopen_tables(&thd))
+  if (thd.locked_tables_mode && thd.locked_tables_list.reopen_tables(thd))
     error = 1;
 
   if (mdl_ticket) mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
@@ -12464,7 +12464,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
   auto cleanup = [&thd, hton]() {
     hton->post_ddl(&thd);
     return thd.locked_tables_mode &&
-           thd.locked_tables_list.reopen_tables(&thd);
+           thd.locked_tables_list.reopen_tables(thd);
   };
 
   // This scope guard is responsible for rolling back the transaction in case of
@@ -14944,7 +14944,7 @@ cleanup2:
       thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
     }
 
-    (void)thd.locked_tables_list.reopen_tables(&thd);
+    (void)thd.locked_tables_list.reopen_tables(thd);
   }
 
   if (!(db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
@@ -16971,7 +16971,7 @@ static bool simple_rename_or_index_change(
     }
   }
 
-  bool reopen_error = thd.locked_tables_list.reopen_tables(&thd);
+  bool reopen_error = thd.locked_tables_list.reopen_tables(thd);
 
   if (!error && !reopen_error) my_ok(thd);
 
@@ -19180,7 +19180,7 @@ end_inplace:
         alter_ctx.target_mdl_request.ticket);
 
   {
-    bool reopen_error = thd.locked_tables_list.reopen_tables(&thd);
+    bool reopen_error = thd.locked_tables_list.reopen_tables(thd);
 
     if (thd.locked_tables_mode == LTM_LOCK_TABLES ||
         thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES) {
@@ -19320,7 +19320,7 @@ err_with_mdl:
   */
   if (invalidate_fk_parents_on_error) fk_invalidator.invalidate(thd);
 
-  (void)thd.locked_tables_list.reopen_tables(&thd);
+  (void)thd.locked_tables_list.reopen_tables(thd);
 
   if ((thd.locked_tables_mode == LTM_LOCK_TABLES ||
        thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {

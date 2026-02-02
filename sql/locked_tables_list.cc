@@ -285,8 +285,8 @@ void Locked_tables_list::unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
                locking.
 */
 
-bool Locked_tables_list::reopen_tables(THD *thd) {
-  Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
+bool Locked_tables_list::reopen_tables(THD &thd) {
+  Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
   size_t reopen_count = 0;
   MYSQL_LOCK *lock;
   MYSQL_LOCK *merged_lock;
@@ -298,24 +298,24 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
     To avoid problems we hide error status by installing temporary DA.
   */
   Diagnostics_area tmp_da(false);
-  thd->push_diagnostics_area(&tmp_da, false);
+  thd.push_diagnostics_area(&tmp_da, false);
 
-  for (Table_ref *table_list = m_locked_tables; table_list;
+  for (auto *table_list = m_locked_tables; table_list;
        table_list = table_list->next_global) {
     if (table_list->table) /* The table was not closed */
       continue;
 
-    /* Links into thd->open_tables upon success */
-    if (open_table(*thd, table_list, &ot_ctx)) {
-      unlink_all_closed_tables(*thd, nullptr, reopen_count);
-      thd->pop_diagnostics_area();
-      if (!thd->get_stmt_da()->is_error() && tmp_da.is_error()) {
+    /* Links into thd.open_tables upon success */
+    if (open_table(thd, table_list, &ot_ctx)) {
+      unlink_all_closed_tables(thd, nullptr, reopen_count);
+      thd.pop_diagnostics_area();
+      if (!thd.get_stmt_da()->is_error() && tmp_da.is_error()) {
         // Copy the exception condition information.
-        thd->get_stmt_da()->set_error_status(tmp_da.mysql_errno(),
-                                             tmp_da.message_text(),
-                                             tmp_da.returned_sqlstate());
+        thd.get_stmt_da()->set_error_status(tmp_da.mysql_errno(),
+                                            tmp_da.message_text(),
+                                            tmp_da.returned_sqlstate());
       }
-      thd->get_stmt_da()->copy_sql_conditions_from_da(thd, &tmp_da);
+      thd.get_stmt_da()->copy_sql_conditions_from_da(&thd, &tmp_da);
       return true;
     }
     table_list->table->pos_in_locked_tables = table_list;
@@ -326,10 +326,10 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
     m_reopen_array[reopen_count++] = table_list->table;
   }
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   if (reopen_count) {
-    thd->in_lock_tables = true;
+    thd.in_lock_tables = true;
     /*
       We re-lock all tables with mysql_lock_tables() at once rather
       than locking one table at a time because of the case
@@ -341,16 +341,15 @@ bool Locked_tables_list::reopen_tables(THD *thd) {
       works fine. Patching legacy code of thr_lock.c is risking to
       break something else.
     */
-    lock =
-        mysql_lock_tables(*thd, m_reopen_array, reopen_count, MYSQL_OPEN_REOPEN);
-    thd->in_lock_tables = false;
+    lock = mysql_lock_tables(thd, m_reopen_array, reopen_count, MYSQL_OPEN_REOPEN);
+    thd.in_lock_tables = false;
     if (lock == nullptr ||
-        (merged_lock = mysql_lock_merge(thd->lock, lock)) == nullptr) {
-      unlink_all_closed_tables(*thd, lock, reopen_count);
-      if (!thd->killed) my_error(ER_LOCK_DEADLOCK, MYF(0));
+        (merged_lock = mysql_lock_merge(thd.lock, lock)) == nullptr) {
+      unlink_all_closed_tables(thd, lock, reopen_count);
+      if (!thd.killed) my_error(ER_LOCK_DEADLOCK, MYF(0));
       return true;
     }
-    thd->lock = merged_lock;
+    thd.lock = merged_lock;
   }
   return false;
 }

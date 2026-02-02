@@ -317,7 +317,7 @@ static bool finalize_trigger_ddl(THD &thd, const char *db_name, TABLE *table,
     Ignore the return value for now. It's better to
     keep master/slave in consistent state.
   */
-  thd.locked_tables_list.reopen_tables(&thd);
+  thd.locked_tables_list.reopen_tables(thd);
   /*
     Invalidate SP-cache if trigger was created or dropped. This is needed
     because triggers may change list of pre-locking tables.
