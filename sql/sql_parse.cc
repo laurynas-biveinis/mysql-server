@@ -3917,7 +3917,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         thd.variables.option_bits &= ~(OPTION_TABLE_LOCK);
       }
       if (thd.global_read_lock.is_acquired())
-        thd.global_read_lock.unlock_global_read_lock(&thd);
+        thd.global_read_lock.unlock_global_read_lock(thd);
       if (res) goto error;
       my_ok(thd);
       break;

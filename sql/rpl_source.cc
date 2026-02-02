@@ -1235,7 +1235,7 @@ end:
   */
   if (unlock_global_read_lock) {
     assert(thd->global_read_lock.is_acquired());
-    thd->global_read_lock.unlock_global_read_lock(thd);
+    thd->global_read_lock.unlock_global_read_lock(*thd);
   }
 
   /*

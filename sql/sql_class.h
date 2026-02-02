@@ -849,7 +849,7 @@ class Global_read_lock {
         m_mdl_blocks_commits_lock(nullptr) {}
 
   bool lock_global_read_lock(THD *thd);
-  void unlock_global_read_lock(THD *thd);
+  void unlock_global_read_lock(THD &thd);
 
   /**
     Check if this connection can acquire protection against GRL and

@@ -1086,16 +1086,16 @@ bool Global_read_lock::lock_global_read_lock(THD *thd) {
   @param thd    Reference to thread.
 */
 
-void Global_read_lock::unlock_global_read_lock(THD *thd) {
+void Global_read_lock::unlock_global_read_lock(THD &thd) {
   DBUG_TRACE;
 
   assert(m_mdl_global_shared_lock && m_state);
 
   if (m_mdl_blocks_commits_lock) {
-    thd->mdl_context.release_lock(m_mdl_blocks_commits_lock);
+    thd.mdl_context.release_lock(m_mdl_blocks_commits_lock);
     m_mdl_blocks_commits_lock = nullptr;
   }
-  thd->mdl_context.release_lock(m_mdl_global_shared_lock);
+  thd.mdl_context.release_lock(m_mdl_global_shared_lock);
   m_mdl_global_shared_lock = nullptr;
   m_state = GRL_NONE;
 }

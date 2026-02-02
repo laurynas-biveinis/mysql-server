@@ -296,7 +296,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
               thd))  // Killed
       {
         /* Don't leave things in a half-locked state */
-        thd->global_read_lock.unlock_global_read_lock(thd);
+        thd->global_read_lock.unlock_global_read_lock(*thd);
         return true;
       }
     } else {

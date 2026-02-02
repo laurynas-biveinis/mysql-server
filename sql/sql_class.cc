@@ -1360,7 +1360,7 @@ void THD::cleanup(void) {
 
   /* Release the global read lock, if acquired. */
   if (global_read_lock.is_acquired())
-    global_read_lock.unlock_global_read_lock(this);
+    global_read_lock.unlock_global_read_lock(*this);
 
   mysql_ull_cleanup(*this);
   /*
