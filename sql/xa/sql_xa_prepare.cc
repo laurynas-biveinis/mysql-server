@@ -213,7 +213,7 @@ int process_xa_prepare(THD &thd) {
         be no-op for threads other than replication applier threads.
       */
       Commit_order_manager::wait_and_finish(thd, error);
-      gtid_state_commit_or_rollback(&thd, need_clear_owned_gtid, !error);
+      gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !error);
     });
 
     if (gtid_error) {

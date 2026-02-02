@@ -163,7 +163,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD &thd) const {
       if (tc_log == nullptr) {
         res = res || ha_commit_low(thd, /* all */ true);
         if (res) {
-          gtid_state_commit_or_rollback(&thd, true, false);
+          gtid_state_commit_or_rollback(thd, true, false);
           my_error(ER_XA_RETRY, MYF(0));
           return true;
         }
@@ -198,7 +198,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD &thd) const {
                it should be up to the user to either retry
                or rollback the transaction on their own.
              */
-            gtid_state_commit_or_rollback(&thd, true, false);
+            gtid_state_commit_or_rollback(thd, true, false);
             my_error(ER_XA_RETRY, MYF(0));
             return true;
           }
@@ -213,7 +213,7 @@ bool Sql_cmd_xa_commit::process_attached_xa_commit(THD &thd) const {
     return true;
   }
 
-  gtid_state_commit_or_rollback(&thd, need_clear_owned_gtid, !gtid_error);
+  gtid_state_commit_or_rollback(thd, need_clear_owned_gtid, !gtid_error);
   cleanup_trans_state(thd);
 
   xid_state->set_state(XID_STATE::XA_NOTR);
@@ -258,7 +258,7 @@ bool Sql_cmd_xa_commit::process_detached_xa_commit(THD &thd) {
           // it should be up to the user to either retry
           // or rollback the transaction on their own.
           this->m_result = true;
-          gtid_state_commit_or_rollback(&thd, true, false);
+          gtid_state_commit_or_rollback(thd, true, false);
           my_error(ER_XA_RETRY, MYF(0));
           break;
         }

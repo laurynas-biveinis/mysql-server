@@ -4327,13 +4327,13 @@ bool gtid_reacquire_ownership_if_anonymous(THD &thd);
                    they are rolled back.
 */
 
-inline void gtid_state_commit_or_rollback(THD *thd, bool needs_to,
+inline void gtid_state_commit_or_rollback(THD &thd, bool needs_to,
                                           bool do_commit) {
   if (needs_to) {
     if (do_commit)
-      gtid_state->update_on_commit(*thd);
+      gtid_state->update_on_commit(thd);
     else
-      gtid_state->update_on_rollback(*thd);
+      gtid_state->update_on_rollback(thd);
   }
 }
 
