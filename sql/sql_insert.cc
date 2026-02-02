@@ -2797,7 +2797,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
   */
   const size_t select_field_count = CountVisibleFields(items);
   if (mysql_create_table_no_lock(
-          &thd, create_table->db, create_table->table_name, create_info,
+          thd, create_table->db, create_table->table_name, create_info,
           alter_info, select_field_count, true, nullptr, post_ddl_ht)) {
     return nullptr;
   }

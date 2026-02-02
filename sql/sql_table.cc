@@ -9995,7 +9995,7 @@ static void warn_on_deprecated_zerofill(THD &thd,
   Simple wrapper around create_table_impl() to be used
   in various version of CREATE TABLE statement.
 */
-bool mysql_create_table_no_lock(THD *thd, const char *db,
+bool mysql_create_table_no_lock(THD &thd, const char *db,
                                 const char *table_name,
                                 HA_CREATE_INFO *create_info,
                                 Alter_info *alter_info, uint select_field_count,
@@ -10009,7 +10009,7 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
   char path[FN_REFLEN + 1];
 
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
-    build_tmptable_filename(*thd, path, sizeof(path));
+    build_tmptable_filename(thd, path, sizeof(path));
   else {
     bool was_truncated;
     const char *alias = table_case_name(create_info, table_name);
@@ -10032,10 +10032,10 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
 
   // Check if the schema exists. We must make sure the schema is released
   // and unlocked in the right order.
-  dd::Schema_MDL_locker mdl_locker(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker mdl_locker(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
-  if (mdl_locker.ensure_locked(db) || thd->dd_client()->acquire(db, &schema)) {
+  if (mdl_locker.ensure_locked(db) || thd.dd_client()->acquire(db, &schema)) {
     // Error is reported by the dictionary subsystem.
     return true;
   }
@@ -10066,11 +10066,11 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
       we have a schema with default encryption enabled.
      */
     if (!create_info->encrypt_type.length && schema->default_encryption()) {
-      create_info->encrypt_type = {strmake_root(thd->mem_root, "Y", 1), 1};
+      create_info->encrypt_type = {strmake_root(thd.mem_root, "Y", 1), 1};
     }
 
     // Stop if it is invalid encryption clause, when using general tablespace.
-    if (validate_table_encryption(*thd, create_info)) return true;
+    if (validate_table_encryption(thd, create_info)) return true;
 
     // Check table encryption privilege
     if (create_info->encrypt_type.str || create_info->tablespace) {
@@ -10081,14 +10081,14 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
       const bool request_type = dd::is_encrypted(create_info->encrypt_type);
       if (schema->default_encryption() != request_type) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(*thd)) {
+          if (check_table_encryption_admin_access(thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }
         } else if (schema->default_encryption() && !request_type) {
-          push_warning(thd, Sql_condition::SL_WARNING,
+          push_warning(&thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                       ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                       ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }
       }
     }
@@ -10096,18 +10096,18 @@ bool mysql_create_table_no_lock(THD *thd, const char *db,
 
   // Only needed for CREATE TABLE LIKE / SELECT, as warnings for
   // pure CREATE TABLE is reported in the parser.
-  if (!thd->lex->query_block->field_list_is_empty()) {
+  if (!thd.lex->query_block->field_list_is_empty()) {
     for (const Create_field &sql_field : alter_info->create_list) {
-      warn_on_deprecated_float_precision(*thd, sql_field);
-      warn_on_deprecated_float_unsigned(*thd, sql_field);
-      warn_on_deprecated_zerofill(*thd, sql_field);
+      warn_on_deprecated_float_precision(thd, sql_field);
+      warn_on_deprecated_float_unsigned(thd, sql_field);
+      warn_on_deprecated_zerofill(thd, sql_field);
     }
   }
 
-  if (thd->is_plugin_fake_ddl()) no_ha_table = true;
+  if (thd.is_plugin_fake_ddl()) no_ha_table = true;
 
   return create_table_impl(
-      *thd, *schema, db, table_name, table_name, path, create_info, alter_info,
+      thd, *schema, db, table_name, table_name, path, create_info, alter_info,
       false, select_field_count, find_parent_keys, no_ha_table, false, is_trans,
       &not_used_1, &not_used_2, Alter_info::ENABLE, &not_used_3, &not_used_4,
       nullptr, 0, nullptr, 0, &not_used_5, post_ddl_ht);
@@ -11025,7 +11025,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
   }
 
   result = mysql_create_table_no_lock(
-      thd, create_table->db, create_table->table_name, create_info, alter_info,
+      *thd, create_table->db, create_table->table_name, create_info, alter_info,
       0,
       /*
         We don't need to find parent keys for
@@ -11903,7 +11903,7 @@ bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,
   }
 
   if (mysql_create_table_no_lock(
-          thd, table->db, table->table_name, &local_create_info,
+          *thd, table->db, table->table_name, &local_create_info,
           &local_alter_info, 0,
           false,  // No FKs, no need to lookup parent keys
           &is_trans, &post_ddl_ht))
