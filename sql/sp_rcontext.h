@@ -86,7 +86,7 @@ class sp_rcontext {
   ///                         (for stored functions only).
   ///
   /// @return valid sp_rcontext object or NULL in case of OOM-error.
-  static sp_rcontext *create(THD *thd, const sp_pcontext *root_parsing_ctx,
+  static sp_rcontext *create(THD &thd, const sp_pcontext *root_parsing_ctx,
                              Field *return_value_fld);
 
   ~sp_rcontext();
@@ -316,7 +316,7 @@ class sp_rcontext {
   /// @param thd Thread handle.
   ///
   /// @return error flag: false on success, true in case of failure.
-  bool alloc_arrays(THD *thd);
+  bool alloc_arrays(THD &thd);
 
   /// Create and initialize a table to store SP-variables.
   ///
@@ -325,7 +325,7 @@ class sp_rcontext {
   /// @return error flag.
   /// @retval false on success.
   /// @retval true on error.
-  bool init_var_table(THD *thd);
+  bool init_var_table(THD &thd);
 
   /// Create and initialize an Item-adapter (Item_field) for each SP-var field.
   ///
@@ -334,7 +334,7 @@ class sp_rcontext {
   /// @return error flag.
   /// @retval false on success.
   /// @retval true on error.
-  bool init_var_items(THD *thd);
+  bool init_var_items(THD &thd);
 
   /// Create an instance of appropriate Item_cache class depending on the
   /// specified type in the callers arena.
@@ -346,7 +346,7 @@ class sp_rcontext {
   /// @param item  Item to get the expression type.
   ///
   /// @return Pointer to valid object on success, or NULL in case of error.
-  Item_cache *create_case_expr_holder(THD *thd, const Item *item) const;
+  Item_cache *create_case_expr_holder(THD &thd, const Item *item) const;
 
   bool set_variable(THD &thd, bool standalone, Field *field, Item **value);
 

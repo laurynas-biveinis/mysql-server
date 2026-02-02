@@ -2674,7 +2674,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
   thd.swap_query_arena(call_arena, &backup_arena);
 
   auto *const trigger_runtime_ctx =
-      sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
+      sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
 
   if (!trigger_runtime_ctx) {
     err_status = true;
@@ -2787,7 +2787,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
   thd.swap_query_arena(call_arena, &backup_arena);
 
   auto *const func_runtime_ctx =
-      sp_rcontext::create(&thd, m_root_parsing_ctx, return_value_fld);
+      sp_rcontext::create(thd, m_root_parsing_ctx, return_value_fld);
 
   if (!func_runtime_ctx) {
     thd.swap_query_arena(backup_arena, &call_arena);
@@ -2994,7 +2994,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
   if (!parent_sp_runtime_ctx) {
     // Create a temporary old context. We need it to pass OUT-parameter values.
     parent_sp_runtime_ctx =
-        sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
+        sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
 
     if (!parent_sp_runtime_ctx) return true;
 
@@ -3006,7 +3006,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
   }
 
   auto *const proc_runtime_ctx =
-      sp_rcontext::create(&thd, m_root_parsing_ctx, nullptr);
+      sp_rcontext::create(thd, m_root_parsing_ctx, nullptr);
 
   if (proc_runtime_ctx == nullptr) {
     thd.sp_runtime_ctx = sp_runtime_ctx_saved;

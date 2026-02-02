@@ -79,10 +79,10 @@ sp_rcontext::~sp_rcontext() {
   // They are allocated in mem roots and will be freed accordingly.
 }
 
-sp_rcontext *sp_rcontext::create(THD *thd, const sp_pcontext *root_parsing_ctx,
+sp_rcontext *sp_rcontext::create(THD &thd, const sp_pcontext *root_parsing_ctx,
                                  Field *return_value_fld) {
-  sp_rcontext *ctx = new (thd->mem_root)
-      sp_rcontext(root_parsing_ctx, return_value_fld, thd->in_sub_stmt);
+  auto *ctx = new (thd.mem_root)
+      sp_rcontext(root_parsing_ctx, return_value_fld, thd.in_sub_stmt);
 
   if (!ctx) return nullptr;
 
@@ -95,24 +95,24 @@ sp_rcontext *sp_rcontext::create(THD *thd, const sp_pcontext *root_parsing_ctx,
   return ctx;
 }
 
-bool sp_rcontext::alloc_arrays(THD *thd) {
+bool sp_rcontext::alloc_arrays(THD &thd) {
   {
     const size_t n = m_root_parsing_ctx->max_cursor_index();
     m_cstack.reset(
-        static_cast<sp_cursor **>(thd->alloc(n * sizeof(sp_cursor *))), n);
+        static_cast<sp_cursor **>(thd.alloc(n * sizeof(sp_cursor *))), n);
   }
 
   {
     const size_t n = m_root_parsing_ctx->get_num_case_exprs();
     m_case_expr_holders.reset(
-        static_cast<Item_cache **>(thd->mem_calloc(n * sizeof(Item_cache *))),
+        static_cast<Item_cache **>(thd.mem_calloc(n * sizeof(Item_cache *))),
         n);
   }
 
   return !m_cstack.array() || !m_case_expr_holders.array();
 }
 
-bool sp_rcontext::init_var_table(THD *thd) {
+bool sp_rcontext::init_var_table(THD &thd) {
   List<Create_field> field_def_lst;
 
   if (!m_root_parsing_ctx->max_var_index()) return false;
@@ -121,7 +121,7 @@ bool sp_rcontext::init_var_table(THD *thd) {
 
   assert(field_def_lst.elements == m_root_parsing_ctx->max_var_index());
 
-  if (!(m_var_table = create_tmp_table_from_fields(*thd, field_def_lst)))
+  if (!(m_var_table = create_tmp_table_from_fields(thd, field_def_lst)))
     return true;
 
   m_var_table->copy_blobs = true;
@@ -130,10 +130,10 @@ bool sp_rcontext::init_var_table(THD *thd) {
   return false;
 }
 
-bool sp_rcontext::init_var_items(THD *thd) {
+bool sp_rcontext::init_var_items(THD &thd) {
   const uint num_vars = m_root_parsing_ctx->max_var_index();
 
-  m_var_items.reset(static_cast<Item **>(thd->alloc(num_vars * sizeof(Item *))),
+  m_var_items.reset(static_cast<Item **>(thd.alloc(num_vars * sizeof(Item *))),
                     num_vars);
 
   if (!m_var_items.array()) return true;
@@ -412,16 +412,16 @@ bool sp_rcontext::set_variable(THD &thd, bool standalone, Field *field,
   return sp_eval_expr(thd, standalone, field, value);
 }
 
-Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
+Item_cache *sp_rcontext::create_case_expr_holder(THD &thd,
                                                  const Item *item) const {
   Item_cache *holder;
   Query_arena backup_arena;
 
-  thd->swap_query_arena(*thd->sp_runtime_ctx->callers_arena, &backup_arena);
+  thd.swap_query_arena(*thd.sp_runtime_ctx->callers_arena, &backup_arena);
 
   holder = Item_cache::get_cache(item);
 
-  thd->swap_query_arena(backup_arena, thd->sp_runtime_ctx->callers_arena);
+  thd.swap_query_arena(backup_arena, thd.sp_runtime_ctx->callers_arena);
 
   return holder;
 }
@@ -436,7 +436,7 @@ bool sp_rcontext::set_case_expr(THD &thd, bool standalone, int case_expr_id,
       m_case_expr_holders[case_expr_id]->result_type() !=
           case_expr_item->result_type()) {
     m_case_expr_holders[case_expr_id] =
-        create_case_expr_holder(&thd, case_expr_item);
+        create_case_expr_holder(thd, case_expr_item);
   }
 
   m_case_expr_holders[case_expr_id]->store(case_expr_item);
