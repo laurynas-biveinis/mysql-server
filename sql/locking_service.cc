@@ -164,9 +164,9 @@ int release_locking_service_locks(MYSQL_THD opaque_thd,
   return 0;
 }
 
-void release_all_locking_service_locks(THD *thd) {
+void release_all_locking_service_locks(THD &thd) {
   Release_all_locking_service_locks lock_visitor;
-  thd->mdl_context.release_locks(&lock_visitor);
+  thd.mdl_context.release_locks(&lock_visitor);
 }
 
 /*

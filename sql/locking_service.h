@@ -71,6 +71,6 @@ int release_locking_service_locks(MYSQL_THD opaque_thd,
 
   @param thd             Thread handle.
 */
-void release_all_locking_service_locks(THD *thd);
+void release_all_locking_service_locks(THD &thd);
 
 #endif /* LOCKING_SERVICE_INCLUDED */

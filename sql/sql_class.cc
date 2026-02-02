@@ -1366,7 +1366,7 @@ void THD::cleanup(void) {
   /*
     All locking service locks must be released on disconnect.
   */
-  release_all_locking_service_locks(this);
+  release_all_locking_service_locks(*this);
 
   /*
     If Backup Lock was acquired it must be released on disconnect.
