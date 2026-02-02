@@ -1014,7 +1014,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
 
     thd.pop_internal_handler();
 
-    fk_invalidator.invalidate(&thd);
+    fk_invalidator.invalidate(thd);
 
     /*
       Now we can try removing database directory.

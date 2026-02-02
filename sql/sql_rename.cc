@@ -402,7 +402,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
         Don't try to invalidate foreign key parents on error,
         as we might miss necessary locks on them.
       */
-      fk_invalidator.invalidate(&thd);
+      fk_invalidator.invalidate(thd);
     }
   }
 
@@ -851,7 +851,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
             rename which follows chain of atomic renames which might have
             added pending invalidation requests to invalidator.
         */
-        fk_invalidator->invalidate(&thd);
+        fk_invalidator->invalidate(thd);
       }
 
       break;

@@ -3254,7 +3254,7 @@ bool Query_result_create::send_eof(THD *thd) {
                                               query_table->table_name);
     }
 
-    fk_invalidator.invalidate(thd);
+    fk_invalidator.invalidate(*thd);
   }
   return error;
 }

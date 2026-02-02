@@ -149,7 +149,7 @@ class Foreign_key_parents_invalidator {
   // The mark_for_reopen_if_added member function updates the
   // corresponding Parent_map entry if necessary in this situation.
   void mark_for_reopen_if_added(const char *db_name, const char *table_name);
-  void invalidate(THD *thd);
+  void invalidate(THD &thd);
   const Parent_map &parents() const { return m_parent_map; }
   bool is_empty() const { return m_parent_map.empty(); }
   void clear() { m_parent_map.clear(); }

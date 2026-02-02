@@ -1537,19 +1537,19 @@ void Foreign_key_parents_invalidator::mark_for_reopen_if_added(
   }
 }
 
-void Foreign_key_parents_invalidator::invalidate(THD *thd) {
+void Foreign_key_parents_invalidator::invalidate(THD &thd) {
   for (auto parent_it : m_parent_map) {
     if (parent_it.second.second ==
         enum_invalidation_type::INVALIDATE_AND_CLOSE_TABLE) {
       // Invalidate Table and Table Definition Caches too.
-      mysql_ha_flush_table(*thd, parent_it.first.first.c_str(),
+      mysql_ha_flush_table(thd, parent_it.first.first.c_str(),
                            parent_it.first.second.c_str());
-      close_all_tables_for_name(*thd, parent_it.first.first.c_str(),
+      close_all_tables_for_name(thd, parent_it.first.first.c_str(),
                                 parent_it.first.second.c_str(), false);
     } else {
       assert(parent_it.second.second ==
              enum_invalidation_type::INVALIDATE_AND_MARK_FOR_REOPEN);
-      tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE,
+      tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN_AND_INVALIDATE_SHARE,
                        parent_it.first.first.c_str(),
                        parent_it.first.second.c_str(), false);
     }
@@ -1560,13 +1560,13 @@ void Foreign_key_parents_invalidator::invalidate(THD *thd) {
       commit. For now, we use an error handler.
     */
     Dummy_error_handler error_handler;
-    thd->push_internal_handler(&error_handler);
+    thd.push_internal_handler(&error_handler);
     bool ignored [[maybe_unused]];
-    ignored = thd->dd_client()->invalidate(parent_it.first.first.c_str(),
-                                           parent_it.first.second.c_str());
+    ignored = thd.dd_client()->invalidate(parent_it.first.first.c_str(),
+                                          parent_it.first.second.c_str());
     DBUG_EXECUTE_IF("fail_while_invalidating_fk_parents",
                     { my_error(ER_LOCK_DEADLOCK, MYF(0)); });
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
 
     // And storage engine internal dictionary cache as well.
 #ifdef DISABLED_UNTIL_WL9533
@@ -3723,7 +3723,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
       supporting foreign keys is already committed at this point.
       So we can invalidate cache entries for parent tables.
     */
-    fk_invalidator->invalidate(thd);
+    fk_invalidator->invalidate(*thd);
   }
 
   /*
@@ -11230,7 +11230,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
         Don't try to invalidate on error as it might be caused by
         failure to acquire locks needed for invalidation.
       */
-      fk_invalidator.invalidate(thd);
+      fk_invalidator.invalidate(*thd);
     }
   }
 
@@ -16924,7 +16924,7 @@ static bool simple_rename_or_index_change(
     if (!error && atomic_ddl)
       error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
 
-    if (!error) fk_invalidator.invalidate(thd);
+    if (!error) fk_invalidator.invalidate(*thd);
   }
 
   if (error) {
@@ -19172,7 +19172,7 @@ end_inplace_noop:
 
 end_inplace:
 
-  fk_invalidator.invalidate(thd);
+  fk_invalidator.invalidate(*thd);
 
   if (alter_ctx.is_table_renamed())
     thd->locked_tables_list.rename_locked_table(
@@ -19318,7 +19318,7 @@ err_with_mdl:
     objects for parent tables to avoid creating discrepancy between
     data-dictionary and cache contents.
   */
-  if (invalidate_fk_parents_on_error) fk_invalidator.invalidate(thd);
+  if (invalidate_fk_parents_on_error) fk_invalidator.invalidate(*thd);
 
   (void)thd->locked_tables_list.reopen_tables(thd);
 
