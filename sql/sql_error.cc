@@ -449,7 +449,7 @@ void Diagnostics_area::set_ok_status(ulonglong affected_rows,
   m_status = DA_OK;
 }
 
-void Diagnostics_area::set_eof_status(THD *thd) {
+void Diagnostics_area::set_eof_status(THD &thd) {
   DBUG_TRACE;
   assert_not_set(DA_EOF);
 
@@ -465,13 +465,13 @@ void Diagnostics_area::set_eof_status(THD *thd) {
     anyway.
   */
   m_last_statement_cond_count =
-      (thd->sp_runtime_ctx ? 0 : current_statement_cond_count());
+      (thd.sp_runtime_ctx ? 0 : current_statement_cond_count());
 
   m_status = DA_EOF;
 }
 
-void Diagnostics_area::set_error_status(THD *thd, uint mysql_errno) {
-  set_error_status(mysql_errno, ER_THD_NONCONST(thd, mysql_errno),
+void Diagnostics_area::set_error_status(THD &thd, uint mysql_errno) {
+  set_error_status(mysql_errno, ER_THD_NONCONST(&thd, mysql_errno),
                    mysql_errno_to_sqlstate(mysql_errno));
 }
 

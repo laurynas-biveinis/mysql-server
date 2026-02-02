@@ -2998,27 +2998,27 @@ int ha_federated::real_query(const char *query, size_t length) {
   DBUG_EXECUTE_IF("bug33500956_simulate_out_of_order",
                   DBUG_SET("-d,bug33500956_simulate_out_of_order");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_PACKETS_OUT_OF_ORDER);
+                      *current_thd, ER_NET_PACKETS_OUT_OF_ORDER);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_read_error",
                   DBUG_SET("-d,bug33500956_simulate_read_error");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_READ_ERROR);
+                      *current_thd, ER_NET_READ_ERROR);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_read_interrupted",
                   DBUG_SET("-d,bug33500956_simulate_read_interrupted");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_READ_INTERRUPTED);
+                      *current_thd, ER_NET_READ_INTERRUPTED);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_write_error",
                   DBUG_SET("-d,bug33500956_simulate_write_error");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_ERROR_ON_WRITE);
+                      *current_thd, ER_NET_ERROR_ON_WRITE);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
   DBUG_EXECUTE_IF("bug33500956_simulate_write_interrupted",
                   DBUG_SET("-d,bug33500956_simulate_write_interrupted");
                   current_thd->get_stmt_da()->set_error_status(
-                      current_thd, ER_NET_WRITE_INTERRUPTED);
+                      *current_thd, ER_NET_WRITE_INTERRUPTED);
                   mysql->net.last_errno = CR_SERVER_LOST; rc = 1;);
 
   // reconnect and retry on timeout

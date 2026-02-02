@@ -325,7 +325,7 @@ class Diagnostics_area {
 
     @param thd  Thread context.
   */
-  void set_eof_status(THD *thd);
+  void set_eof_status(THD &thd);
 
   /**
     Set ERROR status in the Diagnostics Area. This function should be used to
@@ -335,7 +335,7 @@ class Diagnostics_area {
     @param thd              Thread handle
     @param mysql_errno      SQL-condition error number
   */
-  void set_error_status(THD *thd, uint mysql_errno);
+  void set_error_status(THD &thd, uint mysql_errno);
 
   /**
     Set ERROR status in the Diagnostics Area.

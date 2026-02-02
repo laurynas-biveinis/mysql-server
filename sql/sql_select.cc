@@ -1025,11 +1025,11 @@ bool optimize_secondary_engine(THD &thd) {
       (thd.lex->can_execute_only_in_secondary_engine() ||
        SecondaryEngineCallPrePrepareHook(thd, *retry_engine))) {
     DBUG_EXECUTE_IF("emulate_user_query_kill", {
-      thd.get_stmt_da()->set_error_status(&thd, ER_QUERY_INTERRUPTED);
+      thd.get_stmt_da()->set_error_status(thd, ER_QUERY_INTERRUPTED);
       return true;
     });
     thd.get_stmt_da()->reset_diagnostics_area();
-    thd.get_stmt_da()->set_error_status(&thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
+    thd.get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_SECONDARY_ENGINE);
 
     return true;
   }
@@ -1045,7 +1045,7 @@ bool optimize_secondary_engine(THD &thd) {
     // performance.
     thd.lex->m_sql_cmd->set_optional_transform_prepared(false);
     thd.get_stmt_da()->reset_diagnostics_area();
-    thd.get_stmt_da()->set_error_status(&thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
+    thd.get_stmt_da()->set_error_status(thd, ER_PREPARE_FOR_PRIMARY_ENGINE);
     return true;
   }
 
