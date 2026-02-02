@@ -10612,7 +10612,7 @@ bool adjust_fk_children_after_parent_def_change(
   @retval operation outcome, false if no error.
 */
 static bool check_fk_children_after_parent_def_change(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     handlerton *hton, const dd::Table *old_parent_table_def,
     const dd::Table *new_parent_table_def, Alter_info *parent_alter_info) {
   for (const dd::Foreign_key_parent *parent_fk :
@@ -10627,7 +10627,7 @@ static bool check_fk_children_after_parent_def_change(
       continue;
 
     if (adjust_fk_child_after_parent_def_change(
-            *thd, true,  // Check only.
+            thd, true,  // Check only.
             /*
               Allow charset discrepancies between child and parent columns
               in FOREIGN_KEY_CHECKS=0 mode. This provides a way to change
@@ -10639,7 +10639,7 @@ static bool check_fk_children_after_parent_def_change(
               new foreign key using CREATE/ALTER TABLE or adding new parent
               for existing orphan foreign key using CREATE/RENAME TABLE.
             */
-            !(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS),
+            !(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS),
             parent_fk->child_schema_name().c_str(),
             parent_fk->child_table_name().c_str(), parent_table_db,
             parent_table_name, hton, new_parent_table_def, parent_alter_info,
@@ -10666,12 +10666,12 @@ static bool check_fk_children_after_parent_def_change(
   @retval operation outcome, false if no error.
 */
 static bool check_fk_children_after_parent_def_change(
-    THD *thd, const char *parent_table_db, const char *parent_table_name,
+    THD &thd, const char *parent_table_db, const char *parent_table_name,
     const char *old_parent_table_db, const char *old_parent_table_name,
     handlerton *hton, const dd::Table *parent_table_def) {
   Normalized_fk_children fk_children;
   if (fetch_fk_children_uncached_uncommitted_normalized(
-          *thd, parent_table_db, parent_table_name,
+          thd, parent_table_db, parent_table_name,
           ha_resolve_storage_engine_name(hton), &fk_children))
     return true;
 
@@ -10704,7 +10704,7 @@ static bool check_fk_children_after_parent_def_change(
     }
 
     if (adjust_fk_child_after_parent_def_change(
-            *thd, true,  // Check only.
+            thd, true,  // Check only.
             true,       // Check that charsets match.
             schema_name, table_name, parent_table_db, parent_table_name, hton,
             parent_table_def, nullptr, nullptr))
@@ -18311,19 +18311,19 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       assert(old_table_def->foreign_key_parents().size() == 0);
 
       if (check_fk_children_after_parent_def_change(
-              thd, table_list->db, table_list->table_name, nullptr, nullptr,
+              *thd, table_list->db, table_list->table_name, nullptr, nullptr,
               new_db_type, table_def))
         goto err_new_table_cleanup;
     } else {
       if (check_fk_children_after_parent_def_change(
-              thd, table_list->db, table_list->table_name, new_db_type,
+              *thd, table_list->db, table_list->table_name, new_db_type,
               old_table_def, table_def, alter_info))
         goto err_new_table_cleanup;
     }
 
     if (alter_ctx.is_table_renamed() &&
         check_fk_children_after_parent_def_change(
-            thd, alter_ctx.new_db, alter_ctx.new_alias, table_list->db,
+            *thd, alter_ctx.new_db, alter_ctx.new_alias, table_list->db,
             table_list->table_name, new_db_type, table_def))
       goto err_new_table_cleanup;
   }
