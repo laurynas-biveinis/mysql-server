@@ -1904,14 +1904,14 @@ class Drop_tables_ctx {
     return gtid_and_table_groups_state == GTID_SINGLE_TABLE_GROUP;
   }
 
-  bool drop_tmp_tables(THD *thd, bool trans_tables) {
+  bool drop_tmp_tables(THD &thd, bool trans_tables) {
     const auto table_list =
         trans_tables ? tmp_trans_tables : tmp_non_trans_tables;
     for (auto *tr : table_list) {
       auto *table = tr->table;
       if (table->s->has_secondary_engine()) {
         if (secondary_engine_unload_table_inner(
-                *thd, table->s->db.str, table->s->path.str,
+                thd, table->s->db.str, table->s->path.str,
                 table->s->secondary_engine, false, false)) {
           return true;
         }
@@ -1924,9 +1924,9 @@ class Drop_tables_ctx {
         OTOH it is unlikely that we have many temporary tables to drop
         so being immune to KILL is not that horrible in most cases.
       */
-      drop_temporary_table(*thd, tr);
+      drop_temporary_table(thd, tr);
     }
-    thd->get_transaction()->mark_dropped_temp_table(Transaction_ctx::STMT);
+    thd.get_transaction()->mark_dropped_temp_table(Transaction_ctx::STMT);
     return false;
   }
 };
@@ -3740,7 +3740,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
     should be binlogged as part of transaction.
   */
   if (drop_ctx.has_tmp_non_trans_tables()) {
-    if (drop_ctx.drop_tmp_tables(thd, false)) {
+    if (drop_ctx.drop_tmp_tables(*thd, false)) {
       return true;
     }
   }
@@ -3839,7 +3839,7 @@ bool mysql_rm_table_no_locks(THD *thd, Table_ref *tables, bool if_exists,
   }
 
   if (drop_ctx.has_tmp_trans_tables()) {
-    if (drop_ctx.drop_tmp_tables(thd, true)) {
+    if (drop_ctx.drop_tmp_tables(*thd, true)) {
       return true;
     }
   }
