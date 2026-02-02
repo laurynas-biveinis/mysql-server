@@ -7273,7 +7273,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
   @retval true if error (error reported), false otherwise.
 */
 static bool prepare_preexisting_self_ref_foreign_key(
-    THD *thd, HA_CREATE_INFO *create_info, Alter_info *alter_info,
+    THD &thd, HA_CREATE_INFO *create_info, Alter_info *alter_info,
     KEY *key_info, uint key_count, const KEY *supporting_key,
     const dd::Table *existing_fks_table, FOREIGN_KEY *fk,
     const Prealloced_array<Create_field *, 1> &referencing_fields) {
@@ -7313,7 +7313,7 @@ static bool prepare_preexisting_self_ref_foreign_key(
       */
       if (!create_info->db_type->check_fk_column_compat(
               &child_column_type, &parent_column_type,
-              !(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS))) {
+              !(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS))) {
         my_error(ER_FK_INCOMPATIBLE_COLUMNS, MYF(0), fk->key_part[j].str,
                  fk->fk_key_part[j].str, fk->name);
         return true;
@@ -7325,7 +7325,7 @@ static bool prepare_preexisting_self_ref_foreign_key(
     Check that foreign key still has matching parent key and adjust
     DD.UNIQUE_CONSTRAINT_NAME accordingly.
   */
-  if (prepare_self_ref_fk_parent_key(*thd, create_info->db_type, alter_info,
+  if (prepare_self_ref_fk_parent_key(thd, create_info->db_type, alter_info,
                                      key_info, key_count, supporting_key,
                                      existing_fks_table, fk))
     return true;
@@ -7357,7 +7357,7 @@ static bool prepare_preexisting_self_ref_foreign_key(
   @retval true if error (error reported), false otherwise.
 */
 static bool prepare_preexisting_foreign_key(
-    THD *thd, HA_CREATE_INFO *create_info, Alter_info *alter_info,
+    THD &thd, HA_CREATE_INFO *create_info, Alter_info *alter_info,
     const char *schema_name, const char *table_name, KEY *key_info,
     uint key_count, const dd::Table *existing_fks_table, FOREIGN_KEY *fk) {
   Create_field *sql_field;
@@ -7475,13 +7475,13 @@ static bool prepare_preexisting_foreign_key(
     */
     if (create_info->db_type->check_fk_column_compat) {
       const dd::Table *parent_table_def = nullptr;
-      if (thd->dd_client()->acquire(fk->ref_db.str, fk->ref_table.str,
+      if (thd.dd_client()->acquire(fk->ref_db.str, fk->ref_table.str,
                                     &parent_table_def))
         return true;
 
-      handlerton *parent_hton = nullptr;
+      auto *parent_hton = static_cast<handlerton *>(nullptr);
       if (parent_table_def != nullptr &&
-          dd::table_storage_engine(*thd, parent_table_def, &parent_hton))
+          dd::table_storage_engine(thd, parent_table_def, &parent_hton))
         return true;
 
       if (parent_table_def != nullptr && create_info->db_type == parent_hton) {
@@ -7511,7 +7511,7 @@ static bool prepare_preexisting_foreign_key(
           */
           if (!create_info->db_type->check_fk_column_compat(
                   &child_column_type, &parent_column_type,
-                  !(thd->variables.option_bits &
+                  !(thd.variables.option_bits &
                     OPTION_NO_FOREIGN_KEY_CHECKS))) {
             my_error(ER_FK_INCOMPATIBLE_COLUMNS, MYF(0), fk->key_part[j].str,
                      ref_column_name, fk->name);
@@ -8621,7 +8621,7 @@ bool mysql_prepare_create_table(
   for (FOREIGN_KEY *fk = *fk_key_info_buffer;
        fk < (*fk_key_info_buffer) + existing_fks_count; fk++) {
     if (prepare_preexisting_foreign_key(
-            thd, create_info, alter_info, error_schema_name, error_table_name,
+            *thd, create_info, alter_info, error_schema_name, error_table_name,
             *key_info_buffer, *key_count, existing_fks_table, fk))
       return true;
   }
