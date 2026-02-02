@@ -8275,7 +8275,7 @@ static bool column_exists_in_create_list(const char *column_name,
 
 // Prepares the table and key structures for table creation.
 bool mysql_prepare_create_table(
-    THD *thd, const char *error_schema_name, const char *error_table_name,
+    THD &thd, const char *error_schema_name, const char *error_table_name,
     HA_CREATE_INFO *create_info, Alter_info *alter_info, handler *file,
     bool is_partitioned, KEY **key_info_buffer, uint *key_count,
     FOREIGN_KEY **fk_key_info_buffer, uint *fk_key_count,
@@ -8334,7 +8334,7 @@ bool mysql_prepare_create_table(
   }
 
   if (validate_comment_length(
-          *thd, create_info->comment.str, &create_info->comment.length,
+          thd, create_info->comment.str, &create_info->comment.length,
           TABLE_COMMENT_MAXLEN, ER_TOO_LONG_TABLE_COMMENT, error_table_name)) {
     return true;
   }
@@ -8356,16 +8356,16 @@ bool mysql_prepare_create_table(
   if (create_info->max_rows > UINT_MAX32) {
     // Values larger than uint32_max are capped to uint32_max.
     // Emit a warning about this.
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
-                        ER_THD(thd, ER_VALUE_OUT_OF_RANGE), "max_rows",
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
+                        ER_THD(&thd, ER_VALUE_OUT_OF_RANGE), "max_rows",
                         create_info->max_rows, 0ULL, u32max, u32max);
     create_info->max_rows = UINT_MAX32;
   }
   if (create_info->min_rows > UINT_MAX32) {
     // Values larger than uint32_max are capped to uint32_max.
     // Emit a warning about this.
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
-                        ER_THD(thd, ER_VALUE_OUT_OF_RANGE), "min_rows",
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
+                        ER_THD(&thd, ER_VALUE_OUT_OF_RANGE), "min_rows",
                         create_info->min_rows, 0ULL, u32max, u32max);
     create_info->min_rows = UINT_MAX32;
   }
@@ -8391,7 +8391,7 @@ bool mysql_prepare_create_table(
   Create_field *sql_field;
   List_iterator<Create_field> it(alter_info->create_list);
   for (; (sql_field = it++); field_no++) {
-    if (prepare_create_field(*thd, error_schema_name, error_table_name,
+    if (prepare_create_field(thd, error_schema_name, error_table_name,
                              create_info, &alter_info->create_list,
                              &select_field_pos, file, sql_field, field_no))
       return true;
@@ -8415,7 +8415,7 @@ bool mysql_prepare_create_table(
       }
 
       auto *new_create_field = add_functional_index_to_create_list(
-          *thd, key, alter_info, key_part_spec, j, create_info);
+          thd, key, alter_info, key_part_spec, j, create_info);
       if (new_create_field == nullptr) {
         return true;
       }
@@ -8423,7 +8423,7 @@ bool mysql_prepare_create_table(
       // Call prepare_create_field on the Create_field that was added by
       // add_functional_index_to_create_list().
       assert(is_field_for_functional_index(new_create_field));
-      if (prepare_create_field(*thd, error_schema_name, error_table_name,
+      if (prepare_create_field(thd, error_schema_name, error_table_name,
                                create_info, &alter_info->create_list,
                                &select_field_pos, file, new_create_field,
                                ++field_no)) {
@@ -8478,14 +8478,14 @@ bool mysql_prepare_create_table(
    therefore mark it as unsafe.
   */
   if (select_field_count > 0 && auto_increment)
-    thd->lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_AUTOINC);
+    thd.lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_CREATE_SELECT_AUTOINC);
 
   /*
     Count keys and key segments.
     Also mark redundant keys to be ignored.
   */
   uint key_parts;
-  Mem_root_array<bool> redundant_keys(thd->mem_root,
+  Mem_root_array<bool> redundant_keys(thd.mem_root,
                                       alter_info->key_list.size(), false);
   if (count_keys(alter_info->key_list, key_count, &key_parts, fk_key_count,
                  &redundant_keys, file->ha_table_flags()))
@@ -8505,7 +8505,7 @@ bool mysql_prepare_create_table(
 
   if (!*key_info_buffer || !key_part_info) return true;  // Out of memory
 
-  Mem_root_array<const KEY *> keys_to_check(thd->mem_root);
+  Mem_root_array<const KEY *> keys_to_check(thd.mem_root);
   if (keys_to_check.reserve(*key_count)) return true;  // Out of memory
 
   uint key_number = 0;
@@ -8527,7 +8527,7 @@ bool mysql_prepare_create_table(
     }
 
     if (key->type != KEYTYPE_FOREIGN) {
-      if (prepare_key(*thd, error_schema_name, error_table_name, create_info,
+      if (prepare_key(thd, error_schema_name, error_table_name, create_info,
                       &alter_info->create_list, key, key_info_buffer, key_info,
                       &key_part_info, keys_to_check, key_number, file,
                       &auto_increment))
@@ -8539,13 +8539,13 @@ bool mysql_prepare_create_table(
   // If the table is created without PK, we must check if this has
   // been disabled and return error. Limit the effect of sql_require_primary_key
   // to only those SEs that can participate in replication.
-  if (!primary_key && !thd->is_dd_system_thread() &&
-      !thd->is_initialize_system_thread() &&
-      thd->lex->get_not_supported_in_primary_reason() !=
+  if (!primary_key && !thd.is_dd_system_thread() &&
+      !thd.is_initialize_system_thread() &&
+      thd.lex->get_not_supported_in_primary_reason() !=
           TEMPORARY_TABLE_CREATION &&
       (file->ha_table_flags() &
        (HA_BINLOG_ROW_CAPABLE | HA_BINLOG_STMT_CAPABLE)) != 0 &&
-      thd->variables.sql_require_primary_key) {
+      thd.variables.sql_require_primary_key) {
     my_error(ER_TABLE_WITHOUT_PK, MYF(0));
     return true;
   }
@@ -8557,7 +8557,7 @@ bool mysql_prepare_create_table(
   const KEY **dup_check_key;
   for (dup_check_key = keys_to_check.begin();
        dup_check_key != keys_to_check.end(); dup_check_key++) {
-    if (check_duplicate_key(*thd, error_schema_name, error_table_name,
+    if (check_duplicate_key(thd, error_schema_name, error_table_name,
                             *dup_check_key, *key_info_buffer, *key_count,
                             alter_info))
       return true;
@@ -8621,7 +8621,7 @@ bool mysql_prepare_create_table(
   for (FOREIGN_KEY *fk = *fk_key_info_buffer;
        fk < (*fk_key_info_buffer) + existing_fks_count; fk++) {
     if (prepare_preexisting_foreign_key(
-            *thd, create_info, alter_info, error_schema_name, error_table_name,
+            thd, create_info, alter_info, error_schema_name, error_table_name,
             *key_info_buffer, *key_count, existing_fks_table, fk))
       return true;
   }
@@ -8633,7 +8633,7 @@ bool mysql_prepare_create_table(
     Key_spec *key = alter_info->key_list[i];
 
     if (key->type == KEYTYPE_FOREIGN) {
-      if (prepare_foreign_key(*thd, create_info, alter_info, error_schema_name,
+      if (prepare_foreign_key(thd, create_info, alter_info, error_schema_name,
                               error_table_name, is_partitioned,
                               *key_info_buffer, *key_count, *fk_key_info_buffer,
                               fk_number, se_supports_fks, find_parent_keys,
@@ -8657,8 +8657,8 @@ bool mysql_prepare_create_table(
     Note that this check must be after KEYs have been created as this
     can cause the NOT_NULL_FLAG to be set.
   */
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE &&
-      !thd->variables.explicit_defaults_for_timestamp) {
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE &&
+      !thd.variables.explicit_defaults_for_timestamp) {
     it.rewind();
     while ((sql_field = it++)) {
       if (!sql_field->constant_default && !sql_field->gcol_info &&
@@ -9803,7 +9803,7 @@ static bool create_table_impl(
   if (is_whitelisted_table) thd.push_internal_handler(&error_handler);
 
   bool prepare_error = mysql_prepare_create_table(
-      &thd, db, error_table_name, create_info, alter_info, file.get(),
+      thd, db, error_table_name, create_info, alter_info, file.get(),
       (part_info != nullptr), key_info, key_count, fk_key_info, fk_key_count,
       existing_fk_info, existing_fk_count, existing_fk_table,
       fk_max_generated_name_number, select_field_count, find_parent_keys);
@@ -13635,7 +13635,7 @@ bool mysql_compare_tables(THD &thd, TABLE *table, Alter_info *alter_info,
   auto *fk_key_info_buffer = static_cast<FOREIGN_KEY *>(nullptr);
 
   /* Create the prepared information. */
-  if (mysql_prepare_create_table(&thd,
+  if (mysql_prepare_create_table(thd,
                                  "",  // Not used
                                  "",  // Not used
                                  create_info, &tmp_alter_info, table->file,

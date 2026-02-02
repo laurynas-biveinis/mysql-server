@@ -589,7 +589,7 @@ bool prepare_create_field(THD &thd, const char *error_schema_name,
 */
 
 bool mysql_prepare_create_table(
-    THD *thd, const char *error_schema_name, const char *error_table_name,
+    THD &thd, const char *error_schema_name, const char *error_table_name,
     HA_CREATE_INFO *create_info, Alter_info *alter_info, handler *file,
     bool is_partitioned, KEY **key_info_buffer, uint *key_count,
     FOREIGN_KEY **fk_key_info_buffer, uint *fk_key_count,
