@@ -2641,7 +2641,7 @@ void THD::leave_locked_tables_mode() {
       Make sure we don't release the global read lock and commit blocker
       when leaving LTM.
     */
-    global_read_lock.set_explicit_lock_duration(this);
+    global_read_lock.set_explicit_lock_duration(*this);
     /*
       Also ensure that we don't release metadata locks for open HANDLERs
       and user-level locks.

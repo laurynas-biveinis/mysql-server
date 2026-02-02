@@ -3640,10 +3640,10 @@ static bool fix_read_only(sys_var *self, THD *thd, enum_var_type) {
   read_only = opt_readonly;
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  if (thd->global_read_lock.lock_global_read_lock(thd))
+  if (thd->global_read_lock.lock_global_read_lock(*thd))
     goto end_with_mutex_unlock;
 
-  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(thd)))
+  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(*thd)))
     goto end_with_read_lock;
 
   /* Change the opt_readonly system variable, safe because the lock is held */
@@ -3700,10 +3700,10 @@ static bool fix_super_read_only(sys_var *, THD *thd, enum_var_type type) {
   super_read_only = opt_super_readonly;
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  if (thd->global_read_lock.lock_global_read_lock(thd))
+  if (thd->global_read_lock.lock_global_read_lock(*thd))
     goto end_with_mutex_unlock;
 
-  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(thd)))
+  if ((result = thd->global_read_lock.make_global_read_lock_block_commit(*thd)))
     goto end_with_read_lock;
   opt_super_readonly = new_super_read_only;
   result = false;

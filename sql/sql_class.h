@@ -848,7 +848,7 @@ class Global_read_lock {
         m_mdl_global_shared_lock(nullptr),
         m_mdl_blocks_commits_lock(nullptr) {}
 
-  bool lock_global_read_lock(THD *thd);
+  bool lock_global_read_lock(THD &thd);
   void unlock_global_read_lock(THD &thd);
 
   /**
@@ -862,9 +862,9 @@ class Global_read_lock {
     }
     return false;
   }
-  bool make_global_read_lock_block_commit(THD *thd);
+  bool make_global_read_lock_block_commit(THD &thd);
   bool is_acquired() const { return m_state != GRL_NONE; }
-  void set_explicit_lock_duration(THD *thd);
+  void set_explicit_lock_duration(THD &thd);
 
  private:
   enum_grl_state m_state;

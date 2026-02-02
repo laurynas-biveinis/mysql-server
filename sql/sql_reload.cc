@@ -280,7 +280,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
         UNLOCK TABLES
       */
       tmp_write_to_binlog = 0;
-      if (thd->global_read_lock.lock_global_read_lock(thd))
+      if (thd->global_read_lock.lock_global_read_lock(*thd))
         return true;  // Killed
       if (close_cached_tables(thd, tables,
                               ((options & REFRESH_FAST) ? false : true),
@@ -293,7 +293,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       }
 
       if (thd->global_read_lock.make_global_read_lock_block_commit(
-              thd))  // Killed
+              *thd))  // Killed
       {
         /* Don't leave things in a half-locked state */
         thd->global_read_lock.unlock_global_read_lock(*thd);

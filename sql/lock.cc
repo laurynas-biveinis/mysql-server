@@ -1046,19 +1046,19 @@ bool acquire_shared_global_read_lock(THD &thd,
   @retval True   Failure, thread was killed.
 */
 
-bool Global_read_lock::lock_global_read_lock(THD *thd) {
+bool Global_read_lock::lock_global_read_lock(THD &thd) {
   DBUG_TRACE;
 
   if (!m_state) {
     MDL_request mdl_request;
 
-    assert(!thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "",
-                                                         "", MDL_SHARED));
+    assert(!thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::GLOBAL, "", "",
+                                                        MDL_SHARED));
     MDL_REQUEST_INIT(&mdl_request, MDL_key::GLOBAL, "", "", MDL_SHARED,
                      MDL_EXPLICIT);
 
-    if (thd->mdl_context.acquire_lock(&mdl_request,
-                                      thd->variables.lock_wait_timeout)) {
+    if (thd.mdl_context.acquire_lock(&mdl_request,
+                                     thd.variables.lock_wait_timeout)) {
       return true;
     }
 
@@ -1115,7 +1115,7 @@ void Global_read_lock::unlock_global_read_lock(THD &thd) {
   @retval True   Failure, thread was killed.
 */
 
-bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
+bool Global_read_lock::make_global_read_lock_block_commit(THD &thd) {
   MDL_request mdl_request;
   DBUG_TRACE;
   /*
@@ -1127,8 +1127,7 @@ bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
   MDL_REQUEST_INIT(&mdl_request, MDL_key::COMMIT, "", "", MDL_SHARED,
                    MDL_EXPLICIT);
 
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request, thd.variables.lock_wait_timeout))
     return true;
 
   m_mdl_blocks_commits_lock = mdl_request.ticket;
@@ -1143,11 +1142,11 @@ bool Global_read_lock::make_global_read_lock_block_commit(THD *thd) {
   @param thd     Reference to thread.
 */
 
-void Global_read_lock::set_explicit_lock_duration(THD *thd) {
+void Global_read_lock::set_explicit_lock_duration(THD &thd) {
   if (m_mdl_global_shared_lock)
-    thd->mdl_context.set_lock_duration(m_mdl_global_shared_lock, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration(m_mdl_global_shared_lock, MDL_EXPLICIT);
   if (m_mdl_blocks_commits_lock)
-    thd->mdl_context.set_lock_duration(m_mdl_blocks_commits_lock, MDL_EXPLICIT);
+    thd.mdl_context.set_lock_duration(m_mdl_blocks_commits_lock, MDL_EXPLICIT);
 }
 
 /**
