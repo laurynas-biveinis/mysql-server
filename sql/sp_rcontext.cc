@@ -257,7 +257,7 @@ void sp_rcontext::exit_handler(THD &thd, sp_pcontext *target_scope) {
   thd.get_stmt_da()->reset_statement_cond_count();
 }
 
-bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
+bool sp_rcontext::handle_sql_condition(THD &thd, uint *ip,
                                        const sp_instr *cur_spi) {
   DBUG_TRACE;
 
@@ -267,13 +267,13 @@ bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
     handlers from this context are applicable: try to locate one
     in the outer scope.
   */
-  if (thd->is_fatal_sub_stmt_error && m_in_sub_stmt) return false;
+  if (thd.is_fatal_sub_stmt_error && m_in_sub_stmt) return false;
 
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   const sp_handler *found_handler = nullptr;
   Sql_condition *found_condition = nullptr;
 
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     sp_pcontext *cur_pctx = cur_spi->get_parsing_ctx();
 
     found_handler = cur_pctx->find_handler(
@@ -381,14 +381,14 @@ bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,
   m_activated_handlers.push_back(frame);
 
   /* End aborted result set. */
-  if (end_partial_result_set) thd->get_protocol()->end_partial_result_set();
+  if (end_partial_result_set) thd.get_protocol()->end_partial_result_set();
 
   /* Reset error state. */
-  thd->clear_error();
-  thd->killed = THD::NOT_KILLED;  // Some errors set thd->killed
-                                  // (e.g. "bad data").
+  thd.clear_error();
+  thd.killed = THD::NOT_KILLED;  // Some errors set thd.killed
+                                 // (e.g. "bad data").
 
-  thd->push_diagnostics_area(&frame->handler_da);
+  thd.push_diagnostics_area(&frame->handler_da);
 
   /*
     Mark current conditions so we later will know which conditions

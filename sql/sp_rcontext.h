@@ -231,7 +231,7 @@ class sp_rcontext {
   /// semantics.
   ///
   /// @retval false otherwise.
-  bool handle_sql_condition(THD *thd, uint *ip, const sp_instr *cur_spi);
+  bool handle_sql_condition(THD &thd, uint *ip, const sp_instr *cur_spi);
 
   /// Handle return from SQL-handler.
   ///

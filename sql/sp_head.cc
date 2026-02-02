@@ -2283,7 +2283,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
     if (thd.is_error()) error_num = thd.get_stmt_da()->mysql_errno();
 #endif
     if (!thd.is_fatal_error() && !thd.killed &&
-        thd.sp_runtime_ctx->handle_sql_condition(&thd, &ip, i)) {
+        thd.sp_runtime_ctx->handle_sql_condition(thd, &ip, i)) {
       err_status = false;
 #ifdef HAVE_PSI_ERROR_INTERFACE
       if (error_num) MYSQL_LOG_ERROR(error_num, PSI_ERROR_OPERATION_HANDLED);
