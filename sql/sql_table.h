@@ -546,7 +546,7 @@ void promote_first_timestamp_column(List<Create_field> *column_definitions);
   @retval true    error
 */
 
-bool prepare_create_field(THD *thd, const char *error_schema_name,
+bool prepare_create_field(THD &thd, const char *error_schema_name,
                           const char *error_table_name,
                           HA_CREATE_INFO *create_info,
                           List<Create_field> *create_list,

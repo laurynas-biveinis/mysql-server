@@ -4697,7 +4697,7 @@ static bool prepare_enum_field(THD &thd, Create_field *sql_field) {
   return false;
 }
 
-bool prepare_create_field(THD *thd, const char *error_schema_name,
+bool prepare_create_field(THD &thd, const char *error_schema_name,
                           const char *error_table_name,
                           HA_CREATE_INFO *create_info,
                           List<Create_field> *create_list,
@@ -4748,7 +4748,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
       stored procedure statement.
     */
     sql_field->constant_default =
-        sql_field->constant_default->convert_charset(thd, save_cs);
+        sql_field->constant_default->convert_charset(&thd, save_cs);
 
     if (sql_field->constant_default == nullptr) {
       /* Could not convert */
@@ -4758,9 +4758,9 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
   }
 
   if (sql_field->sql_type == MYSQL_TYPE_SET) {
-    if (prepare_set_field(*thd, sql_field)) return true;
+    if (prepare_set_field(thd, sql_field)) return true;
   } else if (sql_field->sql_type == MYSQL_TYPE_ENUM) {
-    if (prepare_enum_field(*thd, sql_field)) return true;
+    if (prepare_enum_field(thd, sql_field)) return true;
   } else if (sql_field->sql_type == MYSQL_TYPE_BIT) {
     if (file->ha_table_flags() & HA_CAN_BIT_FIELD) {
       create_info->null_bits +=
@@ -4772,7 +4772,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
 
   const bool convert_to_character_set =
       (create_info->used_fields & HA_CREATE_USED_CHARSET);
-  if (prepare_blob_field(*thd, sql_field, convert_to_character_set)) {
+  if (prepare_blob_field(thd, sql_field, convert_to_character_set)) {
     return true;
   }
 
@@ -4799,7 +4799,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
     return true;
   }
 
-  if (validate_comment_length(*thd, sql_field->comment.str,
+  if (validate_comment_length(thd, sql_field->comment.str,
                               &sql_field->comment.length, COLUMN_COMMENT_MAXLEN,
                               ER_TOO_LONG_FIELD_COMMENT, sql_field->field_name))
     return true;
@@ -4808,7 +4808,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
   // in the data dictionary.
   if (sql_field->m_srid.has_value() && sql_field->m_srid.value() != 0) {
     bool exists = false;
-    if (Srs_fetcher::srs_exists(*thd, sql_field->m_srid.value(), &exists)) {
+    if (Srs_fetcher::srs_exists(thd, sql_field->m_srid.value(), &exists)) {
       // An error has already been raised
       return true; /* purecov: deadcode */
     }
@@ -4919,7 +4919,7 @@ bool prepare_create_field(THD *thd, const char *error_schema_name,
        create_info->row_type != ROW_TYPE_FIXED))
     create_info->table_options |= HA_OPTION_PACK_RECORD;
 
-  if (prepare_pack_create_field(*thd, sql_field, file->ha_table_flags()))
+  if (prepare_pack_create_field(thd, sql_field, file->ha_table_flags()))
     return true;
 
   return false;
@@ -8391,7 +8391,7 @@ bool mysql_prepare_create_table(
   Create_field *sql_field;
   List_iterator<Create_field> it(alter_info->create_list);
   for (; (sql_field = it++); field_no++) {
-    if (prepare_create_field(thd, error_schema_name, error_table_name,
+    if (prepare_create_field(*thd, error_schema_name, error_table_name,
                              create_info, &alter_info->create_list,
                              &select_field_pos, file, sql_field, field_no))
       return true;
@@ -8423,7 +8423,7 @@ bool mysql_prepare_create_table(
       // Call prepare_create_field on the Create_field that was added by
       // add_functional_index_to_create_list().
       assert(is_field_for_functional_index(new_create_field));
-      if (prepare_create_field(thd, error_schema_name, error_table_name,
+      if (prepare_create_field(*thd, error_schema_name, error_table_name,
                                create_info, &alter_info->create_list,
                                &select_field_pos, file, new_create_field,
                                ++field_no)) {
