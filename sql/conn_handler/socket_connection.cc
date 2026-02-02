@@ -174,7 +174,7 @@ class Channel_info_local_socket : public Channel_info {
     THD *thd = Channel_info::create_thd();
 
     if (thd != nullptr) {
-      init_net_server_extension(thd);
+      init_net_server_extension(*thd);
       thd->security_context()->set_host_ptr(my_localhost, strlen(my_localhost));
     }
     return thd;
@@ -247,7 +247,7 @@ class Channel_info_tcpip_socket : public Channel_info {
 
     if (thd != nullptr) {
       thd->set_admin_connection(m_is_admin_conn);
-      init_net_server_extension(thd);
+      init_net_server_extension(*thd);
     }
     return thd;
   }
