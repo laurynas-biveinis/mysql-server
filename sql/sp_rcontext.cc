@@ -214,16 +214,16 @@ void sp_rcontext::pop_handlers(sp_pcontext *current_scope) {
   }
 }
 
-void sp_rcontext::pop_handler_frame(THD *thd) {
-  Handler_call_frame *frame = m_activated_handlers.back();
+void sp_rcontext::pop_handler_frame(THD &thd) {
+  auto *frame = m_activated_handlers.back();
   m_activated_handlers.pop_back();
 
   // Also pop matching DA and copy new conditions.
-  assert(thd->get_stmt_da() == &frame->handler_da);
-  thd->pop_diagnostics_area();
+  assert(thd.get_stmt_da() == &frame->handler_da);
+  thd.pop_diagnostics_area();
   // Out with the old, in with the new!
-  thd->get_stmt_da()->reset_condition_info(thd);
-  thd->get_stmt_da()->copy_new_sql_conditions(thd, &frame->handler_da);
+  thd.get_stmt_da()->reset_condition_info(&thd);
+  thd.get_stmt_da()->copy_new_sql_conditions(&thd, &frame->handler_da);
 
   delete frame;
 }
@@ -239,7 +239,7 @@ void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
     when the handler was activated should be removed since they have
     been successfully handled.
   */
-  pop_handler_frame(thd);
+  pop_handler_frame(*thd);
 
   // Pop frames below the target scope level.
   for (int i = static_cast<int>(m_activated_handlers.size()) - 1; i >= 0; --i) {
@@ -247,7 +247,7 @@ void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
 
     if (handler_level <= target_scope->get_level()) break;
 
-    pop_handler_frame(thd);
+    pop_handler_frame(*thd);
   }
 
   /*

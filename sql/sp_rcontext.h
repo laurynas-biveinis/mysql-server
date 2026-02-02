@@ -352,7 +352,7 @@ class sp_rcontext {
 
   /// Pop the Handler_call_frame on top of the stack of active handlers.
   /// Also pop the matching Diagnostics Area and transfer conditions.
-  void pop_handler_frame(THD *thd);
+  void pop_handler_frame(THD &thd);
 
  private:
   /// Top-level (root) parsing context for this runtime context.
