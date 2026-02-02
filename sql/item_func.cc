@@ -6115,7 +6115,7 @@ static user_var_entry *get_variable(THD &thd, const Name_string &name,
 
   user_var_entry *entry = find_or_nullptr(thd.user_vars, key);
   if (entry == nullptr && cs != nullptr) {
-    entry = user_var_entry::create(&thd, name, cs);
+    entry = user_var_entry::create(thd, name, cs);
     if (entry == nullptr) return nullptr;
     thd.user_vars.emplace(
         key, unique_ptr_with_deleter<user_var_entry>(entry, &free_user_var));
@@ -6228,7 +6228,7 @@ bool Item_func_set_user_var::resolve_type(THD *thd) {
 }
 
 // static
-user_var_entry *user_var_entry::create(THD *thd, const Name_string &name,
+user_var_entry *user_var_entry::create(THD &thd, const Name_string &name,
                                        const CHARSET_INFO *cs) {
   if (check_column_name(name)) {
     my_error(ER_ILLEGAL_USER_VAR, MYF(0), name.ptr());
@@ -6263,10 +6263,9 @@ bool user_var_entry::mem_realloc(size_t length) {
   return false;
 }
 
-void user_var_entry::init(THD *thd, const Simple_cstring &name,
+void user_var_entry::init(THD &thd, const Simple_cstring &name,
                           const CHARSET_INFO *cs) {
-  assert(thd != nullptr);
-  m_owner = thd;
+  m_owner = &thd;
   copy_name(name);
   reset_value();
   m_used_query_id = 0;

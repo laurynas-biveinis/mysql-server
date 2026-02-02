@@ -3214,7 +3214,7 @@ class user_var_entry {
     @param name    Name of the user_var_entry instance.
     @param cs      charset information of the user_var_entry instance.
   */
-  void init(THD *thd, const Simple_cstring &name, const CHARSET_INFO *cs);
+  void init(THD &thd, const Simple_cstring &name, const CHARSET_INFO *cs);
 
   /**
     Store a value of the given type into a user_var_entry instance.
@@ -3319,7 +3319,7 @@ class user_var_entry {
     @return Address of the allocated and initialized user_var_entry instance.
     @retval NULL On allocation error.
   */
-  static user_var_entry *create(THD *thd, const Name_string &name,
+  static user_var_entry *create(THD &thd, const Name_string &name,
                                 const CHARSET_INFO *cs);
 
   /**
