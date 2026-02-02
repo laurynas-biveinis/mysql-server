@@ -7525,7 +7525,7 @@ static bool prepare_preexisting_foreign_key(
 }
 
 static bool prepare_key(
-    THD *thd, const char *error_schema_name, const char *error_table_name,
+    THD &thd, const char *error_schema_name, const char *error_table_name,
     HA_CREATE_INFO *create_info, List<Create_field> *create_list,
     const Key_spec *key, KEY **key_info_buffer, KEY *key_info,
     KEY_PART_INFO **key_part_info, Mem_root_array<const KEY *> &keys_to_check,
@@ -7603,7 +7603,7 @@ static bool prepare_key(
     return true;
   }
 
-  if (validate_comment_length(*thd, key_info->comment.str,
+  if (validate_comment_length(thd, key_info->comment.str,
                               &key_info->comment.length, INDEX_COMMENT_MAXLEN,
                               ER_TOO_LONG_INDEX_COMMENT, key_info->name))
     return true;
@@ -7700,8 +7700,8 @@ static bool prepare_key(
           key_info->algorithm = file->get_default_index_algorithm();
           if (!Overlaps(file->ht->flags, HTON_SUPPORTS_EXTERNAL_SOURCE)) {
             push_warning_printf(
-                thd, Sql_condition::SL_NOTE, ER_UNSUPPORTED_INDEX_ALGORITHM,
-                ER_THD(thd, ER_UNSUPPORTED_INDEX_ALGORITHM),
+                &thd, Sql_condition::SL_NOTE, ER_UNSUPPORTED_INDEX_ALGORITHM,
+                ER_THD(&thd, ER_UNSUPPORTED_INDEX_ALGORITHM),
                 ((key->key_create_info.algorithm == HA_KEY_ALG_HASH)
                      ? "HASH"
                      : "BTREE"));
@@ -7736,7 +7736,7 @@ static bool prepare_key(
   key_info->key_length = 0;
   for (size_t column_nr = 0; column_nr < key->columns.size();
        column_nr++, (*key_part_info)++) {
-    if (prepare_key_column(*thd, create_info, create_list, key,
+    if (prepare_key_column(thd, create_info, create_list, key,
                            key->columns[column_nr], column_nr, key_info,
                            *key_part_info, file, auto_increment,
                            &ft_key_charset))
@@ -7747,7 +7747,7 @@ static bool prepare_key(
   if (key_info->key_length > file->max_key_length() &&
       key->type != KEYTYPE_FULLTEXT) {
     my_error(ER_TOO_LONG_KEY, MYF(0), file->max_key_length());
-    if (thd->is_error())  // May be silenced - see Bug#20629014
+    if (thd.is_error())  // May be silenced - see Bug#20629014
       return true;
   }
 
@@ -8527,7 +8527,7 @@ bool mysql_prepare_create_table(
     }
 
     if (key->type != KEYTYPE_FOREIGN) {
-      if (prepare_key(thd, error_schema_name, error_table_name, create_info,
+      if (prepare_key(*thd, error_schema_name, error_table_name, create_info,
                       &alter_info->create_list, key, key_info_buffer, key_info,
                       &key_part_info, keys_to_check, key_number, file,
                       &auto_increment))
