@@ -636,7 +636,7 @@ void mysql_audit_release(THD *thd) {
   thd->audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
 }
 
-void mysql_audit_enable_auditing(THD *thd) { thd->m_audited = true; }
+void mysql_audit_enable_auditing(THD &thd) { thd.m_audited = true; }
 
 /**
   Initialize thd variables used by Audit
@@ -645,9 +645,9 @@ void mysql_audit_enable_auditing(THD *thd) { thd->m_audited = true; }
 
 */
 
-void mysql_audit_init_thd(THD *thd) {
-  thd->audit_class_mask.clear();
-  thd->audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
+void mysql_audit_init_thd(THD &thd) {
+  thd.audit_class_mask.clear();
+  thd.audit_class_mask.resize(MYSQL_AUDIT_CLASS_MASK_SIZE);
 }
 
 /**
@@ -656,9 +656,9 @@ void mysql_audit_init_thd(THD *thd) {
   @param thd Current thread
 */
 
-void mysql_audit_free_thd(THD *thd) {
-  mysql_audit_release(thd);
-  assert(thd->audit_class_plugins.empty());
+void mysql_audit_free_thd(THD &thd) {
+  mysql_audit_release(&thd);
+  assert(thd.audit_class_plugins.empty());
 }
 
 #ifdef HAVE_PSI_INTERFACE

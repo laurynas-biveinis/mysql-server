@@ -816,7 +816,7 @@ THD::THD(bool enable_plugins)
   conn_mem_alloc_number = 0;
   is_mem_cnt_error_issued = false;
 #endif
-  mysql_audit_init_thd(this);
+  mysql_audit_init_thd(*this);
   net.vio = nullptr;
   system_thread = NON_SYSTEM_THREAD;
   peer_port = 0;  // For SHOW PROCESSLIST
@@ -1467,7 +1467,7 @@ void THD::release_resources() {
   mysql_mutex_lock(&LOCK_thd_query);
   mysql_mutex_unlock(&LOCK_thd_query);
 
-  mysql_audit_free_thd(this);
+  mysql_audit_free_thd(*this);
 
   stmt_map.reset(); /* close all prepared statements */
   if (!is_cleanup_done()) cleanup();

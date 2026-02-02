@@ -31,7 +31,7 @@ DEFINE_METHOD(int, mysql_audit_api_connection_imp::emit,
   auto &t = *static_cast<THD *>(thd);
   switch (type) {
     case MYSQL_AUDIT_CONNECTION_CONNECT:
-      mysql_audit_enable_auditing(&t);
+      mysql_audit_enable_auditing(t);
       return mysql_event_tracking_connection_notify(
           &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT));
       break;
@@ -60,7 +60,7 @@ DEFINE_METHOD(int, mysql_audit_api_connection_with_error_imp::emit,
   auto &t = *static_cast<THD *>(thd);
   switch (type) {
     case MYSQL_AUDIT_CONNECTION_CONNECT:
-      mysql_audit_enable_auditing(&t);
+      mysql_audit_enable_auditing(t);
       return mysql_event_tracking_connection_notify(
           &t, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CONNECT), errcode);
       break;
