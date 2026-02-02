@@ -392,25 +392,25 @@ handlerton *get_viable_handlerton_for_create_like(THD &thd,
   @retval nullptr if error (specified engine not viable and substitution
          not permitted).
 */
-handlerton *get_viable_handlerton_for_alter(THD *thd, const HA_CREATE_INFO &ci,
+handlerton *get_viable_handlerton_for_alter(THD &thd, const HA_CREATE_INFO &ci,
                                             handlerton *existing) {
   DBUG_TRACE;
   if (!is_engine_specified(ci) || ci.db_type == existing) return existing;
 
   const Handlerton_pair hp = {
-      ci.db_type, is_engine_substitution_allowed(thd) ? existing : nullptr};
+      ci.db_type, is_engine_substitution_allowed(&thd) ? existing : nullptr};
   assert(hp.requested != nullptr);
   auto viability = get_viability(*hp.requested, ci);
   if (viability.value) {
     return hp.requested;
   }
-  const char *en = ha_resolve_storage_engine_name(hp.requested);
+  const auto *en = ha_resolve_storage_engine_name(hp.requested);
   if (hp.alternate == nullptr) {
     viability.emit_error(en);
     return nullptr;
   }
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-                      ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), en);
+  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
+                      ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), en);
   return hp.alternate;
 }
 }  // namespace
@@ -17465,8 +17465,8 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   if (table_list->table->s->db_type() != create_info->db_type &&
       (alter_info->flags & Alter_info::ALTER_OPTIONS) &&
       (create_info->used_fields & HA_CREATE_USED_ENGINE)) {
-    handlerton *actual_hton = get_viable_handlerton_for_alter(
-        thd, *create_info, table_list->table->s->db_type());
+    auto *actual_hton = get_viable_handlerton_for_alter(
+        *thd, *create_info, table_list->table->s->db_type());
     if (actual_hton == nullptr) return true;
 
     create_info->db_type = actual_hton;
