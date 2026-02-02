@@ -3899,33 +3899,33 @@ void get_partition_set(const TABLE *table, uchar *buf, const uint index,
      possible to retrace this given an item tree.
 */
 
-bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
+bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
                             TABLE *table, bool is_create_table_ind,
                             handlerton *default_db_type,
                             bool *work_part_info_used) {
   bool result = true;
   partition_info *part_info;
   const CHARSET_INFO *old_character_set_client =
-      thd->variables.character_set_client;
-  LEX *old_lex = thd->lex;
+      thd.variables.character_set_client;
+  auto *old_lex = thd.lex;
   LEX lex;
   Query_expression unit(CTX_NONE);
-  Query_block select(thd->mem_root, nullptr, nullptr);
+  Query_block select(thd.mem_root, nullptr, nullptr);
   lex.new_static_query(&unit, &select);
 
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  auto *parent_digest = thd.m_digest;
+  auto *parent_locker = thd.m_statement_psi;
   Partition_handler *part_handler;
   DBUG_TRACE;
 
-  thd->variables.character_set_client = system_charset_info;
+  thd.variables.character_set_client = system_charset_info;
   // This isn't strictly needed, but here for consistency.
-  const Sql_mode_parse_guard parse_guard(thd);
+  const Sql_mode_parse_guard parse_guard(&thd);
 
   Partition_expr_parser_state parser_state;
-  if (parser_state.init(thd, part_buf, part_info_len)) goto end;
+  if (parser_state.init(&thd, part_buf, part_info_len)) goto end;
 
-  if (init_lex_with_single_table(*thd, table, &lex)) goto end;
+  if (init_lex_with_single_table(thd, table, &lex)) goto end;
 
   /*
     All Items created is put into a free list on the THD object. This list
@@ -3939,18 +3939,18 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
   *work_part_info_used = false;
   DBUG_PRINT("info", ("Parse: %s", part_buf));
 
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
-  if (parse_sql(*thd, &parser_state, nullptr) ||
-      parser_state.result->fix_parser_data(thd)) {
-    thd->free_items();
-    thd->m_digest = parent_digest;
-    thd->m_statement_psi = parent_locker;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
+  if (parse_sql(thd, &parser_state, nullptr) ||
+      parser_state.result->fix_parser_data(&thd)) {
+    thd.free_items();
+    thd.m_digest = parent_digest;
+    thd.m_statement_psi = parent_locker;
     goto end;
   }
   part_info = parser_state.result;
-  thd->m_digest = parent_digest;
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = parent_digest;
+  thd.m_statement_psi = parent_locker;
   /*
     The parsed syntax residing in the frm file can still contain defaults.
     The reason is that the frm file is sometimes saved outside of this
@@ -3985,8 +3985,8 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
       this is CREATE TABLE, we know that it will be destroyed by the
       caller, and rely on that.
     */
-    thd->free_items();
-    part_info = thd->work_part_info;
+    thd.free_items();
+    part_info = thd.work_part_info;
     *work_part_info_used = true;
   }
   table->part_info = part_info;
@@ -4018,11 +4018,11 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
       Or simply remove it and use part_expr->print() instead?
     */
     if ((part_func_len &&
-         !((part_func_string = (char *)thd->alloc(part_func_len)))) ||
+         !((part_func_string = (char *)thd.alloc(part_func_len)))) ||
         (subpart_func_len &&
-         !((subpart_func_string = (char *)thd->alloc(subpart_func_len))))) {
+         !((subpart_func_string = (char *)thd.alloc(subpart_func_len))))) {
       mem_alloc_error(part_func_len);
-      thd->free_items();
+      thd.free_items();
       goto end;
     }
     if (part_func_len)
@@ -4036,8 +4036,8 @@ bool mysql_unpack_partition(THD *thd, char *part_buf, uint part_info_len,
 
   result = false;
 end:
-  end_lex_with_single_table(*thd, table, old_lex);
-  thd->variables.character_set_client = old_character_set_client;
+  end_lex_with_single_table(thd, table, old_lex);
+  thd.variables.character_set_client = old_character_set_client;
   return result;
 }
 

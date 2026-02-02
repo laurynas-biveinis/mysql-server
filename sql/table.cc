@@ -2780,7 +2780,7 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
   bool work_part_info_used;
 
   tmp = mysql_unpack_partition(
-      thd, share->partition_info_str, share->partition_info_str_len, outparam,
+      *thd, share->partition_info_str, share->partition_info_str_len, outparam,
       is_create_table, engine_type, &work_part_info_used);
   if (tmp) {
     thd->stmt_arena = backup_stmt_arena_ptr;
