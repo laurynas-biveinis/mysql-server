@@ -610,11 +610,11 @@ bool Protocol_classic::net_store_data_with_conversion(
   @retval true An error occurred and the message wasn't sent properly
 */
 
-bool net_send_error(THD *thd, uint sql_errno, const char *err) {
+bool net_send_error(THD &thd, uint sql_errno, const char *err) {
   bool error;
   DBUG_TRACE;
 
-  assert(!thd->sp_runtime_ctx);
+  assert(!thd.sp_runtime_ctx);
   assert(sql_errno);
   assert(err);
 
@@ -624,15 +624,15 @@ bool net_send_error(THD *thd, uint sql_errno, const char *err) {
     It's one case when we can push an error even though there
     is an OK or EOF already.
   */
-  thd->get_stmt_da()->set_overwrite_status(true);
+  thd.get_stmt_da()->set_overwrite_status(true);
 
   /* Abort multi-result sets */
-  thd->server_status &= ~SERVER_MORE_RESULTS_EXISTS;
+  thd.server_status &= ~SERVER_MORE_RESULTS_EXISTS;
 
-  error = net_send_error_packet(*thd, sql_errno, err,
+  error = net_send_error_packet(thd, sql_errno, err,
                                 mysql_errno_to_sqlstate(sql_errno));
 
-  thd->get_stmt_da()->set_overwrite_status(false);
+  thd.get_stmt_da()->set_overwrite_status(false);
 
   return error;
 }

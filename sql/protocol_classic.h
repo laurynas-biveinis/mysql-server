@@ -269,7 +269,7 @@ class Protocol_binary final : public Protocol_text {
   enum enum_protocol_type type() const override { return PROTOCOL_BINARY; }
 };
 
-bool net_send_error(THD *thd, uint sql_errno, const char *err);
+bool net_send_error(THD &thd, uint sql_errno, const char *err);
 bool net_send_error(NET *net, uint sql_errno, const char *err);
 uchar *net_store_data(uchar *to, const uchar *from, size_t length);
 bool store(Protocol *prot, I_List<i_string> *str_list);
