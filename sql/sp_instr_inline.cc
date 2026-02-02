@@ -586,7 +586,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
 
     LEX *orig_lex = thd->lex;
     thd->lex = new (thd->mem_root) st_lex_local;
-    lex_start(thd);
+    lex_start(*thd);
 
     auto guard = create_scope_guard([thd, orig_lex] {
       lex_end(thd->lex);
@@ -1186,7 +1186,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
   LEX *lex_orig = thd->lex;
 
   thd->lex = new (thd->mem_root) st_lex_local;
-  lex_start(thd);
+  lex_start(*thd);
 
   auto guard = create_scope_guard([thd, lex_orig] {
     lex_end(thd->lex);

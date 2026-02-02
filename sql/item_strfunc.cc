@@ -839,7 +839,7 @@ class Thd_parse_modifier {
     m_digest_state.reset(token_buffer, get_max_digest_length());
     m_arena.set_query_arena(*thd);
     thd->lex = &m_lex;
-    lex_start(thd);
+    lex_start(*thd);
   }
 
   ~Thd_parse_modifier() {

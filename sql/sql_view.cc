@@ -1357,7 +1357,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
   thd.reset_db({view_ref->db, view_ref->db_length});
   mysql_mutex_unlock(&thd.LOCK_thd_data);
 
-  lex_start(&thd);
+  lex_start(thd);
 
   Query_block *const view_query_block = view_lex->query_block;
 

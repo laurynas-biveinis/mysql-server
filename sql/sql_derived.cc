@@ -608,7 +608,7 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   LEX new_lex;
   thd->lex = &new_lex;
 
-  if (lex_start(thd)) {
+  if (lex_start(*thd)) {
     thd->lex = old_lex;
     return nullptr;  // OOM
   }

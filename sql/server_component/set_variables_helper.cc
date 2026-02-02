@@ -35,7 +35,7 @@ Set_variables_helper::Set_variables_helper(THD *thd) {
   }
   m_lex_save = m_thd->lex;
   m_thd->lex = &m_lex_tmp;
-  lex_start(m_thd);
+  lex_start(*m_thd);
 }
 
 Set_variables_helper::~Set_variables_helper() {

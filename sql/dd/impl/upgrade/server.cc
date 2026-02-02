@@ -1242,7 +1242,7 @@ bool invalid_sql(THD &thd, const char *dbname, const dd::String_type &sql) {
 
   thd.reset_db(to_lex_cstring(dbname));
   thd.lex = &lex;
-  lex_start(&thd);
+  lex_start(thd);
 
   thd.m_parser_state = &parser_state;
   parser_state.m_lip.m_digest = nullptr;

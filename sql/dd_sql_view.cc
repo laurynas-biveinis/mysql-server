@@ -87,7 +87,7 @@ class View_metadata_updater_context {
     // Save current lex and create temporary lex object.
     m_saved_lex = m_thd->lex;
     m_thd->lex = new (m_thd->mem_root) st_lex_local;
-    lex_start(m_thd);
+    lex_start(*m_thd);
     m_thd->lex->sql_command = SQLCOM_SHOW_FIELDS;
 
     // Backup open tables state.

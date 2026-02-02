@@ -2613,7 +2613,7 @@ bool unpack_value_generator(THD &thd, TABLE *table,
   auto *const save_lex = thd.lex;
   LEX new_lex;
   thd.lex = &new_lex;
-  if (lex_start(&thd)) {
+  if (lex_start(thd)) {
     thd.lex = save_lex;
     return true;  // OOM
   }

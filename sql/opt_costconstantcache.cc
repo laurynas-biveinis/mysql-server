@@ -415,7 +415,7 @@ static void read_cost_constants(Cost_model_constants *cost_constants) {
   assert(thd);
   thd->thread_stack = pointer_cast<char *>(&thd);
   thd->store_globals();
-  lex_start(thd);
+  lex_start(*thd);
 
   Table_ref tables[2] = {Table_ref("mysql", "server_cost", TL_READ),
                          Table_ref("mysql", "engine_cost", TL_READ)};

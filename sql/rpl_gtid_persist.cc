@@ -111,7 +111,7 @@ THD *Gtid_table_access_context::create_thd() {
     This is equivalent to a new "statement". For that reason, we call
     both lex_start() and mysql_reset_thd_for_next_command.
   */
-  lex_start(&thd);
+  lex_start(thd);
   mysql_reset_thd_for_next_command(thd);
   thd.set_skip_readonly_check();
   return &thd;

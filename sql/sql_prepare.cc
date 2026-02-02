@@ -2499,7 +2499,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
   parser_state.m_lip.stmt_prepare_mode = true;
   parser_state.m_lip.multi_statements = false;
 
-  lex_start(thd);
+  lex_start(*thd);
   m_lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_PREPARE;
 
   thd->m_digest = nullptr;

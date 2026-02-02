@@ -5248,7 +5248,7 @@ Sql_cmd *PT_show_parse_tree::make_cmd(THD *thd) {
   // 'result' may be non-null for an INTO clause. lex->reset() doesn't like
   // non-null 'result'.
   lex->result = nullptr;
-  lex_start(thd);
+  lex_start(*thd);
 
   lex->sql_command = m_sql_command;
 

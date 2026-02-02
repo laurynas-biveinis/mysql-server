@@ -527,7 +527,7 @@ class View_lex_handler {
       m_thd.reset_db({m_view_ref->db, m_view_ref->db_length});
       mysql_mutex_unlock(&m_thd.LOCK_thd_data);
 
-      lex_start(&m_thd);
+      lex_start(m_thd);
 
       const auto parsing_json_duality_view_saved =
           m_thd.parsing_json_duality_view;

@@ -1014,7 +1014,7 @@ bool Persisted_variables_cache::set_persisted_options(
     thd->thread_stack = (char *)&thd;
     thd->set_new_thread_id();
     thd->store_globals();
-    lex_start(thd);
+    lex_start(*thd);
     /* create security context for bootstrap auth id */
     Security_context_factory default_factory(
         thd, "bootstrap", "localhost", Default_local_authid(thd),
@@ -1146,7 +1146,7 @@ bool Persisted_variables_cache::set_persisted_options(
         tmp_var_list.push_back(var);
         LEX *saved_lex = thd->lex, lex_tmp;
         thd->lex = &lex_tmp;
-        lex_start(thd);
+        lex_start(*thd);
         if (sql_set_variables(thd, &tmp_var_list, false)) {
           thd->lex = saved_lex;
           /*

@@ -519,15 +519,15 @@ void LEX::reset() {
   These objects should rather be created by the parser bottom-up.
 */
 
-bool lex_start(THD *thd) {
+bool lex_start(THD &thd) {
   DBUG_TRACE;
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
 
-  lex->thd = thd;
+  lex->thd = &thd;
   lex->reset();
   // Initialize the cost model to be used for this query
-  thd->init_cost_model();
+  thd.init_cost_model();
 
   const bool status = lex->new_top_level_query();
   assert(lex->current_query_block() == nullptr);

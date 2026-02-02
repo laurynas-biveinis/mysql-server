@@ -71,7 +71,7 @@ void Rpl_info_table_access::before_open(THD &thd) {
              mysql::binlog::event::QUERY_EVENT) ||
         !static_cast<Query_log_event *>(thd.rli_slave->current_event)
              ->has_ddl_committed))) {
-    lex_start(&thd);
+    lex_start(thd);
     mysql_reset_thd_for_next_command(thd);
   }
 }

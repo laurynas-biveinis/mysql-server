@@ -46,7 +46,7 @@ THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx) {
       "TELEMETRY_LOG_ADMIN",    "PERSIST_RO_VARIABLES_ADMIN"};
   const Access_bitmask static_priv_list = (SUPER_ACL | FILE_ACL);
 
-  lex_start(thd);
+  lex_start(*thd);
   /* create security context for internal THD */
   Security_context_factory default_factory(
       thd, "sys_session", "localhost", Default_local_authid(thd),

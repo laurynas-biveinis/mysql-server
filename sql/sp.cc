@@ -479,7 +479,7 @@ static sp_head *sp_compile(THD &thd, String *defstr, sql_mode_t sql_mode,
     return nullptr;
   }
 
-  lex_start(&thd);
+  lex_start(thd);
   thd.push_internal_handler(&warning_handler);
   thd.sp_runtime_ctx = nullptr;
 

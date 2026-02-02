@@ -372,7 +372,7 @@ class Pushed_lex_guard {
  public:
   Pushed_lex_guard(THD *thd, LEX *new_lex) : m_thd(thd), m_old_lex(thd->lex) {
     thd->lex = new_lex;
-    lex_start(thd);
+    lex_start(*thd);
   }
   ~Pushed_lex_guard() {
     // Clean up this statement context and restore the old one:

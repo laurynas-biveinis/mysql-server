@@ -245,7 +245,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
     thd->cleanup_after_query();
   }
 
-  lex_start(thd);
+  lex_start(*thd);
 
   if (alloc_query(*thd, query.str, query.length))
     return 1;  // Fatal error flag set

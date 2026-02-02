@@ -2283,7 +2283,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         break;
       }
       mysql_reset_thd_for_next_command(*thd);
-      lex_start(thd);
+      lex_start(*thd);
       /* Must be before we init the table list. */
       if (lower_case_table_names && !is_infoschema_db(db.str, db.length))
         table_name.length = my_casedn_str(files_charset_info, table_name.str);
@@ -5302,7 +5302,7 @@ void dispatch_sql_command(THD &thd, Parser_state *parser_state, bool is_retry) {
   // It is possible that rewritten query may not be empty (in case of
   // multiqueries). So reset it.
   thd.reset_rewritten_query();
-  lex_start(&thd);
+  lex_start(thd);
 
   thd.m_parser_state = parser_state;
   invoke_pre_parse_rewrite_plugins(thd);
@@ -5500,7 +5500,7 @@ bool mysql_test_parse_for_slave(THD &thd) {
 
   Parser_state parser_state;
   if (parser_state.init(&thd, thd.query().str, thd.query().length) == 0) {
-    lex_start(&thd);
+    lex_start(thd);
     mysql_reset_thd_for_next_command(thd);
 
     thd.m_digest = nullptr;

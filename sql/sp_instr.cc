@@ -629,7 +629,7 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
   LEX *lex_saved = thd->lex;
 
   thd->lex = new (thd->mem_root) st_lex_local;
-  lex_start(thd);
+  lex_start(*thd);
 
   thd->lex->sphead = sp;
   thd->lex->set_sp_current_parsing_ctx(get_parsing_ctx());

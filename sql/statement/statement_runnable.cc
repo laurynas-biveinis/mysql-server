@@ -57,7 +57,7 @@ bool Statement_runnable::execute_server_code(THD *thd) {
   }
 
   parser_state.m_lip.multi_statements = false;
-  lex_start(thd);
+  lex_start(*thd);
 
   const bool executing_statement_under_stored_program =
       (thd->sp_runtime_ctx != nullptr);

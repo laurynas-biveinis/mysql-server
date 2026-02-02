@@ -5996,7 +5996,7 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
   int error = 0;
   bool skipped_commit_pos = true;
 
-  lex_start(thd);
+  lex_start(*thd);
   mysql_reset_thd_for_next_command(*thd);
   Slave_committed_queue *coordinator_gaq = w->c_rli->gaq;
 
@@ -6077,7 +6077,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
   volatile my_off_t new_group_master_log_pos;
   volatile my_off_t new_group_relay_log_pos;
 
-  lex_start(thd);
+  lex_start(*thd);
   mysql_reset_thd_for_next_command(*thd);
   /*
     Anonymous GTID ownership may be released here if the last
@@ -7002,7 +7002,7 @@ int Append_block_log_event::do_apply_event(Relay_log_info const *rli) {
       Usually lex_start() is called by dispatch_sql_command(), but we need it
       here as the present method does not call mysql_parse().
     */
-    lex_start(thd);
+    lex_start(*thd);
     mysql_reset_thd_for_next_command(*thd);
     /* old copy may exist already */
     mysql_file_delete(key_file_log_event_data, fname, MYF(0));
@@ -7124,7 +7124,7 @@ int Delete_file_log_event::pack_info(Protocol *protocol) {
 
 int Delete_file_log_event::do_apply_event(Relay_log_info const *rli) {
   char fname[FN_REFLEN + TEMP_FILE_MAX_LEN];
-  lex_start(thd);
+  lex_start(*thd);
 
   Applier_security_context_guard security_context{rli, thd};
   if (!security_context.skip_priv_checks()) {
@@ -9465,7 +9465,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
       call might reset the value of current_stmt_binlog_format, so
       we need to do any changes to that value after this function.
     */
-    lex_start(thd);
+    lex_start(*thd);
     mysql_reset_thd_for_next_command(*thd);
 
     enum_gtid_statement_status state = gtid_pre_statement_checks(thd);

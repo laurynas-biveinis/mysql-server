@@ -59,7 +59,7 @@ static Query_block *parse(const Server_initializer *initializer,
   thd->security_context()->set_password_expired(true);
 
   Mock_error_handler handler(thd, expected_error_code);
-  lex_start(thd);
+  lex_start(*thd);
 
   if (thd->db().str == nullptr) {
     // The THD DTOR will do my_free() on this.
@@ -69,7 +69,7 @@ static Query_block *parse(const Server_initializer *initializer,
     thd->reset_db(db_lex_cstr);
   }
 
-  lex_start(thd);
+  lex_start(*thd);
   mysql_reset_thd_for_next_command(*thd);
   parse_sql(*thd, &state, nullptr);
 

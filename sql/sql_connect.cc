@@ -890,7 +890,7 @@ static void prepare_new_connection_state(THD &thd) {
 bool thd_prepare_connection(THD *thd) {
   thd->enable_mem_cnt();
 
-  lex_start(thd);
+  lex_start(*thd);
   const bool rc = login_connection(*thd);
 
   if (rc) return rc;

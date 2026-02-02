@@ -4459,7 +4459,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
   LEX *lex = &temp_lex;
   LEX *old_lex = thd->lex;
   thd->lex = lex;
-  lex_start(thd);
+  lex_start(*thd);
 
   /* Disable constant subquery evaluation as we won't be locking tables. */
   lex->context_analysis_only = CONTEXT_ANALYSIS_ONLY_VIEW;

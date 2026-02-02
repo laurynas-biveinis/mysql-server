@@ -490,7 +490,7 @@ bool Trigger::parse(THD &thd, bool is_upgrade) {
 
   LEX lex;
   thd.lex = &lex;
-  lex_start(&thd);
+  lex_start(thd);
 
   const auto current_db_name_saved = thd.db();
   thd.reset_db(m_db_name);

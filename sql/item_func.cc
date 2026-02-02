@@ -6930,7 +6930,7 @@ static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
     List<set_var_base> tmp_var_list;
     LEX *sav_lex = thd.lex, lex_tmp;
     thd.lex = &lex_tmp;
-    lex_start(&thd);
+    lex_start(thd);
     Item *source = new Item_null();
     if (source == nullptr) return 1;
     source->collation.set(Item::default_charset());

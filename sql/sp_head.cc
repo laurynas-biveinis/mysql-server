@@ -3212,7 +3212,7 @@ bool sp_head::reset_lex(THD &thd) {
   m_parser_data.push_lex(oldlex);
 
   /* Reset most stuff. */
-  lex_start(&thd);
+  lex_start(thd);
 
   /* And keep the SP stuff too */
   sublex->sphead = oldlex->sphead;

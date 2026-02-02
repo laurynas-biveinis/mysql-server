@@ -7364,7 +7364,7 @@ static int generate_server_uuid() {
   server_start_time += ((ulonglong)current_pid << 48) + current_pid;
   thd->status_var.bytes_sent = (ulonglong)thd;
 
-  lex_start(thd);
+  lex_start(*thd);
   func_uuid = new (thd->mem_root) Item_func_uuid();
   func_uuid->fixed = true;
   func_uuid->val_str(&uuid);

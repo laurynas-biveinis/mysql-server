@@ -3997,7 +3997,7 @@ enum execute_only_in_hypergraph_reasons {
 */
 
 struct LEX : public Query_tables_list {
-  friend bool lex_start(THD *thd);
+  friend bool lex_start(THD &thd);
 
   Query_expression *unit;  ///< Outer-most query expression
   /// @todo: query_block can be replaced with unit->first-select()
@@ -5148,7 +5148,7 @@ struct st_lex_local : public LEX {
 };
 
 extern void lex_free(void);
-extern bool lex_start(THD *thd);
+extern bool lex_start(THD &thd);
 extern void lex_end(LEX *lex);
 extern int my_sql_parser_lex(MY_SQL_PARSER_STYPE *, POS *, class THD *);
 
