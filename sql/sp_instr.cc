@@ -1580,7 +1580,7 @@ bool sp_instr_hreturn::execute(THD *thd, uint *nextp) {
   */
 
   sp_instr *next_instr = rctx->sp->get_instr(*nextp);
-  rctx->exit_handler(thd, next_instr->get_parsing_ctx());
+  rctx->exit_handler(*thd, next_instr->get_parsing_ctx());
 
   return false;
 }

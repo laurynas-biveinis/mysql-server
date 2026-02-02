@@ -228,7 +228,7 @@ void sp_rcontext::pop_handler_frame(THD &thd) {
   delete frame;
 }
 
-void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
+void sp_rcontext::exit_handler(THD &thd, sp_pcontext *target_scope) {
   /*
     The handler has successfully completed. We should now pop the current
     handler frame and pop the diagnostics area which was pushed when the
@@ -239,7 +239,7 @@ void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
     when the handler was activated should be removed since they have
     been successfully handled.
   */
-  pop_handler_frame(*thd);
+  pop_handler_frame(thd);
 
   // Pop frames below the target scope level.
   for (int i = static_cast<int>(m_activated_handlers.size()) - 1; i >= 0; --i) {
@@ -247,14 +247,14 @@ void sp_rcontext::exit_handler(THD *thd, sp_pcontext *target_scope) {
 
     if (handler_level <= target_scope->get_level()) break;
 
-    pop_handler_frame(*thd);
+    pop_handler_frame(thd);
   }
 
   /*
     Condition was successfully handled, reset condition count
     so we don't trigger the handler again for the same warning.
   */
-  thd->get_stmt_da()->reset_statement_cond_count();
+  thd.get_stmt_da()->reset_statement_cond_count();
 }
 
 bool sp_rcontext::handle_sql_condition(THD *thd, uint *ip,

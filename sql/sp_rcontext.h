@@ -238,7 +238,7 @@ class sp_rcontext {
   /// @param thd            Thread handle.
   /// @param target_scope   The BEGIN..END block, containing
   ///                       the target (next) instruction.
-  void exit_handler(THD *thd, sp_pcontext *target_scope);
+  void exit_handler(THD &thd, sp_pcontext *target_scope);
 
   /// @return the continue instruction pointer of the last activated CONTINUE
   /// handler. This function must not be called for the EXIT handlers.
