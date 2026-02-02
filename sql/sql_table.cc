@@ -10900,7 +10900,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
   close of thread tables.
 */
 
-bool mysql_create_table(THD *thd, Table_ref *create_table,
+bool mysql_create_table(THD &thd, Table_ref *create_table,
                         HA_CREATE_INFO *create_info, Alter_info *alter_info) {
   bool result = false;
   bool is_trans = false;
@@ -10910,13 +10910,13 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
   Foreign_key_parents_invalidator fk_invalidator;
   DBUG_TRACE;
 
-  handlerton *actual_hton = get_viable_handlerton_for_create(
-      *thd, create_table->table_name, *create_info);
+  auto *actual_hton = get_viable_handlerton_for_create(
+      thd, create_table->table_name, *create_info);
   if (actual_hton == nullptr) return true;
 
   create_info->db_type = actual_hton;
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   if (create_info->m_transactional_ddl) {
     /*
@@ -10944,14 +10944,14 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
     To check the existence of table, lock of type "S" is obtained on the table
     and then it is upgraded to "X" if table does not exists.
   */
-  if (open_tables(*thd, &thd->lex->query_tables, &not_used, 0) ||
-      thd->decide_logging_format(thd->lex->query_tables)) {
+  if (open_tables(thd, &thd.lex->query_tables, &not_used, 0) ||
+      thd.decide_logging_format(thd.lex->query_tables)) {
     result = true;
     goto end;
   }
 
   /* Got lock. */
-  DEBUG_SYNC(thd, "locked_table_name");
+  DEBUG_SYNC(&thd, "locked_table_name");
 
   /*
     Do not acquire metadata locks on tables in FK relationships if
@@ -10969,28 +10969,28 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       locked and there are no orphan child tables for which table being
       created will become parent.
     */
-    assert(thd->locked_tables_mode != LTM_LOCK_TABLES &&
-           thd->locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
+    assert(thd.locked_tables_mode != LTM_LOCK_TABLES &&
+           thd.locked_tables_mode != LTM_PRELOCKED_UNDER_LOCK_TABLES);
 
     MDL_request_list mdl_requests;
 
-    if (collect_fk_parents_for_new_fks(*thd, create_table->db,
+    if (collect_fk_parents_for_new_fks(thd, create_table->db,
                                        create_table->table_name, alter_info,
                                        MDL_EXCLUSIVE, create_info->db_type,
                                        &mdl_requests, &fk_invalidator) ||
         (!dd::get_dictionary()->is_dd_table_name(create_table->db,
                                                  create_table->table_name) &&
-         collect_fk_children(*thd, create_table->db, create_table->table_name,
+         collect_fk_children(thd, create_table->db, create_table->table_name,
                              create_info->db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
-        collect_fk_names_for_new_fks(*thd, create_table->db,
+        collect_fk_names_for_new_fks(thd, create_table->db,
                                      create_table->table_name, alter_info,
                                      create_info->db_type,
                                      0,  // No pre-existing FKs
                                      &mdl_requests) ||
         (!mdl_requests.is_empty() &&
-         thd->mdl_context.acquire_locks(&mdl_requests,
-                                        thd->variables.lock_wait_timeout))) {
+         thd.mdl_context.acquire_locks(&mdl_requests,
+                                       thd.variables.lock_wait_timeout))) {
       result = true;
       goto end;
     }
@@ -10998,7 +10998,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
 
   // Prepare check constraints.
   if (prepare_check_constraints_for_create(
-          *thd, create_table->db, create_table->table_name, alter_info)) {
+          thd, create_table->db, create_table->table_name, alter_info)) {
     result = true;
     goto end;
   }
@@ -11007,17 +11007,17 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
     Promote first timestamp column, when explicit_defaults_for_timestamp
     is not set
   */
-  if (!thd->variables.explicit_defaults_for_timestamp)
+  if (!thd.variables.explicit_defaults_for_timestamp)
     promote_first_timestamp_column(&alter_info->create_list);
 
   /*
     If mode to generate invisible primary key is active then, generate primary
     key for the table.
   */
-  if (is_generate_invisible_primary_key_mode_active(*thd) &&
+  if (is_generate_invisible_primary_key_mode_active(thd) &&
       is_candidate_table_for_invisible_primary_key_generation(create_info,
                                                               alter_info)) {
-    if (validate_and_generate_invisible_primary_key(thd, alter_info)) {
+    if (validate_and_generate_invisible_primary_key(&thd, alter_info)) {
       result = true;
       goto end;
     }
@@ -11025,7 +11025,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
   }
 
   result = mysql_create_table_no_lock(
-      *thd, create_table->db, create_table->table_name, create_info, alter_info,
+      thd, create_table->db, create_table->table_name, create_info, alter_info,
       0,
       /*
         We don't need to find parent keys for
@@ -11047,12 +11047,12 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       correctly.
     */
     if (create_info->options & HA_LEX_CREATE_TMP_TABLE)
-      thd->get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
+      thd.get_transaction()->mark_created_temp_table(Transaction_ctx::STMT);
 
-    if (!thd->is_current_stmt_binlog_format_row() ||
-        (thd->is_current_stmt_binlog_format_row() &&
+    if (!thd.is_current_stmt_binlog_format_row() ||
+        (thd.is_current_stmt_binlog_format_row() &&
          !(create_info->options & HA_LEX_CREATE_TMP_TABLE))) {
-      thd->add_to_binlog_accessed_dbs(create_table->db);
+      thd.add_to_binlog_accessed_dbs(create_table->db);
 
       /*
         If primary key is generated for a table then we create version of CREATE
@@ -11069,13 +11069,13 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           table we already have exclusive lock here.
         */
         if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-          result = open_temporary_table(*thd, create_table);
+          result = open_temporary_table(thd, create_table);
         } else {
-          Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
-          result = open_table(*thd,create_table, &ot_ctx);
+          Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+          result = open_table(thd, create_table, &ot_ctx);
 
           // Play safe, remove uncommitted table share from the cache.
-          tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, create_table->db,
+          tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, create_table->db,
                            create_table->table_name, false);
         }
 
@@ -11083,14 +11083,14 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           char buf[2048];
           String query(buf, sizeof(buf), system_charset_info);
           query.length(0);
-          result = store_create_info(*thd, create_table, &query, create_info,
+          result = store_create_info(thd, create_table, &query, create_info,
                                      true /* show_database */,
                                      false /* SHOW CREATE TABLE */);
           assert(result == 0);  // store_create_info() always return 0
 
           // Write generated CREATE TABLE statement to binlog.
           result =
-              write_bin_log(*thd, true, query.ptr(), query.length(), is_trans);
+              write_bin_log(thd, true, query.ptr(), query.length(), is_trans);
 
           /*
             Handle TABLE instance created for the non-temporary table here to
@@ -11106,25 +11106,25 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
               not allowed under LOCK TABLES. So we can't get here under LOCK
               TABLES.
             */
-            assert(!thd->locked_tables_mode);
-            close_thread_table(*thd, &thd->open_tables);
+            assert(!thd.locked_tables_mode);
+            close_thread_table(thd, &thd.open_tables);
             create_table->table = nullptr;
           }
         }
       } else {
-        const char *query_str = thd->query().str;
-        size_t query_length = thd->query().length;
+        const auto *query_str = thd.query().str;
+        auto query_length = thd.query().length;
 
         // if CREATE EXTERNAL TABLE, then rewrite for binlog
         if ((create_info->options & HA_LEX_CREATE_EXTERNAL_TABLE) != 0) {
-          mysql_rewrite_query_for_binlog(thd);
-          const String &rewritten_query = thd->rewritten_query();
+          mysql_rewrite_query_for_binlog(&thd);
+          const auto &rewritten_query = thd.rewritten_query();
           if (rewritten_query.length() > 0) {
             query_str = rewritten_query.ptr();
             query_length = rewritten_query.length();
           }
         }
-        result = write_bin_log(*thd, true, query_str, query_length, is_trans);
+        result = write_bin_log(thd, true, query_str, query_length, is_trans);
       }
     }
   }
@@ -11136,8 +11136,8 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
                                                   create_table->table_name)) {
         const dd::Table *new_table = nullptr;
 
-        if (thd->dd_client()->acquire(create_table->db,
-                                      create_table->table_name, &new_table))
+        if (thd.dd_client()->acquire(create_table->db,
+                                     create_table->table_name, &new_table))
           result = true;
         else {
           assert(new_table != nullptr);
@@ -11154,9 +11154,9 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
           assert(is_trans);
 
           if (adjust_fk_children_after_parent_def_change(
-                  *thd, create_table->db, create_table->table_name,
+                  thd, create_table->db, create_table->table_name,
                   create_info->db_type, new_table, nullptr) ||
-              adjust_fk_parents(*thd, create_table->db, create_table->table_name,
+              adjust_fk_parents(thd, create_table->db, create_table->table_name,
                                 true, nullptr))
             result = true;
         }
@@ -11165,12 +11165,12 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
 
     // Update view metadata.
     if (!result) {
-      Uncommitted_tables_guard uncommitted_tables(thd);
+      Uncommitted_tables_guard uncommitted_tables(&thd);
 
       if (!create_table->table && !create_table->is_view())
         uncommitted_tables.add_table(create_table);
 
-      result = update_referencing_views_metadata(thd, create_table, !is_trans,
+      result = update_referencing_views_metadata(&thd, create_table, !is_trans,
                                                  &uncommitted_tables);
     }
 
@@ -11188,8 +11188,8 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       m_transactional_ddl.rollback().
     */
     if (!result && create_info->m_transactional_ddl) {
-      thd->m_transactional_ddl.init(create_table->db, create_table->table_name,
-                                    create_info->db_type);
+      thd.m_transactional_ddl.init(create_table->db, create_table->table_name,
+                                   create_info->db_type);
     }
 
     /*
@@ -11200,19 +11200,19 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       Also, ignore implicit commit of transaction if we are processing
       transactional DDL.
     */
-    if (!result && !thd->is_plugin_fake_ddl())
-      result = trans_commit_stmt(*thd) ||
+    if (!result && !thd.is_plugin_fake_ddl())
+      result = trans_commit_stmt(thd) ||
                (create_info->m_transactional_ddl ? false
-                                                 : trans_commit_implicit(*thd));
+                                                 : trans_commit_implicit(thd));
 
-    if (result && !thd->is_plugin_fake_ddl()) {
-      trans_rollback_stmt(*thd);
+    if (result && !thd.is_plugin_fake_ddl()) {
+      trans_rollback_stmt(thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
         and to synchronize DD state in cache and on disk (as statement
         rollback doesn't clear DD cache of modified uncommitted objects).
       */
-      trans_rollback(*thd);
+      trans_rollback(thd);
     }
 
     /*
@@ -11223,14 +11223,14 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
       processing transactional DDL.
     */
     if (!create_info->m_transactional_ddl && post_ddl_ht)
-      post_ddl_ht->post_ddl(thd);
+      post_ddl_ht->post_ddl(&thd);
 
     if (!result) {
       /*
         Don't try to invalidate on error as it might be caused by
         failure to acquire locks needed for invalidation.
       */
-      fk_invalidator.invalidate(*thd);
+      fk_invalidator.invalidate(thd);
     }
   }
 

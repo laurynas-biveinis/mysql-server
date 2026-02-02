@@ -109,7 +109,7 @@ size_t inline build_table_filename(char *buff, size_t bufflen, const char *db,
                               &truncated_not_used);
 }
 size_t build_tmptable_filename(THD &thd, char *buff, size_t bufflen);
-bool mysql_create_table(THD *thd, Table_ref *create_table,
+bool mysql_create_table(THD &thd, Table_ref *create_table,
                         HA_CREATE_INFO *create_info, Alter_info *alter_info);
 bool mysql_create_table_no_lock(THD &thd, const char *db,
                                 const char *table_name,

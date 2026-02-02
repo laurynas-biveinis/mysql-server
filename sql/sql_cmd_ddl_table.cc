@@ -469,7 +469,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
                                     &create_info);
     } else {
       /* Regular CREATE TABLE */
-      res = mysql_create_table(thd, create_table, &create_info, &alter_info);
+      res = mysql_create_table(*thd, create_table, &create_info, &alter_info);
     }
     /* Pop Strict_error_handler */
     if (!lex->is_ignore() && thd->is_strict_mode()) thd->pop_internal_handler();
