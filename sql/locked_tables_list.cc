@@ -49,15 +49,15 @@ Locked_tables_list::Locked_tables_list()
   @return true if out of memory.
 */
 
-bool Locked_tables_list::init_locked_tables(THD *thd) {
-  assert(thd->locked_tables_mode == LTM_NONE);
+bool Locked_tables_list::init_locked_tables(THD &thd) {
+  assert(thd.locked_tables_mode == LTM_NONE);
   assert(m_locked_tables == nullptr);
   assert(m_reopen_array == nullptr);
   assert(m_locked_tables_count == 0);
 
-  for (TABLE *table = thd->open_tables; table;
+  for (auto *table = thd.open_tables; table;
        table = table->next, m_locked_tables_count++) {
-    Table_ref *src_table_list = table->pos_in_table_list;
+    auto *src_table_list = table->pos_in_table_list;
     char *db, *table_name, *alias;
     size_t db_len = src_table_list->db_length;
     size_t table_name_len = src_table_list->table_name_length;
@@ -79,7 +79,7 @@ bool Locked_tables_list::init_locked_tables(THD *thd) {
       acquire the exact same type in reopen_tables().
       E.g. if the table was locked for write, src_table_list->lock_type is
       TL_WRITE_DEFAULT, whereas reginfo.lock_type has been updated from
-      thd->update_lock_default.
+      thd.update_lock_default.
     */
     new (dst_table_list)
         Table_ref(table, db, db_len, table_name, table_name_len, alias,
@@ -106,12 +106,12 @@ bool Locked_tables_list::init_locked_tables(THD *thd) {
     }
   }
 
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(*thd, tst);
-    tst->add_trx_state(*thd, TX_LOCKED_TABLES);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    TX_TRACKER_GET(thd, tst);
+    tst->add_trx_state(thd, TX_LOCKED_TABLES);
   }
 
-  thd->enter_locked_tables_mode(LTM_LOCK_TABLES);
+  thd.enter_locked_tables_mode(LTM_LOCK_TABLES);
 
   return false;
 }

@@ -502,7 +502,7 @@ bool flush_tables_with_read_lock(THD &thd, Table_ref *all_tables) {
   */
   if (open_and_lock_tables(thd, all_tables, MYSQL_OPEN_SKIP_SCOPED_MDL_LOCK,
                            &lock_tables_prelocking_strategy) ||
-      thd.locked_tables_list.init_locked_tables(&thd)) {
+      thd.locked_tables_list.init_locked_tables(thd)) {
     goto error;
   }
   thd.variables.option_bits |= OPTION_TABLE_LOCK;
@@ -586,7 +586,7 @@ bool flush_tables_for_export(THD &thd, Table_ref *all_tables) {
   }
 
   // Enter LOCKED TABLES mode.
-  if (thd.locked_tables_list.init_locked_tables(&thd)) return true;
+  if (thd.locked_tables_list.init_locked_tables(thd)) return true;
   thd.variables.option_bits |= OPTION_TABLE_LOCK;
 
   return false;

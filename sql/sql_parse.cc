@@ -2818,7 +2818,7 @@ retry:
   thd.pop_internal_handler();
 
   if (lock_tables(thd, tables, counter, 0) ||
-      thd.locked_tables_list.init_locked_tables(&thd))
+      thd.locked_tables_list.init_locked_tables(thd))
     goto err;
 
   thd.in_lock_tables = false;
