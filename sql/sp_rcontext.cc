@@ -403,13 +403,13 @@ bool sp_rcontext::handle_sql_condition(THD &thd, uint *ip,
   return true;
 }
 
-bool sp_rcontext::set_variable(THD *thd, bool standalone, Field *field,
+bool sp_rcontext::set_variable(THD &thd, bool standalone, Field *field,
                                Item **value) {
   if (value == nullptr) {
     field->set_null();
     return false;
   }
-  return sp_eval_expr(*thd, standalone, field, value);
+  return sp_eval_expr(thd, standalone, field, value);
 }
 
 Item_cache *sp_rcontext::create_case_expr_holder(THD *thd,
@@ -549,7 +549,7 @@ bool sp_cursor::Query_fetch_into_spvars::send_data(
   */
   while ((spvar = spvar_iter++)) {
     Item *item = *item_iter++;
-    if (thd->sp_runtime_ctx->set_variable(thd, false, spvar->offset, &item))
+    if (thd->sp_runtime_ctx->set_variable(*thd, false, spvar->offset, &item))
       return true;
   }
   return false;

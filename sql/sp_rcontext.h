@@ -169,7 +169,7 @@ class sp_rcontext {
   // SP-variables.
   /////////////////////////////////////////////////////////////////////////
 
-  bool set_variable(THD *thd, bool standalone, uint var_idx, Item **value) {
+  bool set_variable(THD &thd, bool standalone, uint var_idx, Item **value) {
     return set_variable(thd, standalone, m_var_table->field[var_idx], value);
   }
 
@@ -348,7 +348,7 @@ class sp_rcontext {
   /// @return Pointer to valid object on success, or NULL in case of error.
   Item_cache *create_case_expr_holder(THD *thd, const Item *item) const;
 
-  bool set_variable(THD *thd, bool standalone, Field *field, Item **value);
+  bool set_variable(THD &thd, bool standalone, Field *field, Item **value);
 
   /// Pop the Handler_call_frame on top of the stack of active handlers.
   /// Also pop the matching Diagnostics Area and transfer conditions.

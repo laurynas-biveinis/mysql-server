@@ -1034,7 +1034,7 @@ bool Query_dumpvar::send_data(THD *thd, const mem_root_deque<Item *> &items) {
   while ((mv = var_li++) && it != VisibleFields(items).end()) {
     Item *item = *it++;
     if (mv->is_local()) {
-      if (thd->sp_runtime_ctx->set_variable(thd, false, mv->get_offset(),
+      if (thd->sp_runtime_ctx->set_variable(*thd, false, mv->get_offset(),
                                             &item))
         return true;
     } else {

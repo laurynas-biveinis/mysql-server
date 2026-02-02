@@ -2027,7 +2027,7 @@ uint64_t Item_splocal::hash() {
 }
 
 bool Item_splocal::set_value(THD *thd, sp_rcontext *ctx, Item **it) {
-  return ctx->set_variable(thd, false, get_var_idx(), it);
+  return ctx->set_variable(*thd, false, get_var_idx(), it);
 }
 
 /*****************************************************************************

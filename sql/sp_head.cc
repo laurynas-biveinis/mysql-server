@@ -2817,7 +2817,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
     assert(argp[arg_no]->fixed);
 
     err_status =
-        func_runtime_ctx->set_variable(&thd, false, arg_no, &(argp[arg_no]));
+        func_runtime_ctx->set_variable(thd, false, arg_no, &(argp[arg_no]));
     if (err_status) goto err_with_cleanup;
   }
 
@@ -3046,12 +3046,12 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
           err_status = true;
           break;
         }
-        if (proc_runtime_ctx->set_variable(&thd, false, i, &null_item)) {
+        if (proc_runtime_ctx->set_variable(thd, false, i, &null_item)) {
           err_status = true;
           break;
         }
       } else {
-        if (proc_runtime_ctx->set_variable(&thd, false, i, &*it_args)) {
+        if (proc_runtime_ctx->set_variable(thd, false, i, &*it_args)) {
           err_status = true;
           break;
         }

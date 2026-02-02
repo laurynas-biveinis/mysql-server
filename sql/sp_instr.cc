@@ -1124,12 +1124,12 @@ bool sp_instr_set::exec_core(THD *thd, uint *nextp) {
   *nextp = get_ip() + 1;
 
   // LEX of instruction keeps execution state of the assignment operation
-  if (!thd->sp_runtime_ctx->set_variable(thd, true, m_offset, &m_value_item))
+  if (!thd->sp_runtime_ctx->set_variable(*thd, true, m_offset, &m_value_item))
     return false;
 
   /* Failed to evaluate the value. Reset the variable to NULL. */
 
-  if (thd->sp_runtime_ctx->set_variable(thd, true, m_offset, nullptr)) {
+  if (thd->sp_runtime_ctx->set_variable(*thd, true, m_offset, nullptr)) {
     /* If this also failed, let's abort. */
     my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
   }
