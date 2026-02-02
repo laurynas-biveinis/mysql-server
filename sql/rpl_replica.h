@@ -585,8 +585,8 @@ const char *print_slave_db_safe(const char *db);
 
 void end_slave();                 /* release slave threads */
 void delete_slave_info_objects(); /* clean up slave threads data */
-void set_slave_thread_options(THD *thd);
-void set_slave_thread_default_charset(THD *thd, Relay_log_info const *rli);
+void set_slave_thread_options(THD &thd);
+void set_slave_thread_default_charset(THD &thd, Relay_log_info const *rli);
 
 /// @brief Rotates the relay log
 /// @details Locking order:

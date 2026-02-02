@@ -3959,7 +3959,7 @@ bool show_slave_status_cmd(THD &thd) {
   return res;
 }
 
-void set_slave_thread_options(THD *thd) {
+void set_slave_thread_options(THD &thd) {
   DBUG_TRACE;
   /*
      It's nonsense to constrain the slave threads with max_join_size; if a
@@ -3970,18 +3970,18 @@ void set_slave_thread_options(THD *thd) {
      when max_join_size is 4G, OPTION_BIG_SELECTS is automatically set, but
      only for client threads.
   */
-  ulonglong options = thd->variables.option_bits | OPTION_BIG_SELECTS;
+  auto options = thd.variables.option_bits | OPTION_BIG_SELECTS;
   if (opt_log_replica_updates)
     options |= OPTION_BIN_LOG;
   else
     options &= ~OPTION_BIN_LOG;
-  thd->variables.option_bits = options;
-  thd->variables.completion_type = 0;
+  thd.variables.option_bits = options;
+  thd.variables.completion_type = 0;
 
   /* Do not track GTIDs for slave threads to avoid performance issues. */
-  thd->variables.session_track_gtids = SESSION_TRACK_GTIDS_OFF;
-  thd->rpl_thd_ctx.session_gtids_ctx()
-      .update_tracking_activeness_from_session_variable(*thd);
+  thd.variables.session_track_gtids = SESSION_TRACK_GTIDS_OFF;
+  thd.rpl_thd_ctx.session_gtids_ctx()
+      .update_tracking_activeness_from_session_variable(thd);
 
   /*
     Set autocommit= 1 when info tables are used and autocommit == 0 to
@@ -3989,31 +3989,31 @@ void set_slave_thread_options(THD *thd) {
     info tables updates which do not commit, like Rotate, Stop and
     skipped events handling.
   */
-  if ((thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT)) {
-    thd->variables.option_bits |= OPTION_AUTOCOMMIT;
-    thd->variables.option_bits &= ~OPTION_NOT_AUTOCOMMIT;
-    thd->server_status |= SERVER_STATUS_AUTOCOMMIT;
+  if ((thd.variables.option_bits & OPTION_NOT_AUTOCOMMIT)) {
+    thd.variables.option_bits |= OPTION_AUTOCOMMIT;
+    thd.variables.option_bits &= ~OPTION_NOT_AUTOCOMMIT;
+    thd.server_status |= SERVER_STATUS_AUTOCOMMIT;
   }
 
   /*
     Set thread InnoDB high priority.
   */
   DBUG_EXECUTE_IF("dbug_set_high_prio_sql_thread", {
-    if (thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-        thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER)
-      thd->thd_tx_priority = 1;
+    if (thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+        thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER)
+      thd.thd_tx_priority = 1;
   });
 }
 
-void set_slave_thread_default_charset(THD *thd, Relay_log_info const *rli) {
+void set_slave_thread_default_charset(THD &thd, Relay_log_info const *rli) {
   DBUG_TRACE;
 
-  thd->variables.character_set_client =
+  thd.variables.character_set_client =
       global_system_variables.character_set_client;
-  thd->variables.collation_connection =
+  thd.variables.collation_connection =
       global_system_variables.collation_connection;
-  thd->variables.collation_server = global_system_variables.collation_server;
-  thd->update_charset();
+  thd.variables.collation_server = global_system_variables.collation_server;
+  thd.update_charset();
 
   /*
     We use a const cast here since the conceptual (and externally
@@ -4040,7 +4040,7 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
   thd->get_protocol_classic()->init_net(nullptr);
   thd->slave_thread = true;
   thd->enable_slow_log = opt_log_slow_replica_statements;
-  set_slave_thread_options(thd);
+  set_slave_thread_options(*thd);
 
   /*
     Replication threads are:

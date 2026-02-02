@@ -4445,7 +4445,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
               stop with EE_UNKNOWN_CHARSET in compare_errors (unless set to
               ignore this error).
             */
-            set_slave_thread_default_charset(thd, rli);
+            set_slave_thread_default_charset(*thd, rli);
             goto compare_errors;
           }
           thd->update_charset();  // for the charset change to take effect
@@ -5606,8 +5606,8 @@ int Rotate_log_event::do_update_pos(Relay_log_info *rli) {
       (even 5.0.1) we will soon get a Format_desc; if the next master is 4.0
       then the events are in the slave's format (conversion).
     */
-    set_slave_thread_options(thd);
-    set_slave_thread_default_charset(thd, rli);
+    set_slave_thread_options(*thd);
+    set_slave_thread_default_charset(*thd, rli);
     thd->variables.sql_mode = global_system_variables.sql_mode;
     thd->variables.auto_increment_increment =
         thd->variables.auto_increment_offset = 1;
