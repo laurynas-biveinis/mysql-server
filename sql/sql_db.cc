@@ -913,7 +913,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
     auto log_ddl = !opt_initialize && use_ddl_log_for_schema_ddl();
     if (tables) {
       error = mysql_rm_table_no_locks(
-          &thd, tables, true, false, true, db.str, log_ddl, &dropped_non_atomic,
+          thd, tables, true, false, true, db.str, log_ddl, &dropped_non_atomic,
           &post_ddl_htons, &fk_invalidator, nullptr);
     } else {
       // if there're no tables
