@@ -13918,7 +13918,7 @@ static bool is_inplace_alter_impossible(TABLE *table,
   @retval operation outcome, false if no error.
 */
 static bool collect_fk_parents_for_dropped_fks(
-    THD *thd, const Alter_info *alter_info, const dd::Table *table_def,
+    THD &thd, const Alter_info *alter_info, const dd::Table *table_def,
     handlerton *hton, MDL_request_list *mdl_requests,
     Foreign_key_parents_invalidator *fk_invalidator) {
   for (const Alter_drop *drop : alter_info->drop_list) {
@@ -13943,7 +13943,7 @@ static bool collect_fk_parents_for_dropped_fks(
             my_casedn_str(system_charset_info, buff_table);
           }
 
-          MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+          auto *mdl_request = new (thd.mem_root) MDL_request;
           if (mdl_request == nullptr) return true;
 
           MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, buff_db, buff_table,
@@ -13951,7 +13951,7 @@ static bool collect_fk_parents_for_dropped_fks(
 
           mdl_requests->push_front(mdl_request);
 
-          mdl_request = new (thd->mem_root) MDL_request;
+          mdl_request = new (thd.mem_root) MDL_request;
           if (mdl_request == nullptr) return true;
 
           MDL_REQUEST_INIT(mdl_request, MDL_key::SCHEMA, buff_db, "",
@@ -14007,7 +14007,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
                                        fk_invalidator))
       return true;
   } else {
-    if (collect_fk_parents_for_dropped_fks(thd, alter_info, old_table_def,
+    if (collect_fk_parents_for_dropped_fks(*thd, alter_info, old_table_def,
                                            old_hton, &mdl_requests,
                                            fk_invalidator))
       return true;
