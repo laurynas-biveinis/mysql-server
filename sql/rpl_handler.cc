@@ -1389,9 +1389,9 @@ static bool is_show_status(enum_sql_command sql_command) {
   }
 }
 
-int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
+int launch_hook_trans_begin(THD &thd, Table_ref *all_tables) {
   DBUG_TRACE;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   enum_sql_command sql_command = lex->sql_command;
   // by default commands are put on hold
   bool hold_command = true;
@@ -1399,7 +1399,7 @@ int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
 
   // if command belong to a transaction that already pass by hook, it can
   // continue
-  if (thd->get_transaction()->was_trans_begin_hook_invoked()) {
+  if (thd.get_transaction()->was_trans_begin_hook_invoked()) {
     return 0;
   }
 
@@ -1481,13 +1481,13 @@ int launch_hook_trans_begin(THD *thd, Table_ref *all_tables) {
     DBUG_EXECUTE_IF("launch_hook_trans_begin_assert_if_hold", { assert(0); };);
 
     PSI_stage_info old_stage;
-    thd->enter_stage(&stage_hook_begin_trans, &old_stage, __func__, __FILE__,
-                     __LINE__);
-    RUN_HOOK(transaction, trans_begin, (thd, ret));
-    THD_STAGE_INFO(thd, old_stage);
+    thd.enter_stage(&stage_hook_begin_trans, &old_stage, __func__, __FILE__,
+                    __LINE__);
+    RUN_HOOK(transaction, trans_begin, (&thd, ret));
+    THD_STAGE_INFO(&thd, old_stage);
     if (!ret && (sql_command == SQLCOM_BEGIN ||
-                 thd->in_active_multi_stmt_transaction())) {
-      thd->get_transaction()->set_trans_begin_hook_invoked();
+                 thd.in_active_multi_stmt_transaction())) {
+      thd.get_transaction()->set_trans_begin_hook_invoked();
     }
   }
 

@@ -3280,14 +3280,14 @@ int mysql_execute_command(THD &thd, bool first_level) {
     */
     if (slave_execute_deferred_events(thd)) return -1;
 
-    const int ret = launch_hook_trans_begin(&thd, all_tables);
+    const int ret = launch_hook_trans_begin(thd, all_tables);
     if (ret) {
       my_error(ret, MYF(0));
       return -1;
     }
 
   } else {
-    const int ret = launch_hook_trans_begin(&thd, all_tables);
+    const int ret = launch_hook_trans_begin(thd, all_tables);
     if (ret) {
       my_error(ret, MYF(0));
       return -1;
