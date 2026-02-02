@@ -4461,7 +4461,7 @@ bool unpack_value_generator(THD &thd, TABLE *table,
   @retval false Success.
 */
 
-bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
+bool unpack_partition_info(THD &thd, TABLE *outparam, TABLE_SHARE *share,
                            handlerton *engine_type, bool is_create_table);
 
 int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,

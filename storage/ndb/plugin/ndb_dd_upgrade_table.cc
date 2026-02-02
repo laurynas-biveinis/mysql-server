@@ -191,7 +191,7 @@ static bool fill_partition_info_for_upgrade(THD *thd, TABLE_SHARE *share,
     share->m_part_info = &tmp_part_info;
 
     // Parse partition expression and create Items.
-    if (unpack_partition_info(thd, table, share,
+    if (unpack_partition_info(*thd, table, share,
                               frm_context->default_part_db_type, false))
       return false;
 

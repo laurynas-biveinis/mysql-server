@@ -2730,7 +2730,7 @@ bool unpack_value_generator(THD &thd, TABLE *table,
 }
 
 // Unpack partition
-bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
+bool unpack_partition_info(THD &thd, TABLE *outparam, TABLE_SHARE *share,
                            handlerton *engine_type, bool is_create_table) {
   /*
     Currently we still need to run the parser for extracting
@@ -2757,7 +2757,7 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
   */
 
   /*
-    In this execution we must avoid calling thd->change_item_tree since
+    In this execution we must avoid calling thd.change_item_tree since
     we might release memory before statement is completed. We do this
     by changing to a new statement arena. As part of this arena we also
     set the memory root to be the memory root of the table since we
@@ -2770,21 +2770,21 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
   // Can use TABLE's mem_root, as it's surely not an internal tmp table
   assert(share->table_category != TABLE_CATEGORY_TEMPORARY);
 
-  Query_arena *backup_stmt_arena_ptr = thd->stmt_arena;
+  auto *backup_stmt_arena_ptr = thd.stmt_arena;
   Query_arena backup_arena;
   Query_arena part_func_arena(&outparam->mem_root,
                               Query_arena::STMT_INITIALIZED);
-  thd->swap_query_arena(part_func_arena, &backup_arena);
-  thd->stmt_arena = &part_func_arena;
+  thd.swap_query_arena(part_func_arena, &backup_arena);
+  thd.stmt_arena = &part_func_arena;
   bool tmp;
   bool work_part_info_used;
 
   tmp = mysql_unpack_partition(
-      *thd, share->partition_info_str, share->partition_info_str_len, outparam,
+      thd, share->partition_info_str, share->partition_info_str_len, outparam,
       is_create_table, engine_type, &work_part_info_used);
   if (tmp) {
-    thd->stmt_arena = backup_stmt_arena_ptr;
-    thd->swap_query_arena(backup_arena, &part_func_arena);
+    thd.stmt_arena = backup_stmt_arena_ptr;
+    thd.swap_query_arena(backup_arena, &part_func_arena);
     return true;
   }
   outparam->part_info->is_auto_partitioned = share->auto_partitioned;
@@ -2793,13 +2793,11 @@ bool unpack_partition_info(THD *thd, TABLE *outparam, TABLE_SHARE *share,
     We should perform the fix_partition_func in either local or
     caller's arena depending on work_part_info_used value.
   */
-  if (!work_part_info_used)
-    tmp = fix_partition_func(*thd, outparam, is_create_table);
-  thd->stmt_arena = backup_stmt_arena_ptr;
-  thd->swap_query_arena(backup_arena, &part_func_arena);
+  if (!work_part_info_used) tmp = fix_partition_func(thd, outparam, is_create_table);
+  thd.stmt_arena = backup_stmt_arena_ptr;
+  thd.swap_query_arena(backup_arena, &part_func_arena);
   if (!tmp) {
-    if (work_part_info_used)
-      tmp = fix_partition_func(*thd, outparam, is_create_table);
+    if (work_part_info_used) tmp = fix_partition_func(thd, outparam, is_create_table);
   }
   outparam->part_info->item_list = part_func_arena.item_list();
   // TODO: Compare with share->part_info for validation of code!
@@ -3078,7 +3076,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
   // Parse partition expression and create Items
   if (share->partition_info_str_len && outparam->file) {
     auto *old_map = dbug_tmp_use_all_columns(outparam, outparam->write_set);
-    bool failed = unpack_partition_info(thd, outparam, share,
+    bool failed = unpack_partition_info(*thd, outparam, share,
                                         share->m_part_info->default_engine_type,
                                         is_create_table);
     dbug_tmp_restore_column_map(outparam->write_set, old_map);
