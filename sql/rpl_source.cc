@@ -193,7 +193,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
   }
 
   mysql_mutex_lock(&LOCK_replica_list);
-  unregister_replica(thd, false, false /*need_lock_slave_list=false*/);
+  unregister_replica(*thd, false, false /*need_lock_slave_list=false*/);
   res = !slave_list.emplace(si->server_id, std::move(si)).second;
   mysql_mutex_unlock(&LOCK_replica_list);
   return res;
@@ -203,16 +203,16 @@ err:
   return 1;
 }
 
-void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list) {
-  if (thd->server_id) {
+void unregister_replica(THD &thd, bool only_mine, bool need_lock_slave_list) {
+  if (thd.server_id) {
     if (need_lock_slave_list)
       mysql_mutex_lock(&LOCK_replica_list);
     else
       mysql_mutex_assert_owner(&LOCK_replica_list);
 
-    auto it = slave_list.find(thd->server_id);
+    auto it = slave_list.find(thd.server_id);
     if (it != slave_list.end() &&
-        (!only_mine || it->second->thd_id == thd->thread_id()))
+        (!only_mine || it->second->thd_id == thd.thread_id()))
       slave_list.erase(it);
 
     if (need_lock_slave_list) mysql_mutex_unlock(&LOCK_replica_list);
@@ -961,7 +961,7 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
   mysql_binlog_send(thd, thd->mem_strdup(packet + 10), (my_off_t)pos, nullptr,
                     flags);
 
-  unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
+  unregister_replica(*thd, true, true /*need_lock_slave_list=true*/);
   /*  fake COM_QUIT -- if we get here, the thread needs to terminate */
   return true;
 
@@ -1031,7 +1031,7 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
   my_free(gtid_string);
   mysql_binlog_send(thd, name, (my_off_t)pos, &slave_gtid_executed, flags);
 
-  unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
+  unregister_replica(*thd, true, true /*need_lock_slave_list=true*/);
   /*  fake COM_QUIT -- if we get here, the thread needs to terminate */
   return true;
 

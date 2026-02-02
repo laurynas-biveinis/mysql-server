@@ -60,7 +60,7 @@ struct REPLICA_INFO {
 };
 
 int register_replica(THD *thd, uchar *packet, size_t packet_length);
-void unregister_replica(THD *thd, bool only_mine, bool need_lock_slave_list);
+void unregister_replica(THD &thd, bool only_mine, bool need_lock_slave_list);
 bool show_replicas(THD &thd);
 String *get_replica_uuid(THD &thd, String *value);
 bool show_binary_log_status(THD &thd);
