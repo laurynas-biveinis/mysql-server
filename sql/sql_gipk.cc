@@ -182,10 +182,10 @@ static bool generate_invisible_primary_key(THD &thd, Alter_info *alter_info) {
   return false;
 }
 
-bool validate_and_generate_invisible_primary_key(THD *thd,
+bool validate_and_generate_invisible_primary_key(THD &thd,
                                                  Alter_info *alter_info) {
-  return (validate_invisible_primary_key_generation(*thd, alter_info) ||
-          generate_invisible_primary_key(*thd, alter_info));
+  return (validate_invisible_primary_key_generation(thd, alter_info) ||
+          generate_invisible_primary_key(thd, alter_info));
 }
 
 bool adjust_generated_invisible_primary_key_column_position(

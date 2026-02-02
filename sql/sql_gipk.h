@@ -101,7 +101,7 @@ bool is_candidate_table_for_invisible_primary_key_generation(
   @retval          false             On success.
   @retval          true              On failure.
 */
-bool validate_and_generate_invisible_primary_key(THD *thd,
+bool validate_and_generate_invisible_primary_key(THD &thd,
                                                  Alter_info *alter_info);
 
 /**

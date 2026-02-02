@@ -11017,7 +11017,7 @@ bool mysql_create_table(THD &thd, Table_ref *create_table,
   if (is_generate_invisible_primary_key_mode_active(thd) &&
       is_candidate_table_for_invisible_primary_key_generation(create_info,
                                                               alter_info)) {
-    if (validate_and_generate_invisible_primary_key(&thd, alter_info)) {
+    if (validate_and_generate_invisible_primary_key(thd, alter_info)) {
       result = true;
       goto end;
     }
