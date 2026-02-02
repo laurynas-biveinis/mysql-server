@@ -1943,7 +1943,7 @@ void aggregate_thread_status(PFS_thread *thread, PFS_account *safe_account,
     return;
   }
 
-  const System_status_var *status_var = get_thd_status_var(thd, &aggregated);
+  const auto *status_var = get_thd_status_var(*thd, &aggregated);
 
   if (unlikely(aggregated)) {
     /* THD is being closed, status has already been aggregated. */

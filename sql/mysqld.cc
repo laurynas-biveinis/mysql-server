@@ -1895,11 +1895,10 @@ ulong sql_rnd_with_mutex() {
   return tmp;
 }
 
-struct System_status_var *get_thd_status_var(THD *thd, bool *aggregated) {
-  assert(thd != nullptr);
+struct System_status_var *get_thd_status_var(THD &thd, bool *aggregated) {
   assert(aggregated != nullptr);
-  *aggregated = thd->status_var_aggregated;
-  return &thd->status_var;
+  *aggregated = thd.status_var_aggregated;
+  return &thd.status_var;
 }
 
 #ifndef NDEBUG
