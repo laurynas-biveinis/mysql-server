@@ -12360,7 +12360,7 @@ bool Sql_cmd_discard_import_tablespace::mysql_discard_or_import_tablespace(
  * @return True if error, false otherwise.
  */
 bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
-    THD *thd, Table_ref *table_list) {
+    THD &thd, Table_ref *table_list) {
   Alter_table_prelocking_strategy alter_prelocking_strategy;
 
   // Because SECONDARY_LOAD and SECONDARY_UNLOAD are standalone alter table
@@ -12381,16 +12381,16 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
   // table data during entire load operation. Higher isolation levels provide no
   // benefits for this operation and could impact performance, so it's fine to
   // downgrade from both REPEATABLE_READ and SERIALIZABLE.
-  const enum_tx_isolation orig_tx_isolation = thd->tx_isolation;
+  const enum_tx_isolation orig_tx_isolation = thd.tx_isolation;
   auto tx_isolation_guard = create_scope_guard(
-      [thd, orig_tx_isolation] { thd->tx_isolation = orig_tx_isolation; });
-  thd->tx_isolation = ISO_READ_COMMITTED;
+      [&thd, orig_tx_isolation] { thd.tx_isolation = orig_tx_isolation; });
+  thd.tx_isolation = ISO_READ_COMMITTED;
 
   // Open base table.
 
   auto before_lock_acquire = std::chrono::steady_clock::now();
   table_list->required_type = dd::enum_table_type::BASE_TABLE;
-  if (open_and_lock_tables(*thd, table_list, 0, &alter_prelocking_strategy))
+  if (open_and_lock_tables(thd, table_list, 0, &alter_prelocking_strategy))
     return true;
   auto after_lock_acquire = std::chrono::steady_clock::now();
 
@@ -12406,19 +12406,19 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
              "secondary engine");
     return true;
   }
-  if (!is_load && secondary_engine_lock_tables_mode(*thd)) {
-    if (thd->mdl_context.upgrade_shared_lock(table_list->table->mdl_ticket,
-                                             mdl_type,
-                                             thd->variables.lock_wait_timeout))
+  if (!is_load && secondary_engine_lock_tables_mode(thd)) {
+    if (thd.mdl_context.upgrade_shared_lock(table_list->table->mdl_ticket,
+                                            mdl_type,
+                                            thd.variables.lock_wait_timeout))
       return true;
   }
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table_list->db, table_list->table_name, mdl_type));
-  MDL_ticket *mdl_ticket = table_list->table->mdl_ticket;
-  auto downgrade_guard = create_scope_guard([mdl_ticket, thd] {
+  auto *mdl_ticket = table_list->table->mdl_ticket;
+  auto downgrade_guard = create_scope_guard([mdl_ticket, &thd] {
     // Under LOCK TABLES, downgrade to MDL_SHARED_NO_READ_WRITE after all
     // operations have completed.
-    if (secondary_engine_lock_tables_mode(*thd)) {
+    if (secondary_engine_lock_tables_mode(thd)) {
       mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
     }
   });
@@ -12453,24 +12453,25 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
   sprintf(full_tab_name, "%s.%s", table_list->db, table_list->table_name);
   full_tab_name[name_len] = '\0';  // may not needed, since inited with 0
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire_for_modification(
-          table_list->db, table_list->table_name, &table_def))
+  if (thd.dd_client()->acquire_for_modification(table_list->db,
+                                                table_list->table_name,
+                                                &table_def))
     return true;
 
   // Cleanup that must be done regardless of commit or rollback.
-  auto cleanup = [thd, hton]() {
-    hton->post_ddl(thd);
-    return thd->locked_tables_mode &&
-           thd->locked_tables_list.reopen_tables(thd);
+  auto cleanup = [&thd, hton]() {
+    hton->post_ddl(&thd);
+    return thd.locked_tables_mode &&
+           thd.locked_tables_list.reopen_tables(&thd);
   };
 
   // This scope guard is responsible for rolling back the transaction in case of
   // any errors.
-  auto rollback_guard = create_scope_guard([thd, cleanup] {
-    trans_rollback_stmt(*thd);
-    trans_rollback_implicit(*thd);
+  auto rollback_guard = create_scope_guard([&thd, cleanup] {
+    trans_rollback_stmt(thd);
+    trans_rollback_implicit(thd);
     cleanup();
   });
 
@@ -12539,14 +12540,14 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
                ? m_alter_info->validate_num_rows > 0
                : m_alter_info->validate_num_rows == 0);
 
-    DEBUG_SYNC(thd, "before_secondary_engine_load_table");
+    DEBUG_SYNC(&thd, "before_secondary_engine_load_table");
     if (DBUG_EVALUATE_IF("sim_secload_fail", true, false)) {
       my_error(ER_SECONDARY_ENGINE, MYF(0),
                "Simulated failure of secondary_load()");
       return true;
     }
     se_operation_start = std::chrono::steady_clock::now();
-    auto retval = secondary_engine_load_table(*thd, *table_list->table,
+    auto retval = secondary_engine_load_table(thd, *table_list->table,
                                               &skip_metadata_update);
     se_operation_end = std::chrono::steady_clock::now();
     if (retval) return true;
@@ -12575,7 +12576,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
     }
     se_operation_start = std::chrono::steady_clock::now();
     auto retval = secondary_engine_unload_table(
-        *thd, table_list->db, table_list->table_name, *table_def, true);
+        thd, table_list->db, table_list->table_name, *table_def, true);
     se_operation_end = std::chrono::steady_clock::now();
     if (retval) return true;
   }
@@ -12594,9 +12595,9 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
         ("secondary_load flag update is skipped for table %s", full_tab_name));
   } else {
     // Upgrade to XMDL in order to update DD
-    DEBUG_SYNC(thd, "secload_upgrade_mdl_x");
-    if (thd->mdl_context.upgrade_shared_lock(
-            mdl_ticket, MDL_EXCLUSIVE, thd->variables.lock_wait_timeout)) {
+    DEBUG_SYNC(&thd, "secload_upgrade_mdl_x");
+    if (thd.mdl_context.upgrade_shared_lock(
+            mdl_ticket, MDL_EXCLUSIVE, thd.variables.lock_wait_timeout)) {
       return true;
     }
 
@@ -12619,7 +12620,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
           skip_table_dd_update
               ? false
               : table_def->options().set("secondary_load", is_load);
-      return update_tbl_secondary_flag || thd->dd_client()->update(table_def);
+      return update_tbl_secondary_flag || thd.dd_client()->update(table_def);
     };
 
     // Update the secondary_load flag based on the current operation.
@@ -12652,8 +12653,8 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
                                    "Simulated failure during binlog write"),
                           true),
                          false) ||
-        (write_bin_log(*thd, true, thd->query().str, thd->query().length,
-                       true) != 0)) {
+        (write_bin_log(thd, true, thd.query().str, thd.query().length, true) !=
+         0)) {
       LogErr(ERROR_LEVEL, ER_SECONDARY_ENGINE_DDL_FAILED, full_tab_name,
              (is_load ? "secondary_load" : "secondary_unload"),
              "binlog write failed");
@@ -12676,9 +12677,9 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
 
   // Close primary table.
   if (skip_metadata_update) {
-    close_thread_tables(*thd);
+    close_thread_tables(thd);
   } else {
-    close_all_tables_for_name(*thd, table_list->table->s, false, nullptr);
+    close_all_tables_for_name(thd, table_list->table->s, false, nullptr);
   }
   table_list->table = nullptr;
 
@@ -12688,8 +12689,8 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
                                  "Simulated failure during metadata update"),
                         true),
                        false) ||
-      trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) {
-    if (thd_killed(thd)) {
+      trans_commit_stmt(thd) || trans_commit_implicit(thd)) {
+    if (thd_killed(&thd)) {
       LogErr(SYSTEM_LEVEL, ER_SECONDARY_ENGINE_DDL_FAILED, full_tab_name,
              (is_load ? "secondary_load" : "secondary_unload"),
              "query aborted before commit");
@@ -12729,7 +12730,7 @@ bool Sql_cmd_secondary_load_unload::mysql_secondary_load_or_unload(
 
   if (cleanup()) return true;
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 

@@ -660,7 +660,7 @@ class Sql_cmd_secondary_load_unload final : public Sql_cmd_common_alter_table {
   bool execute(THD *thd) override;
 
  private:
-  bool mysql_secondary_load_or_unload(THD *thd, Table_ref *table_list);
+  bool mysql_secondary_load_or_unload(THD &thd, Table_ref *table_list);
 };
 
 #endif

@@ -452,5 +452,5 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
     return false;
   }
 
-  return mysql_secondary_load_or_unload(thd, table_list);
+  return mysql_secondary_load_or_unload(*thd, table_list);
 }
