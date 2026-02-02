@@ -55,7 +55,7 @@ void pre_init_event_thread(THD &thd);
 
 bool post_init_event_thread(THD &thd);
 
-void deinit_event_thread(THD *thd);
+void deinit_event_thread(THD &thd);
 
 class Event_worker_thread {
  public:

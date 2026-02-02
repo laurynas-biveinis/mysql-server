@@ -182,16 +182,16 @@ bool post_init_event_thread(THD &thd) {
       thd  Thread
 */
 
-void deinit_event_thread(THD *thd) {
+void deinit_event_thread(THD &thd) {
   auto *thd_manager = Global_THD_manager::get_instance();
 
-  thd->set_proc_info("Clearing");
-  thd->get_protocol_classic()->end_net();
+  thd.set_proc_info("Clearing");
+  thd.get_protocol_classic()->end_net();
   DBUG_PRINT("exit", ("Event thread finishing"));
-  thd->release_resources();
-  thd_manager->remove_thd(*thd);
+  thd.release_resources();
+  thd_manager->remove_thd(thd);
   thd_manager->dec_thread_running();
-  delete thd;
+  delete &thd;
 }
 
 /*
@@ -358,7 +358,7 @@ void Event_worker_thread::run(THD &thd, Event_queue_element_for_exec *event) {
 
   if (res) {
     delete event;
-    deinit_event_thread(&thd);
+    deinit_event_thread(thd);
     return;
   }
 
@@ -439,7 +439,7 @@ end:
              ("Done with Event %s.%s", event->dbname.str, event->name.str));
 
   delete event;
-  deinit_event_thread(&thd);
+  deinit_event_thread(thd);
 }
 
 Event_scheduler::Event_scheduler(Event_queue *queue_arg)
@@ -628,7 +628,7 @@ bool Event_scheduler::run(THD &thd) {
   }
 
   LOCK_DATA();
-  deinit_event_thread(&thd);
+  deinit_event_thread(thd);
   scheduler_thd = nullptr;
   state = INITIALIZED;
   DBUG_PRINT("info", ("Broadcasting COND_state back to the stoppers"));
