@@ -16734,34 +16734,34 @@ static bool is_simple_rename_or_index_change(const Alter_info *alter_info) {
     @retval true            Failure
 */
 static bool simple_rename_or_index_change(
-    THD *thd, const dd::Schema &new_schema, Table_ref *table_list,
+    THD &thd, const dd::Schema &new_schema, Table_ref *table_list,
     Alter_info::enum_enable_or_disable keys_onoff, Alter_table_ctx *alter_ctx) {
-  TABLE *table = table_list->table;
-  MDL_ticket *mdl_ticket = table->mdl_ticket;
+  auto *table = table_list->table;
+  auto *mdl_ticket = table->mdl_ticket;
   int error = 0;
-  handlerton *old_db_type = table->s->db_type();
+  auto *old_db_type = table->s->db_type();
   const bool atomic_ddl = (old_db_type->flags & HTON_SUPPORTS_ATOMIC_DDL);
   Foreign_key_parents_invalidator fk_invalidator;
 
   DBUG_TRACE;
 
   if (keys_onoff != Alter_info::LEAVE_AS_IS) {
-    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
 
     // It's now safe to take the table level lock.
-    if (lock_tables(*thd, table_list, alter_ctx->tables_opened, 0)) return true;
+    if (lock_tables(thd, table_list, alter_ctx->tables_opened, 0)) return true;
 
     if (keys_onoff == Alter_info::ENABLE) {
-      DEBUG_SYNC(thd, "alter_table_enable_indexes");
+      DEBUG_SYNC(&thd, "alter_table_enable_indexes");
       DBUG_EXECUTE_IF("sleep_alter_enable_indexes", my_sleep(6000000););
       error = table->file->ha_enable_indexes(HA_KEY_SWITCH_NONUNIQ_SAVE);
     } else if (keys_onoff == Alter_info::DISABLE)
       error = table->file->ha_disable_indexes(HA_KEY_SWITCH_NONUNIQ_SAVE);
 
     if (error == HA_ERR_WRONG_COMMAND) {
-      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
-                          ER_THD(thd, ER_ILLEGAL_HA), table->alias);
+      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
+                          ER_THD(&thd, ER_ILLEGAL_HA), table->alias);
       error = 0;
     } else if (error > 0) {
       table->file->print_error(error, MYF(0));
@@ -16774,7 +16774,7 @@ static bool simple_rename_or_index_change(
        */
       dd::Table *tab_obj = nullptr;
 
-      if (thd->dd_client()->acquire_for_modification(
+      if (thd.dd_client()->acquire_for_modification(
               table_list->db, table_list->table_name, &tab_obj))
         error = -1;
       else {
@@ -16784,15 +16784,15 @@ static bool simple_rename_or_index_change(
                                (keys_onoff == Alter_info::DISABLE ? 1 : 0));
 
         // Update the changes
-        bool result = thd->dd_client()->update(tab_obj);
-        if (!atomic_ddl) result = trans_intermediate_ddl_commit(*thd, result);
+        bool result = thd.dd_client()->update(tab_obj);
+        if (!atomic_ddl) result = trans_intermediate_ddl_commit(thd, result);
         if (result) error = -1;
       }
     }
   }
 
   if (!error && alter_ctx->is_table_renamed()) {
-    THD_STAGE_INFO(thd, stage_rename);
+    THD_STAGE_INFO(&thd, stage_rename);
     /*
       Then do a 'simple' rename of the table. First we need to close all
       instances of 'source' table.
@@ -16801,12 +16801,12 @@ static bool simple_rename_or_index_change(
       simple rename did nothing and therefore we can safely return
       without additional clean-up.
     */
-    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
 
     const dd::Table *table_def = nullptr;
-    if (thd->dd_client()->acquire(table_list->db, table_list->table_name,
-                                  &table_def))
+    if (thd.dd_client()->acquire(table_list->db, table_list->table_name,
+                                 &table_def))
       return true;
     assert(table_def != nullptr);
 
@@ -16817,7 +16817,7 @@ static bool simple_rename_or_index_change(
       bool is_general_tablespace{false};
       bool is_table_encrypted{false};
       dd::Encrypt_result result =
-          dd::is_tablespace_encrypted(*thd, *table_def, &is_general_tablespace);
+          dd::is_tablespace_encrypted(thd, *table_def, &is_general_tablespace);
       if (result.error) {
         return true;
       }
@@ -16834,32 +16834,32 @@ static bool simple_rename_or_index_change(
       // If table encryption differ from schema encryption, check privilege.
       if (new_schema.default_encryption() != is_table_encrypted) {
         if (opt_table_encryption_privilege_check) {
-          if (check_table_encryption_admin_access(*thd)) {
+          if (check_table_encryption_admin_access(thd)) {
             my_error(ER_CANNOT_SET_TABLE_ENCRYPTION, MYF(0));
             return true;
           }
         } else if (new_schema.default_encryption() && !is_table_encrypted) {
-          push_warning(thd, Sql_condition::SL_WARNING,
+          push_warning(&thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                       ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                       ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }
       }
     }
 
     if ((old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
         collect_and_lock_fk_tables_for_rename_table(
-            *thd, table_list->db, table_list->table_name, table_def,
+            thd, table_list->db, table_list->table_name, table_def,
             alter_ctx->new_db, alter_ctx->new_alias, old_db_type,
             &fk_invalidator)) {
       return true;
     }
 
     if (lock_check_constraint_names_for_rename(
-            *thd, table_list->db, table_list->table_name, table_def,
+            thd, table_list->db, table_list->table_name, table_def,
             alter_ctx->new_db, alter_ctx->new_alias))
       return true;
 
-    close_all_tables_for_name(*thd, table->s, false, nullptr);
+    close_all_tables_for_name(thd, table->s, false, nullptr);
 
     /*
       Orphan non-self-referencing foreign keys may become non-orphan/adopted
@@ -16869,12 +16869,12 @@ static bool simple_rename_or_index_change(
     */
     if ((old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
         adjust_adopted_self_ref_fk_for_simple_rename_table(
-            *thd, table_list->db, table_list->table_name, alter_ctx->new_db,
+            thd, table_list->db, table_list->table_name, alter_ctx->new_db,
             alter_ctx->new_alias, old_db_type))
       error = -1;
 
     if (!error) {
-      if (mysql_rename_table(*thd, old_db_type, alter_ctx->db,
+      if (mysql_rename_table(thd, old_db_type, alter_ctx->db,
                              alter_ctx->table_name, alter_ctx->db,
                              alter_ctx->table_name, new_schema,
                              alter_ctx->new_db, alter_ctx->new_alias,
@@ -16889,7 +16889,7 @@ static bool simple_rename_or_index_change(
         assert(atomic_ddl);
 
         if (adjust_fks_for_rename_table(
-                *thd, table_list->db, table_list->table_name, alter_ctx->new_db,
+                thd, table_list->db, table_list->table_name, alter_ctx->new_db,
                 alter_ctx->new_alias, old_db_type))
           error = -1;
       }
@@ -16898,21 +16898,21 @@ static bool simple_rename_or_index_change(
 
   if (!error) {
     error =
-        write_bin_log(*thd, true, thd->query().str, thd->query().length,
+        write_bin_log(thd, true, thd.query().str, thd.query().length,
                       atomic_ddl && (keys_onoff != Alter_info::LEAVE_AS_IS ||
                                      alter_ctx->is_table_renamed()));
 
     // Update referencing views metadata.
     if (!error) {
-      Uncommitted_tables_guard uncommitted_tables(thd);
+      Uncommitted_tables_guard uncommitted_tables(&thd);
 
       error = update_referencing_views_metadata(
-          thd, table_list, alter_ctx->new_db, alter_ctx->new_alias, !atomic_ddl,
+          &thd, table_list, alter_ctx->new_db, alter_ctx->new_alias, !atomic_ddl,
           &uncommitted_tables);
 
       if (alter_ctx->is_table_renamed()) {
         uncommitted_tables.add_table(table_list);
-        tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
+        tdc_remove_table(thd, TDC_RT_REMOVE_ALL, alter_ctx->new_db,
                          alter_ctx->new_name, false);
       }
     }
@@ -16922,9 +16922,9 @@ static bool simple_rename_or_index_change(
       earlier. We need to do this before releasing/downgrading MDL.
     */
     if (!error && atomic_ddl)
-      error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
+      error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
 
-    if (!error) fk_invalidator.invalidate(*thd);
+    if (!error) fk_invalidator.invalidate(thd);
   }
 
   if (error) {
@@ -16936,15 +16936,15 @@ static bool simple_rename_or_index_change(
       cache and on disk. Also it is  needed in case we have
       THD::transaction_rollback_request.
     */
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
   }
 
-  if (atomic_ddl && old_db_type->post_ddl) old_db_type->post_ddl(thd);
+  if (atomic_ddl && old_db_type->post_ddl) old_db_type->post_ddl(&thd);
 
   if (!error) {
     if (alter_ctx->is_table_renamed())
-      thd->locked_tables_list.rename_locked_table(
+      thd.locked_tables_list.rename_locked_table(
           table_list, alter_ctx->new_db, alter_ctx->new_name,
           alter_ctx->target_mdl_request.ticket);
   } else {
@@ -16966,16 +16966,16 @@ static bool simple_rename_or_index_change(
         closed by FK invalidator.
       */
       assert(!(old_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS));
-      thd->locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
+      thd.locked_tables_list.unlink_all_closed_tables(&thd, nullptr, 0);
     }
   }
 
-  bool reopen_error = thd->locked_tables_list.reopen_tables(thd);
+  bool reopen_error = thd.locked_tables_list.reopen_tables(&thd);
 
-  if (!error && !reopen_error) my_ok(*thd);
+  if (!error && !reopen_error) my_ok(thd);
 
-  if ((thd->locked_tables_mode == LTM_LOCK_TABLES ||
-       thd->locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
+  if ((thd.locked_tables_mode == LTM_LOCK_TABLES ||
+       thd.locked_tables_mode == LTM_PRELOCKED_UNDER_LOCK_TABLES)) {
     /*
       Under LOCK TABLES we should adjust meta-data locks before finishing
       statement. Otherwise we can rely on them being released
@@ -16987,13 +16987,13 @@ static bool simple_rename_or_index_change(
         metadata locks in this case can lead to breaking foreign key
         invariants for LOCK TABLES.
       */
-      thd->mdl_context.release_all_locks_for_name(mdl_ticket);
-      thd->mdl_context.set_lock_duration(alter_ctx->target_mdl_request.ticket,
-                                         MDL_EXPLICIT);
+      thd.mdl_context.release_all_locks_for_name(mdl_ticket);
+      thd.mdl_context.set_lock_duration(alter_ctx->target_mdl_request.ticket,
+                                        MDL_EXPLICIT);
       alter_ctx->target_mdl_request.ticket->downgrade_lock(
           MDL_SHARED_NO_READ_WRITE);
       if (alter_ctx->is_database_changed())
-        thd->mdl_context.set_lock_duration(
+        thd.mdl_context.set_lock_duration(
             alter_ctx->target_db_mdl_request.ticket, MDL_EXPLICIT);
     } else
       mdl_ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
@@ -17838,7 +17838,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                "LOCK=EXCLUSIVE");
       return true;
     }
-    return simple_rename_or_index_change(thd, *new_schema, table_list,
+    return simple_rename_or_index_change(*thd, *new_schema, table_list,
                                          alter_info->keys_onoff, &alter_ctx);
   }
 
