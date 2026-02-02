@@ -341,24 +341,24 @@ void opt_trace_disable_if_no_security_context_access(THD &thd) {
     trace->missing_privilege();
 }
 
-void opt_trace_disable_if_no_stored_proc_func_access(THD *thd, sp_head *sp) {
+void opt_trace_disable_if_no_stored_proc_func_access(THD &thd, sp_head *sp) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||
-      thd->system_thread)
+      thd.system_thread)
     return;
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     assert(false);
     trace->disable_I_S_for_this_and_children();
     return;
   }
   bool full_access;
-  Security_context *const backup_thd_sctx = thd->security_context();
+  auto *const backup_thd_sctx = thd.security_context();
   DBUG_PRINT("opt", ("routine: '%s'", sp->m_name.str));
-  thd->set_security_context(&thd->m_main_security_ctx);
-  const bool rc = sp->check_show_access(*thd, &full_access) || !full_access;
-  thd->set_security_context(backup_thd_sctx);
+  thd.set_security_context(&thd.m_main_security_ctx);
+  const auto rc = sp->check_show_access(thd, &full_access) || !full_access;
+  thd.set_security_context(backup_thd_sctx);
   if (rc) trace->missing_privilege();
 }
 

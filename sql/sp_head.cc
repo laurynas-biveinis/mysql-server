@@ -2889,7 +2889,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
     thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
 
-  opt_trace_disable_if_no_stored_proc_func_access(&thd, this);
+  opt_trace_disable_if_no_stored_proc_func_access(thd, this);
 
   /*
     Switch to call arena/mem_root so objects like sp_cursor or
@@ -3114,7 +3114,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
 
   DEBUG_SYNC(&thd, "after_switching_security_context");
 
-  opt_trace_disable_if_no_stored_proc_func_access(&thd, this);
+  opt_trace_disable_if_no_stored_proc_func_access(thd, this);
 
 #ifdef HAVE_PSI_SP_INTERFACE
   PSI_sp_locker_state psi_state;

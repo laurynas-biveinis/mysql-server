@@ -1042,7 +1042,7 @@ void opt_trace_disable_if_no_view_access(THD *thd, Table_ref *view,
   @param thd The THD
   @param sp  routine to check
  */
-void opt_trace_disable_if_no_stored_proc_func_access(THD *thd, sp_head *sp);
+void opt_trace_disable_if_no_stored_proc_func_access(THD &thd, sp_head *sp);
 
 /**
    Fills information_schema.OPTIMIZER_TRACE with rows (one per trace)
