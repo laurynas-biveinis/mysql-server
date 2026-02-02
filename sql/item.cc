@@ -1862,10 +1862,10 @@ Item_sp_variable::Item_sp_variable(const Name_string sp_var_name)
     : m_name(sp_var_name) {}
 
 bool Item_sp_variable::fix_fields(THD *thd, Item **) {
-  if (sp_inl::needs_stored_function_inlining(thd)) {
+  if (sp_inl::needs_stored_function_inlining(*thd)) {
     std::string err_reason{"Cannot inline stored function variable"};
     err_reason.append(" [").append(m_name.ptr()).append("].");
-    sp_inl::report_stored_function_inlining_error(thd, nullptr, err_reason);
+    sp_inl::report_stored_function_inlining_error(*thd, nullptr, err_reason);
     return true;
   }
 

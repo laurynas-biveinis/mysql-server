@@ -467,7 +467,7 @@ class sp_inline_instr_set : public sp_inline_instr {
     if (set_item == nullptr) {
       std::string err_reason{};
       record_instruction_inlining_error(err_reason, get_ip());
-      report_stored_function_inlining_error(thd, sp_head->m_qname.str,
+      report_stored_function_inlining_error(*thd, sp_head->m_qname.str,
                                             err_reason);
       return true;
     }
@@ -556,13 +556,13 @@ class sp_inline_instr_stmt : public sp_inline_instr {
     std::string err_reason{};
     if (subquery == nullptr) {
       record_instruction_inlining_error(err_reason, get_ip());
-      report_stored_function_inlining_error(thd, sp_head->m_qname.str,
+      report_stored_function_inlining_error(*thd, sp_head->m_qname.str,
                                             err_reason);
       return true;
     }
     uint offset;
     if (get_stmt_result_variable(&offset, err_reason)) {
-      report_stored_function_inlining_error(thd, sp_head->m_qname.str,
+      report_stored_function_inlining_error(*thd, sp_head->m_qname.str,
                                             err_reason);
       return true;
     }
@@ -714,7 +714,7 @@ class sp_inline_instr_freturn : public sp_inline_instr {
     if (ret == nullptr) {
       std::string err_reason{};
       record_instruction_inlining_error(err_reason, get_ip());
-      report_stored_function_inlining_error(thd, sp_head->m_qname.str,
+      report_stored_function_inlining_error(*thd, sp_head->m_qname.str,
                                             err_reason);
       return true;
     }
@@ -1272,7 +1272,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
   return subquery;
 }
 
-void report_stored_function_inlining_error(THD *thd, const char *func_name,
+void report_stored_function_inlining_error(THD &thd, const char *func_name,
                                            std::string &err_reason) {
   std::string err_msg{};
   err_msg = "Stored function not supported for inlining";
@@ -1283,7 +1283,7 @@ void report_stored_function_inlining_error(THD *thd, const char *func_name,
   }
   err_msg.append(". ");
   err_msg.append(err_reason);
-  set_fail_reason_and_raise_error(thd->lex, std::string_view{err_msg});
+  set_fail_reason_and_raise_error(thd.lex, std::string_view{err_msg});
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1292,12 +1292,12 @@ void report_stored_function_inlining_error(THD *thd, const char *func_name,
   Main functions for stored function inlining
 */
 
-bool needs_stored_function_inlining(THD *thd) {
-  return thd->lex->m_sql_cmd != nullptr && thd->lex->has_stored_functions &&
-         thd->lex->m_sql_cmd->using_secondary_storage_engine();
+bool needs_stored_function_inlining(THD &thd) {
+  return thd.lex->m_sql_cmd != nullptr && thd.lex->has_stored_functions &&
+         thd.lex->m_sql_cmd->using_secondary_storage_engine();
 }
 
-bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
+bool can_inline_stored_function(THD &thd, sp_head *sp, uint sp_arg_count) {
   assert(sp != nullptr);
 
   std::string err_reason{};
@@ -1328,7 +1328,7 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
     Inlining of stored functions is not supported inside prepared statements
     due to lifecycle and context mismatches.
   */
-  if (!thd->stmt_arena->is_regular() && !thd->lex->m_sql_cmd->is_part_of_sp()) {
+  if (!thd.stmt_arena->is_regular() && !thd.lex->m_sql_cmd->is_part_of_sp()) {
     err_reason.append(
         "Stored functions in prepared statements are not supported in "
         "secondary engine.");
@@ -1352,7 +1352,7 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
     SQL mode differences between function creation and session may change
     semantics. To avoid behavioral inconsistencies, inlining is restricted.
   */
-  if (sp->m_sql_mode != thd->variables.sql_mode) {
+  if (sp->m_sql_mode != thd.variables.sql_mode) {
     err_reason.append(
         "Stored functions that have a different sql_mode than the session are "
         "not supported in secondary engine");
@@ -1365,7 +1365,7 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
     interpretation errors, so inlining is not permitted in this case.
   */
   if (sp->get_creation_ctx()->get_client_cs() !=
-      thd->variables.character_set_client) {
+      thd.variables.character_set_client) {
     err_reason.append(
         "Stored functions that have a different character set than the session "
         "are not supported in secondary engine.");
@@ -1378,7 +1378,7 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
     cause semantic problems when inlining, so this is disallowed.
   */
   if (sp->get_creation_ctx()->get_connection_cl() !=
-      thd->variables.collation_connection) {
+      thd.variables.collation_connection) {
     err_reason.append(
         "Stored functions that have a different Connection Collation than the "
         "session are not supported in secondary engine.");
@@ -1405,8 +1405,8 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
   */
   if (sp_arg_count > 0) {
     for (uint i = 0; i < sp_arg_count; i++) {
-      sp_pcontext *pctx = sp->get_root_parsing_context();
-      sp_variable *var = pctx->find_variable(i);
+      auto *pctx = sp->get_root_parsing_context();
+      auto *var = pctx->find_variable(i);
       if (var != nullptr) {
         if (var->type == MYSQL_TYPE_ENUM || var->type == MYSQL_TYPE_SET) {
           err_reason.append(
@@ -1424,11 +1424,11 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count) {
 }
 
 Mem_root_array<sp_inline_instr *> *prepare(
-    THD *thd, sp_head *sp, std::unordered_set<sp_head *> &used_sp_functions) {
-  const Mem_root_array<sp_instr *> &instructions = sp->get_instructions();
+    THD &thd, sp_head *sp, std::unordered_set<sp_head *> &used_sp_functions) {
+  const auto &instructions = sp->get_instructions();
 
   auto *prepared_instructions =
-      new (thd->mem_root) Mem_root_array<sp_inline_instr *>(thd->mem_root);
+      new (thd.mem_root) Mem_root_array<sp_inline_instr *>(thd.mem_root);
 
   std::string err_reason{};
 /* Create and validate inline instructions */
@@ -1439,16 +1439,16 @@ Mem_root_array<sp_inline_instr *> *prepare(
     sp_inline_instr *inline_instr = nullptr;
     switch (instr->type()) {
       case sp_instr::Instr_type::INSTR_LEX_FRETURN:
-        inline_instr = new (thd->mem_root) sp_inline_instr_freturn(instr, sp);
+        inline_instr = new (thd.mem_root) sp_inline_instr_freturn(instr, sp);
 #ifndef NDEBUG
         return_instr_ip = instr->get_ip();
 #endif
         break;
       case sp_instr::Instr_type::INSTR_LEX_SET:
-        inline_instr = new (thd->mem_root) sp_inline_instr_set(instr);
+        inline_instr = new (thd.mem_root) sp_inline_instr_set(instr);
         break;
       case sp_instr::Instr_type::INSTR_LEX_STMT:
-        inline_instr = new (thd->mem_root) sp_inline_instr_stmt(instr);
+        inline_instr = new (thd.mem_root) sp_inline_instr_stmt(instr);
         break;
       default:
         err_reason.append(
@@ -1474,10 +1474,10 @@ Mem_root_array<sp_inline_instr *> *prepare(
   std::unordered_set<uint> live_variables;
 
   for (int i = prepared_instructions->size() - 1; i >= 0; i--) {
-    sp_inline_instr *inline_instr = prepared_instructions->at(i);
+    auto *inline_instr = prepared_instructions->at(i);
     assert(i <= return_instr_ip);
     if (inline_instr->compute_is_redundant_and_collect_functions(
-            thd, live_variables, used_sp_functions, err_reason)) {
+            &thd, live_variables, used_sp_functions, err_reason)) {
       report_stored_function_inlining_error(thd, sp->m_qname.str, err_reason);
       return nullptr;
     }
@@ -1498,14 +1498,14 @@ Mem_root_array<sp_inline_instr *> *prepare(
 }
 
 Item *inline_stored_function(
-    THD *thd, Mem_root_array<sp_inline_instr *> *prepared_instructions,
+    THD &thd, Mem_root_array<sp_inline_instr *> *prepared_instructions,
     Item **sp_args, uint sp_arg_count, sp_head *sp_head,
     Name_resolution_context *sp_name_resolution_ctx) {
   std::unordered_map<uint, Item *> map_var_offset_to_value;
   std::string err_reason{};
-  for (sp_inline_instr *inline_instr : *prepared_instructions) {
+  for (auto *inline_instr : *prepared_instructions) {
     if (inline_instr->is_redundant_instr()) {
-      if (inline_instr->check_redundant_instr_for_errors(thd, err_reason)) {
+      if (inline_instr->check_redundant_instr_for_errors(&thd, err_reason)) {
         report_stored_function_inlining_error(thd, sp_head->m_qname.str,
                                               err_reason);
         return nullptr;
@@ -1514,7 +1514,7 @@ Item *inline_stored_function(
       continue;
     }
     Item *result_item = nullptr;
-    if (inline_instr->process(thd, map_var_offset_to_value, sp_args,
+    if (inline_instr->process(&thd, map_var_offset_to_value, sp_args,
                               sp_arg_count, sp_head, sp_name_resolution_ctx,
                               &result_item)) {
       return nullptr;

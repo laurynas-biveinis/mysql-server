@@ -51,7 +51,7 @@ class sp_inline_instr;
     @param[in] thd Thread context
     @return "true" if inlining is required, "false" otherwise
 */
-bool needs_stored_function_inlining(THD *thd);
+bool needs_stored_function_inlining(THD &thd);
 
 /**
     Checks if general stored function properties are eligible for inlining.
@@ -62,7 +62,7 @@ bool needs_stored_function_inlining(THD *thd);
     @return "true" if the function can potentially be inlined, "false"
     otherwise.
 */
-bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count);
+bool can_inline_stored_function(THD &thd, sp_head *sp, uint sp_arg_count);
 
 /**
     Creates the list of prepared instructions. A prepared instruction is an
@@ -81,7 +81,7 @@ bool can_inline_stored_function(THD *thd, sp_head *sp, uint sp_arg_count);
     The list may contain both redundant and not redundant instruction.
 */
 Mem_root_array<sp_inline_instr *> *prepare(
-    THD *thd, sp_head *sp, std::unordered_set<sp_head *> &used_sp_functions);
+    THD &thd, sp_head *sp, std::unordered_set<sp_head *> &used_sp_functions);
 
 /**
   Inlines the given stored function instructions into a single Item
@@ -97,7 +97,7 @@ Mem_root_array<sp_inline_instr *> *prepare(
   @return "nullptr" if an error occurs, inlined Item otherwise
 */
 Item *inline_stored_function(
-    THD *thd, Mem_root_array<sp_inline_instr *> *prepared_instructions,
+    THD &thd, Mem_root_array<sp_inline_instr *> *prepared_instructions,
     Item **sp_args, uint sp_arg_count, sp_head *sp_head,
     Name_resolution_context *sp_name_resolution_ctx);
 
@@ -109,7 +109,7 @@ Item *inline_stored_function(
   @param[in] func_name Stored function name
   @param[in] err_reason Failure reason
 */
-void report_stored_function_inlining_error(THD *thd, const char *func_name,
+void report_stored_function_inlining_error(THD &thd, const char *func_name,
                                            std::string &err_reason);
 
 }  // namespace sp_inl

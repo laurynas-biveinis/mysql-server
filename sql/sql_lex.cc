@@ -2625,7 +2625,7 @@ bool Query_block::setup_base_ref_items(THD *thd) {
   uint n_elems = n_sum_items + n_child_sum_items + fields.size() +
                  select_n_having_items + select_n_where_fields +
                  order_group_num + n_scalar_subqueries;
-  if (sp_inl::needs_stored_function_inlining(thd)) {
+  if (sp_inl::needs_stored_function_inlining(*thd)) {
     // if inlined, stored function calls can become projection items
     n_elems += n_stored_func_calls;
   }

@@ -8686,7 +8686,7 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
   */
   if (init_result_field(thd)) return true;
 
-  const bool needs_inlining = sp_inl::needs_stored_function_inlining(thd);
+  const bool needs_inlining = sp_inl::needs_stored_function_inlining(*thd);
 
   if (needs_inlining || thd->lex->is_view_context_analysis()) {
     /*
@@ -8726,18 +8726,18 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
       }
     });
 
-    if (!sp_inl::can_inline_stored_function(thd, m_sp, arg_count)) {
+    if (!sp_inl::can_inline_stored_function(*thd, m_sp, arg_count)) {
       return true;
     }
-    Mem_root_array<sp_inl::sp_inline_instr *> *prepared_inline_instrs =
-        sp_inl::prepare(thd, m_sp, used_sp_functions);
+    auto *prepared_inline_instrs =
+        sp_inl::prepare(*thd, m_sp, used_sp_functions);
 
     if (prepared_inline_instrs == nullptr) {
       return true;
     }
 
-    Item *inlined_expression =
-        sp_inl::inline_stored_function(thd, prepared_inline_instrs, args,
+    auto *inlined_expression =
+        sp_inl::inline_stored_function(*thd, prepared_inline_instrs, args,
                                        arg_count, m_sp, m_name_resolution_ctx);
     if (inlined_expression == nullptr) {
       return true;
