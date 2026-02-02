@@ -465,7 +465,7 @@ bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
                              Alter_info *alter_info, Alter_table_ctx *alter_ctx,
                              const uint &used_fields);
 
-bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
+bool mysql_prepare_alter_table(THD &thd, const dd::Table *src_table,
                                TABLE *table, HA_CREATE_INFO *create_info,
                                Alter_info *alter_info,
                                Alter_table_ctx *alter_ctx);

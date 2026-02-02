@@ -11768,7 +11768,7 @@ bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
   // row_type denontes the desired row_type, and a different row_type may be
   // assigned to real_row_type later.
   local_create_info.row_type = src_table->table->s->row_type;
-  if (mysql_prepare_alter_table(&thd, src_table_obj, src_table->table,
+  if (mysql_prepare_alter_table(thd, src_table_obj, src_table->table,
                                 &local_create_info, &local_alter_info,
                                 &local_alter_ctx))
     return true;
@@ -16246,7 +16246,7 @@ bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
   @retval false  success
 */
 
-bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
+bool mysql_prepare_alter_table(THD &thd, const dd::Table *src_table,
                                TABLE *table, HA_CREATE_INFO *create_info,
                                Alter_info *alter_info,
                                Alter_table_ctx *alter_ctx) {
@@ -16273,7 +16273,7 @@ bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
     create_info->auto_increment_value = table->file->stats.auto_increment_value;
   }
 
-  if (prepare_fields_and_keys(*thd, src_table, table, create_info, alter_info,
+  if (prepare_fields_and_keys(thd, src_table, table, create_info, alter_info,
                               alter_ctx, used_fields))
     return true;
 
@@ -16284,7 +16284,7 @@ bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
   if (src_table && src_table->engine() == "InnoDB") {
     ulonglong autoextend_size{};
 
-    dd::get_implicit_tablespace_options(*thd, src_table, &autoextend_size);
+    dd::get_implicit_tablespace_options(thd, src_table, &autoextend_size);
 
     if (!create_info->m_implicit_tablespace_autoextend_size_change) {
       create_info->m_implicit_tablespace_autoextend_size = autoextend_size;
@@ -16298,7 +16298,7 @@ bool mysql_prepare_alter_table(THD *thd, const dd::Table *src_table,
     In order to detect and correctly handle such situation we need to call
     THD::is_error().
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   if ((create_info->table_options &
        (HA_OPTION_PACK_KEYS | HA_OPTION_NO_PACK_KEYS)) ||
@@ -17921,7 +17921,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
   if (prepare_check_constraints_for_alter(*thd, table, alter_info, &alter_ctx))
     return true;
 
-  if (mysql_prepare_alter_table(thd, old_table_def, table, create_info,
+  if (mysql_prepare_alter_table(*thd, old_table_def, table, create_info,
                                 alter_info, &alter_ctx)) {
     return true;
   }

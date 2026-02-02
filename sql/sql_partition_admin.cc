@@ -214,7 +214,7 @@ static bool compare_table_with_partition(THD &thd, TABLE *table,
   /* db_type is not set in prepare_alter_table */
   part_create_info.db_type = part_table->part_info->default_engine_type;
 
-  if (mysql_prepare_alter_table(&thd, part_table_def, part_table,
+  if (mysql_prepare_alter_table(thd, part_table_def, part_table,
                                 &part_create_info, &part_alter_info,
                                 &part_alter_ctx)) {
     my_error(ER_TABLES_DIFFERENT_METADATA, MYF(0));
