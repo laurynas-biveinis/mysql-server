@@ -847,7 +847,7 @@ AccessPath *get_key_scans_params(THD &thd, RANGE_OPT_PARAM *param,
   bool is_best_idx_imerge_scan = true;
   bool use_cheapest_index_merge = false;
   bool force_index_merge =
-      idx_merge_hint_state(&thd, param->table, &use_cheapest_index_merge);
+      idx_merge_hint_state(thd, param->table, &use_cheapest_index_merge);
 
   for (idx = 0; idx < param->keys; idx++) {
     key = tree->keys[idx];

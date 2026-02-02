@@ -1491,10 +1491,10 @@ bool compound_hint_key_enabled(const TABLE *table, uint keyno,
   return true;
 }
 
-bool idx_merge_hint_state(THD *thd, const TABLE *table,
+bool idx_merge_hint_state(THD &thd, const TABLE *table,
                           bool *use_cheapest_index_merge) {
   const bool force_index_merge =
-      hint_table_state(*thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
+      hint_table_state(thd, table->pos_in_table_list, INDEX_MERGE_HINT_ENUM, 0);
   if (force_index_merge) {
     assert(table->pos_in_table_list->opt_hints_table);
     Opt_hints_table *table_hints = table->pos_in_table_list->opt_hints_table;

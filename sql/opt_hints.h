@@ -807,7 +807,7 @@ bool compound_hint_key_enabled(const TABLE *table, uint keyno,
   @return true if index merge hint state is on otherwise returns false.
 */
 
-bool idx_merge_hint_state(THD *thd, const TABLE *table,
+bool idx_merge_hint_state(THD &thd, const TABLE *table,
                           bool *use_cheapest_index_merge);
 
 int cmp_lex_string(const LEX_CSTRING &s, const LEX_CSTRING &t,

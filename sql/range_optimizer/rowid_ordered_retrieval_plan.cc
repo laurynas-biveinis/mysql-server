@@ -693,7 +693,7 @@ AccessPath *get_best_ror_intersect(THD &thd, const RANGE_OPT_PARAM *param,
 
   bool use_cheapest_index_merge = false;
   bool force_index_merge =
-      idx_merge_hint_state(&thd, table, &use_cheapest_index_merge);
+      idx_merge_hint_state(thd, table, &use_cheapest_index_merge);
 
   Opt_trace_object trace_ror(trace, "analyzing_roworder_intersect");
 
