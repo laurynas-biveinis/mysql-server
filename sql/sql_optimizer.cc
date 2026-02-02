@@ -4752,7 +4752,7 @@ static Item *eliminate_item_equal(THD &thd, Item *cond,
     if (item_const != nullptr) {
       eq_item->apply_is_true();
       Item::cond_result res;
-      if (fold_condition(&thd, eq_item, &eq_item, &res)) return nullptr;
+      if (fold_condition(thd, eq_item, &eq_item, &res)) return nullptr;
       if (res == Item::COND_FALSE) {
         eq_item = new (thd.mem_root) Item_func_false();
         if (eq_item == nullptr) return nullptr;
@@ -10541,7 +10541,7 @@ static bool can_evaluate_condition(THD &thd, Item *condition) {
 */
 static bool fold_condition_exec(THD &thd, Item *cond, Item **retcond,
                                 Item::cond_result *cond_value) {
-  if (fold_condition(&thd, cond, retcond, cond_value)) return true;
+  if (fold_condition(thd, cond, retcond, cond_value)) return true;
   if (*retcond != nullptr &&
       can_evaluate_condition(thd, *retcond))  // simplify further maybe
     return remove_eq_conds(thd, *retcond, retcond, cond_value);

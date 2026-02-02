@@ -1138,7 +1138,7 @@ static bool fold_arguments(THD &thd, Item_func *func) {
   for (uint i = 0; i < func->argument_count(); i++) {
     Item::cond_result cv;
     Item **args = func->arguments();
-    if (fold_condition(&thd, args[i], args + i, &cv, true)) return true;
+    if (fold_condition(thd, args[i], args + i, &cv, true)) return true;
   }
   func->update_used_tables();
   return false;
@@ -1157,7 +1157,7 @@ static bool fold_arguments(THD &thd, Item_cond *cond) {
 
   while ((item = li++)) {
     Item::cond_result cv;
-    if (fold_condition(&thd, item, li.ref(), &cv, true)) return true;
+    if (fold_condition(thd, item, li.ref(), &cv, true)) return true;
   }
   cond->update_used_tables();
   return false;
@@ -1260,10 +1260,10 @@ static bool simplify_to_equal(THD &thd, Item *ref_or_field, Item *c,
 }
 
 // Main entrypoint for this module. See Doxygen comments in sql_const_folding.h
-bool fold_condition(THD *thd, Item *cond, Item **retcond,
+bool fold_condition(THD &thd, Item *cond, Item **retcond,
                     Item::cond_result *cond_value, bool manifest_result) {
   uchar buff[STACK_BUFF_ALLOC];  // Max argument in function
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE * 2, buff))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE * 2, buff))
     return true;  // Fatal error if flag is set
 
   // A priori result, unless we find otherwise below
@@ -1276,7 +1276,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
 
   if (cond_type == Item::COND_ITEM) {
     const auto and_or = down_cast<Item_cond *>(cond);
-    return fold_arguments(*thd, and_or);
+    return fold_arguments(thd, and_or);
   }
 
   Item_func *const func = down_cast<Item_func *>(cond);
@@ -1285,14 +1285,14 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
   switch (func_type) {
     case Item_func::ISNOTNULL_FUNC:
       if (func->arguments()[0]->is_nullable()) {
-        return fold_arguments(*thd, func);
+        return fold_arguments(thd, func);
       }
 
       /* The test can be elided. If top level, drop the condition */
       if (manifest_result) {
-        const auto i = new (thd->mem_root) Item_func_true();
+        const auto i = new (thd.mem_root) Item_func_true();
         if (i == nullptr) return true;
-        thd->change_item_tree(retcond, i);
+        thd.change_item_tree(retcond, i);
       } else {
         *cond_value = Item::COND_TRUE;
         *retcond = nullptr;
@@ -1309,7 +1309,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
       break;
     default:
       /* Not a comparison function, so fold its args instead */
-      return fold_arguments(*thd, func);
+      return fold_arguments(thd, func);
   }
 
   Item **args = nullptr;
@@ -1377,7 +1377,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
       This comparison function doesn't have the simple form required, so
       instead, try to fold inside its arguments
     */
-    return fold_arguments(*thd, func);
+    return fold_arguments(thd, func);
   }
 
   const auto arg0_orig = args[0];
@@ -1393,7 +1393,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
   bool negative = false;  // used for decimal constants only
 
   if (analyze_field_constant(
-          *thd, down_cast<Item_field *>(args[!left_has_field]->real_item()), c,
+          thd, down_cast<Item_field *>(args[!left_has_field]->real_item()), c,
           func, left_has_field, &place, &discount_eq, &negative))
     return true; /* purecov: inspected */
 
@@ -1401,17 +1401,17 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
       (func_type == Item_func::LE_FUNC || func_type == Item_func::GE_FUNC)) {
     bool ignore_unknown = down_cast<Item_bool_func2 *>(cond)->ignore_unknown();
     if (func_type == Item_func::LE_FUNC) {
-      if (!(cond = new (thd->mem_root) Item_func_lt(args[0], args[1])))
+      if (!(cond = new (thd.mem_root) Item_func_lt(args[0], args[1])))
         return true; /* purecov: inspected */
     } else {
-      if (!(cond = new (thd->mem_root) Item_func_gt(args[0], args[1])))
+      if (!(cond = new (thd.mem_root) Item_func_gt(args[0], args[1])))
         return true; /* purecov: inspected */
     }
     auto cond_alias = down_cast<Item_bool_func2 *>(cond);
     if (ignore_unknown) cond_alias->apply_is_true();
-    if (cond->fix_fields(thd, &cond)) return true;
+    if (cond->fix_fields(&thd, &cond)) return true;
     func_type = cond_alias->functype();
-    thd->change_item_tree(retcond, cond);
+    thd.change_item_tree(retcond, cond);
     args = cond_alias->arguments();
     c = &args[left_has_field];
   }
@@ -1435,7 +1435,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
         case RP_INSIDE_YEAR_HOLE:
         case RP_ROUNDED_DOWN:
         case RP_ROUNDED_UP:
-          if (fold_or_simplify(*thd, ref_or_field, func_type,
+          if (fold_or_simplify(thd, ref_or_field, func_type,
                                func_type == Item_func::NE_FUNC, manifest_result,
                                retcond, cond_value))
             return true; /* purecov: inspected */
@@ -1469,34 +1469,34 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
             This guarantees the semantics of MySQL that states we evaluate in
             double precision.
           */
-          if (adjust_cmp_op(*thd, func, left_has_field, false, ref_or_field, *c,
+          if (adjust_cmp_op(thd, func, left_has_field, false, ref_or_field, *c,
                             retcond))
             return true; /* purecov: inspected */
 
         } break;
         case RP_ROUNDED_UP: {  // real fields only
-          if (adjust_cmp_op(*thd, func, left_has_field, true, ref_or_field, *c,
+          if (adjust_cmp_op(thd, func, left_has_field, true, ref_or_field, *c,
                             retcond))
             return true; /* purecov: inspected */
         } break;
         case RP_OUTSIDE_HIGH:
-          if (fold_or_simplify(*thd, ref_or_field, func_type, left_has_field,
+          if (fold_or_simplify(thd, ref_or_field, func_type, left_has_field,
                                manifest_result, retcond, cond_value))
             return true; /* purecov: inspected */
           break;
         case RP_OUTSIDE_LOW:
-          if (fold_or_simplify(*thd, ref_or_field, func_type, !left_has_field,
+          if (fold_or_simplify(thd, ref_or_field, func_type, !left_has_field,
                                manifest_result, retcond, cond_value))
             return true; /* purecov: inspected */
           break;
         case RP_ON_MIN:
           if (func_type == Item_func::LT_FUNC && left_has_field) {
-            if (fold_or_simplify(*thd, ref_or_field, func_type, false,
+            if (fold_or_simplify(thd, ref_or_field, func_type, false,
                                  manifest_result, retcond, cond_value))
               return true; /* purecov: inspected */
           } else if (func_type == Item_func::LE_FUNC) {
             if (!left_has_field) {
-              if (fold_or_simplify(*thd, ref_or_field, func_type, true,
+              if (fold_or_simplify(thd, ref_or_field, func_type, true,
                                    manifest_result, retcond, cond_value))
                 return true; /* purecov: inspected */
             } else {
@@ -1504,7 +1504,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
                 E.g. tinyint: f <= -128 (signed), or f <= 0 (unsigned):
                 convert to f = <min>
               */
-              if (simplify_to_equal(*thd, ref_or_field, *c, retcond, cond_value))
+              if (simplify_to_equal(thd, ref_or_field, *c, retcond, cond_value))
                 return true; /* purecov: inspected */
             }
           }  // else no folding
@@ -1514,12 +1514,12 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
           break;
         case RP_ON_MAX:
           if (func_type == Item_func::LT_FUNC && !left_has_field) {
-            if (fold_or_simplify(*thd, ref_or_field, func_type, false,
+            if (fold_or_simplify(thd, ref_or_field, func_type, false,
                                  manifest_result, retcond, cond_value))
               return true; /* purecov: inspected */
           } else if (func_type == Item_func::LE_FUNC) {
             if (left_has_field) {
-              if (fold_or_simplify(*thd, ref_or_field, func_type, true,
+              if (fold_or_simplify(thd, ref_or_field, func_type, true,
                                    manifest_result, retcond, cond_value))
                 return true; /* purecov: inspected */
             } else {
@@ -1527,7 +1527,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
                 E.g. tinyint: 127 <= f (signed), or 255 <= f (unsigned):
                 convert to <max>=f
               */
-              if (simplify_to_equal(*thd, *c, ref_or_field, retcond, cond_value))
+              if (simplify_to_equal(thd, *c, ref_or_field, retcond, cond_value))
                 return true; /* purecov: inspected */
             }
           }  // else don't fold
@@ -1547,7 +1547,7 @@ bool fold_condition(THD *thd, Item *cond, Item **retcond,
             is also correct. Any other value of f will not be affected by the
             change, so the substitution is correct.
           */
-          if (adjust_cmp_op(*thd, func, left_has_field, negative, ref_or_field,
+          if (adjust_cmp_op(thd, func, left_has_field, negative, ref_or_field,
                             *c, retcond))
             return true; /* purecov: inspected */
           break;
