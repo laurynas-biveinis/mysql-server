@@ -1292,7 +1292,7 @@ void execute_init_command(THD &thd, LEX_STRING *init_command,
   protocol->set_vio(nullptr);
   if (!protocol->create_command(&com_data, COM_QUERY,
                                 reinterpret_cast<uchar *>(buf), len))
-    dispatch_command(&thd, &com_data, COM_QUERY);
+    dispatch_command(thd, &com_data, COM_QUERY);
   protocol->set_client_capabilities(save_client_capabilities);
   protocol->set_vio(save_vio);
 
@@ -1342,20 +1342,20 @@ void bind_fields(Item *first) {
     1  request of thread shutdown (see dispatch_command() description)
 */
 
-bool do_command(THD *thd) {
+bool do_command(THD &thd) {
   bool return_value;
   int rc;
   NET *net = nullptr;
   enum enum_server_command command = COM_SLEEP;
   COM_DATA com_data;
   DBUG_TRACE;
-  assert(thd->is_classic_protocol());
+  assert(thd.is_classic_protocol());
 
   /*
     indicator of uninitialized lex => normal flow of errors handling
     (see my_message_sql)
   */
-  thd->lex->set_current_query_block(nullptr);
+  thd.lex->set_current_query_block(nullptr);
 
   /*
     XXX: this code is here only to clear possible errors of init_connect.
@@ -1363,8 +1363,8 @@ bool do_command(THD *thd) {
     That requires making sure the DA is cleared before non-parsing statements
     such as COM_QUIT.
   */
-  thd->clear_error();  // Clear error message
-  thd->get_stmt_da()->reset_diagnostics_area();
+  thd.clear_error();  // Clear error message
+  thd.get_stmt_da()->reset_diagnostics_area();
 
   /*
     This thread will do a blocking read from the client which
@@ -1372,8 +1372,8 @@ bool do_command(THD *thd) {
     the client, the connection is closed or "net_wait_timeout"
     number of seconds has passed.
   */
-  net = thd->get_protocol_classic()->get_net();
-  my_net_set_read_timeout(net, thd->variables.net_wait_timeout);
+  net = thd.get_protocol_classic()->get_net();
+  my_net_set_read_timeout(net, thd.variables.net_wait_timeout);
   net_new_transaction(net);
 
   /*
@@ -1399,18 +1399,18 @@ bool do_command(THD *thd) {
     not change anything else. The consumed broadcast should not
     matter here, because the read/recv() below doesn't use it.
   */
-  DEBUG_SYNC(thd, "before_do_command_net_read");
+  DEBUG_SYNC(&thd, "before_do_command_net_read");
 
   /* For per-query performance counters with log_slow_statement */
   struct System_status_var query_start_status;
-  thd->clear_copy_status_var();
+  thd.clear_copy_status_var();
   if (opt_log_slow_extra) {
-    thd->copy_status_var(&query_start_status);
+    thd.copy_status_var(&query_start_status);
   }
 
-  rc = thd->m_mem_cnt.reset();
+  rc = thd.m_mem_cnt.reset();
   if (rc)
-    thd->m_mem_cnt.set_thd_error_status();
+    thd.m_mem_cnt.set_thd_error_status();
   else {
     /*
       Because of networking layer callbacks in place,
@@ -1423,9 +1423,9 @@ bool do_command(THD *thd) {
       In particular, a new instrumented statement is started.
       See init_net_server_extension()
     */
-    thd->m_server_idle = true;
-    rc = thd->get_protocol()->get_command(&com_data, &command);
-    thd->m_server_idle = false;
+    thd.m_server_idle = true;
+    rc = thd.get_protocol()->get_command(&com_data, &command);
+    thd.m_server_idle = false;
   }
 
   if (rc) {
@@ -1436,22 +1436,22 @@ bool do_command(THD *thd) {
                         net->error, desc));
 #endif  // NDEBUG
 
-    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
 
     /* Instrument this broken statement as "statement/com/error" */
-    thd->m_statement_psi = MYSQL_REFINE_STATEMENT(
-        thd->m_statement_psi, com_statement_info[COM_END].m_key);
+    thd.m_statement_psi = MYSQL_REFINE_STATEMENT(
+        thd.m_statement_psi, com_statement_info[COM_END].m_key);
 
     /* Check if we can continue without closing the connection */
 
     /* The error must be set. */
-    assert(thd->is_error());
-    thd->send_statement_status();
+    assert(thd.is_error());
+    thd.send_statement_status();
 
     /* Mark the statement completed. */
-    MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-    thd->m_statement_psi = nullptr;
-    thd->m_digest = nullptr;
+    MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+    thd.m_statement_psi = nullptr;
+    thd.m_digest = nullptr;
 
     if (rc < 0) {
       return_value = true;  // We have to close it.
@@ -1473,27 +1473,27 @@ bool do_command(THD *thd) {
   DBUG_EXECUTE_IF("tdna", { expected_from_debug_flag = TDM::NOT_AVAILABLE; });
 #endif  // NDEBUG
   DBUG_PRINT("info", ("packet: '%*.s'; command: %d",
-                      (int)thd->get_protocol_classic()->get_packet_length(),
-                      thd->get_protocol_classic()->get_raw_packet(), command));
-  if (thd->get_protocol_classic()->bad_packet)
+                      (int)thd.get_protocol_classic()->get_packet_length(),
+                      thd.get_protocol_classic()->get_raw_packet(), command));
+  if (thd.get_protocol_classic()->bad_packet)
     assert(0);  // Should be caught earlier
 
   // Reclaim some memory
-  thd->get_protocol_classic()->get_output_packet()->shrink(
-      thd->variables.net_buffer_length);
+  thd.get_protocol_classic()->get_output_packet()->shrink(
+      thd.variables.net_buffer_length);
   /* Restore read timeout value */
-  my_net_set_read_timeout(net, thd->variables.net_read_timeout);
+  my_net_set_read_timeout(net, thd.variables.net_read_timeout);
 
-  DEBUG_SYNC(thd, "before_command_dispatch");
+  DEBUG_SYNC(&thd, "before_command_dispatch");
 
   return_value = dispatch_command(thd, &com_data, command);
-  thd->get_protocol_classic()->get_output_packet()->shrink(
-      thd->variables.net_buffer_length);
+  thd.get_protocol_classic()->get_output_packet()->shrink(
+      thd.variables.net_buffer_length);
 
 out:
   /* The statement instrumentation must be closed in all cases. */
-  assert(thd->m_digest == nullptr);
-  assert(thd->m_statement_psi == nullptr);
+  assert(thd.m_digest == nullptr);
+  assert(thd.m_statement_psi == nullptr);
   return return_value;
 }
 
@@ -1746,18 +1746,18 @@ static void copy_bind_parameter_values(THD &thd, PS_PARAM *parameters,
     1   request of thread shutdown, i. e. if command is
         COM_QUIT
 */
-bool dispatch_command(THD *thd, const COM_DATA *com_data,
+bool dispatch_command(THD &thd, const COM_DATA *com_data,
                       enum enum_server_command command) {
-  assert(thd->lex->m_IS_table_stats.is_valid() == false);
-  assert(thd->lex->m_IS_tablespace_stats.is_valid() == false);
+  assert(thd.lex->m_IS_table_stats.is_valid() == false);
+  assert(thd.lex->m_IS_tablespace_stats.is_valid() == false);
 #ifndef NDEBUG
   auto tabstat_grd = create_scope_guard([&]() {
-    assert(thd->lex->m_IS_table_stats.is_valid() == false);
-    assert(thd->lex->m_IS_tablespace_stats.is_valid() == false);
+    assert(thd.lex->m_IS_table_stats.is_valid() == false);
+    assert(thd.lex->m_IS_tablespace_stats.is_valid() == false);
   });
 #endif /* NDEBUG */
   bool error = false;
-  Global_THD_manager *thd_manager = Global_THD_manager::get_instance();
+  auto thd_manager = Global_THD_manager::get_instance();
   DBUG_TRACE;
   DBUG_PRINT("info", ("command: %d", command));
 
@@ -1765,20 +1765,20 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
 
   /* SHOW PROFILE instrumentation, begin */
 #if defined(ENABLED_PROFILING)
-  thd->profiling->start_new_query();
+  thd.profiling->start_new_query();
 #endif
 
   /* Performance Schema Interface instrumentation, begin */
-  thd->m_statement_psi = MYSQL_REFINE_STATEMENT(
-      thd->m_statement_psi, com_statement_info[command].m_key);
+  thd.m_statement_psi = MYSQL_REFINE_STATEMENT(
+      thd.m_statement_psi, com_statement_info[command].m_key);
 
-  thd->set_command(command);
+  thd.set_command(command);
   /*
     Commands which always take a long time are logged into
     the slow log only if opt_log_slow_admin_statements is set.
   */
-  thd->enable_slow_log = true;
-  thd->lex->sql_command = SQLCOM_END; /* to avoid confusing VIEW detectors */
+  thd.enable_slow_log = true;
+  thd.lex->sql_command = SQLCOM_END; /* to avoid confusing VIEW detectors */
   /*
     KILL QUERY may come after cleanup in mysql_execute_command(). Next query
     execution is interrupted due to this. So resetting THD::killed here.
@@ -1788,9 +1788,9 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
     mysql_execute_command. KILL CONNECTION should terminate the connection.
     Hence resetting THD::killed only for KILL QUERY case here.
   */
-  if (thd->killed == THD::KILL_QUERY) thd->killed = THD::NOT_KILLED;
-  thd->set_time();
-  if (is_time_t_valid_for_timestamp(thd->query_start_in_secs()) == false) {
+  if (thd.killed == THD::KILL_QUERY) thd.killed = THD::NOT_KILLED;
+  thd.set_time();
+  if (is_time_t_valid_for_timestamp(thd.query_start_in_secs()) == false) {
     /*
       If the time has gone past end of epoch we need to shutdown the server. But
       there is possibility of getting invalid time value on some platforms.
@@ -1804,8 +1804,8 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
 
     int tries = 0;
     while (++tries <= max_tries) {
-      thd->set_time();
-      if (is_time_t_valid_for_timestamp(thd->query_start_in_secs()) == true) {
+      thd.set_time();
+      if (is_time_t_valid_for_timestamp(thd.query_start_in_secs()) == true) {
         LogErr(WARNING_LEVEL, ER_BACK_IN_TIME, tries);
         break;
       }
@@ -1821,32 +1821,32 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       */
       LogErr(ERROR_LEVEL, ER_UNSUPPORTED_DATE);
       const Access_bitmask master_access =
-          thd->security_context()->master_access();
-      thd->security_context()->set_master_access(master_access | SHUTDOWN_ACL);
+          thd.security_context()->master_access();
+      thd.security_context()->set_master_access(master_access | SHUTDOWN_ACL);
       error = true;
       kill_mysql();
     }
   }
-  thd->set_query_id(next_query_id());
-  thd->reset_rewritten_query();
+  thd.set_query_id(next_query_id());
+  thd.reset_rewritten_query();
   thd_manager->inc_thread_running();
 
   if (!(server_command_flags[command] & CF_SKIP_QUESTIONS)) {
-    thd->status_var.questions++;
-    global_aggregated_stats.get_shard(thd->thread_id()).questions++;
+    thd.status_var.questions++;
+    global_aggregated_stats.get_shard(thd.thread_id()).questions++;
   }
 
   /**
     Clear the set of flags that are expected to be cleared at the
     beginning of each command.
   */
-  thd->server_status &= ~SERVER_STATUS_CLEAR_SET;
+  thd.server_status &= ~SERVER_STATUS_CLEAR_SET;
 
-  if (thd->get_protocol()->type() == Protocol::PROTOCOL_PLUGIN &&
+  if (thd.get_protocol()->type() == Protocol::PROTOCOL_PLUGIN &&
       !(server_command_flags[command] & CF_ALLOW_PROTOCOL_PLUGIN)) {
-    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
     my_error(ER_PLUGGABLE_PROTOCOL_COMMAND_NOT_SUPPORTED, MYF(0));
-    thd->killed = THD::KILL_CONNECTION;
+    thd.killed = THD::KILL_CONNECTION;
     error = true;
     goto done;
   }
@@ -1862,20 +1862,20 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
        and that's available through other means.
     COM_QUIT should work even for expired statements.
   */
-  if (unlikely(thd->security_context()->password_expired() &&
+  if (unlikely(thd.security_context()->password_expired() &&
                command != COM_QUERY && command != COM_STMT_CLOSE &&
                command != COM_STMT_SEND_LONG_DATA && command != COM_PING &&
                command != COM_QUIT && command != COM_STMT_PREPARE &&
                command != COM_STMT_EXECUTE)) {
-    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
     my_error(ER_MUST_CHANGE_PASSWORD, MYF(0));
     goto done;
   }
 
   if (mysql_event_tracking_command_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_COMMAND_START), command,
+          &thd, AUDIT_EVENT(EVENT_TRACKING_COMMAND_START), command,
           Command_names::str_global(command).c_str())) {
-    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
     goto done;
   }
 
@@ -1884,59 +1884,59 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
     wait until query attributes are extracted.
   */
   if (command != COM_QUERY && command != COM_STMT_EXECUTE) {
-    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+    MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
   }
 
   switch (command) {
     case COM_INIT_DB: {
       LEX_STRING tmp;
-      thd->status_var.com_stat[SQLCOM_CHANGE_DB]++;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      thd.status_var.com_stat[SQLCOM_CHANGE_DB]++;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .com_stat[SQLCOM_CHANGE_DB]++;
-      thd->convert_string(&tmp, system_charset_info,
+      thd.convert_string(&tmp, system_charset_info,
                           com_data->com_init_db.db_name,
-                          com_data->com_init_db.length, thd->charset());
+                          com_data->com_init_db.length, thd.charset());
 
       const LEX_CSTRING tmp_cstr = {tmp.str, tmp.length};
-      if (!mysql_change_db(*thd, tmp_cstr, false)) {
-        query_logger.general_log_write(thd, command, thd->db().str,
-                                       thd->db().length);
-        my_ok(*thd);
+      if (!mysql_change_db(thd, tmp_cstr, false)) {
+        query_logger.general_log_write(&thd, command, thd.db().str,
+                                       thd.db().length);
+        my_ok(thd);
       }
       break;
     }
     case COM_REGISTER_SLAVE: {
       // TODO: access of protocol_classic should be removed
-      if (!register_replica(thd, thd->get_protocol_classic()->get_raw_packet(),
-                            thd->get_protocol_classic()->get_packet_length()))
-        my_ok(*thd);
+      if (!register_replica(&thd, thd.get_protocol_classic()->get_raw_packet(),
+                            thd.get_protocol_classic()->get_packet_length()))
+        my_ok(thd);
       break;
     }
     case COM_RESET_CONNECTION: {
-      thd->status_var.com_other++;
-      global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-      thd->cleanup_connection();
-      my_ok(*thd);
+      thd.status_var.com_other++;
+      global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+      thd.cleanup_connection();
+      my_ok(thd);
       break;
     }
     case COM_CLONE: {
-      thd->status_var.com_other++;
-      global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
+      thd.status_var.com_other++;
+      global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
 
       /* Try loading clone plugin */
-      clone_cmd = new (thd->mem_root) Sql_cmd_clone();
+      clone_cmd = new (thd.mem_root) Sql_cmd_clone();
 
-      if (clone_cmd && clone_cmd->load(thd)) {
+      if (clone_cmd && clone_cmd->load(&thd)) {
         clone_cmd = nullptr;
       }
 
-      thd->lex->m_sql_cmd = clone_cmd;
-      thd->lex->sql_command = SQLCOM_CLONE;
+      thd.lex->m_sql_cmd = clone_cmd;
+      thd.lex->sql_command = SQLCOM_CLONE;
 
       break;
     }
     case COM_SUBSCRIBE_GROUP_REPLICATION_STREAM: {
-      Security_context *sctx = thd->security_context();
+      Security_context *sctx = thd.security_context();
       if (!sctx->has_global_grant(STRING_WITH_LEN("GROUP_REPLICATION_STREAM"))
                .first) {
         my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "");
@@ -1945,28 +1945,28 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       }
 
       if (!error && call_gr_incoming_connection_cb(
-                        thd, thd->active_vio->mysql_socket.fd,
-                        thd->active_vio->ssl_arg
-                            ? static_cast<SSL *>(thd->active_vio->ssl_arg)
+                        &thd, thd.active_vio->mysql_socket.fd,
+                        thd.active_vio->ssl_arg
+                            ? static_cast<SSL *>(thd.active_vio->ssl_arg)
                             : nullptr)) {
         my_error(ER_UNKNOWN_COM_ERROR, MYF(0));
         error = true;
         break;
       }
 
-      my_ok(*thd);
+      my_ok(thd);
 
       break;
     }
     case COM_CHANGE_USER: {
       int auth_rc;
-      thd->status_var.com_other++;
-      global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
+      thd.status_var.com_other++;
+      global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
 
-      thd->cleanup_connection();
+      thd.cleanup_connection();
       USER_CONN *save_user_connect =
-          const_cast<USER_CONN *>(thd->get_user_connect());
-      LEX_CSTRING save_db = thd->db();
+          const_cast<USER_CONN *>(thd.get_user_connect());
+      LEX_CSTRING save_db = thd.db();
 
       /*
         LOCK_thd_security_ctx protects the THD's security-context from
@@ -1975,80 +1975,80 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         sinceother threads are not supposed to modify it.
         Nested acquiring of LOCK_thd_data is fine (see below).
       */
-      const Security_context save_security_ctx(*(thd->security_context()));
+      const Security_context save_security_ctx(*(thd.security_context()));
       /* clean up the security context so that authenticate checkout new acl
        * maps */
-      thd->security_context()->logout();
+      thd.security_context()->logout();
 
-      MUTEX_LOCK(grd_secctx, &thd->LOCK_thd_security_ctx);
+      MUTEX_LOCK(grd_secctx, &thd.LOCK_thd_security_ctx);
 
-      auth_rc = acl_authenticate(*thd, COM_CHANGE_USER);
+      auth_rc = acl_authenticate(thd, COM_CHANGE_USER);
       auth_rc |= mysql_event_tracking_connection_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER));
+          &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_CHANGE_USER));
       if (auth_rc) {
-        *thd->security_context() = save_security_ctx;
-        thd->set_user_connect(save_user_connect);
-        thd->reset_db(save_db);
-        thd->security_context()->checkout_access_maps();
+        *thd.security_context() = save_security_ctx;
+        thd.set_user_connect(save_user_connect);
+        thd.reset_db(save_db);
+        thd.security_context()->checkout_access_maps();
 
         my_error(ER_ACCESS_DENIED_CHANGE_USER_ERROR, MYF(0),
-                 thd->security_context()->user().str,
-                 thd->security_context()->host_or_ip().str,
-                 (thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
-        thd->killed = THD::KILL_CONNECTION;
+                 thd.security_context()->user().str,
+                 thd.security_context()->host_or_ip().str,
+                 (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
+        thd.killed = THD::KILL_CONNECTION;
         error = true;
       } else {
 #ifdef HAVE_PSI_THREAD_INTERFACE
         /* we've authenticated new user */
-        PSI_THREAD_CALL(notify_session_change_user)(thd->get_psi());
+        PSI_THREAD_CALL(notify_session_change_user)(thd.get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
         if (save_user_connect) decrease_user_connections(save_user_connect);
-        mysql_mutex_lock(&thd->LOCK_thd_data);
+        mysql_mutex_lock(&thd.LOCK_thd_data);
         my_free(const_cast<char *>(save_db.str));
         save_db = NULL_CSTR;
-        mysql_mutex_unlock(&thd->LOCK_thd_data);
+        mysql_mutex_unlock(&thd.LOCK_thd_data);
       }
       break;
     }
     case COM_STMT_EXECUTE: {
       /* Clear possible warnings from the previous command */
-      thd->reset_for_next_command();
+      thd.reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt)) {
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt)) {
         PS_PARAM *parameters = com_data->com_stmt_execute.parameters;
-        copy_bind_parameter_values(*thd, parameters,
+        copy_bind_parameter_values(thd, parameters,
                                    com_data->com_stmt_execute.parameter_count);
 
         const bool with_query_attributes =
-            (thd->bind_parameter_values_count > 0);
-        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi,
+            (thd.bind_parameter_values_count > 0);
+        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi,
                                                 with_query_attributes);
 
-        mysqld_stmt_execute(*thd, stmt, com_data->com_stmt_execute.has_new_types,
+        mysqld_stmt_execute(thd, stmt, com_data->com_stmt_execute.has_new_types,
                             com_data->com_stmt_execute.open_cursor, parameters);
-        thd->bind_parameter_values = nullptr;
-        thd->bind_parameter_values_count = 0;
+        thd.bind_parameter_values = nullptr;
+        thd.bind_parameter_values_count = 0;
       }
       break;
     }
     case COM_STMT_FETCH: {
       /* Clear possible warnings from the previous command */
-      thd->reset_for_next_command();
+      thd.reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_fetch(*thd, stmt, com_data->com_stmt_fetch.num_rows);
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+        mysqld_stmt_fetch(thd, stmt, com_data->com_stmt_fetch.num_rows);
 
       break;
     }
     case COM_STMT_SEND_LONG_DATA: {
       Prepared_statement *stmt;
-      thd->get_stmt_da()->disable_status();
+      thd.get_stmt_da()->disable_status();
 
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysql_stmt_get_longdata(*thd, stmt,
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+        mysql_stmt_get_longdata(thd, stmt,
                                 com_data->com_stmt_send_long_data.param_number,
                                 com_data->com_stmt_send_long_data.longdata,
                                 com_data->com_stmt_send_long_data.length);
@@ -2056,7 +2056,7 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
     }
     case COM_STMT_PREPARE: {
       /* Clear possible warnings from the previous command */
-      thd->reset_for_next_command();
+      thd.reset_for_next_command();
       Prepared_statement *stmt = nullptr;
 
       DBUG_EXECUTE_IF("parser_stmt_to_error_log", {
@@ -2067,26 +2067,26 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         LogErr(SYSTEM_LEVEL, ER_PARSER_TRACE, com_data->com_stmt_prepare.query);
       });
 
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_prepare(*thd, com_data->com_stmt_prepare.query,
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+        mysqld_stmt_prepare(thd, com_data->com_stmt_prepare.query,
                             com_data->com_stmt_prepare.length, stmt);
       break;
     }
     case COM_STMT_CLOSE: {
       Prepared_statement *stmt = nullptr;
-      thd->get_stmt_da()->disable_status();
+      thd.get_stmt_da()->disable_status();
 
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_close(*thd, stmt);
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+        mysqld_stmt_close(thd, stmt);
       break;
     }
     case COM_STMT_RESET: {
       /* Clear possible warnings from the previous command */
-      thd->reset_for_next_command();
+      thd.reset_for_next_command();
 
       Prepared_statement *stmt = nullptr;
-      if (!mysql_stmt_precheck(*thd, com_data, command, &stmt))
-        mysqld_stmt_reset(*thd, stmt);
+      if (!mysql_stmt_precheck(thd, com_data, command, &stmt))
+        mysqld_stmt_reset(thd, stmt);
       break;
     }
     case COM_QUERY: {
@@ -2096,33 +2096,33 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         Every execution path for COM_QUERY should call once
           MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES()
       */
-      assert(thd->m_digest == nullptr);
-      thd->m_digest = &thd->m_digest_state;
-      thd->m_digest->reset(thd->m_token_array, max_digest_length);
+      assert(thd.m_digest == nullptr);
+      thd.m_digest = &thd.m_digest_state;
+      thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-      if (alloc_query(*thd, com_data->com_query.query,
+      if (alloc_query(thd, com_data->com_query.query,
                       com_data->com_query.length)) {
-        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
         break;  // fatal error is set
       }
 
-      const char *packet_end = thd->query().str + thd->query().length;
+      const char *packet_end = thd.query().str + thd.query().length;
 
       if (opt_general_log_raw)
-        query_logger.general_log_write(thd, command, thd->query().str,
-                                       thd->query().length);
+        query_logger.general_log_write(&thd, command, thd.query().str,
+                                       thd.query().length);
 
-      DBUG_PRINT("query", ("%-.4096s", thd->query().str));
+      DBUG_PRINT("query", ("%-.4096s", thd.query().str));
 
 #if defined(ENABLED_PROFILING)
-      thd->profiling->set_query_source(thd->query().str, thd->query().length);
+      thd.profiling->set_query_source(thd.query().str, thd.query().length);
 #endif
 
-      const LEX_CSTRING orig_query = thd->query();
+      const LEX_CSTRING orig_query = thd.query();
 
       Parser_state parser_state;
-      if (parser_state.init(thd, thd->query().str, thd->query().length)) {
-        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd->m_statement_psi, false);
+      if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
+        MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
         break;
       }
 
@@ -2139,113 +2139,113 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         engine later. In addition, open_secondary_engine_tables() will directly
         set up for the secondary storage engine if secondary engine is forced.
       */
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
-      copy_bind_parameter_values(*thd, com_data->com_query.parameters,
+      copy_bind_parameter_values(thd, com_data->com_query.parameters,
                                  com_data->com_query.parameter_count);
 
       /* This will call MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES() */
-      dispatch_sql_command(*thd, &parser_state);
+      dispatch_sql_command(thd, &parser_state);
 
       // If statement failed, possibly restart it in another storage engine.
-      if (thd->is_error()) {
-        check_secondary_engine_statement(*thd, &parser_state, orig_query.str,
+      if (thd.is_error()) {
+        check_secondary_engine_statement(thd, &parser_state, orig_query.str,
                                          orig_query.length);
       }
 
       DBUG_EXECUTE_IF("parser_stmt_to_error_log", {
-        LogErr(INFORMATION_LEVEL, ER_PARSER_TRACE, thd->query().str);
+        LogErr(INFORMATION_LEVEL, ER_PARSER_TRACE, thd.query().str);
       });
       DBUG_EXECUTE_IF("parser_stmt_to_error_log_with_system_prio", {
-        LogErr(SYSTEM_LEVEL, ER_PARSER_TRACE, thd->query().str);
+        LogErr(SYSTEM_LEVEL, ER_PARSER_TRACE, thd.query().str);
       });
 
-      while (!thd->killed && (parser_state.m_lip.found_semicolon != nullptr) &&
-             !thd->is_error()) {
+      while (!thd.killed && (parser_state.m_lip.found_semicolon != nullptr) &&
+             !thd.is_error()) {
         // Multiple queries exist, execute them individually
         const char *beginning_of_next_stmt = parser_state.m_lip.found_semicolon;
 
         /* Finalize server status flags after executing a statement. */
-        thd->update_slow_query_status();
-        thd->send_statement_status();
+        thd.update_slow_query_status();
+        thd.send_statement_status();
 
         const std::string &cn = Command_names::str_global(command);
         mysql_event_tracking_general_notify(
-            thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
-            thd->get_stmt_da()->is_error() ? thd->get_stmt_da()->mysql_errno()
+            &thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
+            thd.get_stmt_da()->is_error() ? thd.get_stmt_da()->mysql_errno()
                                            : 0,
             cn.c_str(), cn.length());
 
         size_t length =
             static_cast<size_t>(packet_end - beginning_of_next_stmt);
 
-        log_slow_statement(*thd);
+        log_slow_statement(thd);
 
-        thd->reset_copy_status_var();
+        thd.reset_copy_status_var();
 
         // Remove white space at start of query
         while (length > 0 &&
-               my_isspace(thd->charset(), *beginning_of_next_stmt)) {
+               my_isspace(thd.charset(), *beginning_of_next_stmt)) {
           beginning_of_next_stmt++;
           length--;
         }
 
         /* PSI end */
-        MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-        thd->m_statement_psi = nullptr;
-        thd->m_digest = nullptr;
+        MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+        thd.m_statement_psi = nullptr;
+        thd.m_digest = nullptr;
 
 /* SHOW PROFILE end */
 #if defined(ENABLED_PROFILING)
-        thd->profiling->finish_current_query();
+        thd.profiling->finish_current_query();
 #endif
 
 /* SHOW PROFILE begin */
 #if defined(ENABLED_PROFILING)
-        thd->profiling->start_new_query("continuing");
-        thd->profiling->set_query_source(beginning_of_next_stmt, length);
+        thd.profiling->start_new_query("continuing");
+        thd.profiling->set_query_source(beginning_of_next_stmt, length);
 #endif
 
         mysql_thread_set_secondary_engine(false);
 
         /* PSI begin */
-        thd->m_digest = &thd->m_digest_state;
-        thd->m_digest->reset(thd->m_token_array, max_digest_length);
+        thd.m_digest = &thd.m_digest_state;
+        thd.m_digest->reset(thd.m_token_array, max_digest_length);
 
-        thd->m_statement_psi = MYSQL_START_STATEMENT(
-            &thd->m_statement_state, com_statement_info[command].m_key,
-            thd->db().str, thd->db().length, thd->charset(), nullptr);
-        THD_STAGE_INFO(thd, stage_starting);
+        thd.m_statement_psi = MYSQL_START_STATEMENT(
+            &thd.m_statement_state, com_statement_info[command].m_key,
+            thd.db().str, thd.db().length, thd.charset(), nullptr);
+        THD_STAGE_INFO(&thd, stage_starting);
 
-        thd->set_query(beginning_of_next_stmt, length);
-        thd->set_query_id(next_query_id());
+        thd.set_query(beginning_of_next_stmt, length);
+        thd.set_query_id(next_query_id());
 
         /*
           Count each statement from the client.
         */
-        thd->status_var.questions++;
-        global_aggregated_stats.get_shard(thd->thread_id()).questions++;
-        thd->set_time(); /* Reset the query start time. */
+        thd.status_var.questions++;
+        global_aggregated_stats.get_shard(thd.thread_id()).questions++;
+        thd.set_time(); /* Reset the query start time. */
         parser_state.reset(beginning_of_next_stmt, length);
-        thd->set_secondary_engine_optimization(
+        thd.set_secondary_engine_optimization(
             Secondary_engine_optimization::PRIMARY_TENTATIVELY);
-        /* TODO: set thd->lex->sql_command to SQLCOM_END here */
-        dispatch_sql_command(*thd, &parser_state);
+        /* TODO: set thd.lex->sql_command to SQLCOM_END here */
+        dispatch_sql_command(thd, &parser_state);
 
-        if (thd->is_error()) {
-          check_secondary_engine_statement(*thd, &parser_state,
+        if (thd.is_error()) {
+          check_secondary_engine_statement(thd, &parser_state,
                                            beginning_of_next_stmt, length);
         }
       }
 
-      thd->bind_parameter_values = nullptr;
-      thd->bind_parameter_values_count = 0;
-      thd->cleanup_after_statement_execution();
+      thd.bind_parameter_values = nullptr;
+      thd.bind_parameter_values_count = 0;
+      thd.cleanup_after_statement_execution();
 
       /* Need to set error to true for graceful shutdown */
-      if ((thd->lex->sql_command == SQLCOM_SHUTDOWN) &&
-          (thd->get_stmt_da()->is_ok()))
+      if ((thd.lex->sql_command == SQLCOM_SHUTDOWN) &&
+          (thd.get_stmt_da()->is_ok()))
         error = true;
 
       DBUG_PRINT("info", ("query ready"));
@@ -2257,21 +2257,21 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       /* Locked closure of all tables */
       LEX_STRING table_name;
       LEX_STRING db;
-      push_deprecated_warn(thd, "COM_FIELD_LIST",
+      push_deprecated_warn(&thd, "COM_FIELD_LIST",
                            "SHOW COLUMNS FROM statement");
       /*
         SHOW statements should not add the used tables to the list of tables
         used in a transaction.
       */
-      MDL_savepoint mdl_savepoint = thd->mdl_context.mdl_savepoint();
-      thd->status_var.com_stat[SQLCOM_SHOW_FIELDS]++;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      MDL_savepoint mdl_savepoint = thd.mdl_context.mdl_savepoint();
+      thd.status_var.com_stat[SQLCOM_SHOW_FIELDS]++;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .com_stat[SQLCOM_SHOW_FIELDS]++;
-      if (thd->copy_db_to(&db.str, &db.length)) break;
-      thd->convert_string(&table_name, system_charset_info,
+      if (thd.copy_db_to(&db.str, &db.length)) break;
+      thd.convert_string(&table_name, system_charset_info,
                           (char *)com_data->com_field_list.table_name,
                           com_data->com_field_list.table_name_length,
-                          thd->charset());
+                          thd.charset());
       const Ident_name_check ident_check_status =
           check_table_name(table_name.str, table_name.length);
       if (ident_check_status == Ident_name_check::WRONG) {
@@ -2282,8 +2282,8 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         my_error(ER_TOO_LONG_IDENT, MYF(0), table_name.str);
         break;
       }
-      mysql_reset_thd_for_next_command(*thd);
-      lex_start(*thd);
+      mysql_reset_thd_for_next_command(thd);
+      lex_start(thd);
       /* Must be before we init the table list. */
       if (lower_case_table_names && !is_infoschema_db(db.str, db.length))
         table_name.length = my_casedn_str(files_charset_info, table_name.str);
@@ -2293,74 +2293,74 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
         Init Table_ref members necessary when the undelrying
         table is view.
       */
-      table_list.query_block = thd->lex->query_block;
-      thd->lex->query_block->m_table_list.link_in_list(&table_list,
+      table_list.query_block = thd.lex->query_block;
+      thd.lex->query_block->m_table_list.link_in_list(&table_list,
                                                        &table_list.next_local);
-      thd->lex->add_to_query_tables(&table_list);
+      thd.lex->add_to_query_tables(&table_list);
       if (is_infoschema_db(table_list.db, table_list.db_length)) {
         ST_SCHEMA_TABLE *schema_table =
-            find_schema_table(*thd, table_list.alias);
+            find_schema_table(thd, table_list.alias);
         if (schema_table) table_list.schema_table = schema_table;
       }
       if (!(fields =
-                (char *)thd->memdup(com_data->com_field_list.query,
+                (char *)thd.memdup(com_data->com_field_list.query,
                                     com_data->com_field_list.query_length)))
         break;
       // Don't count end \0
-      thd->set_query(fields, com_data->com_field_list.query_length - 1);
-      query_logger.general_log_print(thd, command, "%s %s",
+      thd.set_query(fields, com_data->com_field_list.query_length - 1);
+      query_logger.general_log_print(&thd, command, "%s %s",
                                      table_list.table_name, fields);
-      if (open_temporary_tables(*thd, &table_list)) break;
-      if (check_table_access(*thd, SELECT_ACL, &table_list, true, UINT_MAX,
+      if (open_temporary_tables(thd, &table_list)) break;
+      if (check_table_access(thd, SELECT_ACL, &table_list, true, UINT_MAX,
                              false))
         break;
-      thd->lex->sql_command = SQLCOM_SHOW_FIELDS;
+      thd.lex->sql_command = SQLCOM_SHOW_FIELDS;
       // See comment in opt_trace_disable_if_no_security_context_access()
-      const Opt_trace_start ots(thd, &table_list, thd->lex->sql_command,
+      const Opt_trace_start ots(&thd, &table_list, thd.lex->sql_command,
                                 nullptr, nullptr, 0, nullptr, nullptr);
-      mysqld_list_fields(*thd, &table_list, fields);
-      thd->lex->cleanup(true);
+      mysqld_list_fields(thd, &table_list, fields);
+      thd.lex->cleanup(true);
       /* No need to rollback statement transaction, it's not started. */
-      assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
-      close_thread_tables(*thd);
-      thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
-      if (thd->transaction_rollback_request) {
+      assert(thd.get_transaction()->is_empty(Transaction_ctx::STMT));
+      close_thread_tables(thd);
+      thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
+      if (thd.transaction_rollback_request) {
         /*
           Transaction rollback was requested since MDL deadlock was
           discovered while trying to open tables. Rollback transaction
           in all storage engines including binary log and release all
           locks.
         */
-        trans_rollback_implicit(*thd);
-        thd->mdl_context.release_transactional_locks();
+        trans_rollback_implicit(thd);
+        thd.mdl_context.release_transactional_locks();
       }
-      thd->cleanup_after_query();
-      thd->lex->destroy();
+      thd.cleanup_after_query();
+      thd.lex->destroy();
       break;
     }
     case COM_QUIT:
       /* Prevent results of the form, "n>0 rows sent, 0 bytes sent" */
-      thd->set_sent_row_count(0);
+      thd.set_sent_row_count(0);
       /* We don't calculate statistics for this command */
-      query_logger.general_log_print(thd, command, NullS);
+      query_logger.general_log_print(&thd, command, NullS);
       // Don't give 'abort' message
       // TODO: access of protocol_classic should be removed
-      if (thd->is_classic_protocol())
-        thd->get_protocol_classic()->get_net()->error = NET_ERROR_UNSET;
-      thd->get_stmt_da()->disable_status();  // Don't send anything back
+      if (thd.is_classic_protocol())
+        thd.get_protocol_classic()->get_net()->error = NET_ERROR_UNSET;
+      thd.get_stmt_da()->disable_status();  // Don't send anything back
       error = true;                          // End server
       break;
     case COM_BINLOG_DUMP_GTID:
       // TODO: access of protocol_classic should be removed
       error = com_binlog_dump_gtid(
-          thd, (char *)thd->get_protocol_classic()->get_raw_packet(),
-          thd->get_protocol_classic()->get_packet_length());
+          &thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
+          thd.get_protocol_classic()->get_packet_length());
       break;
     case COM_BINLOG_DUMP:
       // TODO: access of protocol_classic should be removed
       error = com_binlog_dump(
-          thd, (char *)thd->get_protocol_classic()->get_raw_packet(),
-          thd->get_protocol_classic()->get_packet_length());
+          &thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
+          thd.get_protocol_classic()->get_packet_length());
       break;
     case COM_STATISTICS: {
       System_status_var current_global_status_var;
@@ -2370,24 +2370,24 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       char buff[250];
       const size_t buff_len = sizeof(buff);
 
-      query_logger.general_log_print(thd, command, NullS);
-      thd->status_var.com_stat[SQLCOM_SHOW_STATUS]++;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      query_logger.general_log_print(&thd, command, NullS);
+      thd.status_var.com_stat[SQLCOM_SHOW_STATUS]++;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .com_stat[SQLCOM_SHOW_STATUS]++;
       mysql_mutex_lock(&LOCK_status);
       calc_sum_of_all_status(&current_global_status_var);
       mysql_mutex_unlock(&LOCK_status);
-      if (!(uptime = (ulong)(thd->query_start_in_secs() - server_start_time)))
+      if (!(uptime = (ulong)(thd.query_start_in_secs() - server_start_time)))
         queries_per_second1000 = 0;
       else
-        queries_per_second1000 = thd->query_id * 1000LL / uptime;
+        queries_per_second1000 = thd.query_id * 1000LL / uptime;
 
       length = snprintf(buff, buff_len - 1,
                         "Uptime: %lu  Threads: %d  Questions: %lu  "
                         "Slow queries: %llu  Opens: %llu  Flush tables: %lu  "
                         "Open tables: %u  Queries per second avg: %u.%03u",
                         uptime, (int)thd_manager->get_thd_count(),
-                        (ulong)thd->query_id,
+                        (ulong)thd.query_id,
                         current_global_status_var.long_query_count,
                         current_global_status_var.opened_tables,
                         refresh_version, table_cache_manager.cached_tables(),
@@ -2395,34 +2395,34 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
                         (uint)(queries_per_second1000 % 1000));
       // TODO: access of protocol_classic should be removed.
       // should be rewritten using store functions
-      if (thd->get_protocol_classic()->write(pointer_cast<const uchar *>(buff),
+      if (thd.get_protocol_classic()->write(pointer_cast<const uchar *>(buff),
                                              length))
         break;
-      if (thd->get_protocol()->flush()) break;
-      thd->get_stmt_da()->disable_status();
+      if (thd.get_protocol()->flush()) break;
+      thd.get_stmt_da()->disable_status();
       break;
     }
     case COM_PING:
-      thd->status_var.com_other++;
-      global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-      my_ok(*thd);  // Tell client we are alive
+      thd.status_var.com_other++;
+      global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+      my_ok(thd);  // Tell client we are alive
       break;
     case COM_SET_OPTION: {
-      thd->status_var.com_stat[SQLCOM_SET_OPTION]++;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      thd.status_var.com_stat[SQLCOM_SET_OPTION]++;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .com_stat[SQLCOM_SET_OPTION]++;
 
       switch (com_data->com_set_option.opt_command) {
         case (int)MYSQL_OPTION_MULTI_STATEMENTS_ON:
           // TODO: access of protocol_classic should be removed
-          thd->get_protocol_classic()->add_client_capability(
+          thd.get_protocol_classic()->add_client_capability(
               CLIENT_MULTI_STATEMENTS);
-          my_eof(*thd);
+          my_eof(thd);
           break;
         case (int)MYSQL_OPTION_MULTI_STATEMENTS_OFF:
-          thd->get_protocol_classic()->remove_client_capability(
+          thd.get_protocol_classic()->remove_client_capability(
               CLIENT_MULTI_STATEMENTS);
-          my_eof(*thd);
+          my_eof(thd);
           break;
         default:
           my_error(ER_UNKNOWN_COM_ERROR, MYF(0));
@@ -2431,11 +2431,11 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
       break;
     }
     case COM_DEBUG:
-      thd->status_var.com_other++;
-      global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-      if (check_global_access(*thd, SUPER_ACL)) break; /* purecov: inspected */
-      query_logger.general_log_print(thd, command, NullS);
-      my_eof(*thd);
+      thd.status_var.com_other++;
+      global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+      if (check_global_access(thd, SUPER_ACL)) break; /* purecov: inspected */
+      query_logger.general_log_print(&thd, command, NullS);
+      my_eof(thd);
 #ifdef WITH_LOCK_ORDER
       LO_dump();
 #endif /* WITH_LOCK_ORDER */
@@ -2451,65 +2451,65 @@ bool dispatch_command(THD *thd, const COM_DATA *com_data,
   }
 
 done:
-  assert(thd->open_tables == nullptr ||
-         (thd->locked_tables_mode == LTM_LOCK_TABLES));
+  assert(thd.open_tables == nullptr ||
+         (thd.locked_tables_mode == LTM_LOCK_TABLES));
 
   /* Finalize server status flags after executing a command. */
-  thd->update_slow_query_status();
-  if (thd->killed) thd->send_kill_message();
-  thd->send_statement_status();
+  thd.update_slow_query_status();
+  if (thd.killed) thd.send_kill_message();
+  thd.send_statement_status();
 
   /* After sending response, switch to clone protocol */
   if (clone_cmd != nullptr) {
     assert(command == COM_CLONE);
-    error = clone_cmd->execute_server(thd);
+    error = clone_cmd->execute_server(&thd);
   }
 
   if (command == COM_SUBSCRIBE_GROUP_REPLICATION_STREAM && !error) {
-    wait_for_gr_connection_end(thd);
+    wait_for_gr_connection_end(&thd);
   }
 
-  thd->rpl_thd_ctx.session_gtids_ctx().notify_after_response_packet(*thd);
+  thd.rpl_thd_ctx.session_gtids_ctx().notify_after_response_packet(thd);
 
   const std::string &cn = Command_names::str_global(command);
   if (command != COM_STMT_EXECUTE) {
-    if (!thd->is_error() && !thd->killed)
+    if (!thd.is_error() && !thd.killed)
       mysql_event_tracking_general_notify(
-          thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_RESULT), 0, nullptr, 0);
+          &thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_RESULT), 0, nullptr, 0);
 
     mysql_event_tracking_general_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
-        thd->get_stmt_da()->is_error() ? thd->get_stmt_da()->mysql_errno() : 0,
+        &thd, AUDIT_EVENT(EVENT_TRACKING_GENERAL_STATUS),
+        thd.get_stmt_da()->is_error() ? thd.get_stmt_da()->mysql_errno() : 0,
         cn.c_str(), cn.length());
   }
 
   /* command_end is informational only. The plugin cannot abort
      execution of the command at this point. */
   mysql_event_tracking_command_notify(
-      thd, AUDIT_EVENT(EVENT_TRACKING_COMMAND_END), command, cn.c_str());
+      &thd, AUDIT_EVENT(EVENT_TRACKING_COMMAND_END), command, cn.c_str());
 
-  log_slow_statement(*thd);
+  log_slow_statement(thd);
 
-  THD_STAGE_INFO(thd, stage_cleaning_up);
+  THD_STAGE_INFO(&thd, stage_cleaning_up);
 
-  thd->reset_query();
-  thd->set_command(COM_SLEEP);
-  thd->set_proc_info(nullptr);
-  thd->lex->sql_command = SQLCOM_END;
+  thd.reset_query();
+  thd.set_command(COM_SLEEP);
+  thd.set_proc_info(nullptr);
+  thd.lex->sql_command = SQLCOM_END;
 
   /* Performance Schema Interface instrumentation, end */
-  MYSQL_END_STATEMENT(thd->m_statement_psi, thd->get_stmt_da());
-  thd->m_statement_psi = nullptr;
-  thd->m_digest = nullptr;
-  thd->reset_query_for_display();
+  MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
+  thd.m_statement_psi = nullptr;
+  thd.m_digest = nullptr;
+  thd.reset_query_for_display();
 
   /* Prevent rewritten query from getting "stuck" in SHOW PROCESSLIST. */
-  thd->reset_rewritten_query();
+  thd.reset_rewritten_query();
 
   thd_manager->dec_thread_running();
 
   /* Freeing the memroot will leave the THD::work_part_info invalid. */
-  thd->work_part_info = nullptr;
+  thd.work_part_info = nullptr;
 
   /*
     If we've allocated a lot of memory (compared to the default preallocation
@@ -2522,14 +2522,14 @@ done:
     allocations (1 + 1.5 + 1.5²) under the current allocation policy.
   */
   constexpr size_t kPreallocSz = 40960;
-  if (thd->mem_root->allocated_size() < kPreallocSz)
-    thd->mem_root->ClearForReuse();
+  if (thd.mem_root->allocated_size() < kPreallocSz)
+    thd.mem_root->ClearForReuse();
   else
-    thd->mem_root->Clear();
+    thd.mem_root->Clear();
 
     /* SHOW PROFILE instrumentation, end */
 #if defined(ENABLED_PROFILING)
-  thd->profiling->finish_current_query();
+  thd.profiling->finish_current_query();
 #endif
 
   return error;

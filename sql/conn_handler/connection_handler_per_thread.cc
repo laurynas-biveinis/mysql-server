@@ -301,7 +301,7 @@ static void *handle_connection(void *arg) {
       handler_manager->inc_aborted_connects();
     else {
       while (thd_connection_alive(thd)) {
-        if (do_command(thd)) break;
+        if (do_command(*thd)) break;
       }
       end_connection(thd);
     }

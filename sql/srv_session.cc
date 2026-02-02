@@ -1180,7 +1180,7 @@ int Srv_session::execute_command(enum enum_server_command command,
         &m_thd->m_statement_state, stmt_info_new_packet.m_key, m_thd->db().str,
         m_thd->db().length, m_thd->charset(), nullptr);
   }
-  int ret = dispatch_command(m_thd, data, command);
+  int ret = dispatch_command(*m_thd, data, command);
 
   DEBUG_SYNC(m_thd, "wait_before_popping_protocol");
   m_thd->pop_protocol();
