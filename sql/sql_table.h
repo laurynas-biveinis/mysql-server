@@ -474,7 +474,7 @@ bool mysql_trans_commit_alter_copy_data(THD &thd);
 bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                        HA_CREATE_INFO *create_info, Table_ref *table_list,
                        Alter_info *alter_info);
-bool mysql_compare_tables(THD *thd, TABLE *table, Alter_info *alter_info,
+bool mysql_compare_tables(THD &thd, TABLE *table, Alter_info *alter_info,
                           HA_CREATE_INFO *create_info, bool *metadata_equal);
 bool mysql_recreate_table(THD &thd, Table_ref *table_list, bool table_copy);
 bool mysql_create_like_table(THD *thd, Table_ref *table, Table_ref *src_table,

@@ -13608,7 +13608,7 @@ static void set_column_static_defaults(TABLE *altered_table,
   @retval false  success
 */
 
-bool mysql_compare_tables(THD *thd, TABLE *table, Alter_info *alter_info,
+bool mysql_compare_tables(THD &thd, TABLE *table, Alter_info *alter_info,
                           HA_CREATE_INFO *create_info, bool *metadata_equal) {
   DBUG_TRACE;
 
@@ -13630,12 +13630,12 @@ bool mysql_compare_tables(THD *thd, TABLE *table, Alter_info *alter_info,
     mysql_prepare_create_table, then use the result to compare the tables, and
     then destroy the copy.
   */
-  Alter_info tmp_alter_info(*alter_info, thd->mem_root);
-  KEY *key_info_buffer = nullptr;
-  FOREIGN_KEY *fk_key_info_buffer = nullptr;
+  Alter_info tmp_alter_info(*alter_info, thd.mem_root);
+  auto *key_info_buffer = static_cast<KEY *>(nullptr);
+  auto *fk_key_info_buffer = static_cast<FOREIGN_KEY *>(nullptr);
 
   /* Create the prepared information. */
-  if (mysql_prepare_create_table(thd,
+  if (mysql_prepare_create_table(&thd,
                                  "",  // Not used
                                  "",  // Not used
                                  create_info, &tmp_alter_info, table->file,
