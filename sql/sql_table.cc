@@ -1320,7 +1320,7 @@ bool lock_trigger_names(THD &thd, Table_ref *tables) {
   @retval operation outcome, false if no error.
 */
 static bool collect_fk_parents_for_all_fks(
-    THD *thd, const dd::Table *table_def, handlerton *hton,
+    THD &thd, const dd::Table *table_def, handlerton *hton,
     enum_mdl_type lock_type, MDL_request_list *mdl_requests,
     Foreign_key_parents_invalidator *fk_invalidator) {
   for (const dd::Foreign_key *fk : table_def->foreign_keys()) {
@@ -1340,7 +1340,7 @@ static bool collect_fk_parents_for_all_fks(
       my_casedn_str(system_charset_info, buff_table);
     }
 
-    MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+    auto *mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::TABLE, buff_db, buff_table,
@@ -1348,7 +1348,7 @@ static bool collect_fk_parents_for_all_fks(
 
     mdl_requests->push_front(mdl_request);
 
-    mdl_request = new (thd->mem_root) MDL_request;
+    mdl_request = new (thd.mem_root) MDL_request;
     if (mdl_request == nullptr) return true;
 
     MDL_REQUEST_INIT(mdl_request, MDL_key::SCHEMA, buff_db, "",
@@ -1501,7 +1501,7 @@ bool rm_table_do_discovery_and_lock_fk_tables(THD &thd, Table_ref *tables) {
         create_scope_guard([&]() { thd.mem_root = save_thd_mem_root; });
     thd.mem_root = &mdl_reqs_root;
 
-    if (collect_fk_parents_for_all_fks(&thd, table_def, nullptr, MDL_EXCLUSIVE,
+    if (collect_fk_parents_for_all_fks(thd, table_def, nullptr, MDL_EXCLUSIVE,
                                        &mdl_requests, nullptr))
       return true;
 
@@ -14002,7 +14002,7 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
     return true;
 
   if (alter_ctx->is_table_renamed()) {
-    if (collect_fk_parents_for_all_fks(thd, old_table_def, old_hton,
+    if (collect_fk_parents_for_all_fks(*thd, old_table_def, old_hton,
                                        MDL_EXCLUSIVE, &mdl_requests,
                                        fk_invalidator))
       return true;
@@ -16630,7 +16630,7 @@ bool collect_and_lock_fk_tables_for_rename_table(
                           &mdl_requests) ||
       collect_fk_children(thd, new_db, new_table_name, hton, MDL_EXCLUSIVE,
                           &mdl_requests) ||
-      collect_fk_parents_for_all_fks(thd, table_def, hton, MDL_EXCLUSIVE,
+      collect_fk_parents_for_all_fks(*thd, table_def, hton, MDL_EXCLUSIVE,
                                      &mdl_requests, fk_invalidator) ||
       collect_fk_names_for_rename_table(thd, db, table_name, table_def, hton,
                                         new_db, new_table_name, &mdl_requests))
@@ -17668,7 +17668,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
             might affect indexes somehow?
     */
     if (!is_simple_rename_or_index_change(alter_info)) {
-      if (collect_fk_parents_for_all_fks(thd, old_table_def, nullptr,
+      if (collect_fk_parents_for_all_fks(*thd, old_table_def, nullptr,
                                          MDL_SHARED_UPGRADABLE, &mdl_requests,
                                          nullptr))
         return true;
