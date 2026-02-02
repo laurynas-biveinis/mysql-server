@@ -13990,24 +13990,24 @@ static bool collect_fk_parents_for_dropped_fks(
   @retval operation outcome, false if no error.
 */
 static bool collect_and_lock_fk_tables_for_complex_alter_table(
-    THD *thd, Table_ref *table_list, const dd::Table *old_table_def,
+    THD &thd, Table_ref *table_list, const dd::Table *old_table_def,
     const Alter_table_ctx *alter_ctx, const Alter_info *alter_info,
     handlerton *old_hton, handlerton *new_hton,
     Foreign_key_parents_invalidator *fk_invalidator) {
   MDL_request_list mdl_requests;
 
   if (collect_fk_parents_for_new_fks(
-          *thd, table_list->db, table_list->table_name, alter_info,
+          thd, table_list->db, table_list->table_name, alter_info,
           MDL_EXCLUSIVE, new_hton, &mdl_requests, fk_invalidator))
     return true;
 
   if (alter_ctx->is_table_renamed()) {
-    if (collect_fk_parents_for_all_fks(*thd, old_table_def, old_hton,
+    if (collect_fk_parents_for_all_fks(thd, old_table_def, old_hton,
                                        MDL_EXCLUSIVE, &mdl_requests,
                                        fk_invalidator))
       return true;
   } else {
-    if (collect_fk_parents_for_dropped_fks(*thd, alter_info, old_table_def,
+    if (collect_fk_parents_for_dropped_fks(thd, alter_info, old_table_def,
                                            old_hton, &mdl_requests,
                                            fk_invalidator))
       return true;
@@ -14023,23 +14023,23 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
     */
     assert(old_table_def->foreign_key_parents().size() == 0);
 
-    if (collect_fk_children(*thd, table_list->db, table_list->table_name,
+    if (collect_fk_children(thd, table_list->db, table_list->table_name,
                             new_hton, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   } else {
-    if (collect_fk_children(*thd, old_table_def, MDL_EXCLUSIVE, &mdl_requests))
+    if (collect_fk_children(thd, old_table_def, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   }
 
   if (alter_ctx->is_table_renamed()) {
-    if (collect_fk_children(*thd, alter_ctx->new_db, alter_ctx->new_alias,
+    if (collect_fk_children(thd, alter_ctx->new_db, alter_ctx->new_alias,
                             new_hton, MDL_EXCLUSIVE, &mdl_requests))
       return true;
   }
 
   if (!mdl_requests.is_empty() &&
-      thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+      thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   return false;
@@ -14063,43 +14063,43 @@ static bool collect_and_lock_fk_tables_for_complex_alter_table(
   @retval operation outcome, false if no error.
 */
 static bool adjust_fks_for_complex_alter_table(
-    THD *thd, Table_ref *table_list, Alter_table_ctx *alter_ctx,
+    THD &thd, Table_ref *table_list, Alter_table_ctx *alter_ctx,
     Alter_info *alter_info, handlerton *new_hton,
     const Foreign_key_parents_invalidator *fk_invalidator) {
   if (!(new_hton->flags & HTON_SUPPORTS_FOREIGN_KEYS)) return false;
 
   const dd::Table *new_table = nullptr;
-  if (thd->dd_client()->acquire(alter_ctx->new_db, alter_ctx->new_alias,
-                                &new_table))
+  if (thd.dd_client()->acquire(alter_ctx->new_db, alter_ctx->new_alias,
+                               &new_table))
     return true;
 
   assert(new_table != nullptr);
 
   if (adjust_fk_children_after_parent_def_change(
-          *thd,
+          thd,
           /*
             For consistency with check_fk_children_after_parent_def_change(),
             allow charset discrepancies between child and parent columns in
             FOREIGN_KEY_CHECKS=0 mode.
           */
-          !(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS),
+          !(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS),
           table_list->db, table_list->table_name, new_hton, new_table,
           alter_info, true))
     return true;
 
   if (alter_ctx->is_table_renamed()) {
     if (adjust_fk_children_after_parent_rename(
-            *thd, table_list->db, table_list->table_name, new_hton,
+            thd, table_list->db, table_list->table_name, new_hton,
             alter_ctx->new_db, alter_ctx->new_alias))
       return true;
 
     if (adjust_fk_children_after_parent_def_change(
-            *thd, alter_ctx->new_db, alter_ctx->new_alias, new_hton, new_table,
+            thd, alter_ctx->new_db, alter_ctx->new_alias, new_hton, new_table,
             nullptr))
       return true;
   }
 
-  return adjust_fk_parents(*thd, alter_ctx->new_db, alter_ctx->new_alias, true,
+  return adjust_fk_parents(thd, alter_ctx->new_db, alter_ctx->new_alias, true,
                            fk_invalidator);
 }
 
@@ -14616,7 +14616,7 @@ static bool mysql_inplace_alter_table(
       goto rollback;
 
     if (collect_and_lock_fk_tables_for_complex_alter_table(
-            thd, table_list, table_def, alter_ctx, alter_info, db_type, db_type,
+            *thd, table_list, table_def, alter_ctx, alter_info, db_type, db_type,
             fk_invalidator))
       goto rollback;
 
@@ -14787,7 +14787,7 @@ static bool mysql_inplace_alter_table(
   assert(!(db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) ||
          (db_type->flags & HTON_SUPPORTS_ATOMIC_DDL));
 
-  if (adjust_fks_for_complex_alter_table(thd, table_list, alter_ctx, alter_info,
+  if (adjust_fks_for_complex_alter_table(*thd, table_list, alter_ctx, alter_info,
                                          db_type, fk_invalidator))
     goto cleanup2;
 
@@ -18807,7 +18807,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
     goto err_new_table_cleanup;
 
   if (collect_and_lock_fk_tables_for_complex_alter_table(
-          thd, table_list, old_table_def, &alter_ctx, alter_info, old_db_type,
+          *thd, table_list, old_table_def, &alter_ctx, alter_info, old_db_type,
           new_db_type, &fk_invalidator))
     goto err_new_table_cleanup;
 
@@ -18964,7 +18964,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
                                                             : 0) |
            (alter_ctx.is_table_renamed() ? 0 : NO_FK_RENAME | NO_CC_RENAME))) ||
       ((new_db_type->flags & HTON_SUPPORTS_FOREIGN_KEYS) &&
-       adjust_fks_for_complex_alter_table(thd, table_list, &alter_ctx,
+       adjust_fks_for_complex_alter_table(*thd, table_list, &alter_ctx,
                                           alter_info, new_db_type,
                                           &fk_invalidator)) ||
       /*
