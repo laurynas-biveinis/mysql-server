@@ -318,7 +318,7 @@ static void *handle_bootstrap(void *arg) {
   /* The following must be called before DBUG_TRACE */
   thd->thread_stack = (char *)&thd;
   if (my_thread_init()) {
-    close_connection(thd, ER_OUT_OF_RESOURCES);
+    close_connection(*thd, ER_OUT_OF_RESOURCES);
     args->m_bootstrap_error = true;
     thd->get_protocol_classic()->end_net();
     thd->release_resources();

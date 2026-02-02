@@ -120,7 +120,7 @@ using std::min;
 static collation_unordered_map<std::string, unique_ptr_my_free<user_conn>>
     *hash_user_connections;
 
-int get_or_create_user_conn(THD *thd, const char *user, const char *host,
+int get_or_create_user_conn(THD &thd, const char *user, const char *host,
                             const USER_RESOURCES *mqh) {
   int return_val = 0;
   size_t temp_len, user_len;
@@ -149,14 +149,14 @@ int get_or_create_user_conn(THD *thd, const char *user, const char *host,
     uc->len = temp_len;
     uc->connections = uc->questions = uc->updates = uc->conn_per_hour = 0;
     uc->user_resources = *mqh;
-    uc->reset_utime = thd->start_utime;
+    uc->reset_utime = thd.start_utime;
     hash_user_connections->emplace(std::string(temp_user, temp_len),
                                    unique_ptr_my_free<user_conn>(uc));
   } else {
     uc = it->second.get();
   }
-  thd->set_user_connect(uc);
-  thd->increment_user_connections_counter();
+  thd.set_user_connect(uc);
+  thd.increment_user_connections_counter();
 end:
   mysql_mutex_unlock(&LOCK_user_conn);
   return return_val;
@@ -179,7 +179,7 @@ end:
     1 error
 */
 
-int check_for_max_user_connections(THD *thd, const USER_CONN *uc) {
+int check_for_max_user_connections(THD &thd, const USER_CONN *uc) {
   int error = 0;
   Host_errors errors;
   DBUG_TRACE;
@@ -188,13 +188,13 @@ int check_for_max_user_connections(THD *thd, const USER_CONN *uc) {
   if (global_system_variables.max_user_connections &&
       !uc->user_resources.user_conn &&
       global_system_variables.max_user_connections < (uint)uc->connections &&
-      !thd->is_admin_connection()) {
+      !thd.is_admin_connection()) {
     my_error(ER_TOO_MANY_USER_CONNECTIONS, MYF(0), uc->user);
     error = 1;
     errors.m_max_user_connection = 1;
     goto end;
   }
-  thd->time_out_user_resource_limits();
+  thd.time_out_user_resource_limits();
   if (uc->user_resources.user_conn &&
       uc->user_resources.user_conn < uc->connections) {
     my_error(ER_USER_LIMIT_REACHED, MYF(0), uc->user, "max_user_connections",
@@ -212,21 +212,21 @@ int check_for_max_user_connections(THD *thd, const USER_CONN *uc) {
     errors.m_max_user_connection_per_hour = 1;
     goto end;
   }
-  thd->increment_con_per_hour_counter();
+  thd.increment_con_per_hour_counter();
 
 end:
   if (error) {
-    thd->decrement_user_connections_counter();
+    thd.decrement_user_connections_counter();
     /*
       The thread may returned back to the pool and assigned to a user
       that doesn't have a limit. Ensure the user is not using resources
       of someone else.
     */
-    thd->set_user_connect(nullptr);
+    thd.set_user_connect(nullptr);
   }
   mysql_mutex_unlock(&LOCK_user_conn);
   if (error) {
-    inc_host_errors(thd->m_main_security_ctx.ip().str, &errors);
+    inc_host_errors(thd.m_main_security_ctx.ip().str, &errors);
   }
   return error;
 }
@@ -339,9 +339,9 @@ void free_max_user_conn(void) {
   hash_user_connections = nullptr;
 }
 
-void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
+void reset_mqh(THD &thd, LEX_USER *lu, bool get_them) {
   mysql_mutex_lock(&LOCK_user_conn);
-  DEBUG_SYNC(thd, "in_reset_mqh_flush_privileges");
+  DEBUG_SYNC(&thd, "in_reset_mqh_flush_privileges");
   if (lu)  // for GRANT
   {
     const size_t temp_len = lu->user.length + lu->host.length + 2;
@@ -356,7 +356,7 @@ void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
     if (it != hash_user_connections->end()) {
       USER_CONN *uc = it->second.get();
       uc->questions = 0;
-      get_mqh(*thd, temp_user, &temp_user[lu->user.length + 1], uc);
+      get_mqh(thd, temp_user, &temp_user[lu->user.length + 1], uc);
       uc->updates = 0;
       uc->conn_per_hour = 0;
     }
@@ -364,7 +364,7 @@ void reset_mqh(THD *thd, LEX_USER *lu, bool get_them = false) {
     /* for FLUSH PRIVILEGES and FLUSH USER_RESOURCES */
     for (const auto &key_and_value : *hash_user_connections) {
       USER_CONN *uc = key_and_value.second.get();
-      if (get_them) get_mqh(*thd, uc->user, uc->host, uc);
+      if (get_them) get_mqh(thd, uc->user, uc->host, uc);
       uc->questions = 0;
       uc->updates = 0;
       uc->conn_per_hour = 0;
@@ -728,41 +728,41 @@ static bool login_connection(THD &thd) {
     This mainly updates status variables
 */
 
-void end_connection(THD *thd) {
-  NET *net = thd->get_protocol_classic()->get_net();
+void end_connection(THD &thd) {
+  auto *net = thd.get_protocol_classic()->get_net();
 
   mysql_event_tracking_connection_notify(
-      thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), 0);
+      &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), 0);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  PSI_THREAD_CALL(notify_session_disconnect)(thd->get_psi());
+  PSI_THREAD_CALL(notify_session_disconnect)(thd.get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-  plugin_thdvar_cleanup(thd, thd->m_enable_plugins);
+  plugin_thdvar_cleanup(&thd, thd.m_enable_plugins);
 
-  thd->release_external_store();
+  thd.release_external_store();
 
   /*
     The thread may returned back to the pool and assigned to a user
     that doesn't have a limit. Ensure the user is not using resources
     of someone else.
   */
-  release_user_connection(*thd);
+  release_user_connection(thd);
 
-  if (thd->killed || (net->error && net->vio != nullptr)) {
+  if (thd.killed || (net->error && net->vio != nullptr)) {
     aborted_threads++;
   }
 
   if (net->error && net->vio != nullptr) {
-    if (!thd->killed) {
-      Security_context *sctx = thd->security_context();
-      const LEX_CSTRING sctx_user = sctx->user();
+    if (!thd.killed) {
+      auto *sctx = thd.security_context();
+      const auto sctx_user = sctx->user();
       LogErr(
-          INFORMATION_LEVEL, ER_ABORTING_USER_CONNECTION, thd->thread_id(),
-          (thd->db().str ? thd->db().str : "unconnected"),
+          INFORMATION_LEVEL, ER_ABORTING_USER_CONNECTION, thd.thread_id(),
+          (thd.db().str ? thd.db().str : "unconnected"),
           sctx_user.str ? sctx_user.str : "unauthenticated",
           sctx->host_or_ip().str,
-          (thd->get_stmt_da()->is_error() ? thd->get_stmt_da()->message_text()
+          (thd.get_stmt_da()->is_error() ? thd.get_stmt_da()->message_text()
                                           : ER_DEFAULT(ER_UNKNOWN_ERROR)));
     }
   }
@@ -887,15 +887,15 @@ static void prepare_new_connection_state(THD &thd) {
   }
 }
 
-bool thd_prepare_connection(THD *thd) {
-  thd->enable_mem_cnt();
+bool thd_prepare_connection(THD &thd) {
+  thd.enable_mem_cnt();
 
-  lex_start(*thd);
-  const bool rc = login_connection(*thd);
+  lex_start(thd);
+  const bool rc = login_connection(thd);
 
   if (rc) return rc;
 
-  prepare_new_connection_state(*thd);
+  prepare_new_connection_state(thd);
   return false;
 }
 
@@ -911,28 +911,28 @@ bool thd_prepare_connection(THD *thd) {
     For the connection that is doing shutdown, this is called twice
 */
 
-void close_connection(THD *thd, uint sql_errno, bool server_shutdown,
+void close_connection(THD &thd, uint sql_errno, bool server_shutdown,
                       bool generate_event) {
   DBUG_TRACE;
 
-  if (sql_errno) net_send_error(thd, sql_errno, ER_DEFAULT_NONCONST(sql_errno));
-  thd->disconnect(server_shutdown);
+  if (sql_errno) net_send_error(&thd, sql_errno, ER_DEFAULT_NONCONST(sql_errno));
+  thd.disconnect(server_shutdown);
 
   if (generate_event) {
     mysql_event_tracking_connection_notify(
-        thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), sql_errno);
+        &thd, AUDIT_EVENT(EVENT_TRACKING_CONNECTION_DISCONNECT), sql_errno);
 #ifdef HAVE_PSI_THREAD_INTERFACE
-    PSI_THREAD_CALL(notify_session_disconnect)(thd->get_psi());
+    PSI_THREAD_CALL(notify_session_disconnect)(thd.get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
   }
 
-  thd->security_context()->logout();
+  thd.security_context()->logout();
 }
 
-bool thd_connection_alive(THD *thd) {
-  NET *net = thd->get_protocol_classic()->get_net();
+bool thd_connection_alive(THD &thd) {
+  auto *net = thd.get_protocol_classic()->get_net();
   if (!net->error && net->vio != nullptr &&
-      !(thd->killed == THD::KILL_CONNECTION))
+      !(thd.killed == THD::KILL_CONNECTION))
     return true;
   return false;
 }

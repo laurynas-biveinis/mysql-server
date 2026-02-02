@@ -2383,7 +2383,7 @@ class Call_close_conn : public Do_THD_Impl {
         thread close sessions. Each session will generate DISCONNECT event by
         itself.
       */
-      close_connection(closing_thd, 0, is_server_shutdown, false);
+      close_connection(*closing_thd, 0, is_server_shutdown, false);
     }
   }
 

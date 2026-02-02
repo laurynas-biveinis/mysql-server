@@ -4387,7 +4387,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
            acl_user->user_resource.conn_per_hour ||
            acl_user->user_resource.user_conn ||
            global_system_variables.max_user_connections) &&
-          get_or_create_user_conn(&thd, sctx->priv_user().str,
+          get_or_create_user_conn(thd, sctx->priv_user().str,
                                   sctx->priv_host().str,
                                   &acl_user->user_resource))
         goto end;  // The error is set by get_or_create_user_conn()
@@ -4413,7 +4413,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
     if ((uc = thd.get_user_connect()) &&
         (uc->user_resources.conn_per_hour || uc->user_resources.user_conn ||
          global_system_variables.max_user_connections) &&
-        check_for_max_user_connections(&thd, uc)) {
+        check_for_max_user_connections(thd, uc)) {
       goto end;  // The error is set in check_for_max_user_connections()
     }
 

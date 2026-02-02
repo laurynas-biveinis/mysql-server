@@ -297,15 +297,15 @@ static void *handle_connection(void *arg) {
     mysql_socket_set_thread_owner(socket);
     thd_manager->add_thd(*thd);
 
-    if (thd_prepare_connection(thd))
+    if (thd_prepare_connection(*thd))
       handler_manager->inc_aborted_connects();
     else {
-      while (thd_connection_alive(thd)) {
+      while (thd_connection_alive(*thd)) {
         if (do_command(*thd)) break;
       }
-      end_connection(thd);
+      end_connection(*thd);
     }
-    close_connection(thd, 0, false, false);
+    close_connection(*thd, 0, false, false);
 
     thd->get_stmt_da()->reset_diagnostics_area();
     thd->release_resources();

@@ -3063,7 +3063,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
     for (LEX_USER *one_user : processed_users) {
       if ((processed_user = get_current_user(thd, one_user))) {
         /* reset connection resources for processed users */
-        reset_mqh(&thd, processed_user, false);
+        reset_mqh(thd, processed_user, false);
         Acl_cache_lock_guard acl_cache_lock{&thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;
@@ -3722,7 +3722,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     DEBUG_SYNC(&thd, "before_reset_mqh_in_alter_user");
     for (LEX_USER *one_user : reset_users) {
       if ((extra_user = get_current_user(thd, one_user))) {
-        reset_mqh(&thd, extra_user, false);
+        reset_mqh(thd, extra_user, false);
       }
     }
   }

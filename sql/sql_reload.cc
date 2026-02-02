@@ -179,7 +179,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       }
     }
 
-    reset_mqh(thd, (LEX_USER *)nullptr, true);
+    if (thd) reset_mqh(*thd, (LEX_USER *)nullptr, true);
     if (tmp_thd) {
       delete tmp_thd;
       thd = nullptr;
@@ -372,8 +372,8 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       result = true;
     }
   }
-  if (options & REFRESH_USER_RESOURCES)
-    reset_mqh(thd, nullptr, false); /* purecov: inspected */
+  if ((options & REFRESH_USER_RESOURCES) && thd)
+    reset_mqh(*thd, nullptr, false); /* purecov: inspected */
   if (*write_to_binlog != -1) *write_to_binlog = tmp_write_to_binlog;
   /*
     If the query was killed then this function must fail.
