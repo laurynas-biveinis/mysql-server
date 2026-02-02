@@ -629,7 +629,7 @@ class Slow_log_throttle : public Log_throttle {
   /**
     Actually print the prepared summary to log.
   */
-  void print_summary(THD *thd, ulong suppressed, ulonglong print_lock_time,
+  void print_summary(THD &thd, ulong suppressed, ulonglong print_lock_time,
                      ulonglong print_exec_time);
 
  public:
@@ -656,7 +656,7 @@ class Slow_log_throttle : public Log_throttle {
     @retval false              Logging was not suppressed, no summary needed.
     @retval true               Logging was suppressed; a summary was printed.
   */
-  bool flush(THD *thd);
+  bool flush(THD &thd);
 
   /**
     Top-level function.
@@ -665,7 +665,7 @@ class Slow_log_throttle : public Log_throttle {
     @retval true               Logging should be suppressed.
     @retval false              Logging should not be suppressed.
   */
-  bool log(THD *thd, bool eligible);
+  bool log(THD &thd, bool eligible);
 };
 
 /**

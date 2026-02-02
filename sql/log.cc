@@ -1821,7 +1821,7 @@ bool log_slow_applicable(THD &thd) {
   PSI_LogRecord rec(key_slow_query_logger, OTELLogLevel::TLOG_WARN, "");
   const bool telemetry_log = rec.check_enabled();
   if ((thd.enable_slow_log && opt_slow_log) || telemetry_log) {
-    const bool suppress_logging = log_throttle_qni.log(&thd, warn_no_index);
+    const bool suppress_logging = log_throttle_qni.log(thd, warn_no_index);
 
     if (!suppress_logging && log_this_query) return true;
   }
@@ -1896,27 +1896,27 @@ ulong Log_throttle::prepare_summary(ulong rate) {
   return ret;
 }
 
-void Slow_log_throttle::print_summary(THD *thd, ulong suppressed,
+void Slow_log_throttle::print_summary(THD &thd, ulong suppressed,
                                       ulonglong print_lock_time,
                                       ulonglong print_exec_time) {
-  Security_context *save_sctx = thd->security_context();
+  auto *save_sctx = thd.security_context();
 
   char buf[128];
 
   snprintf(buf, sizeof(buf), summary_template, suppressed);
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->set_security_context(&aggregate_sctx);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.set_security_context(&aggregate_sctx);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
-  (*log_summary)(*thd, buf, strlen(buf), true, print_lock_time, print_exec_time);
+  (*log_summary)(thd, buf, strlen(buf), true, print_lock_time, print_exec_time);
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  thd->set_security_context(save_sctx);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  thd.set_security_context(save_sctx);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 }
 
-bool Slow_log_throttle::flush(THD *thd) {
+bool Slow_log_throttle::flush(THD &thd) {
   // Write summary if we throttled.
   mysql_mutex_lock(LOCK_log_throttle);
   const ulonglong print_lock_time = total_lock_time;
@@ -1930,7 +1930,7 @@ bool Slow_log_throttle::flush(THD *thd) {
   return false;
 }
 
-bool Slow_log_throttle::log(THD *thd, bool eligible) {
+bool Slow_log_throttle::log(THD &thd, bool eligible) {
   bool suppress_current = false;
 
   /*
@@ -1959,8 +1959,8 @@ bool Slow_log_throttle::log(THD *thd, bool eligible) {
         Current query's logging should be suppressed.
         Add its execution time and lock time to totals for the current window.
       */
-      total_exec_time += (end_utime_of_query - thd->start_utime);
-      total_lock_time += thd->get_lock_usec();
+      total_exec_time += (end_utime_of_query - thd.start_utime);
+      total_lock_time += thd.get_lock_usec();
       suppress_current = true;
     }
 
