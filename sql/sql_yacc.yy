@@ -519,28 +519,25 @@ bool my_yyoverflow(short **a, YYSTYPE **b, YYLTYPE **c, ulong *yystacksize);
 #include "sql/parse_tree_nodes.h"
 #include "sql/parse_tree_partitions.h"
 
-void warn_about_deprecated_national(THD *thd)
-{
+void warn_about_deprecated_national(THD &thd) {
   if (native_strcasecmp(national_charset_info->csname, "utf8") == 0 ||
       native_strcasecmp(national_charset_info->csname, "utf8mb3") == 0)
-    push_warning(thd, ER_DEPRECATED_NATIONAL);
+    push_warning(&thd, ER_DEPRECATED_NATIONAL);
 }
 
-void warn_about_deprecated_binary(THD *thd)
-{
-  push_deprecated_warn(thd, "BINARY as attribute of a type",
-  "a CHARACTER SET clause with _bin collation");
+void warn_about_deprecated_binary(THD &thd) {
+  push_deprecated_warn(&thd, "BINARY as attribute of a type",
+                       "a CHARACTER SET clause with _bin collation");
 }
 
 CHARSET_INFO *warn_on_deprecated_user_defined_collation(
-    THD *thd, const LEX_STRING collation_name) {
-  if (collation_name.length == 0)
-    return nullptr;
-  CHARSET_INFO *collation = mysqld_collation_get_by_name(collation_name.str);
+    THD &thd, const LEX_STRING collation_name) {
+  if (collation_name.length == 0) return nullptr;
+  auto *collation = mysqld_collation_get_by_name(collation_name.str);
   if (collation && !(collation->state & MY_CS_COMPILED)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
-                        ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
+                        ER_THD(&thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
                         collation->m_coll_name);
   }
   return collation;
@@ -7169,7 +7166,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::CHAR, $2, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | nchar opt_bin_mod
           {
@@ -7178,7 +7175,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::CHAR, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | BINARY_SYM field_length
           {
@@ -7200,7 +7197,7 @@ type:
             if (cs == nullptr)
               MYSQL_YYABORT;
             $$= NEW_PTN PT_char_type(@$, Char_type::VARCHAR, $2, cs);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | VARBINARY_SYM field_length
           {
@@ -7723,13 +7720,13 @@ ascii:
           $$= &my_charset_latin1;
         }
         | BINARY_SYM ASCII_SYM {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             push_deprecated_warn(YYTHD, "ASCII", "CHARACTER SET charset_name");
             $$= &my_charset_latin1_bin;
         }
         | ASCII_SYM BINARY_SYM {
             push_deprecated_warn(YYTHD, "ASCII", "CHARACTER SET charset_name");
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$= &my_charset_latin1_bin;
         }
         ;
@@ -7747,13 +7744,13 @@ unicode:
         | UNICODE_SYM BINARY_SYM
           {
             push_deprecated_warn(YYTHD, "UNICODE", "CHARACTER SET charset_name");
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             if (!($$= mysqld_collation_get_by_name("ucs2_bin")))
               MYSQL_YYABORT;
           }
         | BINARY_SYM UNICODE_SYM
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             push_deprecated_warn(YYTHD, "UNICODE", "CHARACTER SET charset_name");
             if (!($$= mysqld_collation_get_by_name("ucs2_bin")))
               my_error(ER_UNKNOWN_COLLATION, MYF(0), "ucs2_bin");
@@ -7790,13 +7787,13 @@ opt_charset_with_opt_binary:
           }
         | BINARY_SYM
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$.charset= nullptr;
             $$.force_binary= true;
           }
         | BINARY_SYM character_set charset_name
           {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$.charset= get_bin_collation($3);
             if ($$.charset == nullptr)
               MYSQL_YYABORT;
@@ -7807,7 +7804,7 @@ opt_charset_with_opt_binary:
 opt_bin_mod:
           %empty { $$= false; }
         | BINARY_SYM {
-            warn_about_deprecated_binary(YYTHD);
+            warn_about_deprecated_binary(*YYTHD);
             $$= true;
           }
         ;
@@ -10627,7 +10624,7 @@ simple_expr:
         | simple_expr COLLATE_SYM ident_or_text %prec NEG
           {
             CHARSET_INFO *collation=
-              warn_on_deprecated_user_defined_collation(YYTHD, $3);
+              warn_on_deprecated_user_defined_collation(*YYTHD, $3);
             if (collation != nullptr)
               $$= NEW_PTN
                 Item_func_set_collation(@$, $1,
@@ -11933,7 +11930,7 @@ cast_type:
             $$.charset= national_charset_info;
             $$.length= $2;
             $$.dec= nullptr;
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | SIGNED_SYM
           {
@@ -15254,7 +15251,7 @@ text_literal:
           {
             $$= NEW_PTN PTI_text_literal_nchar_string(@$,
                 YYTHD->m_parser_state->m_lip.text_string_is_7bit(), $1);
-            warn_about_deprecated_national(YYTHD);
+            warn_about_deprecated_national(*YYTHD);
           }
         | UNDERSCORE_CHARSET TEXT_STRING
           {
