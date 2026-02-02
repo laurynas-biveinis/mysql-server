@@ -460,7 +460,7 @@ const dd::Index *find_fk_parent_key(THD &thd, handlerton *hton,
                                     const dd::Foreign_key *fk);
 }  // namespace
 static int copy_data_between_tables(
-    THD *thd, PSI_stage_progress *psi, TABLE *from, TABLE *to,
+    THD &thd, PSI_stage_progress *psi, TABLE *from, TABLE *to,
     List<Create_field> &create, ha_rows *copied, ha_rows *deleted,
     Alter_info::enum_enable_or_disable keys_onoff, Alter_table_ctx *alter_ctx);
 
@@ -18698,7 +18698,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
       goto err_new_table_cleanup;
     });
 
-    if (copy_data_between_tables(thd, thd->m_stage_progress_psi, table,
+    if (copy_data_between_tables(*thd, thd->m_stage_progress_psi, table,
                                  new_table, alter_info->create_list, &copied,
                                  &deleted, alter_info->keys_onoff, &alter_ctx))
       goto err_new_table_cleanup;
@@ -19395,7 +19395,7 @@ bool mysql_trans_commit_alter_copy_data(THD &thd) {
 }
 
 static int copy_data_between_tables(
-    THD *thd, PSI_stage_progress *psi [[maybe_unused]], TABLE *from, TABLE *to,
+    THD &thd, PSI_stage_progress *psi [[maybe_unused]], TABLE *from, TABLE *to,
     List<Create_field> &create, ha_rows *copied, ha_rows *deleted,
     Alter_info::enum_enable_or_disable keys_onoff, Alter_table_ctx *alter_ctx) {
   DBUG_TRACE;
@@ -19410,8 +19410,8 @@ static int copy_data_between_tables(
   Field **gen_fields, **gen_fields_end;
   bool auto_increment_field_copied = false;
   sql_mode_t save_sql_mode;
-  Query_expression *const unit = thd->lex->unit;
-  Query_block *const select = unit->first_query_block();
+  auto *const unit = thd.lex->unit;
+  auto *const select = unit->first_query_block();
 
   /*
     If target storage engine supports atomic DDL we should not commit
@@ -19424,43 +19424,43 @@ static int copy_data_between_tables(
   */
   if ((!(to->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) ||
        from->s->tmp_table) &&
-      mysql_trans_prepare_alter_copy_data(*thd))
+      mysql_trans_prepare_alter_copy_data(thd))
     return -1;
 
-  if (!(copy = new (thd->mem_root) Copy_field[to->s->fields]))
+  if (!(copy = new (thd.mem_root) Copy_field[to->s->fields]))
     return -1; /* purecov: inspected */
 
-  if (!(gen_fields = thd->mem_root->ArrayAlloc<Field *>(
+  if (!(gen_fields = thd.mem_root->ArrayAlloc<Field *>(
             to->s->gen_def_field_count + to->s->vfields))) {
     std::destroy_n(copy, to->s->fields);
     return -1;
   }
 
-  if (to->file->ha_external_lock(thd, F_WRLCK)) {
+  if (to->file->ha_external_lock(&thd, F_WRLCK)) {
     std::destroy_n(copy, to->s->fields);
     return -1;
   }
 
   /* We need external lock before we can disable/enable keys */
-  alter_table_manage_keys(*thd, to, from->file->indexes_are_disabled(),
+  alter_table_manage_keys(thd, to, from->file->indexes_are_disabled(),
                           keys_onoff);
 
   if (unit->is_prepared()) {
-    bind_fields(thd->stmt_arena->item_list());
+    bind_fields(thd.stmt_arena->item_list());
   }
   /*
     We want warnings/errors about data truncation emitted when we
     copy data to new version of table.
   */
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-  thd->num_truncated_fields = 0L;
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+  thd.num_truncated_fields = 0L;
 
   from->file->info(HA_STATUS_VARIABLE);
   to->file->ha_start_bulk_insert(from->file->stats.records);
 
   mysql_stage_set_work_estimated(psi, from->file->stats.records);
 
-  save_sql_mode = thd->variables.sql_mode;
+  save_sql_mode = thd.variables.sql_mode;
 
   List_iterator<Create_field> it(create);
   const Create_field *def;
@@ -19493,7 +19493,7 @@ static int copy_data_between_tables(
           auto_increment column.
         */
         if (def->field == from->found_next_number_field)
-          thd->variables.sql_mode |= MODE_NO_AUTO_VALUE_ON_ZERO;
+          thd.variables.sql_mode |= MODE_NO_AUTO_VALUE_ON_ZERO;
       }
       (copy_end++)->set(*ptr, def->field);
     } else {
@@ -19515,8 +19515,8 @@ static int copy_data_between_tables(
 
   unique_ptr_destroy_only<Filesort> fsort;
   unique_ptr_destroy_only<RowIterator> iterator;
-  AccessPath *path =
-      create_table_access_path(*thd, from, nullptr, nullptr, nullptr,
+  auto *path =
+      create_table_access_path(thd, from, nullptr, nullptr, nullptr,
                                /*count_examined_rows=*/false);
 
   if (order != nullptr && to->s->primary_key != MAX_KEY &&
@@ -19526,7 +19526,7 @@ static int copy_data_between_tables(
              "ORDER BY ignored as there is a user-defined clustered index"
              " in the table '%-.192s'",
              from->s->table_name.str);
-    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, warn_buff);
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, warn_buff);
     order = nullptr;
   }
   /* Tell handler that we have values for all columns in the to table */
@@ -19539,25 +19539,25 @@ static int copy_data_between_tables(
     error = 1;
 
     if (!unit->is_prepared()) {
-      const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
-      if (select->setup_base_ref_items(thd)) {
+      const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
+      if (select->setup_base_ref_items(&thd)) {
         goto err; /* purecov: inspected */
       }
-      mem_root_deque<Item *> fields(thd->mem_root);
-      if (setup_order(*thd, select->base_ref_items, &tables, &fields, order))
+      mem_root_deque<Item *> fields(thd.mem_root);
+      if (setup_order(thd, select->base_ref_items, &tables, &fields, order))
         goto err;
     }
-    fsort.reset(new (thd->mem_root) Filesort(
-        thd, {from}, /*keep_buffers=*/false, order, HA_POS_ERROR,
+    fsort.reset(new (thd.mem_root) Filesort(
+        &thd, {from}, /*keep_buffers=*/false, order, HA_POS_ERROR,
         /*remove_duplicates=*/false, /*force_sort_rowids=*/true,
         /*unwrap_rollup=*/false));
-    path = NewSortAccessPath(*thd, path, fsort.get(), order,
+    path = NewSortAccessPath(thd, path, fsort.get(), order,
                              /*count_examined_rows=*/false);
   }
 
   if (!unit->is_prepared()) unit->set_prepared();
 
-  iterator = CreateIteratorFromAccessPath(*thd, path, /*join=*/nullptr,
+  iterator = CreateIteratorFromAccessPath(thd, path, /*join=*/nullptr,
                                           /*eligible_for_batch_mode=*/true);
   // Prevent cleanup in QEP_shared_owner::qs_cleanup(),
   // to avoid double-destroy of the SortingIterator.
@@ -19566,15 +19566,15 @@ static int copy_data_between_tables(
     error = 1;
     goto err;
   }
-  thd->get_stmt_da()->reset_current_row_for_condition();
+  thd.get_stmt_da()->reset_current_row_for_condition();
 
   set_column_static_defaults(to, create);
 
   to->file->ha_extra(HA_EXTRA_BEGIN_ALTER_COPY);
 
   while (!(error = iterator->Read())) {
-    if (thd->killed) {
-      thd->send_kill_message();
+    if (thd.killed) {
+      thd.send_kill_message();
       error = 1;
       break;
     }
@@ -19588,8 +19588,8 @@ static int copy_data_between_tables(
          Alter_table_ctx::GEOMETRY_WITHOUT_DEFAULT) ||
         ((alter_ctx->error_if_not_empty &
           Alter_table_ctx::DATETIME_WITHOUT_DEFAULT) &&
-         (thd->variables.sql_mode & MODE_NO_ZERO_DATE) &&
-         thd->is_strict_mode())) {
+         (thd.variables.sql_mode & MODE_NO_ZERO_DATE) &&
+         thd.is_strict_mode())) {
       error = 1;
       break;
     }
@@ -19603,7 +19603,7 @@ static int copy_data_between_tables(
     for (Copy_field *copy_ptr = copy; copy_ptr != copy_end; copy_ptr++) {
       copy_ptr->invoke_do_copy();
     }
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       error = 1;
       break;
     }
@@ -19629,18 +19629,18 @@ static int copy_data_between_tables(
         expr_item = (*ptr)->m_default_val_expr->expr_item;
       }
       expr_item->save_in_field(*ptr, false);
-      if (thd->is_error()) {
+      if (thd.is_error()) {
         error = 1;
         break;
       }
     }
     if (error) break;
 
-    error = invoke_table_check_constraints(*thd, to);
+    error = invoke_table_check_constraints(thd, to);
     if (error) break;
 
-    if (use_sql_fk_checks_for_table(*thd, to) &&
-        check_all_parent_fk_ref(thd, to, enum_fk_dml_type::FK_INSERT)) {
+    if (use_sql_fk_checks_for_table(thd, to) &&
+        check_all_parent_fk_ref(&thd, to, enum_fk_dml_type::FK_INSERT)) {
       error = 1;
       break;
     }
@@ -19656,10 +19656,10 @@ static int copy_data_between_tables(
         /* Report duplicate key error. */
         const uint key_nr = to->file->get_dup_key(error);
         if ((int)key_nr >= 0) {
-          const char *err_msg = ER_THD(thd, ER_DUP_ENTRY_WITH_KEY_NAME);
+          const char *err_msg = ER_THD(&thd, ER_DUP_ENTRY_WITH_KEY_NAME);
           if (key_nr == 0 && (to->key_info[0].key_part[0].field->is_flag_set(
                                  AUTO_INCREMENT_FLAG)))
-            err_msg = ER_THD(thd, ER_DUP_ENTRY_AUTOINCREMENT_CASE);
+            err_msg = ER_THD(&thd, ER_DUP_ENTRY_AUTOINCREMENT_CASE);
           print_keydup_error(
               to, key_nr == MAX_KEY ? nullptr : &to->key_info[key_nr], err_msg,
               MYF(0), from->s->table_name.str);
@@ -19668,11 +19668,11 @@ static int copy_data_between_tables(
         break;
       }
     } else {
-      DEBUG_SYNC(thd, "copy_data_between_tables_before");
+      DEBUG_SYNC(&thd, "copy_data_between_tables_before");
       found_count++;
       mysql_stage_set_work_completed(psi, found_count);
     }
-    thd->get_stmt_da()->inc_current_row_for_condition();
+    thd.get_stmt_da()->inc_current_row_for_condition();
   }
   iterator.reset();
   free_io_cache(from);
@@ -19687,19 +19687,19 @@ static int copy_data_between_tables(
   DBUG_EXECUTE_IF("crash_copy_before_commit", DBUG_SUICIDE(););
   if ((!(to->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) ||
        from->s->tmp_table) &&
-      mysql_trans_commit_alter_copy_data(*thd))
+      mysql_trans_commit_alter_copy_data(thd))
     error = 1;
 
 err:
   std::destroy_n(copy, to->s->fields);
-  thd->variables.sql_mode = save_sql_mode;
+  thd.variables.sql_mode = save_sql_mode;
   free_io_cache(from);
   *copied = found_count;
   *deleted = delete_count;
   to->file->ha_release_auto_increment();
-  if (to->file->ha_external_lock(thd, F_UNLCK)) error = 1;
+  if (to->file->ha_external_lock(&thd, F_UNLCK)) error = 1;
   if (error < 0 && to->file->ha_extra(HA_EXTRA_PREPARE_FOR_RENAME)) error = 1;
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
   return error > 0 ? -1 : 0;
 }
 
