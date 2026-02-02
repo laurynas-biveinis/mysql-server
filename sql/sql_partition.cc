@@ -3882,7 +3882,7 @@ void get_partition_set(const TABLE *table, uchar *buf, const uint index,
      create_table_ind              Is it called from CREATE TABLE
      default_db_type               What is the default engine of the table
      work_part_info_used           Flag is raised if we don't create new
-                                   part_info, but used thd->work_part_info
+                                   part_info, but used thd.work_part_info
 
    RETURN VALUE
      true                          Error
@@ -4291,7 +4291,7 @@ bool compare_partition_options(HA_CREATE_INFO *table_create_info,
     change patterns.
 */
 
-uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
+uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
                            HA_CREATE_INFO *create_info,
                            Alter_table_ctx *alter_ctx [[maybe_unused]],
                            bool *partition_changed,
@@ -4306,8 +4306,8 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
     return true;
   }
 
-  if (thd->work_part_info &&
-      !(thd->work_part_info = thd->lex->part_info->get_clone(thd, true)))
+  if (thd.work_part_info &&
+      !(thd.work_part_info = thd.lex->part_info->get_clone(&thd, true)))
     return true;
 
   /* ALTER_ADMIN_PARTITION is handled in mysql_admin_table */
@@ -4319,7 +4319,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
        Alter_info::ALTER_REORGANIZE_PARTITION | Alter_info::ALTER_TABLE_REORG |
        Alter_info::ALTER_REBUILD_PARTITION)) {
     partition_info *tab_part_info;
-    partition_info *alt_part_info = thd->work_part_info;
+    auto *alt_part_info = thd.work_part_info;
     uint flags = 0;
     bool is_last_partition_reorged = false;
     part_elem_value *tab_max_elem_val = nullptr;
@@ -4343,7 +4343,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
       Open it as a copy of the original table, and modify its partition_info
       object to allow in-place ALTER implementation to perform the changes.
     */
-    assert(thd->mdl_context.owns_equal_or_stronger_lock(
+    assert(thd.mdl_context.owns_equal_or_stronger_lock(
         MDL_key::TABLE, alter_ctx->db, alter_ctx->table_name,
         MDL_INTENTION_EXCLUSIVE));
 
@@ -4358,7 +4358,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
       (through handler::set_part_info()). That way it will not get reused
       by next statement, even if the table object is reused due to LOCK TABLE.
     */
-    tab_part_info = table->part_info->get_full_clone(thd);
+    tab_part_info = table->part_info->get_full_clone(&thd);
     if (!tab_part_info) {
       mem_alloc_error(sizeof(partition_info));
       return true;
@@ -4395,7 +4395,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           table->invalidate_dict();
         }
 
-        thd->work_part_info = tab_part_info;
+        thd.work_part_info = tab_part_info;
         return false;
       }
       if (new_part_no > curr_part_no) {
@@ -4404,7 +4404,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           setting the flag for no default number of partitions
         */
         alter_info->flags |= Alter_info::ALTER_ADD_PARTITION;
-        thd->work_part_info->num_parts = new_part_no - curr_part_no;
+        thd.work_part_info->num_parts = new_part_no - curr_part_no;
       } else {
         /*
           We will remove hash partitions, we use the COALESCE PARTITION
@@ -4431,8 +4431,8 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
     DBUG_PRINT("info", ("*fast_alter_table flags: 0x%x", flags));
     if ((alter_info->flags & Alter_info::ALTER_ADD_PARTITION) ||
         (alter_info->flags & Alter_info::ALTER_REORGANIZE_PARTITION)) {
-      if (thd->work_part_info->part_type != tab_part_info->part_type) {
-        if (thd->work_part_info->part_type == partition_type::NONE) {
+      if (thd.work_part_info->part_type != tab_part_info->part_type) {
+        if (thd.work_part_info->part_type == partition_type::NONE) {
           if (tab_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITIONS_MUST_BE_DEFINED_ERROR, MYF(0), "RANGE");
             goto err;
@@ -4445,11 +4445,11 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
             that it is HASH partitioned. So no error here.
           */
         } else {
-          if (thd->work_part_info->part_type == partition_type::RANGE) {
+          if (thd.work_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITION_WRONG_VALUES_ERROR, MYF(0), "RANGE",
                      "LESS THAN");
-          } else if (thd->work_part_info->part_type == partition_type::LIST) {
-            assert(thd->work_part_info->part_type == partition_type::LIST);
+          } else if (thd.work_part_info->part_type == partition_type::LIST) {
+            assert(thd.work_part_info->part_type == partition_type::LIST);
             my_error(ER_PARTITION_WRONG_VALUES_ERROR, MYF(0), "LIST", "IN");
           } else if (tab_part_info->part_type == partition_type::RANGE) {
             my_error(ER_PARTITION_REQUIRES_VALUES_ERROR, MYF(0), "RANGE",
@@ -4474,7 +4474,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         goto err;
       }
       alt_part_info->column_list = tab_part_info->column_list;
-      if (alt_part_info->fix_parser_data(thd)) {
+      if (alt_part_info->fix_parser_data(&thd)) {
         goto err;
       }
     }
@@ -4493,7 +4493,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         We allow quite a lot of values to be supplied by defaults, however we
         must know the number of new partitions in this case.
       */
-      if (thd->lex->no_write_to_binlog &&
+      if (thd.lex->no_write_to_binlog &&
           tab_part_info->part_type != partition_type::HASH) {
         my_error(ER_NO_BINLOG_ERROR, MYF(0));
         goto err;
@@ -4857,7 +4857,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         This command can be used on RANGE and LIST partitions.
       */
       uint num_parts_reorged = alter_info->partition_names.elements;
-      uint num_parts_new = thd->work_part_info->partitions.elements;
+      uint num_parts_new = thd.work_part_info->partitions.elements;
       uint check_total_partitions;
 
       tab_part_info->is_auto_partitioned = false;
@@ -4993,7 +4993,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
       assert(false);
     }
     *partition_changed = true;
-    thd->work_part_info = tab_part_info;
+    thd.work_part_info = tab_part_info;
     if (alter_info->flags & Alter_info::ALTER_ADD_PARTITION ||
         alter_info->flags & Alter_info::ALTER_REORGANIZE_PARTITION) {
       if (tab_part_info->use_default_subpartitions &&
@@ -5001,7 +5001,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         tab_part_info->use_default_subpartitions = false;
         tab_part_info->use_default_num_subpartitions = false;
       }
-      if (tab_part_info->check_partition_info(thd, (handlerton **)nullptr,
+      if (tab_part_info->check_partition_info(&thd, (handlerton **)nullptr,
                                               table->file, nullptr, true)) {
         goto err;
       }
@@ -5116,17 +5116,17 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
         DBUG_PRINT("info",
                    ("New engine type: %s",
                     ha_resolve_storage_engine_name(create_info->db_type)));
-        thd->work_part_info = nullptr;
+        thd.work_part_info = nullptr;
         *partition_changed = true;
-      } else if (!thd->work_part_info) {
+      } else if (!thd.work_part_info) {
         /*
           Retain partitioning but possibly with a new storage engine
           beneath.
 
           Create a copy of TABLE::part_info to be able to modify it freely.
         */
-        if (!(tab_part_info = tab_part_info->get_clone(thd))) return true;
-        thd->work_part_info = tab_part_info;
+        if (!(tab_part_info = tab_part_info->get_clone(&thd))) return true;
+        thd.work_part_info = tab_part_info;
         if (create_info->used_fields & HA_CREATE_USED_ENGINE &&
             create_info->db_type != tab_part_info->default_engine_type) {
           /*
@@ -5138,27 +5138,27 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
               If the user originally didn't specify partitioning to be
               used we can remove it now.
             */
-            thd->work_part_info = nullptr;
+            thd.work_part_info = nullptr;
           } else {
             /*
               Ensure that all partitions have the proper engine set-up
             */
-            set_engine_all_partitions(thd->work_part_info,
+            set_engine_all_partitions(thd.work_part_info,
                                       create_info->db_type);
           }
           *partition_changed = true;
         }
       }
     }
-    if (thd->work_part_info) {
-      partition_info *part_info = thd->work_part_info;
+    if (thd.work_part_info) {
+      partition_info *part_info = thd.work_part_info;
       bool is_native_partitioned = false;
       /*
         Need to cater for engine types that can handle partition without
         using the partition handler.
       */
       if (part_info != tab_part_info) {
-        if (part_info->fix_parser_data(thd)) {
+        if (part_info->fix_parser_data(&thd)) {
           goto err;
         }
         /*
@@ -5189,7 +5189,7 @@ uint prep_alter_part_table(THD *thd, TABLE *table, Alter_info *alter_info,
           part_info->default_engine_type = create_info->db_type;
       }
       if (check_native_partitioned(create_info, &is_native_partitioned,
-                                   part_info, *thd)) {
+                                   part_info, thd)) {
         goto err;
       }
       if (!is_native_partitioned) {

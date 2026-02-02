@@ -17847,7 +17847,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
   bool partition_changed = false;
   partition_info *new_part_info = nullptr;
   {
-    if (prep_alter_part_table(&thd, table, alter_info, create_info, &alter_ctx,
+    if (prep_alter_part_table(thd, table, alter_info, create_info, &alter_ctx,
                               &partition_changed, &new_part_info)) {
       return true;
     }
