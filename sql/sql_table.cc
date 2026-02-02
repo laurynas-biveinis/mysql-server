@@ -1002,7 +1002,7 @@ size_t build_tmptable_filename(THD &thd, char *buff, size_t bufflen) {
 */
 
 static bool rea_create_tmp_table(
-    THD *thd, const char *path, const dd::Schema &sch_obj, const char *db,
+    THD &thd, const char *path, const dd::Schema &sch_obj, const char *db,
     const char *table_name, HA_CREATE_INFO *create_info,
     List<Create_field> &create_fields, uint keys, KEY *key_info,
     Alter_info::enum_enable_or_disable keys_onoff,
@@ -1012,7 +1012,7 @@ static bool rea_create_tmp_table(
   DBUG_TRACE;
 
   std::unique_ptr<dd::Table> tmp_table_ptr =
-      dd::create_tmp_table(*thd, sch_obj, table_name, create_info, create_fields,
+      dd::create_tmp_table(thd, sch_obj, table_name, create_info, create_fields,
                            key_info, keys, keys_onoff, check_cons_spec, file);
   if (!tmp_table_ptr) return true;
 
@@ -1022,7 +1022,7 @@ static bool rea_create_tmp_table(
   }
 
   // Create the table in the storage engine.
-  if (ha_create_table(*thd, path, db, table_name, create_info, false, false,
+  if (ha_create_table(thd, path, db, table_name, create_info, false, false,
                       tmp_table_ptr.get())) {
     return true;
   }
@@ -1031,11 +1031,11 @@ static bool rea_create_tmp_table(
     Open a table (skipping table cache) and add it into
     THD::temporary_tables list.
   */
-  TABLE *table = open_table_uncached(*thd, path, db, table_name, true, true,
-                                     *tmp_table_ptr.get());
+  auto *table = open_table_uncached(thd, path, db, table_name, true, true,
+                                    *tmp_table_ptr.get());
 
   if (!table) {
-    (void)rm_temporary_table(*thd, create_info->db_type, path,
+    (void)rm_temporary_table(thd, create_info->db_type, path,
                              tmp_table_ptr.get());
     return true;
   }
@@ -1043,7 +1043,7 @@ static bool rea_create_tmp_table(
   // Transfer ownership of dd::Table object to TABLE_SHARE.
   table->s->tmp_table_def = tmp_table_ptr.release();
 
-  thd->thread_specific_used = true;
+  thd.thread_specific_used = true;
 
   if (binlog_to_trx_cache != nullptr)
     *binlog_to_trx_cache = table->file->has_transactions();
@@ -9874,7 +9874,7 @@ static bool create_table_impl(
     If "no_ha_table" is false also create table in storage engine.
   */
   if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-    if (rea_create_tmp_table(thd, path, schema, db, table_name, create_info,
+    if (rea_create_tmp_table(*thd, path, schema, db, table_name, create_info,
                              alter_info->create_list, *key_count, *key_info,
                              keys_onoff,
                              &alter_info->check_constraint_spec_list,
