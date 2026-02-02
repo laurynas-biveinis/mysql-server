@@ -243,7 +243,7 @@ uchar *intern_sys_var_ptr(THD *thd, int offset, bool global_lock) {
       (uint)offset > thd->variables.dynamic_variables_head) {
     /* Current THD only. Don't trigger resync on remote THD. */
     if (current_thd == thd)
-      alloc_and_copy_thd_dynamic_variables(thd, global_lock);
+      alloc_and_copy_thd_dynamic_variables(*thd, global_lock);
     else
       return (uchar *)global_system_variables.dynamic_variables_ptr + offset;
   }

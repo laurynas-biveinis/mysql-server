@@ -2784,7 +2784,7 @@ static void restore_pluginvar_names(sys_var *first) {
                           acquired while copying variables from global
                           variables copy.
 */
-void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
+void alloc_and_copy_thd_dynamic_variables(THD &thd, bool global_lock) {
   mysql_mutex_assert_not_owner(&LOCK_plugin);
   mysql_rwlock_rdlock(&LOCK_system_variables_hash);
 
@@ -2796,11 +2796,11 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
     MAINTAINER:
     The following assert is wrong on purpose, useful to debug
     when thd dynamic variables are expanded:
-    assert(thd->variables.dynamic_variables_ptr == NULL);
+    assert(thd.variables.dynamic_variables_ptr == NULL);
   */
 
-  thd->variables.dynamic_variables_ptr = (char *)my_realloc(
-      key_memory_THD_variables, thd->variables.dynamic_variables_ptr,
+  thd.variables.dynamic_variables_ptr = (char *)my_realloc(
+      key_memory_THD_variables, thd.variables.dynamic_variables_ptr,
       global_variables_dynamic_size, MYF(MY_WME | MY_FAE | MY_ALLOW_ZERO_PTR));
 
   /*
@@ -2809,12 +2809,12 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
   */
   DBUG_EXECUTE_IF("verify_innodb_thdvars", assert(0););
 
-  memcpy(thd->variables.dynamic_variables_ptr +
-             thd->variables.dynamic_variables_size,
+  memcpy(thd.variables.dynamic_variables_ptr +
+             thd.variables.dynamic_variables_size,
          global_system_variables.dynamic_variables_ptr +
-             thd->variables.dynamic_variables_size,
+             thd.variables.dynamic_variables_size,
          global_system_variables.dynamic_variables_size -
-             thd->variables.dynamic_variables_size);
+             thd.variables.dynamic_variables_size);
 
   /*
     Iterate through newly copied vars of string type with MEMALLOC
@@ -2828,27 +2828,27 @@ void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock) {
     char **thdvar, **sysvar;
     st_bookmark *v = key_and_value.second;
 
-    if (v->version <= thd->variables.dynamic_variables_version ||
+    if (v->version <= thd.variables.dynamic_variables_version ||
         !(var = intern_find_sys_var(v->key + 1, v->name_len)) ||
-        var->check_if_sensitive_in_context(thd) ||
+        var->check_if_sensitive_in_context(&thd) ||
         !(pi = var->cast_pluginvar()) ||
         v->key[0] != (pi->plugin_var->flags & PLUGIN_VAR_TYPEMASK))
       continue;
 
     varoff = *(int *)(pi->plugin_var + 1);
-    thdvar = (char **)(thd->variables.dynamic_variables_ptr + varoff);
+    thdvar = (char **)(thd.variables.dynamic_variables_ptr + varoff);
     sysvar = (char **)(global_system_variables.dynamic_variables_ptr + varoff);
     *thdvar = nullptr;
-    plugin_var_memalloc_session_update(thd, nullptr, thdvar, *sysvar);
+    plugin_var_memalloc_session_update(&thd, nullptr, thdvar, *sysvar);
   }
 
   if (global_lock) mysql_mutex_unlock(&LOCK_global_system_variables);
 
-  thd->variables.dynamic_variables_version =
+  thd.variables.dynamic_variables_version =
       global_system_variables.dynamic_variables_version;
-  thd->variables.dynamic_variables_head =
+  thd.variables.dynamic_variables_head =
       global_system_variables.dynamic_variables_head;
-  thd->variables.dynamic_variables_size =
+  thd.variables.dynamic_variables_size =
       global_system_variables.dynamic_variables_size;
 
   mysql_rwlock_unlock(&LOCK_system_variables_hash);

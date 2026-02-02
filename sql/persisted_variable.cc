@@ -1029,7 +1029,7 @@ bool Persisted_variables_cache::set_persisted_options(
     thd->for_debug_only_is_set_persist_options = true;
 #endif
     new_thd = true;
-    alloc_and_copy_thd_dynamic_variables(thd, !plugin_options);
+    alloc_and_copy_thd_dynamic_variables(*thd, !plugin_options);
   }
   if (plugin_options) {
     assert(!new_thd);

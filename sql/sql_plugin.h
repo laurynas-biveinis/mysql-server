@@ -186,7 +186,7 @@ extern void plugin_thdvar_cleanup(THD &thd, bool enable_plugins);
 extern void plugin_thdvar_safe_update(THD *thd, SYS_VAR *var, char **dest,
                                       const char *value);
 extern bool check_valid_path(const char *path, size_t length);
-extern void alloc_and_copy_thd_dynamic_variables(THD *thd, bool global_lock);
+extern void alloc_and_copy_thd_dynamic_variables(THD &thd, bool global_lock);
 
 typedef bool(plugin_foreach_func)(THD *thd, plugin_ref plugin, void *arg);
 #define plugin_foreach(A, B, C, D) \

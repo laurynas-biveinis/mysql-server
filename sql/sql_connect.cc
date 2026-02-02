@@ -805,7 +805,7 @@ static void prepare_new_connection_state(THD &thd) {
   }
 
   // Initializing session system variables.
-  alloc_and_copy_thd_dynamic_variables(&thd, true);
+  alloc_and_copy_thd_dynamic_variables(thd, true);
 
   thd.set_proc_info(nullptr);
   thd.set_command(COM_SLEEP);
