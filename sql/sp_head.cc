@@ -2067,7 +2067,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
       return true;
   }
 
-  opt_trace_disable_if_no_security_context_access(&thd);
+  opt_trace_disable_if_no_security_context_access(thd);
 
   assert(!(m_flags & IS_INVOKED));
   m_flags |= IS_INVOKED;
@@ -2516,7 +2516,7 @@ bool sp_head::execute_external_routine(THD &thd) {
     return true;
   }
 
-  opt_trace_disable_if_no_security_context_access(&thd);
+  opt_trace_disable_if_no_security_context_access(thd);
 
   assert(!(m_flags & IS_INVOKED));
   m_flags |= IS_INVOKED;

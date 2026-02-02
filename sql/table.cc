@@ -5055,7 +5055,7 @@ bool Table_ref::prepare_security(THD *thd) {
   if (prepare_view_security_context(thd)) return true;
   /* Acl_map was previously checked out by get_aclroot */
   thd->set_security_context(find_view_security_context(thd));
-  opt_trace_disable_if_no_security_context_access(thd);
+  opt_trace_disable_if_no_security_context_access(*thd);
   for (Table_ref *tbl : *view_tables) {
     assert(tbl->referencing_view);
     if (tbl->is_derived()) {

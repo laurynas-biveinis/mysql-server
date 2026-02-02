@@ -1006,7 +1006,7 @@ void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
    Read access to I_S.OPTIMIZER_TRACE by another user than the connected user
    is restricted: @see fill_optimizer_trace_info().
 */
-void opt_trace_disable_if_no_security_context_access(THD *thd);
+void opt_trace_disable_if_no_security_context_access(THD &thd);
 
 /**
    If tracing is on, checks additional privileges for a view, to make sure

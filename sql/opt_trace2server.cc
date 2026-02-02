@@ -272,11 +272,11 @@ void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
   trace_object->add_utf8("expanded_query", str.ptr(), str.length());
 }
 
-void opt_trace_disable_if_no_security_context_access(THD *thd) {
+void opt_trace_disable_if_no_security_context_access(THD &thd) {
   DBUG_TRACE;
-  if (likely(!(thd->variables.optimizer_trace &
+  if (likely(!(thd.variables.optimizer_trace &
                Opt_trace_context::FLAG_ENABLED)) ||  // (1)
-      thd->system_thread)                            // (2)
+      thd.system_thread)                             // (2)
   {
     /*
       (1) We know that the routine's execution starts with "enabled=off".
@@ -287,12 +287,12 @@ void opt_trace_disable_if_no_security_context_access(THD *thd) {
       traces, thus it is still correct to skip the security check.
 
       (2) Threads of the Events Scheduler have an unusual security context
-      (thd->m_main_security_ctx.priv_user==NULL, see comment in
+      (thd.m_main_security_ctx.priv_user==NULL, see comment in
       Security_context::change_security_context()).
     */
     return;
   }
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   if (!trace->is_started()) {
     /*
       @@optimizer_trace has "enabled=on" but trace is not started.
@@ -328,16 +328,16 @@ void opt_trace_disable_if_no_security_context_access(THD *thd) {
     return;
   }
   /*
-    Note that thd->m_main_security_ctx.master_access is probably invariant
+    Note that thd.m_main_security_ctx.master_access is probably invariant
     across the life of THD: GRANT/REVOKE don't affect global privileges of an
     existing connection, per the manual.
   */
-  if (!(thd->m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL)) &&
-      (0 != strcmp(thd->m_main_security_ctx.priv_user().str,
-                   thd->security_context()->priv_user().str) ||
+  if (!(thd.m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL)) &&
+      (0 != strcmp(thd.m_main_security_ctx.priv_user().str,
+                   thd.security_context()->priv_user().str) ||
        0 != my_strcasecmp(system_charset_info,
-                          thd->m_main_security_ctx.priv_host().str,
-                          thd->security_context()->priv_host().str)))
+                          thd.m_main_security_ctx.priv_host().str,
+                          thd.security_context()->priv_host().str)))
     trace->missing_privilege();
 }
 
