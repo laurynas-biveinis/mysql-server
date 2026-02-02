@@ -329,7 +329,7 @@ inline bool adjust_fk_children_after_parent_def_change(
 
   @retval operation outcome, false if no error.
 */
-bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
+bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
                                   const char *table_name,
                                   const Alter_info *alter_info,
                                   handlerton *hton,

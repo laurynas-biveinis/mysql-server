@@ -10822,7 +10822,7 @@ bool collect_fk_parents_for_new_fks(
   return false;
 }
 
-bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
+bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
                                   const char *table_name,
                                   const Alter_info *alter_info,
                                   handlerton *hton,
@@ -10854,7 +10854,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
         strmake(fk_name, fk->name.str, NAME_LEN);
         my_casedn_str(system_charset_info, fk_name);
 
-        MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+        auto *mdl_request = new (thd.mem_root) MDL_request;
         if (mdl_request == nullptr) return true;
 
         MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db_name, fk_name,
@@ -10876,7 +10876,7 @@ bool collect_fk_names_for_new_fks(THD *thd, const char *db_name,
         generate_fk_name(fk_name, sizeof(fk_name), table_name_lc, hton,
                          &fk_max_generated_name_number);
 
-        MDL_request *mdl_request = new (thd->mem_root) MDL_request;
+        auto *mdl_request = new (thd.mem_root) MDL_request;
         if (mdl_request == nullptr) return true;
 
         MDL_REQUEST_INIT(mdl_request, MDL_key::FOREIGN_KEY, db_name, fk_name,
@@ -10983,7 +10983,7 @@ bool mysql_create_table(THD *thd, Table_ref *create_table,
          collect_fk_children(thd, create_table->db, create_table->table_name,
                              create_info->db_type, MDL_EXCLUSIVE,
                              &mdl_requests)) ||
-        collect_fk_names_for_new_fks(thd, create_table->db,
+        collect_fk_names_for_new_fks(*thd, create_table->db,
                                      create_table->table_name, alter_info,
                                      create_info->db_type,
                                      0,  // No pre-existing FKs
@@ -14451,7 +14451,7 @@ static bool mysql_inplace_alter_table(
     the new table definition in the original table's database.
   */
   if (collect_fk_names_for_new_fks(
-          thd, table_list->db, table_list->table_name, alter_info, db_type,
+          *thd, table_list->db, table_list->table_name, alter_info, db_type,
           get_fk_max_generated_name_number(table_list->table_name, table_def,
                                            db_type),
           &mdl_requests) ||
@@ -18552,7 +18552,7 @@ bool mysql_alter_table(THD *thd, const char *new_db, const char *new_name,
         goto err_new_table_cleanup;
     } else {
       if (collect_fk_names_for_new_fks(
-              thd, alter_ctx.new_db, table_list->table_name, alter_info,
+              *thd, alter_ctx.new_db, table_list->table_name, alter_info,
               new_db_type,
               get_fk_max_generated_name_number(table_list->table_name,
                                                old_table_def, new_db_type),
