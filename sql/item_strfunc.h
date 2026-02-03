@@ -138,7 +138,7 @@ class Item_str_func : public Item_func {
     Calls push_warning_printf for packet overflow.
     @return error_str().
    */
-  String *push_packet_overflow_warning(THD *thd, const char *func);
+  String *push_packet_overflow_warning(THD &thd, const char *func);
 
   void add_json_info(Json_object *obj) override {
     obj->add_alias("func_name", create_dom_ptr<Json_string>(func_name()));

@@ -769,7 +769,7 @@ String *Item_func_to_base64::val_str_ascii(String *str) {
 
   const uint64 length = base64_needed_encoded_length(res->length());
   if (length > current_thd->variables.max_allowed_packet)
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
 
   if (tmp_value.alloc(length)) return error_str();
 
@@ -801,7 +801,7 @@ String *Item_func_from_base64::val_str(String *str) {
 
   const uint64 length = base64_needed_decoded_length(res->length());
   if (length > current_thd->variables.max_allowed_packet)
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
 
   if (tmp_value.alloc(length)) return error_str();
 
@@ -1086,7 +1086,7 @@ String *Item_func_concat::val_str(String *str) {
     }
     if (res->length() + tmp_value.length() >
         thd.variables.max_allowed_packet) {
-      return push_packet_overflow_warning(&thd, func_name());
+      return push_packet_overflow_warning(thd, func_name());
     }
     if (tmp_value.append(*res)) return error_str();
   }
@@ -1146,7 +1146,7 @@ String *Item_func_concat_ws::val_str(String *str) {
     }
     if (tmp_value.length() + sep_str->length() + res->length() >
         thd.variables.max_allowed_packet) {
-      return push_packet_overflow_warning(&thd, func_name());
+      return push_packet_overflow_warning(thd, func_name());
     }
     if (non_null_args++ > 0) {
       if (tmp_value.append(*sep_str)) return error_str();
@@ -1350,7 +1350,7 @@ String *Item_func_replace::val_str(String *str) {
       if (to_length > from_length &&
           result->length() + (to_length - from_length) + (strend - ptr) >
               max_size) {
-        return push_packet_overflow_warning(&thd, func_name());
+        return push_packet_overflow_warning(thd, func_name());
       }
       if (result->append(*res3)) return error_str();
       ptr += from_length;
@@ -1431,7 +1431,7 @@ String *Item_func_insert::val_str(String *str) {
 
   if (static_cast<ulonglong>(orig_len - length + res2->length()) >
       static_cast<ulonglong>(current_thd->variables.max_allowed_packet)) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
   if (res->uses_buffer_owned_by(str)) {
     if (tmp_value_res.alloc(orig_len) || tmp_value_res.copy(*res))
@@ -1555,12 +1555,12 @@ end:
   set_data_type_string(char_length);
 }
 
-String *Item_str_func::push_packet_overflow_warning(THD *thd,
+String *Item_str_func::push_packet_overflow_warning(THD &thd,
                                                     const char *func) {
-  push_warning_printf(thd, Sql_condition::SL_WARNING,
+  push_warning_printf(&thd, Sql_condition::SL_WARNING,
                       ER_WARN_ALLOWED_PACKET_OVERFLOWED,
-                      ER_THD(thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED), func,
-                      thd->variables.max_allowed_packet);
+                      ER_THD(&thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED), func,
+                      thd.variables.max_allowed_packet);
   assert(is_nullable());
   return error_str();
 }
@@ -2650,7 +2650,7 @@ String *Item_func_repeat::val_str(String *str) {
   const size_t length = res->length();
   // Safe length check
   if (length > current_thd->variables.max_allowed_packet / (uint)count) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
   const size_t tot_length = length * (uint)count;
   if (res->uses_buffer_owned_by(str)) {
@@ -2718,7 +2718,7 @@ String *Item_func_space::val_str(String *str) {
   // Safe length check
   const ulonglong tot_length = count * cs->mbminlen;
   if (tot_length > current_thd->variables.max_allowed_packet) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
 
   if (str->alloc(tot_length)) return error_str();
@@ -2801,7 +2801,7 @@ String *Item_func_rpad::val_str(String *str) {
       res_byte_length + static_cast<ulonglong>(remainder_char_length) *
                             collation.collation->mbmaxlen;
   if (target_byte_size > current_thd->variables.max_allowed_packet) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
   /*
     alloc_buffer() doesn't modify 'res' because 'res' is guaranteed too short
@@ -3008,7 +3008,7 @@ String *Item_func_lpad::val_str(String *str) {
       res_byte_length + remainder_char_length * collation.collation->mbmaxlen;
 
   if (target_byte_size > current_thd->variables.max_allowed_packet) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
 
   if (str->alloc(target_byte_size)) {
@@ -3341,7 +3341,7 @@ String *Item_func_weight_string::val_str(String *str) {
   }
 
   if (output_buf_size > current_thd->variables.max_allowed_packet) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
 
   if (tmp_value.alloc(output_buf_size)) return error_str();
@@ -3533,7 +3533,7 @@ String *Item_charset_conversion::val_str(String *str) {
   if (m_cast_length >= 0 && static_cast<ulonglong>(m_cast_length) >
                                 thd.variables.max_allowed_packet) {
     return push_packet_overflow_warning(
-        &thd, m_cast_cs == &my_charset_bin ? "cast_as_binary" : func_name());
+        thd, m_cast_cs == &my_charset_bin ? "cast_as_binary" : func_name());
   }
 
   String *res = args[0]->val_str(str);
@@ -3751,7 +3751,7 @@ String *Item_load_file::val_str(String *str) {
     tmp_value.append(pointer_cast<char *>(buf), ret);
     if (tmp_value.length() > current_thd->variables.max_allowed_packet) {
       mysql_file_close(file, MYF(0));
-      return push_packet_overflow_warning(current_thd, func_name());
+      return push_packet_overflow_warning(*current_thd, func_name());
     }
   }
   mysql_file_close(file, MYF(0));
@@ -3813,7 +3813,7 @@ String *Item_func_export_set::val_str(String *str) {
       num_separators * sep->length();
 
   if (unlikely(max_total_length > max_allowed_packet)) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
 
   uint ix;
@@ -4044,7 +4044,7 @@ String *Item_func_quote::val_str(String *str) {
 
 ret:
   if (new_length > current_thd->variables.max_allowed_packet) {
-    return push_packet_overflow_warning(current_thd, func_name());
+    return push_packet_overflow_warning(*current_thd, func_name());
   }
 
   tmp_value.length(new_length);
