@@ -7457,82 +7457,82 @@ static bool add_partition_by_expr(THD &thd, PT_order_list *partition,
      not already grouped on.
 */
 bool Query_block::setup_counts_over_partitions(
-    THD *thd, Table_ref *derived [[maybe_unused]],
+    THD &thd, Table_ref *derived [[maybe_unused]],
     Lifted_expressions_map *lifted_expressions,
     mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields) {
   for (size_t i = 0; i < exprs_added_to_group_by.size() + 1; i++) {
     // 1. Construct PARTITION BY
-    PT_order_list *partition = new (thd->mem_root) PT_order_list(POS());
+    PT_order_list *partition = new (thd.mem_root) PT_order_list(POS());
     if (i == 0) {
       // 1. a  partition for original group by list
       for (ORDER *group = group_list.first; group != nullptr;
            group = group->next) {
-        if (add_partition_by_expr(*thd, partition, this, *group->item))
+        if (add_partition_by_expr(thd, partition, this, *group->item))
           return true;
       }
     } else {
       // 1. b  partition for each added expression
       Item *f = exprs_added_to_group_by[i - 1];
-      if (add_partition_by_expr(*thd, partition, this, f)) return true;
+      if (add_partition_by_expr(thd, partition, this, f)) return true;
     }
 
     // 2. Construct default frame
     auto start_bound =
-        new (thd->mem_root) PT_border(POS(), WBT_UNBOUNDED_PRECEDING);
+        new (thd.mem_root) PT_border(POS(), WBT_UNBOUNDED_PRECEDING);
     if (start_bound == nullptr) return true;
     auto end_bound =
-        new (thd->mem_root) PT_border(POS(), WBT_UNBOUNDED_FOLLOWING);
+        new (thd.mem_root) PT_border(POS(), WBT_UNBOUNDED_FOLLOWING);
     if (end_bound == nullptr) return true;
-    auto bounds = new (thd->mem_root) PT_borders(POS(), start_bound, end_bound);
+    auto bounds = new (thd.mem_root) PT_borders(POS(), start_bound, end_bound);
     if (bounds == nullptr) return true;
     PT_frame *frame =
-        new (thd->mem_root) PT_frame(POS(), WFU_ROWS, bounds, nullptr);
+        new (thd.mem_root) PT_frame(POS(), WFU_ROWS, bounds, nullptr);
     if (frame == nullptr) return true;
     frame->m_originally_absent = true;
 
     // 3. Construct window and set it up (mini-version of what is normally done
     // by setup_windows1).
-    PT_window *w = new (thd->mem_root)
+    PT_window *w = new (thd.mem_root)
         PT_window(POS(), partition, /*order_by*/ nullptr, frame);
     if (w == nullptr) return true;
-    if (w->setup_ordering_cached_items(*thd, this, partition, true)) return true;
-    if (w->check_window_functions1(*thd, this)) return true;
+    if (w->setup_ordering_cached_items(thd, this, partition, true)) return true;
+    if (w->check_window_functions1(thd, this)) return true;
     // initialize the physical sorting order for the partition
-    (void)w->sorting_order(thd, /*implicitly_grouped*/ false);
+    (void)w->sorting_order(&thd, /*implicitly_grouped*/ false);
     char buff[NAME_LEN + 1];
     size_t namelen = snprintf(buff, NAME_LEN, "w%u", m_windows.size());
     Item_string *wname =
-        new (thd->mem_root) Item_string(buff, namelen, thd->collation());
+        new (thd.mem_root) Item_string(buff, namelen, thd.collation());
     if (wname == nullptr) return true;
     w->set_name(wname);
     if (m_windows.push_back(w)) return true;
 
     // 4. Construct window function COUNT and bind it
     //
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
 
-    Item_sum *cnt = new (thd->mem_root) Item_sum_count(POS(), number_0, w);
+    Item_sum *cnt = new (thd.mem_root) Item_sum_count(POS(), number_0, w);
     if (cnt == nullptr) return true;
     cnt->m_is_window_function = true;
     cnt->set_wf();
 
     int item_no = fields.size() + 1;
-    baptize_item(*thd, cnt, &item_no);
+    baptize_item(thd, cnt, &item_no);
     m_added_non_hidden_fields++;
     {
       // prelude to binding COUNT(*)
-      Query_block *save_query_block = thd->lex->current_query_block();
+      Query_block *save_query_block = thd.lex->current_query_block();
       assert(save_query_block == outer_query_block());
-      thd->lex->set_current_query_block(this);
-      const auto save_allow_sum_func = thd->lex->allow_sum_func;
-      thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+      thd.lex->set_current_query_block(this);
+      const auto save_allow_sum_func = thd.lex->allow_sum_func;
+      thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
       Item *count = cnt;
-      if (cnt->fix_fields(thd, &count)) return true;
+      if (cnt->fix_fields(&thd, &count)) return true;
 
       // postlude to binding COUNT(*)
-      thd->lex->set_current_query_block(save_query_block);
-      thd->lex->allow_sum_func = save_allow_sum_func;
+      thd.lex->set_current_query_block(save_query_block);
+      thd.lex->allow_sum_func = save_allow_sum_func;
     }
 
     // 5. Add window function to the SELECT list so we can reference it from
@@ -8057,7 +8057,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // 1) the grouped expression list and 2) any added inner expression: to do
     // this we add window function COUNT and check that it is less than or
     // equal to one.
-    if (setup_counts_over_partitions(thd, derived, lifted_exprs,
+    if (setup_counts_over_partitions(*thd, derived, lifted_exprs,
                                      exprs_added_to_group_by, hidden_fields))
       return true;
     *added_window_card_checks = 1 + exprs_added_to_group_by.size();

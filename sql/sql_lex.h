@@ -2336,7 +2336,7 @@ class Query_block : public Query_term {
   bool transform_table_subquery_to_join_with_derived(
       THD *thd, Item_exists_subselect *subq_pred);
   bool setup_counts_over_partitions(
-      THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
+      THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
       mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields);
   bool add_inner_fields_to_select_list(THD &thd,
                                        Lifted_expressions_map *lifted_exprs,
