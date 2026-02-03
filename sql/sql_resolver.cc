@@ -581,7 +581,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   if (query_result() && query_result()->prepare(thd, fields, unit)) return true;
 
-  if (has_sj_candidates() && flatten_subqueries(thd)) return true;
+  if (has_sj_candidates() && flatten_subqueries(*thd)) return true;
 
   set_sj_candidates(nullptr);
 
@@ -1431,7 +1431,7 @@ bool Query_block::resolve_placeholder_tables(THD &thd, bool apply_semijoin) {
       Merging is only done once and must not be repeated for prepared execs.
     */
     if (!thd.lex->is_view_context_analysis()) {
-      if (tl->is_mergeable() && merge_derived(&thd, tl))
+      if (tl->is_mergeable() && merge_derived(thd, tl))
         return true; /* purecov: inspected */
     }
     if (tl->is_merged()) continue;
@@ -3329,7 +3329,7 @@ bool Query_block::convert_subquery_to_semijoin(
   @return false if successful, true if error
 */
 
-bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
+bool Query_block::merge_derived(THD &thd, Table_ref *derived_table) {
   DBUG_TRACE;
 
   if (!derived_table->is_view_or_derived() || derived_table->is_merged())
@@ -3341,7 +3341,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   // A derived table must be prepared before we can merge it
   assert(derived_query_expression->is_prepared());
 
-  LEX *const lex = parent_lex;
+  auto *const lex = parent_lex;
 
   // Check whether the outer query allows merged views
   if ((master_query_expression() == lex->unit && !lex->can_use_merged()) ||
@@ -3367,17 +3367,17 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   if (derived_table->algorithm == VIEW_ALGORITHM_UNDEFINED) {
     const bool merge_heuristic =
         (derived_table->is_view() || allow_merge_derived) &&
-        derived_query_expression->merge_heuristic(thd->lex);
+        derived_query_expression->merge_heuristic(thd.lex);
 
     /*
       Merging a JSON duality view is not allowed when query is modifying
       the data.
     */
     const bool updating_jdv = (derived_table->is_json_duality_view() &&
-                               thd->lex->sql_command != SQLCOM_SELECT);
+                               thd.lex->sql_command != SQLCOM_SELECT);
 
     if (!updating_jdv &&
-        !hint_table_state(*thd, derived_table, DERIVED_MERGE_HINT_ENUM,
+        !hint_table_state(thd, derived_table, DERIVED_MERGE_HINT_ENUM,
                           merge_heuristic ? OPTIMIZER_SWITCH_DERIVED_MERGE : 0))
       return false;
   }
@@ -3400,7 +3400,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
 
   DBUG_PRINT("info", ("algorithm: MERGE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace,
                                  derived_table->is_view() ? "view" : "derived");
@@ -3408,7 +3408,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
       .add("select#", derived_query_block->select_number)
       .add("merged", true);
 
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   // Save offset for table number adjustment
   uint table_adjust = derived_table->tableno();
@@ -3440,7 +3440,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   }
 
   // Add a nested join object to the derived table object
-  if (!(derived_table->nested_join = new (thd->mem_root) NESTED_JOIN))
+  if (!(derived_table->nested_join = new (thd.mem_root) NESTED_JOIN))
     return true;
 
   // Merge tables from underlying query block into this join nest
@@ -3491,9 +3491,9 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   select_n_having_items += derived_query_block->select_n_having_items;
 
   // Merge the WHERE clause into the outer query block
-  if (derived_table->merge_where(*thd)) return true; /* purecov: inspected */
+  if (derived_table->merge_where(thd)) return true; /* purecov: inspected */
 
-  if (derived_table->create_field_translation(*thd))
+  if (derived_table->create_field_translation(thd))
     return true; /* purecov: inspected */
 
   // Exclude the derived table query expression from query graph.
@@ -3508,7 +3508,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   repoint_contexts_of_join_nests(derived_query_block->m_table_nest);
 
   // Leaf tables have been shuffled, so update table numbers for them
-  remap_tables(*thd);
+  remap_tables(thd);
 
   // Update table info of referenced expressions after query block is merged
   fix_tables_after_pullout(this, derived_query_block, derived_table,
@@ -3557,8 +3557,8 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
           the ordering columns are marked in read_set, since columns selected
           from derived tables are not marked in initial resolving.
         */
-        if (!thd->derived_tables_processing) {
-          Mark_field mf(thd->mark_used_columns);
+        if (!thd.derived_tables_processing) {
+          Mark_field mf(thd.mark_used_columns);
           o->item[0]->walk(&Item::mark_field_in_map, enum_walk::POSTFIX,
                            pointer_cast<uchar *>(&mf));
         }
@@ -3702,7 +3702,7 @@ static bool replace_subcondition(THD &thd, Item **tree, Item *old_cond,
 
   @returns false if success, true if error
 */
-bool Query_block::flatten_subqueries(THD *thd) {
+bool Query_block::flatten_subqueries(THD &thd) {
   DBUG_TRACE;
 
   assert(has_sj_candidates());
@@ -3710,7 +3710,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
   Item_exists_subselect **subq, **subq_begin = sj_candidates->begin(),
                                 **subq_end = sj_candidates->end();
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
 
   /*
     Semijoin flattening is bottom-up. Indeed, we have this execution flow,
@@ -3783,7 +3783,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
             });
 
   // A permanent transformation is going to start, so:
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   // Transform certain subquery predicates to derived tables
   for (subq = subq_begin; subq < subq_end; subq++) {
@@ -3794,7 +3794,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
                         item->query_expr()->first_query_block()->select_number,
                         "IN (SELECT)", "joined derived table");
     oto1.add("chosen", true);
-    if (transform_table_subquery_to_join_with_derived(thd, item)) return true;
+    if (transform_table_subquery_to_join_with_derived(&thd, item)) return true;
   }
   /*
     Replace all subqueries to be flattened with a truth predicate.
@@ -3830,7 +3830,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
     if (subq_where && subq_where->const_item() &&
         !subq_where->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                           nullptr) &&
-        simplify_const_condition(*thd, &subq_where, false, &cond_value))
+        simplify_const_condition(thd, &subq_where, false, &cond_value))
       return true;
 
     if (!cond_value) {
@@ -3856,13 +3856,13 @@ bool Query_block::flatten_subqueries(THD *thd) {
     */
     Item *truth_item =
         (cond_value || item->use_anti_join_transform())
-            ? implicit_cast<Item *>(new (thd->mem_root) Item_func_true())
-            : implicit_cast<Item *>(new (thd->mem_root) Item_func_false());
+            ? implicit_cast<Item *>(new (thd.mem_root) Item_func_true())
+            : implicit_cast<Item *>(new (thd.mem_root) Item_func_false());
     if (truth_item == nullptr) return true;
     auto **tree = (item->embedding_join_nest == nullptr)
                       ? &m_where_cond
                       : item->embedding_join_nest->join_cond_ref();
-    if (replace_subcondition(*thd, tree, item, truth_item, false))
+    if (replace_subcondition(thd, tree, item, truth_item, false))
       return true; /* purecov: inspected */
   }
 
@@ -3877,7 +3877,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
         item->query_expr()->first_query_block()->select_number, "IN (SELECT)",
         item->use_anti_join_transform() ? "antijoin" : "semijoin");
     oto1.add("chosen", true);
-    if (convert_subquery_to_semijoin(thd, *subq)) return true;
+    if (convert_subquery_to_semijoin(&thd, *subq)) return true;
   }
   /*
     Finalize the subqueries that we did not convert,
@@ -3887,14 +3887,14 @@ bool Query_block::flatten_subqueries(THD *thd) {
     Item_exists_subselect *item = *subq;
     if (item->strategy != Subquery_strategy::UNSPECIFIED) continue;
 
-    Query_block *save_query_block = thd->lex->current_query_block();
-    thd->lex->set_current_query_block(item->query_expr()->first_query_block());
+    auto *save_query_block = thd.lex->current_query_block();
+    thd.lex->set_current_query_block(item->query_expr()->first_query_block());
 
     Item *transformed = nullptr;
-    if (item->transformer(thd, &transformed)) {
+    if (item->transformer(&thd, &transformed)) {
       return true;
     }
-    thd->lex->set_current_query_block(save_query_block);
+    thd.lex->set_current_query_block(save_query_block);
     /*
       If the Item has been substituted with another Item (e.g an
       Item_in_optimizer), resolve it and add it to proper WHERE or ON clause.
@@ -3907,7 +3907,7 @@ bool Query_block::flatten_subqueries(THD *thd) {
     auto **tree = subquery_in_join_clause
                       ? (item->embedding_join_nest->join_cond_ref())
                       : &m_where_cond;
-    if (replace_subcondition(*thd, tree, *subq, transformed, do_fix_fields))
+    if (replace_subcondition(thd, tree, *subq, transformed, do_fix_fields))
       return true;
   }
 
@@ -6988,7 +6988,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
 
     new_derived->original_tables_map = original_tables_map;
     if (new_derived->has_sj_candidates() &&
-        new_derived->flatten_subqueries(thd))
+        new_derived->flatten_subqueries(*thd))
       return true;
 
     if (setup_tables(*thd, get_table_list(), false)) return true;

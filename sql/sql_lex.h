@@ -1458,9 +1458,9 @@ class Query_block : public Query_term {
   void merge_contexts(Query_block *inner);
 
   /// Merge derived table into query block
-  bool merge_derived(THD *thd, Table_ref *derived_table);
+  bool merge_derived(THD &thd, Table_ref *derived_table);
 
-  bool flatten_subqueries(THD *thd);
+  bool flatten_subqueries(THD &thd);
 
   /**
     Update available semijoin strategies for semijoin nests.
