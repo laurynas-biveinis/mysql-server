@@ -191,7 +191,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // If this query block is a table value constructor, a lot of the preparation
   // done in Query_block::prepare becomes irrelevant. Thus we call our own
   // Query_block::prepare_values in this case.
-  if (is_table_value_constructor) return prepare_values(thd);
+  if (is_table_value_constructor) return prepare_values(*thd);
 
   Query_expression *const unit = master_query_expression();
 
@@ -341,14 +341,14 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     resolve_place = RESOLVE_NONE;
   }
 
-  if (olap == ROLLUP_TYPE && resolve_rollup(thd))
+  if (olap == ROLLUP_TYPE && resolve_rollup(*thd))
     return true; /* purecov: inspected */
 
   thd->lex->m_deny_window_func = save_deny_window_func;
 
   if (m_having_cond != nullptr) {
     if (olap == ROLLUP_TYPE) {
-      m_having_cond = resolve_rollup_item(thd, m_having_cond);
+      m_having_cond = resolve_rollup_item(*thd, m_having_cond);
       if (m_having_cond == nullptr) {
         return true;
       }
@@ -441,7 +441,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (unit->item &&                           // 1)
       !thd->lex->is_view_context_analysis())  // 2)
   {
-    if (remove_redundant_subquery_clauses(thd)) return true;
+    if (remove_redundant_subquery_clauses(*thd)) return true;
   }
 
   /*
@@ -651,7 +651,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   // Replace group by field references inside window functions with references
   // in the presence of ROLLUP.
-  if (olap == ROLLUP_TYPE && resolve_rollup_wfs(thd))
+  if (olap == ROLLUP_TYPE && resolve_rollup_wfs(*thd))
     return true; /* purecov: inspected */
 
   // If CUBE is present in the query, all expressions that include
@@ -757,12 +757,12 @@ bool Query_block::push_conditions_to_derived_tables(THD *thd) {
   @returns false if success, true if error
  */
 
-bool Query_block::prepare_values(THD *thd) {
-  Query_expression *const unit = master_query_expression();
+bool Query_block::prepare_values(THD &thd) {
+  auto *const unit = master_query_expression();
 
   if (resolve_table_value_constructor_values(thd)) return true;
 
-  if (setup_tables(*thd, get_table_list(), /*select_insert=*/false)) {
+  if (setup_tables(thd, get_table_list(), /*select_insert=*/false)) {
     return true;
   }
 
@@ -780,11 +780,11 @@ bool Query_block::prepare_values(THD *thd) {
   // wl#9384, which refactors DML statement preparation to be done only once.
   if (m_having_cond) {
     assert(m_having_cond->is_bool_func());
-    thd->where = "having clause";
+    thd.where = "having clause";
     having_fix_field = true;
     resolve_place = RESOLVE_HAVING;
     if (!m_having_cond->fixed &&
-        (m_having_cond->fix_fields(thd, &m_having_cond) ||
+        (m_having_cond->fix_fields(&thd, &m_having_cond) ||
          m_having_cond->check_cols(1)))
       return true; /* purecov: inspected */
 
@@ -802,19 +802,19 @@ bool Query_block::prepare_values(THD *thd) {
     not necessary since this construct cannot be aggregated.
   */
   const size_t all_fields_count = fields.size();
-  if (is_ordered() && setup_order(*thd, base_ref_items, get_table_list(),
+  if (is_ordered() && setup_order(thd, base_ref_items, get_table_list(),
                                   &fields, order_list.first)) {
     return true;
   }
   hidden_order_field_count = fields.size() - all_fields_count;
 
-  if (query_result() && query_result()->prepare(thd, fields, unit))
+  if (query_result() && query_result()->prepare(&thd, fields, unit))
     return true; /* purecov: inspected */
 
-  if (resolve_limits(*thd)) return true;
+  if (resolve_limits(thd)) return true;
 
   // If this is a subquery, remove redundant clauses (ORDER BY in particular).
-  if (unit->item != nullptr && !thd->lex->is_view_context_analysis()) {
+  if (unit->item != nullptr && !thd.lex->is_view_context_analysis()) {
     if (remove_redundant_subquery_clauses(thd)) return true;
   }
 
@@ -892,7 +892,7 @@ bool Query_block::apply_local_transforms(THD &thd, bool prune) {
   */
   if ((is_distinct() || is_grouped()) &&
       (thd.variables.sql_mode & MODE_ONLY_FULL_GROUP_BY) &&
-      check_only_full_group_by(&thd))
+      check_only_full_group_by(thd))
     return true;
 
   /*
@@ -1584,7 +1584,7 @@ bool Query_block::setup_conds(THD &thd) {
 
   // Resolve all join condition clauses
   if (!m_table_nest.empty() &&
-      setup_join_cond(&thd, &m_table_nest, it_is_update))
+      setup_join_cond(thd, &m_table_nest, it_is_update))
     return true;
 
   is_item_list_lookup = save_is_item_list_lookup;
@@ -1604,7 +1604,7 @@ bool Query_block::setup_conds(THD &thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
+bool Query_block::setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
                                   bool in_update) {
   DBUG_TRACE;
 
@@ -1614,25 +1614,25 @@ bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
         setup_join_cond(thd, &tr->nested_join->m_tables, in_update))
       return true;
 
-    Item **ref = tr->join_cond_ref();
-    Item *join_cond = tr->join_cond();
+    auto **ref = tr->join_cond_ref();
+    auto *join_cond = tr->join_cond();
     bool remove_cond = false;
     if (join_cond) {
       assert(join_cond->is_bool_func());
       resolve_place = Query_block::RESOLVE_JOIN_NEST;
       resolve_nest = tr;
-      thd->where = "on clause";
-      if ((!join_cond->fixed && join_cond->fix_fields(thd, ref)) ||
+      thd.where = "on clause";
+      if ((!join_cond->fixed && join_cond->fix_fields(&thd, ref)) ||
           join_cond->check_cols(1))
         return true;
       cond_count++;
 
       assert(tr->join_cond()->data_type() != MYSQL_TYPE_INVALID);
 
-      if ((*ref)->const_item() && !thd->lex->is_view_context_analysis() &&
+      if ((*ref)->const_item() && !thd.lex->is_view_context_analysis() &&
           !(*ref)->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                         nullptr) &&
-          simplify_const_condition(*thd, ref, remove_cond))
+          simplify_const_condition(thd, ref, remove_cond))
         return true;
 
       resolve_place = Query_block::RESOLVE_NONE;
@@ -1640,9 +1640,9 @@ bool Query_block::setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
     }
     if (in_update) {
       // Process CHECK OPTION
-      Table_ref *view = tr->top_table();
+      auto *view = tr->top_table();
       if (view->is_view() && view->is_merged()) {
-        if (view->prepare_check_option(thd))
+        if (view->prepare_check_option(&thd))
           return true; /* purecov: inspected */
         tr->check_option = view->check_option;
       }
@@ -4020,8 +4020,8 @@ void Query_block::merge_contexts(Query_block *inner) {
    @return true on error
 */
 
-bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
-  Item_subselect *subq_predicate = master_query_expression()->item;
+bool Query_block::remove_redundant_subquery_clauses(THD &thd) {
+  auto *subq_predicate = master_query_expression()->item;
   enum change {
     REMOVE_NONE = 0,
     REMOVE_ORDER = 1 << 0,
@@ -4075,7 +4075,7 @@ bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
       !std::any_of(fields.begin(), fields.end(),
                    [](Item *item) { return item->has_grouping_func(); })) {
     changelog |= REMOVE_GROUP;
-    for (ORDER *g = group_list.first; g != nullptr; g = g->next) {
+    for (auto *g = group_list.first; g != nullptr; g = g->next) {
       if (g->is_item_original()) {
         Item::Cleanup_after_removal_context ctx(this);
         (*g->item)->walk(&Item::clean_up_after_removal, walk_options,
@@ -4090,7 +4090,7 @@ bool Query_block::remove_redundant_subquery_clauses(THD *thd) {
   }
 
   if (changelog) {
-    Opt_trace_context *trace = &thd->opt_trace;
+    auto *trace = &thd.opt_trace;
     if (unlikely(trace->is_started())) {
       Opt_trace_object trace_wrapper(trace);
       Opt_trace_array trace_changes(trace, "transformations_to_subquery");
@@ -4549,7 +4549,7 @@ bool setup_order(THD &thd, Ref_item_array ref_item_array, Table_ref *tables,
    @returns true if ONLY_FULL_GROUP_BY is violated.
 */
 
-bool Query_block::check_only_full_group_by(THD *thd) {
+bool Query_block::check_only_full_group_by(THD &thd) {
   bool rc = false;
 
   if (is_grouped()) {
@@ -4560,14 +4560,14 @@ bool Query_block::check_only_full_group_by(THD *thd) {
     MEM_ROOT root(PSI_NOT_INSTRUMENTED, MEM_ROOT_BLOCK_SIZE);
     {
       Group_check gc(this, &root);
-      rc = gc.check_query(*thd);
-      gc.to_opt_trace(*thd);
+      rc = gc.check_query(thd);
+      gc.to_opt_trace(thd);
     }  // Scope, to let any destructor run before the MEM_ROOT DTOR.
   }
 
   if (!rc && is_distinct()) {
     Distinct_check dc(this);
-    rc = dc.check_query(*thd);
+    rc = dc.check_query(thd);
   }
 
   return rc;
@@ -4769,7 +4769,7 @@ static ReplaceResult wrap_grouped_expressions_for_rollup(Query_block *select,
    of "child_ref" otherwise.
  */
 static bool WalkAndReplaceInner(
-    THD *thd, const function<ReplaceResult(Item *item)> &get_new_item,
+    THD &thd, const function<ReplaceResult(Item *item)> &get_new_item,
     Item **child_ref) {
   ReplaceResult result = get_new_item(*child_ref);
   if (result.action == ReplaceResult::ERROR) {
@@ -4779,8 +4779,8 @@ static bool WalkAndReplaceInner(
   }
 
   if (result.action == ReplaceResult::REPLACE) {
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(child_ref, result.replacement);
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(child_ref, result.replacement);
     } else {
       *child_ref = result.replacement;
     }
@@ -4790,16 +4790,16 @@ static bool WalkAndReplaceInner(
   return WalkAndReplace(thd, *child_ref, get_new_item);
 }
 
-bool WalkAndReplace(THD *thd, Item *item,
+bool WalkAndReplace(THD &thd, Item *item,
                     const function<ReplaceResult(Item *item)> &get_new_item) {
   if (item->type() == Item::FUNC_ITEM ||
       (item->type() == Item::SUM_FUNC_ITEM && item->m_is_window_function)) {
-    Item **args = down_cast<Item_func *>(item)->arguments();
+    auto **args = down_cast<Item_func *>(item)->arguments();
     bool saved = false;
 
     if (item->m_is_window_function) {
-      saved = thd->lex->splitting_window_expression();
-      thd->lex->set_splitting_window_expression(false);
+      saved = thd.lex->splitting_window_expression();
+      thd.lex->set_splitting_window_expression(false);
     }
     const unsigned arg_count = down_cast<Item_func *>(item)->argument_count();
     for (unsigned argument_idx = 0; argument_idx < arg_count; argument_idx++) {
@@ -4809,12 +4809,12 @@ bool WalkAndReplace(THD *thd, Item *item,
     }
 
     if (item->m_is_window_function) {
-      thd->lex->set_splitting_window_expression(saved);
-      down_cast<Item_sum *>(item)->update_after_wf_arguments_changed(thd);
+      thd.lex->set_splitting_window_expression(saved);
+      down_cast<Item_sum *>(item)->update_after_wf_arguments_changed(&thd);
     }
   } else if (item->type() == Item::ROW_ITEM) {
     // Pretty much exactly the same logic as functions above.
-    Item_row *row_item = down_cast<Item_row *>(item);
+    auto *row_item = down_cast<Item_row *>(item);
     for (unsigned argument_idx = 0; argument_idx < row_item->cols();
          argument_idx++) {
       if (WalkAndReplaceInner(thd, get_new_item,
@@ -4823,17 +4823,16 @@ bool WalkAndReplace(THD *thd, Item *item,
       }
     }
   } else if (item->type() == Item::COND_ITEM) {
-    Item_cond *cond_item = down_cast<Item_cond *>(item);
+    auto *cond_item = down_cast<Item_cond *>(item);
     List_iterator<Item> li(*cond_item->argument_list());
-    for (Item *arg = li++; arg != nullptr; arg = li++) {
+    for (auto *arg = li++; arg != nullptr; arg = li++) {
       if (WalkAndReplaceInner(thd, get_new_item, li.ref())) {
         return true;
       }
     }
   } else if (item->type() == Item::SUBQUERY_ITEM) {
-    Item_subselect *const subquery = down_cast<Item_subselect *>(item);
-    const Item_subselect::Subquery_type subquery_type =
-        subquery->subquery_type();
+    auto *const subquery = down_cast<Item_subselect *>(item);
+    const auto subquery_type = subquery->subquery_type();
 
     if (subquery_type == Item_subselect::IN_SUBQUERY ||
         subquery_type == Item_subselect::ALL_SUBQUERY ||
@@ -4843,7 +4842,7 @@ bool WalkAndReplace(THD *thd, Item *item,
         return true;
     }
 
-    if (thd->lex->splitting_window_expression() &&
+    if (thd.lex->splitting_window_expression() &&
         subquery->contains_outer_references()) {
       // Other clients of WalkAndReplace than those doing
       // splitting_window_expression() are not ready for this walk, so skip
@@ -4853,7 +4852,7 @@ bool WalkAndReplace(THD *thd, Item *item,
 
       for (auto qt :
            down_cast<Item_subselect *>(item)->query_expr()->query_terms<>()) {
-        Query_block *const qb = qt->query_block();
+        auto *const qb = qt->query_block();
         for (auto &it : qb->fields) {
           if (WalkAndReplaceInner(thd, get_new_item, &it)) return true;
         }
@@ -4866,21 +4865,21 @@ bool WalkAndReplace(THD *thd, Item *item,
         if (qb->qualify_cond() != nullptr &&
             WalkAndReplaceInner(thd, get_new_item, qb->qualify_cond_ref()))
           return true;
-        for (ORDER *o = qb->group_list.first; o != nullptr; o = o->next) {
+        for (auto *o = qb->group_list.first; o != nullptr; o = o->next) {
           if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
         }
-        for (ORDER *o = qb->order_list.first; o != nullptr; o = o->next) {
+        for (auto *o = qb->order_list.first; o != nullptr; o = o->next) {
           if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
         }
         for (auto &win : qb->m_windows) {
           if (win.effective_order_by() != nullptr) {
-            for (ORDER *o = win.effective_order_by()->value.first; o != nullptr;
+            for (auto *o = win.effective_order_by()->value.first; o != nullptr;
                  o = o->next) {
               if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
             }
           }
           if (win.effective_partition_by() != nullptr) {
-            for (ORDER *o = win.effective_partition_by()->value.first;
+            for (auto *o = win.effective_partition_by()->value.first;
                  o != nullptr; o = o->next) {
               if (WalkAndReplaceInner(thd, get_new_item, o->item)) return true;
             }
@@ -4978,7 +4977,7 @@ static bool refresh_comparators_after_rollup(Item *item) {
   @param   item     the item to be processed
   @returns the new item, or nullptr on error
 */
-Item *Query_block::resolve_rollup_item(THD *thd, Item *item) {
+Item *Query_block::resolve_rollup_item(THD &thd, Item *item) {
   ReplaceResult result = wrap_grouped_expressions_for_rollup(this, item);
   if (result.action == ReplaceResult::ERROR) {
     return nullptr;
@@ -5068,13 +5067,13 @@ Item *create_rollup_switcher(THD &thd, Query_block *query_block, Item_sum *item,
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_rollup(THD *thd) {
+bool Query_block::resolve_rollup(THD &thd) {
   DBUG_TRACE;
 
   uint send_group_parts = group_list_size();
 
   for (auto it = fields.begin(); it != fields.end(); ++it) {
-    Item *item = *it;
+    auto *item = *it;
     Item *new_item;
     if (Item_sum * item_sum; item->type() == Item::SUM_FUNC_ITEM &&
                              !item->const_item() &&
@@ -5082,7 +5081,7 @@ bool Query_block::resolve_rollup(THD *thd) {
                               item_sum->aggr_query_block == this)) {
       // This is a top level aggregate, which must be replaced with
       // a different one for each rollup level.
-      new_item = create_rollup_switcher(*thd, this, item_sum, send_group_parts);
+      new_item = create_rollup_switcher(thd, this, item_sum, send_group_parts);
     } else {
       new_item = resolve_rollup_item(thd, item);
     }
@@ -5163,10 +5162,10 @@ static bool fulltext_uses_rollup_column(const Query_block *query_block) {
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_rollup_wfs(THD *thd) {
+bool Query_block::resolve_rollup_wfs(THD &thd) {
   DBUG_TRACE;
   for (auto it = fields.begin(); it != fields.end(); ++it) {
-    Item *new_item = resolve_rollup_item(thd, *it);
+    auto *new_item = resolve_rollup_item(thd, *it);
     if (new_item == nullptr) return true;
     *it = new_item;
 
@@ -5380,10 +5379,10 @@ void Query_block::remove_hidden_items() {
   @returns false if success, true if error
 */
 
-bool Query_block::resolve_table_value_constructor_values(THD *thd) {
+bool Query_block::resolve_table_value_constructor_values(THD &thd) {
   // Item_values_column objects may be allocated; they should be persistent for
   // PREPARE statements.
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   size_t num_rows = row_value_list->size();
   size_t row_degree = row_value_list->front()->size();
@@ -5410,8 +5409,8 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
 
     size_t item_index = 0;
     for (auto it = values_row->begin(); it != values_row->end(); ++it) {
-      Item *item = *it;
-      if ((!item->fixed && item->fix_fields(thd, &*it)) ||
+      auto *item = *it;
+      if ((!item->fixed && item->fix_fields(&thd, &*it)) ||
           (item = *it)->check_cols(1))
         return true; /* purecov: inspected */
 
@@ -5427,13 +5426,13 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
         a VALUES clause is used directly with an INSERT statement).
       */
       if (item->data_type() == MYSQL_TYPE_INVALID) {
-        if (item->propagate_type(thd, item->default_data_type())) return true;
+        if (item->propagate_type(&thd, item->default_data_type())) return true;
       }
 
       if (row_index == 0) {
         // If single row, we skip setting up indirections.
         if (num_rows != 1 && first_execution) {
-          Item_values_column *column = new Item_values_column(thd, item);
+          auto *column = new Item_values_column(&thd, item);
           if (column == nullptr) return true;
           column->add_used_tables(item);
           item = column;
@@ -5443,7 +5442,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
         // reference of values_row.
         if (first_execution) fields[item_index] = item;
       } else {
-        Item_values_column *column = down_cast<Item_values_column *>(
+        auto *column = down_cast<Item_values_column *>(
             GetNthVisibleField(fields, item_index));
         if (column->unify_types(item)) return true;
         column->add_used_tables(item);
@@ -5458,11 +5457,11 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
 
   // base_ref_items is used during row_value_in_to_exists_transformer to set up
   // equality checks when transforming IN subquery predicates.
-  if (setup_base_ref_items(*thd)) return true;
+  if (setup_base_ref_items(thd)) return true;
 
   size_t name_len;
   char buff[NAME_LEN + 1];
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, pointer_cast<uchar *>(buff)))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, pointer_cast<uchar *>(buff)))
     return true; /* purecov: inspected */
 
   size_t item_index = 0;

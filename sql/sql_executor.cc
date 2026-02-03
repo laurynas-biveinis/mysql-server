@@ -4435,7 +4435,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
     assert(false);
     return {ReplaceResult::ERROR, nullptr};
   };
-  return WalkAndReplace(thd, item, std::move(replace_functor));
+  return WalkAndReplace(*thd, item, std::move(replace_functor));
 }
 
 /**
@@ -4559,7 +4559,7 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD &thd,
                                                          Query_block *select,
                                                          Item *item_arg) {
   return WalkAndReplace(
-      &thd, item_arg, [&thd, select](Item *item) -> ReplaceResult {
+      thd, item_arg, [&thd, select](Item *item) -> ReplaceResult {
         if (!is_rollup_group_wrapper(item)) {
           return {ReplaceResult::KEEP_TRAVERSING, nullptr};
         }

@@ -1898,7 +1898,7 @@ class Query_block : public Query_term {
                   ulong table_options, thr_lock_type lock_type,
                   enum_mdl_type mdl_type);
 
-  bool resolve_rollup_wfs(THD *thd);
+  bool resolve_rollup_wfs(THD &thd);
 
   bool setup_conds(THD &thd);
   bool prepare(THD *thd, mem_root_deque<Item *> *insert_field_list);
@@ -2361,18 +2361,18 @@ class Query_block : public Query_term {
   void replace_referenced_item(Item *const old_item, Item *const new_item);
   void remap_tables(THD &thd);
   void mark_item_as_maybe_null_if_non_primitive_grouped(Item *item) const;
-  Item *resolve_rollup_item(THD *thd, Item *item);
-  bool resolve_rollup(THD *thd);
+  Item *resolve_rollup_item(THD &thd, Item *item);
+  bool resolve_rollup(THD &thd);
 
   bool setup_wild(THD &thd);
   bool setup_order_final(THD &thd);
   bool setup_group(THD &thd);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block);
-  bool remove_redundant_subquery_clauses(THD *thd);
+  bool remove_redundant_subquery_clauses(THD &thd);
   void repoint_contexts_of_join_nests(mem_root_deque<Table_ref *> join_list);
   bool empty_order_list(Query_block *sl);
-  bool setup_join_cond(THD *thd, mem_root_deque<Table_ref *> *tables,
+  bool setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
                        bool in_update);
   bool find_common_table_expr(THD *thd, Table_ident *table_id, Table_ref *tl,
                               Parse_context *pc, bool *found);
@@ -2417,13 +2417,13 @@ class Query_block : public Query_term {
                     mem_root_deque<Table_ref *> *join_list,
                     Table_ref *new_derived_table);
 
-  bool resolve_table_value_constructor_values(THD *thd);
+  bool resolve_table_value_constructor_values(THD &thd);
 
   // Delete unused columns from merged derived tables
   void delete_unused_merged_columns(mem_root_deque<Table_ref *> *tables);
 
-  bool prepare_values(THD *thd);
-  bool check_only_full_group_by(THD *thd);
+  bool prepare_values(THD &thd);
+  bool check_only_full_group_by(THD &thd);
   /**
     Copies all non-aggregated calls to the full-text search MATCH function from
     the HAVING clause to the SELECT list (as hidden items), so that we can

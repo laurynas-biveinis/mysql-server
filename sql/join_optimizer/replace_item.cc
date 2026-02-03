@@ -219,9 +219,9 @@ void ReplaceMaterializedItems(THD &thd, Item *item,
 
   if (window_frame_buffer) {
     LEX::Splitting_window_expression s(thd.lex, true);
-    WalkAndReplace(&thd, item, std::move(replace_functor));
+    WalkAndReplace(thd, item, std::move(replace_functor));
   } else {
-    WalkAndReplace(&thd, item, std::move(replace_functor));
+    WalkAndReplace(thd, item, std::move(replace_functor));
   }
 
   // If the item was modified to reference temporary tables, we need to update

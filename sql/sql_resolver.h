@@ -110,7 +110,7 @@ struct ReplaceResult {
   @return true on error.
  */
 bool WalkAndReplace(
-    THD *thd, Item *item,
+    THD &thd, Item *item,
     const std::function<ReplaceResult(Item *item)> &get_new_item);
 
 #endif /* SQL_RESOLVER_INCLUDED */

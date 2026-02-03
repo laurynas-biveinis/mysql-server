@@ -576,8 +576,8 @@ bool UpdateReferencesToMaterializedItems(
           return {ReplaceResult::KEEP_TRAVERSING, nullptr};
         }
       };
-      for (Item *item : *join->fields) {
-        WalkAndReplace(&thd, item, replace_functor);
+      for (auto *item : *join->fields) {
+        WalkAndReplace(thd, item, replace_functor);
       }
     }
   } else if (path->type == AccessPath::SORT) {
