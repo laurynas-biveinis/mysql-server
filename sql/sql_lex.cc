@@ -4415,12 +4415,12 @@ bool LEX::locate_var_assignment(const Name_string &name) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
+bool Query_block::save_order_properties(THD &thd, SQL_I_List<ORDER> *list,
                                         Group_list_ptrs **list_ptrs) {
   assert(*list_ptrs == nullptr);
-  void *mem = thd->stmt_arena->alloc(sizeof(Group_list_ptrs));
+  void *mem = thd.stmt_arena->alloc(sizeof(Group_list_ptrs));
   if (mem == nullptr) return true;
-  Group_list_ptrs *p = new (mem) Group_list_ptrs(thd->stmt_arena->mem_root);
+  Group_list_ptrs *p = new (mem) Group_list_ptrs(thd.stmt_arena->mem_root);
   if (p == nullptr) return true;
   *list_ptrs = p;
   if (p->reserve(list->elements)) return true;
@@ -4438,17 +4438,17 @@ bool Query_block::save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_properties(THD *thd) {
+bool Query_block::save_properties(THD &thd) {
   assert(first_execution);
   first_execution = false;
-  assert(!thd->stmt_arena->is_regular());
-  if (thd->stmt_arena->is_regular()) return false;
+  assert(!thd.stmt_arena->is_regular());
+  if (thd.stmt_arena->is_regular()) return false;
 
   saved_cond_count = cond_count;
 
   if (!base_ref_items.empty()) {
     m_saved_base_items =
-        base_ref_items.prefix(fields.size()).Clone(thd->mem_root);
+        base_ref_items.prefix(fields.size()).Clone(thd.mem_root);
   }
   if (group_list.first &&
       save_order_properties(thd, &group_list, &group_list_ptrs))
@@ -4960,7 +4960,7 @@ bool Query_block::save_cmd_properties(THD *thd) {
        u = u->next_query_expression())
     if (u->save_cmd_properties(thd)) return true;
 
-  if (save_properties(thd)) return true;
+  if (save_properties(*thd)) return true;
 
   for (Table_ref *tbl = leaf_tables; tbl; tbl = tbl->next_leaf) {
     if (!tbl->is_base_table()) continue;

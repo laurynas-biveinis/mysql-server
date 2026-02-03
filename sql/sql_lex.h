@@ -1776,7 +1776,7 @@ class Query_block : public Query_term {
 
   void print_limit(const THD *thd, String *str,
                    enum_query_type query_type) const;
-  bool save_properties(THD *thd);
+  bool save_properties(THD &thd);
 
   /**
     Accept function for SELECT and DELETE.
@@ -2307,7 +2307,7 @@ class Query_block : public Query_term {
   friend class Condition_context;
 
   /// Helper for save_properties()
-  bool save_order_properties(THD *thd, SQL_I_List<ORDER> *list,
+  bool save_order_properties(THD &thd, SQL_I_List<ORDER> *list,
                              Group_list_ptrs **list_ptrs);
 
   bool record_join_nest_info(mem_root_deque<Table_ref *> *tables);
