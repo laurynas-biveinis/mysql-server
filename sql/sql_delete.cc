@@ -209,7 +209,7 @@ bool Sql_cmd_delete::check_privileges(THD *thd) {
   end of dispatch_command().
 */
 
-bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
+bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
   DBUG_TRACE;
 
   myf error_flags = MYF(0); /**< Flag for fatal errors */
@@ -235,7 +235,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
   THD::killed_state killed_status = THD::NOT_KILLED;
   THD::enum_binlog_query_type query_type = THD::ROW_QUERY_TYPE;
 
-  const bool safe_update = thd->variables.option_bits & OPTION_SAFE_UPDATES;
+  const bool safe_update = thd.variables.option_bits & OPTION_SAFE_UPDATES;
 
   Table_ref *const delete_table_ref = table_list->updatable_base_table();
   TABLE *const table = delete_table_ref->table;
@@ -251,7 +251,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
   const bool has_after_triggers =
       has_delete_triggers &&
       table->triggers->has_triggers(TRG_EVENT_DELETE, TRG_ACTION_AFTER);
-  unit->set_limit(thd, query_block);
+  unit->set_limit(&thd, query_block);
 
   ulonglong jdv_affected_rows = 0;
 
@@ -269,11 +269,11 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
   ha_rows limit = unit->select_limit_cnt;
   const bool using_limit = limit != HA_POS_ERROR;
 
-  if (limit == 0 && thd->lex->is_explain()) {
-    const Modification_plan plan(thd, MT_DELETE, table, "LIMIT is zero", true,
+  if (limit == 0 && thd.lex->is_explain()) {
+    const Modification_plan plan(&thd, MT_DELETE, table, "LIMIT is zero", true,
                                  0);
     const bool err =
-        explain_single_table_modification(thd, thd, &plan, query_block);
+        explain_single_table_modification(&thd, &thd, &plan, query_block);
     return err;
   }
 
@@ -284,7 +284,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       limit == 0 || is_empty_query() || table->all_partitions_pruned_away;
 
   Item *conds = nullptr;
-  if (!no_rows && query_block->get_optimizable_conditions(thd, &conds, nullptr))
+  if (!no_rows && query_block->get_optimizable_conditions(&thd, &conds, nullptr))
     return true; /* purecov: inspected */
 
   /*
@@ -296,12 +296,12 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
     deletes are optimized in JOIN::optimize().
   */
   if (conds || order)
-    static_cast<void>(substitute_gc(*thd, query_block, conds, nullptr, order));
+    static_cast<void>(substitute_gc(thd, query_block, conds, nullptr, order));
 
   const bool const_cond = conds == nullptr || conds->const_item();
   const bool const_cond_result = const_cond && (!conds || conds->val_int());
-  if (thd->is_error())  // Error during val_int()
-    return true;        /* purecov: inspected */
+  if (thd.is_error())  // Error during val_int()
+    return true;       /* purecov: inspected */
   /*
     We are passing HA_EXTRA_IGNORE_DUP_KEY flag here to recreate query with
     IGNORE keyword within federated storage engine. If federated engine is
@@ -329,26 +329,26 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
   */
   if (!using_limit && const_cond_result && !no_rows &&
       !(specialflag & SPECIAL_NO_NEW_FUNC) &&
-      ((!thd->is_current_stmt_binlog_format_row() ||  // not ROW binlog-format
-        thd->is_current_stmt_binlog_disabled()) &&    // no binlog for this
-                                                      // command
+      ((!thd.is_current_stmt_binlog_format_row() ||  // not ROW binlog-format
+        thd.is_current_stmt_binlog_disabled()) &&    // no binlog for this
+                                                     // command
        !has_delete_triggers)) {
     /* Update the table->file->stats.records number */
     table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
     ha_rows const maybe_deleted = table->file->stats.records;
 
-    const Modification_plan plan(thd, MT_DELETE, table, "Deleting all rows",
+    const Modification_plan plan(&thd, MT_DELETE, table, "Deleting all rows",
                                  false, maybe_deleted);
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(thd, thd, &plan, query_block);
+          explain_single_table_modification(&thd, &thd, &plan, query_block);
       return err;
     }
 
     /* Do not allow deletion of all records if safe_update is set. */
     if (safe_update) {
       my_error(ER_UPDATE_WITHOUT_KEY_IN_SAFE_MODE, MYF(0),
-               thd->get_stmt_da()->get_first_condition_message());
+               thd.get_stmt_da()->get_first_condition_message());
       return true;
     }
 
@@ -375,7 +375,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
     COND_EQUAL *cond_equal = nullptr;
     Item::cond_result result;
 
-    if (optimize_cond(*thd, &conds, &cond_equal,
+    if (optimize_cond(thd, &conds, &cond_equal,
                       query_block->m_current_table_nest, &result))
       return true;
     if (result == Item::COND_FALSE)  // Impossible where
@@ -383,15 +383,15 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       no_rows = true;
 
       if (lex->is_explain()) {
-        const Modification_plan plan(thd, MT_DELETE, table, "Impossible WHERE",
+        const Modification_plan plan(&thd, MT_DELETE, table, "Impossible WHERE",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
     }
     if (conds) {
-      conds = substitute_for_best_equal_field(*thd, conds, cond_equal, nullptr);
+      conds = substitute_for_best_equal_field(thd, conds, cond_equal, nullptr);
       if (conds == nullptr) return true;
 
       conds->update_used_tables();
@@ -400,24 +400,24 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
 
   /* Prune a second time to be able to prune on subqueries in WHERE clause. */
   if (table->part_info && !no_rows) {
-    if (prune_partitions(*thd, table, query_block, conds)) return true;
+    if (prune_partitions(thd, table, query_block, conds)) return true;
     if (table->all_partitions_pruned_away) {
       no_rows = true;
       if (lex->is_explain()) {
-        const Modification_plan plan(thd, MT_DELETE, table,
+        const Modification_plan plan(&thd, MT_DELETE, table,
                                      "No matching rows after partition pruning",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
-      my_ok(*thd, 0);
+      my_ok(thd, 0);
       return false;
     }
   }
 
   // Initialize the cost model that will be used for this table
-  table->init_cost_model(thd->cost_model());
+  table->init_cost_model(thd.cost_model());
 
   /* Update the table->file->stats.records number */
   table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
@@ -425,45 +425,45 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
   table->covering_keys.clear_all();
 
   if (conds &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
     table->file->cond_push(conds);
   }
 
   {  // Enter scope for optimizer trace wrapper
-    Opt_trace_object wrapper(&thd->opt_trace);
+    Opt_trace_object wrapper(&thd.opt_trace);
     wrapper.add_utf8_table(delete_table_ref);
 
     if (!no_rows && conds != nullptr) {
       const Key_map keys_to_use(Key_map::ALL_BITS);
       Key_map needed_reg_dummy;
       MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                             thd->variables.range_alloc_block_size);
+                             thd.variables.range_alloc_block_size);
       no_rows = test_quick_select(
-                    *thd, thd->mem_root, &temp_mem_root, keys_to_use, 0, 0,
-                    limit, safe_update, ORDER_NOT_RELEVANT, table,
+                    thd, thd.mem_root, &temp_mem_root, keys_to_use, 0, 0, limit,
+                    safe_update, ORDER_NOT_RELEVANT, table,
                     /*skip_records_in_range=*/false, conds, &needed_reg_dummy,
                     table->force_index, query_block, &range_scan) < 0;
     }
-    if (thd->is_error())  // test_quick_select() has improper error propagation
+    if (thd.is_error())  // test_quick_select() has improper error propagation
       return true;
 
     if (no_rows) {
       if (lex->is_explain()) {
-        const Modification_plan plan(thd, MT_DELETE, table, "Impossible WHERE",
+        const Modification_plan plan(&thd, MT_DELETE, table, "Impossible WHERE",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
 
-      my_ok(*thd, 0);
+      my_ok(thd, 0);
       return false;  // Nothing to delete
     }
   }  // Ends scope for optimizer trace wrapper
 
   /* If running in safe sql mode, don't allow updates without keys */
   if (table->quick_keys.is_clear_all()) {
-    thd->server_status |= SERVER_QUERY_NO_INDEX_USED;
+    thd.server_status |= SERVER_QUERY_NO_INDEX_USED;
 
     /*
       Safe update error isn't returned if:
@@ -473,9 +473,9 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       Append the first warning (if any) to the error message. This allows the
       user to understand why index access couldn't be chosen.
     */
-    if (!thd->lex->is_explain() && safe_update && !using_limit) {
+    if (!thd.lex->is_explain() && safe_update && !using_limit) {
       my_error(ER_UPDATE_WITHOUT_KEY_IN_SAFE_MODE, MYF(0),
-               thd->get_stmt_da()->get_first_condition_message());
+               thd.get_stmt_da()->get_first_condition_message());
       return true;
     }
   }
@@ -505,14 +505,14 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       delete_table_ref->fetch_number_of_rows();
       rows = table->file->stats.records;
     }
-    const Modification_plan plan(thd, MT_DELETE, table, type, range_scan, conds,
+    const Modification_plan plan(&thd, MT_DELETE, table, type, range_scan, conds,
                                  usable_index, limit, false, need_sort, false,
                                  rows);
-    DEBUG_SYNC(thd, "planned_single_delete");
+    DEBUG_SYNC(&thd, "planned_single_delete");
 
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(thd, thd, &plan, query_block);
+          explain_single_table_modification(&thd, &thd, &plan, query_block);
       return err;
     }
 
@@ -520,16 +520,16 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       (void)table->file->ha_extra(HA_EXTRA_QUICK);
 
     unique_ptr_destroy_only<Filesort> fsort;
-    JOIN join(*thd, query_block);  // Only for holding examined_rows.
+    JOIN join(thd, query_block);  // Only for holding examined_rows.
     AccessPath *path;
     if (usable_index == MAX_KEY || range_scan) {
       path =
-          create_table_access_path(*thd, table, range_scan,
+          create_table_access_path(thd, table, range_scan,
                                    /*table_ref=*/nullptr, /*position=*/nullptr,
                                    /*count_examined_rows=*/true);
     } else {
       empty_record(table);
-      path = NewIndexScanAccessPath(*thd, table, usable_index,
+      path = NewIndexScanAccessPath(thd, table, usable_index,
                                     /*use_order=*/true, reverse,
                                     /*count_examined_rows=*/false);
     }
@@ -539,22 +539,22 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       assert(usable_index == MAX_KEY);
 
       if (conds != nullptr) {
-        path = NewFilterAccessPath(*thd, path, conds);
+        path = NewFilterAccessPath(thd, path, conds);
       }
 
-      fsort.reset(new (thd->mem_root) Filesort(
-          thd, {table}, /*keep_buffers=*/false, order, HA_POS_ERROR,
+      fsort.reset(new (thd.mem_root) Filesort(
+          &thd, {table}, /*keep_buffers=*/false, order, HA_POS_ERROR,
           /*remove_duplicates=*/false,
           /*force_sort_rowids=*/true, /*unwrap_rollup=*/false));
-      path = NewSortAccessPath(*thd, path, fsort.get(), order,
+      path = NewSortAccessPath(thd, path, fsort.get(), order,
                                /*count_examined_rows=*/false);
-      iterator = CreateIteratorFromAccessPath(*thd, path, &join,
+      iterator = CreateIteratorFromAccessPath(thd, path, &join,
                                               /*eligible_for_batch_mode=*/true);
       // Prevent cleanup in JOIN::destroy() and in the cleanup condition guard,
       // to avoid double-destroy of the SortingIterator.
       table->sorting_iterator = nullptr;
       if (iterator == nullptr || iterator->Init()) return true;
-      thd->inc_examined_row_count(join.examined_rows);
+      thd.inc_examined_row_count(join.examined_rows);
 
       /*
         Filesort has already found and selected the rows we want to delete,
@@ -562,7 +562,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       */
       conds = nullptr;
     } else {
-      iterator = CreateIteratorFromAccessPath(*thd, path, &join,
+      iterator = CreateIteratorFromAccessPath(thd, path, &join,
                                               /*eligible_for_batch_mode=*/true);
       // Prevent cleanup in JOIN::destroy() and in the cleanup condition guard,
       // to avoid double-destroy of the SortingIterator.
@@ -570,10 +570,10 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       if (iterator->Init()) return true;
     }
 
-    if (query_block->has_ft_funcs() && init_ftfuncs(*thd, query_block))
+    if (query_block->has_ft_funcs() && init_ftfuncs(thd, query_block))
       return true; /* purecov: inspected */
 
-    THD_STAGE_INFO(thd, stage_updating);
+    THD_STAGE_INFO(&thd, stage_updating);
 
     if (has_after_triggers) {
       /*
@@ -587,8 +587,8 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       // No after delete triggers, attempt to start bulk delete
       will_batch = !table->file->start_bulk_delete();
     }
-    table->mark_columns_needed_for_delete(*thd);
-    if (thd->is_error()) return true;
+    table->mark_columns_needed_for_delete(thd);
+    if (thd.is_error()) return true;
 
     if ((table->file->ha_table_flags() & HA_READ_BEFORE_WRITE_REMOVAL) &&
         !using_limit && !has_delete_triggers && range_scan &&
@@ -599,13 +599,13 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
 
     // The loop that reads rows and delete those that qualify
 
-    while (!(error = iterator->Read()) && !thd->killed) {
-      assert(!thd->is_error());
-      thd->inc_examined_row_count(1);
+    while (!(error = iterator->Read()) && !thd.killed) {
+      assert(!thd.is_error());
+      thd.inc_examined_row_count(1);
 
       if (conds != nullptr) {
         const bool skip_record = conds->val_int() == 0;
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           error = 1;
           break;
         }
@@ -616,7 +616,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
         }
       }
 
-      assert(!thd->is_error());
+      assert(!thd.is_error());
 
       if (table_list->is_json_duality_view()) {
         if (deleted_rows != 0 ||
@@ -632,14 +632,14 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
                                 << table_list->field_translation->name
                                 << " ->type():"
                                 << table_list->field_translation->item->type());
-        if (jdv::jdv_delete(thd, table_list, &jdv_affected_rows)) {
-          assert(thd->is_error());
+        if (jdv::jdv_delete(&thd, table_list, &jdv_affected_rows)) {
+          assert(thd.is_error());
           error = 1;
           break;
         }
         deleted_rows++;
       } else {
-        if (DeleteCurrentRowAndProcessTriggers(*thd, table, has_before_triggers,
+        if (DeleteCurrentRowAndProcessTriggers(thd, table, has_before_triggers,
                                                has_after_triggers,
                                                &deleted_rows)) {
           error = 1;
@@ -652,8 +652,8 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       }
     }
 
-    killed_status = thd->killed;
-    if (killed_status != THD::NOT_KILLED || thd->is_error())
+    killed_status = thd.killed;
+    if (killed_status != THD::NOT_KILLED || thd.is_error())
       error = 1;  // Aborted
     int loc_error;
     if (will_batch && (loc_error = table->file->end_bulk_delete())) {
@@ -680,25 +680,25 @@ cleanup:
 
   if (table_list->is_json_duality_view()) {
     if (error < 0) {
-      my_ok(*thd, jdv_affected_rows);
+      my_ok(thd, jdv_affected_rows);
     }
     // For JSON duality view, event is already written to binlog.
     return error > 0;
   }
 
   if (!transactional_table && deleted_rows > 0)
-    thd->get_transaction()->mark_modified_non_trans_table(
+    thd.get_transaction()->mark_modified_non_trans_table(
         Transaction_ctx::STMT);
 
   /* See similar binlogging code in sql_update.cc, for comments */
   if ((error < 0) ||
-      thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+      thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
     if (mysql_bin_log.is_open()) {
       int errcode = 0;
       if (error < 0)
-        thd->clear_error();
+        thd.clear_error();
       else
-        errcode = query_error_code(*thd, killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
 
       /*
         [binlog]: As we don't allow the use of 'handler:delete_all_rows()' when
@@ -707,8 +707,8 @@ cleanup:
         delete specific rows which we might log row-based.
       */
       const int log_result =
-          thd->binlog_query(query_type, thd->query().str, thd->query().length,
-                            transactional_table, false, false, errcode);
+          thd.binlog_query(query_type, thd.query().str, thd.query().length,
+                           transactional_table, false, false, errcode);
 
       if (log_result) {
         error = 1;
@@ -716,9 +716,9 @@ cleanup:
     }
   }
   assert(transactional_table || deleted_rows == 0 ||
-         thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+         thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
   if (error < 0) {
-    my_ok(*thd, deleted_rows);
+    my_ok(thd, deleted_rows);
     DBUG_PRINT("info", ("%ld records deleted", (long)deleted_rows));
   }
   return error > 0;
@@ -957,7 +957,7 @@ bool Sql_cmd_delete::execute_inner(THD *thd) {
   return (multitable &&
           !lex->query_block->get_table_list()->is_json_duality_view())
              ? Sql_cmd_dml::execute_inner(thd)
-             : delete_from_single_table(thd);
+             : delete_from_single_table(*thd);
 }
 
 /***************************************************************************

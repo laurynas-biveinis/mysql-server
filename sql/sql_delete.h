@@ -57,7 +57,7 @@ class Sql_cmd_delete final : public Sql_cmd_dml {
   bool execute_inner(THD *thd) override;
 
  private:
-  bool delete_from_single_table(THD *thd);
+  bool delete_from_single_table(THD &thd);
 
   bool multitable;
   /**
