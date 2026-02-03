@@ -159,7 +159,7 @@ template <class RealIterator>
 class TimingIterator final : public RowIterator {
  public:
   template <class... Args>
-  TimingIterator(THD *thd, Args &&...args)
+  TimingIterator(THD &thd, Args &&...args)
       : RowIterator(thd), m_iterator(thd, std::forward<Args>(args)...) {}
 
  private:
@@ -221,9 +221,9 @@ class TimingIterator final : public RowIterator {
 // instantiations of iterators should go through this function.
 
 template <class RealIterator, class... Args>
-unique_ptr_destroy_only<RowIterator> NewIterator(THD *thd, MEM_ROOT *mem_root,
+unique_ptr_destroy_only<RowIterator> NewIterator(THD &thd, MEM_ROOT *mem_root,
                                                  Args &&...args) {
-  if (thd->lex->is_explain_analyze) {
+  if (thd.lex->is_explain_analyze) {
     return unique_ptr_destroy_only<RowIterator>(
         new (mem_root)
             TimingIterator<RealIterator>(thd, std::forward<Args>(args)...));

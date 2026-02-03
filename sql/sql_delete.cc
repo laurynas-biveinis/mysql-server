@@ -971,7 +971,7 @@ extern "C" int refpos_order_cmp(const void *arg, const void *a, const void *b) {
 }
 
 DeleteRowsIterator::DeleteRowsIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
     table_map tables_to_delete_from, table_map immediate_tables)
     : RowIterator(thd),
       m_source(std::move(source)),
@@ -979,11 +979,11 @@ DeleteRowsIterator::DeleteRowsIterator(
       m_tables_to_delete_from(tables_to_delete_from),
       m_immediate_tables(immediate_tables),
       // The old optimizer does not use hash join in DELETE statements.
-      m_hash_join_tables(thd->lex->using_hypergraph_optimizer()
+      m_hash_join_tables(thd.lex->using_hypergraph_optimizer()
                              ? GetHashJoinTables(join->root_access_path())
                              : 0),
-      m_tempfiles(thd->mem_root),
-      m_delayed_tables(thd->mem_root) {
+      m_tempfiles(thd.mem_root),
+      m_delayed_tables(thd.mem_root) {
   for (const Table_ref *tr = join->query_block->leaf_tables; tr != nullptr;
        tr = tr->next_leaf) {
     TABLE *const table = tr->table;

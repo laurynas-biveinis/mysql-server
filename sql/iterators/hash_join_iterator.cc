@@ -61,7 +61,7 @@ using hash_join_buffer::LoadImmutableStringIntoTableBuffers;
 static constexpr size_t kZeroKeyLengthHash = 2669509769;
 
 HashJoinIterator::HashJoinIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> build_input,
+    THD &thd, unique_ptr_destroy_only<RowIterator> build_input,
     const Prealloced_array<TABLE *, 4> &build_input_tables,
     double estimated_build_rows,
     unique_ptr_destroy_only<RowIterator> probe_input,
@@ -84,7 +84,7 @@ HashJoinIterator::HashJoinIterator(
       m_row_buffer(m_build_input_tables, join_conditions, max_memory_available),
       m_join_conditions(PSI_NOT_INSTRUMENTED, join_conditions.data(),
                         join_conditions.data() + join_conditions.size()),
-      m_chunk_files_on_disk(thd->mem_root),
+      m_chunk_files_on_disk(thd.mem_root),
       m_estimated_build_rows(estimated_build_rows),
       // For (LEFT)OUTER and ANTI-join we may have to return rows even if the
       // build input is empty. Therefore we check the probe input for emptiness
@@ -352,17 +352,17 @@ bool HashJoinIterator::DoInit() {
 // each join condition is concatenated together in the output buffer
 // "join_key_buffer". The function returns true if a SQL NULL value is found.
 static bool ConstructJoinKey(
-    THD *thd, const Prealloced_array<HashJoinCondition, 4> &join_conditions,
+    THD &thd, const Prealloced_array<HashJoinCondition, 4> &join_conditions,
     table_map tables_bitmap, String *join_key_buffer) {
   join_key_buffer->length(0);
   for (const HashJoinCondition &hash_join_condition : join_conditions) {
     if (hash_join_condition.join_condition()->append_join_key_for_hash_join(
-            thd, tables_bitmap, hash_join_condition, join_conditions.size() > 1,
+            &thd, tables_bitmap, hash_join_condition, join_conditions.size() > 1,
             join_key_buffer)) {
       // The join condition returned SQL NULL.
       return true;
     }
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   }
   return false;
 }
@@ -372,15 +372,15 @@ static bool ConstructJoinKey(
 // the input vector "chunks"; which chunk to use is decided by the hash value of
 // the join attribute.
 static bool WriteRowToChunk(
-    THD *thd, Mem_root_array<ChunkPair> *chunks, bool write_to_build_chunk,
+    THD &thd, Mem_root_array<ChunkPair> *chunks, bool write_to_build_chunk,
     const pack_rows::TableCollection &tables,
     const Prealloced_array<HashJoinCondition, 4> &join_conditions,
     bool row_has_match, bool store_row_with_null_in_join_key,
     String *join_key_and_row_buffer) {
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   const bool null_in_join_key = ConstructJoinKey(
       thd, join_conditions, tables.tables_bitmap(), join_key_and_row_buffer);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   if (null_in_join_key && !store_row_with_null_in_join_key) {
     // NULL values will never match in a inner join or a semijoin. The optimizer
@@ -426,7 +426,7 @@ bool HashJoinIterator::WriteBuildTableToChunkFiles() {
     assert(res == 0);
 
     m_build_input_tables.RequestRowId();
-    if (WriteRowToChunk(thd(), &m_chunk_files_on_disk,
+    if (WriteRowToChunk(*thd(), &m_chunk_files_on_disk,
                         /*write_to_build_chunk=*/true, m_build_input_tables,
                         m_join_conditions,
                         /*row_has_match=*/false,
@@ -934,7 +934,7 @@ void HashJoinIterator::LookupProbeRowInHashTable() {
   // Extract the join key from the probe input, and use that key as the lookup
   // key in the hash table.
   bool null_in_join_key = ConstructJoinKey(
-      thd(), m_join_conditions, m_probe_input_tables.tables_bitmap(),
+      *thd(), m_join_conditions, m_probe_input_tables.tables_bitmap(),
       &m_temporary_row_and_join_key_buffer);
 
   if (null_in_join_key) {
@@ -998,7 +998,7 @@ bool HashJoinIterator::WriteProbeRowToDiskIfApplicable() {
         // for left outer join and antijoin.
         const bool store_row_with_null_in_join_key =
             m_join_type == JoinType::OUTER || m_join_type == JoinType::ANTI;
-        if (WriteRowToChunk(thd(), &m_chunk_files_on_disk,
+        if (WriteRowToChunk(*thd(), &m_chunk_files_on_disk,
                             /*write_to_build_chunk=*/false,
                             m_probe_input_tables, m_join_conditions,
                             found_match, store_row_with_null_in_join_key,

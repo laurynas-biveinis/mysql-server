@@ -83,7 +83,7 @@ class RowIterator {
  public:
   // NOTE: Iterators should typically be instantiated using NewIterator,
   // in sql/iterators/timing_iterator.h.
-  explicit RowIterator(THD *thd) : m_thd(thd) {}
+  explicit RowIterator(THD &thd) : m_thd(&thd) {}
   virtual ~RowIterator() = default;
 
   RowIterator(const RowIterator &) = delete;
@@ -266,7 +266,7 @@ class RowIterator {
 
 class TableRowIterator : public RowIterator {
  public:
-  TableRowIterator(THD *thd, TABLE *table) : RowIterator(thd), m_table(table) {}
+  TableRowIterator(THD &thd, TABLE *table) : RowIterator(thd), m_table(table) {}
 
   void UnlockRow() override;
   void SetNullRowFlag(bool is_null_row) override;

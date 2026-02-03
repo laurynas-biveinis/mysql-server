@@ -195,7 +195,7 @@ int LimitOffsetIterator::DoRead() {
 }
 
 AggregateIterator::AggregateIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
     TableCollection tables, std::span<AccessPath *> single_row_index_lookups,
     bool rollup)
     : RowIterator(thd),
@@ -877,8 +877,8 @@ void reset_hash_map(hash_map_type *hash_map) {
 */
 class SpillState {
  public:
-  SpillState(THD *thd, MEM_ROOT *mem_root)
-      : m_thd(thd),
+  SpillState(THD &thd, MEM_ROOT *mem_root)
+      : m_thd(&thd),
         m_chunk_files(mem_root),
         m_row_counts(mem_root, HashJoinIterator::kMaxChunks) {}
 
@@ -1004,7 +1004,7 @@ class SpillState {
                              the specified chunk to the materialized tmp table
     @returns true if error, else false
   */
-  bool write_HF(THD *thd, size_t set, size_t chunk_idx,
+  bool write_HF(THD &thd, size_t set, size_t chunk_idx,
                 const Operands &operands, ha_rows *stored_rows);
   /**
     Write the contents of the final generation of HD chunks to the materialized
@@ -1018,7 +1018,7 @@ class SpillState {
                               rows
     @returns true on error, else false.
    */
-  bool write_completed_HFs(THD *thd, const Operands &operands,
+  bool write_completed_HFs(THD &thd, const Operands &operands,
                            ha_rows *stored_rows);  // 5.
 
   /**
@@ -1031,7 +1031,7 @@ class SpillState {
     @param [out] stored_rows  Will be updated with the written rows
     @returns true on error
    */
-  bool write_partially_completed_HFs(THD *thd, const Operands &operands,
+  bool write_partially_completed_HFs(THD &thd, const Operands &operands,
                                      ha_rows *stored_rows);
 
  private:
@@ -1294,7 +1294,7 @@ class MaterializeIterator final : public TableRowIterator {
       query_blocks_to_materialize should contain only one member, with the same
       join.
    */
-  MaterializeIterator(THD *thd, Operands operands,
+  MaterializeIterator(THD &thd, Operands operands,
                       const MaterializePathParameters *path_params,
                       unique_ptr_destroy_only<RowIterator> table_iterator,
                       JOIN *join);
@@ -1477,7 +1477,7 @@ class MaterializeIterator final : public TableRowIterator {
 
 template <typename Profiler>
 MaterializeIterator<Profiler>::MaterializeIterator(
-    THD *thd, Operands operands, const MaterializePathParameters *path_params,
+    THD &thd, Operands operands, const MaterializePathParameters *path_params,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join)
     : TableRowIterator(thd, path_params->table),
       m_operands(std::move(operands)),
@@ -1489,11 +1489,11 @@ MaterializeIterator<Profiler>::MaterializeIterator(
       m_rematerialize(path_params->rematerialize),
       m_reject_multiple_rows(path_params->reject_multiple_rows),
       m_limit_rows(path_params->limit_rows),
-      m_invalidators(thd->mem_root),
+      m_invalidators(thd.mem_root),
       m_use_hash_map(
           !table()->is_union_or_table() &&
-          thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS)),
-      m_spill_state(thd, thd->mem_root) {
+          thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS)),
+      m_spill_state(thd, thd.mem_root) {
   assert(m_limit_rows == HA_POS_ERROR /* EXCEPT, INTERCEPT */ ||
          path_params->table->is_union_or_table());
   if (m_ref_slice != -1) {
@@ -1915,14 +1915,14 @@ bool MaterializeIterator<Profiler>::materialize_hash_map(
       // normal (no longer hashing) processing of left operand rows.  Right
       // operand(s) are then processed as normal.
       //
-      if (m_spill_state.write_partially_completed_HFs(thd(), m_operands,
-                                                      stored_rows))
+      if (m_spill_state.write_partially_completed_HFs(*thd(), m_operands,
+                                                       stored_rows))
         return true;
       // Next, write the de-duplicated rows in in-memory hash table, case c)
     } else {
       // b) Read finished HF chunks and write them, nothing remains in in-memory
       // hash table, so we can return when this is done
-      return m_spill_state.write_completed_HFs(thd(), m_operands, stored_rows);
+      return m_spill_state.write_completed_HFs(*thd(), m_operands, stored_rows);
     }
   }
 
@@ -3348,7 +3348,7 @@ bool SpillState::reset_for_spill_handling() {
   return false;
 }
 
-bool SpillState::write_HF(THD *thd, size_t set, size_t chunk_idx,
+bool SpillState::write_HF(THD &thd, size_t set, size_t chunk_idx,
                           const Operands &operands, ha_rows *stored_rows) {
   for (size_t rowno = 0; rowno < m_row_counts[chunk_idx][set].HF_count;
        rowno++) {
@@ -3374,7 +3374,7 @@ bool SpillState::write_HF(THD *thd, size_t set, size_t chunk_idx,
     } else {
       // create_ondisk_from_heap will generate error if needed.
       assert(!m_materialized_table->file->is_ignorable_error(error));
-      if (create_ondisk_from_heap(*thd, m_materialized_table, error,
+      if (create_ondisk_from_heap(thd, m_materialized_table, error,
                                   /*insert_last_record=*/true,
                                   /*ignore_last_dup=*/true, nullptr))
         return true; /* purecov: inspected */
@@ -3400,7 +3400,7 @@ bool SpillState::write_HF(THD *thd, size_t set, size_t chunk_idx,
   return false;
 }
 
-bool SpillState::write_partially_completed_HFs(THD *thd,
+bool SpillState::write_partially_completed_HFs(THD &thd,
                                                const Operands &operands,
                                                ha_rows *stored_rows) {
   // State when secondary overflow occurred when making 2. generation HF chunks
@@ -3472,7 +3472,7 @@ bool SpillState::write_partially_completed_HFs(THD *thd,
   return false;
 }
 
-bool SpillState::write_completed_HFs(THD *thd, const Operands &operands,
+bool SpillState::write_completed_HFs(THD &thd, const Operands &operands,
                                      ha_rows *stored_rows) {
   // Write >= 2. generation finished chunk files
   for (size_t set = 0; set < m_no_of_chunk_file_sets; set++) {
@@ -3741,13 +3741,13 @@ int SpillState::read_next_row_secondary_overflow() {
 }
 
 RowIterator *materialize_iterator::CreateIterator(
-    THD *thd, Mem_root_array<Operand> operands,
+    THD &thd, Mem_root_array<Operand> operands,
     const MaterializePathParameters *path_params,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join) {
-  if (thd->lex->is_explain_analyze) {
-    RowIterator *const table_iter_ptr = table_iterator.get();
+  if (thd.lex->is_explain_analyze) {
+    auto *const table_iter_ptr = table_iterator.get();
 
-    auto iter = new (thd->mem_root) MaterializeIterator<IteratorProfilerImpl>(
+    auto *iter = new (thd.mem_root) MaterializeIterator<IteratorProfilerImpl>(
         thd, std::move(operands), path_params, std::move(table_iterator), join);
 
     /*
@@ -3758,13 +3758,13 @@ RowIterator *materialize_iterator::CreateIterator(
     table_iter_ptr->SetOverrideProfiler(iter->GetTableIterProfiler());
     return iter;
   } else {
-    return new (thd->mem_root) MaterializeIterator<DummyIteratorProfiler>(
+    return new (thd.mem_root) MaterializeIterator<DummyIteratorProfiler>(
         thd, std::move(operands), path_params, std::move(table_iterator), join);
   }
 }
 
 StreamingIterator::StreamingIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
+    THD &thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
     Temp_table_param *temp_table_param, TABLE *table, bool provide_rowid,
     JOIN *join, int ref_slice)
     : TableRowIterator(thd, table),
@@ -3787,7 +3787,7 @@ StreamingIterator::StreamingIterator(
     }
     if (table->file->ref == nullptr) {
       table->file->ref =
-          pointer_cast<uchar *>(thd->mem_calloc(table->file->ref_length));
+          pointer_cast<uchar *>(thd.mem_calloc(table->file->ref_length));
     }
   }
 }
@@ -3856,7 +3856,7 @@ template <typename Profiler>
 class TemptableAggregateIterator final : public TableRowIterator {
  public:
   TemptableAggregateIterator(
-      THD *thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
+      THD &thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
       Temp_table_param *temp_table_param, TABLE *table,
       unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join,
       int ref_slice);
@@ -3940,7 +3940,7 @@ bool TemptableAggregateIterator<Profiler>::move_table_to_disk(int error_code,
 
 template <typename Profiler>
 TemptableAggregateIterator<Profiler>::TemptableAggregateIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
+    THD &thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
     Temp_table_param *temp_table_param, TABLE *table,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join,
     int ref_slice)
@@ -4199,15 +4199,15 @@ int TemptableAggregateIterator<Profiler>::DoRead() {
 }
 
 RowIterator *temptable_aggregate_iterator::CreateIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
+    THD &thd, unique_ptr_destroy_only<RowIterator> subquery_iterator,
     Temp_table_param *temp_table_param, TABLE *table,
     unique_ptr_destroy_only<RowIterator> table_iterator, JOIN *join,
     int ref_slice) {
-  if (thd->lex->is_explain_analyze) {
-    RowIterator *const table_iter_ptr = table_iterator.get();
+  if (thd.lex->is_explain_analyze) {
+    auto *const table_iter_ptr = table_iterator.get();
 
-    auto iter =
-        new (thd->mem_root) TemptableAggregateIterator<IteratorProfilerImpl>(
+    auto *iter =
+        new (thd.mem_root) TemptableAggregateIterator<IteratorProfilerImpl>(
             thd, std::move(subquery_iterator), temp_table_param, table,
             std::move(table_iterator), join, ref_slice);
 
@@ -4219,7 +4219,7 @@ RowIterator *temptable_aggregate_iterator::CreateIterator(
     table_iter_ptr->SetOverrideProfiler(iter->GetTableIterProfiler());
     return iter;
   } else {
-    return new (thd->mem_root)
+    return new (thd.mem_root)
         TemptableAggregateIterator<DummyIteratorProfiler>(
             thd, std::move(subquery_iterator), temp_table_param, table,
             std::move(table_iterator), join, ref_slice);
@@ -4227,7 +4227,7 @@ RowIterator *temptable_aggregate_iterator::CreateIterator(
 }
 
 MaterializedTableFunctionIterator::MaterializedTableFunctionIterator(
-    THD *thd, Table_function *table_function, TABLE *table,
+    THD &thd, Table_function *table_function, TABLE *table,
     unique_ptr_destroy_only<RowIterator> table_iterator)
     : TableRowIterator(thd, table),
       m_table_iterator(std::move(table_iterator)),
@@ -4246,7 +4246,7 @@ bool MaterializedTableFunctionIterator::DoInit() {
   return m_table_iterator->Init();
 }
 
-WeedoutIterator::WeedoutIterator(THD *thd,
+WeedoutIterator::WeedoutIterator(THD &thd,
                                  unique_ptr_destroy_only<RowIterator> source,
                                  SJ_TMP_TABLE *sj,
                                  table_map tables_to_get_rowid_for)
@@ -4308,13 +4308,13 @@ int WeedoutIterator::DoRead() {
 }
 
 RemoveDuplicatesIterator::RemoveDuplicatesIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source, JOIN *join,
     std::span<Item *> group_items)
     : RowIterator(thd), m_source(std::move(source)) {
-  m_caches = Bounds_checked_array<Cached_item *>::Alloc(thd->mem_root,
+  m_caches = Bounds_checked_array<Cached_item *>::Alloc(thd.mem_root,
                                                         group_items.size());
   for (size_t i = 0; i < group_items.size(); ++i) {
-    m_caches[i] = new_Cached_item(*thd, group_items[i]);
+    m_caches[i] = new_Cached_item(thd, group_items[i]);
     join->semijoin_deduplication_fields.push_back(m_caches[i]);
   }
 }
@@ -4352,13 +4352,13 @@ int RemoveDuplicatesIterator::DoRead() {
 }
 
 RemoveDuplicatesOnIndexIterator::RemoveDuplicatesOnIndexIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source, const TABLE *table,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source, const TABLE *table,
     KEY *key, size_t key_len)
     : RowIterator(thd),
       m_source(std::move(source)),
       m_table(table),
       m_key(key),
-      m_key_buf(new(thd->mem_root) uchar[key_len]),
+      m_key_buf(new (thd.mem_root) uchar[key_len]),
       m_key_len(key_len) {}
 
 bool RemoveDuplicatesOnIndexIterator::DoInit() {
@@ -4393,7 +4393,7 @@ int RemoveDuplicatesOnIndexIterator::DoRead() {
 
 NestedLoopSemiJoinWithDuplicateRemovalIterator::
     NestedLoopSemiJoinWithDuplicateRemovalIterator(
-        THD *thd, unique_ptr_destroy_only<RowIterator> source_outer,
+        THD &thd, unique_ptr_destroy_only<RowIterator> source_outer,
         unique_ptr_destroy_only<RowIterator> source_inner, const TABLE *table,
         KEY *key, size_t key_len)
     : RowIterator(thd),
@@ -4401,7 +4401,7 @@ NestedLoopSemiJoinWithDuplicateRemovalIterator::
       m_source_inner(std::move(source_inner)),
       m_table_outer(table),
       m_key(key),
-      m_key_buf(new(thd->mem_root) uchar[key_len]),
+      m_key_buf(new (thd.mem_root) uchar[key_len]),
       m_key_len(key_len) {
   assert(m_source_outer != nullptr);
   assert(m_source_inner != nullptr);
@@ -4473,7 +4473,7 @@ int NestedLoopSemiJoinWithDuplicateRemovalIterator::DoRead() {
 
 MaterializeInformationSchemaTableIterator::
     MaterializeInformationSchemaTableIterator(
-        THD *thd, unique_ptr_destroy_only<RowIterator> table_iterator,
+        THD &thd, unique_ptr_destroy_only<RowIterator> table_iterator,
         Table_ref *table_list, Item *condition)
     : RowIterator(thd),
       m_table_iterator(std::move(table_iterator)),
@@ -4498,7 +4498,7 @@ bool MaterializeInformationSchemaTableIterator::DoInit() {
 }
 
 AppendIterator::AppendIterator(
-    THD *thd, std::vector<unique_ptr_destroy_only<RowIterator>> &&sub_iterators)
+    THD &thd, std::vector<unique_ptr_destroy_only<RowIterator>> &&sub_iterators)
     : RowIterator(thd), m_sub_iterators(std::move(sub_iterators)) {
   assert(!m_sub_iterators.empty());
 }

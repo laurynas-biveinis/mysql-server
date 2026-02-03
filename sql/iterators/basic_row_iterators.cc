@@ -56,7 +56,7 @@ using std::string;
 using std::vector;
 
 template <bool Reverse>
-IndexScanIterator<Reverse>::IndexScanIterator(THD *thd, TABLE *table, int idx,
+IndexScanIterator<Reverse>::IndexScanIterator(THD &thd, TABLE *table, int idx,
                                               bool use_order,
                                               double expected_rows,
                                               ha_rows *examined_rows)
@@ -134,7 +134,7 @@ int IndexScanIterator<true>::DoRead() {  // Backward read.
 template class IndexScanIterator<true>;
 template class IndexScanIterator<false>;
 
-IndexDistanceScanIterator::IndexDistanceScanIterator(THD *thd, TABLE *table,
+IndexDistanceScanIterator::IndexDistanceScanIterator(THD &thd, TABLE *table,
                                                      int idx,
                                                      QUICK_RANGE *query_mbr,
                                                      double expected_rows,
@@ -233,7 +233,7 @@ void TableRowIterator::EndPSIBatchModeIfStarted() {
   m_table->file->end_psi_batch_mode_if_started();
 }
 
-TableScanIterator::TableScanIterator(THD *thd, TABLE *table,
+TableScanIterator::TableScanIterator(THD &thd, TABLE *table,
                                      double expected_rows,
                                      ha_rows *examined_rows)
     : TableRowIterator(thd, table),
@@ -335,7 +335,7 @@ int TableScanIterator::DoRead() {
   return 0;
 }
 
-ZeroRowsIterator::ZeroRowsIterator(THD *thd,
+ZeroRowsIterator::ZeroRowsIterator(THD &thd,
                                    Mem_root_array<TABLE *> pruned_tables)
     : RowIterator(thd), m_pruned_tables(std::move(pruned_tables)) {}
 
@@ -350,7 +350,7 @@ void ZeroRowsIterator::SetNullRowFlag(bool is_null_row) {
   }
 }
 
-FollowTailIterator::FollowTailIterator(THD *thd, TABLE *table,
+FollowTailIterator::FollowTailIterator(THD &thd, TABLE *table,
                                        double expected_rows,
                                        ha_rows *examined_rows)
     : TableRowIterator(thd, table),

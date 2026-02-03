@@ -40,7 +40,7 @@ struct TABLE;
 /// An iterator that deletes all rows returned by its child iterator.
 class DeleteRowsIterator final : public RowIterator {
  public:
-  DeleteRowsIterator(THD *thd, unique_ptr_destroy_only<RowIterator> source,
+  DeleteRowsIterator(THD &thd, unique_ptr_destroy_only<RowIterator> source,
                      JOIN *join, table_map tables_to_delete_from,
                      table_map immediate_tables);
   void StartPSIBatchMode() override { m_source->StartPSIBatchMode(); }

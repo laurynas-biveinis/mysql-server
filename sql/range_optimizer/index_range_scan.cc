@@ -55,7 +55,7 @@
 #include "template_utils.h"
 
 IndexRangeScanIterator::IndexRangeScanIterator(
-    THD *thd, TABLE *table_arg, ha_rows *examined_rows, double expected_rows,
+    THD &thd, TABLE *table_arg, ha_rows *examined_rows, double expected_rows,
     uint key_nr, bool need_rows_in_rowid_order, bool reuse_handler,
     MEM_ROOT *return_mem_root, uint mrr_flags, uint mrr_buf_size,
     Bounds_checked_array<QUICK_RANGE *> ranges_arg)

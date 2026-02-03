@@ -69,7 +69,7 @@ static size_t BytesNeededForMatchFlags(size_t rows) {
 }
 
 BKAIterator::BKAIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> outer_input,
+    THD &thd, unique_ptr_destroy_only<RowIterator> outer_input,
     const Prealloced_array<TABLE *, 4> &outer_input_tables,
     unique_ptr_destroy_only<RowIterator> inner_input,
     size_t max_memory_available, size_t mrr_bytes_needed_for_single_inner_row,
@@ -326,7 +326,7 @@ int BKAIterator::DoRead() {
 }
 
 MultiRangeRowIterator::MultiRangeRowIterator(
-    THD *thd, TABLE *table, Index_lookup *ref, int mrr_flags,
+    THD &thd, TABLE *table, Index_lookup *ref, int mrr_flags,
     JoinType join_type, const Prealloced_array<TABLE *, 4> &outer_input_tables,
     bool store_rowids, table_map tables_to_get_rowid_for)
     : TableRowIterator(thd, table),

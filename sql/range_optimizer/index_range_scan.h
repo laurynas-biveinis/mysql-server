@@ -110,7 +110,7 @@ class IndexRangeScanIterator : public RowIDCapableRowIterator {
   bool init_ror_merged_scan();
 
  public:
-  IndexRangeScanIterator(THD *thd, TABLE *table, ha_rows *examined_rows,
+  IndexRangeScanIterator(THD &thd, TABLE *table, ha_rows *examined_rows,
                          double expected_rows, uint index_arg,
                          bool need_rows_in_rowid_order, bool reuse_handler,
                          MEM_ROOT *return_mem_root, uint mrr_flags,

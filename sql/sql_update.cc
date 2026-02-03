@@ -824,7 +824,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
         }
 
         iterator = NewIterator<SortFileIndirectIterator>(
-            &thd, thd.mem_root, Mem_root_array<TABLE *>{table}, tempfile,
+            thd, thd.mem_root, Mem_root_array<TABLE *>{table}, tempfile,
             /*ignore_not_found_rows=*/false, /*has_null_flags=*/false,
             /*examined_rows=*/nullptr);
         if (iterator->Init()) return true;
@@ -3151,7 +3151,7 @@ bool FinalizeOptimizationForUpdate(JOIN *join) {
 }
 
 UpdateRowsIterator::UpdateRowsIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source,
     TABLE *outermost_table, TABLE *immediate_table, Table_ref *update_tables,
     TABLE **tmp_tables, Copy_field *copy_fields,
     List<TABLE> unupdated_check_opt_tables, COPY_INFO **update_operations,
@@ -3181,7 +3181,7 @@ unique_ptr_destroy_only<RowIterator> CreateUpdateRowsIterator(
 unique_ptr_destroy_only<RowIterator> Query_result_update::create_iterator(
     THD *thd, MEM_ROOT *mem_root, unique_ptr_destroy_only<RowIterator> source) {
   return NewIterator<UpdateRowsIterator>(
-      thd, mem_root, std::move(source), main_table, table_to_update,
+      *thd, mem_root, std::move(source), main_table, table_to_update,
       update_tables, tmp_tables, copy_field, unupdated_check_opt_tables,
       update_operations, fields_for_table, values_for_table,
       // The old optimizer does not use hash join in UPDATE statements.

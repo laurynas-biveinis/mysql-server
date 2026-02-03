@@ -54,7 +54,7 @@
 #include "sql_string.h"
 
 IndexMergeIterator::IndexMergeIterator(
-    THD *thd, MEM_ROOT *return_mem_root, TABLE *table,
+    THD &thd, MEM_ROOT *return_mem_root, TABLE *table,
     unique_ptr_destroy_only<RowIterator> pk_quick_select,
     Mem_root_array<unique_ptr_destroy_only<RowIterator>> children)
     : TableRowIterator(thd, table),

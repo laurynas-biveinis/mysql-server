@@ -78,7 +78,7 @@
     min_max_ranges     Ranges to scan for the MIN/MAX key part
  */
 GroupIndexSkipScanIterator::GroupIndexSkipScanIterator(
-    THD *thd, TABLE *table, const Mem_root_array<Item_sum *> *min_functions,
+    THD &thd, TABLE *table, const Mem_root_array<Item_sum *> *min_functions,
     const Mem_root_array<Item_sum *> *max_functions, bool have_agg_distinct,
     KEY_PART_INFO *min_max_arg_part, uint group_prefix_len,
     uint group_key_parts, uint real_key_parts_arg, uint max_used_key_length_arg,

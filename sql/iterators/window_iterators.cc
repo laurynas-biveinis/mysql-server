@@ -1531,7 +1531,7 @@ bool process_buffered_windowing_record(THD &thd, Temp_table_param *param,
 
 }  // namespace
 
-WindowIterator::WindowIterator(THD *thd,
+WindowIterator::WindowIterator(THD &thd,
                                unique_ptr_destroy_only<RowIterator> source,
                                Temp_table_param *temp_table_param, JOIN *join,
                                int output_slice)
@@ -1580,7 +1580,7 @@ int WindowIterator::DoRead() {
 }
 
 BufferingWindowIterator::BufferingWindowIterator(
-    THD *thd, unique_ptr_destroy_only<RowIterator> source,
+    THD &thd, unique_ptr_destroy_only<RowIterator> source,
     Temp_table_param *temp_table_param, JOIN *join, int output_slice)
     : RowIterator(thd),
       m_source(std::move(source)),

@@ -113,7 +113,7 @@ class BKAIterator final : public RowIterator {
       provide input to this iterator.
     @param join_type What kind of join we are executing.
    */
-  BKAIterator(THD *thd, unique_ptr_destroy_only<RowIterator> outer_input,
+  BKAIterator(THD &thd, unique_ptr_destroy_only<RowIterator> outer_input,
               const Prealloced_array<TABLE *, 4> &outer_input_tables,
               unique_ptr_destroy_only<RowIterator> inner_input,
               size_t max_memory_available,
@@ -289,7 +289,7 @@ class MultiRangeRowIterator final : public TableRowIterator {
       will make sure that table has the correct row ID already present
       after Read().
    */
-  MultiRangeRowIterator(THD *thd, TABLE *table, Index_lookup *ref,
+  MultiRangeRowIterator(THD &thd, TABLE *table, Index_lookup *ref,
                         int mrr_flags, JoinType join_type,
                         const Prealloced_array<TABLE *, 4> &outer_input_tables,
                         bool store_rowids, table_map tables_to_get_rowid_for);

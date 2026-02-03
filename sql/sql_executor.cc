@@ -4950,7 +4950,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
       my_b_inited(table->unique_result.io_cache)) {
     DBUG_PRINT("info", ("using SortFileIndirectIterator"));
     iterator = NewIterator<SortFileIndirectIterator>(
-        &thd, thd.mem_root, Mem_root_array<TABLE *>{table},
+        thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         table->unique_result.io_cache, ignore_not_found_rows,
         /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
@@ -4964,7 +4964,7 @@ unique_ptr_destroy_only<RowIterator> init_table_iterator(
     assert(!table->unique_result.sorted_result_in_fsbuf);
     DBUG_PRINT("info", ("using SortBufferIndirectIterator (unique)"));
     iterator = NewIterator<SortBufferIndirectIterator>(
-        &thd, thd.mem_root, Mem_root_array<TABLE *>{table},
+        thd, thd.mem_root, Mem_root_array<TABLE *>{table},
         &table->unique_result, ignore_not_found_rows, /*has_null_flags=*/false,
         /*examined_rows=*/nullptr);
   } else {

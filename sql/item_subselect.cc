@@ -3917,7 +3917,7 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
       // Index must be closed before starting to scan.
       if (table->file->inited) table->file->ha_index_or_rnd_end();
 
-      TableScanIterator scan(thd, table, /*expected_rows=*/-1.0,
+      TableScanIterator scan(*thd, table, /*expected_rows=*/-1.0,
                              /*examined_rows=*/nullptr);
       const int ret = scan.Read();
       if (ret == 1 || thd->is_error()) {

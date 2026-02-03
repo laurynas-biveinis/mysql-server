@@ -63,7 +63,7 @@ struct MY_BITMAP;
 class RowIDIntersectionIterator final : public RowIDCapableRowIterator {
  public:
   RowIDIntersectionIterator(
-      THD *thd, MEM_ROOT *return_mem_root, TABLE *table_arg,
+      THD &thd, MEM_ROOT *return_mem_root, TABLE *table_arg,
       bool retrieve_full_rows, bool need_rows_in_rowid_order,
       Mem_root_array<unique_ptr_destroy_only<RowIterator>> children,
       unique_ptr_destroy_only<RowIterator> cpk_child);
@@ -171,7 +171,7 @@ struct Quick_ror_union_less {
 class RowIDUnionIterator final : public TableRowIterator {
  public:
   RowIDUnionIterator(
-      THD *thd, MEM_ROOT *return_mem_root, TABLE *table,
+      THD &thd, MEM_ROOT *return_mem_root, TABLE *table,
       Mem_root_array<unique_ptr_destroy_only<RowIterator>> children);
   ~RowIDUnionIterator() override;
 
