@@ -2235,7 +2235,7 @@ bool check_access(THD &thd, Access_bitmask want_access, const char *db,
     if (!(sctx->check_access(SELECT_ACL, db_name))) {
       if (db && (!thd.db().str || db_is_pattern || strcmp(db, thd.db().str))) {
         db_access =
-            sctx->check_db_level_access(&thd, db, strlen(db), db_is_pattern);
+            sctx->check_db_level_access(thd, db, strlen(db), db_is_pattern);
       } else {
         /* get access for current db */
         db_access = sctx->current_db_access();
@@ -2276,7 +2276,7 @@ bool check_access(THD &thd, Access_bitmask want_access, const char *db,
   }
 
   if (db && (!thd.db().str || db_is_pattern || strcmp(db, thd.db().str)))
-    db_access = sctx->check_db_level_access(&thd, db, strlen(db), db_is_pattern);
+    db_access = sctx->check_db_level_access(thd, db, strlen(db), db_is_pattern);
   else
     db_access = sctx->current_db_access();
   DBUG_PRINT("info", ("db_access: %" PRIu32 "  want_access: %" PRIu32,
@@ -2470,7 +2470,7 @@ bool is_granted_table_access(THD &thd, Access_bitmask required_acl,
   const char *db_name = table->get_db_name();
   Security_context *sctx = thd.security_context();
   Access_bitmask db_acl =
-      sctx->check_db_level_access(&thd, db_name, strlen(db_name));
+      sctx->check_db_level_access(thd, db_name, strlen(db_name));
   if (thd.security_context()->get_active_roles()->size() != 0) {
     /* Check privilege against the role privilege cache */
     const Access_bitmask global_acl =
@@ -5570,7 +5570,7 @@ void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
                       (unsigned long)sctx->get_active_roles()->size()));
   const std::string db_name = db ? db : "";
   const LEX_CSTRING str_db = {db, strlen(db)};
-  Access_bitmask db_access = sctx->check_db_level_access(&thd, db, strlen(db));
+  Access_bitmask db_access = sctx->check_db_level_access(thd, db, strlen(db));
   if (sctx->get_active_roles()->size() > 0) {
     /* global privileges */
     grant->privilege = sctx->master_access(db_name);

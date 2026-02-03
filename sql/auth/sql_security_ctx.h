@@ -93,13 +93,13 @@ class Security_context {
   void get_active_roles(THD &, List<LEX_USER> &);
   void checkout_access_maps(void);
   Access_bitmask db_acl(LEX_CSTRING db, bool use_pattern_scan = true) const;
-  static Access_bitmask check_db_level_access(THD *thd,
+  static Access_bitmask check_db_level_access(THD &thd,
                                               const Security_context *sctx,
                                               const char *host, const char *ip,
                                               const char *user, const char *db,
                                               size_t db_len,
                                               bool db_is_pattern = false);
-  Access_bitmask check_db_level_access(THD *thd, const char *db, size_t db_len,
+  Access_bitmask check_db_level_access(THD &thd, const char *db, size_t db_len,
                                        bool db_is_pattern = false) const;
   Access_bitmask procedure_acl(LEX_CSTRING db, LEX_CSTRING procedure_name);
   Access_bitmask function_acl(LEX_CSTRING db, LEX_CSTRING procedure_name);

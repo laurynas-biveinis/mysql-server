@@ -1292,7 +1292,7 @@ bool mysqld_show_create_db(THD &thd, char *dbname,
   else
     db_access =
         (Security_context::check_db_level_access(
-             &thd, dbname ? sctx : nullptr, sctx->host().str, sctx->ip().str,
+             thd, dbname ? sctx : nullptr, sctx->host().str, sctx->ip().str,
              sctx->priv_user().str, dbname, strlen(dbname)) |
          sctx->master_access(dbname ? dbname : ""));
   if (!(db_access & DB_OP_ACLS) && check_grant_db(thd, dbname, true)) {

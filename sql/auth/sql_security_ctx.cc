@@ -552,7 +552,7 @@ Access_bitmask Security_context::db_acl(LEX_CSTRING db,
 */
 
 Access_bitmask Security_context::check_db_level_access(
-    THD *thd, const Security_context *sctx, const char *host, const char *ip,
+    THD &thd, const Security_context *sctx, const char *host, const char *ip,
     const char *user, const char *db, size_t db_len, bool db_is_pattern) {
   Access_bitmask db_access;
   if (sctx && sctx->get_num_active_roles()) {
@@ -561,7 +561,7 @@ Access_bitmask Security_context::check_db_level_access(
                         "ACL: %" PRIu32,
                         db, db_access));
   } else {
-    db_access = acl_get(*thd, host, ip, user, db, db_is_pattern);
+    db_access = acl_get(thd, host, ip, user, db, db_is_pattern);
   }
   return db_access;
 }
@@ -579,7 +579,7 @@ Access_bitmask Security_context::check_db_level_access(
 */
 
 Access_bitmask Security_context::check_db_level_access(
-    THD *thd, const char *db, size_t db_len, bool db_is_pattern) const {
+    THD &thd, const char *db, size_t db_len, bool db_is_pattern) const {
   return check_db_level_access(thd, this, m_host.ptr(), m_ip.ptr(), m_priv_user,
                                db, db_len, db_is_pattern);
 }

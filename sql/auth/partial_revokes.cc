@@ -878,7 +878,7 @@ void DB_restrictions_aggregator::aggregate_restrictions(
 Access_bitmask DB_restrictions_aggregator::get_grantee_db_access(
     const std::string &db_name) const {
   return Security_context::check_db_level_access(
-      current_thd, m_sctx, m_grantee.host().c_str(),
+      *current_thd, m_sctx, m_grantee.host().c_str(),
       m_sctx ? m_sctx->ip().str : m_grantee.host().c_str(),
       m_grantee.user().c_str(), db_name.c_str(), db_name.length());
 }
