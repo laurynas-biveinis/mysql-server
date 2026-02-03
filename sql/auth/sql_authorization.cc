@@ -333,7 +333,7 @@ bool Grant_validator::validate_and_process_grant_as() {
   if (user == nullptr) return mask_and_return_error();
 
   /* Change security context */
-  if (m_security_context.change_security_context(m_thd, user->user, user->host,
+  if (m_security_context.change_security_context(*m_thd, user->user, user->host,
                                                  nullptr, &m_backup, true))
     return mask_and_return_error();
 

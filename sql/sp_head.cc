@@ -2637,7 +2637,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
     It means, that trigger can't never be NOT-SUID.
   */
   assert(m_chistics->suid != SP_IS_NOT_SUID);
-  if (m_security_ctx.change_security_context(&thd, definer_user, definer_host,
+  if (m_security_ctx.change_security_context(thd, definer_user, definer_host,
                                              m_db.str, &save_ctx))
     return true;
 
@@ -3679,7 +3679,7 @@ bool sp_head::set_security_ctx(THD &thd, Security_context **save_ctx) {
   const LEX_CSTRING definer_host = {m_definer_host.str, m_definer_host.length};
 
   if (m_chistics->suid != SP_IS_NOT_SUID &&
-      m_security_ctx.change_security_context(&thd, definer_user, definer_host,
+      m_security_ctx.change_security_context(thd, definer_user, definer_host,
                                              m_db.str, save_ctx)) {
     return true;
   }

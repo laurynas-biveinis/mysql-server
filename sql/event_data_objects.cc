@@ -1043,7 +1043,7 @@ bool Event_job_data::execute(THD &thd, bool drop) {
 
   lex_start(thd);
 
-  if (event_sctx.change_security_context(&thd, m_definer_user, m_definer_host,
+  if (event_sctx.change_security_context(thd, m_definer_user, m_definer_host,
                                          m_schema_name.str, &save_sctx)) {
     LogErr(ERROR_LEVEL, ER_EVENT_EXECUTION_FAILED_CANT_AUTHENTICATE_USER,
            m_definer.str, m_schema_name.str, m_event_name.str);

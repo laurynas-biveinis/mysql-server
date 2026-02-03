@@ -279,7 +279,7 @@ void Security_context::copy_security_ctx(const Security_context &src_sctx) {
 */
 
 bool Security_context::change_security_context(
-    THD *thd, const LEX_CSTRING &definer_user, const LEX_CSTRING &definer_host,
+    THD &thd, const LEX_CSTRING &definer_user, const LEX_CSTRING &definer_host,
     const char *db, Security_context **backup, bool force) {
   bool needs_change;
 
@@ -289,17 +289,17 @@ bool Security_context::change_security_context(
 
   *backup = nullptr;
   needs_change =
-      (strcmp(definer_user.str, thd->security_context()->priv_user().str) ||
+      (strcmp(definer_user.str, thd.security_context()->priv_user().str) ||
        my_strcasecmp(system_charset_info, definer_host.str,
-                     thd->security_context()->priv_host().str));
+                     thd.security_context()->priv_host().str));
   if (needs_change || force) {
-    if (acl_getroot(*thd, this, definer_user.str, definer_host.str,
+    if (acl_getroot(thd, this, definer_user.str, definer_host.str,
                     definer_host.str, db)) {
       my_error(ER_NO_SUCH_USER, MYF(0), definer_user.str, definer_host.str);
       return true;
     }
-    *backup = thd->security_context();
-    thd->set_security_context(this);
+    *backup = thd.security_context();
+    thd.set_security_context(this);
   }
 
   return false;

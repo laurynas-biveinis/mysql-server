@@ -2950,7 +2950,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
       current_user = thd.lex->definer->user;
     }
     if (is_acl_user(thd, current_host.str, current_user.str)) {
-      security_context.change_security_context(&thd, current_user, current_host,
+      security_context.change_security_context(thd, current_user, current_host,
                                                db_name, &backup);
       restore_backup_context = true;
     }

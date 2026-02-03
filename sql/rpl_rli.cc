@@ -3419,7 +3419,7 @@ Applier_security_context_guard::Applier_security_context_guard(
     LEX_CSTRING hostname{host.c_str(), host.length()};
 
     if (this->m_applier_security_ctx.change_security_context(
-            const_cast<THD *>(this->m_thd), username, hostname, nullptr,
+            *const_cast<THD *>(this->m_thd), username, hostname, nullptr,
             &this->m_previous)) {
       return;
     }
