@@ -303,7 +303,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   // Set up the GROUP BY clause
   int all_fields_count = fields.size();
-  if (group_list.elements && setup_group(thd)) return true;
+  if (group_list.elements && setup_group(*thd)) return true;
   hidden_group_field_count = fields.size() - all_fields_count;
 
   // Allow local set functions in HAVING and ORDER BY
@@ -459,7 +459,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   bool added_new_sum_funcs = fields.size() > fields_cnt;
 
   if (order_list.elements) {
-    if (setup_order_final(thd)) return true; /* purecov: inspected */
+    if (setup_order_final(*thd)) return true; /* purecov: inspected */
     added_new_sum_funcs = true;
   }
 
@@ -4583,7 +4583,7 @@ bool Query_block::check_only_full_group_by(THD *thd) {
 
   @returns false if success, true if error
 */
-bool Query_block::setup_order_final(THD *thd) {
+bool Query_block::setup_order_final(THD &thd) {
   DBUG_TRACE;
   if (is_implicitly_grouped() && !parent_lex->is_view_context_analysis()) {
     // Result will contain zero or one row - ordering is redundant
@@ -4609,8 +4609,8 @@ bool Query_block::setup_order_final(THD *thd) {
     if (is_grouped_aggregate) continue;
 
     if (item->has_aggregation() || item->has_wf()) {
-      LEX::Splitting_window_expression s(thd->lex, item->has_wf());
-      if (item->split_sum_func(thd, base_ref_items, &fields)) {
+      LEX::Splitting_window_expression s(thd.lex, item->has_wf());
+      if (item->split_sum_func(&thd, base_ref_items, &fields)) {
         return true; /* purecov: inspected */
       }
     }
@@ -4630,14 +4630,14 @@ bool Query_block::setup_order_final(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_group(THD *thd) {
+bool Query_block::setup_group(THD &thd) {
   DBUG_TRACE;
   assert(group_list.elements);
 
-  thd->where = "group statement";
+  thd.where = "group statement";
 
   for (ORDER *group = group_list.first; group; group = group->next) {
-    if (find_order_in_list(*thd, base_ref_items, get_table_list(), group,
+    if (find_order_in_list(thd, base_ref_items, get_table_list(), group,
                            &fields, true, false))
       return true;
 
@@ -4652,7 +4652,7 @@ bool Query_block::setup_group(THD *thd) {
       return true;
     }
     if (item->data_type() == MYSQL_TYPE_INVALID &&
-        item->propagate_type(thd, MYSQL_TYPE_VARCHAR))
+        item->propagate_type(&thd, MYSQL_TYPE_VARCHAR))
       return true;
   }
 

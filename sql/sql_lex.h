@@ -2365,8 +2365,8 @@ class Query_block : public Query_term {
   bool resolve_rollup(THD *thd);
 
   bool setup_wild(THD &thd);
-  bool setup_order_final(THD *thd);
-  bool setup_group(THD *thd);
+  bool setup_order_final(THD &thd);
+  bool setup_group(THD &thd);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block);
   bool remove_redundant_subquery_clauses(THD *thd);
