@@ -1552,7 +1552,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   if (!select->m_table_nest.empty())
     propagate_nullability(&select->m_table_nest, false);
 
-  if (select->setup_tables(thd, table_list, false))
+  if (select->setup_tables(*thd, table_list, false))
     return true; /* purecov: inspected */
 
   thd->want_privilege = SELECT_ACL;

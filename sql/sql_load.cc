@@ -877,7 +877,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
   if (open_and_lock_tables(thd, table_list, 0)) return true;
 
   THD_STAGE_INFO(&thd, stage_executing);
-  if (select->setup_tables(&thd, table_list, false)) return true;
+  if (select->setup_tables(thd, table_list, false)) return true;
 
   if (run_before_dml_hook(thd)) return true;
 

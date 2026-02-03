@@ -1092,7 +1092,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
       table_list->next_name_resolution_table;
   table_list->next_name_resolution_table = nullptr;
 
-  if (select->setup_tables(thd, table_list, select_insert))
+  if (select->setup_tables(*thd, table_list, select_insert))
     return true; /* purecov: inspected */
 
   if (insert_into_view) {

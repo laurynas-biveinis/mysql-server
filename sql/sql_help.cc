@@ -630,7 +630,7 @@ bool mysqld_help(THD &thd, const char *mask) {
   */
   query_block->context.table_list =
       query_block->context.first_name_resolution_table = tables[0];
-  if (query_block->setup_tables(&thd, tables[0], false)) goto error;
+  if (query_block->setup_tables(thd, tables[0], false)) goto error;
   memcpy((char *)used_fields, (char *)init_used_fields, sizeof(used_fields));
   if (init_fields(thd, tables[0], used_fields, array_elements(used_fields)))
     goto error;

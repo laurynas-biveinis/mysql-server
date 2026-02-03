@@ -746,7 +746,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   apply_semijoin = multitable;
 
-  if (select->setup_tables(thd, table_list, false))
+  if (select->setup_tables(*thd, table_list, false))
     return true; /* purecov: inspected */
 
   const Access_bitmask want_privilege_saved = thd->want_privilege;

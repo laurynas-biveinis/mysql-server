@@ -1443,7 +1443,7 @@ class Query_block : public Query_term {
   bool check_privileges_for_subqueries(THD *thd);
 
   /// Resolve and prepare information about tables for one query block
-  bool setup_tables(THD *thd, Table_ref *tables, bool select_insert);
+  bool setup_tables(THD &thd, Table_ref *tables, bool select_insert);
 
   /// Resolve OFFSET and LIMIT clauses
   bool resolve_limits(THD *thd);
@@ -2359,7 +2359,7 @@ class Query_block : public Query_term {
   /// MIN or MAX aggregate function.
   bool replace_first_item_with_min_max(THD *thd, int item_no, bool use_min);
   void replace_referenced_item(Item *const old_item, Item *const new_item);
-  void remap_tables(THD *thd);
+  void remap_tables(THD &thd);
   void mark_item_as_maybe_null_if_non_primitive_grouped(Item *item) const;
   Item *resolve_rollup_item(THD *thd, Item *item);
   bool resolve_rollup(THD *thd);

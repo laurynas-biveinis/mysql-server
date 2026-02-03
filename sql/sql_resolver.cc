@@ -247,7 +247,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   /* Check that all tables, fields, conds and order are ok */
 
-  if (setup_tables(thd, get_table_list(), false)) return true;
+  if (setup_tables(*thd, get_table_list(), false)) return true;
 
   if ((derived_table_count || table_func_count) &&
       resolve_placeholder_tables(thd, true))
@@ -762,7 +762,7 @@ bool Query_block::prepare_values(THD *thd) {
 
   if (resolve_table_value_constructor_values(thd)) return true;
 
-  if (setup_tables(thd, get_table_list(), /*select_insert=*/false)) {
+  if (setup_tables(*thd, get_table_list(), /*select_insert=*/false)) {
     return true;
   }
 
@@ -1277,7 +1277,7 @@ bool Query_block::check_view_privileges(THD *thd,
   @returns False on success, true on error
 */
 
-bool Query_block::setup_tables(THD *thd, Table_ref *tables,
+bool Query_block::setup_tables(THD &thd, Table_ref *tables,
                                bool select_insert) {
   DBUG_TRACE;
 
@@ -1290,10 +1290,10 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
   Table_ref *first_query_block_table = nullptr;
   if (select_insert) {
     // "insert_table" is needed for remap_tables().
-    thd->lex->insert_table = leaf_tables->top_table();
+    thd.lex->insert_table = leaf_tables->top_table();
 
     // Get first table in SELECT part
-    first_query_block_table = thd->lex->insert_table->next_local;
+    first_query_block_table = thd.lex->insert_table->next_local;
 
     // Then, find the first leaf table
     if (first_query_block_table)
@@ -1336,7 +1336,7 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
       tr->opt_hints_table = opt_hints_qb->adjust_table_hints(tr);
     }
 
-    if (tr->has_tablesample() && tr->validate_tablesample_clause(thd)) {
+    if (tr->has_tablesample() && tr->validate_tablesample_clause(&thd)) {
       return true;
     }
 
@@ -1344,8 +1344,8 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     assert(table->pos_in_table_list == tr);
     if (!tr->opt_hints_table ||
         // Ignore old index hint processing if new style hints are specified.
-        !tr->opt_hints_table->update_index_hint_maps(*thd, tr->table)) {
-      if (tr->process_index_hints(thd, table)) return true;
+        !tr->opt_hints_table->update_index_hint_maps(thd, tr->table)) {
+      if (tr->process_index_hints(&thd, table)) return true;
     }
 
     if (table->part_info)  // Count number of partitioned tables
@@ -1357,7 +1357,7 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     It might save the test on select_insert to prevent check_unresolved()
     from being called twice for INSERT ... SELECT.
   */
-  if (opt_hints_qb && !select_insert) opt_hints_qb->check_unresolved(*thd);
+  if (opt_hints_qb && !select_insert) opt_hints_qb->check_unresolved(thd);
 
   return false;
 }
@@ -1373,8 +1373,8 @@ bool Query_block::setup_tables(THD *thd, Table_ref *tables,
     quary block.
 */
 
-void Query_block::remap_tables(THD *thd) {
-  LEX *const lex = thd->lex;
+void Query_block::remap_tables(THD &thd) {
+  auto *const lex = thd.lex;
   Table_ref *first_query_block_table = nullptr;
   if (lex->insert_table && lex->insert_table == leaf_tables->top_table()) {
     /*
@@ -3508,7 +3508,7 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   repoint_contexts_of_join_nests(derived_query_block->m_table_nest);
 
   // Leaf tables have been shuffled, so update table numbers for them
-  remap_tables(thd);
+  remap_tables(*thd);
 
   // Update table info of referenced expressions after query block is merged
   fix_tables_after_pullout(this, derived_query_block, derived_table,
@@ -6991,7 +6991,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
         new_derived->flatten_subqueries(thd))
       return true;
 
-    if (setup_tables(thd, get_table_list(), false)) return true;
+    if (setup_tables(*thd, get_table_list(), false)) return true;
   }  // Prepared_stmt_arena_holder scope
 
   // Resolving the new derived table needs normal arena
