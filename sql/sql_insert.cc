@@ -991,8 +991,8 @@ static bool allocate_column_bitmap(THD &thd, TABLE *table, MY_BITMAP **bitmap) {
 }
 
 bool Sql_cmd_insert_base::get_default_columns(
-    THD *thd, TABLE *table, MY_BITMAP **m_function_default_columns) {
-  if (allocate_column_bitmap(*thd, table, m_function_default_columns)) {
+    THD &thd, TABLE *table, MY_BITMAP **m_function_default_columns) {
+  if (allocate_column_bitmap(thd, table, m_function_default_columns)) {
     return true;
   }
   /*
@@ -1019,7 +1019,7 @@ bool Sql_cmd_insert_base::get_default_columns(
     if (bitmap_is_set(*m_function_default_columns, i)) {
       assert(f->m_default_val_expr != nullptr);
       // restore binlog safety flags
-      thd->lex->set_stmt_unsafe_flags(
+      thd.lex->set_stmt_unsafe_flags(
           f->m_default_val_expr->get_stmt_unsafe_flags());
       // Mark the columns the expression reads in the table's read_set
       for (uint j = 0; j < table->s->fields; j++) {
@@ -1268,7 +1268,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     bitmap_set_all(insert_table->write_set);
 
   MY_BITMAP *function_default_columns = nullptr;
-  if (get_default_columns(thd, insert_table, &function_default_columns))
+  if (get_default_columns(*thd, insert_table, &function_default_columns))
     return true;
 
   // If an alias for VALUES is specified, prepare the derived values table. This
@@ -1276,7 +1276,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   // fields. If values_field_list is not empty, the table is already set up
   // (e.g. as part of a PREPARE statement).
   if (values_column_list != nullptr && values_field_list.empty() &&
-      prepare_values_table(thd))
+      prepare_values_table(*thd))
     return true;
 
   if (duplicates == DUP_UPDATE) {
@@ -1391,7 +1391,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
         Update values may not have references to SELECT tables, so it is
         safe to resolve them before the query expression.
       */
-      if (duplicates == DUP_UPDATE && resolve_update_expressions(thd))
+      if (duplicates == DUP_UPDATE && resolve_update_expressions(*thd))
         return true;
     } else {
       /*
@@ -1452,13 +1452,13 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     } else {
       // Resolve Item_insert_values _after_ their corresponding fields have been
       // fixed, as their field arguments should be resolved as normal.
-      if (values_table != nullptr) resolve_values_table_columns(thd);
+      if (values_table != nullptr) resolve_values_table_columns(*thd);
 
       // Restore the derived reference table that points to VALUES.
       table_list->next_name_resolution_table = next_name_resolution_table;
     }
 
-    if (!unit->is_set_operation() && resolve_update_expressions(thd))
+    if (!unit->is_set_operation() && resolve_update_expressions(*thd))
       return true;
   }
 
@@ -1566,10 +1566,10 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
+bool Sql_cmd_insert_base::prepare_values_table(THD &thd) {
   // Insert_item_value items will be allocated for the field_translation of the
   // VALUES table. They should be persistent for prepared statements.
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   if (insert_field_list.empty()) {
     Table_ref *insert_table = lex->query_block->get_table_list();
@@ -1578,7 +1578,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
 
     for (it.set(insert_table); !it.end_of_fields(); it.next()) {
       if (it.field() != nullptr && it.field()->is_hidden_by_system()) continue;
-      Item *item = it.create_item(thd);
+      Item *item = it.create_item(&thd);
       if (item == nullptr) return true;
       values_field_list.push_back(down_cast<Item_field *>(item->real_item()));
     }
@@ -1603,7 +1603,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   values_table->set_derived_column_names(values_column_list);
 
   Field_translator *transl =
-      pointer_cast<Field_translator *>(thd->stmt_arena->alloc(
+      pointer_cast<Field_translator *>(thd.stmt_arena->alloc(
           values_column_list->size() * sizeof(Field_translator)));
   if (transl == nullptr) return true;
 
@@ -1611,7 +1611,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   for (Item *item : values_field_list) {
     Item_field *field_arg = down_cast<Item_field *>(item);
     Item_insert_value *insert_value = new Item_insert_value(
-        &thd->lex->current_query_block()->context, field_arg);
+        &thd.lex->current_query_block()->context, field_arg);
     if (insert_value == nullptr) return true;
     insert_value->context = &lex->query_block->context;
 
@@ -1638,13 +1638,13 @@ bool Sql_cmd_insert_base::prepare_values_table(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
+bool Sql_cmd_insert_base::resolve_values_table_columns(THD &thd) {
   // If insert_field_list is empty, we fill it by iterating over the fields of
   // the insert table in prepare_values_table(). These new Item_field objects
   // must be fixed as normal insert fields _before_ the Item_insert_value
   // objects in the VALUES table alias are fixed.
   if (insert_field_list.empty() &&
-      check_insert_fields(*thd, thd->lex->query_tables, &values_field_list))
+      check_insert_fields(thd, thd.lex->query_tables, &values_field_list))
     return true;
 
   Field_translator *field_translation = values_table->field_translation;
@@ -1653,9 +1653,9 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
         down_cast<Item_insert_value *>(field_translation->item);
 
     // We are specifically fixing fields for references in update clauses.
-    thd->lex->in_update_value_clause = true;
-    if (item->fix_fields(thd, nullptr)) return true;
-    thd->lex->in_update_value_clause = false;
+    thd.lex->in_update_value_clause = true;
+    if (item->fix_fields(&thd, nullptr)) return true;
+    thd.lex->in_update_value_clause = false;
 
     ++field_translation;
   }
@@ -1677,7 +1677,7 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_insert_base::resolve_update_expressions(THD *thd) {
+bool Sql_cmd_insert_base::resolve_update_expressions(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *const insert_table_ref = lex->query_tables;
@@ -1689,7 +1689,7 @@ bool Sql_cmd_insert_base::resolve_update_expressions(THD *thd) {
 
   lex->in_update_value_clause = true;
 
-  if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
+  if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/false, /*typed_items=*/&update_field_list,
                    &update_value_list, Ref_item_array()))
