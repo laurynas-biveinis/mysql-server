@@ -2374,7 +2374,7 @@ class Query_block : public Query_term {
   bool empty_order_list(Query_block *sl);
   bool setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
                        bool in_update);
-  bool find_common_table_expr(THD *thd, Table_ident *table_id, Table_ref *tl,
+  bool find_common_table_expr(THD &thd, Table_ident *table_id, Table_ref *tl,
                               Parse_context *pc, bool *found);
   /**
     Transform eligible scalar subqueries in the SELECT list, WHERE condition,

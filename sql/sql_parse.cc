@@ -5821,7 +5821,7 @@ bool PT_common_table_expr::make_subquery_node(THD *thd, PT_subquery **node) {
 
    @returns true if error (OOM).
 */
-bool Query_block::find_common_table_expr(THD *thd, Table_ident *table_name,
+bool Query_block::find_common_table_expr(THD &thd, Table_ident *table_name,
                                          Table_ref *tl, Parse_context *pc,
                                          bool *found) {
   *found = false;
@@ -5846,7 +5846,7 @@ bool Query_block::find_common_table_expr(THD *thd, Table_ident *table_name,
   if (cte == nullptr) return false;
   *found = true;
 
-  const auto save_reparse_cte = thd->lex->reparse_common_table_expr_at;
+  const auto save_reparse_cte = thd.lex->reparse_common_table_expr_at;
   PT_subquery *node;
   if (tl->is_recursive_reference()) {
     /*
@@ -5856,10 +5856,10 @@ bool Query_block::find_common_table_expr(THD *thd, Table_ident *table_name,
       made to be a reference to the tmp table.
     */
     const LEX_CSTRING dummy_subq = {STRING_WITH_LEN("(select 0)")};
-    if (reparse_common_table_expr(*thd, dummy_subq.str, dummy_subq.length, 0,
+    if (reparse_common_table_expr(thd, dummy_subq.str, dummy_subq.length, 0,
                                   &node))
       return true; /* purecov: inspected */
-  } else if (cte->make_subquery_node(thd, &node))
+  } else if (cte->make_subquery_node(&thd, &node))
     return true; /* purecov: inspected */
   // We imitate derived tables as much as possible.
   assert(parsing_place == CTX_NONE && linkage != GLOBAL_OPTIONS_TYPE);
@@ -5874,13 +5874,13 @@ bool Query_block::find_common_table_expr(THD *thd, Table_ident *table_name,
     belonging to that query expression. Unless the CTE is contained in
     the outermost query expression, in which case there is no outer context.
   */
-  thd->lex->push_context(select->outer_query_block() != nullptr
-                             ? select->context.outer_context
-                             : nullptr);
-  assert(thd->lex->will_contextualize);
+  thd.lex->push_context(select->outer_query_block() != nullptr
+                            ? select->context.outer_context
+                            : nullptr);
+  assert(thd.lex->will_contextualize);
   if (node->contextualize(pc)) return true;
 
-  thd->lex->pop_context();
+  thd.lex->pop_context();
 
   wc->leave_parsing_definition(wc_save);
   parsing_place = CTX_NONE;
@@ -5889,7 +5889,7 @@ bool Query_block::find_common_table_expr(THD *thd, Table_ident *table_name,
     'made during re-parsing' by node->contextualize(), which is why we
     ran that call _before_ restoring lex->reparse_common_table_expr_at.
   */
-  thd->lex->reparse_common_table_expr_at = save_reparse_cte;
+  thd.lex->reparse_common_table_expr_at = save_reparse_cte;
   tl->is_alias = true;
   Query_expression *node_query_expression =
       node->value()->master_query_expression();
@@ -6102,7 +6102,7 @@ Table_ref *Query_block::add_table_to_list(
     // the aliases will be resolved when we later resolve the FROM list.
     bool found_cte = false;
     if ((table_options & TL_OPTION_ALIAS) == 0) {
-      if (find_common_table_expr(thd, table_name, ptr, pc, &found_cte))
+      if (find_common_table_expr(*thd, table_name, ptr, pc, &found_cte))
         return nullptr;
     }
     if (!found_cte && lex->copy_db_to(&ptr->db, &ptr->db_length))
