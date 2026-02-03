@@ -158,7 +158,7 @@ class Key_part_spec {
     @retval true if an error occurred.
     @retval false on success.
   */
-  bool resolve_expression(THD *thd);
+  bool resolve_expression(THD &thd);
 
   /**
     Set the name and the prefix length of the column this key part references.

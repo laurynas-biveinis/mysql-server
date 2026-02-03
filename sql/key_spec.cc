@@ -92,14 +92,14 @@ bool foreign_key_prefix(const Key_spec *a, const Key_spec *b) {
 #endif
 }
 
-bool Key_part_spec::resolve_expression(THD *thd) {
+bool Key_part_spec::resolve_expression(THD &thd) {
   assert(has_expression());
   if (get_expression()->fixed) {
     return false;
   }
 
   get_expression()->allow_array_cast();
-  return get_expression()->fix_fields(thd, &m_expression);
+  return get_expression()->fix_fields(&thd, &m_expression);
 }
 
 void Key_part_spec::set_name_and_prefix_length(const char *name,

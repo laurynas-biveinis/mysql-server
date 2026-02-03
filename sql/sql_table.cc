@@ -8172,7 +8172,7 @@ static Create_field *add_functional_index_to_create_list(
       return nullptr;
     }
 
-    if (kp->resolve_expression(&thd)) return nullptr;
+    if (kp->resolve_expression(thd)) return nullptr;
   }
 
   const auto *field_name = make_functional_index_column_name(
