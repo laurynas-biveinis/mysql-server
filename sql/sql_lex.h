@@ -1420,7 +1420,7 @@ class Query_block : public Query_term {
   Table_ref *get_table_list() const { return m_table_list.first; }
   bool init_nested_join(THD &thd);
   Table_ref *end_nested_join();
-  Table_ref *nest_last_join(THD *thd, size_t table_cnt = 2);
+  Table_ref *nest_last_join(THD &thd, size_t table_cnt = 2);
   bool add_joined_table(Table_ref *table);
   mem_root_deque<Item *> *get_fields_list() { return &fields; }
 

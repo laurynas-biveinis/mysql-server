@@ -3235,7 +3235,7 @@ bool Query_block::convert_subquery_to_semijoin(
     sj_nest->set_join_cond(sj_cond);
     this->outer_join |= sj_nest->nested_join->used_tables;
     if (emb_tbl_nest == nullptr)
-      nest_last_join(thd);  // as is done for a true LEFT JOIN
+      nest_last_join(*thd);  // as is done for a true LEFT JOIN
   }
 
   if (unlikely(trace->is_started())) {
@@ -6399,7 +6399,7 @@ Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
     } else {
       // The derived table is not for a subquery in a join condition
       if (add_joined_table(derived_table)) return nullptr;
-      if (nest_last_join(thd) == nullptr) return nullptr;
+      if (nest_last_join(*thd) == nullptr) return nullptr;
     }
     if (derived_table->m_was_scalar_subquery) {
       auto *const join_cond_true = new (thd->mem_root) Item_func_true();

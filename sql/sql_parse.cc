@@ -6389,8 +6389,8 @@ Table_ref *nest_join(THD &thd, Query_block *select, Table_ref *embedding,
     0  Error
 */
 
-Table_ref *Query_block::nest_last_join(THD *thd, size_t table_cnt) {
-  return nest_join(*thd, this, embedding, m_current_table_nest, table_cnt,
+Table_ref *Query_block::nest_last_join(THD &thd, size_t table_cnt) {
+  return nest_join(thd, this, embedding, m_current_table_nest, table_cnt,
                    "(nest_last_join)");
 }
 

@@ -4398,7 +4398,7 @@ bool PT_table_reference_list_parens::do_contextualize(Parse_context *pc) {
     return true;
 
   assert(table_list.size() >= 2);
-  m_table_ref = pc->select->nest_last_join(pc->thd, table_list.size());
+  m_table_ref = pc->select->nest_last_join(*pc->thd, table_list.size());
   return m_table_ref == nullptr;
 }
 
@@ -4448,7 +4448,7 @@ void PT_joined_table::add_json_info(Json_object *obj) {
 
 bool PT_cross_join::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
-  m_table_ref = pc->select->nest_last_join(pc->thd);
+  m_table_ref = pc->select->nest_last_join(*pc->thd);
   return m_table_ref == nullptr;
 }
 
@@ -4475,7 +4475,7 @@ bool PT_joined_table_on::do_contextualize(Parse_context *pc) {
   pc->thd->lex->pop_context();
   assert(sel->parsing_place == CTX_ON);
   sel->parsing_place = CTX_NONE;
-  m_table_ref = pc->select->nest_last_join(pc->thd);
+  m_table_ref = pc->select->nest_last_join(*pc->thd);
 
   return m_table_ref == nullptr;
 }
@@ -4484,7 +4484,7 @@ bool PT_joined_table_using::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
   m_left_table_ref->add_join_natural(m_right_table_ref);
-  m_table_ref = pc->select->nest_last_join(pc->thd);
+  m_table_ref = pc->select->nest_last_join(*pc->thd);
   if (m_table_ref == nullptr) return true;
   m_table_ref->join_using_fields = using_fields;
 
