@@ -1233,7 +1233,7 @@ class Item_func_json_value final : public Item_func {
     @param item      the Item that represents the default value expression
     @return a pointer to the created object on success, nullptr on error
   */
-  unique_ptr_destroy_only<Default_value> create_json_value_default(THD *thd,
+  unique_ptr_destroy_only<Default_value> create_json_value_default(THD &thd,
                                                                    Item *item);
 
   /**

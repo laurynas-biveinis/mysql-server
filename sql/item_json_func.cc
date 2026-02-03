@@ -4261,8 +4261,8 @@ static bool decimal_within_range(const Item *item, const my_decimal *decimal) {
 }
 
 unique_ptr_destroy_only<Item_func_json_value::Default_value>
-Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
-  MEM_ROOT *const mem_root = thd->mem_root;
+Item_func_json_value::create_json_value_default(THD &thd, Item *item) {
+  MEM_ROOT *const mem_root = thd.mem_root;
 
   auto default_value = make_unique_destroy_only<Default_value>(mem_root);
   if (default_value == nullptr) return nullptr;
@@ -4272,14 +4272,14 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
   Strict_error_handler strict_handler{
       Strict_error_handler::ENABLE_SET_SELECT_STRICT_ERROR_HANDLER};
   auto strict_handler_guard =
-      create_scope_guard([thd, saved_sql_mode = thd->variables.sql_mode]() {
-        thd->pop_internal_handler();
-        thd->variables.sql_mode = saved_sql_mode;
+      create_scope_guard([&thd, saved_sql_mode = thd.variables.sql_mode]() {
+        thd.pop_internal_handler();
+        thd.variables.sql_mode = saved_sql_mode;
       });
-  thd->push_internal_handler(&strict_handler);
-  thd->variables.sql_mode |=
+  thd.push_internal_handler(&strict_handler);
+  thd.variables.sql_mode |=
       MODE_STRICT_ALL_TABLES | MODE_NO_ZERO_DATE | MODE_NO_ZERO_IN_DATE;
-  thd->variables.sql_mode &= ~MODE_INVALID_DATES;
+  thd.variables.sql_mode &= ~MODE_INVALID_DATES;
 
   // Check that the default value is within the range of the return type.
   switch (m_cast_target) {
@@ -4287,7 +4287,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_UNSIGNED_INT: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       const CHARSET_INFO *const cs = string_value->charset();
       const char *const start = string_value->ptr();
@@ -4317,13 +4317,13 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_DATE: {
       if (item->val_date(&default_value->date_default, 0)) return nullptr;
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       break;
     }
     case ITEM_CAST_YEAR: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       const CHARSET_INFO *const cs = string_value->charset();
       const char *const start = string_value->ptr();
@@ -4346,7 +4346,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_TIME: {
       if (item->val_time(&default_value->time_default)) return nullptr;
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       if (default_value->time_default.actual_decimals() > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "TIME DEFAULT", func_name());
         return nullptr;
@@ -4358,7 +4358,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
                              TIME_DATETIME_ONLY)) {
         return nullptr;
       }
-      assert(!thd->is_error());
+      assert(!thd.is_error());
       if (actual_decimals(&default_value->datetime_default) > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "TIME DEFAULT", func_name());
         return nullptr;
@@ -4368,7 +4368,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_CHAR: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       if (string_value->numchars() > max_char_length()) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "CHAR DEFAULT", func_name());
@@ -4399,7 +4399,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
       my_decimal *buffer = new (mem_root) my_decimal;
       if (buffer == nullptr) return nullptr;
       const my_decimal *value = item->val_decimal(buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       if (!decimal_within_range(this, value) || value->frac > decimals) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "DECIMAL DEFAULT", func_name());
         return nullptr;
@@ -4410,7 +4410,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     case ITEM_CAST_JSON: {
       StringBuffer<STRING_BUFFER_USUAL_SIZE> string_buffer;
       const String *string_value = item->val_str(&string_buffer);
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       assert(string_value != nullptr);
       JsonParseDefaultErrorHandler parse_handler(func_name(), 0);
       if (parse_json(*string_value, &default_value->json_default, true,
@@ -4422,7 +4422,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_FLOAT: {
       const double value = item->val_real();
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       if (value > std::numeric_limits<float>::max() ||
           value < std::numeric_limits<float>::lowest()) {
         my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "FLOAT DEFAULT", func_name());
@@ -4435,7 +4435,7 @@ Item_func_json_value::create_json_value_default(THD *thd, Item *item) {
     }
     case ITEM_CAST_DOUBLE: {
       const double value = item->val_real();
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
       default_value->real_default = value;
       break;
     }
@@ -4482,7 +4482,7 @@ bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
       m_default_empty == nullptr) {
     assert(args[2]->basic_const_item());
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_default_empty = create_json_value_default(thd, args[2]);
+    m_default_empty = create_json_value_default(*thd, args[2]);
     if (m_default_empty == nullptr) return true;
   }
 
@@ -4490,7 +4490,7 @@ bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
       m_default_error == nullptr) {
     assert(args[3]->basic_const_item());
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_default_error = create_json_value_default(thd, args[3]);
+    m_default_error = create_json_value_default(*thd, args[3]);
     if (m_default_error == nullptr) return true;
   }
 
