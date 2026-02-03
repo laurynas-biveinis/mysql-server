@@ -1769,7 +1769,7 @@ bool PT_table_factor_joined_table::do_contextualize(Parse_context *pc) {
   if (Parse_tree_node::do_contextualize(pc)) return true;
 
   Query_block *outer_query_block = pc->select;
-  if (outer_query_block->init_nested_join(pc->thd)) return true;
+  if (outer_query_block->init_nested_join(*pc->thd)) return true;
 
   if (m_joined_table->contextualize(pc)) return true;
   m_table_ref = m_joined_table->m_table_ref;

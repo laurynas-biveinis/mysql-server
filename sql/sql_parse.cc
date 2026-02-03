@@ -6295,11 +6295,11 @@ Table_ref *Query_block::add_table_to_list(
     1   otherwise
 */
 
-bool Query_block::init_nested_join(THD *thd) {
+bool Query_block::init_nested_join(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *const ptr = Table_ref::new_nested_join(
-      thd->mem_root, "(nested_join)", embedding, m_current_table_nest, this);
+      thd.mem_root, "(nested_join)", embedding, m_current_table_nest, this);
   if (ptr == nullptr) return true;
 
   m_current_table_nest->push_front(ptr);
