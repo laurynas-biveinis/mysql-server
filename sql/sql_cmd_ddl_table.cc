@@ -120,7 +120,7 @@ static bool populate_table(THD &thd, LEX *lex) {
   if (optimize_secondary_engine(thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
-  if (unit->create_iterators(&thd)) return true;
+  if (unit->create_iterators(thd)) return true;
 
   if (unit->execute(&thd)) return true;
 

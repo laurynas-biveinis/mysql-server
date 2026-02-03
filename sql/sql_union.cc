@@ -637,11 +637,11 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
   return false;
 }
 
-bool Query_expression::finalize(THD *thd) {
+bool Query_expression::finalize(THD &thd) {
   for (Query_block *query_block = first_query_block(); query_block != nullptr;
        query_block = query_block->next_query_block()) {
     if (query_block->join != nullptr && query_block->join->needs_finalize) {
-      if (FinalizePlanForQueryBlock(*thd, query_block)) {
+      if (FinalizePlanForQueryBlock(thd, query_block)) {
         return true;
       }
     }
@@ -649,30 +649,30 @@ bool Query_expression::finalize(THD *thd) {
   return false;
 }
 
-bool Query_expression::force_create_iterators(THD *thd) {
-  assert(IteratorsAreNeeded(*thd, m_root_access_path));
+bool Query_expression::force_create_iterators(THD &thd) {
+  assert(IteratorsAreNeeded(thd, m_root_access_path));
   if (m_root_iterator == nullptr) {
     return create_iterators(thd);
   }
   return false;
 }
 
-bool Query_expression::create_iterators(THD *thd) {
+bool Query_expression::create_iterators(THD &thd) {
   assert(m_root_iterator == nullptr);
 
-  if (!IteratorsAreNeeded(*thd, m_root_access_path)) {
+  if (!IteratorsAreNeeded(thd, m_root_access_path)) {
     return false;
   }
 
   JOIN *const top_join = query_term()->query_block()->join;
   m_root_iterator =
-      CreateIteratorFromAccessPath(*thd, m_root_access_path, top_join,
+      CreateIteratorFromAccessPath(thd, m_root_access_path, top_join,
                                    /*eligible_for_batch_mode=*/true);
 
   if (m_root_iterator == nullptr) return true;
 
-  if (thd->lex->using_hypergraph_optimizer()) {
-    if (finalize_full_text_functions(*thd, this)) {
+  if (thd.lex->using_hypergraph_optimizer()) {
+    if (finalize_full_text_functions(thd, this)) {
       return true;
     }
   }

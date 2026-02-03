@@ -381,7 +381,7 @@ static bool AddSubqueryPaths(const Item *item_arg, const char *source_text,
 
     const Item_subselect *subquery = down_cast<const Item_subselect *>(item);
     Query_expression *qe = subquery->query_expr();
-    qe->finalize(current_thd);
+    qe->finalize(*current_thd);
     Query_block *query_block = qe->first_query_block();
     AccessPath *path;
 

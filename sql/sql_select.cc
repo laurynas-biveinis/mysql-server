@@ -1131,7 +1131,7 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
   if (optimize_secondary_engine(*thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
-  if (unit->create_iterators(thd)) return true;
+  if (unit->create_iterators(*thd)) return true;
 
   // We know by now that execution will complete (successful or with error)
   lex->set_exec_completed();

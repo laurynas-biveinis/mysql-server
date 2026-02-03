@@ -478,7 +478,7 @@ bool Item_in_subselect::finalize_exists_transform(THD &thd,
   if (query_expr()->set_limit(&thd, query_expr()->global_parameters()))
     return true; /* purecov: inspected */
 
-  if (query_expr()->finalize(&thd)) {
+  if (query_expr()->finalize(thd)) {
     return true;
   }
 
@@ -532,7 +532,7 @@ bool Item_in_subselect::finalize_materialization_transform(THD &thd,
   // This part is only relevant for the hypergraph optimizer.
   query_expr()->change_to_access_path_without_in2exists(&thd);
   assert(!m_in2exists_info->dependent_before);
-  if (query_expr()->finalize(&thd)) {
+  if (query_expr()->finalize(thd)) {
     return true;
   }
 
@@ -744,10 +744,10 @@ bool Item_subselect::exec(THD *thd) {
     // (DO/SET).
   }
   if (should_create_iterators && query_expr()->root_access_path() != nullptr) {
-    if (query_expr()->finalize(thd)) {
+    if (query_expr()->finalize(*thd)) {
       return true;
     }
-    if (query_expr()->force_create_iterators(thd)) return true;
+    if (query_expr()->force_create_iterators(*thd)) return true;
   }
   if (indexsubquery_engine != nullptr) {
     return indexsubquery_engine->exec(thd);
@@ -3825,7 +3825,7 @@ void subselect_hash_sj_engine::create_iterators(THD *thd) {
   JOIN *join = m_query_expr->is_set_operation()
                    ? nullptr
                    : m_query_expr->first_query_block()->join;
-  m_query_expr->finalize(thd);
+  m_query_expr->finalize(*thd);
   m_iterator = CreateIteratorFromAccessPath(*thd, path, join,
                                             /*eligible_for_batch_mode=*/true);
 

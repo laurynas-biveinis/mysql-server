@@ -1776,7 +1776,7 @@ bool Table_ref::materialize_derived(THD *thd) {
   }
 
   // execute unit without cleaning up
-  if (unit->force_create_iterators(thd)) {
+  if (unit->force_create_iterators(*thd)) {
     return true;
   }
   bool res = unit->execute(thd);

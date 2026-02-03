@@ -905,7 +905,7 @@ class Query_expression {
     at most one row (a so-called const table), and want to run it during
     optimization.
    */
-  bool force_create_iterators(THD *thd);
+  bool force_create_iterators(THD &thd);
 
   /**
     Creates iterators for the access paths created by optimize(). Usually called
@@ -913,7 +913,7 @@ class Query_expression {
     expressions from force_create_iterators(). See force_create_iterators() for
     details.
    */
-  bool create_iterators(THD *thd);
+  bool create_iterators(THD &thd);
 
   /// See optimize().
   bool unfinished_materialization() const { return !m_operands.empty(); }
@@ -980,7 +980,7 @@ class Query_expression {
     create iterators. Must be called after the final access path is chosen
     (ie., after any calls to change_to_access_path_without_in2exists()).
    */
-  bool finalize(THD *thd);
+  bool finalize(THD &thd);
 
 #ifndef NDEBUG
   void DebugPrintQueryPlan(THD *thd, const char *keyword) const;
