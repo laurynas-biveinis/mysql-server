@@ -59,7 +59,7 @@ class Sql_check_constraint_spec {
     @param[in]   thd   Thread handle.
     @param[out]  out   Check constraint expression.
   */
-  void print_expr(THD *thd, String &out);
+  void print_expr(THD &thd, String &out);
 
   /**
     Method to check if column "column_name" referred in the check constraint

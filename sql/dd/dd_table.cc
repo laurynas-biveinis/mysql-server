@@ -2000,7 +2000,7 @@ bool fill_dd_check_constraints(
     // Constraint clause.
     char buffer[256];
     String expr(buffer, sizeof(buffer), &my_charset_bin);
-    cc_spec->print_expr(&thd, expr);
+    cc_spec->print_expr(thd, expr);
     cc->set_check_clause(String_type(expr.c_ptr_safe()));
 
     // Prepare UTF8 expressions for INFORMATION_SCHEMA tables.
