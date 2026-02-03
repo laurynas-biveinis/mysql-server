@@ -163,7 +163,7 @@ class Item_func : public Item_result_field {
     These decide of types of arguments which are prepared-statement
     parameters.
   */
-  bool param_type_uses_non_param(THD *thd,
+  bool param_type_uses_non_param(THD &thd,
                                  enum_field_types def = MYSQL_TYPE_VARCHAR);
   bool param_type_is_default(THD *thd, uint start, uint end, uint step,
                              enum_field_types def);
@@ -725,7 +725,7 @@ class Item_func : public Item_result_field {
 
   bool resolve_type(THD *thd) override {
     // By default, pick PS-param's type from other arguments, or VARCHAR
-    return param_type_uses_non_param(thd);
+    return param_type_uses_non_param(*thd);
   }
 
   /**

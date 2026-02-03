@@ -1638,7 +1638,7 @@ class Item_func_timediff final : public Item_time_func {
       cutting the date part, and if we chose DATETIME and get TIME, we risk
       interpreting "01:01:01" as "2001:01:01 00:00:00".
      */
-    if (param_type_uses_non_param(thd)) return true;
+    if (param_type_uses_non_param(*thd)) return true;
     set_data_type_time(
         std::max(args[0]->time_precision(), args[1]->time_precision()));
     set_nullable(true);

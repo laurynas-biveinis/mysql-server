@@ -616,9 +616,9 @@ inline bool param_type_uses_non_param_inner(THD &thd, uint arg_count,
   return false;
 }
 
-bool Item_func::param_type_uses_non_param(THD *thd, enum_field_types def) {
+bool Item_func::param_type_uses_non_param(THD &thd, enum_field_types def) {
   if (arg_count == 0) return false;
-  return param_type_uses_non_param_inner(*thd, arg_count, args, def);
+  return param_type_uses_non_param_inner(thd, arg_count, args, def);
 }
 
 Item *Item_func::replace_func_call(uchar *arg) {
@@ -2675,7 +2675,7 @@ longlong Item_func_div_base::int_op() {
 bool Item_func_div_int::resolve_type(THD *thd) {
   // Integer division forces result to be integer, so force arguments
   // that are parameters to be integer as well.
-  if (param_type_uses_non_param(thd, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_uses_non_param(*thd, MYSQL_TYPE_LONGLONG)) return true;
 
   if (Item_func_div_base::resolve_type(thd)) return true;
   set_nullable(true);  // division by zero
@@ -3054,7 +3054,7 @@ bool Item_func_bit::resolve_type(THD *thd) {
   const CHARSET_INFO *save_cs = thd->variables.collation_connection;
   thd->variables.collation_connection = &my_charset_bin;
   if (second_arg) {
-    if (param_type_uses_non_param(thd)) return true;
+    if (param_type_uses_non_param(*thd)) return true;
   } else {
     if (param_type_is_default(thd, 0, 1)) return true;
     if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
@@ -3894,7 +3894,7 @@ static int temporal_rank(enum_field_types type) {
 }
 
 bool Item_func_min_max::resolve_type_inner(THD *thd) {
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
   if (aggregate_type(func_name(), args, arg_count)) return true;
   hybrid_type = Field::result_merge_type(data_type());
   if (hybrid_type == STRING_RESULT) {

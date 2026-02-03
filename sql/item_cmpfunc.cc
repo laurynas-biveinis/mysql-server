@@ -3840,7 +3840,7 @@ bool Item_func_if::resolve_type(THD *thd) {
 bool Item_func_if::resolve_type_inner(THD *thd) {
   args++;
   arg_count--;
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
   args--;
   arg_count++;
 
@@ -4330,7 +4330,7 @@ bool Item_func_case::resolve_type(THD *thd) {
   if (first_expr_num != -1) agg[nagg++] = args[first_expr_num];
   std::swap(args, agg);
   std::swap(arg_count, nagg);
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
   std::swap(args, agg);
   std::swap(arg_count, nagg);
 
@@ -4352,7 +4352,7 @@ bool Item_func_case::resolve_type(THD *thd) {
   if (else_expr_num != -1) agg[nagg++] = args[else_expr_num];
   std::swap(args, agg);
   std::swap(arg_count, nagg);
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
   std::swap(args, agg);
   std::swap(arg_count, nagg);
 
@@ -4647,7 +4647,7 @@ bool Item_func_coalesce::resolve_type(THD *thd) {
 }
 
 bool Item_func_coalesce::resolve_type_inner(THD *thd) {
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
   if (aggregate_type(func_name(), args, arg_count)) return true;
 
   hybrid_type = Field::result_merge_type(data_type());

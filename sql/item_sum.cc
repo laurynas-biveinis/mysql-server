@@ -5689,7 +5689,7 @@ bool Item_lead_lag::resolve_type(THD *thd) {
   }
 
   if (reject_vector_args()) return true;
-  if (param_type_uses_non_param(thd)) return true;
+  if (param_type_uses_non_param(*thd)) return true;
 
   if (aggregate_type(func_name(), args, arg_count)) return true;
 
