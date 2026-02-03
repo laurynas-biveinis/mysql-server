@@ -4470,17 +4470,17 @@ thr_lock_type read_lock_type_for_table(THD &thd,
   return TL_READ;
 }
 
-bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
+bool add_fk_tables_to_table_list(THD &thd, Table_ref ***query_tables_last_ptr,
                                  const char *db_name, size_t db_length,
                                  const char *table_name, size_t table_length,
                                  const char *fk_name, bool cascade,
                                  uint8 dml_action, thr_lock_type lock_type,
                                  enum_mdl_type mdl_type) {
-  if (!is_sql_fk_checks_enabled(*thd)) return false;
+  if (!is_sql_fk_checks_enabled(thd)) return false;
 
-  const Prepared_stmt_arena_holder ps_holder(thd);
-  char *db_str = strmake_root(thd->mem_root, db_name, db_length);
-  char *tbl_str = strmake_root(thd->mem_root, table_name, table_length);
+  const Prepared_stmt_arena_holder ps_holder(&thd);
+  auto *db_str = strmake_root(thd.mem_root, db_name, db_length);
+  auto *tbl_str = strmake_root(thd.mem_root, table_name, table_length);
   if (nullptr == db_str || nullptr == tbl_str) return true;  // OOM
 
   if (lower_case_table_names == 2) {
@@ -4488,22 +4488,22 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
     my_casedn_str(&my_charset_utf8mb3_tolower_ci, tbl_str);
   }
 
-  if (is_foreign_key_table_opened(*thd, db_str, tbl_str, fk_name)) {
+  if (is_foreign_key_table_opened(thd, db_str, tbl_str, fk_name)) {
     DBUG_PRINT("fk",
                ("add_fk_tables_to_table_list:Table %s.%s for foreign key %s "
                 "found in opentables",
                 db_str, tbl_str, fk_name));
 
     // Tables locked under lock table mode need not be added again.
-    if (thd->locked_tables_mode == LTM_LOCK_TABLES) {
+    if (thd.locked_tables_mode == LTM_LOCK_TABLES) {
       if (!cascade) {
-        if (!thd->mdl_context.owns_equal_or_stronger_lock(
+        if (!thd.mdl_context.owns_equal_or_stronger_lock(
                 MDL_key::TABLE, db_str, tbl_str, MDL_SHARED_READ_ONLY)) {
           my_error(ER_TABLE_NOT_LOCKED, MYF(0), tbl_str);
           return true;
         }
       } else {
-        if (!thd->mdl_context.owns_equal_or_stronger_lock(
+        if (!thd.mdl_context.owns_equal_or_stronger_lock(
                 MDL_key::TABLE, db_str, tbl_str, MDL_SHARED_NO_READ_WRITE)) {
           my_error(ER_TABLE_NOT_LOCKED_FOR_WRITE, MYF(0), tbl_str);
           return true;
@@ -4516,8 +4516,8 @@ bool add_fk_tables_to_table_list(THD *thd, Table_ref ***query_tables_last_ptr,
   DBUG_PRINT("fk", ("add_fk_tables_to_table_list:Table %s.%s for foreign key "
                     "%s not found. lock:%d",
                     db_name, table_name, fk_name, lock_type));
-  Table_ref *table =
-      new (thd->mem_root) Table_ref(db_str, tbl_str, lock_type, mdl_type);
+  auto *table =
+      new (thd.mem_root) Table_ref(db_str, tbl_str, lock_type, mdl_type);
   if (nullptr == table) return true;  // OOM
 
   table->is_system_view = false;
@@ -4611,7 +4611,7 @@ static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
           auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
-              &thd, &prelocking_ctx->query_tables_last,
+              thd, &prelocking_ctx->query_tables_last,
               fk->referenced_table_db.str, fk->referenced_table_db.length,
               fk->referenced_table_name.str, fk->referenced_table_name.length,
               fk->fk_name.str, false, 0, TL_READ_WITH_SHARED_LOCKS, mdl_type);
@@ -4649,7 +4649,7 @@ static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
           auto mdl_type = MDL_SHARED_READ;
           if (is_lock_table_cmd) mdl_type = MDL_SHARED_READ_ONLY;
           ret = add_fk_tables_to_table_list(
-              &thd, &prelocking_ctx->query_tables_last,
+              thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, false, 0,
@@ -4679,7 +4679,7 @@ static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
           const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_UPDATE));
           ret = add_fk_tables_to_table_list(
-              &thd, &prelocking_ctx->query_tables_last,
+              thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, true,
@@ -4703,7 +4703,7 @@ static bool process_table_fks(THD &thd, Query_tables_list *prelocking_ctx,
           const auto dml_action =
               static_cast<uint8>(1 << static_cast<int>(TRG_EVENT_DELETE));
           ret = add_fk_tables_to_table_list(
-              &thd, &prelocking_ctx->query_tables_last,
+              thd, &prelocking_ctx->query_tables_last,
               fk_p->referencing_table_db.str, fk_p->referencing_table_db.length,
               fk_p->referencing_table_name.str,
               fk_p->referencing_table_name.length, fk_p->fk_name.str, true,
