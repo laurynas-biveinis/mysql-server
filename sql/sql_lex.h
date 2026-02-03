@@ -2324,7 +2324,7 @@ class Query_block : public Query_term {
                              Table_ref *join_nest);
 
   bool convert_subquery_to_semijoin(THD &thd, Item_exists_subselect *subq_pred);
-  Table_ref *synthesize_derived(THD *thd, Query_expression *unit,
+  Table_ref *synthesize_derived(THD &thd, Query_expression *unit,
                                 Item *join_cond, bool left_outer,
                                 bool use_inner_join);
   bool transform_subquery_to_derived(THD *thd, Table_ref **out_tl,

@@ -6370,20 +6370,20 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   @param     use_inner_join for case (1): if true/false use INNER/LEFT JOIN
   @returns the derived table object, or nullptr on error.
 */
-Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
+Table_ref *Query_block::synthesize_derived(THD &thd, Query_expression *unit,
                                            Item *join_cond, bool left_outer,
                                            bool use_inner_join) {
   char name[STRING_BUFFER_USUAL_SIZE];
   const uint i = unit->first_query_block()->select_number;
   std::snprintf(name, sizeof(name), "derived_%d_%d", select_number, i);
-  char *namep = thd->mem_strdup(name);
+  char *namep = thd.mem_strdup(name);
   if (namep == nullptr) return nullptr;
 
-  auto *const ti = new (thd->mem_root) Table_ident(unit);
+  auto *const ti = new (thd.mem_root) Table_ident(unit);
   if (ti == nullptr) return nullptr;
 
   Table_ref *derived_table =
-      add_table_to_list(thd, ti, namep, 0, TL_READ, MDL_SHARED_READ);
+      add_table_to_list(&thd, ti, namep, 0, TL_READ, MDL_SHARED_READ);
   if (derived_table == nullptr) return nullptr;
 
   if (left_outer) {
@@ -6394,15 +6394,15 @@ Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
     if (join_cond != nullptr) {
       // impossible if table subquery:
       assert(derived_table->m_was_scalar_subquery);
-      if (nest_derived(*thd, join_cond, m_current_table_nest, derived_table))
+      if (nest_derived(thd, join_cond, m_current_table_nest, derived_table))
         return nullptr;
     } else {
       // The derived table is not for a subquery in a join condition
       if (add_joined_table(derived_table)) return nullptr;
-      if (nest_last_join(*thd) == nullptr) return nullptr;
+      if (nest_last_join(thd) == nullptr) return nullptr;
     }
     if (derived_table->m_was_scalar_subquery) {
-      auto *const join_cond_true = new (thd->mem_root) Item_func_true();
+      auto *const join_cond_true = new (thd.mem_root) Item_func_true();
       if (join_cond_true == nullptr) return nullptr;
       derived_table->set_join_cond(join_cond_true);
     }  // else: table subquery, the join condition is complex, made by caller.
@@ -6794,7 +6794,7 @@ bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
     leaf_tables = nullptr;
     leaf_table_count = 0;
     // Add the derived table to this query block's FROM list
-    tl = synthesize_derived(&thd, new_slu, nullptr, false, false);
+    tl = synthesize_derived(thd, new_slu, nullptr, false, false);
     if (tl == nullptr) return true;
 
     if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
@@ -8294,7 +8294,7 @@ bool Query_block::transform_subquery_to_derived(
     Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     tl = synthesize_derived(
-        thd, subs_query_expression,
+        *thd, subs_query_expression,
         subquery != nullptr ? subquery->m_join_condition : nullptr,
         /*left_outer=*/true, use_inner_join);
 
