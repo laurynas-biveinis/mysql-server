@@ -280,7 +280,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   resolve_place = RESOLVE_SELECT_LIST;
 
   if (with_wild && setup_wild(thd)) return true;
-  if (setup_base_ref_items(thd)) return true; /* purecov: inspected */
+  if (setup_base_ref_items(*thd)) return true; /* purecov: inspected */
 
   if (setup_fields(*thd, thd->want_privilege, /*allow_sum_func=*/true,
                    /*split_sum_funcs=*/true, /*column_update=*/false,
@@ -5458,7 +5458,7 @@ bool Query_block::resolve_table_value_constructor_values(THD *thd) {
 
   // base_ref_items is used during row_value_in_to_exists_transformer to set up
   // equality checks when transforming IN subquery predicates.
-  if (setup_base_ref_items(thd)) return true;
+  if (setup_base_ref_items(*thd)) return true;
 
   size_t name_len;
   char buff[NAME_LEN + 1];

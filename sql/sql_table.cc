@@ -19540,7 +19540,7 @@ static int copy_data_between_tables(
 
     if (!unit->is_prepared()) {
       const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
-      if (select->setup_base_ref_items(&thd)) {
+      if (select->setup_base_ref_items(thd)) {
         goto err; /* purecov: inspected */
       }
       mem_root_deque<Item *> fields(thd.mem_root);

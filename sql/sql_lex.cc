@@ -2615,17 +2615,17 @@ void Query_block::invalidate() {
   link_prev = nullptr;
 }
 
-bool Query_block::setup_base_ref_items(THD *thd) {
+bool Query_block::setup_base_ref_items(THD &thd) {
   uint order_group_num = order_list.elements + group_list.elements;
 
   // find_order_in_list() may need some extra space, so multiply by two.
   order_group_num *= 2;
 
-  Query_arena *arena = thd->stmt_arena;
+  Query_arena *arena = thd.stmt_arena;
   uint n_elems = n_sum_items + n_child_sum_items + fields.size() +
                  select_n_having_items + select_n_where_fields +
                  order_group_num + n_scalar_subqueries;
-  if (sp_inl::needs_stored_function_inlining(*thd)) {
+  if (sp_inl::needs_stored_function_inlining(thd)) {
     // if inlined, stored function calls can become projection items
     n_elems += n_stored_func_calls;
   }
@@ -2646,9 +2646,9 @@ bool Query_block::setup_base_ref_items(THD *thd) {
     use select_n_where_fields instead.
   */
   if (master_query_expression()->item != nullptr &&
-      (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
-       (thd->lex->m_sql_cmd != nullptr &&
-        thd->secondary_engine_optimization() ==
+      (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
+       (thd.lex->m_sql_cmd != nullptr &&
+        thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::SECONDARY))) {
     Item_subselect *subq_predicate = master_query_expression()->item;
     if (subq_predicate->subquery_type() != Item_subselect::SCALAR_SUBQUERY) {

@@ -1559,7 +1559,7 @@ class Query_block : public Query_term {
   bool set_context(Name_resolution_context *outer_context);
 
   /// Setup the array containing references to base items
-  bool setup_base_ref_items(THD *thd);
+  bool setup_base_ref_items(THD &thd);
   void print(const THD *thd, String *str, enum_query_type query_type);
 
   /**

@@ -1661,7 +1661,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   if (select->setup_conds(thd)) return true;
 
-  if (select->setup_base_ref_items(thd)) return true; /* purecov: inspected */
+  if (select->setup_base_ref_items(*thd)) return true; /* purecov: inspected */
 
   // FIXME.dtjeldvo: Need this for the select of previous values for JDV to work
   if (setup_fields(*thd, /*want_privilege=*/UPDATE_ACL,
