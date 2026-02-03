@@ -2556,7 +2556,7 @@ class Item_func_like final : public Item_bool_func2 {
     @retval true if error happens during wild string prefix calculation,
             false otherwise.
   */
-  bool check_covering_prefix_keys(THD *thd);
+  bool check_covering_prefix_keys(THD &thd);
 };
 
 class Item_cond : public Item_bool_func {

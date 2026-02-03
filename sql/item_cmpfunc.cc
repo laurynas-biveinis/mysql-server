@@ -850,7 +850,7 @@ bool Item_func_like::resolve_type(THD *thd) {
     escape_is_const = true;
     if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
       if (eval_escape_clause(*thd)) return true;
-      if (check_covering_prefix_keys(thd)) return true;
+      if (check_covering_prefix_keys(*thd)) return true;
     }
   }
 
@@ -6865,7 +6865,7 @@ Item_func::optimize_type Item_func_like::select_optimize(const THD *thd) {
                                                    : OPTIMIZE_OP;
 }
 
-bool Item_func_like::check_covering_prefix_keys(THD *thd) {
+bool Item_func_like::check_covering_prefix_keys(THD &thd) {
   Item *first_arg = args[0]->real_item();
   Item *second_arg = args[1]->real_item();
   if (first_arg->type() == Item::FIELD_ITEM) {
@@ -6875,7 +6875,7 @@ bool Item_func_like::check_covering_prefix_keys(THD *thd) {
     if (second_arg->const_item()) {
       size_t prefix_length = 0;
       String *wild_str = second_arg->val_str(&cmp.value2);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (second_arg->null_value) return false;
       if (my_is_prefixidx_cand(wild_str->charset(), wild_str->ptr(),
                                wild_str->ptr() + wild_str->length(), escape(),
