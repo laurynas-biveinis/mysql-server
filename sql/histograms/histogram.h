@@ -856,7 +856,7 @@ bool auto_update_table_histograms_from_background_thread(
 
   @return false on success, true on error.
 */
-bool drop_all_histograms(THD *thd, Table_ref &table,
+bool drop_all_histograms(THD &thd, Table_ref &table,
                          const dd::Table &original_table_def,
                          results_map &results);
 

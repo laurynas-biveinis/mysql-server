@@ -2992,7 +2992,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
 
   histograms::results_map results;
   bool histogram_error =
-      histograms::drop_all_histograms(&thd, *table, *table_def, results);
+      histograms::drop_all_histograms(thd, *table, *table_def, results);
 
   DBUG_EXECUTE_IF("fail_after_drop_histograms", {
     my_error(ER_UNABLE_TO_DROP_COLUMN_STATISTICS, MYF(0), "dummy_column",
@@ -11415,7 +11415,7 @@ static bool alter_table_drop_histograms(THD &thd, Table_ref *table,
     histograms::results_map results;
     bool res;
     if (encryption_enabled)
-      res = histograms::drop_all_histograms(&thd, *table, *original_table_def,
+      res = histograms::drop_all_histograms(thd, *table, *original_table_def,
                                             results);
     else
       res = histograms::drop_histograms(&thd, *table, columns, results);

@@ -1950,14 +1950,14 @@ bool auto_update_table_histograms_from_background_thread(
   return false;
 }
 
-bool drop_all_histograms(THD *thd, Table_ref &table,
+bool drop_all_histograms(THD &thd, Table_ref &table,
                          const dd::Table &table_definition,
                          results_map &results) {
   columns_set columns;
   for (const auto &col : table_definition.columns())
     columns.emplace(col->name().c_str());
 
-  return drop_histograms(thd, table, columns, results);
+  return drop_histograms(&thd, table, columns, results);
 }
 
 bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
