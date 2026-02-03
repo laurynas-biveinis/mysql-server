@@ -443,7 +443,7 @@ bool optimize_aggregated_query(THD &thd, Query_block *select,
                               ->arguments()[0]);
             fts_item->get_master()->set_hints(nullptr, FT_NO_RANKING,
                                               HA_POS_ERROR, false);
-            if (fts_item->init_search(&thd)) break;
+            if (fts_item->init_search(thd)) break;
             row_count = fts_item->get_count();
             have_exact_count = true;
           } else

@@ -3679,7 +3679,7 @@ class Item_func_match final : public Item_real_func {
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool fix_index(const THD *thd);
-  bool init_search(THD *thd);
+  bool init_search(THD &thd);
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
         pointer_cast<Check_function_as_value_generator_parameters *>(

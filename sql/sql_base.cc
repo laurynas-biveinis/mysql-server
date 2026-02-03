@@ -10696,7 +10696,7 @@ bool init_ftfuncs(THD &thd, Query_block *query_block) {
   }
 
   for (Item_func_match &ifm : *query_block->ftfunc_list) {
-    if (ifm.init_search(&thd)) {
+    if (ifm.init_search(thd)) {
       return true;
     }
   }

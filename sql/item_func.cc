@@ -7681,7 +7681,7 @@ bool Item_func_match::do_itemize(Parse_context *pc, Item **res) {
   @returns false if success, true if error
 */
 
-bool Item_func_match::init_search(THD *thd) {
+bool Item_func_match::init_search(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -7705,7 +7705,7 @@ bool Item_func_match::init_search(THD *thd) {
   }
 
   if (key == NO_SUCH_KEY) {
-    mem_root_deque<Item *> fields(thd->mem_root);
+    mem_root_deque<Item *> fields(thd.mem_root);
     fields.push_back(new Item_string(" ", 1, cmp_collation.collation));
     for (uint i = 0; i < arg_count; i++) fields.push_back(args[i]);
     concat_ws = new Item_func_concat_ws(&fields);
@@ -7748,7 +7748,7 @@ bool Item_func_match::init_search(THD *thd) {
 
   assert(master == nullptr);
   ft_handler = table->file->ft_init_ext_with_hints(key, ft_tmp, get_hints());
-  if (ft_handler == nullptr || thd->is_error()) {
+  if (ft_handler == nullptr || thd.is_error()) {
     return true;
   }
 

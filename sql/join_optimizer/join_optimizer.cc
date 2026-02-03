@@ -4166,7 +4166,7 @@ bool CostingReceiver::ProposeAllFullTextIndexScans(
       // The full-text function must be initialized before get_count() is
       // called. Even though we call init_search() on it again after the final
       // plan has been chosen, this does not mean the search is performed twice.
-      if (info.match->init_search(m_thd)) {
+      if (info.match->init_search(*m_thd)) {
         return true;
       }
       if (m_query_block->join->m_select_limit <= info.match->get_count()) {
