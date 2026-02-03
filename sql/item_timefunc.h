@@ -1026,7 +1026,7 @@ class Item_func_at_time_zone final : public Item_datetime_func {
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 
-  bool set_time_zone(THD *thd);
+  bool set_time_zone(THD &thd);
 
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;

@@ -1106,7 +1106,7 @@ bool Item_func_at_time_zone::resolve_type(THD *thd) {
     return true;
   }
 
-  return set_time_zone(thd);
+  return set_time_zone(*thd);
 }
 
 void Item_func_at_time_zone::print(const THD *thd, String *str,
@@ -1115,10 +1115,10 @@ void Item_func_at_time_zone::print(const THD *thd, String *str,
   str->append(" AT TIME ZONE '+00:00'");
 }
 
-bool Item_func_at_time_zone::set_time_zone(THD *thd) {
+bool Item_func_at_time_zone::set_time_zone(THD &thd) {
   String s(m_specifier_string, strlen(m_specifier_string),
            &my_charset_utf8mb3_bin);
-  m_tz = my_tz_find(*thd, &s);
+  m_tz = my_tz_find(thd, &s);
   if (m_tz == nullptr) {
     my_error(ER_UNKNOWN_TIME_ZONE, MYF(0), m_specifier_string);
     return true;
