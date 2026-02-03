@@ -447,7 +447,7 @@ bool Sql_cmd_insert_base::precheck(THD *thd) {
 bool Sql_cmd_insert_base::check_privileges(THD *thd) {
   DBUG_TRACE;
 
-  if (check_all_table_privileges(thd)) return (true);
+  if (check_all_table_privileges(*thd)) return (true);
 
   if (check_privileges_for_list(*thd, insert_field_list, INSERT_ACL))
     return true;

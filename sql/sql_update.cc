@@ -198,7 +198,7 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
 
   Query_block *const select = lex->query_block;
 
-  if (check_all_table_privileges(thd)) return true;
+  if (check_all_table_privileges(*thd)) return true;
 
   // @todo: replace individual calls for privilege checking with
   // Query_block::check_column_privileges(), but only when fields_list

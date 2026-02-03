@@ -190,7 +190,7 @@ bool Sql_cmd_delete::precheck(THD *thd) {
 bool Sql_cmd_delete::check_privileges(THD *thd) {
   DBUG_TRACE;
 
-  if (check_all_table_privileges(thd)) return true;
+  if (check_all_table_privileges(*thd)) return true;
 
   if (lex->query_block->check_column_privileges(thd)) return true;
 

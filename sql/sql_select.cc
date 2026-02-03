@@ -1284,7 +1284,7 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
       check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
     return true;
 
-  if (check_all_table_privileges(thd)) return true;
+  if (check_all_table_privileges(*thd)) return true;
 
   if (check_locking_clause_access(*thd, Global_tables_list(lex->query_tables)))
     return true;
@@ -1297,10 +1297,10 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
+bool Sql_cmd_dml::check_all_table_privileges(THD &thd) {
   // Check for all possible DML privileges
 
-  const Table_ref *const first_not_own_table = thd->lex->first_not_own_table();
+  const Table_ref *const first_not_own_table = thd.lex->first_not_own_table();
   for (Table_ref *tr = lex->query_tables; tr != first_not_own_table;
        tr = tr->next_global) {
     if (tr->is_internal())  // No privilege check required for internal tables
@@ -1321,14 +1321,13 @@ bool Sql_cmd_dml::check_all_table_privileges(THD *thd) {
     }
     if (tr->referencing_view == nullptr) {
       // This is a base table
-      if (check_single_table_access(*thd, want_privilege, tr, false))
-        return true;
+      if (check_single_table_access(thd, want_privilege, tr, false)) return true;
     } else {
       // This is a view, set handler for transformation of errors
       Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-          thd, true, tr);
+          &thd, true, tr);
       for (Table_ref *t = tr; t->referencing_view; t = t->referencing_view) {
-        if (check_single_table_access(*thd, want_privilege, t, false))
+        if (check_single_table_access(thd, want_privilege, t, false))
           return true;
       }
     }

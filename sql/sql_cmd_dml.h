@@ -176,7 +176,7 @@ class Sql_cmd_dml : public Sql_cmd {
     @returns false if success, true if false
 
   */
-  bool check_all_table_privileges(THD *thd);
+  bool check_all_table_privileges(THD &thd);
 
   /**
     Perform the command-specific parts of DML command preparation,

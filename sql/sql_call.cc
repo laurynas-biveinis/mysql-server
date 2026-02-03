@@ -74,7 +74,7 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
                            proc_name->m_name.str, Acl_type::PROCEDURE, false))
     return true;
 
-  if (check_all_table_privileges(thd)) {
+  if (check_all_table_privileges(*thd)) {
     return true;
   }
 
