@@ -370,25 +370,25 @@ bool Sql_cmd_truncate_table::lock_table(THD &thd, Table_ref *table_ref) {
    truncate has been successful so far. Rolls back if truncate has
    already failed, or if binlogging or commit fails.
  */
-void Sql_cmd_truncate_table::end_transaction(THD *thd, bool binlog_stmt,
+void Sql_cmd_truncate_table::end_transaction(THD &thd, bool binlog_stmt,
                                              bool binlog_is_trans) {
   if (binlog_stmt) {
-    int ble = write_bin_log(*thd, !m_error, thd->query().str,
-                            thd->query().length, binlog_is_trans);
+    int ble = write_bin_log(thd, !m_error, thd.query().str, thd.query().length,
+                            binlog_is_trans);
     m_error |= (ble != 0);
   }
 
   if (!m_error)
-    m_error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
+    m_error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
 
   if (m_error) {
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(*thd);
+    trans_rollback(thd);
   }
 }
 
@@ -397,13 +397,13 @@ void Sql_cmd_truncate_table::end_transaction(THD *thd, bool binlog_stmt,
    table. Calls post_ddl hook, reopens locked tables in locked_tables
    mode and possibly downgrades a temporarily upgraded MDL.
 */
-void Sql_cmd_truncate_table::cleanup_base(THD *thd, const handlerton *hton) {
+void Sql_cmd_truncate_table::cleanup_base(THD &thd, const handlerton *hton) {
   if (hton != nullptr && (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
       hton->post_ddl)
-    hton->post_ddl(thd);
+    hton->post_ddl(&thd);
 
-  if (thd->locked_tables_mode && thd->locked_tables_list.reopen_tables(*thd))
-    thd->locked_tables_list.unlink_all_closed_tables(*thd, nullptr, 0);
+  if (thd.locked_tables_mode && thd.locked_tables_list.reopen_tables(thd))
+    thd.locked_tables_list.unlink_all_closed_tables(thd, nullptr, 0);
 
   /*
     A locked table ticket was upgraded to a exclusive lock. After the
@@ -420,7 +420,7 @@ void Sql_cmd_truncate_table::cleanup_base(THD *thd, const handlerton *hton) {
    Reopens a temporary table after truncate if supported.
    Deletes table and flags error if unuccessful.
 */
-void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
+void Sql_cmd_truncate_table::cleanup_temporary(THD &thd, handlerton *hton,
                                                const Table_ref &table_ref,
                                                Up_table *tdef_holder_ptr,
                                                const std::string &saved_path) {
@@ -428,20 +428,20 @@ void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
 
   if ((hton->flags & HTON_CAN_RECREATE) == 0 || !(*tdef_holder_ptr)) {
     // For the non-recreate case, or if we bailed before closing the table
-    // (e.g. if thd->decide_logging_format() returns true)
+    // (e.g. if thd.decide_logging_format() returns true)
     return;
   }
 
   /* Temporary table was closed and needs to be reopened. */
   assert(*tdef_holder_ptr);
   assert(saved_path.length() > 0);
-  TABLE *new_table =
-      open_table_uncached(*thd, saved_path.c_str(), table_ref.db,
+  auto *new_table =
+      open_table_uncached(thd, saved_path.c_str(), table_ref.db,
                           table_ref.table_name, true, true, **tdef_holder_ptr);
   if (new_table == nullptr) {
     // Not checking return value since we are cleaning up after a
     // failed open
-    rm_temporary_table(*thd, hton, saved_path.c_str(), tdef_holder_ptr->get());
+    rm_temporary_table(thd, hton, saved_path.c_str(), tdef_holder_ptr->get());
     m_error = true;
     return;
   }
@@ -451,7 +451,7 @@ void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
   // TABLE_SHARE. tdef_holder_ptr could either be the old or the new
   // table definition at this point.
   new_table->s->tmp_table_def = tdef_holder_ptr->release();
-  thd->thread_specific_used = true;
+  thd.thread_specific_used = true;
 }
 
 /**
@@ -466,7 +466,7 @@ void Sql_cmd_truncate_table::cleanup_temporary(THD *thd, handlerton *hton,
   @param  table_ref   Table list element for the table to be truncated.
 */
 
-void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
+void Sql_cmd_truncate_table::truncate_base(THD &thd, Table_ref *table_ref) {
   DBUG_TRACE;
   assert(is_temporary_table(table_ref) == false);
 
@@ -482,10 +482,10 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     Truncate is allowed for performance schema tables in both read_only and
     super_read_only mode.
   */
-  if (is_perfschema_db(table_ref->db)) thd->set_skip_readonly_check();
+  if (is_perfschema_db(table_ref->db)) thd.set_skip_readonly_check();
 
-  dd::Schema_MDL_locker mdl_locker(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // Actions needed to cleanup before leaving scope.
   auto cleanup_guard = create_scope_guard([&]() {
@@ -494,16 +494,17 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
   });
   if (mdl_locker.ensure_locked(table_ref->db)) return;
 
-  if (lock_table(*thd, table_ref)) return;
+  if (lock_table(thd, table_ref)) return;
 
   Table_ddl_hton_notification_guard notification_guard{
-      thd, &table_ref->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
+      &thd, &table_ref->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
 
   if (notification_guard.notify()) return;
 
   dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire_for_modification(
-          table_ref->db, table_ref->table_name, &table_def)) {
+  if (thd.dd_client()->acquire_for_modification(table_ref->db,
+                                                table_ref->table_name,
+                                                &table_def)) {
     return;
   }
   if (table_def == nullptr ||
@@ -516,19 +517,19 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
   if (table_def->options().exists("secondary_engine")) {
     LEX_CSTRING secondary_engine;
     table_def->options().get("secondary_engine", &secondary_engine,
-                             thd->mem_root);
+                             thd.mem_root);
 
     DBUG_EXECUTE_IF("simulate_error_in_truncate_ddl", {
       my_error(ER_SECONDARY_ENGINE, MYF(0), "Simulated truncate ddl error");
       return;
     });
-    if (!ha_secondary_engine_supports_ddl(thd, secondary_engine)) {
+    if (!ha_secondary_engine_supports_ddl(&thd, secondary_engine)) {
       my_error(ER_SECONDARY_ENGINE_DDL, MYF(0));
       return;
     }
   }
 
-  if (dd::table_storage_engine(*thd, table_def, &hton)) {
+  if (dd::table_storage_engine(thd, table_def, &hton)) {
     return;
   }
   assert(hton != nullptr);
@@ -537,8 +538,8 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     Check if table can't be truncated because there is a foreign key
     on some other table which references it.
   */
-  if (!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
-    if (fk_truncate_illegal_if_parent(*thd, table_ref, table_def)) {
+  if (!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS)) {
+    if (fk_truncate_illegal_if_parent(thd, table_ref, table_def)) {
       return;
     }
   }
@@ -547,7 +548,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     // Set this before any potential error returns
     binlog_is_trans = (hton->flags & HTON_SUPPORTS_ATOMIC_DDL);
 
-    if (mysql_event_tracking_table_access_notify(thd, table_ref) != 0) {
+    if (mysql_event_tracking_table_access_notify(&thd, table_ref) != 0) {
       return;
     }
 
@@ -563,7 +564,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
                          table_ref->table_name, "", 0);
 
     // Attempt to reconstruct the table
-    if (ha_create_table(*thd, path, table_ref->db, table_ref->table_name,
+    if (ha_create_table(thd, path, table_ref->db, table_ref->table_name,
                         &create_info, true, false, table_def) != 0) {
       return;
     }
@@ -581,7 +582,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
     EVENT_TRACKING_TABLE_ACCESS_READ audit event is generated when opening
     tables using open_tables function.
   */
-  const Truncate_result tr = handler_truncate_base(*thd, table_ref, table_def);
+  const Truncate_result tr = handler_truncate_base(thd, table_ref, table_def);
   switch (tr) {
       /*
         All effects of a TRUNCATE TABLE operation are committed even if
@@ -604,7 +605,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
         This needs to be done even in case of failure so InnoDB SE
         properly invalidates its internal cache.
       */
-      close_all_tables_for_name(*thd, table_ref->table->s, false, nullptr);
+      close_all_tables_for_name(thd, table_ref->table->s, false, nullptr);
       break;
 
     case Truncate_result::FAILED_OPEN:
@@ -615,7 +616,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
       assert(false);
   };
 
-  assert(m_error || !thd->get_stmt_da()->is_set());
+  assert(m_error || !thd.get_stmt_da()->is_set());
 }
 
 /**
@@ -629,7 +630,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
   @param  table_ref   Table list element for the table to be truncated.
 */
 
-void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
+void Sql_cmd_truncate_table::truncate_temporary(THD &thd,
                                                 Table_ref *table_ref) {
   DBUG_TRACE;
   assert(is_temporary_table(table_ref));
@@ -653,14 +654,14 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
     cleanup_temporary(thd, hton, *table_ref, &tdef_holder, saved_path);
   });
 
-  TABLE *tmp_table = table_ref->table;
+  auto *tmp_table = table_ref->table;
   hton = tmp_table->s->db_type();
 
   /*
     THD::decide_logging_format has not yet been called and may
     not be called at all depending on the engine, so call it here.
   */
-  if (thd->decide_logging_format(table_ref) != 0) return;
+  if (thd.decide_logging_format(table_ref) != 0) return;
 
   /* Note that a temporary table cannot be partitioned. */
   if (hton->flags & HTON_CAN_RECREATE) {
@@ -669,7 +670,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
       If LOCK TABLES list is not empty and contains this table
       then unlock the table and remove it from this list.
     */
-    mysql_lock_remove(*thd, thd->lock, tmp_table);
+    mysql_lock_remove(thd, thd.lock, tmp_table);
 
     /*
       Transfer ownership of dd::Table object and save path so
@@ -684,7 +685,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
                                 tmp_table->s->normalized_path.length};
 
     /* Free TABLE and TABLE_SHARE but don't delete table. */
-    close_temporary_table(*thd, tmp_table, true, false);
+    close_temporary_table(thd, tmp_table, true, false);
 
     /*
       We must use normalized_path since for temporary tables it
@@ -695,12 +696,12 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
 
     // Create a clone of the tdef which can be manipulated by ha_create_table
     Up_table tdef_clone = Up_table{tdef_holder->clone()};
-    m_error = ha_create_table(*thd, saved_norm_path.c_str(), table_ref->db,
+    m_error = ha_create_table(thd, saved_norm_path.c_str(), table_ref->db,
                               table_ref->table_name, &create_info, true, true,
                               tdef_clone.get());
 
     assert(
-        !thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+        !thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
     binlog_is_trans = (hton->flags & HTON_SUPPORTS_ATOMIC_DDL);
 
     if (!m_error || (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) == 0) {
@@ -714,7 +715,7 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
 
     /* Only binlog if truncate-by-recreate succeeds. */
     /* In RBR, the statement is not binlogged if the table is temporary. */
-    binlog_stmt = !thd->is_current_stmt_binlog_format_row();
+    binlog_stmt = !thd.is_current_stmt_binlog_format_row();
     return;
   }  // hton->flags & HTON_CAN_RECREATE
 
@@ -725,14 +726,14 @@ void Sql_cmd_truncate_table::truncate_temporary(THD *thd,
     can in fact open several tables if it's a temporary MyISAMMRG
     table.
   */
-  const Truncate_result tr = handler_truncate_temporary(*thd, table_ref);
+  const Truncate_result tr = handler_truncate_temporary(thd, table_ref);
   if (tr != Truncate_result::OK) {
     return;
   }
   m_error = false;
   /* Only binlog if truncate succeeds. */
   /* In RBR, the statement is not binlogged if the table is temporary. */
-  binlog_stmt = !thd->is_current_stmt_binlog_format_row();
+  binlog_stmt = !thd.is_current_stmt_binlog_format_row();
   binlog_is_trans = table_ref->table->file->has_transactions();
 }
 
@@ -750,9 +751,9 @@ bool Sql_cmd_truncate_table::execute(THD *thd) {
   if (check_one_table_access(*thd, DROP_ACL, first_table)) return true;
 
   if (is_temporary_table(first_table))
-    truncate_temporary(thd, first_table);
+    truncate_temporary(*thd, first_table);
   else
-    truncate_base(thd, first_table);
+    truncate_base(*thd, first_table);
 
   if (!m_error) my_ok(*thd);
 

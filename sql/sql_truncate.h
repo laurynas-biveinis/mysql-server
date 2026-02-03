@@ -69,12 +69,12 @@ class Sql_cmd_truncate_table : public Sql_cmd_ddl {
     Depending on the storage engine, it can be accomplished through a
     drop and recreate or via the handler truncate method.
   */
-  void truncate_base(THD *, Table_ref *);
-  void truncate_temporary(THD *, Table_ref *);
+  void truncate_base(THD &, Table_ref *);
+  void truncate_temporary(THD &, Table_ref *);
 
-  void end_transaction(THD *, bool, bool);
-  void cleanup_base(THD *, const handlerton *);
-  void cleanup_temporary(THD *, handlerton *, const Table_ref &, Up_table *,
+  void end_transaction(THD &, bool, bool);
+  void cleanup_base(THD &, const handlerton *);
+  void cleanup_temporary(THD &, handlerton *, const Table_ref &, Up_table *,
                          const std::string &);
 };
 
