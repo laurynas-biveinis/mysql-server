@@ -7849,7 +7849,7 @@ bool Query_block::replace_first_item_with_min_max(THD &thd, int item_no,
                                COUNT(*) OVER (...) to be checked
 */
 bool Query_block::decorrelate_derived_scalar_subquery_pre(
-    THD *thd, Table_ref *derived, Item::Css_info *subquery, Item *lifted_where,
+    THD &thd, Table_ref *derived, Item::Css_info *subquery, Item *lifted_where,
     Lifted_expressions_map *lifted_exprs, bool *added_card_check,
     size_t *added_window_card_checks) {
   const uint hidden_fields = CountHiddenFields(fields);
@@ -7936,7 +7936,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // work as expected due to their reliance on selected_field_or_ref/
     // selected_func_call.
     if (replace_first_item_with_min_max(
-            *thd, CountHiddenFields(fields),  // index of first visible
+            thd, CountHiddenFields(fields),  // index of first visible
             order_list.elements == 0 ||       // use min or max
                 order_list.first->direction != ORDER_DESC))
       return true;
@@ -7952,11 +7952,11 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
   //**************************************************************
   // Add inner fields and calls to the derived table's select list
   //**************************************************************
-  if (add_inner_fields_to_select_list(*thd, lifted_exprs, selected_field_or_ref,
+  if (add_inner_fields_to_select_list(thd, lifted_exprs, selected_field_or_ref,
                                       first_non_hidden))
     return true;
 
-  if (add_inner_func_calls_to_select_list(*thd, lifted_exprs)) return true;
+  if (add_inner_func_calls_to_select_list(thd, lifted_exprs)) return true;
 
   //****************************************************************
   // Add inner fields and calls to the derived table's GROUP BY list
@@ -7965,14 +7965,14 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
       is_explicitly_grouped() || is_implicitly_grouped();
   const bool subquery_was_explicitly_grouped = is_explicitly_grouped();
 
-  mem_root_deque<Item *> exprs_added_to_group_by(thd->mem_root);
+  mem_root_deque<Item *> exprs_added_to_group_by(thd.mem_root);
 
   // True if selected expr was added by us to the group by list (not originally
   // present. Used to determine whther to wrap it in ANY_VALUE.
   bool selected_expr_added_to_group_by = false;
 
   List_iterator<Item> inner_fields(lifted_exprs->m_inner_fields);
-  if (add_inner_exprs_to_group_by(*thd, inner_fields, selected_field_or_ref,
+  if (add_inner_exprs_to_group_by(thd, inner_fields, selected_field_or_ref,
                                   &selected_expr_added_to_group_by,
                                   &exprs_added_to_group_by))
     return true;
@@ -7981,7 +7981,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
   const auto sz = group_list.elements;
 
   List_iterator<Item> inner_calls(lifted_exprs->m_inner_func_calls);
-  if (add_inner_exprs_to_group_by(*thd, inner_calls, selected_func_call,
+  if (add_inner_exprs_to_group_by(thd, inner_calls, selected_func_call,
                                   &selected_expr_added_to_group_by,
                                   &exprs_added_to_group_by))
     return true;
@@ -7999,9 +7999,9 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
       !is_function_of_type(fnh, Item_func::ANY_VALUE_FUNC) &&
       !applicable_limit_1 /* will be replaced by MIN/MAX */) {
     Item *const old_expr = fnh;
-    Item *func_any = new (thd->mem_root) Item_func_any_value(old_expr);
+    Item *func_any = new (thd.mem_root) Item_func_any_value(old_expr);
     if (func_any == nullptr) return true;
-    if (func_any->fix_fields(thd, &func_any)) return true;
+    if (func_any->fix_fields(&thd, &func_any)) return true;
     fields[first_non_hidden] = func_any;
     replace_referenced_item(old_expr, func_any);
   }
@@ -8018,26 +8018,26 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // a)
   } else if (!subquery_was_grouped) {
     // b)
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
-    Item *cnt = new (thd->mem_root) Item_sum_count(number_0);
+    Item *cnt = new (thd.mem_root) Item_sum_count(number_0);
     if (cnt == nullptr) return true;
     int item_no = fields.size() + 1;
-    baptize_item(*thd, cnt, &item_no);
+    baptize_item(thd, cnt, &item_no);
     m_added_non_hidden_fields++;
 
     // prelude to binding COUNT(*)
-    Query_block *save_query_block = thd->lex->current_query_block();
+    Query_block *save_query_block = thd.lex->current_query_block();
     assert(save_query_block == outer_query_block());
-    thd->lex->set_current_query_block(this);
-    const auto save_allow_sum_func = thd->lex->allow_sum_func;
-    thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+    thd.lex->set_current_query_block(this);
+    const auto save_allow_sum_func = thd.lex->allow_sum_func;
+    thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
-    if (cnt->fix_fields(thd, &cnt)) return true;
+    if (cnt->fix_fields(&thd, &cnt)) return true;
 
     // postlude to binding COUNT(*)
-    thd->lex->set_current_query_block(save_query_block);
-    thd->lex->allow_sum_func = save_allow_sum_func;
+    thd.lex->set_current_query_block(save_query_block);
+    thd.lex->allow_sum_func = save_allow_sum_func;
 
     // This is safe, because we have reserved space for select_n_where_fields,
     // but at least one of them is an outer reference so this extra COUNT(*)
@@ -8057,7 +8057,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // 1) the grouped expression list and 2) any added inner expression: to do
     // this we add window function COUNT and check that it is less than or
     // equal to one.
-    if (setup_counts_over_partitions(*thd, derived, lifted_exprs,
+    if (setup_counts_over_partitions(thd, derived, lifted_exprs,
                                      exprs_added_to_group_by, hidden_fields))
       return true;
     *added_window_card_checks = 1 + exprs_added_to_group_by.size();
@@ -8068,7 +8068,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     subquery->m_having_idx = fields.size() - hidden_fields;
     fields.push_back(m_having_cond);
     int item_no = fields.size() - hidden_fields;
-    baptize_item(*thd, m_having_cond, &item_no);
+    baptize_item(thd, m_having_cond, &item_no);
     m_added_non_hidden_fields++;
   }
 
@@ -8175,19 +8175,19 @@ static bool build_reject_if(THD &thd, Table_ref *derived,
   \c decorrelate_derived_scalar_subquery_pre.
 */
 bool Query_block::decorrelate_derived_scalar_subquery_post(
-    THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
+    THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
     bool added_card_check, size_t added_window_card_checks) {
   //****************************************************************
   // Replace fields and calls in the lifted predicates
   //****************************************************************
-  if (replace_inner_function_calls_in_lifted_predicate(thd, derived,
+  if (replace_inner_function_calls_in_lifted_predicate(&thd, derived,
                                                        lifted_exprs, this))
     return true;
 
   uint field_pos_idx = 0;
 
-  if (replace_inner_fields_in_lifted_predicate(thd, derived, lifted_exprs, this,
-                                               &field_pos_idx))
+  if (replace_inner_fields_in_lifted_predicate(&thd, derived, lifted_exprs,
+                                               this, &field_pos_idx))
     return true;
 
   //****************************************************************
@@ -8218,11 +8218,11 @@ bool Query_block::decorrelate_derived_scalar_subquery_post(
   // Add cardinality check (REJECT_IF) of derived table if necessary
   //****************************************************************
   if (added_card_check) {
-    if (build_reject_if(*thd, derived, lifted_exprs, field_pos_idx)) return true;
+    if (build_reject_if(thd, derived, lifted_exprs, field_pos_idx)) return true;
     cond_count++;
   } else {
     for (size_t wno = 0; wno < added_window_card_checks; wno++) {
-      if (build_reject_if(*thd, derived, lifted_exprs, field_pos_idx++))
+      if (build_reject_if(thd, derived, lifted_exprs, field_pos_idx++))
         return true;
       cond_count++;
     }
@@ -8350,7 +8350,7 @@ bool Query_block::transform_subquery_to_derived(
     assert(!subs_query_expression->is_set_operation());
     if (subs_query_expression->first_query_block()
             ->decorrelate_derived_scalar_subquery_pre(
-                thd, tl, subquery, lifted_where_cond, &lifted_where_expressions,
+                *thd, tl, subquery, lifted_where_cond, &lifted_where_expressions,
                 &added_cardinality_check, &added_window_cardinality_checks))
       return true;
   }
@@ -8362,7 +8362,7 @@ bool Query_block::transform_subquery_to_derived(
   if (lifted_where_cond != nullptr) {
     assert(tl->join_cond() == lifted_where_cond);
     if (decorrelate_derived_scalar_subquery_post(
-            thd, tl, &lifted_where_expressions, added_cardinality_check,
+            *thd, tl, &lifted_where_expressions, added_cardinality_check,
             added_window_cardinality_checks))
       return true;
   }

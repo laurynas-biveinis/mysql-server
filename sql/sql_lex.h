@@ -2349,11 +2349,11 @@ class Query_block : public Query_term {
       bool *selected_expr_added_to_group_by,
       mem_root_deque<Item *> *exprs_added_to_group_by);
   bool decorrelate_derived_scalar_subquery_pre(
-      THD *thd, Table_ref *derived, Item::Css_info *subquery,
+      THD &thd, Table_ref *derived, Item::Css_info *subquery,
       Item *lifted_where, Lifted_expressions_map *lifted_where_expressions,
       bool *added_card_check, size_t *added_window_card_checks);
   bool decorrelate_derived_scalar_subquery_post(
-      THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
+      THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_exprs,
       bool added_card_check, size_t added_window_card_checks);
   /// Replace the first visible item in the select list with a wrapping
   /// MIN or MAX aggregate function.
