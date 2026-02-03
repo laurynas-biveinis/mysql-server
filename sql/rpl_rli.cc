@@ -1444,33 +1444,33 @@ void Relay_log_info::slave_close_thread_tables(THD &thd) {
   @retval false success
   @retval true failure
 */
-bool mysql_show_relaylog_events(THD *thd) {
+bool mysql_show_relaylog_events(THD &thd) {
   Master_info *mi = nullptr;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
   bool res;
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_RELAYLOG_EVENTS);
 
   channel_map.wrlock();
 
-  if (!thd->lex->mi.for_channel && channel_map.get_num_instances() > 1) {
+  if (!thd.lex->mi.for_channel && channel_map.get_num_instances() > 1) {
     my_error(ER_REPLICA_MULTIPLE_CHANNELS_CMD, MYF(0));
     res = true;
     goto err;
   }
 
   Log_event::init_show_field_list(&field_list);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     res = true;
     goto err;
   }
 
-  mi = channel_map.get_mi(thd->lex->mi.channel);
+  mi = channel_map.get_mi(thd.lex->mi.channel);
 
-  if (!mi && strcmp(thd->lex->mi.channel, channel_map.get_default_channel())) {
-    my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), thd->lex->mi.channel);
+  if (!mi && strcmp(thd.lex->mi.channel, channel_map.get_default_channel())) {
+    my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), thd.lex->mi.channel);
     res = true;
     goto err;
   }
@@ -1481,7 +1481,7 @@ bool mysql_show_relaylog_events(THD *thd) {
     goto err;
   }
 
-  res = show_binlog_events(*thd, &mi->rli->relay_log);
+  res = show_binlog_events(thd, &mi->rli->relay_log);
 
 err:
   channel_map.unlock();

@@ -623,7 +623,7 @@ bool Sql_cmd_show_relaylog_events::check_privileges(THD *thd) {
 }
 
 bool Sql_cmd_show_relaylog_events::execute_inner(THD *thd) {
-  return mysql_show_relaylog_events(thd);
+  return mysql_show_relaylog_events(*thd);
 }
 bool Sql_cmd_show_routine_code::check_privileges(THD *) {
   // Actual privilege check is within sp_head::show_routine_code

@@ -2137,7 +2137,7 @@ bool operator!(Relay_log_info::enum_priv_checks_status status);
  */
 bool operator!(Relay_log_info::enum_require_row_status status);
 
-bool mysql_show_relaylog_events(THD *thd);
+bool mysql_show_relaylog_events(THD &thd);
 
 /**
    @param  thd a reference to THD
