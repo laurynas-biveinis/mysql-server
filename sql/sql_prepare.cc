@@ -2240,7 +2240,7 @@ void Prepared_statement::close_cursor() {
   m_used_as_cursor = false;
 }
 
-void Prepared_statement::setup_stmt_logging(THD *thd) {
+void Prepared_statement::setup_stmt_logging(THD &thd) {
   DBUG_EXECUTE_IF("bug16617026_simulate_audit_log_ps",
                   { m_lex->safe_to_cache_query = 0; });
   /*
@@ -2249,7 +2249,7 @@ void Prepared_statement::setup_stmt_logging(THD *thd) {
     We don't have to substitute the params when bin-logging DML in RBL.
   */
   if ((mysql_bin_log.is_open() && is_update_query(m_lex->sql_command) &&
-       (!thd->is_current_stmt_binlog_format_row() ||
+       (!thd.is_current_stmt_binlog_format_row() ||
         ((sql_command_flags[m_lex->sql_command] & CF_AUTO_COMMIT_TRANS) ==
          CF_AUTO_COMMIT_TRANS))) ||
       opt_general_log || opt_slow_log ||
@@ -2324,12 +2324,12 @@ Prepared_statement::~Prepared_statement() {
   }
 }
 
-void Prepared_statement::cleanup_stmt(THD *thd) {
+void Prepared_statement::cleanup_stmt(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("stmt: %p", this));
 
   cleanup_items(m_arena.item_list());
-  thd->cleanup_after_query();
+  thd.cleanup_after_query();
 }
 
 void Prepared_statement::set_display_query_string(
@@ -2730,12 +2730,12 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     }
   }
 
-  cleanup_stmt(thd);
+  cleanup_stmt(*thd);
   stmt_backup.restore_thd(thd, this);
   thd->stmt_arena = old_stmt_arena;
 
   if (error == 0) {
-    setup_stmt_logging(thd);
+    setup_stmt_logging(*thd);
     m_lex->context_analysis_only &= ~CONTEXT_ANALYSIS_ONLY_PREPARE;
     m_arena.set_state(Query_arena::STMT_PREPARED);
     m_in_use = false;
@@ -3632,7 +3632,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     if (cur_db_changed)
       mysql_change_db(*thd, to_lex_cstring(saved_cur_db_name), true);
 
-    cleanup_stmt(thd);
+    cleanup_stmt(*thd);
 
     m_lex->release_plugins();
 

@@ -328,8 +328,8 @@ class Prepared_statement final {
   void close_cursor();
 
  private:
-  void cleanup_stmt(THD *thd);
-  void setup_stmt_logging(THD *thd);
+  void cleanup_stmt(THD &thd);
+  void setup_stmt_logging(THD &thd);
   bool check_parameter_types();
   void copy_parameter_types(Item_param **from_param_array);
   bool set_db(const LEX_CSTRING &db_length);
