@@ -1118,7 +1118,7 @@ void Item_func_at_time_zone::print(const THD *thd, String *str,
 bool Item_func_at_time_zone::set_time_zone(THD *thd) {
   String s(m_specifier_string, strlen(m_specifier_string),
            &my_charset_utf8mb3_bin);
-  m_tz = my_tz_find(thd, &s);
+  m_tz = my_tz_find(*thd, &s);
   if (m_tz == nullptr) {
     my_error(ER_UNKNOWN_TIME_ZONE, MYF(0), m_specifier_string);
     return true;
@@ -2727,12 +2727,12 @@ bool Item_func_convert_tz::val_datetime(Datetime_val *dt, my_time_flags_t) {
   auto &thd = *current_thd;
 
   if (!from_tz_cached) {
-    from_tz = my_tz_find(&thd, args[1]->val_str_ascii(&str));
+    from_tz = my_tz_find(thd, args[1]->val_str_ascii(&str));
     from_tz_cached = args[1]->const_item();
   }
 
   if (!to_tz_cached) {
-    to_tz = my_tz_find(&thd, args[2]->val_str_ascii(&str));
+    to_tz = my_tz_find(thd, args[2]->val_str_ascii(&str));
     to_tz_cached = args[2]->const_item();
   }
 

@@ -1325,7 +1325,7 @@ end_with_setting_default_tz:
       most of them once more, but this is OK for system tables open
       for READ.
     */
-    global_system_variables.time_zone = my_tz_find(&thd, &tmp_tzname2);
+    global_system_variables.time_zone = my_tz_find(thd, &tmp_tzname2);
     if (global_system_variables.time_zone == nullptr) {
       LogErr(ERROR_LEVEL, ER_TZ_UNKNOWN_OR_ILLEGAL_DEFAULT_TIME_ZONE,
              default_tzname);
@@ -1799,7 +1799,7 @@ static bool str_to_offset(const char *str, size_t length, int *offset) {
   @retval
     Time_zone object pointer.
 */
-Time_zone *my_tz_find(THD *thd, const String *name) {
+Time_zone *my_tz_find(THD &thd, const String *name) {
   DBUG_TRACE;
 
   if (!name || name->is_empty()) return nullptr;
@@ -1837,11 +1837,11 @@ Time_zone *my_tz_find(THD *thd, const String *name) {
 
       tz_init_table_list(tz_tables);
       init_mdl_requests(tz_tables);
-      DEBUG_SYNC(thd, "my_tz_find");
+      DEBUG_SYNC(&thd, "my_tz_find");
 
-      if (!open_trans_system_tables_for_read(*thd, tz_tables)) {
-        Time_zone *result_tz = tz_load_from_open_tables(name, tz_tables);
-        close_trans_system_tables(*thd);
+      if (!open_trans_system_tables_for_read(thd, tz_tables)) {
+        auto *result_tz = tz_load_from_open_tables(name, tz_tables);
+        close_trans_system_tables(thd);
         return result_tz;
       }
     }

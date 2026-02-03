@@ -2301,7 +2301,7 @@ class Sys_var_tz : public sys_var {
 
     if (!res) return true;
 
-    if (!(var->save_result.time_zone = my_tz_find(thd, res))) {
+    if (!(var->save_result.time_zone = my_tz_find(*thd, res))) {
       const ErrConvString err(res);
       my_error(ER_UNKNOWN_TIME_ZONE, MYF(0), err.ptr());
       return true;

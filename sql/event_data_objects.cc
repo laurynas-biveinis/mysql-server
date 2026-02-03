@@ -327,7 +327,7 @@ bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
   m_definer = make_lex_cstring(&mem_root, tmp);
 
   String str(event_obj.time_zone().c_str(), &my_charset_latin1);
-  m_time_zone = my_tz_find(thd, &str);
+  m_time_zone = my_tz_find(*thd, &str);
 
   m_definition = make_lex_string(&mem_root, event_obj.definition());
 
@@ -359,7 +359,7 @@ bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
   m_definer = make_lex_cstring(&mem_root, tmp);
 
   String str(event_obj.time_zone().c_str(), &my_charset_latin1);
-  m_time_zone = my_tz_find(thd, &str);
+  m_time_zone = my_tz_find(*thd, &str);
 
   if (m_time_zone == nullptr) return true;
 
