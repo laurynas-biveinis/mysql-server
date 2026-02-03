@@ -1815,7 +1815,7 @@ Create_func *find_native_function_builder(const LEX_STRING &lex_name) {
   }
 }
 
-Create_qfunc *find_qualified_function_builder(THD *) {
+Create_qfunc *find_qualified_function_builder(THD &) {
   return &Create_sp_func::s_singleton;
 }
 

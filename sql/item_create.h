@@ -170,7 +170,7 @@ extern Create_func *find_native_function_builder(const LEX_STRING &name);
   @param thd The current thread
   @return A function builder for qualified functions
 */
-extern Create_qfunc *find_qualified_function_builder(THD *thd);
+extern Create_qfunc *find_qualified_function_builder(THD &thd);
 
 /**
   Function builder for User Defined Functions.

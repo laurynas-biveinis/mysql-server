@@ -285,7 +285,7 @@ bool PTI_function_call_generic_ident_sys::do_itemize(Parse_context *pc,
       *res = Create_udf_func::s_singleton.create(&thd, m_pos, udf,
                                                  opt_udf_expr_list);
     } else {
-      auto *const qbuilder = find_qualified_function_builder(&thd);
+      auto *const qbuilder = find_qualified_function_builder(thd);
       assert(qbuilder);
       *res = qbuilder->create_func(&thd, m_pos, ident, opt_udf_expr_list);
       pc->select->n_stored_func_calls++;
@@ -328,7 +328,7 @@ bool PTI_function_call_generic_2d::do_itemize(Parse_context *pc, Item **res) {
     return true;
   if (sp_check_name(&func)) return true;
 
-  Create_qfunc *builder = find_qualified_function_builder(pc->thd);
+  auto *builder = find_qualified_function_builder(*pc->thd);
   assert(builder);
   *res = builder->create(pc->thd, m_pos, db, func, true, opt_expr_list);
   return *res == nullptr || (*res)->itemize(pc, res);
