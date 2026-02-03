@@ -231,7 +231,7 @@ bool HashJoinRowBuffer::Init() {
   return false;
 }
 
-StoreRowResult HashJoinRowBuffer::StoreRow(THD *thd,
+StoreRowResult HashJoinRowBuffer::StoreRow(THD &thd,
                                            bool reject_duplicate_keys) {
   StoreLinkedInfo info;
   // Make the key from the join conditions.
@@ -239,10 +239,10 @@ StoreRowResult HashJoinRowBuffer::StoreRow(THD *thd,
   for (const HashJoinCondition &hash_join_condition : m_join_conditions) {
     bool null_in_join_condition =
         hash_join_condition.join_condition()->append_join_key_for_hash_join(
-            thd, m_tables.tables_bitmap(), hash_join_condition,
+            &thd, m_tables.tables_bitmap(), hash_join_condition,
             m_join_conditions.size() > 1, &m_buffer);
 
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       // An error was raised while evaluating the join condition.
       return StoreRowResult::FATAL_ERROR;
     }

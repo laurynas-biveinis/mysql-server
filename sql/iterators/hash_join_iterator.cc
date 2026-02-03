@@ -560,7 +560,7 @@ bool HashJoinIterator::BuildHashTable() {
     m_build_input_tables.RequestRowId();
 
     const hash_join_buffer::StoreRowResult store_row_result =
-        m_row_buffer.StoreRow(thd(), reject_duplicate_keys);
+        m_row_buffer.StoreRow(*thd(), reject_duplicate_keys);
     switch (store_row_result) {
       case hash_join_buffer::StoreRowResult::ROW_STORED:
         break;
@@ -685,7 +685,7 @@ bool HashJoinIterator::ReadNextHashJoinChunk() {
     }
 
     hash_join_buffer::StoreRowResult store_row_result =
-        m_row_buffer.StoreRow(thd(), reject_duplicate_keys);
+        m_row_buffer.StoreRow(*thd(), reject_duplicate_keys);
 
     if (store_row_result == hash_join_buffer::StoreRowResult::BUFFER_FULL) {
       // The row buffer checks for OOM _after_ the row was inserted, so we
