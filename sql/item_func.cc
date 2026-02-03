@@ -8517,7 +8517,7 @@ bool Item_func_sp::execute() {
 
   /* Execute function and store the return value in the field. */
 
-  if (execute_impl(&thd)) {
+  if (execute_impl(thd)) {
     null_value = true;
     if (thd.killed) thd.send_kill_message();
     return true;
@@ -8540,10 +8540,10 @@ bool Item_func_sp::execute() {
    @retval false on success
    @retval true if an error occurred.
 */
-bool Item_func_sp::execute_impl(THD *thd) {
+bool Item_func_sp::execute_impl(THD &thd) {
   bool err_status = true;
   Sub_statement_state statement_state;
-  Security_context *save_security_ctx = thd->security_context();
+  Security_context *save_security_ctx = thd.security_context();
   const enum enum_sp_data_access access =
       (m_sp->m_chistics->daccess == SP_DEFAULT_ACCESS)
           ? SP_DEFAULT_ACCESS_MAPPING
@@ -8553,9 +8553,9 @@ bool Item_func_sp::execute_impl(THD *thd) {
 
   if (m_name_resolution_ctx->security_ctx != nullptr) {
     /* Set view definer security context */
-    thd->set_security_context(m_name_resolution_ctx->security_ctx);
+    thd.set_security_context(m_name_resolution_ctx->security_ctx);
   }
-  if (sp_check_access(thd)) goto error;
+  if (sp_check_access(&thd)) goto error;
 
   /*
     Throw an error if a non-deterministic function is called while
@@ -8565,7 +8565,7 @@ bool Item_func_sp::execute_impl(THD *thd) {
   if (!m_deterministic && !trust_function_creators &&
       (access == SP_CONTAINS_SQL || access == SP_MODIFIES_SQL_DATA) &&
       (mysql_bin_log.is_open() &&
-       thd->variables.binlog_format == BINLOG_FORMAT_STMT)) {
+       thd.variables.binlog_format == BINLOG_FORMAT_STMT)) {
     my_error(ER_BINLOG_UNSAFE_ROUTINE, MYF(0));
     goto error;
   }
@@ -8575,12 +8575,12 @@ bool Item_func_sp::execute_impl(THD *thd) {
     SELECT, leave binlogging on, so execute_function() code writes the
     function call into binlog.
   */
-  thd->reset_sub_statement_state(&statement_state, SUB_STMT_FUNCTION);
-  err_status = m_sp->execute_function(*thd, args, arg_count, sp_result_field);
-  thd->restore_sub_statement_state(&statement_state);
+  thd.reset_sub_statement_state(&statement_state, SUB_STMT_FUNCTION);
+  err_status = m_sp->execute_function(thd, args, arg_count, sp_result_field);
+  thd.restore_sub_statement_state(&statement_state);
 
 error:
-  thd->set_security_context(save_security_ctx);
+  thd.set_security_context(save_security_ctx);
 
   return err_status;
 }
