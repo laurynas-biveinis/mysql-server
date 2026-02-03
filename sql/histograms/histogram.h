@@ -878,7 +878,7 @@ bool drop_all_histograms(THD &thd, Table_ref &table,
 
   @return false on success, true on error.
 */
-bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
+bool drop_histograms(THD &thd, Table_ref &table, const columns_set &columns,
                      results_map &results);
 
 /**

@@ -1957,12 +1957,12 @@ bool drop_all_histograms(THD &thd, Table_ref &table,
   for (const auto &col : table_definition.columns())
     columns.emplace(col->name().c_str());
 
-  return drop_histograms(&thd, table, columns, results);
+  return drop_histograms(thd, table, columns, results);
 }
 
-bool drop_histograms(THD *thd, Table_ref &table, const columns_set &columns,
+bool drop_histograms(THD &thd, Table_ref &table, const columns_set &columns,
                      results_map &results) {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+  auto *client = thd.dd_client();
   dd::cache::Dictionary_client::Auto_releaser auto_releaser(client);
 
   for (const std::string &column_name : columns) {
