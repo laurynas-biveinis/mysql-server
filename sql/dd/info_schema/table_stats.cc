@@ -141,21 +141,21 @@ class Update_I_S_statistics_ctx {
   mysql.index_stats.
 */
 template <typename T>
-bool store_statistics_record(THD *thd, T *object) {
-  Update_I_S_statistics_ctx ctx(thd);
-  Implicit_substatement_state_guard substatement_guard(thd);
+bool store_statistics_record(THD &thd, T *object) {
+  Update_I_S_statistics_ctx ctx(&thd);
+  Implicit_substatement_state_guard substatement_guard(&thd);
 
   // Store tablespace object in dictionary
-  if (thd->dd_client()->store(object)) {
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+  if (thd.dd_client()->store(object)) {
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
     /**
       It is ok to ignore ER_DUP_ENTRY, because there is possibility
       that another thread would have updated statistics in high
       concurrent environment. See Bug#29948755 for more information.
     */
-    if (thd->get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
-      thd->clear_error();
+    if (thd.get_stmt_da()->mysql_errno() == ER_DUP_ENTRY) {
+      thd.clear_error();
       return false;
     }
     return true;
@@ -166,11 +166,11 @@ bool store_statistics_record(THD *thd, T *object) {
     so we can update statistics tables even if some other thread
     owns GRL, similarly to how ANALYZE TABLE is allowed to do this.
   */
-  return trans_commit_stmt(*thd, true) || trans_commit(*thd, true);
+  return trans_commit_stmt(thd, true) || trans_commit(thd, true);
 }
 
-template bool store_statistics_record(THD *thd, dd::Table_stat *);
-template bool store_statistics_record(THD *thd, dd::Index_stat *);
+template bool store_statistics_record(THD &thd, dd::Table_stat *);
+template bool store_statistics_record(THD &thd, dd::Index_stat *);
 
 inline void setup_table_stats_record(THD &thd, dd::Table_stat *obj,
                                      dd::String_type schema_name,
@@ -246,7 +246,7 @@ static bool persist_i_s_table_stats(THD &thd, const ha_statistics &stats,
       dd::String_type(table_name_ptr.ptr(), table_name_ptr.length()), stats,
       checksum, true, true);
 
-  return store_statistics_record(&thd, ts_obj.get());
+  return store_statistics_record(thd, ts_obj.get());
 }
 
 /**
@@ -279,7 +279,7 @@ static bool persist_i_s_index_stats(THD &thd, const String &schema_name_ptr,
       dd::String_type(column_name_ptr.ptr(), column_name_ptr.length()),
       records);
 
-  return store_statistics_record(&thd, obj.get());
+  return store_statistics_record(thd, obj.get());
 }
 
 static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
