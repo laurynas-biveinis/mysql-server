@@ -601,27 +601,27 @@ bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
   return false;
 }
 
-Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
+Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
                        Table_ref *derived_table) {
   // Set up for parsing item
-  LEX *const old_lex = thd->lex;
+  auto *const old_lex = thd.lex;
   LEX new_lex;
-  thd->lex = &new_lex;
+  thd.lex = &new_lex;
 
-  if (lex_start(*thd)) {
-    thd->lex = old_lex;
+  if (lex_start(thd)) {
+    thd.lex = old_lex;
     return nullptr;  // OOM
   }
   View_creation_ctx *view_creation_ctx =
       derived_table != nullptr ? derived_table->view_creation_ctx : nullptr;
 
-  const CHARSET_INFO *charset = view_creation_ctx != nullptr
-                                    ? view_creation_ctx->get_client_cs()
-                                    : thd->charset();
+  const auto *charset = view_creation_ctx != nullptr
+                            ? view_creation_ctx->get_client_cs()
+                            : thd.charset();
 
   // Take care not to print the variable index for stored procedure variables.
   // Also do not write a cloned stored procedure variable to query logs.
-  thd->lex->reparse_derived_table_condition = true;
+  thd.lex->reparse_derived_table_condition = true;
 
   // Get the printout of the expression
   StringBuffer<1024> str_buf(charset);
@@ -632,14 +632,14 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   // specified for the parameter.
   // The flag QT_TO_ARGUMENT_CHARSET is required for printing character string
   // literals with correct character set introducer.
-  item->print(thd, &str_buf,
+  item->print(&thd, &str_buf,
               enum_query_type(QT_NO_DATA_EXPANSION | QT_TO_ARGUMENT_CHARSET));
   str_buf.append('\0');
 
   String str;
-  if (copy_string(thd->mem_root, &str, &str_buf)) return nullptr;
+  if (copy_string(thd.mem_root, &str, &str_buf)) return nullptr;
   Derived_expr_parser_state parser_state;
-  parser_state.init(thd, str.ptr(), str.length());
+  parser_state.init(&thd, str.ptr(), str.length());
 
   // Native functions introduced for INFORMATION_SCHEMA system views are
   // allowed to be invoked from *only* INFORMATION_SCHEMA system views.
@@ -648,19 +648,19 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   // If not, error ER_NO_ACCESS_TO_NATIVE_FCT is reported.
   // Since we are cloning a condition here, we set it unconditionally
   // to avoid the errors.
-  const bool parsing_system_view_saved = thd->parsing_system_view;
-  thd->parsing_system_view = true;
+  const bool parsing_system_view_saved = thd.parsing_system_view;
+  thd.parsing_system_view = true;
 
   // Set the correct query block to parse the item. In some cases, like
   // fulltext functions, parser needs to add them to ftfunc_list of the
   // query block.
-  thd->lex->unit = query_block->master_query_expression();
-  thd->lex->set_current_query_block(query_block);
+  thd.lex->unit = query_block->master_query_expression();
+  thd.lex->set_current_query_block(query_block);
   // If this query block is part of a stored procedure, we might have to
   // parse a stored procedure variable (if present). Set the context
   // correctly.
-  thd->lex->set_sp_current_parsing_ctx(old_lex->get_sp_current_parsing_ctx());
-  thd->lex->sphead = old_lex->sphead;
+  thd.lex->set_sp_current_parsing_ctx(old_lex->get_sp_current_parsing_ctx());
+  thd.lex->sphead = old_lex->sphead;
 
   // If this is a prepare statement, we need to set prepare_mode correctly
   // so that parser does not raise errors for "params(?)".
@@ -671,17 +671,17 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
     // clones for the original parameters(Item_param::m_clones).
     WalkItem(item, enum_walk::POSTFIX, [&thd](Item *inner_item) {
       if (inner_item->type() == Item::PARAM_ITEM) {
-        thd->lex->reparse_derived_table_params_at.push_back(
+        thd.lex->reparse_derived_table_params_at.push_back(
             down_cast<Item_param *>(inner_item)->pos_in_query);
       }
       return false;
     });
-    thd->lex->param_list = old_lex->param_list;
+    thd.lex->param_list = old_lex->param_list;
   }
 
   // Get a newly created item from parser. Use the view creation
   // context if the item being parsed is part of a view.
-  const bool result = parse_sql(*thd, &parser_state, view_creation_ctx);
+  const bool result = parse_sql(thd, &parser_state, view_creation_ctx);
 
   // If a statement is being re-prepared, then all the parameters
   // that are cloned above need to be synced with the original
@@ -692,7 +692,7 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
   // able to assign the type correctly for the cloned parameter
   // if it is synced with it's master.
   if (parser_state.result != nullptr) {
-    List_iterator_fast<Item_param> it(thd->lex->param_list);
+    List_iterator_fast<Item_param> it(thd.lex->param_list);
     WalkItem(parser_state.result, enum_walk::POSTFIX, [&it](Item *inner_item) {
       if (inner_item->type() == Item::PARAM_ITEM) {
         Item_param *master;
@@ -705,14 +705,14 @@ Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
       return false;
     });
   }
-  thd->lex->reparse_derived_table_condition = false;
+  thd.lex->reparse_derived_table_condition = false;
   // lex_end() would try to destroy sphead if set. So we reset it.
-  thd->lex->set_sp_current_parsing_ctx(nullptr);
-  thd->lex->sphead = nullptr;
+  thd.lex->set_sp_current_parsing_ctx(nullptr);
+  thd.lex->sphead = nullptr;
   // End of parsing.
-  lex_end(thd->lex);
-  thd->lex = old_lex;
-  thd->parsing_system_view = parsing_system_view_saved;
+  lex_end(thd.lex);
+  thd.lex = old_lex;
+  thd.parsing_system_view = parsing_system_view_saved;
   if (result) return nullptr;
 
   return parser_state.result;
@@ -822,7 +822,7 @@ Item *resolve_expression(THD *thd, Item *item, Query_block *query_block) {
 
 Item *Query_block::clone_expression(THD *thd, Item *item,
                                     Table_ref *derived_table) {
-  Item *cloned_item = parse_expression(thd, item, this, derived_table);
+  Item *cloned_item = parse_expression(*thd, item, this, derived_table);
   if (cloned_item == nullptr) return nullptr;
   if (item->item_name.is_set())
     cloned_item->item_name.set(item->item_name.ptr(), item->item_name.length());

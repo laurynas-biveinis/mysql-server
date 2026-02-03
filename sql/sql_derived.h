@@ -180,7 +180,7 @@ class Condition_pushdown {
 
   @returns A copy of the original item (unresolved) on success else nullptr.
 */
-Item *parse_expression(THD *thd, Item *item, Query_block *query_block,
+Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
                        Table_ref *derived_table);
 
 #endif /* SQL_DERIVED_INCLUDED */

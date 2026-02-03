@@ -948,7 +948,7 @@ Item *sp_inline_instr::parse_and_inline_expression(
   /* We need a deep copy of the expr_item; the only way to currently do it
    * is to reparse the Item (mechanism introduced in WL#13730). */
   Item *expr_item_copy = parse_expression(
-      thd, expr_item, lex_instr->get_lex()->current_query_block(), nullptr);
+      *thd, expr_item, lex_instr->get_lex()->current_query_block(), nullptr);
   if (expr_item_copy == nullptr) {
     return nullptr;
   }
