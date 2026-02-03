@@ -142,43 +142,43 @@ class Sql_cmd_load_table final : public Sql_cmd {
   List<String> *const m_opt_set_expr_strings;
 
  private:
-  bool execute_inner(THD *thd, enum enum_duplicates handle_duplicates);
+  bool execute_inner(THD &thd, enum enum_duplicates handle_duplicates);
 
-  bool execute_bulk(THD *thd);
+  bool execute_bulk(THD &thd);
 
-  bool truncate_table_for_bulk_load(THD *thd, Table_ref *const table_ref,
+  bool truncate_table_for_bulk_load(THD &thd, Table_ref *const table_ref,
                                     dd::Table *table_def);
 
-  bool check_bulk_load_parameters(THD *thd);
+  bool check_bulk_load_parameters(THD &thd);
 
-  bool validate_table_for_bulk_load(THD *thd, Table_ref *const table_ref,
+  bool validate_table_for_bulk_load(THD &thd, Table_ref *const table_ref,
                                     dd::Table *table_def, handlerton **hton);
 
   bool rename_table_for_incremental_bulk_load(
-      THD *thd, const std::string &schema_name,
+      THD &thd, const std::string &schema_name,
       const std::string &old_table_name, const std::string &new_table_name);
 
-  bool duplicate_table_for_bulk_load(THD *thd, std::string &temp_name,
+  bool duplicate_table_for_bulk_load(THD &thd, std::string &temp_name,
                                      const std::string &schema_name,
                                      Table_ref *new_table_ref);
 
-  bool bulk_driver_service(THD *thd, const TABLE *sql_table,
+  bool bulk_driver_service(THD &thd, const TABLE *sql_table,
                            const TABLE *duplicate_table,
                            const Bulk_load_file_info &info, Bulk_source src,
                            size_t &affected_rows);
 
-  bool read_fixed_length(THD *thd, COPY_INFO &info, Table_ref *table_list,
+  bool read_fixed_length(THD &thd, COPY_INFO &info, Table_ref *table_list,
                          READ_INFO &read_info, ulong skip_lines);
 
-  bool read_sep_field(THD *thd, COPY_INFO &info, Table_ref *table_list,
+  bool read_sep_field(THD &thd, COPY_INFO &info, Table_ref *table_list,
                       READ_INFO &read_info, const String &enclosed,
                       ulong skip_lines);
 
-  bool read_xml_field(THD *thd, COPY_INFO &info, Table_ref *table_list,
+  bool read_xml_field(THD &thd, COPY_INFO &info, Table_ref *table_list,
                       READ_INFO &read_info, ulong skip_lines);
 
   bool write_execute_load_query_log_event(
-      THD *thd, const char *db, const char *table_name, bool is_concurrent,
+      THD &thd, const char *db, const char *table_name, bool is_concurrent,
       enum enum_duplicates duplicates, bool transactional_table, int errocode);
 
  private:
