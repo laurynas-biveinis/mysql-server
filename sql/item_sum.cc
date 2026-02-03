@@ -164,8 +164,8 @@ ulonglong Item_sum::ram_limitation(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Item_sum::init_sum_func_check(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Item_sum::init_sum_func_check(THD &thd) {
+  LEX *const lex = thd.lex;
   base_query_block = lex->current_query_block();
   if (m_is_window_function) {
     if (lex->deny_window_function(base_query_block)) {
@@ -1491,7 +1491,7 @@ my_decimal *Item_sum_int::val_decimal(my_decimal *decimal_value) {
 bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   const Condition_context CCT(thd->lex->current_query_block());
 
@@ -1520,7 +1520,7 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
 
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   const Condition_context CCT(thd->lex->current_query_block());
 
@@ -1826,7 +1826,7 @@ bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
 
   Item *item = args[0];
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   const Condition_context CCT(thd->lex->current_query_block());
 
@@ -4577,7 +4577,7 @@ bool Item_func_group_concat::add() {
 bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   set_nullable(true);
 
@@ -4882,7 +4882,7 @@ uint64_t Item_func_group_concat::hash() {
 bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   /*
     Although group aggregate functions must use Disable_semijoin_flattening
@@ -5291,7 +5291,7 @@ bool Item_first_last_value::resolve_type(THD *thd) {
 bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   if ((!args[0]->fixed && args[0]->fix_fields(thd, args)) ||
       args[0]->check_cols(1))
@@ -5460,7 +5460,7 @@ bool Item_nth_value::resolve_type(THD *thd) {
 bool Item_nth_value::fix_fields(THD *thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -5986,7 +5986,7 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
 
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   const Condition_context CCT(thd->lex->current_query_block());
 
@@ -6747,7 +6747,7 @@ bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
 
   if (Super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(thd)) return true;
+  if (init_sum_func_check(*thd)) return true;
 
   assert(arg_count == 1);
   if ((!args[0]->fixed && args[0]->fix_fields(thd, args)) ||

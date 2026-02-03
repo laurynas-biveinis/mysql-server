@@ -648,7 +648,7 @@ class Item_sum : public Item_func {
   bool aggregate_check_group(uchar *arg) override;
   bool aggregate_check_distinct(uchar *arg) override;
   bool has_aggregate_ref_in_group_by(uchar *arg) override;
-  bool init_sum_func_check(THD *thd);
+  bool init_sum_func_check(THD &thd);
   bool check_sum_func(THD &thd, Item **ref);
 
   Item *set_arg(THD *thd, uint i, Item *new_val) override;
@@ -1991,7 +1991,7 @@ class Item_udf_sum : public Item_sum {
   bool fix_fields(THD *thd, Item **ref) override {
     assert(!fixed);
 
-    if (init_sum_func_check(thd)) return true;
+    if (init_sum_func_check(*thd)) return true;
 
     fixed = true;
     if (udf.fix_fields(thd, this, this->arg_count, this->args)) return true;
