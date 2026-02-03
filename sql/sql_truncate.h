@@ -62,7 +62,7 @@ class Sql_cmd_truncate_table : public Sql_cmd_ddl {
 
  private:
   /* Handle locking a base table for truncate. */
-  bool lock_table(THD *, Table_ref *);
+  bool lock_table(THD &, Table_ref *);
 
   /*
     Optimized delete of all rows by doing a full regenerate of the table.

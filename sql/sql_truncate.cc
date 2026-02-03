@@ -302,7 +302,7 @@ static Truncate_result handler_truncate_temporary(THD &thd,
   @retval  true   Error.
 */
 
-bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
+bool Sql_cmd_truncate_table::lock_table(THD &thd, Table_ref *table_ref) {
   TABLE *table = nullptr;
   DBUG_TRACE;
 
@@ -324,12 +324,12 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
     an empty table with TRUNCATE TABLE, even if the data or index
     files have become corrupted.
   */
-  if (thd->locked_tables_mode) {
-    if (!(table = find_table_for_mdl_upgrade(*thd, table_ref->db,
-                                              table_ref->table_name, false)))
+  if (thd.locked_tables_mode) {
+    if (!(table = find_table_for_mdl_upgrade(thd, table_ref->db,
+                                             table_ref->table_name, false)))
       return true;
 
-    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+    if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
       return true;
 
     table_ref->mdl_request.ticket = table->mdl_ticket;
@@ -339,27 +339,27 @@ bool Sql_cmd_truncate_table::lock_table(THD *thd, Table_ref *table_ref) {
       are no references to it from anywhere, i.e. no cached TABLE in the
       table cache.
     */
-    DEBUG_SYNC(thd, "upgrade_lock_for_truncate");
+    DEBUG_SYNC(&thd, "upgrade_lock_for_truncate");
     /* To remove the table from the cache we need an exclusive lock. */
-    if (wait_while_table_is_used(*thd, table, HA_EXTRA_FORCE_REOPEN))
+    if (wait_while_table_is_used(thd, table, HA_EXTRA_FORCE_REOPEN))
       return true;
     m_ticket_downgrade = table->mdl_ticket;
     /* Close if table is going to be recreated. */
     if (table->s->db_type()->flags & HTON_CAN_RECREATE)
-      close_all_tables_for_name(*thd, table->s, false, nullptr);
+      close_all_tables_for_name(thd, table->s, false, nullptr);
 
     return false;
-  }  //  if (thd->locked_tables_mode)
-  assert(!thd->locked_tables_mode);
+  }  //  if (thd.locked_tables_mode)
+  assert(!thd.locked_tables_mode);
 
   /* Acquire an exclusive lock. */
   assert(table_ref->next_global == nullptr);
-  if (lock_table_names(*thd, table_ref, nullptr,
-                       thd->variables.lock_wait_timeout, 0))
+  if (lock_table_names(thd, table_ref, nullptr,
+                       thd.variables.lock_wait_timeout, 0))
     return true;
 
   /* Table is already locked exclusively. Remove cached instances. */
-  tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
+  tdc_remove_table(thd, TDC_RT_REMOVE_ALL, table_ref->db, table_ref->table_name,
                    false);
 
   return false;
@@ -494,7 +494,7 @@ void Sql_cmd_truncate_table::truncate_base(THD *thd, Table_ref *table_ref) {
   });
   if (mdl_locker.ensure_locked(table_ref->db)) return;
 
-  if (lock_table(thd, table_ref)) return;
+  if (lock_table(*thd, table_ref)) return;
 
   Table_ddl_hton_notification_guard notification_guard{
       thd, &table_ref->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
