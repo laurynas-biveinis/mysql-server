@@ -6137,7 +6137,7 @@ void Item_func_set_user_var::cleanup() {
   entry = nullptr;
 }
 
-bool Item_func_set_user_var::set_entry(THD *thd, bool create_if_not_exists) {
+bool Item_func_set_user_var::set_entry(THD &thd, bool create_if_not_exists) {
   if (entry == nullptr) {
     const CHARSET_INFO *cs =
         create_if_not_exists
@@ -6147,15 +6147,15 @@ bool Item_func_set_user_var::set_entry(THD *thd, bool create_if_not_exists) {
             : nullptr;
 
     /* Protects thd->user_vars. */
-    mysql_mutex_lock(&thd->LOCK_thd_data);
-    entry = get_variable(*thd, name, cs);
-    mysql_mutex_unlock(&thd->LOCK_thd_data);
+    mysql_mutex_lock(&thd.LOCK_thd_data);
+    entry = get_variable(thd, name, cs);
+    mysql_mutex_unlock(&thd.LOCK_thd_data);
 
     if (entry == nullptr) return true;
   }
 
   // Ensure this user variable is owned by the current session
-  assert(entry->owner_session() == thd);
+  assert(entry->owner_session() == &thd);
 
   return false;
 }
@@ -6171,7 +6171,7 @@ bool Item_func_set_user_var::fix_fields(THD *thd, Item **ref) {
   if (Item_func::fix_fields(thd, ref)) return true;
 
   // This is probably only to get an early validity check on user variable name
-  if (set_entry(thd, true)) return true;
+  if (set_entry(*thd, true)) return true;
   entry = nullptr;
 
   null_item = (args[0]->type() == NULL_ITEM);
@@ -6575,7 +6575,7 @@ bool Item_func_set_user_var::update() {
   DBUG_TRACE;
 
   // Ensure that a user variable object is bound for each execution.
-  if (entry == nullptr && set_entry(current_thd, true)) return true;
+  if (entry == nullptr && set_entry(*current_thd, true)) return true;
 
   bool res = false;
 

@@ -6731,7 +6731,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
   */
   if (e->fix_fields(thd, nullptr)) return 1;
 
-  if (e->set_entry(thd, true)) return 1;
+  if (e->set_entry(*thd, true)) return 1;
 
   /*
     A variable can just be considered as a table with

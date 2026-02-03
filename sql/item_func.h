@@ -3410,7 +3410,7 @@ class Item_func_set_user_var : public Item_var_func {
     save_in_field(field, true, false);
   }
 
-  bool set_entry(THD *thd, bool create_if_not_exists);
+  bool set_entry(THD &thd, bool create_if_not_exists);
   void cleanup() override;
 
  protected:

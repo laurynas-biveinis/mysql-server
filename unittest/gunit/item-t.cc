@@ -832,7 +832,7 @@ TEST_F(ItemTest, ItemFuncSetUserVar) {
       new Item_user_var_as_out_param(p, Name_string(STRING_WITH_LEN("JSON")));
   Item_user_var_as_out_param *user_var_out3 =
       new Item_user_var_as_out_param(p, Name_string(STRING_WITH_LEN("JSON2")));
-  EXPECT_FALSE(user_var->set_entry(thd(), true));
+  EXPECT_FALSE(user_var->set_entry(*thd(), true));
   EXPECT_FALSE(user_var->fix_fields(thd(), nullptr));
   EXPECT_FALSE(user_var2->fix_fields(thd(), nullptr));
   EXPECT_EQ(val1, user_var->val_int());

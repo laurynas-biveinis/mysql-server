@@ -9277,7 +9277,7 @@ bool setup_natural_join_row_types(THD &thd,
 bool resolve_var_assignments(THD &thd, LEX *lex) {
   List_iterator<Item_func_set_user_var> li(lex->set_var_list);
   Item_func_set_user_var *var;
-  while ((var = li++)) var->set_entry(&thd, false);
+  while ((var = li++)) var->set_entry(thd, false);
 
   return false;
 }
