@@ -2311,7 +2311,7 @@ class Query_block : public Query_term {
                              Group_list_ptrs **list_ptrs);
 
   bool record_join_nest_info(mem_root_deque<Table_ref *> *tables);
-  bool simplify_joins(THD *thd, mem_root_deque<Table_ref *> *join_list,
+  bool simplify_joins(THD &thd, mem_root_deque<Table_ref *> *join_list,
                       bool top, bool in_sj, Item **new_conds,
                       uint *changelog = nullptr);
   /// Remove semijoin condition for this query block

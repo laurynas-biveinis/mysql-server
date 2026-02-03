@@ -861,7 +861,7 @@ bool Query_block::apply_local_transforms(THD &thd, bool prune) {
   thd.lex->set_current_query_block(this);
 
   // Convert all outer joins to inner joins if possible
-  if (simplify_joins(&thd, &m_table_nest, true, false, &m_where_cond))
+  if (simplify_joins(thd, &m_table_nest, true, false, &m_where_cond))
     return true;
   if (record_join_nest_info(&m_table_nest)) return true;
   build_bitmap_for_nested_joins(&m_table_nest, 0);
@@ -1793,7 +1793,7 @@ void Query_block::reset_nj_counters(mem_root_deque<Table_ref *> *join_list) {
 
   @returns true for error, false for success
 */
-bool Query_block::simplify_joins(THD *thd,
+bool Query_block::simplify_joins(THD &thd,
                                  mem_root_deque<Table_ref *> *join_list,
                                  bool top, bool in_sj, Item **cond,
                                  uint *changelog) {
@@ -1934,7 +1934,7 @@ bool Query_block::simplify_joins(THD *thd,
           */
           assert(!new_cond->fixed);
           Item *cond_after_fix = new_cond;
-          if (new_cond->fix_fields(thd, &cond_after_fix)) return true;
+          if (new_cond->fix_fields(&thd, &cond_after_fix)) return true;
 
           if (new_cond == cond_after_fix) {
           }
@@ -2041,7 +2041,7 @@ bool Query_block::simplify_joins(THD *thd,
   }
 
   if (changes) {
-    Opt_trace_context *trace = &thd->opt_trace;
+    auto *trace = &thd.opt_trace;
     if (unlikely(trace->is_started())) {
       Opt_trace_object trace_wrapper(trace);
       Opt_trace_object trace_object(trace, "transformations_to_nested_joins");
@@ -2056,7 +2056,7 @@ bool Query_block::simplify_joins(THD *thd,
           trace_changes.add_alnum("parenthesis_removal");
       }
       // the newly transformed query is worth printing
-      opt_trace_print_expanded_query(thd, this, &trace_object);
+      opt_trace_print_expanded_query(&thd, this, &trace_object);
     }
   }
   return false;
