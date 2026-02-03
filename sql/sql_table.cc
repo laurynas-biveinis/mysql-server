@@ -17904,7 +17904,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
   */
   Drop_constraint_type_resolver drop_constraint_type_resolver(alter_info);
   if (drop_constraint_type_resolver.is_type_resolution_needed() &&
-      (drop_constraint_type_resolver.resolve_constraints_type(&thd, table,
+      (drop_constraint_type_resolver.resolve_constraints_type(thd, table,
                                                               old_table_def)))
     return true;
 
@@ -17915,7 +17915,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
   Enforce_constraint_type_resolver enforce_constraint_type_resolver(alter_info);
   if (enforce_constraint_type_resolver.is_type_resolution_needed() &&
       (enforce_constraint_type_resolver.resolve_constraints_type(
-          &thd, table, old_table_def)))
+          thd, table, old_table_def)))
     return true;
 
   // Prepare check constraints for alter table operation.
