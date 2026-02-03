@@ -155,7 +155,7 @@ class Sql_cmd_update final : public Sql_cmd_dml {
   bool accept(THD *thd, Select_lex_visitor *visitor) override;
 
   /// Convert list of fields to update to base table fields
-  bool make_base_table_fields(THD *thd, mem_root_deque<Item *> *items);
+  bool make_base_table_fields(THD &thd, mem_root_deque<Item *> *items);
 
  public:
   /// The original list of fields to update, used for privilege checking

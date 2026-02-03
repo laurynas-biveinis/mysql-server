@@ -310,7 +310,7 @@ bool compare_records(const TABLE *table) {
   @return false if success, true if error (OOM)
 */
 
-bool Sql_cmd_update::make_base_table_fields(THD *thd,
+bool Sql_cmd_update::make_base_table_fields(THD &thd,
                                             mem_root_deque<Item *> *items) {
   for (auto it = items->begin(); it != items->end(); ++it) {
     Item *item = *it;
@@ -326,12 +326,12 @@ bool Sql_cmd_update::make_base_table_fields(THD *thd,
     Item_field *const base_table_field = item->field_for_view_update();
     assert(base_table_field != nullptr);
 
-    Item_field *const cloned_field = new Item_field(thd, base_table_field);
+    auto *const cloned_field = new Item_field(&thd, base_table_field);
     if (cloned_field == nullptr) return true; /* purecov: inspected */
 
     *it = cloned_field;
     // WL#6570 remove-after-qa
-    assert(thd->stmt_arena->is_regular() || !thd->lex->is_exec_started());
+    assert(thd.stmt_arena->is_regular() || !thd.lex->is_exec_started());
   }
   return false;
 }
@@ -1685,7 +1685,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     return ret_val;
   }
 
-  if (make_base_table_fields(thd, &select->fields))
+  if (make_base_table_fields(*thd, &select->fields))
     return true; /* purecov: inspected */
 
   /*
