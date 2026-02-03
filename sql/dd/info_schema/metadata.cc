@@ -349,9 +349,9 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
 
   @returns  false on success, otherwise true.
 */
-bool update_plugins_I_S_metadata(THD *thd) {
+bool update_plugins_I_S_metadata(THD &thd) {
   //  Warn if we have DDSE in read only mode and continue server startup.
-  if (dd::check_if_server_ddse_readonly(*thd, INFORMATION_SCHEMA_NAME.str))
+  if (dd::check_if_server_ddse_readonly(thd, INFORMATION_SCHEMA_NAME.str))
     return false;
 
   /*
@@ -363,27 +363,27 @@ bool update_plugins_I_S_metadata(THD *thd) {
     Create std::vector to hold 'plugin_name' of I_S tables that are
     persistent in DD and if the plugin is loaded.
   */
-  Update_context ctx(thd, true);
+  Update_context ctx(&thd, true);
   std::vector<dd::String_type> plugin_names;
   ctx.set_plugin_names(&plugin_names);
   std::vector<const dd::View *> sch_views;
-  if (thd->dd_client()->fetch_schema_components(ctx.info_schema(), &sch_views))
+  if (thd.dd_client()->fetch_schema_components(ctx.info_schema(), &sch_views))
     return true;
 
   bool error = false;
-  for (const dd::View *view : sch_views) {
+  for (const auto *view : sch_views) {
     // Skip if this is not a plugin I_S metadata.
-    const dd::Properties *view_options = &view->options();
+    const auto *view_options = &view->options();
     if (!view_options->exists(PLUGIN_VERSION_STRING)) continue;
 
     // Lookup if plugin is loaded during this server startup.
     LEX_CSTRING plugin_name = {
         view->name().c_str(), static_cast<unsigned int>(view->name().length())};
-    plugin_ref plugin = my_plugin_lock_by_name(thd, plugin_name,
-                                               MYSQL_INFORMATION_SCHEMA_PLUGIN);
+    auto plugin = my_plugin_lock_by_name(&thd, plugin_name,
+                                         MYSQL_INFORMATION_SCHEMA_PLUGIN);
     if (plugin != nullptr) {
       unsigned int plugin_version = 0;
-      st_plugin_int *plugin_int = plugin_ref_to_int(plugin);
+      auto *plugin_int = plugin_ref_to_int(plugin);
       view_options->get(PLUGIN_VERSION_STRING, &plugin_version);
 
       // Testing to make sure we update plugins when version changes.
@@ -398,15 +398,15 @@ bool update_plugins_I_S_metadata(THD *thd) {
     }
 
     // Remove metadata from DD if version mismatch.
-    if (dd::info_schema::remove_I_S_view_metadata(*thd, view->name())) break;
+    if (dd::info_schema::remove_I_S_view_metadata(thd, view->name())) break;
 
     // Update status of referencing views.
     {
-      View_metadata_update_ctx vw_update_ctx(thd, true);
+      View_metadata_update_ctx vw_update_ctx(&thd, true);
       // Guard for uncommitted tables while updating views column metadata.
-      Uncommitted_tables_guard uncommitted_tables(thd);
+      Uncommitted_tables_guard uncommitted_tables(&thd);
 
-      if (update_referencing_views_metadata(thd, INFORMATION_SCHEMA_NAME.str,
+      if (update_referencing_views_metadata(&thd, INFORMATION_SCHEMA_NAME.str,
                                             view->name().c_str(), false,
                                             &uncommitted_tables))
         break;
@@ -418,10 +418,10 @@ bool update_plugins_I_S_metadata(THD *thd) {
     Store I_S table metadata of plugins that are newly loaded.
   */
   error = error || plugin_foreach_with_mask(
-                       thd, store_plugin_and_referencing_views_metadata,
+                       &thd, store_plugin_and_referencing_views_metadata,
                        MYSQL_INFORMATION_SCHEMA_PLUGIN, PLUGIN_IS_READY, &ctx);
 
-  return dd::end_transaction(*thd, error);
+  return dd::end_transaction(thd, error);
 }
 
 /*
@@ -498,12 +498,12 @@ bool create_non_dd_based_system_views(THD &thd) {
 
   @returns false on success, otherwise true.
 */
-bool update_server_I_S_metadata(THD *thd) {
+bool update_server_I_S_metadata(THD &thd) {
   bool error = false;
   auto *d = dd::Dictionary_impl::instance();
 
   // Stop if I_S version is same and no DD upgrade was done.
-  uint actual_version = d->get_actual_I_S_version(*thd);
+  uint actual_version = d->get_actual_I_S_version(thd);
 
   // Testing to make sure we update plugins when version changes.
   DBUG_EXECUTE_IF("test_i_s_metadata_version",
@@ -517,11 +517,11 @@ bool update_server_I_S_metadata(THD *thd) {
     Stop server restart if I_S version is changed and the server is
     started with DDSE in read-only mode.
   */
-  if (dd::check_if_server_ddse_readonly(*thd, INFORMATION_SCHEMA_NAME.str))
+  if (dd::check_if_server_ddse_readonly(thd, INFORMATION_SCHEMA_NAME.str))
     return true;
 
-  Update_context ctx(thd, true);
-  const dd::Schema *sch_obj = ctx.info_schema();
+  Update_context ctx(&thd, true);
+  const auto *sch_obj = ctx.info_schema();
   if (sch_obj == nullptr) return true;
 
   LogErr(INFORMATION_LEVEL, ER_INFORMATION_SCHEMA_VERSION_CHANGE,
@@ -535,27 +535,27 @@ bool update_server_I_S_metadata(THD *thd) {
   */
 
   std::vector<const dd::View *> sch_views;
-  if (thd->dd_client()->fetch_schema_components(sch_obj, &sch_views))
+  if (thd.dd_client()->fetch_schema_components(sch_obj, &sch_views))
     return true;
 
-  for (const dd::View *view : sch_views) {
+  for (const auto *view : sch_views) {
     // Skip if this is not a server I_S table.
-    const dd::Properties *view_options = &view->options();
+    const auto *view_options = &view->options();
 
     if (!view_options->exists(PLUGIN_VERSION_STRING)) {
       // Remove metadata from DD as I_S version is changed.
-      error = dd::info_schema::remove_I_S_view_metadata(*thd, view->name());
+      error = dd::info_schema::remove_I_S_view_metadata(thd, view->name());
 
       if (error) break;
 
       // Update status of views referencing a system view.
       {
-        View_metadata_update_ctx vw_update_ctx(thd, true);
+        View_metadata_update_ctx vw_update_ctx(&thd, true);
         // Guard for uncommitted tables while updating views column metadata.
-        Uncommitted_tables_guard uncommitted_tables(thd);
+        Uncommitted_tables_guard uncommitted_tables(&thd);
 
         error = update_referencing_views_metadata(
-            thd, INFORMATION_SCHEMA_NAME.str, view->name().c_str(), false,
+            &thd, INFORMATION_SCHEMA_NAME.str, view->name().c_str(), false,
             &uncommitted_tables);
         if (error) break;
       }
@@ -568,10 +568,10 @@ bool update_server_I_S_metadata(THD *thd) {
     2) Recreate system view.
     3) Update the target IS version in DD.
   */
-  error = error || dd::info_schema::store_server_I_S_metadata(*thd) ||
-          dd::info_schema::create_system_views(*thd);
+  error = error || dd::info_schema::store_server_I_S_metadata(thd) ||
+          dd::info_schema::create_system_views(thd);
 
-  return dd::end_transaction(*thd, error);
+  return dd::end_transaction(thd, error);
 }
 
 bool initialize(THD &thd, bool non_dd_based_system_view) {
@@ -639,7 +639,7 @@ bool store_server_I_S_metadata(THD &thd) {
 
 // Update server and plugin I_S table metadata on server restart.
 bool update_I_S_metadata(THD &thd) {
-  return update_server_I_S_metadata(&thd) || update_plugins_I_S_metadata(&thd);
+  return update_server_I_S_metadata(thd) || update_plugins_I_S_metadata(thd);
 }
 
 /*
