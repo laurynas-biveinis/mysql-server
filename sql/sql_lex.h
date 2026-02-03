@@ -2327,7 +2327,7 @@ class Query_block : public Query_term {
   Table_ref *synthesize_derived(THD &thd, Query_expression *unit,
                                 Item *join_cond, bool left_outer,
                                 bool use_inner_join);
-  bool transform_subquery_to_derived(THD *thd, Table_ref **out_tl,
+  bool transform_subquery_to_derived(THD &thd, Table_ref **out_tl,
                                      Query_expression *subs_query_expression,
                                      Item_subselect *subq, bool use_inner_join,
                                      bool reject_multiple_rows,

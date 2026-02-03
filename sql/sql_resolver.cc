@@ -5920,7 +5920,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       subq_pred->outer_condition_context == enum_condition_context::ANDS &&
       !use_anti_join && !grouped_subquery;
   Table_ref *tr;
-  if (transform_subquery_to_derived(thd, &tr, inner_qe, subq_pred,
+  if (transform_subquery_to_derived(*thd, &tr, inner_qe, subq_pred,
                                     use_inner_join, false, nullptr, nullptr))
     return true;
 
@@ -8282,19 +8282,19 @@ void Query_block::replace_referenced_item(Item *const old_item,
                         JOIN with the derived table
 */
 bool Query_block::transform_subquery_to_derived(
-    THD *thd, Table_ref **out_tl, Query_expression *subs_query_expression,
+    THD &thd, Table_ref **out_tl, Query_expression *subs_query_expression,
     Item_subselect *subq, bool use_inner_join, bool reject_multiple_rows,
     Item::Css_info *subquery, Item *lifted_where_cond) {
   Table_ref *tl;
   {
     // We did not do the transformation yet
-    remember_transform(*thd, this);
+    remember_transform(thd, this);
 
     // We want the Table_ref, Table_ident and m_join_cond to be permanent
-    Prepared_stmt_arena_holder ps_arena_holder(thd);
+    Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
     tl = synthesize_derived(
-        *thd, subs_query_expression,
+        thd, subs_query_expression,
         subquery != nullptr ? subquery->m_join_condition : nullptr,
         /*left_outer=*/true, use_inner_join);
 
@@ -8327,10 +8327,10 @@ bool Query_block::transform_subquery_to_derived(
         subq->query_expr()->first_query_block()->select_number;
     leaf_table_count += 1;
 
-    if (!(tl->derived_result = new (thd->mem_root) Query_result_union()))
+    if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
       return true; /* purecov: inspected */
     subs_query_expression->m_reject_multiple_rows = reject_multiple_rows;
-    subs_query_expression->set_explain_marker(thd, CTX_DERIVED);
+    subs_query_expression->set_explain_marker(&thd, CTX_DERIVED);
     subs_query_expression->first_query_block()->linkage = DERIVED_TABLE_TYPE;
 
     // Break connection to the subquery expression:
@@ -8343,26 +8343,26 @@ bool Query_block::transform_subquery_to_derived(
   materialized_derived_table_count++;
   derived_table_count++;
 
-  Lifted_expressions_map lifted_where_expressions(thd->mem_root);
+  Lifted_expressions_map lifted_where_expressions(thd.mem_root);
   bool added_cardinality_check = false;
   size_t added_window_cardinality_checks = 0;
   if (lifted_where_cond != nullptr) {
     assert(!subs_query_expression->is_set_operation());
     if (subs_query_expression->first_query_block()
             ->decorrelate_derived_scalar_subquery_pre(
-                *thd, tl, subquery, lifted_where_cond, &lifted_where_expressions,
+                thd, tl, subquery, lifted_where_cond, &lifted_where_expressions,
                 &added_cardinality_check, &added_window_cardinality_checks))
       return true;
   }
   // We skip resolve_derived(), as the subquery has already been resolved
   // before the conversion to derived table.
   assert(tl->table == nullptr);
-  if (tl->setup_materialized_derived(thd)) return true; /* purecov: inspected */
+  if (tl->setup_materialized_derived(&thd)) return true; /* purecov: inspected */
 
   if (lifted_where_cond != nullptr) {
     assert(tl->join_cond() == lifted_where_cond);
     if (decorrelate_derived_scalar_subquery_post(
-            *thd, tl, &lifted_where_expressions, added_cardinality_check,
+            thd, tl, &lifted_where_expressions, added_cardinality_check,
             added_window_cardinality_checks))
       return true;
   }
@@ -8993,7 +8993,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     //               t2
     //             ON derived_1_0.cnt = t1.a
     //
-    if (transform_subquery_to_derived(thd, &tl, subs_query_expression, subq,
+    if (transform_subquery_to_derived(*thd, &tl, subs_query_expression, subq,
                                       /*use_inner_join=*/false,
                                       needs_cardinality_check, &subquery,
                                       lifted_where))
