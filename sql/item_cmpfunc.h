@@ -656,7 +656,7 @@ class Le_creator : public Comp_creator {
 /// arguments are modifiers that affect how the comparison is performed.
 class Item_bool_func2 : public Item_bool_func {
  private:
-  bool convert_constant_arg(THD *thd, Item *field, Item **item,
+  bool convert_constant_arg(THD &thd, Item *field, Item **item,
                             bool *converted);
 
  protected:

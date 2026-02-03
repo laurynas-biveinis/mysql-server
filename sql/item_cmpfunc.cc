@@ -723,7 +723,7 @@ static bool convert_constant_item(THD &thd, Item_field *field_item, Item **item,
   return false;
 }
 
-bool Item_bool_func2::convert_constant_arg(THD *thd, Item *field, Item **item,
+bool Item_bool_func2::convert_constant_arg(THD &thd, Item *field, Item **item,
                                            bool *converted) {
   *converted = false;
   if (field->real_item()->type() != FIELD_ITEM) return false;
@@ -732,7 +732,7 @@ bool Item_bool_func2::convert_constant_arg(THD *thd, Item *field, Item **item,
   if (field_item->field->can_be_compared_as_longlong() &&
       !(field_item->is_temporal_with_date() &&
         (*item)->result_type() == STRING_RESULT)) {
-    if (convert_constant_item(*thd, field_item, item, converted)) return true;
+    if (convert_constant_item(thd, field_item, item, converted)) return true;
     if (*converted) {
       if (cmp.set_cmp_func(this, args, args + 1, INT_RESULT)) return true;
       field->cmp_context = (*item)->cmp_context = INT_RESULT;
@@ -789,8 +789,8 @@ bool Item_bool_func2::resolve_type(THD *thd) {
   // Make a special case of compare with fields to get nicer DATE comparisons
   if (!(thd->lex->is_view_context_analysis())) {
     bool cvt1, cvt2;
-    if (convert_constant_arg(thd, args[0], &args[1], &cvt1) ||
-        convert_constant_arg(thd, args[1], &args[0], &cvt2))
+    if (convert_constant_arg(*thd, args[0], &args[1], &cvt1) ||
+        convert_constant_arg(*thd, args[1], &args[0], &cvt2))
       return true;
     if (cvt1 || cvt2) return false;
   }
