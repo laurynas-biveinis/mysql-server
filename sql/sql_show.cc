@@ -1693,7 +1693,7 @@ static bool print_default_clause(THD &thd, Field *field, String *def_value,
     def_value->append("(");
     char buffer[128];
     String s(buffer, sizeof(buffer), system_charset_info);
-    field->m_default_val_expr->print_expr(&thd, &s);
+    field->m_default_val_expr->print_expr(thd, &s);
     def_value->append(s);
     def_value->append(")");
 
@@ -2519,7 +2519,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN(" AS ("));
       char buffer[128];
       String s(buffer, sizeof(buffer), system_charset_info);
-      field->gcol_info->print_expr(&thd, &s);
+      field->gcol_info->print_expr(thd, &s);
       packet->append(s);
       packet->append(STRING_WITH_LEN(")"));
       if (field->stored_in_db)
@@ -2719,7 +2719,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
 
           StringBuffer<STRING_BUFFER_USUAL_SIZE> s;
           s.set_charset(system_charset_info);
-          key_part->field->gcol_info->print_expr(&thd, &s);
+          key_part->field->gcol_info->print_expr(thd, &s);
           packet->append("(");
           packet->append(s);
           packet->append(")");
@@ -4708,7 +4708,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     if (field->gcol_info) {
       char buffer[128];
       String s(buffer, sizeof(buffer), system_charset_info);
-      field->gcol_info->print_expr(thd, &s);
+      field->gcol_info->print_expr(*thd, &s);
       table->field[TMP_TABLE_COLUMNS_GENERATION_EXPRESSION]->store(
           s.ptr(), s.length(), cs);
     } else

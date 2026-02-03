@@ -552,7 +552,7 @@ class Value_generator {
      @param thd  THD
      @param out  output String
   */
-  void print_expr(THD *thd, String *out);
+  void print_expr(THD &thd, String *out);
 
   /*
    The following data is only updated by the parser and read

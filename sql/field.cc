@@ -10536,7 +10536,7 @@ Create_field *generate_create_field(THD &thd, Item *source_item,
 const char *get_field_name_or_expression(THD &thd, const Field *field) {
   if (field->is_field_for_functional_index()) {
     String expression_buffer;
-    field->gcol_info->print_expr(&thd, &expression_buffer);
+    field->gcol_info->print_expr(thd, &expression_buffer);
     return thd.strmake(expression_buffer.ptr(), expression_buffer.length());
   }
 

@@ -611,7 +611,7 @@ bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
       char buffer[128];
       String default_val_expr(buffer, sizeof(buffer), &my_charset_bin);
       // Convert the expression from Item* to text
-      field.m_default_val_expr->print_expr(&thd, &default_val_expr);
+      field.m_default_val_expr->print_expr(thd, &default_val_expr);
       col_obj->set_default_option(
           dd::String_type(default_val_expr.ptr(), default_val_expr.length()));
     }
@@ -628,7 +628,7 @@ bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
       char buffer[128];
       String gc_expr(buffer, sizeof(buffer), &my_charset_bin);
       col_obj->set_virtual(!field.stored_in_db);
-      field.gcol_info->print_expr(&thd, &gc_expr);
+      field.gcol_info->print_expr(thd, &gc_expr);
       col_obj->set_generation_expression(
           dd::String_type(gc_expr.ptr(), gc_expr.length()));
 
