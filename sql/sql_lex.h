@@ -2334,7 +2334,7 @@ class Query_block : public Query_term {
                                      Item::Css_info *subquery,
                                      Item *lifted_where_cond);
   bool transform_table_subquery_to_join_with_derived(
-      THD *thd, Item_exists_subselect *subq_pred);
+      THD &thd, Item_exists_subselect *subq_pred);
   bool setup_counts_over_partitions(
       THD &thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
       mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields);

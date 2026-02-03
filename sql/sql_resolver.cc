@@ -3793,7 +3793,7 @@ bool Query_block::flatten_subqueries(THD &thd) {
                         item->query_expr()->first_query_block()->select_number,
                         "IN (SELECT)", "joined derived table");
     oto1.add("chosen", true);
-    if (transform_table_subquery_to_join_with_derived(&thd, item)) return true;
+    if (transform_table_subquery_to_join_with_derived(thd, item)) return true;
   }
   /*
     Replace all subqueries to be flattened with a truth predicate.
@@ -5505,13 +5505,13 @@ static bool update_context_to_derived(Item *expr, Query_block *new_derived);
 */
 
 bool Query_block::transform_table_subquery_to_join_with_derived(
-    THD *thd, Item_exists_subselect *subq_pred) {
+    THD &thd, Item_exists_subselect *subq_pred) {
   Query_expression *const inner_qe = subq_pred->query_expr();
   Query_block *const inner_qb = inner_qe->first_query_block();
 
   assert(inner_qe->query_term()->term_type() == QT_QUERY_BLOCK);
 
-  Change_current_query_block save_query_block(thd);
+  Change_current_query_block save_query_block(&thd);
 
   subq_pred->strategy = Subquery_strategy::DERIVED_TABLE;
 
@@ -5543,9 +5543,9 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   // - second (decorrelate_condition()), we decorrelate comparison operators
   // in the subquery, and add the resulting left and right expressions.
 
-  mem_root_deque<Item *> sj_outer_exprs(thd->mem_root);
-  mem_root_deque<Item *> sj_inner_exprs(thd->mem_root);
-  Mem_root_array<Item_func::Functype> op_types(thd->mem_root);
+  mem_root_deque<Item *> sj_outer_exprs(thd.mem_root);
+  mem_root_deque<Item *> sj_inner_exprs(thd.mem_root);
+  Mem_root_array<Item_func::Functype> op_types(thd.mem_root);
 
   // If non-NULL, the subquery predicate is a quantified comparison predicate
   Item_allany_subselect *allany_pred = nullptr;
@@ -5644,7 +5644,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   }
 
   if (subq_pred->subquery_type() == Item_subselect::IN_SUBQUERY) {
-    build_sj_exprs(*thd, &sj_outer_exprs, &sj_inner_exprs, subq_pred, inner_qb);
+    build_sj_exprs(thd, &sj_outer_exprs, &sj_inner_exprs, subq_pred, inner_qb);
     // All these expressions are compared with '=':
     if (op_types.resize(sj_outer_exprs.size(), Item_func::EQ_FUNC)) {
       return true;
@@ -5695,7 +5695,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
                                    : 0;
       const ulonglong actual_rows = inner_qb->row_value_list->size();
       const bool empty_result = limit == 0 || offset >= actual_rows;
-      auto limes = new (thd->mem_root) Item_int(empty_result ? 0 : 1);
+      auto limes = new (thd.mem_root) Item_int(empty_result ? 0 : 1);
       if (limes == nullptr) return true;
 
       inner_qb->select_limit = limes;
@@ -5708,7 +5708,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
          it != inner_qb->visible_fields().end(); ++it, ++i) {
       Item *inner = *it;
       if (inner->basic_const_item()) continue;  // no need to replace it
-      auto constant = new (thd->mem_root)
+      auto constant = new (thd.mem_root)
           Item_int(NAME_STRING("Not_used"), 1LL, MY_INT64_NUM_DECIMAL_DIGITS);
       *it = constant;
       inner_qb->base_ref_items[i] = constant;
@@ -5745,17 +5745,17 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       is_ne_any = is_any_pred;
     }
     // Convert subquery to aggregated query block:
-    thd->lex->set_current_query_block(inner_qb);
-    const auto save_allow_sum_func = thd->lex->allow_sum_func;
-    thd->lex->allow_sum_func |= (nesting_map)1 << inner_qb->nest_level;
+    thd.lex->set_current_query_block(inner_qb);
+    const auto save_allow_sum_func = thd.lex->allow_sum_func;
+    thd.lex->allow_sum_func |= (nesting_map)1 << inner_qb->nest_level;
 
     // Select MIN/MAX of the selected expression
     Item *aggregate =
         is_any_pred ^ (allany_pred->compare_func()->l_op())
-            ? implicit_cast<Item *>(new (thd->mem_root) Item_sum_min(expr))
-            : implicit_cast<Item *>(new (thd->mem_root) Item_sum_max(expr));
+            ? implicit_cast<Item *>(new (thd.mem_root) Item_sum_min(expr))
+            : implicit_cast<Item *>(new (thd.mem_root) Item_sum_max(expr));
     if (aggregate == nullptr) return true;
-    if (aggregate->fix_fields(thd, &aggregate)) return true;
+    if (aggregate->fix_fields(&thd, &aggregate)) return true;
     inner_qb->fields[field_no + hidden_fields] = aggregate;
     inner_qb->base_ref_items[field_no] = aggregate;
     /*
@@ -5767,38 +5767,38 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     field_no++;
 
     // Aggregate COUNT from subquery (actually, we only need empty indicator)
-    Item_int *number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
-    Item *counter = new (thd->mem_root) Item_sum_count(number_0);
+    Item *counter = new (thd.mem_root) Item_sum_count(number_0);
     if (counter == nullptr) return true;
-    if (counter->fix_fields(thd, &counter)) return true;
+    if (counter->fix_fields(&thd, &counter)) return true;
     if (inner_qb->fields.push_back(counter)) return true;
     count_field_no = field_no++;
     inner_qb->base_ref_items[count_field_no + hidden_fields] = counter;
 
     // If selected expression is nullable, return whether there are NULL values
     if (allany_pred->process_nulls() && expr->is_nullable()) {
-      Item *isnull = new (thd->mem_root) Item_func_isnull(expr);
+      Item *isnull = new (thd.mem_root) Item_func_isnull(expr);
       if (isnull == nullptr) return true;
-      Item *has_nulls = new (thd->mem_root) Item_sum_max(isnull);
+      Item *has_nulls = new (thd.mem_root) Item_sum_max(isnull);
       if (has_nulls == nullptr) return true;
-      if (has_nulls->fix_fields(thd, &has_nulls)) return true;
+      if (has_nulls->fix_fields(&thd, &has_nulls)) return true;
       inner_qb->fields.push_back(has_nulls);
       nulls_field_no = field_no++;
       inner_qb->base_ref_items[nulls_field_no + hidden_fields] = has_nulls;
     }
     // =ALL and <>ANY also needs number of distinct values
     if (is_eq_all || is_ne_any) {
-      Item *distinct_count = new (thd->mem_root) Item_sum_count(expr, true);
+      Item *distinct_count = new (thd.mem_root) Item_sum_count(expr, true);
       if (distinct_count == nullptr) return true;
-      if (distinct_count->fix_fields(thd, &distinct_count)) return true;
+      if (distinct_count->fix_fields(&thd, &distinct_count)) return true;
       inner_qb->fields.push_back(distinct_count);
       distinct_field_no = field_no++;
       inner_qb->base_ref_items[distinct_field_no + hidden_fields] =
           distinct_count;
     }
-    thd->lex->allow_sum_func = save_allow_sum_func;
-    thd->lex->set_current_query_block(this);
+    thd.lex->allow_sum_func = save_allow_sum_func;
+    thd.lex->set_current_query_block(this);
   } else {
     assert(false);
   }
@@ -5843,7 +5843,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       inner_qb->fields.push_back(inner);
 
       // Add as grouping expression, if required:
-      if (grouped_subquery && inner_qb->add_grouping_expr(*thd, inner)) {
+      if (grouped_subquery && inner_qb->add_grouping_expr(thd, inner)) {
         return true;
       }
       // Needed for fix_after_pullout:
@@ -5904,7 +5904,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   {
     auto i = 1;
     for (Item *inner : inner_qb->visible_fields()) {
-      if (baptize_item(*thd, inner, &i)) return true;
+      if (baptize_item(thd, inner, &i)) return true;
     }
   }
   /*
@@ -5920,7 +5920,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       subq_pred->outer_condition_context == enum_condition_context::ANDS &&
       !use_anti_join && !grouped_subquery;
   Table_ref *tr;
-  if (transform_subquery_to_derived(*thd, &tr, inner_qe, subq_pred,
+  if (transform_subquery_to_derived(thd, &tr, inner_qe, subq_pred,
                                     use_inner_join, false, nullptr, nullptr))
     return true;
 
@@ -5954,8 +5954,8 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     // Using this constructor, instead of the alternative which only takes a
     // Field pointer, gives a persistent name to the item (sets orig_table_name
     // etc) which is necessary for prepared statements.
-    Item_field *const derived_field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[i]);
+    Item_field *const derived_field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[i]);
     if (derived_field == nullptr) return true;
 
     Item_bool_func *predicate = nullptr;
@@ -5963,22 +5963,22 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     const Item_func::Functype op_type = sj_decor.op_type_at(j);
     switch (op_type) {
       case Item_func::EQ_FUNC:
-        predicate = new (thd->mem_root) Item_func_eq(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_eq(outer, derived_field);
         break;
       case Item_func::NE_FUNC:
-        predicate = new (thd->mem_root) Item_func_ne(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_ne(outer, derived_field);
         break;
       case Item_func::LT_FUNC:
-        predicate = new (thd->mem_root) Item_func_lt(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_lt(outer, derived_field);
         break;
       case Item_func::LE_FUNC:
-        predicate = new (thd->mem_root) Item_func_le(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_le(outer, derived_field);
         break;
       case Item_func::GT_FUNC:
-        predicate = new (thd->mem_root) Item_func_gt(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_gt(outer, derived_field);
         break;
       case Item_func::GE_FUNC:
-        predicate = new (thd->mem_root) Item_func_ge(outer, derived_field);
+        predicate = new (thd.mem_root) Item_func_ge(outer, derived_field);
         break;
       default:
         assert(false);
@@ -5999,110 +5999,110 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   }
   // If this is a quantified comparison predicate, add the generated comparison
   if (is_eq_all || is_ne_any) {
-    Item_field *const field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[0]);
+    Item_field *const field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
     Item_bool_func *compare;
     if (is_eq_all) {
-      compare = new (thd->mem_root) Item_func_eq(left_expr, field);
+      compare = new (thd.mem_root) Item_func_eq(left_expr, field);
     } else {
-      compare = new (thd->mem_root) Item_func_ne(left_expr, field);
+      compare = new (thd.mem_root) Item_func_ne(left_expr, field);
     }
     if (compare == nullptr) return true;
 
-    Item *count_field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[count_field_no]);
+    Item *count_field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[count_field_no]);
     if (count_field == nullptr) return true;
 
-    Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
 
     if (grouped_subquery) {
       count_field =
-          new (thd->mem_root) Item_func_coalesce(count_field, number_0);
+          new (thd.mem_root) Item_func_coalesce(count_field, number_0);
       if (count_field == nullptr) return true;
     }
     Item *count_check;
     if (is_eq_all) {
-      count_check = new (thd->mem_root) Item_func_eq(count_field, number_0);
+      count_check = new (thd.mem_root) Item_func_eq(count_field, number_0);
     } else {
-      count_check = new (thd->mem_root) Item_func_ne(count_field, number_0);
+      count_check = new (thd.mem_root) Item_func_ne(count_field, number_0);
     }
     if (count_check == nullptr) return true;
 
-    Item_field *const distinct_field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[distinct_field_no]);
+    Item_field *const distinct_field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[distinct_field_no]);
     if (distinct_field == nullptr) return true;
 
     Item *inner_nulls_check = nullptr;
     Item *outer_nulls_check = nullptr;
     Item *any_non_nulls_check = nullptr;
     if (nulls_field_no >= 0) {
-      Item *nulls_field = new (thd->mem_root)
-          Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
+      Item *nulls_field = new (thd.mem_root)
+          Item_field(&thd, &this->context, tr->table->field[nulls_field_no]);
       if (nulls_field == nullptr) return true;
 
       inner_nulls_check =
-          new (thd->mem_root) Item_func_eq(nulls_field, number_0);
+          new (thd.mem_root) Item_func_eq(nulls_field, number_0);
       if (inner_nulls_check == nullptr) return true;
     }
     if ((is_ne_any || !allany_pred->ignore_unknown()) &&
         left_expr->is_nullable()) {
-      outer_nulls_check = new (thd->mem_root) Item_func_isnotnull(left_expr);
+      outer_nulls_check = new (thd.mem_root) Item_func_isnotnull(left_expr);
       if (outer_nulls_check == nullptr) return true;
     }
     if (is_eq_all && nulls_field_no >= 0 && !allany_pred->ignore_unknown()) {
       any_non_nulls_check =
-          new (thd->mem_root) Item_func_eq(distinct_field, number_0);
+          new (thd.mem_root) Item_func_eq(distinct_field, number_0);
       if (any_non_nulls_check == nullptr) return true;
-      Item *const true_result = new (thd->mem_root) Item_null();
+      Item *const true_result = new (thd.mem_root) Item_null();
       if (true_result == nullptr) return true;
-      Item *const false_result = new (thd->mem_root) Item_func_false();
+      Item *const false_result = new (thd.mem_root) Item_func_false();
       if (false_result == nullptr) return true;
-      any_non_nulls_check = new (thd->mem_root)
+      any_non_nulls_check = new (thd.mem_root)
           Item_bool_if(any_non_nulls_check, true_result, false_result);
       if (any_non_nulls_check == nullptr) return true;
     }
     if (inner_nulls_check != nullptr) {
       Item *true_result;
       if (is_ne_any) {
-        true_result = new (thd->mem_root) Item_func_false();
+        true_result = new (thd.mem_root) Item_func_false();
         if (true_result == nullptr) return true;
       } else {
-        true_result = new (thd->mem_root) Item_func_true();
+        true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
       }
-      Item *const false_result = new (thd->mem_root) Item_null();
+      Item *const false_result = new (thd.mem_root) Item_null();
       if (false_result == nullptr) return true;
-      inner_nulls_check = new (thd->mem_root)
+      inner_nulls_check = new (thd.mem_root)
           Item_bool_if(inner_nulls_check, true_result, false_result);
       if (inner_nulls_check == nullptr) return true;
     }
     if (outer_nulls_check != nullptr && !allany_pred->ignore_unknown()) {
       Item *true_result;
       if (is_ne_any) {
-        true_result = new (thd->mem_root) Item_func_true();
+        true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
       } else {
-        true_result = new (thd->mem_root) Item_func_false();
+        true_result = new (thd.mem_root) Item_func_false();
         if (true_result == nullptr) return true;
       }
-      Item *const false_result = new (thd->mem_root) Item_null();
+      Item *const false_result = new (thd.mem_root) Item_null();
       if (false_result == nullptr) return true;
-      outer_nulls_check = new (thd->mem_root)
+      outer_nulls_check = new (thd.mem_root)
           Item_bool_if(outer_nulls_check, true_result, false_result);
       if (outer_nulls_check == nullptr) return true;
     }
-    Item_int *const number_1 = new (thd->mem_root) Item_int(int32{1}, 1);
+    Item_int *const number_1 = new (thd.mem_root) Item_int(int32{1}, 1);
     if (number_1 == nullptr) return true;
     Item *distinct_check;
     if (is_ne_any) {
       distinct_check =
-          new (thd->mem_root) Item_func_gt(distinct_field, number_1);
+          new (thd.mem_root) Item_func_gt(distinct_field, number_1);
     } else {
       distinct_check =
-          new (thd->mem_root) Item_func_eq(distinct_field, number_1);
+          new (thd.mem_root) Item_func_eq(distinct_field, number_1);
     }
     if (distinct_check == nullptr) return true;
 
@@ -6113,18 +6113,18 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       // If value in subquery is different from searched value, result is TRUE.
       // If subquery contains at least one NULL, result is UNKNOWN,
       // otherwise FALSE.
-      condition = new (thd->mem_root) Item_cond_or(compare, distinct_check);
+      condition = new (thd.mem_root) Item_cond_or(compare, distinct_check);
       if (condition == nullptr) return true;
       if (inner_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, inner_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, inner_nulls_check);
         if (condition == nullptr) return true;
       }
-      condition = new (thd->mem_root) Item_cond_and(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_and(condition, count_check);
       if (condition == nullptr) return true;
       if (outer_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_and(condition, outer_nulls_check);
+            new (thd.mem_root) Item_cond_and(condition, outer_nulls_check);
         if (condition == nullptr) return true;
       }
     } else if (is_eq_all) {
@@ -6134,23 +6134,23 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       // value is different from the searched value, result is FALSE.
       // If subquery contains at least one NULL, result is UNKNOWN,
       // otherwise result is FALSE.
-      condition = new (thd->mem_root) Item_cond_and(distinct_check, compare);
+      condition = new (thd.mem_root) Item_cond_and(distinct_check, compare);
       if (condition == nullptr) return true;
       if (inner_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_and(condition, inner_nulls_check);
+            new (thd.mem_root) Item_cond_and(condition, inner_nulls_check);
         if (condition == nullptr) return true;
       }
-      condition = new (thd->mem_root) Item_cond_or(count_check, condition);
+      condition = new (thd.mem_root) Item_cond_or(count_check, condition);
       if (condition == nullptr) return true;
       if (outer_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, outer_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, outer_nulls_check);
         if (condition == nullptr) return true;
       }
       if (any_non_nulls_check != nullptr) {
         condition =
-            new (thd->mem_root) Item_cond_or(condition, any_non_nulls_check);
+            new (thd.mem_root) Item_cond_or(condition, any_non_nulls_check);
         if (condition == nullptr) return true;
       }
     }
@@ -6158,8 +6158,8 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     // Handles quantified comparison predicates not handled above.
 
     // Replace the aggregate with a field from the aggregated table:
-    Item *field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[0]);
+    Item *field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
     Item_bool_func *const compare = allany_pred->compare_func()->create(
@@ -6169,66 +6169,66 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     condition = compare;
 
     if (nulls_field_no > 0) {
-      field = new (thd->mem_root)
-          Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
+      field = new (thd.mem_root)
+          Item_field(&thd, &this->context, tr->table->field[nulls_field_no]);
       if (field == nullptr) return true;
 
-      Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+      Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
       if (number_0 == nullptr) return true;
       Item *null_check;
       if (is_any_pred) {
-        null_check = new (thd->mem_root) Item_func_ne(field, number_0);
+        null_check = new (thd.mem_root) Item_func_ne(field, number_0);
         if (null_check == nullptr) return true;
-        Item *const true_result = new (thd->mem_root) Item_null();
+        Item *const true_result = new (thd.mem_root) Item_null();
         if (true_result == nullptr) return true;
-        Item *const false_result = new (thd->mem_root) Item_func_false();
+        Item *const false_result = new (thd.mem_root) Item_func_false();
         if (false_result == nullptr) return true;
-        null_check = new (thd->mem_root)
+        null_check = new (thd.mem_root)
             Item_bool_if(null_check, true_result, false_result);
         if (null_check == nullptr) return true;
-        condition = new (thd->mem_root) Item_cond_or(condition, null_check);
+        condition = new (thd.mem_root) Item_cond_or(condition, null_check);
         if (condition == nullptr) return true;
       } else {
-        null_check = new (thd->mem_root) Item_func_eq(field, number_0);
+        null_check = new (thd.mem_root) Item_func_eq(field, number_0);
         if (null_check == nullptr) return true;
-        Item *const true_result = new (thd->mem_root) Item_func_true();
+        Item *const true_result = new (thd.mem_root) Item_func_true();
         if (true_result == nullptr) return true;
         Item *false_result;
         if (allany_pred->ignore_unknown()) {
-          false_result = new (thd->mem_root) Item_func_false();
+          false_result = new (thd.mem_root) Item_func_false();
         } else {
-          false_result = new (thd->mem_root) Item_null();
+          false_result = new (thd.mem_root) Item_null();
         }
         if (false_result == nullptr) return true;
-        null_check = new (thd->mem_root)
+        null_check = new (thd.mem_root)
             Item_bool_if(null_check, true_result, false_result);
         if (null_check == nullptr) return true;
-        condition = new (thd->mem_root) Item_cond_and(condition, null_check);
+        condition = new (thd.mem_root) Item_cond_and(condition, null_check);
         if (condition == nullptr) return true;
       }
     }
-    field = new (thd->mem_root)
-        Item_field(thd, &this->context, tr->table->field[count_field_no]);
+    field = new (thd.mem_root)
+        Item_field(&thd, &this->context, tr->table->field[count_field_no]);
     if (field == nullptr) return true;
 
-    Item_int *const number_0 = new (thd->mem_root) Item_int(int32{0}, 1);
+    Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
     if (number_0 == nullptr) return true;
     if (grouped_subquery) {
-      field = new (thd->mem_root) Item_func_coalesce(field, number_0);
+      field = new (thd.mem_root) Item_func_coalesce(field, number_0);
       if (field == nullptr) return true;
     }
     if (is_any_pred) {
       Item *const count_check =
-          new (thd->mem_root) Item_func_ne(field, number_0);
+          new (thd.mem_root) Item_func_ne(field, number_0);
       if (count_check == nullptr) return true;
-      condition = new (thd->mem_root) Item_cond_and(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_and(condition, count_check);
       if (condition == nullptr) return true;
     } else {
       Item *const count_check =
-          new (thd->mem_root) Item_func_eq(field, number_0);
+          new (thd.mem_root) Item_func_eq(field, number_0);
       if (count_check == nullptr) return true;
 
-      condition = new (thd->mem_root) Item_cond_or(condition, count_check);
+      condition = new (thd.mem_root) Item_cond_or(condition, count_check);
       if (condition == nullptr) return true;
     }
   }
@@ -6239,17 +6239,17 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       condition = nullptr;
 
       // Make the IS [NOT] NULL condition:
-      Item_field *const derived_field = new (thd->mem_root)
-          Item_field(thd, &this->context, tr->table->field[0]);
+      Item_field *const derived_field = new (thd.mem_root)
+          Item_field(&thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
       assert(condition == nullptr);
       if (!tr->outer_join) {
-        condition = new (thd->mem_root) Item_func_true();
+        condition = new (thd.mem_root) Item_func_true();
       } else if (use_anti_join) {
-        condition = new (thd->mem_root) Item_func_isnull(derived_field);
+        condition = new (thd.mem_root) Item_func_isnull(derived_field);
       } else {
-        condition = new (thd->mem_root) Item_func_isnotnull(derived_field);
+        condition = new (thd.mem_root) Item_func_isnotnull(derived_field);
       }
       if (condition == nullptr) return true;
 
@@ -6282,8 +6282,8 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
         represented by a NULL value, thus the expression is reduced to a simple
         IS [NOT] NULL check.
       */
-      Item_field *const derived_field = new (thd->mem_root)
-          Item_field(thd, &this->context, tr->table->field[0]);
+      Item_field *const derived_field = new (thd.mem_root)
+          Item_field(&thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
       assert(join_cond == nullptr);
@@ -6293,12 +6293,12 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       switch (subq_pred->value_transform) {
         case Item::BOOL_IDENTITY:
         case Item::BOOL_IS_TRUE:
-          condition = new (thd->mem_root) Item_func_isnotnull(derived_field);
+          condition = new (thd.mem_root) Item_func_isnotnull(derived_field);
           if (condition == nullptr) return true;
           break;
         case Item::BOOL_NEGATED:
         case Item::BOOL_IS_FALSE:
-          condition = new (thd->mem_root) Item_func_isnull(derived_field);
+          condition = new (thd.mem_root) Item_func_isnull(derived_field);
           if (condition == nullptr) return true;
           break;
         default:
@@ -6307,15 +6307,15 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     }
   }
   if (join_cond == nullptr) {
-    join_cond = new (thd->mem_root) Item_func_true();
+    join_cond = new (thd.mem_root) Item_func_true();
     if (join_cond == nullptr) return true;
   }
   join_cond->apply_is_true();
-  if (!join_cond->fixed && join_cond->fix_fields(thd, nullptr)) return true;
+  if (!join_cond->fixed && join_cond->fix_fields(&thd, nullptr)) return true;
   tr->set_join_cond(join_cond);
 
   if (condition == nullptr) {
-    condition = new (thd->mem_root) Item_func_true();
+    condition = new (thd.mem_root) Item_func_true();
     if (condition == nullptr) return true;
   }
   // Synthesized columns need name copied from original expression
@@ -6328,11 +6328,11 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   } else {
     condition->increment_ref_count();
   }
-  if (!condition->fixed && condition->fix_fields(thd, nullptr)) return true;
+  if (!condition->fixed && condition->fix_fields(&thd, nullptr)) return true;
 
   Item *old_expr = unwrap_rollup_group(*root);
 
-  if (replace_subcondition(*thd, root, subq_pred, condition, false)) return true;
+  if (replace_subcondition(thd, root, subq_pred, condition, false)) return true;
 
   if (root != &m_where_cond) {
     if (base_ref_items[root_field_no] != *root) {
