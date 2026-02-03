@@ -2186,16 +2186,14 @@ inline bool is_committed_ddl(Log_event *ev) {
   @return true  when a slave applier thread is set to commit being processed
                 DDL query-log-event, otherwise returns false.
 */
-inline bool is_atomic_ddl_commit_on_slave(THD *thd) {
-  assert(thd);
-
-  Relay_log_info *rli = thd->rli_slave;
+inline bool is_atomic_ddl_commit_on_slave(THD &thd) {
+  auto *rli = thd.rli_slave;
 
   /* Early return is about an error in the SQL thread initialization */
   if (!rli) return false;
 
-  return ((thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-           thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER) &&
+  return ((thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+           thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER) &&
           rli->current_event)
              ? (rli->is_transactional() &&
                 /* has not yet committed */
@@ -2207,9 +2205,9 @@ inline bool is_atomic_ddl_commit_on_slave(THD *thd) {
                 !rli->ddl_not_atomic &&
                 /* slave info is not updated when a part of multi-DROP-TABLE
                    commits */
-                !thd->is_commit_in_middle_of_statement &&
-                (is_atomic_ddl(*thd, true) &&
-                 !thd->is_operating_substatement_implicitly) &&
+                !thd.is_commit_in_middle_of_statement &&
+                (is_atomic_ddl(thd, true) &&
+                 !thd.is_operating_substatement_implicitly) &&
                 /* error-tagged atomic DDL do not update yet slave info */
                 static_cast<Query_log_event *>(rli->current_event)
                         ->error_code == 0)

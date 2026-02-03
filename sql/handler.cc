@@ -1753,7 +1753,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
     into mysql.gtid_executed system table if the binary log is disabled
     on the slave and gtids are enabled.
   */
-  if (is_real_trans && is_atomic_ddl_commit_on_slave(&thd) &&
+  if (is_real_trans && is_atomic_ddl_commit_on_slave(thd) &&
       (!thd.is_error() ||
        (thd.is_operating_gtid_table_implicitly &&
         thd.get_stmt_da()->mysql_errno() == ER_REPLICA_IGNORED_TABLE))) {

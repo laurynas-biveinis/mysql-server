@@ -604,7 +604,7 @@ bool trans_rollback_stmt(THD &thd) {
     TODO: consider to align the commit case to invoke pre- and post-
     hooks on the same level with the rollback one.
   */
-  if (is_atomic_ddl_commit_on_slave(&thd)) thd.rli_slave->post_rollback();
+  if (is_atomic_ddl_commit_on_slave(thd)) thd.rli_slave->post_rollback();
 
   /* In autocommit=1 mode the transaction should be marked as complete in P_S */
   assert(thd.in_active_multi_stmt_transaction() ||
