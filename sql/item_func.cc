@@ -8359,7 +8359,7 @@ static void my_missing_function_error(const LEX_STRING &token,
   @retval false is returned on success.
 */
 
-bool Item_func_sp::init_result_field(THD *thd) {
+bool Item_func_sp::init_result_field(THD &thd) {
   const LEX_CSTRING empty_name = {STRING_WITH_LEN("")};
   DBUG_TRACE;
 
@@ -8367,10 +8367,10 @@ bool Item_func_sp::init_result_field(THD *thd) {
   assert(sp_result_field == nullptr);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, m_name_resolution_ctx->view_error_handler,
+      &thd, m_name_resolution_ctx->view_error_handler,
       m_name_resolution_ctx->view_error_handler_arg);
-  m_sp = sp_find_routine(*thd, enum_sp_type::FUNCTION, m_name,
-                         &thd->sp_func_cache, true);
+  m_sp = sp_find_routine(thd, enum_sp_type::FUNCTION, m_name,
+                         &thd.sp_func_cache, true);
   if (m_sp == nullptr) {
     my_missing_function_error(m_name->m_name, m_name->m_qname.str);
     return true;
@@ -8383,22 +8383,22 @@ bool Item_func_sp::init_result_field(THD *thd) {
      Below we "create" a dummy table by initializing
      the needed pointers.
    */
-  TABLE *dummy_table = new (thd->mem_root) TABLE;
+  TABLE *dummy_table = new (thd.mem_root) TABLE;
   if (dummy_table == nullptr) return true;
-  TABLE_SHARE *share = new (thd->mem_root) TABLE_SHARE;
+  TABLE_SHARE *share = new (thd.mem_root) TABLE_SHARE;
   if (share == nullptr) return true;
 
   dummy_table->s = share;
   dummy_table->alias = "";
   if (is_nullable()) dummy_table->set_nullable();
-  dummy_table->in_use = thd;
+  dummy_table->in_use = &thd;
   dummy_table->copy_blobs = true;
   share->table_cache_key = empty_name;
   share->db = empty_name;
   share->table_name = empty_name;
 
   sp_result_field =
-      m_sp->create_result_field(*thd, max_length, item_name.ptr(), dummy_table);
+      m_sp->create_result_field(thd, max_length, item_name.ptr(), dummy_table);
   return sp_result_field == nullptr;
 }
 
@@ -8684,7 +8684,7 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
     to make m_sp and result_field members available to resolve_type(),
     which is called from Item_func::fix_fields().
   */
-  if (init_result_field(thd)) return true;
+  if (init_result_field(*thd)) return true;
 
   const bool needs_inlining = sp_inl::needs_stored_function_inlining(*thd);
 

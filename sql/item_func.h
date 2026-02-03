@@ -4001,7 +4001,7 @@ class Item_func_sp final : public Item_func {
 
   bool execute();
   bool execute_impl(THD &thd);
-  bool init_result_field(THD *thd);
+  bool init_result_field(THD &thd);
 
  protected:
  public:
