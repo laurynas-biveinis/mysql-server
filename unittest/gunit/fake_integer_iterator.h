@@ -44,7 +44,7 @@ class FakeIntegerIterator final : public TableRowIterator {
  public:
   FakeIntegerIterator(THD *thd, TABLE *table, Field_long *field,
                       std::vector<std::optional<int>> dataset)
-      : TableRowIterator(thd, table),
+      : TableRowIterator(*thd, table),
         m_field(field),
         m_dataset(std::move(dataset)) {}
 

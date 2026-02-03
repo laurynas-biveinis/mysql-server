@@ -40,15 +40,15 @@
 
 class Sql_cmd;
 
-Sql_cmd *PT_handler_open::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_handler_open::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
   if (lex->sphead) {
     my_error(ER_SP_BADSTATEMENT, MYF(0), "HANDLER");
     return nullptr;
   }
 
-  if (!lex->current_query_block()->add_table_to_list(thd, m_table,
+  if (!lex->current_query_block()->add_table_to_list(&thd, m_table,
                                                      m_opt_table_alias, 0))
     return nullptr;
 
@@ -56,8 +56,8 @@ Sql_cmd *PT_handler_open::make_cmd(THD *thd) {
   return &m_cmd;
 }
 
-Sql_cmd *PT_handler_close::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_handler_close::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
   if (lex->sphead) {
     my_error(ER_SP_BADSTATEMENT, MYF(0), "HANDLER");
@@ -66,9 +66,9 @@ Sql_cmd *PT_handler_close::make_cmd(THD *thd) {
 
   const LEX_CSTRING db = {any_db, strlen(any_db)};
   auto table =
-      new (thd->mem_root) Table_ident(thd->get_protocol(), db, m_table, false);
+      new (thd.mem_root) Table_ident(thd.get_protocol(), db, m_table, false);
   if (table == nullptr ||
-      !lex->current_query_block()->add_table_to_list(thd, table, nullptr, 0))
+      !lex->current_query_block()->add_table_to_list(&thd, table, nullptr, 0))
     return nullptr;
 
   lex->sql_command = SQLCOM_HA_CLOSE;
@@ -120,36 +120,36 @@ bool PT_handler_read_base::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-Sql_cmd *PT_handler_table_scan::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_HA_READ;
+Sql_cmd *PT_handler_table_scan::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_HA_READ;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (super::do_contextualize(&pc)) return nullptr;
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Sql_cmd_handler_read(m_direction, nullptr, nullptr, HA_READ_KEY_EXACT);
 }
 
-Sql_cmd *PT_handler_index_scan::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_HA_READ;
+Sql_cmd *PT_handler_index_scan::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_HA_READ;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (super::do_contextualize(&pc)) return nullptr;
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Sql_cmd_handler_read(m_direction, m_index, nullptr, HA_READ_KEY_EXACT);
 }
 
-Sql_cmd *PT_handler_index_range_scan::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_HA_READ;
+Sql_cmd *PT_handler_index_range_scan::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_HA_READ;
 
-  thd->lex->expr_allows_subquery = false;
-  Parse_context pc(thd, thd->lex->current_query_block());
+  thd.lex->expr_allows_subquery = false;
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (m_keypart_values->contextualize(&pc) || super::do_contextualize(&pc))
     return nullptr;
-  thd->lex->expr_allows_subquery = true;
+  thd.lex->expr_allows_subquery = true;
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Sql_cmd_handler_read(enum_ha_read_modes::RKEY, m_index,
                            &m_keypart_values->value, m_key_function);
 }

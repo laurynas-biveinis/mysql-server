@@ -1031,19 +1031,19 @@ bool PT_select_sp_var::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-std::string PT_select_stmt::get_printable_parse_tree(THD *thd) {
-  Parse_context pc(thd, thd->lex->current_query_block(),
+std::string PT_select_stmt::get_printable_parse_tree(THD &thd) {
+  Parse_context pc(&thd, thd.lex->current_query_block(),
                    /*show_parse_tree=*/true);
 
   pc.m_show_parse_tree->push_level(m_pos, typeid(*this).name());
 
-  thd->lex->sql_command = m_sql_command;
+  thd.lex->sql_command = m_sql_command;
 
   if (m_qe->contextualize(&pc)) {
     return "";
   }
 
-  const bool has_into_clause_inside_query_block = thd->lex->result != nullptr;
+  const bool has_into_clause_inside_query_block = thd.lex->result != nullptr;
 
   if (has_into_clause_inside_query_block && m_into != nullptr) {
     my_error(ER_MULTIPLE_INTO_CLAUSES, MYF(0));
@@ -1060,16 +1060,16 @@ std::string PT_select_stmt::get_printable_parse_tree(THD *thd) {
   return pc.m_show_parse_tree->get_parse_tree();
 }
 
-Sql_cmd *PT_select_stmt::make_cmd(THD *thd) {
-  Parse_context pc(thd, thd->lex->current_query_block());
+Sql_cmd *PT_select_stmt::make_cmd(THD &thd) {
+  Parse_context pc(&thd, thd.lex->current_query_block());
 
-  thd->lex->sql_command = m_sql_command;
+  thd.lex->sql_command = m_sql_command;
 
   if (m_qe->contextualize(&pc)) {
     return nullptr;
   }
 
-  const bool has_into_clause_inside_query_block = thd->lex->result != nullptr;
+  const bool has_into_clause_inside_query_block = thd.lex->result != nullptr;
 
   if (has_into_clause_inside_query_block && m_into != nullptr) {
     my_error(ER_MULTIPLE_INTO_CLAUSES, MYF(0));
@@ -1086,16 +1086,16 @@ Sql_cmd *PT_select_stmt::make_cmd(THD *thd) {
 
   if (m_into != nullptr && m_has_trailing_locking_clauses) {
     // Example: ... INTO ... FOR UPDATE;
-    push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
+    push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
   } else if (has_into_clause_inside_query_block &&
-             thd->lex->unit->is_set_operation()) {
+             thd.lex->unit->is_set_operation()) {
     // Example: ... UNION ... INTO ...;
     if (!m_qe->has_trailing_into_clause()) {
       // Example: ... UNION SELECT * INTO OUTFILE 'foo' FROM ...;
-      push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
+      push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
     } else if (m_has_trailing_locking_clauses) {
       // Example: ... UNION SELECT ... FROM ... INTO OUTFILE 'foo' FOR UPDATE;
-      push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
+      push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
     }
   }
 
@@ -1104,10 +1104,10 @@ Sql_cmd *PT_select_stmt::make_cmd(THD *thd) {
                   std::ostringstream buf; qn->debugPrint(0, buf);
                   DBUG_PRINT("ast", ("\n%s", buf.str().c_str())););
 
-  if (thd->lex->sql_command == SQLCOM_SELECT)
-    return new (thd->mem_root) Sql_cmd_select(thd->lex->result);
-  else  // (thd->lex->sql_command == SQLCOM_DO)
-    return new (thd->mem_root) Sql_cmd_do(nullptr);
+  if (thd.lex->sql_command == SQLCOM_SELECT)
+    return new (thd.mem_root) Sql_cmd_select(thd.lex->result);
+  else  // (thd.lex->sql_command == SQLCOM_DO)
+    return new (thd.mem_root) Sql_cmd_do(nullptr);
 }
 
 /*
@@ -1211,11 +1211,11 @@ bool PT_delete::add_table(Parse_context *pc, Table_ident *table) {
       opt_use_partition, nullptr, pc);
 }
 
-Sql_cmd *PT_delete::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_delete::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  Parse_context pc(thd, select);
+  Parse_context pc(&thd, select);
 
   assert(lex->query_block == select);
   lex->sql_command = is_multitable() ? SQLCOM_DELETE_MULTI : SQLCOM_DELETE;
@@ -1272,14 +1272,14 @@ Sql_cmd *PT_delete::make_cmd(THD *thd) {
 
   if (opt_hints != nullptr && opt_hints->contextualize(&pc)) return nullptr;
 
-  return new (thd->mem_root) Sql_cmd_delete(is_multitable(), &delete_tables);
+  return new (thd.mem_root) Sql_cmd_delete(is_multitable(), &delete_tables);
 }
 
-Sql_cmd *PT_update::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_update::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  Parse_context pc(thd, select);
+  Parse_context pc(&thd, select);
 
   lex->duplicates = DUP_ERROR;
 
@@ -1327,7 +1327,7 @@ Sql_cmd *PT_update::make_cmd(THD *thd) {
 
   if (opt_hints != nullptr && opt_hints->contextualize(&pc)) return nullptr;
 
-  return new (thd->mem_root) Sql_cmd_update(is_multitable, &value_list->value);
+  return new (thd.mem_root) Sql_cmd_update(is_multitable, &value_list->value);
 }
 
 bool PT_insert_values_list::do_contextualize(Parse_context *pc) {
@@ -1341,10 +1341,10 @@ bool PT_insert_values_list::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-Sql_cmd *PT_insert::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_insert::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
-  Parse_context pc(thd, lex->current_query_block());
+  Parse_context pc(&thd, lex->current_query_block());
 
   // Currently there are two syntaxes (old and new, respectively) for INSERT
   // .. VALUES statements:
@@ -1386,7 +1386,7 @@ Sql_cmd *PT_insert::make_cmd(THD *thd) {
 
   Yacc_state *yyps = &pc.thd->m_parser_state->m_yacc;
   if (!pc.select->add_table_to_list(
-          thd, table_ident, nullptr, TL_OPTION_UPDATING, yyps->m_lock_type,
+          &thd, table_ident, nullptr, TL_OPTION_UPDATING, yyps->m_lock_type,
           yyps->m_mdl_type, nullptr, opt_use_partition)) {
     return nullptr;
   }
@@ -1485,10 +1485,10 @@ Sql_cmd *PT_insert::make_cmd(THD *thd) {
   Sql_cmd_insert_base *sql_cmd;
   if (has_query_block())
     sql_cmd =
-        new (thd->mem_root) Sql_cmd_insert_select(is_replace, lex->duplicates);
+        new (thd.mem_root) Sql_cmd_insert_select(is_replace, lex->duplicates);
   else
     sql_cmd =
-        new (thd->mem_root) Sql_cmd_insert_values(is_replace, lex->duplicates);
+        new (thd.mem_root) Sql_cmd_insert_values(is_replace, lex->duplicates);
   if (sql_cmd == nullptr) return nullptr;
 
   if (!has_query_block()) {
@@ -1507,22 +1507,22 @@ Sql_cmd *PT_insert::make_cmd(THD *thd) {
   return sql_cmd;
 }
 
-Sql_cmd *PT_call::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_call::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
-  Parse_context pc(thd, lex->current_query_block());
+  Parse_context pc(&thd, lex->current_query_block());
 
   if (opt_expr_list != nullptr && opt_expr_list->contextualize(&pc))
     return nullptr; /* purecov: inspected */
 
   lex->sql_command = SQLCOM_CALL;
 
-  sp_add_own_used_routine(lex, thd, Sroutine_hash_entry::PROCEDURE, proc_name);
+  sp_add_own_used_routine(lex, &thd, Sroutine_hash_entry::PROCEDURE, proc_name);
 
   mem_root_deque<Item *> *proc_args = nullptr;
   if (opt_expr_list != nullptr) proc_args = &opt_expr_list->value;
 
-  return new (thd->mem_root) Sql_cmd_call(proc_name, proc_args);
+  return new (thd.mem_root) Sql_cmd_call(proc_name, proc_args);
 }
 
 bool PT_query_specification::do_contextualize(Parse_context *pc) {
@@ -2172,18 +2172,18 @@ static bool setup_index(keytype key_type, const LEX_STRING name,
   return false;
 }
 
-Sql_cmd *PT_create_index_stmt::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_create_index_stmt::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   Query_block *query_block = lex->current_query_block();
 
-  thd->lex->sql_command = SQLCOM_CREATE_INDEX;
+  thd.lex->sql_command = SQLCOM_CREATE_INDEX;
 
-  if (query_block->add_table_to_list(thd, m_table_ident, nullptr,
+  if (query_block->add_table_to_list(&thd, m_table_ident, nullptr,
                                      TL_OPTION_UPDATING, TL_READ_NO_INSERT,
                                      MDL_SHARED_UPGRADABLE) == nullptr)
     return nullptr;
 
-  Table_ddl_parse_context pc(thd, query_block, &m_alter_info);
+  Table_ddl_parse_context pc(&thd, query_block, &m_alter_info);
 
   m_alter_info.flags = Alter_info::ALTER_ADD_INDEX;
 
@@ -2193,8 +2193,8 @@ Sql_cmd *PT_create_index_stmt::make_cmd(THD *thd) {
   m_alter_info.requested_algorithm = m_algo;
   m_alter_info.requested_lock = m_lock;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_create_index(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_create_index(&m_alter_info);
 }
 
 bool PT_inline_index_definition::do_contextualize(Table_ddl_parse_context *pc) {
@@ -2745,26 +2745,26 @@ bool PT_column_def::do_contextualize(Table_ddl_parse_context *pc) {
       field_def->m_srid, field_def->check_const_spec_list, field_hidden_type);
 }
 
-Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
   lex->sql_command = SQLCOM_CREATE_TABLE;
 
-  Parse_context pc(thd, lex->current_query_block());
+  Parse_context pc(&thd, lex->current_query_block());
 
   Table_ref *table = pc.select->add_table_to_list(
-      thd, table_name, nullptr, TL_OPTION_UPDATING, TL_WRITE, MDL_SHARED);
+      &thd, table_name, nullptr, TL_OPTION_UPDATING, TL_WRITE, MDL_SHARED);
   if (table == nullptr) return nullptr;
 
   table->open_strategy = Table_ref::OPEN_FOR_CREATE;
 
   lex->create_info = &m_create_info;
-  Table_ddl_parse_context pc2(thd, pc.select, &m_alter_info);
+  Table_ddl_parse_context pc2(&thd, pc.select, &m_alter_info);
 
   // Transfer position where column definitions end and table options start
   if (m_columns_end_pos.raw.end) {
     pc2.create_info->create_table_columns_end_pos =
-        m_columns_end_pos.raw.end - thd->m_parser_state->m_lip.get_buf();
+        m_columns_end_pos.raw.end - thd.m_parser_state->m_lip.get_buf();
   } else {
     pc2.create_info->create_table_columns_end_pos = 0;
   }
@@ -2788,7 +2788,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
     pc2.create_info->options |= HA_LEX_CREATE_TABLE_LIKE;
     Table_ref **like_clause_table = &lex->query_tables->next_global;
     Table_ref *src_table = pc.select->add_table_to_list(
-        thd, opt_like_clause, nullptr, 0, TL_READ, MDL_SHARED_READ);
+        &thd, opt_like_clause, nullptr, 0, TL_READ, MDL_SHARED_READ);
     if (!src_table) return nullptr;
     /* CREATE TABLE ... LIKE is not allowed for views. */
     src_table->required_type = dd::enum_table_type::BASE_TABLE;
@@ -2870,7 +2870,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
     // EXTERNAL implicitly sets the engine from session variable.
     // HA_CREATE_USED_EXPLICIT_ENGINE is only set when ENGINE is
     // explicitly specified in the CREATE TABLE statement.
-    const char *engine_name = thd->variables.external_table_storage_engine;
+    const char *engine_name = thd.variables.external_table_storage_engine;
     if (engine_name == nullptr) {
       my_error(ER_EXTERNAL_TABLE_ENGINE_NOT_SPECIFIED, MYF(0));
       return nullptr;
@@ -2878,7 +2878,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
 
     MYSQL_LEX_CSTRING engine_name_str = {.str = engine_name,
                                          .length = strlen(engine_name)};
-    if (resolve_engine(*thd, engine_name_str, false, false,
+    if (resolve_engine(thd, engine_name_str, false, false,
                        &pc2.create_info->db_type)) {
       return nullptr;  // Error in resolving engine
     }
@@ -2891,11 +2891,11 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
   if (((table_type & TABLE_TYPE_EXTERNAL) != 0) &&
       ((pc2.create_info->used_fields & HA_CREATE_USED_SECONDARY_ENGINE) == 0)) {
     const char *secondary_engine_name =
-        thd->variables.external_table_secondary_storage_engine;
+        thd.variables.external_table_secondary_storage_engine;
     if (secondary_engine_name != nullptr) {
       size_t len = strlen(secondary_engine_name);
       pc2.create_info->secondary_engine = {
-          thd->strmake(secondary_engine_name, len), len};
+          thd.strmake(secondary_engine_name, len), len};
       pc2.create_info->used_fields |= HA_CREATE_USED_SECONDARY_ENGINE;
       // We do NOT set HA_CREATE_USED_EXPLICIT_SECONDARY_ENGINE here because
       // EXTERNAL implicitly sets the secondary engine from session variable.
@@ -2906,19 +2906,19 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD *thd) {
 
   if (((pc2.create_info->used_fields & HA_CREATE_USED_ENGINE) != 0U) &&
       (pc2.create_info->db_type == nullptr)) {
-    if (pc2.create_info->set_db_type(*thd)) {
+    if (pc2.create_info->set_db_type(thd)) {
       return nullptr;
     }
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
-        ER_THD(thd, ER_WARN_USING_OTHER_HANDLER),
+        &thd, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
+        ER_THD(&thd, ER_WARN_USING_OTHER_HANDLER),
         ha_resolve_storage_engine_name(pc2.create_info->db_type),
         table_name->table.str);
   }
   create_table_set_open_action_and_adjust_tables(lex);
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_create_table(&m_alter_info, qe_tables);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_create_table(&m_alter_info, qe_tables);
 }
 
 bool PT_table_locking_clause::set_lock_for_tables(Parse_context *pc) {
@@ -3026,45 +3026,45 @@ static void setup_lex_show_cmd_type(THD &thd, Show_cmd_type show_cmd_type) {
   }
 }
 
-Sql_cmd *PT_show_binlog_events::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_binlog_events::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->mi.log_file_name = m_opt_log_file_name.str;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_binlogs::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_binlogs::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_charsets::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_charsets::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_character_set_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_character_set_query(m_pos, thd, lex->wild,
                                                       m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_collations::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_collations::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_collation_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_collation_query(m_pos, thd, lex->wild,
                                                   m_where) == nullptr)
     return nullptr;
 
@@ -3072,14 +3072,14 @@ Sql_cmd *PT_show_collations::make_cmd(THD *thd) {
 }
 
 Sql_cmd *PT_show_count_base::make_cmd_generic(
-    THD *thd, LEX_CSTRING diagnostic_variable_name) {
-  LEX *const lex = thd->lex;
+    THD &thd, LEX_CSTRING diagnostic_variable_name) {
+  LEX *const lex = thd.lex;
   lex->sql_command = SQLCOM_SELECT;
 
   // SHOW COUNT(*) { ERRORS | WARNINGS } doesn't clear them.
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(thd, lex->current_query_block());
+  Parse_context pc(&thd, lex->current_query_block());
   Item *var =
       get_system_variable(&pc, OPT_SESSION, diagnostic_variable_name, false);
   if (var == nullptr) {
@@ -3098,17 +3098,17 @@ Sql_cmd *PT_show_count_base::make_cmd_generic(
       strxmov(buff, session_prefix, diagnostic_variable_name.str, nullptr);
   var->item_name.copy(buff, end - buff);
 
-  add_item_to_list(*thd, var);
+  add_item_to_list(thd, var);
 
-  return new (thd->mem_root) Sql_cmd_select(nullptr);
+  return new (thd.mem_root) Sql_cmd_select(nullptr);
 }
 
-Sql_cmd *PT_show_create_database::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_database::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
-  lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
+  lex->create_info = thd.alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
   lex->create_info->options = m_if_not_exists ? HA_LEX_CREATE_IF_NOT_EXISTS : 0;
   lex->name = m_name;
@@ -3116,8 +3116,8 @@ Sql_cmd *PT_show_create_database::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_event::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_event::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->spname = m_spname;
@@ -3125,8 +3125,8 @@ Sql_cmd *PT_show_create_event::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_function::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_function::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->spname = m_spname;
@@ -3134,8 +3134,8 @@ Sql_cmd *PT_show_create_function::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_library::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_library::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->spname = m_spname;
@@ -3143,8 +3143,8 @@ Sql_cmd *PT_show_create_library::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_procedure::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_procedure::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->spname = m_spname;
@@ -3152,27 +3152,27 @@ Sql_cmd *PT_show_create_procedure::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_table::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_table::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
-  lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
+  lex->create_info = thd.alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
   lex->create_info->storage_media = HA_SM_DEFAULT;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_view::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_view::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_trigger::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_trigger::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->spname = m_spname;
@@ -3180,8 +3180,8 @@ Sql_cmd *PT_show_create_trigger::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_create_user::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_create_user::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->grant_user = m_user;
@@ -3189,89 +3189,89 @@ Sql_cmd *PT_show_create_user::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_databases::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_databases::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_databases_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_databases_query(m_pos, thd, lex->wild,
                                                   m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_engine_logs::make_cmd(THD *thd) {
-  auto *lex = thd->lex;
+Sql_cmd *PT_show_engine_logs::make_cmd(THD &thd) {
+  auto *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
-  lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
+  lex->create_info = thd.alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_engine_mutex::make_cmd(THD *thd) {
-  auto *lex = thd->lex;
+Sql_cmd *PT_show_engine_mutex::make_cmd(THD &thd) {
+  auto *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
-  lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
+  lex->create_info = thd.alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_engine_status::make_cmd(THD *thd) {
-  auto *lex = thd->lex;
+Sql_cmd *PT_show_engine_status::make_cmd(THD &thd) {
+  auto *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   assert(lex->create_info == nullptr);
-  lex->create_info = thd->alloc_typed<HA_CREATE_INFO>();
+  lex->create_info = thd.alloc_typed<HA_CREATE_INFO>();
   if (lex->create_info == nullptr) return nullptr;  // OOM
-  if (!m_all && resolve_engine(*thd, to_lex_cstring(m_engine), false, true,
+  if (!m_all && resolve_engine(thd, to_lex_cstring(m_engine), false, true,
                                &lex->create_info->db_type))
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_engines::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_engines::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
-  if (prepare_schema_table(*thd, lex, nullptr, SCH_ENGINES)) return nullptr;
+  if (prepare_schema_table(thd, lex, nullptr, SCH_ENGINES)) return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_errors::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_errors::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
   // SHOW ERRORS will not clear diagnostics
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_fields::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_show_fields::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
   assert(lex->query_block->db == nullptr);
 
-  setup_lex_show_cmd_type(*thd, m_show_cmd_type);
+  setup_lex_show_cmd_type(thd, m_show_cmd_type);
   lex->current_query_block()->parsing_place = CTX_SELECT_LIST;
-  if (make_table_base_cmd(thd, &m_sql_cmd.m_temporary)) return nullptr;
+  if (make_table_base_cmd(&thd, &m_sql_cmd.m_temporary)) return nullptr;
   // WL#6599 opt_describe_column is handled during prepare stage in
   // prepare_schema_dd_view instead of execution stage
   lex->current_query_block()->parsing_place = CTX_NONE;
@@ -3279,40 +3279,40 @@ Sql_cmd *PT_show_fields::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_keys::make_cmd(THD *thd) {
-  thd->lex->m_extended_show = m_extended_show;
+Sql_cmd *PT_show_keys::make_cmd(THD &thd) {
+  thd.lex->m_extended_show = m_extended_show;
 
-  if (make_table_base_cmd(thd, &m_sql_cmd.m_temporary)) return nullptr;
+  if (make_table_base_cmd(&thd, &m_sql_cmd.m_temporary)) return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_events::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_events::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
   lex->query_block->db = m_opt_db;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_events_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_events_query(m_pos, thd, lex->wild,
                                                m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_binary_log_status::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_binary_log_status::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_open_tables::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_open_tables::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
-  Parse_context pc(thd, lex->query_block);
+  Parse_context pc(&thd, lex->query_block);
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
   if (m_where != nullptr) {
@@ -3321,29 +3321,29 @@ Sql_cmd *PT_show_open_tables::make_cmd(THD *thd) {
   }
   lex->query_block->db = m_opt_db;
 
-  if (prepare_schema_table(*thd, lex, nullptr, SCH_OPEN_TABLES)) return nullptr;
+  if (prepare_schema_table(thd, lex, nullptr, SCH_OPEN_TABLES)) return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_plugins::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_plugins::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
-  if (prepare_schema_table(*thd, lex, nullptr, SCH_PLUGINS)) return nullptr;
+  if (prepare_schema_table(thd, lex, nullptr, SCH_PLUGINS)) return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_privileges::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_privileges::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_processlist::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_processlist::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   // Read once, to avoid race conditions.
@@ -3351,64 +3351,64 @@ Sql_cmd *PT_show_processlist::make_cmd(THD *thd) {
 
   m_sql_cmd.set_use_pfs(use_pfs);
   if (use_pfs) {
-    if (build_processlist_query(m_pos, thd, m_sql_cmd.verbose()))
+    if (build_processlist_query(m_pos, &thd, m_sql_cmd.verbose()))
       return nullptr;
   }
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_routine_code::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_routine_code::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_profile::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_profile::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->profile_options = m_opt_profile_options;
   lex->show_profile_query_id = m_opt_query_id;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
-  if (prepare_schema_table(*thd, lex, nullptr, SCH_PROFILES)) return nullptr;
+  if (prepare_schema_table(thd, lex, nullptr, SCH_PROFILES)) return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_profiles::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_profiles::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_relaylog_events::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_relaylog_events::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->mi.log_file_name = m_opt_log_file_name.str;
   if (lex->set_channel_name(m_opt_channel_name)) return nullptr;  // OOM
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_replicas::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_replicas::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_replica_status::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_replica_status::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (lex->set_channel_name(m_opt_channel_name)) return nullptr;  // OOM
@@ -3416,130 +3416,130 @@ Sql_cmd *PT_show_replica_status::make_cmd(THD *thd) {
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_status::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_status::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
   if (m_var_type == OPT_SESSION) {
-    if (build_show_session_status(m_pos, thd, lex->wild, m_where) == nullptr)
+    if (build_show_session_status(m_pos, &thd, lex->wild, m_where) == nullptr)
       return nullptr;
   } else if (m_var_type == OPT_GLOBAL) {
-    if (build_show_global_status(m_pos, thd, lex->wild, m_where) == nullptr)
+    if (build_show_global_status(m_pos, &thd, lex->wild, m_where) == nullptr)
       return nullptr;
   }
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_status_library::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_status_library::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_library_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_library_query(m_pos, thd, lex->wild,
                                                 m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_status_func::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_status_func::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_procedures_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_procedures_query(m_pos, thd, lex->wild,
                                                    m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_status_proc::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_status_proc::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_procedures_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_procedures_query(m_pos, thd, lex->wild,
                                                    m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_table_status::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_table_status::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   lex->query_block->db = m_opt_db;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_tables_query(m_pos, *thd, lex->wild, m_where,
+  if (dd::info_schema::build_show_tables_query(m_pos, thd, lex->wild, m_where,
                                                true) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_tables::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_tables::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
-  setup_lex_show_cmd_type(*thd, m_show_cmd_type);
+  setup_lex_show_cmd_type(thd, m_show_cmd_type);
 
   lex->query_block->db = m_opt_db;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_tables_query(m_pos, *thd, lex->wild, m_where,
+  if (dd::info_schema::build_show_tables_query(m_pos, thd, lex->wild, m_where,
                                                false) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_triggers::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_triggers::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
   lex->verbose = m_full;
   lex->query_block->db = m_opt_db;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
-  if (dd::info_schema::build_show_triggers_query(m_pos, *thd, lex->wild,
+  if (dd::info_schema::build_show_triggers_query(m_pos, thd, lex->wild,
                                                  m_where) == nullptr)
     return nullptr;
 
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_variables::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_variables::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
   if (m_var_type == OPT_SESSION) {
-    if (build_show_session_variables(m_pos, thd, lex->wild, m_where) == nullptr)
+    if (build_show_session_variables(m_pos, &thd, lex->wild, m_where) == nullptr)
       return nullptr;
   } else if (m_var_type == OPT_GLOBAL) {
-    if (build_show_global_variables(m_pos, thd, lex->wild, m_where) == nullptr)
+    if (build_show_global_variables(m_pos, &thd, lex->wild, m_where) == nullptr)
       return nullptr;
   }
   return &m_sql_cmd;
 }
 
-Sql_cmd *PT_show_warnings::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_warnings::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
   // SHOW WARNINGS will not clear diagnostics
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(thd, thd->lex->current_query_block());
+  Parse_context pc(&thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
@@ -3725,11 +3725,11 @@ static bool init_alter_table_stmt(Table_ddl_parse_context *pc,
   return false;
 }
 
-Sql_cmd *PT_alter_table_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ALTER_TABLE;
+Sql_cmd *PT_alter_table_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ALTER_TABLE;
 
-  thd->lex->create_info = &m_create_info;
-  Table_ddl_parse_context pc(thd, thd->lex->current_query_block(),
+  thd.lex->create_info = &m_create_info;
+  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   if (init_alter_table_stmt(&pc, m_table_name, m_algo, m_lock, m_validation))
@@ -3759,27 +3759,27 @@ Sql_cmd *PT_alter_table_stmt::make_cmd(THD *thd) {
     pc.create_info->used_fields &= ~HA_CREATE_USED_ENGINE;
   }
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_alter_table(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_alter_table(&m_alter_info);
 }
 
-Sql_cmd *PT_alter_table_standalone_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ALTER_TABLE;
+Sql_cmd *PT_alter_table_standalone_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ALTER_TABLE;
 
-  thd->lex->create_info = &m_create_info;
+  thd.lex->create_info = &m_create_info;
 
-  Table_ddl_parse_context pc(thd, thd->lex->current_query_block(),
+  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
                              &m_alter_info);
   if (init_alter_table_stmt(&pc, m_table_name, m_algo, m_lock, m_validation) ||
       m_action->contextualize(&pc))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
+  thd.lex->alter_info = &m_alter_info;
   return m_action->make_cmd(&pc);
 }
 
-Sql_cmd *PT_repair_table_stmt::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_repair_table_stmt::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
 
   lex->sql_command = SQLCOM_REPAIR;
 
@@ -3788,28 +3788,28 @@ Sql_cmd *PT_repair_table_stmt::make_cmd(THD *thd) {
   lex->no_write_to_binlog = m_no_write_to_binlog;
   lex->check_opt.flags |= m_flags;
   lex->check_opt.sql_flags |= m_sql_flags;
-  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
   lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_repair_table(&m_alter_info);
+  return new (thd.mem_root) Sql_cmd_repair_table(&m_alter_info);
 }
 
-Sql_cmd *PT_analyze_table_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ANALYZE;
+Sql_cmd *PT_analyze_table_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ANALYZE;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
   lex->no_write_to_binlog = m_no_write_to_binlog;
-  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  auto cmd = new (thd->mem_root) Sql_cmd_analyze_table(
-      thd, &m_alter_info, m_command, m_num_buckets, m_data, m_auto_update);
+  thd.lex->alter_info = &m_alter_info;
+  auto cmd = new (thd.mem_root) Sql_cmd_analyze_table(
+      &thd, &m_alter_info, m_command, m_num_buckets, m_data, m_auto_update);
   if (cmd == nullptr) return nullptr;
   if (m_command == Sql_cmd_analyze_table::Histogram_command::UPDATE_HISTOGRAM ||
       m_command == Sql_cmd_analyze_table::Histogram_command::DROP_HISTOGRAM) {
@@ -3818,10 +3818,10 @@ Sql_cmd *PT_analyze_table_stmt::make_cmd(THD *thd) {
   return cmd;
 }
 
-Sql_cmd *PT_check_table_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_CHECK;
+Sql_cmd *PT_check_table_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_CHECK;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
   if (lex->sphead) {
@@ -3831,55 +3831,55 @@ Sql_cmd *PT_check_table_stmt::make_cmd(THD *thd) {
 
   lex->check_opt.flags |= m_flags;
   lex->check_opt.sql_flags |= m_sql_flags;
-  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_check_table(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_check_table(&m_alter_info);
 }
 
-Sql_cmd *PT_optimize_table_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_OPTIMIZE;
+Sql_cmd *PT_optimize_table_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_OPTIMIZE;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
   lex->no_write_to_binlog = m_no_write_to_binlog;
-  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_optimize_table(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_optimize_table(&m_alter_info);
 }
 
-Sql_cmd *PT_drop_index_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_DROP_INDEX;
+Sql_cmd *PT_drop_index_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_DROP_INDEX;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
   m_alter_info.flags = Alter_info::ALTER_DROP_INDEX;
   m_alter_info.drop_list.push_back(&m_alter_drop);
-  if (!select->add_table_to_list(thd, m_table, nullptr, TL_OPTION_UPDATING,
+  if (!select->add_table_to_list(&thd, m_table, nullptr, TL_OPTION_UPDATING,
                                  TL_READ_NO_INSERT, MDL_SHARED_UPGRADABLE))
     return nullptr;
 
   m_alter_info.requested_algorithm = m_algo;
   m_alter_info.requested_lock = m_lock;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_drop_index(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_drop_index(&m_alter_info);
 }
 
-Sql_cmd *PT_truncate_table_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_TRUNCATE;
+Sql_cmd *PT_truncate_table_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_TRUNCATE;
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  if (!select->add_table_to_list(thd, m_table, nullptr, TL_OPTION_UPDATING,
+  if (!select->add_table_to_list(&thd, m_table, nullptr, TL_OPTION_UPDATING,
                                  TL_WRITE, MDL_EXCLUSIVE))
     return nullptr;
   return &m_cmd_truncate_table;
@@ -3905,67 +3905,67 @@ bool PT_adm_partition::do_contextualize(Table_ddl_parse_context *pc) {
   return false;
 }
 
-Sql_cmd *PT_cache_index_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ASSIGN_TO_KEYCACHE;
+Sql_cmd *PT_cache_index_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ASSIGN_TO_KEYCACHE;
 
-  Table_ddl_parse_context pc(thd, thd->lex->current_query_block(),
+  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   for (auto *tbl_index_list : *m_tbl_index_lists)
     if (tbl_index_list->contextualize(&pc)) return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root)
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root)
       Sql_cmd_cache_index(&m_alter_info, m_key_cache_name);
 }
 
-Sql_cmd *PT_cache_index_partitions_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ASSIGN_TO_KEYCACHE;
+Sql_cmd *PT_cache_index_partitions_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ASSIGN_TO_KEYCACHE;
 
-  Query_block *const select = thd->lex->current_query_block();
+  Query_block *const select = thd.lex->current_query_block();
 
-  Table_ddl_parse_context pc(thd, select, &m_alter_info);
+  Table_ddl_parse_context pc(&thd, select, &m_alter_info);
 
   if (m_partitions->contextualize(&pc)) return nullptr;
 
-  if (!select->add_table_to_list(thd, m_table, nullptr, 0, TL_READ,
+  if (!select->add_table_to_list(&thd, m_table, nullptr, 0, TL_READ,
                                  MDL_SHARED_READ, m_opt_key_usage_list))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root)
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root)
       Sql_cmd_cache_index(&m_alter_info, m_key_cache_name);
 }
 
-Sql_cmd *PT_load_index_partitions_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_PRELOAD_KEYS;
+Sql_cmd *PT_load_index_partitions_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_PRELOAD_KEYS;
 
-  Query_block *const select = thd->lex->current_query_block();
+  Query_block *const select = thd.lex->current_query_block();
 
-  Table_ddl_parse_context pc(thd, select, &m_alter_info);
+  Table_ddl_parse_context pc(&thd, select, &m_alter_info);
 
   if (m_partitions->contextualize(&pc)) return nullptr;
 
   if (!select->add_table_to_list(
-          thd, m_table, nullptr, m_ignore_leaves ? TL_OPTION_IGNORE_LEAVES : 0,
+          &thd, m_table, nullptr, m_ignore_leaves ? TL_OPTION_IGNORE_LEAVES : 0,
           TL_READ, MDL_SHARED_READ, m_opt_cache_key_list))
     return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_load_index(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_load_index(&m_alter_info);
 }
 
-Sql_cmd *PT_load_index_stmt::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_PRELOAD_KEYS;
+Sql_cmd *PT_load_index_stmt::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_PRELOAD_KEYS;
 
-  Table_ddl_parse_context pc(thd, thd->lex->current_query_block(),
+  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   for (auto *preload_keys : *m_preload_list)
     if (preload_keys->contextualize(&pc)) return nullptr;
 
-  thd->lex->alter_info = &m_alter_info;
-  return new (thd->mem_root) Sql_cmd_load_index(&m_alter_info);
+  thd.lex->alter_info = &m_alter_info;
+  return new (thd.mem_root) Sql_cmd_load_index(&m_alter_info);
 }
 
 /* Window functions */
@@ -4110,27 +4110,27 @@ bool PT_json_table_column_with_nested_path::do_contextualize(
   return false;
 }
 
-Sql_cmd *PT_explain_for_connection::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_EXPLAIN_OTHER;
+Sql_cmd *PT_explain_for_connection::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_EXPLAIN_OTHER;
 
-  if (thd->lex->sphead) {
+  if (thd.lex->sphead) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
              "non-standalone EXPLAIN FOR CONNECTION");
     return nullptr;
   }
-  if (thd->lex->is_explain_analyze) {
+  if (thd.lex->is_explain_analyze) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0), "EXPLAIN ANALYZE FOR CONNECTION");
     return nullptr;
   }
-  if (thd->lex->explain_format->is_explain_into()) {
+  if (thd.lex->explain_format->is_explain_into()) {
     my_error(ER_EXPLAIN_INTO_FOR_CONNECTION_NOT_SUPPORTED, MYF(0));
     return nullptr;
   }
   return &m_cmd;
 }
 
-Sql_cmd *PT_explain::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_explain::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
   switch (m_format) {
     case Explain_format_type::TRADITIONAL:
     case Explain_format_type::TRADITIONAL_STRICT:
@@ -4144,24 +4144,24 @@ Sql_cmd *PT_explain::make_cmd(THD *thd) {
       */
       if (!m_explicit_format &&
           (m_analyze ||
-           (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER) &&
+           (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER) &&
             m_format == Explain_format_type::TRADITIONAL))) {
-        lex->explain_format = new (thd->mem_root) Explain_format_tree;
+        lex->explain_format = new (thd.mem_root) Explain_format_tree;
       } else {
-        lex->explain_format = new (thd->mem_root) Explain_format_traditional;
+        lex->explain_format = new (thd.mem_root) Explain_format_traditional;
       }
       break;
     case Explain_format_type::JSON: {
       lex->explain_format =
-          new (thd->mem_root) Explain_format_JSON(m_explain_into_variable_name);
+          new (thd.mem_root) Explain_format_JSON(m_explain_into_variable_name);
       break;
     }
     case Explain_format_type::TREE:
-      lex->explain_format = new (thd->mem_root) Explain_format_tree;
+      lex->explain_format = new (thd.mem_root) Explain_format_tree;
       break;
     default:
       assert(false);
-      lex->explain_format = new (thd->mem_root) Explain_format_traditional;
+      lex->explain_format = new (thd.mem_root) Explain_format_traditional;
   }
   if (lex->explain_format == nullptr) return nullptr;  // OOM
   lex->is_explain_analyze = m_analyze;
@@ -4176,7 +4176,7 @@ Sql_cmd *PT_explain::make_cmd(THD *thd) {
                                sizeof(saved_schema_name_buf)};
   auto cur_db_changed = false;
   if (m_schema_name_for_explain.length != 0 &&
-      mysql_opt_change_db(*thd, m_schema_name_for_explain, &saved_schema_name,
+      mysql_opt_change_db(thd, m_schema_name_for_explain, &saved_schema_name,
                           false, &cur_db_changed)) {
     return nullptr; /* purecov: inspected */
   }
@@ -4188,7 +4188,7 @@ Sql_cmd *PT_explain::make_cmd(THD *thd) {
     when preparing a statement or SP with EXPLAIN FOR SCHEMA.
   */
   if (cur_db_changed &&
-      mysql_change_db(*thd, to_lex_cstring(saved_schema_name), true)) {
+      mysql_change_db(thd, to_lex_cstring(saved_schema_name), true)) {
     ret = nullptr; /* purecov: inspected */
   }
 
@@ -4257,8 +4257,8 @@ static Query_block *build_query_for_show_parse(
   return current_query_block;
 }
 
-Sql_cmd *PT_load_table::make_cmd(THD *thd) {
-  LEX *const lex = thd->lex;
+Sql_cmd *PT_load_table::make_cmd(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
   if (lex->sphead) {
@@ -4299,7 +4299,7 @@ Sql_cmd *PT_load_table::make_cmd(THD *thd) {
     }
   }
 
-  if (!select->add_table_to_list(thd, m_cmd.m_table, nullptr,
+  if (!select->add_table_to_list(&thd, m_cmd.m_table, nullptr,
                                  TL_OPTION_UPDATING, lock_type, mdl_type,
                                  nullptr, m_cmd.m_opt_partitions))
     return nullptr;
@@ -4308,7 +4308,7 @@ Sql_cmd *PT_load_table::make_cmd(THD *thd) {
   if (m_cmd.m_is_local_file && lex->duplicates == DUP_ERROR)
     lex->set_ignore(true);
 
-  Parse_context pc(thd, select);
+  Parse_context pc(&thd, select);
   if (contextualize_safe(&pc, &m_cmd.m_opt_fields_or_vars)) {
     return nullptr;
   }
@@ -4980,12 +4980,12 @@ bool PT_subquery::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
+Sql_cmd *PT_create_srs::make_cmd(THD &thd) {
   // Note: This function hard-codes the maximum length of various
   // strings. These lengths must match those in
   // sql/dd/impl/tables/spatial_reference_systems.cc.
 
-  thd->lex->sql_command = SQLCOM_CREATE_SRS;
+  thd.lex->sql_command = SQLCOM_CREATE_SRS;
 
   if (m_srid > std::numeric_limits<gis::srid_t>::max()) {
     my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "SRID",
@@ -5003,9 +5003,9 @@ Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
     return nullptr;
   }
   MYSQL_LEX_STRING srs_name_utf8 = {nullptr, 0};
-  if (thd->convert_string(&srs_name_utf8, &my_charset_utf8mb3_bin,
+  if (thd.convert_string(&srs_name_utf8, &my_charset_utf8mb3_bin,
                           m_attributes.srs_name.str,
-                          m_attributes.srs_name.length, thd->charset())) {
+                          m_attributes.srs_name.length, thd.charset())) {
     /* purecov: begin inspected */
     my_error(ER_DA_OOM, MYF(0));
     return nullptr;
@@ -5032,9 +5032,9 @@ Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
     return nullptr;
   }
   MYSQL_LEX_STRING definition_utf8 = {nullptr, 0};
-  if (thd->convert_string(&definition_utf8, &my_charset_utf8mb3_bin,
+  if (thd.convert_string(&definition_utf8, &my_charset_utf8mb3_bin,
                           m_attributes.definition.str,
-                          m_attributes.definition.length, thd->charset())) {
+                          m_attributes.definition.length, thd.charset())) {
     /* purecov: begin inspected */
     my_error(ER_DA_OOM, MYF(0));
     return nullptr;
@@ -5053,9 +5053,9 @@ Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
 
   MYSQL_LEX_STRING organization_utf8 = {nullptr, 0};
   if (m_attributes.organization.str != nullptr) {
-    if (thd->convert_string(&organization_utf8, &my_charset_utf8mb3_bin,
+    if (thd.convert_string(&organization_utf8, &my_charset_utf8mb3_bin,
                             m_attributes.organization.str,
-                            m_attributes.organization.length, thd->charset())) {
+                            m_attributes.organization.length, thd.charset())) {
       /* purecov: begin inspected */
       my_error(ER_DA_OOM, MYF(0));
       return nullptr;
@@ -5090,9 +5090,9 @@ Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
 
   MYSQL_LEX_STRING description_utf8 = {nullptr, 0};
   if (m_attributes.description.str != nullptr) {
-    if (thd->convert_string(&description_utf8, &my_charset_utf8mb3_bin,
+    if (thd.convert_string(&description_utf8, &my_charset_utf8mb3_bin,
                             m_attributes.description.str,
-                            m_attributes.description.length, thd->charset())) {
+                            m_attributes.description.length, thd.charset())) {
       /* purecov: begin inspected */
       my_error(ER_DA_OOM, MYF(0));
       return nullptr;
@@ -5116,8 +5116,8 @@ Sql_cmd *PT_create_srs::make_cmd(THD *thd) {
   return &sql_cmd;
 }
 
-Sql_cmd *PT_drop_srs::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_DROP_SRS;
+Sql_cmd *PT_drop_srs::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_DROP_SRS;
 
   if (m_srid > std::numeric_limits<gis::srid_t>::max()) {
     my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "SRID",
@@ -5132,8 +5132,8 @@ Sql_cmd *PT_drop_srs::make_cmd(THD *thd) {
   return &sql_cmd;
 }
 
-Sql_cmd *PT_alter_instance::make_cmd(THD *thd) {
-  thd->lex->no_write_to_binlog = false;
+Sql_cmd *PT_alter_instance::make_cmd(THD &thd) {
+  thd.lex->no_write_to_binlog = false;
   return &sql_cmd;
 }
 
@@ -5149,18 +5149,18 @@ bool PT_check_constraint::do_contextualize(Table_ddl_parse_context *pc) {
   return false;
 }
 
-Sql_cmd *PT_create_role::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_CREATE_ROLE;
+Sql_cmd *PT_create_role::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_CREATE_ROLE;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_drop_role::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_DROP_ROLE;
+Sql_cmd *PT_drop_role::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_DROP_ROLE;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_set_role::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_SET_ROLE;
+Sql_cmd *PT_set_role::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_SET_ROLE;
   return &sql_cmd;
 }
 
@@ -5194,44 +5194,44 @@ Privilege *PT_dynamic_privilege::get_privilege(THD *thd) {
   return new (thd->mem_root) Dynamic_privilege(ident, nullptr);
 }
 
-Sql_cmd *PT_grant_roles::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_GRANT_ROLE;
+Sql_cmd *PT_grant_roles::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_GRANT_ROLE;
 
-  List<LEX_USER> *role_objects = new (thd->mem_root) List<LEX_USER>;
+  List<LEX_USER> *role_objects = new (thd.mem_root) List<LEX_USER>;
   if (role_objects == nullptr) return nullptr;  // OOM
   for (PT_role_or_privilege *r : *roles) {
-    LEX_USER *user = r->get_user(thd);
+    LEX_USER *user = r->get_user(&thd);
     if (r == nullptr || role_objects->push_back(user)) return nullptr;
   }
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Sql_cmd_grant_roles(role_objects, users, with_admin_option);
 }
 
-Sql_cmd *PT_revoke_roles::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_REVOKE_ROLE;
+Sql_cmd *PT_revoke_roles::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_REVOKE_ROLE;
 
-  List<LEX_USER> *role_objects = new (thd->mem_root) List<LEX_USER>;
+  List<LEX_USER> *role_objects = new (thd.mem_root) List<LEX_USER>;
   if (role_objects == nullptr) return nullptr;  // OOM
   for (PT_role_or_privilege *r : *roles) {
-    LEX_USER *user = r->get_user(thd);
+    LEX_USER *user = r->get_user(&thd);
     if (r == nullptr || role_objects->push_back(user)) return nullptr;
   }
-  return new (thd->mem_root) Sql_cmd_revoke_roles(role_objects, users);
+  return new (thd.mem_root) Sql_cmd_revoke_roles(role_objects, users);
 }
 
-Sql_cmd *PT_alter_user_default_role::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_ALTER_USER_DEFAULT_ROLE;
+Sql_cmd *PT_alter_user_default_role::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_ALTER_USER_DEFAULT_ROLE;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_show_grants::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_SHOW_GRANTS;
+Sql_cmd *PT_show_grants::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_SHOW_GRANTS;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_show_parse_tree::make_cmd(THD *thd) {
-  LEX *lex = thd->lex;
+Sql_cmd *PT_show_parse_tree::make_cmd(THD &thd) {
+  LEX *lex = thd.lex;
 
   // Several of the 'simple_statement:' do $$= nullptr;
   if (m_parse_tree_stmt == nullptr) {
@@ -5248,11 +5248,11 @@ Sql_cmd *PT_show_parse_tree::make_cmd(THD *thd) {
   // 'result' may be non-null for an INTO clause. lex->reset() doesn't like
   // non-null 'result'.
   lex->result = nullptr;
-  lex_start(*thd);
+  lex_start(thd);
 
   lex->sql_command = m_sql_command;
 
-  if (build_query_for_show_parse(m_pos, thd, parse_tree_str) == nullptr)
+  if (build_query_for_show_parse(m_pos, &thd, parse_tree_str) == nullptr)
     return nullptr;
 
   lex->sql_command = SQLCOM_SHOW_PARSE_TREE;
@@ -5426,14 +5426,14 @@ bool PT_alter_tablespace_option_nodegroup::do_contextualize(
   return false;
 }
 
-Sql_cmd *PT_create_resource_group::make_cmd(THD *thd) {
+Sql_cmd *PT_create_resource_group::make_cmd(THD &thd) {
   if (check_resource_group_support()) return nullptr;
 
   if (check_resource_group_name_len(sql_cmd.m_name, Sql_condition::SL_ERROR))
     return nullptr;
 
   if (has_priority &&
-      validate_resource_group_priority(*thd, &sql_cmd.m_priority, sql_cmd.m_name,
+      validate_resource_group_priority(thd, &sql_cmd.m_priority, sql_cmd.m_name,
                                        sql_cmd.m_type))
     return nullptr;
 
@@ -5441,11 +5441,11 @@ Sql_cmd *PT_create_resource_group::make_cmd(THD *thd) {
     if (validate_vcpu_range(range)) return nullptr;
   }
 
-  thd->lex->sql_command = SQLCOM_CREATE_RESOURCE_GROUP;
+  thd.lex->sql_command = SQLCOM_CREATE_RESOURCE_GROUP;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_alter_resource_group::make_cmd(THD *thd) {
+Sql_cmd *PT_alter_resource_group::make_cmd(THD &thd) {
   if (check_resource_group_support()) return nullptr;
 
   if (check_resource_group_name_len(sql_cmd.m_name, Sql_condition::SL_ERROR))
@@ -5455,32 +5455,32 @@ Sql_cmd *PT_alter_resource_group::make_cmd(THD *thd) {
     if (validate_vcpu_range(range)) return nullptr;
   }
 
-  thd->lex->sql_command = SQLCOM_ALTER_RESOURCE_GROUP;
+  thd.lex->sql_command = SQLCOM_ALTER_RESOURCE_GROUP;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_drop_resource_group::make_cmd(THD *thd) {
+Sql_cmd *PT_drop_resource_group::make_cmd(THD &thd) {
   if (check_resource_group_support()) return nullptr;
 
   if (check_resource_group_name_len(sql_cmd.m_name, Sql_condition::SL_ERROR))
     return nullptr;
 
-  thd->lex->sql_command = SQLCOM_DROP_RESOURCE_GROUP;
+  thd.lex->sql_command = SQLCOM_DROP_RESOURCE_GROUP;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_set_resource_group::make_cmd(THD *thd) {
+Sql_cmd *PT_set_resource_group::make_cmd(THD &thd) {
   if (check_resource_group_support()) return nullptr;
 
   if (check_resource_group_name_len(sql_cmd.m_name, Sql_condition::SL_ERROR))
     return nullptr;
 
-  thd->lex->sql_command = SQLCOM_SET_RESOURCE_GROUP;
+  thd.lex->sql_command = SQLCOM_SET_RESOURCE_GROUP;
   return &sql_cmd;
 }
 
-Sql_cmd *PT_restart_server::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_RESTART_SERVER;
+Sql_cmd *PT_restart_server::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_RESTART_SERVER;
   return &sql_cmd;
 }
 
@@ -5729,13 +5729,13 @@ PT_install_component::PT_install_component(
   }
 }
 
-Sql_cmd *PT_install_component::make_cmd(THD *thd) {
-  thd->lex->sql_command = SQLCOM_INSTALL_COMPONENT;
-  thd->lex->expr_allows_subquery = false;
+Sql_cmd *PT_install_component::make_cmd(THD &thd) {
+  thd.lex->sql_command = SQLCOM_INSTALL_COMPONENT;
+  thd.lex->expr_allows_subquery = false;
   auto f =
-      create_scope_guard([thd]() { thd->lex->expr_allows_subquery = true; });
+      create_scope_guard([&thd]() { thd.lex->expr_allows_subquery = true; });
   if (!m_set_elements->is_empty()) {
-    Parse_context pc(thd, thd->lex->current_query_block());
+    Parse_context pc(&thd, thd.lex->current_query_block());
     for (auto &elt : *m_set_elements) {
       if (elt.expr->itemize(&pc, &elt.expr)) return nullptr;
       /*
@@ -5751,7 +5751,7 @@ Sql_cmd *PT_install_component::make_cmd(THD *thd) {
           return nullptr;
         }
         assert(item_field->field_name != nullptr);
-        elt.expr = new (thd->mem_root)
+        elt.expr = new (thd.mem_root)
             Item_string(item_field->field_name, strlen(item_field->field_name),
                         system_charset_info);     // names are utf8
         if (elt.expr == nullptr) return nullptr;  // OOM
@@ -5764,5 +5764,5 @@ Sql_cmd *PT_install_component::make_cmd(THD *thd) {
     }
   }
 
-  return new (thd->mem_root) Sql_cmd_install_component(m_urns, m_set_elements);
+  return new (thd.mem_root) Sql_cmd_install_component(m_urns, m_set_elements);
 }
