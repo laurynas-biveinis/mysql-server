@@ -2187,7 +2187,7 @@ bool Query_fetch_protocol_binary::send_data(
  *******************************************************************/
 /** Push an error to the error stack and return true for now. */
 
-bool Reprepare_observer::report_error(THD *thd) {
+bool Reprepare_observer::report_error(THD &thd) {
   /*
     This 'error' is purely internal to the server:
     - No exception handler is invoked,
@@ -2200,8 +2200,8 @@ bool Reprepare_observer::report_error(THD *thd) {
     reset the previous statement's result status first.
     Test with rpl_sp_effects and friends.
   */
-  thd->get_stmt_da()->reset_diagnostics_area();
-  thd->get_stmt_da()->set_error_status(*thd, ER_NEED_REPREPARE);
+  thd.get_stmt_da()->reset_diagnostics_area();
+  thd.get_stmt_da()->set_error_status(thd, ER_NEED_REPREPARE);
   m_invalidated = true;
   m_attempt++;
 
@@ -2214,7 +2214,7 @@ bool Reprepare_observer::report_error(THD *thd) {
 */
 bool ask_to_reprepare(THD &thd) {
   auto *reprepare_observer = thd.get_reprepare_observer();
-  if (reprepare_observer != nullptr && reprepare_observer->report_error(&thd)) {
+  if (reprepare_observer != nullptr && reprepare_observer->report_error(thd)) {
     assert(thd.is_error());
     return true;
   }

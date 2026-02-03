@@ -85,7 +85,7 @@ class Reprepare_observer final {
     and the new versions, but since currently the check is very
     simple, we only need the THD to report an error.
   */
-  bool report_error(THD *thd);
+  bool report_error(THD &thd);
   /**
     @returns true if some table metadata is changed and statement should be
                   re-prepared.
