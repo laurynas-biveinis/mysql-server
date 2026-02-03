@@ -3491,9 +3491,9 @@ bool Query_block::merge_derived(THD *thd, Table_ref *derived_table) {
   select_n_having_items += derived_query_block->select_n_having_items;
 
   // Merge the WHERE clause into the outer query block
-  if (derived_table->merge_where(thd)) return true; /* purecov: inspected */
+  if (derived_table->merge_where(*thd)) return true; /* purecov: inspected */
 
-  if (derived_table->create_field_translation(thd))
+  if (derived_table->create_field_translation(*thd))
     return true; /* purecov: inspected */
 
   // Exclude the derived table query expression from query graph.

@@ -3205,7 +3205,7 @@ class Table_ref {
   bool prepare_check_option(THD *thd, bool is_cascaded = false);
 
   /// Merge WHERE condition of view or derived table into outer query
-  bool merge_where(THD *thd);
+  bool merge_where(THD &thd);
 
   /// Prepare replace filter for a view (used for REPLACE command)
   bool prepare_replace_filter(THD *thd);
@@ -3534,7 +3534,7 @@ class Table_ref {
   /// Setup a table function to use materialization
   bool setup_table_function(THD *thd);
 
-  bool create_field_translation(THD *thd);
+  bool create_field_translation(THD &thd);
 
   /**
     @brief Returns the outer join nest that this Table_ref belongs to, if

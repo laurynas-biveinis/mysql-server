@@ -4600,7 +4600,7 @@ void Table_ref::restore_properties() {
   @return false if success, true if error
 */
 
-bool Table_ref::merge_where(THD *thd) {
+bool Table_ref::merge_where(THD &thd) {
   DBUG_TRACE;
 
   assert(is_merged());
@@ -4617,7 +4617,7 @@ bool Table_ref::merge_where(THD *thd) {
   */
   derived_where_cond = condition;
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   /*
     Merge WHERE condition with the join condition of the outer join nest
@@ -4637,7 +4637,7 @@ bool Table_ref::merge_where(THD *thd) {
   @return false if success, true if error.
 */
 
-bool Table_ref::create_field_translation(THD *thd) {
+bool Table_ref::create_field_translation(THD &thd) {
   Query_block *select = derived->first_query_block();
   uint field_count = 0;
 
@@ -4645,10 +4645,10 @@ bool Table_ref::create_field_translation(THD *thd) {
 
   assert(!field_translation);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   // Create view fields translation table
-  Field_translator *transl = (Field_translator *)thd->stmt_arena->alloc(
+  Field_translator *transl = (Field_translator *)thd.stmt_arena->alloc(
       select->num_visible_fields() * sizeof(Field_translator));
   if (!transl) return true; /* purecov: inspected */
 
