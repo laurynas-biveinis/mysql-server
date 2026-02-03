@@ -5424,7 +5424,7 @@ bool JOIN::make_join_plan() {
 
   if (sj_nests) {
     set_semijoin_embedding();
-    query_block->update_semijoin_strategies(thd);
+    query_block->update_semijoin_strategies(*thd);
   }
 
   if (!plan_is_const()) optimize_keyuse();

@@ -4720,12 +4720,12 @@ bool Query_block::semijoin_enabled(const THD &thd) const {
                       : thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SEMIJOIN);
 }
 
-void Query_block::update_semijoin_strategies(THD *thd) {
+void Query_block::update_semijoin_strategies(THD &thd) {
   const uint sj_strategy_mask =
       OPTIMIZER_SWITCH_FIRSTMATCH | OPTIMIZER_SWITCH_LOOSE_SCAN |
       OPTIMIZER_SWITCH_MATERIALIZATION | OPTIMIZER_SWITCH_DUPSWEEDOUT;
 
-  const uint opt_switches = thd->variables.optimizer_switch & sj_strategy_mask;
+  const uint opt_switches = thd.variables.optimizer_switch & sj_strategy_mask;
 
   const bool is_secondary_engine_optimization =
       parent_lex->m_sql_cmd != nullptr &&

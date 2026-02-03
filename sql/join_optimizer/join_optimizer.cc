@@ -9219,7 +9219,7 @@ static AccessPath *FindBestQueryPlanInner(THD &thd, Query_block *query_block,
   // Convert the join structures into a hypergraph.
   JoinHypergraph graph(thd.mem_root, query_block);
   auto where_is_always_false = false;
-  query_block->update_semijoin_strategies(&thd);
+  query_block->update_semijoin_strategies(thd);
   if (MakeJoinHypergraph(thd, &graph, &where_is_always_false)) {
     return nullptr;
   }

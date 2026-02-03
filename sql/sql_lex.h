@@ -1471,7 +1471,7 @@ class Query_block : public Query_term {
     @param thd  Pointer to THD object for session.
                 Used to access optimizer_switch
   */
-  void update_semijoin_strategies(THD *thd);
+  void update_semijoin_strategies(THD &thd);
 
   /**
     Returns which subquery execution strategies can be used for this query
