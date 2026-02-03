@@ -733,27 +733,27 @@ Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
   @returns
   resolved item if resolving was successful else nullptr.
 */
-Item *resolve_expression(THD *thd, Item *item, Query_block *query_block) {
-  const Access_bitmask save_old_privilege = thd->want_privilege;
-  thd->want_privilege = 0;
-  Query_block *saved_current_query_block = thd->lex->current_query_block();
-  thd->lex->set_current_query_block(query_block);
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= static_cast<nesting_map>(1)
-                              << thd->lex->current_query_block()->nest_level;
+Item *resolve_expression(THD &thd, Item *item, Query_block *query_block) {
+  const Access_bitmask save_old_privilege = thd.want_privilege;
+  thd.want_privilege = 0;
+  auto *saved_current_query_block = thd.lex->current_query_block();
+  thd.lex->set_current_query_block(query_block);
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= static_cast<nesting_map>(1)
+                             << thd.lex->current_query_block()->nest_level;
 
-  if (item->fix_fields(thd, &item)) {
+  if (item->fix_fields(&thd, &item)) {
     return nullptr;
   }
   // For items with params, propagate the default data type.
   if (item->data_type() == MYSQL_TYPE_INVALID &&
-      item->propagate_type(thd, item->default_data_type())) {
+      item->propagate_type(&thd, item->default_data_type())) {
     return nullptr;
   }
   // Restore original state back
-  thd->want_privilege = save_old_privilege;
-  thd->lex->set_current_query_block(saved_current_query_block);
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.want_privilege = save_old_privilege;
+  thd.lex->set_current_query_block(saved_current_query_block);
+  thd.lex->allow_sum_func = save_allow_sum_func;
   return item;
 }
 
@@ -836,7 +836,7 @@ Item *Query_block::clone_expression(THD *thd, Item *item,
   // should have the same property. apply_is_true() is ignored for
   // non-boolean expressions
   cloned_item->apply_is_true();
-  return resolve_expression(thd, cloned_item, this);
+  return resolve_expression(*thd, cloned_item, this);
 }
 
 /**
