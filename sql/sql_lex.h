@@ -2317,13 +2317,13 @@ class Query_block : public Query_term {
   /// Remove semijoin condition for this query block
   void clear_sj_expressions(NESTED_JOIN *nested_join);
   ///  Build semijoin condition for th query block
-  bool build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
+  bool build_sj_cond(THD &thd, NESTED_JOIN *nested_join,
                      Query_block *subq_query_block, table_map outer_tables_map,
                      Item **sj_cond, bool *simple_const);
   bool decorrelate_condition(Semijoin_decorrelation &sj_decor,
                              Table_ref *join_nest);
 
-  bool convert_subquery_to_semijoin(THD *thd, Item_exists_subselect *subq_pred);
+  bool convert_subquery_to_semijoin(THD &thd, Item_exists_subselect *subq_pred);
   Table_ref *synthesize_derived(THD *thd, Query_expression *unit,
                                 Item *join_cond, bool left_outer,
                                 bool use_inner_join);

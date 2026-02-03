@@ -2329,7 +2329,7 @@ void Query_block::clear_sj_expressions(NESTED_JOIN *nested_join) {
 
   @return false if success, true if error
 */
-bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
+bool Query_block::build_sj_cond(THD &thd, NESTED_JOIN *nested_join,
                                 Query_block *subq_query_block,
                                 table_map outer_tables_map, Item **sj_cond,
                                 bool *simple_const) {
@@ -2355,7 +2355,7 @@ bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
     Item_func_eq *item_eq = new Item_func_eq(outer, inner);
     if (item_eq == nullptr) return true; /* purecov: inspected */
     Item *predicate = item_eq;
-    if (!item_eq->fixed && item_eq->fix_fields(thd, &predicate)) return true;
+    if (!item_eq->fixed && item_eq->fix_fields(&thd, &predicate)) return true;
 
     // Evaluate if the predicate is a const value:
     if (predicate->const_item() &&
@@ -2366,15 +2366,15 @@ bool Query_block::build_sj_cond(THD *thd, NESTED_JOIN *nested_join,
       /* Push ignore / strict error handler */
       Ignore_error_handler ignore_handler;
       Strict_error_handler strict_handler;
-      if (thd->lex->is_ignore())
-        thd->push_internal_handler(&ignore_handler);
-      else if (thd->is_strict_mode())
-        thd->push_internal_handler(&strict_handler);
+      if (thd.lex->is_ignore())
+        thd.push_internal_handler(&ignore_handler);
+      else if (thd.is_strict_mode())
+        thd.push_internal_handler(&strict_handler);
 
-      bool err = eval_const_cond(*thd, predicate, &cond_value);
+      bool err = eval_const_cond(thd, predicate, &cond_value);
       /* Pop ignore / strict error handler */
-      if (thd->lex->is_ignore() || thd->is_strict_mode())
-        thd->pop_internal_handler();
+      if (thd.lex->is_ignore() || thd.is_strict_mode())
+        thd.pop_internal_handler();
 
       if (err) return true;
 
@@ -2866,7 +2866,7 @@ static bool build_sj_exprs(THD &thd, mem_root_deque<Item *> *sj_outer_exprs,
   FALSE).
 */
 bool Query_block::convert_subquery_to_semijoin(
-    THD *thd, Item_exists_subselect *subq_pred) {
+    THD &thd, Item_exists_subselect *subq_pred) {
   Table_ref *emb_tbl_nest = nullptr;
   mem_root_deque<Table_ref *> *emb_join_list = &m_table_nest;
   DBUG_TRACE;
@@ -2874,7 +2874,7 @@ bool Query_block::convert_subquery_to_semijoin(
   assert(subq_pred->subquery_type() == Item_subselect::IN_SUBQUERY ||
          subq_pred->subquery_type() == Item_subselect::EXISTS_SUBQUERY);
 
-  Opt_trace_context *trace = &thd->opt_trace;
+  Opt_trace_context *trace = &thd.opt_trace;
   Opt_trace_object trace_object(trace, "transformation_to_semi_join");
   if (unlikely(trace->is_started())) {
     trace_object.add("subquery_predicate", subq_pred);
@@ -2943,7 +2943,7 @@ bool Query_block::convert_subquery_to_semijoin(
             automatically.
       */
       Table_ref *const wrap_nest = Table_ref::new_nested_join(
-          thd->mem_root, "(sj-wrap)", outer_tbl->embedding,
+          thd.mem_root, "(sj-wrap)", outer_tbl->embedding,
           outer_tbl->join_list, this);
       if (wrap_nest == nullptr) return true;
 
@@ -3039,7 +3039,7 @@ bool Query_block::convert_subquery_to_semijoin(
       pointers in trig conds).
     */
     Table_ref *const wrap_nest = Table_ref::new_nested_join(
-        thd->mem_root, "(aj-left-nest)", emb_tbl_nest, emb_join_list, this);
+        thd.mem_root, "(aj-left-nest)", emb_tbl_nest, emb_join_list, this);
     if (wrap_nest == nullptr) return true;
 
     // Go through tables of emb_join_list, insert them in wrap_nest
@@ -3058,7 +3058,7 @@ bool Query_block::convert_subquery_to_semijoin(
     trace_object.add_alnum("embedded in", emb_tbl_nest ? "JOIN" : "WHERE");
 
   Table_ref *const sj_nest = Table_ref::new_nested_join(
-      thd->mem_root, do_aj ? "(aj-nest)" : "(sj-nest)", emb_tbl_nest,
+      thd.mem_root, do_aj ? "(aj-nest)" : "(sj-nest)", emb_tbl_nest,
       emb_join_list, this);
   if (sj_nest == nullptr) return true; /* purecov: inspected */
 
@@ -3144,7 +3144,7 @@ bool Query_block::convert_subquery_to_semijoin(
   nested_join->sj_inner_exprs.clear();
 
   if (subq_pred->subquery_type() == Item_subselect::IN_SUBQUERY) {
-    build_sj_exprs(*thd, &nested_join->sj_outer_exprs,
+    build_sj_exprs(thd, &nested_join->sj_outer_exprs,
                    &nested_join->sj_inner_exprs, subq_pred, subq_query_block);
   } else {  // this is EXISTS
     // Expressions from the SELECT list will not be used; unlike in the case of
@@ -3220,10 +3220,10 @@ bool Query_block::convert_subquery_to_semijoin(
 
   // Fix the created equality and AND
   if (!sj_cond->fixed) {
-    Opt_trace_array sj_on_trace(&thd->opt_trace,
+    Opt_trace_array sj_on_trace(&thd.opt_trace,
                                 "evaluating_constant_semijoin_conditions");
     sj_cond->apply_is_true();
-    if (sj_cond->fix_fields(thd, &sj_cond))
+    if (sj_cond->fix_fields(&thd, &sj_cond))
       return true; /* purecov: inspected */
   }
 
@@ -3235,7 +3235,7 @@ bool Query_block::convert_subquery_to_semijoin(
     sj_nest->set_join_cond(sj_cond);
     this->outer_join |= sj_nest->nested_join->used_tables;
     if (emb_tbl_nest == nullptr)
-      nest_last_join(*thd);  // as is done for a true LEFT JOIN
+      nest_last_join(thd);  // as is done for a true LEFT JOIN
   }
 
   if (unlikely(trace->is_started())) {
@@ -3265,7 +3265,7 @@ bool Query_block::convert_subquery_to_semijoin(
   assert((nested_join->sj_depends_on & OUTER_REF_TABLE_BIT) == 0);
 
   // TODO fix QT_
-  DBUG_EXECUTE("where", print_where(thd, sj_cond, "SJ-COND", QT_ORDINARY););
+  DBUG_EXECUTE("where", print_where(&thd, sj_cond, "SJ-COND", QT_ORDINARY););
 
   Item *cond = nullptr;
   if (do_aj) {
@@ -3277,7 +3277,7 @@ bool Query_block::convert_subquery_to_semijoin(
     if (emb_tbl_nest->join_cond() == nullptr) return true;
     emb_tbl_nest->join_cond()->apply_is_true();
     if (!emb_tbl_nest->join_cond()->fixed &&
-        emb_tbl_nest->join_cond()->fix_fields(thd,
+        emb_tbl_nest->join_cond()->fix_fields(&thd,
                                               emb_tbl_nest->join_cond_ref()))
       return true;
     cond = emb_tbl_nest->join_cond();
@@ -3286,7 +3286,7 @@ bool Query_block::convert_subquery_to_semijoin(
     m_where_cond = and_items(m_where_cond, sj_cond);
     if (m_where_cond == nullptr) return true;
     m_where_cond->apply_is_true();
-    if (m_where_cond->fix_fields(thd, &m_where_cond)) return true;
+    if (m_where_cond->fix_fields(&thd, &m_where_cond)) return true;
     cond = m_where_cond;
   }
   /*
@@ -3876,7 +3876,7 @@ bool Query_block::flatten_subqueries(THD &thd) {
         item->query_expr()->first_query_block()->select_number, "IN (SELECT)",
         item->use_anti_join_transform() ? "antijoin" : "semijoin");
     oto1.add("chosen", true);
-    if (convert_subquery_to_semijoin(&thd, *subq)) return true;
+    if (convert_subquery_to_semijoin(thd, *subq)) return true;
   }
   /*
     Finalize the subqueries that we did not convert,
