@@ -279,7 +279,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   resolve_place = RESOLVE_SELECT_LIST;
 
-  if (with_wild && setup_wild(thd)) return true;
+  if (with_wild && setup_wild(*thd)) return true;
   if (setup_base_ref_items(*thd)) return true; /* purecov: inspected */
 
   if (setup_fields(*thd, thd->want_privilege, /*allow_sum_func=*/true,
@@ -1486,13 +1486,13 @@ bool Query_block::limit_offset_preserves_first_row() const {
   @returns false if OK, true if error
 */
 
-bool Query_block::setup_wild(THD *thd) {
+bool Query_block::setup_wild(THD &thd) {
   DBUG_TRACE;
 
   assert(with_wild > 0);
 
   // PS/SP uses arena so that changes are made permanently.
-  Prepared_stmt_arena_holder ps_arena_holder(thd);
+  Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   for (auto it = fields.begin(); with_wild > 0 && it != fields.end(); ++it) {
     Item *item = *it;
@@ -1523,7 +1523,7 @@ bool Query_block::setup_wild(THD *thd) {
                            MY_INT64_NUM_DECIMAL_DIGITS);
       } else {
         assert(item_field->context == &this->context);
-        if (insert_fields(*thd, this, item_field->db_name,
+        if (insert_fields(thd, this, item_field->db_name,
                           item_field->table_name, &fields, &it, any_privileges))
           return true;
       }
