@@ -124,7 +124,7 @@ bool DeleteCurrentRowAndProcessTriggers(THD &thd, TABLE *table,
   }
 
   if (use_sql_fk_checks_for_table(thd, table)) {
-    if (check_all_child_fk_ref(&thd, table, enum_fk_dml_type::FK_DELETE)) {
+    if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_DELETE)) {
       return thd.is_error();
     }
   }

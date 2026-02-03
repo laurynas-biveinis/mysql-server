@@ -12095,7 +12095,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
   */
   if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Insert log event on table %s", m_table->alias));
-    if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_INSERT))
+    if (check_all_parent_fk_ref(*thd, m_table, enum_fk_dml_type::FK_INSERT))
       return HA_ERR_NO_REFERENCED_ROW;
   } else {
     DBUG_PRINT("fk", ("SE FK - Insert log event on table %s", m_table->alias));
@@ -12289,7 +12289,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
         DBUG_PRINT("fk", ("SQL FK - Deleting offending row and trying to write"
                           " new one on table %s",
                           table->alias));
-        if (check_all_child_fk_ref(thd, table,
+        if (check_all_child_fk_ref(*thd, table,
                                    enum_fk_dml_type::FK_DELETE_REPLACE))
           return HA_ERR_ROW_IS_REFERENCED;
       } else {
@@ -12438,7 +12438,7 @@ int Delete_rows_log_event::do_exec_row(const Relay_log_info *const) {
 
   if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Delete log event on table %s", m_table->alias));
-    if (check_all_child_fk_ref(thd, m_table, enum_fk_dml_type::FK_DELETE))
+    if (check_all_child_fk_ref(*thd, m_table, enum_fk_dml_type::FK_DELETE))
       return HA_ERR_ROW_IS_REFERENCED;
   } else {
     DBUG_PRINT("fk", ("SE FK - Delete log event on table %s", m_table->alias));
@@ -12619,10 +12619,10 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
 
   if (use_sql_fk_checks_for_table(*thd, m_table)) {
     DBUG_PRINT("fk", ("SQL FK - Update log event on table %s", m_table->alias));
-    if (check_all_parent_fk_ref(thd, m_table, enum_fk_dml_type::FK_UPDATE))
+    if (check_all_parent_fk_ref(*thd, m_table, enum_fk_dml_type::FK_UPDATE))
       return HA_ERR_NO_REFERENCED_ROW;
 
-    if (check_all_child_fk_ref(thd, m_table, enum_fk_dml_type::FK_UPDATE))
+    if (check_all_child_fk_ref(*thd, m_table, enum_fk_dml_type::FK_UPDATE))
       return HA_ERR_ROW_IS_REFERENCED;
   } else {
     DBUG_PRINT("fk", ("SE FK - Update log event on table %s", m_table->alias));

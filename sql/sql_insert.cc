@@ -670,7 +670,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       }
 
       if (use_sql_fk_checks_for_table(*thd, insert_table)) {
-        if (check_all_parent_fk_ref(thd, insert_table,
+        if (check_all_parent_fk_ref(*thd, insert_table,
                                     enum_fk_dml_type::FK_INSERT)) {
           if (thd->is_error()) {
             has_error = true;
@@ -2028,9 +2028,9 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           }
 
           if (use_sql_fk_checks_for_table(thd, table)) {
-            if (check_all_child_fk_ref(&thd, table,
+            if (check_all_child_fk_ref(thd, table,
                                        enum_fk_dml_type::FK_UPDATE) ||
-                check_all_parent_fk_ref(&thd, table,
+                check_all_parent_fk_ref(thd, table,
                                         enum_fk_dml_type::FK_UPDATE)) {
               if (thd.is_error()) goto before_trg_err;
               goto ok_or_after_trg_err;
@@ -2149,7 +2149,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           if (use_sql_fk_checks_for_table(thd, table)) {
             // FK_DELETE_REPLACE is passed so that record[1] is used to
             // populate search key instead of record[0]
-            if (check_all_child_fk_ref(&thd, table,
+            if (check_all_child_fk_ref(thd, table,
                                        enum_fk_dml_type::FK_DELETE_REPLACE)) {
               return thd.is_error();
             }
@@ -2414,7 +2414,7 @@ bool Query_result_insert::send_data(THD *thd,
   }
 
   if (use_sql_fk_checks_for_table(*thd, table)) {
-    if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT))
+    if (check_all_parent_fk_ref(*thd, table, enum_fk_dml_type::FK_INSERT))
       return thd->is_error();
   }
 

@@ -1583,9 +1583,9 @@ static bool skip_foreign_key_checks(const THD &thd, const TABLE *table) {
   return false;
 }
 
-bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
+bool check_all_parent_fk_ref(THD &thd, const TABLE *table_c,
                              enum_fk_dml_type dml_type) {
-  if (skip_foreign_key_checks(*thd, table_c)) return false;
+  if (skip_foreign_key_checks(thd, table_c)) return false;
 
   DBUG_PRINT("fk", ("check_all_parent_fk_ref() on table: %s.%s",
                     table_c->s->db.str, table_c->s->table_name.str));
@@ -1611,7 +1611,7 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
     bool table_exists = false;
     bool is_table_opened = false;
     TABLE *table_p = nullptr;
-    if (get_foreign_key_table(*thd, fk->referenced_table_db.str,
+    if (get_foreign_key_table(thd, fk->referenced_table_db.str,
                               fk->referenced_table_name.str, fk->fk_name.str,
                               dml_type, open_table, &table_p, &table_exists,
                               &is_table_opened)) {
@@ -1625,22 +1625,22 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
       if (is_any_key_fld_value_null(table_c->record[0],
                                     table_c->key_info + key_idx))
         continue;
-      return report_no_referenced_row_error(*thd, table_c, fk);
+      return report_no_referenced_row_error(thd, table_c, fk);
     }
     assert(table_c != nullptr);
 
     if (is_table_opened) {
-      if (table_p->file->ha_external_lock(thd, F_RDLCK)) {
+      if (table_p->file->ha_external_lock(&thd, F_RDLCK)) {
         closefrm(table_p, true);
         return true;
       }
       table_p->file->ha_extra(HA_EXTRA_ENABLE_LOCKING_RECORD);
     }
     auto opened_table_guard =
-        create_scope_guard([thd, table_p, is_table_opened]() {
+        create_scope_guard([&thd, table_p, is_table_opened]() {
           if (is_table_opened) {
             table_p->file->ha_extra(HA_EXTRA_RESET_LOCKING_RECORD);
-            table_p->file->ha_external_lock(thd, F_UNLCK);
+            table_p->file->ha_external_lock(&thd, F_UNLCK);
 
             mysql_mutex_lock(&LOCK_open);
             // Release the TABLE's histograms back to the share.
@@ -1654,7 +1654,7 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
           }
         });
 
-    if (check_parent_fk_ref(*thd, table_c, table_p, fk, dml_type)) {
+    if (check_parent_fk_ref(thd, table_c, table_p, fk, dml_type)) {
       return true;
     }
   }
@@ -1662,11 +1662,11 @@ bool check_all_parent_fk_ref(THD *thd, const TABLE *table_c,
   return false;
 }
 
-bool check_all_child_fk_ref(THD *thd, const TABLE *table,
+bool check_all_child_fk_ref(THD &thd, const TABLE *table,
                             enum_fk_dml_type dml_type) {
-  if (skip_foreign_key_checks(*thd, table)) return false;
+  if (skip_foreign_key_checks(thd, table)) return false;
 
-  return check_all_child_fk_ref(*thd, table, dml_type, nullptr);
+  return check_all_child_fk_ref(thd, table, dml_type, nullptr);
 }
 
 bool is_foreign_key_table_opened(THD &thd, const char *db_name,

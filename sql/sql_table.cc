@@ -19640,7 +19640,7 @@ static int copy_data_between_tables(
     if (error) break;
 
     if (use_sql_fk_checks_for_table(thd, to) &&
-        check_all_parent_fk_ref(&thd, to, enum_fk_dml_type::FK_INSERT)) {
+        check_all_parent_fk_ref(thd, to, enum_fk_dml_type::FK_INSERT)) {
       error = 1;
       break;
     }

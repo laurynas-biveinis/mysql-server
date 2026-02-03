@@ -993,8 +993,8 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
 
         if (use_sql_fk_checks_for_table(*thd, table)) {
-          if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(thd, table,
+          if (check_all_child_fk_ref(*thd, table, enum_fk_dml_type::FK_UPDATE) ||
+              check_all_parent_fk_ref(*thd, table,
                                       enum_fk_dml_type::FK_UPDATE)) {
             if (thd->is_error()) {
               error = 1;
@@ -2575,9 +2575,9 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
         }
 
         if (use_sql_fk_checks_for_table(*thd(), table)) {
-          if (check_all_child_fk_ref(thd(), table,
+          if (check_all_child_fk_ref(*thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(thd(), table,
+              check_all_parent_fk_ref(*thd(), table,
                                       enum_fk_dml_type::FK_UPDATE)) {
             if (thd()->is_error()) {
               return true;
@@ -2885,9 +2885,9 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
         }
 
         if (use_sql_fk_checks_for_table(*thd(), table)) {
-          if (check_all_child_fk_ref(thd(), table,
+          if (check_all_child_fk_ref(*thd(), table,
                                      enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(thd(), table,
+              check_all_parent_fk_ref(*thd(), table,
                                       enum_fk_dml_type::FK_UPDATE)) {
             if (thd()->is_error()) goto err;
             // continue when IGNORE clause is used.

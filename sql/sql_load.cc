@@ -1512,7 +1512,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD *thd, COPY_INFO &info,
     }
 
     if (use_sql_fk_checks_for_table(*thd, table)) {
-      if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
+      if (check_all_parent_fk_ref(*thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.
         read_info.next_line();
@@ -1762,7 +1762,7 @@ bool Sql_cmd_load_table::read_sep_field(THD *thd, COPY_INFO &info,
     }
 
     if (use_sql_fk_checks_for_table(*thd, table)) {
-      if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
+      if (check_all_parent_fk_ref(*thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.
         read_info.next_line();
@@ -1952,7 +1952,7 @@ bool Sql_cmd_load_table::read_xml_field(THD *thd, COPY_INFO &info,
     }
 
     if (use_sql_fk_checks_for_table(*thd, table)) {
-      if (check_all_parent_fk_ref(thd, table, enum_fk_dml_type::FK_INSERT)) {
+      if (check_all_parent_fk_ref(*thd, table, enum_fk_dml_type::FK_INSERT)) {
         if (thd->is_error()) return true;
         // continue when IGNORE clause is used.
         goto continue_loop;
