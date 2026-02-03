@@ -302,25 +302,25 @@ Mod_pair<T> get_mod_pair(dd::cache::Dictionary_client *dcp,
   return ret;
 }
 
-const char *real_engine_name(THD *thd, const LEX_CSTRING &alias) {
-  plugin_ref pr = ha_resolve_by_name(thd, &alias, false);
-  handlerton *hton = (pr != nullptr ? plugin_data<handlerton *>(pr) : nullptr);
+const char *real_engine_name(THD &thd, const LEX_CSTRING &alias) {
+  auto *pr = ha_resolve_by_name(&thd, &alias, false);
+  auto *hton = (pr != nullptr ? plugin_data<handlerton *>(pr) : nullptr);
   return hton != nullptr ? ha_resolve_storage_engine_name(hton) : "";
 }
 
-bool get_stmt_hton(THD *thd, const LEX_CSTRING &engine, const char *object_name,
+bool get_stmt_hton(THD &thd, const LEX_CSTRING &engine, const char *object_name,
                    const char *statement, handlerton **htonp) {
   handlerton *hton = nullptr;
   if (engine.str != nullptr &&
-      resolve_engine(*thd, engine, false, false, &hton)) {
+      resolve_engine(thd, engine, false, false, &hton)) {
     return true;
   }
   if (hton == nullptr || hton->state != SHOW_OPTION_YES) {
-    hton = ha_default_handlerton(*thd);
+    hton = ha_default_handlerton(thd);
     if (engine.str != nullptr) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WARN_USING_OTHER_HANDLER,
-                          ER_THD(thd, ER_WARN_USING_OTHER_HANDLER),
+                          ER_THD(&thd, ER_WARN_USING_OTHER_HANDLER),
                           ha_resolve_storage_engine_name(hton), object_name);
     }
   }
@@ -342,7 +342,7 @@ bool get_stmt_hton(THD *thd, const LEX_CSTRING &engine, const char *object_name,
 
 enum class Tablespace_engine_clause { allowed, invalid };
 
-bool get_dd_hton(THD *thd, const dd::String_type &dd_engine,
+bool get_dd_hton(THD &thd, const dd::String_type &dd_engine,
                  const LEX_CSTRING &stmt_engine, const char *tblspc,
                  const char *stmt, handlerton **htonp,
                  Tablespace_engine_clause engine_clause) {
@@ -358,14 +358,14 @@ bool get_dd_hton(THD *thd, const dd::String_type &dd_engine,
     return true;
   }
   if (stmt_engine.str != nullptr) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(&thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         "ENGINE tablespace option");
   }
 
-  plugin_ref pr = ha_resolve_by_name_raw(thd, lex_cstring_handle(dd_engine));
-  handlerton *hton = (pr != nullptr ? plugin_data<handlerton *>(pr) : nullptr);
+  auto *pr = ha_resolve_by_name_raw(&thd, lex_cstring_handle(dd_engine));
+  auto *hton = (pr != nullptr ? plugin_data<handlerton *>(pr) : nullptr);
   if (hton == nullptr) {
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), dd_engine.c_str());
     return true;
@@ -465,7 +465,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(thd, m_options->engine_name, m_tablespace_name.str,
+  if (get_stmt_hton(*thd, m_options->engine_name, m_tablespace_name.str,
                     "CREATE TABLESPACE", &hton)) {
     return true;
   }
@@ -682,7 +682,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(thd, old_ts_def->engine(), m_options->engine_name,
+  if (get_dd_hton(*thd, old_ts_def->engine(), m_options->engine_name,
                   m_tablespace_name.str, "DROP TABLESPACE", &hton,
                   Tablespace_engine_clause::invalid)) {
     return true;
@@ -945,7 +945,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str,
                   "ALTER TABLESPACE ... <tablespace_options>", &hton,
                   Tablespace_engine_clause::invalid)) {
@@ -1094,7 +1094,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
       dd::String_type{m_datafile_name.str, m_datafile_name.length});
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str, "ALTER TABLESPACE ... ADD DATAFILE",
                   &hton, Tablespace_engine_clause::allowed)) {
     return true;
@@ -1182,7 +1182,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     return true;
   }
   handlerton *hton = nullptr;
-  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str, "ALTER TABLESPACE ... DROP DATAFILE",
                   &hton, Tablespace_engine_clause::invalid)) {
     return true;
@@ -1275,7 +1275,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(thd, tsmp.first->engine(), {nullptr, 0},
+  if (get_dd_hton(*thd, tsmp.first->engine(), {nullptr, 0},
                   m_tablespace_name.str, "ALTER TABLESPACE ... RENAME TO",
                   &hton, Tablespace_engine_clause::invalid)) {
     return true;
@@ -1395,7 +1395,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "CREATE UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1542,7 +1542,7 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "ALTER UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1633,7 +1633,7 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "DROP UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1736,7 +1736,7 @@ bool Sql_cmd_logfile_group::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(thd, m_options->engine_name, m_logfile_group_name.str,
+  if (get_stmt_hton(*thd, m_options->engine_name, m_logfile_group_name.str,
                     "CREATE/ALTER/DROP LOGFILE GROUP", &hton)) {
     return true;
   }
