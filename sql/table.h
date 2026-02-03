@@ -2025,10 +2025,10 @@ struct TABLE {
                                            uint key_parts = 0) const;
   void mark_columns_used_by_index(uint index);
   void mark_auto_increment_column(void);
-  void mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns);
-  void mark_columns_needed_for_delete(THD *thd);
-  void mark_columns_needed_for_insert(THD *thd);
-  void mark_columns_per_binlog_row_image(THD *thd);
+  void mark_columns_needed_for_update(THD &thd, bool mark_binlog_columns);
+  void mark_columns_needed_for_delete(THD &thd);
+  void mark_columns_needed_for_insert(THD &thd);
+  void mark_columns_per_binlog_row_image(THD &thd);
   void mark_generated_columns(bool is_update);
   void mark_gcol_in_maps(const Field *field);
   void mark_check_constraint_columns(bool is_update);

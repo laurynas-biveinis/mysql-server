@@ -12136,7 +12136,7 @@ int Write_rows_log_event::write_row(const Relay_log_info *const rli,
     TODO: Add safety measures against infinite looping.
    */
 
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
 
   while ((error = table->file->ha_write_row(table->record[0]))) {
     if (error == HA_ERR_LOCK_DEADLOCK || error == HA_ERR_LOCK_WAIT_TIMEOUT ||
@@ -12445,7 +12445,7 @@ int Delete_rows_log_event::do_exec_row(const Relay_log_info *const) {
   }
 
   /* m_table->record[0] contains the BI */
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
   error = m_table->file->ha_delete_row(m_table->record[0]);
   m_table->default_column_bitmaps();
   return error;
@@ -12636,7 +12636,7 @@ int Update_rows_log_event::do_exec_row(const Relay_log_info *const rli) {
   DBUG_DUMP("old record", m_table->record[1], m_table->s->reclength);
   DBUG_DUMP("new values", m_table->record[0], m_table->s->reclength);
 
-  m_table->mark_columns_per_binlog_row_image(thd);
+  m_table->mark_columns_per_binlog_row_image(*thd);
   error = m_table->file->ha_update_row(m_table->record[1], m_table->record[0]);
   if (error == HA_ERR_RECORD_IS_THE_SAME) error = 0;
   m_table->default_column_bitmaps();

@@ -505,7 +505,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   /* Update the table->file->stats.records number */
   table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
 
-  table->mark_columns_needed_for_update(thd,
+  table->mark_columns_needed_for_update(*thd,
                                         false /*mark_binlog_columns=false*/);
 
   AccessPath *range_scan = nullptr;
@@ -617,7 +617,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
   const bool using_filesort = order && need_sort;
 
-  table->mark_columns_per_binlog_row_image(thd);
+  table->mark_columns_per_binlog_row_image(*thd);
 
   if (!table_list->is_json_duality_view() &&
       prepare_partial_update(trace, query_block->fields, *update_value_list))
@@ -2356,13 +2356,13 @@ bool Query_result_update::optimize() {
       if (table == table_to_update) {
         assert(bitmap_is_clear_all(&table->tmp_set));
         table->mark_columns_needed_for_update(
-            &thd, true /*mark_binlog_columns=true*/);
+            thd, true /*mark_binlog_columns=true*/);
         if (table->setup_partial_update()) return true; /* purecov: inspected */
         continue;
       }
       bitmap_clear_all(&main_table->tmp_set);
     }
-    table->mark_columns_needed_for_update(&thd,
+    table->mark_columns_needed_for_update(thd,
                                           true /*mark_binlog_columns=true*/);
 
     if (table != table_to_update &&

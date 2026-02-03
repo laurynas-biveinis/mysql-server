@@ -587,7 +587,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD *thd) {
       // No after delete triggers, attempt to start bulk delete
       will_batch = !table->file->start_bulk_delete();
     }
-    table->mark_columns_needed_for_delete(thd);
+    table->mark_columns_needed_for_delete(*thd);
     if (thd->is_error()) return true;
 
     if ((table->file->ha_table_flags() & HA_READ_BEFORE_WRITE_REMOVAL) &&
@@ -1014,7 +1014,7 @@ void SetUpTablesForDelete(THD &thd, JOIN *join) {
     auto *table = tr->table;
     table->covering_keys.clear_all();
     table->prepare_for_position();
-    table->mark_columns_needed_for_delete(&thd);
+    table->mark_columns_needed_for_delete(thd);
   }
 
   THD_STAGE_INFO(&thd, stage_deleting_from_main_table);

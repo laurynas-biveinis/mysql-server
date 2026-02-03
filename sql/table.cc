@@ -5664,7 +5664,7 @@ void TABLE::mark_auto_increment_column() {
     retrieve the row again.
 */
 
-void TABLE::mark_columns_needed_for_delete(THD *thd) {
+void TABLE::mark_columns_needed_for_delete(THD &thd) {
   mark_columns_per_binlog_row_image(thd);
 
   if (triggers && triggers->mark_fields(TRG_EVENT_DELETE)) return;
@@ -5690,7 +5690,7 @@ void TABLE::mark_columns_needed_for_delete(THD *thd) {
         the hidden primary key
       */
       if (!(mysql_bin_log.is_open() &&
-            thd->is_current_stmt_binlog_format_row()))
+            thd.is_current_stmt_binlog_format_row()))
         file->use_hidden_primary_key();
     } else
       mark_columns_used_by_index_no_reset(s->primary_key, read_set);
@@ -5741,7 +5741,7 @@ void TABLE::mark_columns_needed_for_delete(THD *thd) {
     binlog_row_image specific columns.
 */
 
-void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
+void TABLE::mark_columns_needed_for_update(THD &thd, bool mark_binlog_columns) {
   DBUG_TRACE;
   if (mark_binlog_columns) mark_columns_per_binlog_row_image(thd);
   if (file->ha_table_flags() & HA_REQUIRES_KEY_COLUMNS_FOR_DELETE) {
@@ -5768,7 +5768,7 @@ void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
         the hidden primary key
       */
       if (!(mysql_bin_log.is_open() &&
-            thd->is_current_stmt_binlog_format_row()))
+            thd.is_current_stmt_binlog_format_row()))
         file->use_hidden_primary_key();
     } else
       mark_columns_used_by_index_no_reset(s->primary_key, read_set);
@@ -5813,7 +5813,7 @@ void TABLE::mark_columns_needed_for_update(THD *thd, bool mark_binlog_columns) {
   we only want to log a PK and we needed other fields for
   execution).
  */
-void TABLE::mark_columns_per_binlog_row_image(THD *thd) {
+void TABLE::mark_columns_per_binlog_row_image(THD &thd) {
   DBUG_TRACE;
   assert(read_set->bitmap);
   assert(write_set->bitmap);
@@ -5822,12 +5822,12 @@ void TABLE::mark_columns_per_binlog_row_image(THD *thd) {
     If in RBR we may need to mark some extra columns,
     depending on the binlog-row-image command line argument.
    */
-  if ((mysql_bin_log.is_open() && thd->is_current_stmt_binlog_format_row() &&
+  if ((mysql_bin_log.is_open() && thd.is_current_stmt_binlog_format_row() &&
        !ha_check_storage_engine_flag(s->db_type(), HTON_NO_BINLOG_ROW_OPT))) {
     /* if there is no PK, then mark all columns for the BI. */
     if (s->primary_key >= MAX_KEY) bitmap_set_all(read_set);
 
-    switch (thd->variables.binlog_row_image) {
+    switch (thd.variables.binlog_row_image) {
       case BINLOG_ROW_IMAGE_FULL:
         if (s->primary_key < MAX_KEY) bitmap_set_all(read_set);
         bitmap_set_all(write_set);
@@ -6249,7 +6249,7 @@ void TABLE::set_created() {
   as changed.
 */
 
-void TABLE::mark_columns_needed_for_insert(THD *thd) {
+void TABLE::mark_columns_needed_for_insert(THD &thd) {
   mark_columns_per_binlog_row_image(thd);
 
   if (found_next_number_field) mark_auto_increment_column();

@@ -353,7 +353,7 @@ void prepare_triggers_for_insert_stmt(THD &thd, TABLE *table) {
       (void)table->file->ha_extra(HA_EXTRA_UPDATE_CANNOT_BATCH);
     }
   }
-  table->mark_columns_needed_for_insert(&thd);
+  table->mark_columns_needed_for_insert(thd);
 }
 
 /**
@@ -2981,7 +2981,7 @@ bool Query_result_create::start_execution(THD *thd) {
 
   thd->check_for_truncated_fields = save_check_for_truncated_fields;
 
-  table->mark_columns_needed_for_insert(thd);
+  table->mark_columns_needed_for_insert(*thd);
   return false;
 }
 
