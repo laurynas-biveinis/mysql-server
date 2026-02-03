@@ -779,7 +779,7 @@ struct HistogramSetting {
 
   @return False on success, true if an error was encountered.
 */
-bool update_histograms(THD *thd, Table_ref *table,
+bool update_histograms(THD &thd, Table_ref *table,
                        Mem_root_array<HistogramSetting> *settings,
                        results_map &results);
 

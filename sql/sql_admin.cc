@@ -659,7 +659,7 @@ bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
 
   // We return true on error, but also in the case where no histograms were
   // updated. The latter is to avoid writing empty statements to the binlog.
-  bool error = histograms::update_histograms(thd, table, &settings, results);
+  bool error = histograms::update_histograms(*thd, table, &settings, results);
   return error || settings.empty();
 }
 

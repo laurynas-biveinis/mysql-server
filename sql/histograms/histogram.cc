@@ -1455,17 +1455,17 @@ static bool update_histogram_using_data(THD &thd, Table_ref *table,
   return false;
 }
 
-bool update_histograms(THD *thd, Table_ref *table,
+bool update_histograms(THD &thd, Table_ref *table,
                        Mem_root_array<HistogramSetting> *settings,
                        results_map &results) {
   // At this point we should have metadata locks on the table and histograms,
   // and the table should be opened.
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED_READ));
   assert(table->table != nullptr);
   TABLE *tbl = table->table;
 
-  if (resolve_histogram_fields(*thd, tbl, settings, results)) {
+  if (resolve_histogram_fields(thd, tbl, settings, results)) {
     return true;
   }
   if (settings->empty()) return false;
@@ -1473,7 +1473,7 @@ bool update_histograms(THD *thd, Table_ref *table,
   // UPDATE HISTOGRAM ... USING DATA.
   if (std::any_of(settings->begin(), settings->end(), is_using_data)) {
     assert(settings->size() == 1);  // Checked in resolve_histogram_fields()
-    return update_histogram_using_data(*thd, table, settings->at(0), results);
+    return update_histogram_using_data(thd, table, settings->at(0), results);
   }
 
   // Sample data, build, and store new histograms.
@@ -1488,7 +1488,7 @@ bool update_histograms(THD *thd, Table_ref *table,
 
   // Calculate how many rows we can fit into memory permitted by
   // histogram_generation_max_mem_size.
-  double rows_in_memory = thd->variables.histogram_generation_max_mem_size /
+  double rows_in_memory = thd.variables.histogram_generation_max_mem_size /
                           static_cast<double>(row_size_bytes);
 
   // Ensure that we estimate at least one row in the table, so we avoid
@@ -1522,7 +1522,7 @@ bool update_histograms(THD *thd, Table_ref *table,
     }
 
     histogram->set_auto_update(setting.auto_update);
-    if (histogram->store_histogram(thd)) {
+    if (histogram->store_histogram(&thd)) {
       return true;  // Errors have already been reported.
     }
     results.emplace(std::string(setting.field->field_name),
@@ -1690,7 +1690,7 @@ bool auto_update_table_histograms(THD &thd, Table_ref *table) {
   if (settings.empty()) return false;  // No histograms to update.
 
   results_map results;  // Not used here.
-  return update_histograms(&thd, table, &settings, results) ||
+  return update_histograms(thd, table, &settings, results) ||
          update_share_histograms(&thd, table);
 }
 
@@ -1922,7 +1922,7 @@ bool auto_update_table_histograms_from_background_thread(
   if (!supports_histogram_updates(*thd, &table)) return false;
 
   results_map results;  // Not used here.
-  if (update_histograms(thd, &table, &settings, results)) return true;
+  if (update_histograms(*thd, &table, &settings, results)) return true;
 
   if (histograms::update_share_histograms(thd, &table) ||
       trans_commit_stmt(*thd) || trans_commit(*thd)) {
