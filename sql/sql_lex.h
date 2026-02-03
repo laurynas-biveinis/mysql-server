@@ -2404,7 +2404,7 @@ class Query_block : public Query_term {
     @param[in,out] thd the session context
     @returns       true on error
   */
-  bool transform_scalar_subqueries_to_join_with_derived(THD *thd);
+  bool transform_scalar_subqueries_to_join_with_derived(THD &thd);
   bool supported_correlated_scalar_subquery(THD &thd, Item::Css_info *subquery,
                                             Item **lifted_where);
   bool replace_item_in_expression(Item **expr, bool was_hidden,

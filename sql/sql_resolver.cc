@@ -499,7 +499,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
        (parent_lex->m_sql_cmd != nullptr &&
         thd->secondary_engine_optimization() ==
             Secondary_engine_optimization::SECONDARY)) &&
-      transform_scalar_subqueries_to_join_with_derived(thd))
+      transform_scalar_subqueries_to_join_with_derived(*thd))
     return true; /* purecov: inspected */
 
   /* Preserve the original table map for later reference. */
@@ -8802,12 +8802,12 @@ bool Query_block::supported_correlated_scalar_subquery(THD &thd,
   return false;
 }
 
-bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
-  if (thd->lex->m_subquery_to_derived_is_impossible) return false;
+bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD &thd) {
+  if (thd.lex->m_subquery_to_derived_is_impossible) return false;
 
   // Need at least one FROM table. Also, we do not want to perform this
   // transformation if we have an assignment of a user variable in the query.
-  if (leaf_table_count == 0 || thd->lex->set_var_list.elements > 0)
+  if (leaf_table_count == 0 || thd.lex->set_var_list.elements > 0)
     return false;
 
   /*
@@ -8922,7 +8922,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
         scalar subqueries to other derived tables.
       */
       bool break_off = false;
-      if (transform_grouped_to_derived(*thd, &break_off)) return true;
+      if (transform_grouped_to_derived(thd, &break_off)) return true;
       if (break_off) return false;  // skip transformation
     }
   }
@@ -8957,7 +8957,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
       // applicable for subqueries without set operations)
       if (!subs_query_expression->is_set_operation()) {
         if (subs_query_expression->first_query_block()
-                ->supported_correlated_scalar_subquery(*thd, &subquery,
+                ->supported_correlated_scalar_subquery(thd, &subquery,
                                                        &lifted_where))
           return true;
         if (lifted_where == nullptr) continue;
@@ -8993,7 +8993,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     //               t2
     //             ON derived_1_0.cnt = t1.a
     //
-    if (transform_subquery_to_derived(*thd, &tl, subs_query_expression, subq,
+    if (transform_subquery_to_derived(thd, &tl, subs_query_expression, subq,
                                       /*use_inner_join=*/false,
                                       needs_cardinality_check, &subquery,
                                       lifted_where))
@@ -9008,7 +9008,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     // Replace in WHERE clause?
     if (subquery.m_locations & Item::Collect_scalar_subquery_info::L_WHERE) {
       if (*where_expr_p != nullptr &&
-          replace_subquery_in_expr(*thd, &subquery, tl, where_expr_p))
+          replace_subquery_in_expr(thd, &subquery, tl, where_expr_p))
         return true; /* purecov: inspected */
     }
 
@@ -9021,7 +9021,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
                 subqueries.m_location =
                     Item::Collect_scalar_subquery_info::L_JOIN_COND;
                 if (*expr_p != nullptr &&
-                    replace_subquery_in_expr(*thd, &subquery, tl, expr_p))
+                    replace_subquery_in_expr(thd, &subquery, tl, expr_p))
                   return true; /* purecov: inspected */
                 return false;
               },
@@ -9037,7 +9037,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
         // wrapper. It is the inner item of the rollup group item that
         // gets replaced. We take care to retain the rollup wrappers.
         Item *prev_value = unwrap_rollup_group(select_expr);
-        if (replace_subquery_in_expr(*thd, &subquery, tl, &select_expr))
+        if (replace_subquery_in_expr(thd, &subquery, tl, &select_expr))
           return true;
         Item *unwrapped_select_expr = unwrap_rollup_group(select_expr);
         if (unwrapped_select_expr != prev_value) {
@@ -9056,21 +9056,21 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     // Replace in HAVING clause?
     if (subquery.m_locations & (Item::Collect_scalar_subquery_info::L_HAVING)) {
       if (*having_expr_p != nullptr &&
-          replace_subquery_in_expr(*thd, &subquery, tl, having_expr_p))
+          replace_subquery_in_expr(thd, &subquery, tl, having_expr_p))
         return true; /* purecov: inspected */
     }
 
     // A subquery in the SELECT list can be present in the GROUP BY clause
     // so we potentially need to replace there too.
     for (ORDER *ord = group_list.first; ord != nullptr; ord = ord->next) {
-      if (replace_subquery_in_expr(*thd, &subquery, tl, ord->item)) return true;
+      if (replace_subquery_in_expr(thd, &subquery, tl, ord->item)) return true;
     }
 
     OPT_TRACE_TRANSFORM(
-        &thd->opt_trace, trace_wrapper, trace_object,
+        &thd.opt_trace, trace_wrapper, trace_object,
         tl->derived_query_expression()->first_query_block()->select_number,
         "scalar subquery", "derived table");
-    opt_trace_print_expanded_query(thd, this, &trace_object);
+    opt_trace_print_expanded_query(&thd, this, &trace_object);
   }
 
   return false;
