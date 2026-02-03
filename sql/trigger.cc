@@ -137,7 +137,7 @@ bool Trigger::construct_create_trigger_stmt_with_definer(
     new MySQL versions).
   */
 
-  append_definer(&thd, binlog_query, def_user, def_host);
+  append_definer(thd, binlog_query, def_user, def_host);
 
   return binlog_query->append(
       lex->stmt_definition_begin,
@@ -420,7 +420,7 @@ bool Trigger::execute(THD &thd) {
 bool Trigger::create_full_trigger_definition(
     const THD &thd, String *full_trg_definition) const {
   bool ret = full_trg_definition->append(STRING_WITH_LEN("CREATE "));
-  append_definer(&thd, full_trg_definition, get_definer_user(),
+  append_definer(thd, full_trg_definition, get_definer_user(),
                  get_definer_host());
   ret |= full_trg_definition->append(STRING_WITH_LEN("TRIGGER "));
   append_identifier(&thd, full_trg_definition, get_trigger_name().str,

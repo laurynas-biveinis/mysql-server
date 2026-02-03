@@ -743,7 +743,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
 
     buff.append(command[static_cast<int>(thd.lex->create_view_mode)].str,
                 command[static_cast<int>(thd.lex->create_view_mode)].length);
-    view_store_options(&thd, views, &buff);
+    view_store_options(thd, views, &buff);
     if (lex->create_view_type == enum_view_type::JSON_DUALITY_VIEW) {
       buff.append(STRING_WITH_LEN("JSON RELATIONAL DUALITY "));
     }

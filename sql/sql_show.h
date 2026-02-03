@@ -75,7 +75,7 @@ void mysqld_list_processes(THD &thd, const char *user, bool verbose,
                            bool has_cursor);
 bool mysqld_show_privileges(THD &thd);
 void calc_sum_of_all_status(System_status_var *to);
-void append_definer(const THD *thd, String *buffer,
+void append_definer(const THD &thd, String *buffer,
                     const LEX_CSTRING &definer_user,
                     const LEX_CSTRING &definer_host);
 bool add_status_vars(const SHOW_VAR *list);
@@ -88,7 +88,7 @@ bool get_recursive_status_var(THD &thd, const char *name, char *const value,
 void reset_status_vars();
 ulonglong get_status_vars_version(void);
 bool show_create_trigger(THD &thd, const sp_name *trg_name);
-void view_store_options(const THD *thd, Table_ref *table, String *buff);
+void view_store_options(const THD &thd, Table_ref *table, String *buff);
 
 bool schema_table_store_record(THD &thd, TABLE *table);
 

@@ -2444,7 +2444,7 @@ static bool create_stored_procedure_and_function_string(
   if (buf->alloc(alloc_length)) return true;
 
   buf->append(STRING_WITH_LEN("CREATE "));
-  append_definer(&thd, buf, definer_user, definer_host);
+  append_definer(thd, buf, definer_user, definer_host);
   if (type == enum_sp_type::FUNCTION)
     buf->append(STRING_WITH_LEN("FUNCTION "));
   else if (type == enum_sp_type::PROCEDURE)

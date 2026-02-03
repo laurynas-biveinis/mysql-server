@@ -911,7 +911,7 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
     return EVEX_MICROSECOND_UNSUP;
 
   buf->append(STRING_WITH_LEN("CREATE "));
-  append_definer(thd, buf, m_definer_user, m_definer_host);
+  append_definer(*thd, buf, m_definer_user, m_definer_host);
   buf->append(STRING_WITH_LEN("EVENT "));
   append_identifier(thd, buf, m_event_name.str, m_event_name.length);
 

@@ -3197,7 +3197,7 @@ static void store_key_options(THD &thd, String *packet, TABLE *table,
   }
 }
 
-void view_store_options(const THD *thd, Table_ref *table, String *buff) {
+void view_store_options(const THD &thd, Table_ref *table, String *buff) {
   append_algorithm(table, buff);
   if (table->is_mv_se_materialized()) {
     buff->append(STRING_WITH_LEN("MATERIALIZED /*(BY ENGINE="));
@@ -3245,13 +3245,13 @@ static void append_algorithm(Table_ref *table, String *buff) {
   @param definer_host  host name part of definer
 */
 
-void append_definer(const THD *thd, String *buffer,
+void append_definer(const THD &thd, String *buffer,
                     const LEX_CSTRING &definer_user,
                     const LEX_CSTRING &definer_host) {
   buffer->append(STRING_WITH_LEN("DEFINER="));
-  append_identifier(thd, buffer, definer_user.str, definer_user.length);
+  append_identifier(&thd, buffer, definer_user.str, definer_user.length);
   buffer->append('@');
-  append_identifier(thd, buffer, definer_host.str, definer_host.length);
+  append_identifier(&thd, buffer, definer_host.str, definer_host.length);
   buffer->append(' ');
 }
 
@@ -3265,7 +3265,7 @@ static void view_store_create_info(const THD &thd, Table_ref *table,
 
   buff->append(STRING_WITH_LEN("CREATE "));
   if (!foreign_db_mode) {
-    view_store_options(&thd, table, buff);
+    view_store_options(thd, table, buff);
   }
   if (table->is_json_duality_view()) {
     buff->append("JSON RELATIONAL DUALITY ");
