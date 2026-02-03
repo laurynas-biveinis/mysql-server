@@ -17928,7 +17928,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
   }
 
   // Check restrictions on ALTER TABLE operations that affects GIPK and PK.
-  if (check_primary_key_alter_restrictions(&thd, create_info->db_type,
+  if (check_primary_key_alter_restrictions(thd, create_info->db_type,
                                            alter_info, table))
     return true;
 

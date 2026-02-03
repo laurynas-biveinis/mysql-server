@@ -149,7 +149,7 @@ bool adjust_generated_invisible_primary_key_column_position(
   @retval  false        On success.
   @retval  true         On failure.
 */
-bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
+bool check_primary_key_alter_restrictions(THD &thd, handlerton *se_handlerton,
                                           Alter_info *alter_info,
                                           TABLE *old_table);
 

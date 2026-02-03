@@ -262,7 +262,7 @@ static bool is_candidate_table_for_pk_alter_restrictions_check(
           !old_table->s->is_missing_primary_key());
 }
 
-bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
+bool check_primary_key_alter_restrictions(THD &thd, handlerton *se_handlerton,
                                           Alter_info *alter_info,
                                           TABLE *old_table) {
   // Check if ALTER TABLE statement restrictions are applicable for the table.
@@ -274,7 +274,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
     Table must have a primary key when gipk mode is active. Check if the new
     definition of a table has primary key.
   */
-  if (is_generate_invisible_primary_key_mode_active(*thd)) {
+  if (is_generate_invisible_primary_key_mode_active(thd)) {
     Mem_root_array<Key_spec *> &key_list = alter_info->key_list;
     if (std::count_if(key_list.begin(), key_list.end(), [](const Key_spec *ks) {
           return (ks->type == KEYTYPE_PRIMARY);
@@ -300,7 +300,7 @@ bool check_primary_key_alter_restrictions(THD *thd, handlerton *se_handlerton,
       partitioned.
     */
     assert(old_table->part_info == nullptr);
-    if (thd->lex->part_info != nullptr) {
+    if (thd.lex->part_info != nullptr) {
       my_error(ER_NOT_SUPPORTED_YET, MYF(0),
                "partitioning table with generated invisible primary key");
       return true;
