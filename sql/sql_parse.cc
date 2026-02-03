@@ -487,7 +487,7 @@ static bool check_and_report_require_row_format_violation(THD &thd) {
                                : thd.variables.require_row_format};
   if (!perform_check) return false;
 
-  if (is_require_row_format_violation(&thd)) {
+  if (is_require_row_format_violation(thd)) {
     if (thd.slave_thread) thd.is_slave_error = true;
     my_error(ER_CLIENT_QUERY_FAILURE_INVALID_NON_ROW_FORMAT, MYF(0));
     return true;

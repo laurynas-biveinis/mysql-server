@@ -688,7 +688,7 @@ std::string replace_all_in_str(std::string from, std::string find,
   @return true if it violates any restrictions
           false otherwise
  */
-bool is_require_row_format_violation(const THD *thd);
+bool is_require_row_format_violation(const THD &thd);
 
 /**
   Checks if the immediate_server_version supports GIPKs or not

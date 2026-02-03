@@ -1376,9 +1376,9 @@ THD_instance_guard::operator THD *() { return this->m_target; }
   @return true if it violates any restrictions
           false otherwise
  */
-bool is_require_row_format_violation(const THD *thd) {
+bool is_require_row_format_violation(const THD &thd) {
   DBUG_TRACE;
-  LEX *const lex = thd->lex;
+  auto *const lex = thd.lex;
 
   switch (lex->sql_command) {
     case SQLCOM_UPDATE:
