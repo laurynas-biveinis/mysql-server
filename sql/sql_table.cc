@@ -6901,7 +6901,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
   // not used and that generated columns are not used with
   // SET NULL and ON UPDATE CASCASE. Since this cannot change once
   // the FK has been made, it is enough to check it for new FKs.
-  if (fk_key->validate(&thd, table_name, alter_info->create_list)) return true;
+  if (fk_key->validate(thd, table_name, alter_info->create_list)) return true;
 
   if (!se_supports_fks) return false;
 

@@ -297,7 +297,7 @@ class Foreign_key_spec : public Key_spec {
     @retval false   Key valid
     @retval true    Key invalid
    */
-  bool validate(THD *thd, const char *table_name,
+  bool validate(THD &thd, const char *table_name,
                 List<Create_field> &table_fields) const;
 
   /**
