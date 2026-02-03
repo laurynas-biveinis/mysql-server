@@ -412,7 +412,7 @@ bool CheckDefaultCompatibility(const RJ_Document &doc) {
 }
 
 template <class Dd_type>
-bool generic_deserialize(THD *thd, const Sdi_type &sdi,
+bool generic_deserialize(THD &thd, const Sdi_type &sdi,
                          const String_type &object_type_name [[maybe_unused]],
                          Dd_type *dst,
                          const SdiCompatibilityChecker &comp_checker,
@@ -430,18 +430,18 @@ bool generic_deserialize(THD *thd, const Sdi_type &sdi,
   }
 
   assert(doc.HasMember("dd_object_type"));
-  RJ_Value &dd_object_type_val = doc["dd_object_type"];
+  auto &dd_object_type_val = doc["dd_object_type"];
   assert(dd_object_type_val.IsString());
   String_type dd_object_type(dd_object_type_val.GetString());
   assert(dd_object_type == object_type_name);
 
   assert(doc.HasMember("dd_object"));
-  RJ_Value &dd_object_val = doc["dd_object"];
+  auto &dd_object_val = doc["dd_object"];
   assert(dd_object_val.IsObject());
 
   assert(doc.HasMember("dd_version"));
   assert(doc.HasMember("sdi_version"));
-  Sdi_rcontext rctx(thd, doc["dd_version"].GetUint(),
+  Sdi_rcontext rctx(&thd, doc["dd_version"].GetUint(),
                     doc["sdi_version"].GetUint());
   if (dst->deserialize(&rctx, dd_object_val)) {
     return checked_return(true);
@@ -474,7 +474,7 @@ bool generic_deserialize(THD *thd, const Sdi_type &sdi,
 bool deserialize(THD &thd, const Sdi_type &sdi, Table *dst_table,
                  SdiCompatibilityChecker comp_checker,
                  String_type *deser_schema_name) {
-  return generic_deserialize(&thd, sdi, "Table", dst_table, comp_checker,
+  return generic_deserialize(thd, sdi, "Table", dst_table, comp_checker,
                              deser_schema_name);
 }
 
@@ -497,7 +497,7 @@ bool deserialize(THD &thd, const Sdi_type &sdi, Table *dst_table,
 */
 bool deserialize(THD &thd, const Sdi_type &sdi, Tablespace *dst_tablespace,
                  SdiCompatibilityChecker comp_checker) {
-  return generic_deserialize(&thd, sdi, "Tablespace", dst_tablespace,
+  return generic_deserialize(thd, sdi, "Tablespace", dst_tablespace,
                              comp_checker, nullptr);
 }
 
