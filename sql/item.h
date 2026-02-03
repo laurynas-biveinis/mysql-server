@@ -1430,7 +1430,7 @@ class Item : public Parse_tree_node {
   virtual void save_org_in_field(Field *field) { save_in_field(field, true); }
 
   virtual bool send(Protocol *protocol, String *str);
-  bool evaluate(THD *thd, String *str);
+  bool evaluate(THD &thd, String *str);
   /**
     Compare this item with another item for equality.
     If both pointers are the same, the items are equal.

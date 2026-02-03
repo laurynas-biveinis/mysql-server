@@ -7878,7 +7878,7 @@ bool Item::send(Protocol *protocol, String *buffer) {
 bool Item::update_null_value() {
   char buff[STRING_BUFFER_USUAL_SIZE];
   String str(buff, sizeof(buff), collation.collation);
-  return evaluate(current_thd, &str);
+  return evaluate(*current_thd, &str);
 }
 
 /**
@@ -7894,7 +7894,7 @@ bool Item::update_null_value() {
   a successful execution).
 */
 
-bool Item::evaluate(THD *thd, String *buffer) {
+bool Item::evaluate(THD &thd, String *buffer) {
   assert(result_type() != ROW_RESULT);
 
   switch (data_type()) {
@@ -7962,7 +7962,7 @@ bool Item::evaluate(THD *thd, String *buffer) {
       break;
     }
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 /**

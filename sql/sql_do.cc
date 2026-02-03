@@ -42,7 +42,7 @@ bool Query_result_do::send_data(THD *thd, const mem_root_deque<Item *> &items) {
 
   // Evaluate all fields, but do not send them
   for (Item *item : VisibleFields(items)) {
-    if (item->evaluate(thd, &str_buffer)) return true;
+    if (item->evaluate(*thd, &str_buffer)) return true;
   }
 
   return false;
