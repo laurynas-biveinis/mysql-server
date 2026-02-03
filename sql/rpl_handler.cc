@@ -660,11 +660,11 @@ bool has_cascade_foreign_key(TABLE *table) {
 /**
  Helper method to create table information for the hook call
  */
-void prepare_table_info(THD *thd, Trans_table_info *&table_info_list,
+void prepare_table_info(THD &thd, Trans_table_info *&table_info_list,
                         uint &number_of_tables) {
   DBUG_TRACE;
 
-  TABLE *open_tables = thd->open_tables;
+  auto *open_tables = thd.open_tables;
 
   // Fail if tables are not open
   if (open_tables == nullptr) {
@@ -759,7 +759,7 @@ int Trans_delegate::before_dml(THD *thd, int &result) {
   param.server_uuid = server_uuid;
   param.thread_id = thd->thread_id();
 
-  prepare_table_info(thd, param.tables_info, param.number_of_tables);
+  prepare_table_info(*thd, param.tables_info, param.number_of_tables);
   prepare_transaction_context(*thd, param.trans_ctx_info);
 
   int ret = 0;
@@ -1289,7 +1289,7 @@ int Binlog_relay_IO_delegate::applier_log_event(THD *thd, int &out) {
   param.server_id = thd->server_id;
   param.thread_id = thd->thread_id();
 
-  prepare_table_info(thd, trans_param.tables_info,
+  prepare_table_info(*thd, trans_param.tables_info,
                      trans_param.number_of_tables);
 
   int ret = 0;
