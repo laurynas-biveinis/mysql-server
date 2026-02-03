@@ -17504,7 +17504,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
     return true;
   }
 
-  Alter_table_ctx alter_ctx(&thd, table_list, tables_opened, new_db, new_name);
+  Alter_table_ctx alter_ctx(thd, table_list, tables_opened, new_db, new_name);
 
   /*
     Acquire and keep schema locks until commit time, so the DD layer can

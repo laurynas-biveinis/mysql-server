@@ -116,7 +116,7 @@ Alter_table_ctx::Alter_table_ctx()
 {
 }
 
-Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
+Alter_table_ctx::Alter_table_ctx(THD &thd, Table_ref *table_list,
                                  uint tables_opened_arg, const char *new_db_arg,
                                  const char *new_name_arg)
     : datetime_field(nullptr),
@@ -174,7 +174,7 @@ Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
   }
 
   snprintf(tmp_name, sizeof(tmp_name), "%s-%lx_%x", tmp_file_prefix,
-           current_pid, thd->thread_id());
+           current_pid, thd.thread_id());
   /* Safety fix for InnoDB */
   if (lower_case_table_names) my_casedn_str(files_charset_info, tmp_name);
 
@@ -195,7 +195,7 @@ Alter_table_ctx::Alter_table_ctx(THD *thd, Table_ref *table_list,
       we are altering temporary table as these members are not used in
       this case. This fact is enforced with assert.
     */
-    build_tmptable_filename(*thd, tmp_path, sizeof(tmp_path));
+    build_tmptable_filename(thd, tmp_path, sizeof(tmp_path));
 #ifndef NDEBUG
     tmp_table = true;
 #endif

@@ -524,7 +524,7 @@ class Alter_table_ctx {
  public:
   Alter_table_ctx();
 
-  Alter_table_ctx(THD *thd, Table_ref *table_list, uint tables_opened_arg,
+  Alter_table_ctx(THD &thd, Table_ref *table_list, uint tables_opened_arg,
                   const char *new_db_arg, const char *new_name_arg);
 
   ~Alter_table_ctx();
