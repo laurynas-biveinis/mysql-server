@@ -598,7 +598,7 @@ class Sql_cmd_change_repl_filter : public Sql_cmd {
 
   void set_filter_value(mem_root_deque<Item *> *item_list,
                         options_mysqld filter_type);
-  bool change_rpl_filter(THD *thd);
+  bool change_rpl_filter(THD &thd);
 
  private:
   mem_root_deque<Item *> *do_db_list;
