@@ -1368,7 +1368,7 @@ class Item_func_current_role final : public Item_func_sysconst {
   }
 
  protected:
-  void set_current_role(THD *thd);
+  void set_current_role(THD &thd);
   /** a flag whether @ref value_cache is set or not */
   bool value_cache_set;
   /**
