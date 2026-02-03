@@ -299,7 +299,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   thd->want_privilege = SELECT_ACL;
 
   // Set up join conditions and WHERE clause
-  if (setup_conds(thd)) return true;
+  if (setup_conds(*thd)) return true;
 
   // Set up the GROUP BY clause
   int all_fields_count = fields.size();
@@ -1543,7 +1543,7 @@ bool Query_block::setup_wild(THD &thd) {
   @returns false if success, true if error
 */
 
-bool Query_block::setup_conds(THD *thd) {
+bool Query_block::setup_conds(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -1554,29 +1554,29 @@ bool Query_block::setup_conds(THD *thd) {
     from subquery of VIEW, because tables of subquery belongs to VIEW
     (see condition before prepare_check_option() call)
   */
-  const bool it_is_update = (this == thd->lex->query_block) &&
-                            thd->lex->which_check_option_applicable();
+  const bool it_is_update = (this == thd.lex->query_block) &&
+                            thd.lex->which_check_option_applicable();
   const bool save_is_item_list_lookup = is_item_list_lookup;
   is_item_list_lookup = false;
 
-  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd->mark_used_columns));
+  DBUG_PRINT("info", ("thd->mark_used_columns: %d", thd.mark_used_columns));
 
   if (m_where_cond) {
     assert(m_where_cond->is_bool_func());
     resolve_place = Query_block::RESOLVE_CONDITION;
-    thd->where = "where clause";
+    thd.where = "where clause";
     if ((!m_where_cond->fixed &&
-         m_where_cond->fix_fields(thd, &m_where_cond)) ||
+         m_where_cond->fix_fields(&thd, &m_where_cond)) ||
         m_where_cond->check_cols(1))
       return true;
 
     assert(m_where_cond->data_type() != MYSQL_TYPE_INVALID);
 
     // Simplify the where condition if it's a const item
-    if (m_where_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_where_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_where_cond->walk(&Item::is_non_const_over_literals,
                             enum_walk::POSTFIX, nullptr) &&
-        simplify_const_condition(*thd, &m_where_cond))
+        simplify_const_condition(thd, &m_where_cond))
       return true;
 
     resolve_place = Query_block::RESOLVE_NONE;
@@ -1584,13 +1584,13 @@ bool Query_block::setup_conds(THD *thd) {
 
   // Resolve all join condition clauses
   if (!m_table_nest.empty() &&
-      setup_join_cond(thd, &m_table_nest, it_is_update))
+      setup_join_cond(&thd, &m_table_nest, it_is_update))
     return true;
 
   is_item_list_lookup = save_is_item_list_lookup;
 
-  assert(thd->lex->current_query_block() == this);
-  assert(!thd->is_error());
+  assert(thd.lex->current_query_block() == this);
+  assert(!thd.is_error());
   return false;
 }
 

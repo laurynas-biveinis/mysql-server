@@ -1659,7 +1659,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   lex->allow_sum_func = 0;  // Query block cannot be aggregated
 
-  if (select->setup_conds(thd)) return true;
+  if (select->setup_conds(*thd)) return true;
 
   if (select->setup_base_ref_items(*thd)) return true; /* purecov: inspected */
 

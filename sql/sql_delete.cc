@@ -867,7 +867,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   lex->allow_sum_func = 0;
 
-  if (select->setup_conds(thd)) return true;
+  if (select->setup_conds(*thd)) return true;
 
   assert(select->having_cond() == nullptr && select->group_list.elements == 0 &&
          select->offset_limit == nullptr);
