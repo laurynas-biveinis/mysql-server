@@ -1679,19 +1679,19 @@ static bool retrieve_auto_update_histogram_settings(
   return false;
 }
 
-bool auto_update_table_histograms(THD *thd, Table_ref *table) {
+bool auto_update_table_histograms(THD &thd, Table_ref *table) {
   assert(table->table != nullptr);
-  if (!supports_histogram_updates(*thd, table)) return false;
-  if (lock_table_histograms(*thd, table->table)) return true;
+  if (!supports_histogram_updates(thd, table)) return false;
+  if (lock_table_histograms(thd, table->table)) return true;
 
-  Mem_root_array<HistogramSetting> settings(thd->mem_root);
-  if (retrieve_auto_update_histogram_settings(thd, table, &settings))
+  Mem_root_array<HistogramSetting> settings(thd.mem_root);
+  if (retrieve_auto_update_histogram_settings(&thd, table, &settings))
     return true;
   if (settings.empty()) return false;  // No histograms to update.
 
   results_map results;  // Not used here.
-  return update_histograms(thd, table, &settings, results) ||
-         update_share_histograms(thd, table);
+  return update_histograms(&thd, table, &settings, results) ||
+         update_share_histograms(&thd, table);
 }
 
 static loglevel log_level(const Sql_condition *condition) {

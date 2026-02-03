@@ -1227,7 +1227,7 @@ static bool mysql_admin_table(
 
         // Update histograms under ANALYZE TABLE.
         if (operator_func == &handler::ha_analyze) {
-          if (histograms::auto_update_table_histograms(thd, table)) {
+          if (histograms::auto_update_table_histograms(*thd, table)) {
             result_code = HA_ADMIN_FAILED;
             histogram_update_failed = true;
           }

@@ -801,7 +801,7 @@ bool update_histograms(THD *thd, Table_ref *table,
   @return False if all automatically updated histograms on the table
   (potentially none) were updated without encountering an error. True otherwise.
 */
-bool auto_update_table_histograms(THD *thd, Table_ref *table);
+bool auto_update_table_histograms(THD &thd, Table_ref *table);
 
 /**
   Retrieve an updated snapshot of the histograms on a table directly from the
