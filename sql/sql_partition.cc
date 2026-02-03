@@ -218,7 +218,7 @@ Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
   Table_ref *save_list = nullptr;
   const char *save_where = thd.where;
 
-  item = item->convert_charset(&thd, cs);
+  item = item->convert_charset(thd, cs);
   if (item == nullptr) return nullptr;
 
   if (qb != nullptr) {

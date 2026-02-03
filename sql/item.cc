@@ -1507,14 +1507,14 @@ const Item *Item::unwrap_for_eq() const {
   return item;
 }
 
-Item *Item::convert_charset(THD *thd, const CHARSET_INFO *tocs,
+Item *Item::convert_charset(THD &thd, const CHARSET_INFO *tocs,
                             bool ignore_errors) {
   // Function is only applicable to a const value
   assert(const_item() ||
-         (const_for_execution() && thd->lex->is_exec_started()));
+         (const_for_execution() && thd.lex->is_exec_started()));
   String tmp;
   String *ostr = val_str(&tmp);
-  if (thd->is_error()) return nullptr;
+  if (thd.is_error()) return nullptr;
 
   if (null_value) {
     Item_null *const null_item = new Item_null();
@@ -1530,9 +1530,9 @@ Item *Item::convert_charset(THD *thd, const CHARSET_INFO *tocs,
                               ostr->charset());
       return nullptr;
     }
-    char *ptr = thd->strmake(cstr.ptr(), cstr.length());
+    char *ptr = thd.strmake(cstr.ptr(), cstr.length());
     if (ptr == nullptr) return nullptr;
-    Item_string *const string_item = new (thd->mem_root)
+    Item_string *const string_item = new (thd.mem_root)
         Item_string(ptr, cstr.length(), cstr.charset(), collation.derivation);
     if (string_item == nullptr) return nullptr;
     string_item->mark_result_as_const();
@@ -2901,7 +2901,7 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
     if (!arg->may_evaluate_const(&thd)) {
       continue;
     }
-    auto *const conv = arg->convert_charset(&thd, coll.collation);
+    auto *const conv = arg->convert_charset(thd, coll.collation);
     if (conv == nullptr) return true;
 
     assert(conv->fixed);

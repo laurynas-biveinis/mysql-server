@@ -3351,7 +3351,7 @@ class Item : public Parse_tree_node {
     @returns pointer to new Item containing converted character string
              = NULL: If conversion failed
   */
-  Item *convert_charset(THD *thd, const CHARSET_INFO *tocs,
+  Item *convert_charset(THD &thd, const CHARSET_INFO *tocs,
                         bool ignore_errors = false);
 
   /**

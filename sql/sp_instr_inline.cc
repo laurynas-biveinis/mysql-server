@@ -734,7 +734,7 @@ class sp_inline_instr_freturn : public sp_inline_instr {
             return_type == MYSQL_TYPE_STRING || return_type == MYSQL_TYPE_SET ||
             return_type == MYSQL_TYPE_ENUM) {
           ret_converted =
-              ret->convert_charset(thd, m_return_field_def->charset);
+              ret->convert_charset(*thd, m_return_field_def->charset);
         }
       }
       if (ret_converted == nullptr) {
