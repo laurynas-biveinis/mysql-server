@@ -170,30 +170,30 @@ class Rollback_guard {
 };
 
 template <typename DISABLE_ROLLBACK>
-bool complete_stmt(THD *thd, handlerton *hton, DISABLE_ROLLBACK &&dr,
+bool complete_stmt(THD &thd, handlerton *hton, DISABLE_ROLLBACK &&dr,
                    bool using_trans = true, bool dont_write_to_binlog = false) {
   if (!dont_write_to_binlog)
-    if (write_bin_log(*thd, false, thd->query().str, thd->query().length,
+    if (write_bin_log(thd, false, thd.query().str, thd.query().length,
                       using_trans && ddl_is_atomic(hton))) {
       return true;
     }
 
   /* Commit the statement and call storage engine's post-DDL hook. */
-  if (trans_commit_stmt(*thd) || trans_commit(*thd)) {
+  if (trans_commit_stmt(thd) || trans_commit(thd)) {
     return true;
   }
 
   dr();
 
   if (hton && ddl_is_atomic(hton) && hton->post_ddl) {
-    hton->post_ddl(thd);
+    hton->post_ddl(&thd);
   }
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
-bool lock_rec(THD *thd, MDL_request_list *rlst, const LEX_STRING &tsp) {
+bool lock_rec(THD &thd, MDL_request_list *rlst, const LEX_STRING &tsp) {
   if (validate_tspnamelen(tsp)) {
     return true;
   }
@@ -213,20 +213,20 @@ bool lock_rec(THD *thd, MDL_request_list *rlst, const LEX_STRING &tsp) {
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
   rlst->push_front(&backup_lock_request);
 
-  if (thd->mdl_context.acquire_locks(rlst, thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(rlst, thd.variables.lock_wait_timeout))
     return true;
 
   /*
     Now when we have protection against concurrent change of read_only
     option we can safely re-check its value.
   */
-  if (check_readonly(*thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   return false;
 }
 
 template <typename... Names>
-bool lock_rec(THD *thd, MDL_request_list *rlst, const LEX_STRING &tsp,
+bool lock_rec(THD &thd, MDL_request_list *rlst, const LEX_STRING &tsp,
               Names... names) {
   if (validate_tspnamelen(tsp)) {
     return true;
@@ -239,14 +239,14 @@ bool lock_rec(THD *thd, MDL_request_list *rlst, const LEX_STRING &tsp,
 }
 
 template <typename... Names>
-bool lock_tablespace_names(THD *thd, Names... names) {
+bool lock_tablespace_names(THD &thd, Names... names) {
   MDL_request_list mdl_requests;
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
-  if (thd->global_read_lock.can_acquire_protection()) {
+  if (thd.global_read_lock.can_acquire_protection()) {
     return true;
   }
 
@@ -256,9 +256,9 @@ bool lock_tablespace_names(THD *thd, Names... names) {
 
   size_t nts = sizeof...(names);
   if (nts == 1) {
-    DEBUG_SYNC(thd, "after_wait_locked_tablespace_name");
+    DEBUG_SYNC(&thd, "after_wait_locked_tablespace_name");
   } else {
-    DEBUG_SYNC(thd, "after_wait_locked_tablespace_name_for_table");
+    DEBUG_SYNC(&thd, "after_wait_locked_tablespace_name_for_table");
   }
   return false;
 }
@@ -474,7 +474,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(CREATE_TABLESPACE, m_tablespace_name.str,
                                hton) ||
-      lock_tablespace_names(thd, m_tablespace_name)) {
+      lock_tablespace_names(*thd, m_tablespace_name)) {
     return true;
   }
 
@@ -648,7 +648,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -665,7 +665,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
     return true;
   }
 
-  if (lock_tablespace_names(thd, m_tablespace_name)) {
+  if (lock_tablespace_names(*thd, m_tablespace_name)) {
     return true;
   }
 
@@ -751,7 +751,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
 
@@ -931,7 +931,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     return true;
   }
 
-  if (lock_tablespace_names(thd, m_tablespace_name)) {
+  if (lock_tablespace_names(*thd, m_tablespace_name)) {
     return true;
   }
 
@@ -1052,7 +1052,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     return true;
   }
 
-  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
 
@@ -1071,7 +1071,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
     return true;
   }
 
-  if (lock_tablespace_names(thd, m_tablespace_name)) {
+  if (lock_tablespace_names(*thd, m_tablespace_name)) {
     return true;
   }
 
@@ -1144,7 +1144,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
     return true;
   }
 
-  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -1162,7 +1162,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     return true;
   }
 
-  if (lock_tablespace_names(thd, m_tablespace_name)) {
+  if (lock_tablespace_names(*thd, m_tablespace_name)) {
     return true;
   }
 
@@ -1228,7 +1228,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -1249,7 +1249,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   // object first, so that we can get the engine name.
 
   // Lock both tablespace names in one go
-  if (lock_tablespace_names(thd, m_tablespace_name, m_new_name)) {
+  if (lock_tablespace_names(*thd, m_tablespace_name, m_new_name)) {
     return true;
   }
   dd::cache::Dictionary_client *dc = thd->dd_client();
@@ -1370,7 +1370,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
     return true;
   });
 
-  if (complete_stmt(thd, hton, [&]() {
+  if (complete_stmt(*thd, hton, [&]() {
         rollback_on_return.disable();
         compensate_grd.release();
       })) {
@@ -1405,7 +1405,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(CREATE_UNDO_TABLESPACE,
                                m_undo_tablespace_name.str, hton) ||
-      lock_tablespace_names(thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
     return true;
   }
 
@@ -1508,7 +1508,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
   }
 
   if (complete_stmt(
-          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1550,7 +1550,7 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(ALTER_UNDO_TABLESPACE,
                                m_undo_tablespace_name.str, hton) ||
-      lock_tablespace_names(thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
     return true;
   }
 
@@ -1606,7 +1606,7 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   }
 
   if (complete_stmt(
-          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1647,7 +1647,7 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
   */
   if (validate_tablespace_name(DROP_UNDO_TABLESPACE, m_undo_tablespace_name.str,
                                hton) ||
-      lock_tablespace_names(thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
     return true;
   }
 
@@ -1709,7 +1709,7 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
   }
 
   if (complete_stmt(
-          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1742,7 +1742,7 @@ bool Sql_cmd_logfile_group::execute(THD *thd) {
   }
 
   // Lock tablespace(since the logfile group is stored as such)
-  if (lock_tablespace_names(thd, m_logfile_group_name)) {
+  if (lock_tablespace_names(*thd, m_logfile_group_name)) {
     return true;
   }
 
@@ -1761,7 +1761,7 @@ bool Sql_cmd_logfile_group::execute(THD *thd) {
   // -> turn off "using_trans"
   const bool using_trans = false;
   if (complete_stmt(
-          thd, hton, [&]() { rollback_on_return.disable(); }, using_trans)) {
+          *thd, hton, [&]() { rollback_on_return.disable(); }, using_trans)) {
     return true;
   }
   return false;
