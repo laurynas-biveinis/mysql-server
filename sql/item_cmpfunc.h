@@ -2489,7 +2489,7 @@ class Item_func_like final : public Item_bool_func2 {
   bool escape_is_const = false;
   /// Tells if the escape clause has been evaluated.
   bool escape_evaluated = false;
-  bool eval_escape_clause(THD *thd);
+  bool eval_escape_clause(THD &thd);
   /// The escape character (0 if no escape character).
   int m_escape;
 

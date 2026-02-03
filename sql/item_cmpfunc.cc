@@ -849,7 +849,7 @@ bool Item_func_like::resolve_type(THD *thd) {
   if (!escape_was_used_in_parsing() || args[2]->const_item()) {
     escape_is_const = true;
     if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
-      if (eval_escape_clause(thd)) return true;
+      if (eval_escape_clause(*thd)) return true;
       if (check_covering_prefix_keys(thd)) return true;
     }
   }
@@ -6813,7 +6813,7 @@ float Item_func_like::get_filtering_effect(THD *thd, table_map filter_for_table,
 longlong Item_func_like::val_int() {
   assert(fixed);
 
-  if (!escape_evaluated && eval_escape_clause(current_thd)) return error_int();
+  if (!escape_evaluated && eval_escape_clause(*current_thd)) return error_int();
 
   const CHARSET_INFO *cs = cmp.cmp_collation.collation;
 
@@ -6915,12 +6915,12 @@ void Item_func_like::cleanup() {
   @param thd  thread handler
   @return false on success, true on failure
  */
-bool Item_func_like::eval_escape_clause(THD *thd) {
+bool Item_func_like::eval_escape_clause(THD &thd) {
   assert(!escape_evaluated);
   escape_evaluated = true;
 
   const bool no_backslash_escapes =
-      thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES;
+      thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES;
 
   // No ESCAPE clause is specified. The default escape character is backslash,
   // unless NO_BACKSLASH_ESCAPES mode is enabled.
@@ -6932,7 +6932,7 @@ bool Item_func_like::eval_escape_clause(THD *thd) {
   Item *escape_item = args[2];
   String buf;
   const String *escape_str = escape_item->val_str(&buf);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   // Use backslash as escape character if the escape clause evaluates to NULL.
   // (For backward compatibility. The SQL standard says the LIKE expression
