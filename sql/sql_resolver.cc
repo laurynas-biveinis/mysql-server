@@ -6661,7 +6661,7 @@ bool Query_block::replace_item_in_expression(Item **expr, bool was_hidden,
   @param[out] break_off  set to true of transformation could not be performed
   @returns               true on error
 */
-bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
+bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
   // Collect all aggregates, and add them to our new select list
   Item_sum::Collect_grouped_aggregate_info aggregates(this);
 
@@ -6682,10 +6682,10 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
   Table_ref *tl = nullptr;
   Query_block *new_derived = nullptr;
   List<Item> item_fields_or_view_refs;
-  Mem_root_array<Item_view_ref *> unique_view_refs(thd->mem_root);
-  mem_root_unordered_map<Field *, Item_field *> unique_fields(thd->mem_root);
+  Mem_root_array<Item_view_ref *> unique_view_refs(thd.mem_root);
+  mem_root_unordered_map<Field *, Item_field *> unique_fields(thd.mem_root);
   mem_root_unordered_map<Field *, Item_field *> unique_default_values(
-      thd->mem_root);
+      thd.mem_root);
   mem_root_unordered_map<Field *, Item_field *> *field_classes[] = {
       &unique_default_values, &unique_fields};
 
@@ -6718,17 +6718,17 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     resolve_placeholder_tables below, we can go back and modify the references
     at this level.
   */
-  mem_root_unordered_map<Item **, bool> contrib_exprs(thd->mem_root);
+  mem_root_unordered_map<Item **, bool> contrib_exprs(thd.mem_root);
 
   // We want permanent changes
   {
-    Prepared_stmt_arena_holder ps_arena_holder(thd);
+    Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
     Query_expression *const old_slave = slave;
     slave = nullptr;
     // The new derived table takes over WHERE and HAVING from this query block
     Query_expression *new_slu = parent_lex->create_query_expr_and_block(
-        thd, this, m_where_cond, m_having_cond, CTX_DERIVED);
+        &thd, this, m_where_cond, m_having_cond, CTX_DERIVED);
     if (new_slu == nullptr) return true;
     new_derived = new_slu->first_query_block();
 
@@ -6794,10 +6794,10 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     leaf_tables = nullptr;
     leaf_table_count = 0;
     // Add the derived table to this query block's FROM list
-    tl = synthesize_derived(thd, new_slu, nullptr, false, false);
+    tl = synthesize_derived(&thd, new_slu, nullptr, false, false);
     if (tl == nullptr) return true;
 
-    if (!(tl->derived_result = new (thd->mem_root) Query_result_union()))
+    if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
       return true; /* purecov: inspected */
     new_slu->set_query_result(tl->derived_result);
 
@@ -6829,7 +6829,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
 
     // Collect all query expressions in a container first, since we cannot rely
     // on old_slave's ::next pointer chain once we start inserting them.
-    Mem_root_array<Query_expression *> old_slaves(thd->mem_root);
+    Mem_root_array<Query_expression *> old_slaves(thd.mem_root);
     for (Query_expression *cand = old_slave; cand != nullptr;
          cand = cand->next) {
       old_slaves.push_back(cand);
@@ -6949,11 +6949,11 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
         add_item_to_list() below resets this property and will be later restored
         by replace_item_view_ref().
       */
-      Item_view_ref *vr_copy = new (thd->mem_root)
+      Item_view_ref *vr_copy = new (thd.mem_root)
           Item_view_ref(vr->context, vr->ref_pointer(), vr->original_db_name(),
                         vr->original_table_name(), vr->original_table_name(),
                         vr->item_name.ptr(), vr->m_table_ref);
-      if (baptize_item(*thd, vr_copy, &field_no)) return true;
+      if (baptize_item(thd, vr_copy, &field_no)) return true;
       if (new_derived->add_item_to_list(vr_copy)) return true;
       if (update_context_to_derived(vr_copy, new_derived)) return true;
       vr->depended_from = nullptr;
@@ -6963,7 +6963,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       for (auto pair : *field_class) {
         Item_field *f = pair.second;
         Item_field *der_field = f->type() != Item::DEFAULT_VALUE_ITEM
-                                    ? new (thd->mem_root) Item_field(f->field)
+                                    ? new (thd.mem_root) Item_field(f->field)
                                     : f;
         if (der_field == nullptr) return true;
 
@@ -6973,12 +6973,12 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
           // protect it likewise in new_derived, lest we get a
           // ER_MIX_OF_GROUP_FUNC_AND_FIELDS_V2. If not, we let the check
           // proceed, i.e. we do not add ANY_VALUE for the column.
-          sl_item = new (thd->mem_root) Item_func_any_value(der_field);
+          sl_item = new (thd.mem_root) Item_func_any_value(der_field);
           if (sl_item == nullptr) return true;
-          if (sl_item->fix_fields(thd, &sl_item)) return true;
+          if (sl_item->fix_fields(&thd, &sl_item)) return true;
         }
         if (new_derived->add_item_to_list(sl_item)) return true;
-        if (baptize_item(*thd, sl_item, &field_no)) return true;
+        if (baptize_item(thd, sl_item, &field_no)) return true;
         if (update_context_to_derived(sl_item, new_derived)) return true;
         f->depended_from = nullptr;
       }
@@ -6986,17 +6986,17 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
 
     new_derived->original_tables_map = original_tables_map;
     if (new_derived->has_sj_candidates() &&
-        new_derived->flatten_subqueries(*thd))
+        new_derived->flatten_subqueries(thd))
       return true;
 
-    if (setup_tables(*thd, get_table_list(), false)) return true;
+    if (setup_tables(thd, get_table_list(), false)) return true;
   }  // Prepared_stmt_arena_holder scope
 
   // Resolving the new derived table needs normal arena
-  if (resolve_placeholder_tables(*thd, true)) return true;
+  if (resolve_placeholder_tables(thd, true)) return true;
 
   {
-    Prepared_stmt_arena_holder ps_arena_holder(thd);
+    Prepared_stmt_arena_holder ps_arena_holder(&thd);
     assert(tl->table != nullptr);
 
     /*
@@ -7030,7 +7030,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
     */
     Field **field_ptr = tl->table->field;
     for (Item_sum *agg : aggregates.list) {
-      Item_field *replaces_agg = new (thd->mem_root) Item_field(*field_ptr);
+      Item_field *replaces_agg = new (thd.mem_root) Item_field(*field_ptr);
       if (replaces_agg == nullptr) return true;
 
       // So we can re-bind this field in EXECUTE phase of prepared statement
@@ -7090,7 +7090,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       Remove any moved aggregates from top query block that did not get
       replaced above.
     */
-    if (remove_aggregates(*thd, new_derived)) return true;
+    if (remove_aggregates(thd, new_derived)) return true;
 
     // field_ptr now points to the first of any view references added to the
     // select list of the derived table's query block. We now create new fields
@@ -7111,7 +7111,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       // this block which will point to the corresponding fields moved to the
       // derived table and then we substitute the new fields for the old ones.
       for (auto pair : *field_class) {
-        auto replaces_field = new (thd->mem_root) Item_field(*field_ptr);
+        auto replaces_field = new (thd.mem_root) Item_field(*field_ptr);
         if (replaces_field == nullptr) return true;
 
         // We can update context of the field moved into the derived table
@@ -7127,7 +7127,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
           // both hidden and visible if the field replaces two different
           // expressions in the transforming query block.
           if (was_hidden) {
-            auto hidden_field = new (thd->mem_root) Item_field(*field_ptr);
+            auto hidden_field = new (thd.mem_root) Item_field(*field_ptr);
             if (hidden_field == nullptr) return true;
             hidden_field->item_name.set(pair.second->orig_name.ptr());
             pair.second->context = &new_derived->context;
@@ -7146,10 +7146,10 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       }
     }
 
-    OPT_TRACE_TRANSFORM(&thd->opt_trace, trace_wrapper, trace_object,
+    OPT_TRACE_TRANSFORM(&thd.opt_trace, trace_wrapper, trace_object,
                         select_number, "grouped subquery",
                         "subquery over grouped derived table");
-    opt_trace_print_expanded_query(thd, this, &trace_object);
+    opt_trace_print_expanded_query(&thd, this, &trace_object);
   }  // Prepared_stmt_arena_holder scope
   return false;
 }
@@ -8922,7 +8922,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
         scalar subqueries to other derived tables.
       */
       bool break_off = false;
-      if (transform_grouped_to_derived(thd, &break_off)) return true;
+      if (transform_grouped_to_derived(*thd, &break_off)) return true;
       if (break_off) return false;  // skip transformation
     }
   }
