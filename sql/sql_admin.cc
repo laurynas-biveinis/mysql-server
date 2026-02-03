@@ -1895,7 +1895,7 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // dictionary. We rollback any modifications to the histograms and request
   // that the share is re-initialized to ensure that the histograms on the share
   // accurately reflect the dictionary.
-  if (histograms::update_share_histograms(thd, table) ||
+  if (histograms::update_share_histograms(*thd, table) ||
       trans_commit_stmt(*thd) || trans_commit(*thd)) {
     tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
                      false);

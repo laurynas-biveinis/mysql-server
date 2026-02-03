@@ -817,7 +817,7 @@ bool auto_update_table_histograms(THD &thd, Table_ref *table);
   @return False on success. Returns true if an error occurred in which case the
   TABLE_SHARE will not have been updated.
 */
-bool update_share_histograms(THD *thd, Table_ref *table);
+bool update_share_histograms(THD &thd, Table_ref *table);
 
 /**
   Updates existing histograms on a table that were specified with the AUTO

@@ -1536,14 +1536,13 @@ bool update_histograms(THD &thd, Table_ref *table,
   return false;
 }
 
-bool update_share_histograms(THD *thd, Table_ref *table) {
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+bool update_share_histograms(THD &thd, Table_ref *table) {
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::TABLE, table->db, table->table_name, MDL_SHARED_READ));
   assert(table->table != nullptr);
 
   TABLE_SHARE *share = table->table->s;
-  Table_histograms *table_histograms =
-      Table_histograms::create(key_memory_table_share);
+  auto *table_histograms = Table_histograms::create(key_memory_table_share);
   if (table_histograms == nullptr) return true;
   auto table_histograms_guard =
       create_scope_guard([table_histograms]() { table_histograms->destroy(); });
@@ -1555,7 +1554,7 @@ bool update_share_histograms(THD *thd, Table_ref *table) {
     if (field->is_hidden_by_system()) continue;
 
     const histograms::Histogram *histogram = nullptr;
-    if (histograms::find_histogram(*thd, table->db, table->table_name,
+    if (histograms::find_histogram(thd, table->db, table->table_name,
                                     field->field_name, &histogram)) {
       return true;
     }
@@ -1691,7 +1690,7 @@ bool auto_update_table_histograms(THD &thd, Table_ref *table) {
 
   results_map results;  // Not used here.
   return update_histograms(thd, table, &settings, results) ||
-         update_share_histograms(&thd, table);
+         update_share_histograms(thd, table);
 }
 
 static loglevel log_level(const Sql_condition *condition) {
@@ -1924,7 +1923,7 @@ bool auto_update_table_histograms_from_background_thread(
   results_map results;  // Not used here.
   if (update_histograms(*thd, &table, &settings, results)) return true;
 
-  if (histograms::update_share_histograms(thd, &table) ||
+  if (histograms::update_share_histograms(*thd, &table) ||
       trans_commit_stmt(*thd) || trans_commit(*thd)) {
     // Something went wrong when trying to update the table share with the new
     // histograms or when committing the modifications to the histograms to the
