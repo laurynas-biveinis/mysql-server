@@ -1213,7 +1213,7 @@ end:
   }
 
   if (save_sctx) {
-    event_sctx.restore_security_context(&thd, save_sctx);
+    event_sctx.restore_security_context(thd, save_sctx);
     /* Restore the original values in THD */
     set_system_user_flag(thd);
     set_connection_admin_flag(thd);

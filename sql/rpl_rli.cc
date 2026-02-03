@@ -3442,7 +3442,7 @@ Applier_security_context_guard::~Applier_security_context_guard() {
 
   if (this->m_previous != nullptr && this->m_previous != this->m_current)
     this->m_applier_security_ctx.restore_security_context(
-        const_cast<THD *>(this->m_thd), this->m_previous);
+        *const_cast<THD *>(this->m_thd), this->m_previous);
 }
 
 bool Applier_security_context_guard::skip_priv_checks() const {

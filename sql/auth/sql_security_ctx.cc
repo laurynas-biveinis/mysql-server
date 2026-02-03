@@ -305,9 +305,9 @@ bool Security_context::change_security_context(
   return false;
 }
 
-void Security_context::restore_security_context(THD *thd,
+void Security_context::restore_security_context(THD &thd,
                                                 Security_context *backup) {
-  if (backup) thd->set_security_context(backup);
+  if (backup) thd.set_security_context(backup);
 }
 
 bool Security_context::user_matches(Security_context *them) {

@@ -2971,7 +2971,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   */
   if (restore_backup_context) {
     assert(thd.slave_thread == 1);
-    thd.security_context()->restore_security_context(&thd, backup);
+    thd.security_context()->restore_security_context(thd, backup);
   }
 }
 

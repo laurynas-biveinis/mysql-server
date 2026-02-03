@@ -2660,7 +2660,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
              thd.security_context()->priv_user().str,
              thd.security_context()->host_or_ip().str, table_name.str);
 
-    m_security_ctx.restore_security_context(&thd, save_ctx);
+    m_security_ctx.restore_security_context(thd, save_ctx);
     return true;
   }
   /*
@@ -2698,7 +2698,7 @@ bool sp_head::execute_trigger(THD &thd, const LEX_CSTRING &db_name,
 err_with_cleanup:
   thd.swap_query_arena(backup_arena, &call_arena);
 
-  m_security_ctx.restore_security_context(&thd, save_ctx);
+  m_security_ctx.restore_security_context(thd, save_ctx);
 
   if (trigger_runtime_ctx != nullptr) ::destroy_at(trigger_runtime_ctx);
   call_arena.free_items();
@@ -2947,7 +2947,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
     }
   }
 
-  m_security_ctx.restore_security_context(&thd, save_security_ctx);
+  m_security_ctx.restore_security_context(thd, save_security_ctx);
 
 err_with_cleanup:
   if (func_runtime_ctx != nullptr) ::destroy_at(func_runtime_ctx);
@@ -3178,7 +3178,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
   }
 
   if (save_security_ctx)
-    m_security_ctx.restore_security_context(&thd, save_security_ctx);
+    m_security_ctx.restore_security_context(thd, save_security_ctx);
 
   if (sp_runtime_ctx_saved == nullptr && parent_sp_runtime_ctx != nullptr)
     ::destroy_at(parent_sp_runtime_ctx);
@@ -3693,7 +3693,7 @@ bool sp_head::set_security_ctx(THD &thd, Security_context **save_ctx) {
   if (*save_ctx &&
       check_routine_access(thd, EXECUTE_ACL, m_db.str, m_name.str,
                            enum_sp_type_to_acl_type(m_type), false)) {
-    m_security_ctx.restore_security_context(&thd, *save_ctx);
+    m_security_ctx.restore_security_context(thd, *save_ctx);
     *save_ctx = nullptr;
     return true;
   }

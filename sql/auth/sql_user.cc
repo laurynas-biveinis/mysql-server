@@ -3440,14 +3440,14 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
       to work
     */
     auto *current_sctx = thd.security_context();
-    current_sctx->restore_security_context(&thd, orig_sctx.get());
+    current_sctx->restore_security_context(thd, orig_sctx.get());
 
     result =
         log_and_commit_acl_ddl(thd, transactional_tables, nullptr, nullptr,
                                false, true, &modified_user_lock_state_list);
 
     /* Restore the updated security context */
-    current_sctx->restore_security_context(&thd, current_sctx);
+    current_sctx->restore_security_context(thd, current_sctx);
 
     /* Notify audit plugin. We will ignore the return value. */
     LEX_USER *user_from, *user_to;

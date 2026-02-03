@@ -293,7 +293,7 @@ class Grant_validator {
 */
 Grant_validator::~Grant_validator() {
   if (m_restore)
-    m_thd->security_context()->restore_security_context(m_thd, m_backup);
+    m_thd->security_context()->restore_security_context(*m_thd, m_backup);
 }
 
 /**
@@ -305,7 +305,7 @@ bool Grant_validator::mask_and_return_error() {
   DBUG_TRACE;
   /* Restore security context */
   if (m_restore)
-    m_thd->security_context()->restore_security_context(m_thd, m_backup);
+    m_thd->security_context()->restore_security_context(*m_thd, m_backup);
   m_restore = false;
   /*
     Any error set before this point may potentially give away

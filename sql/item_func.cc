@@ -8709,7 +8709,7 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
     if (m_sp->set_security_ctx(*thd, &save_security_context)) {
       return true;
     }
-    m_sp->m_security_ctx.restore_security_context(thd, save_security_context);
+    m_sp->m_security_ctx.restore_security_context(*thd, save_security_context);
   }
 
   /*
