@@ -7386,7 +7386,7 @@ bool Query_block::nest_derived(THD *thd, Item *join_cond,
   derived_table->join_list = &jlist;
   derived_table->embedding = copy_list[idx]->embedding;
 
-  if (nest_join(thd, this, copy_list[idx]->embedding, &jlist, idx + 1,
+  if (nest_join(*thd, this, copy_list[idx]->embedding, &jlist, idx + 1,
                 "(nest_join)") == nullptr)
     return true;
 

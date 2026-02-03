@@ -5249,7 +5249,7 @@ bool accept_for_order(SQL_I_List<ORDER> orders, Select_lex_visitor *visitor);
 bool accept_table(Table_ref *t, Select_lex_visitor *visitor);
 bool accept_for_join(mem_root_deque<Table_ref *> *tables,
                      Select_lex_visitor *visitor);
-Table_ref *nest_join(THD *thd, Query_block *select, Table_ref *embedding,
+Table_ref *nest_join(THD &thd, Query_block *select, Table_ref *embedding,
                      mem_root_deque<Table_ref *> *jlist, size_t table_cnt,
                      const char *legend);
 

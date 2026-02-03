@@ -6349,12 +6349,12 @@ Table_ref *Query_block::end_nested_join() {
 /**
   Plumbing for nest_last_join, q.v.
 */
-Table_ref *nest_join(THD *thd, Query_block *select, Table_ref *embedding,
+Table_ref *nest_join(THD &thd, Query_block *select, Table_ref *embedding,
                      mem_root_deque<Table_ref *> *jlist, size_t table_cnt,
                      const char *legend) {
   DBUG_TRACE;
 
-  Table_ref *const ptr = Table_ref::new_nested_join(thd->mem_root, legend,
+  Table_ref *const ptr = Table_ref::new_nested_join(thd.mem_root, legend,
                                                     embedding, jlist, select);
   if (ptr == nullptr) return nullptr;
 
@@ -6390,7 +6390,7 @@ Table_ref *nest_join(THD *thd, Query_block *select, Table_ref *embedding,
 */
 
 Table_ref *Query_block::nest_last_join(THD *thd, size_t table_cnt) {
-  return nest_join(thd, this, embedding, m_current_table_nest, table_cnt,
+  return nest_join(*thd, this, embedding, m_current_table_nest, table_cnt,
                    "(nest_last_join)");
 }
 
