@@ -4923,7 +4923,7 @@ end:
   // execute and hence not open a new transaction.
   if (!thd->is_slave_error &&
       (thd->variables.option_bits & OPTION_BEGIN) == 0 &&
-      !is_already_logged_transaction(thd)) {
+      !is_already_logged_transaction(*thd)) {
     mysql_bin_log.gtid_end_transaction(*thd);
   }
 

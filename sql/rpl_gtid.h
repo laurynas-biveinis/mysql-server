@@ -4201,7 +4201,7 @@ enum enum_gtid_statement_status {
   @retval true   Transaction was already logged.
   @retval false  Transaction must be executed.
 */
-bool is_already_logged_transaction(const THD *thd);
+bool is_already_logged_transaction(const THD &thd);
 
 /**
   Perform GTID-related checks before executing a statement:

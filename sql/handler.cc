@@ -1716,7 +1716,7 @@ int ha_commit_trans(THD &thd, bool all, bool ignore_global_read_lock) {
 #ifndef NDEBUG
   bool transaction_to_skip = false;
   DBUG_EXECUTE_IF("replica_crash_after_commit", {
-    transaction_to_skip = is_already_logged_transaction(&thd);
+    transaction_to_skip = is_already_logged_transaction(thd);
   });
 #endif  // NDEBUG
   auto ha_info = trn_ctx->ha_trx_info(trx_scope);

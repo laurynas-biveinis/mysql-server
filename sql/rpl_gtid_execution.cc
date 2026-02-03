@@ -329,26 +329,26 @@ int gtid_acquire_ownership_multiple(THD &thd) {
 }
 #endif
 
-bool is_already_logged_transaction(const THD *thd) {
+bool is_already_logged_transaction(const THD &thd) {
   DBUG_TRACE;
 
-  const Gtid_specification *gtid_next = &thd->variables.gtid_next;
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+  const auto *gtid_next = &thd.variables.gtid_next;
+  const auto *gtid_next_list = thd.get_gtid_next_list_const();
 
   if (gtid_next_list == nullptr) {
     if (gtid_next->type == ASSIGNED_GTID) {
-      if (thd->owned_gtid.sidno == 0)
+      if (thd.owned_gtid.sidno == 0)
         return true;
       else
-        assert(thd->owned_gtid.equals(gtid_next->gtid));
+        assert(thd.owned_gtid.equals(gtid_next->gtid));
     } else
-      assert(thd->owned_gtid.sidno == 0 ||
-             thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS);
+      assert(thd.owned_gtid.sidno == 0 ||
+             thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS);
   } else {
 #ifdef HAVE_GTID_NEXT_LIST
     if (gtid_next->type == ASSIGNED_GTID) {
       assert(gtid_next_list->contains_gtid(gtid_next->gtid));
-      if (!thd->owned_gtid_set.contains_gtid(gtid_next->gtid)) return true;
+      if (!thd.owned_gtid_set.contains_gtid(gtid_next->gtid)) return true;
     }
 #else
     assert(0); /*NOTREACHED*/
@@ -541,7 +541,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
                       gtid_next_list, gtid_next->type, thd->owned_gtid.sidno,
                       thd->owned_gtid.gno, thd->thread_id()));
 
-  const bool skip_transaction = is_already_logged_transaction(thd);
+  const bool skip_transaction = is_already_logged_transaction(*thd);
   if (gtid_next_list == nullptr) {
     if (skip_transaction) {
       skip_statement(*thd);
