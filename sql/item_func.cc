@@ -9920,7 +9920,7 @@ void retrieve_tablespace_statistics(THD &thd, Item **args, bool *null_value) {
 
   // Read the statistic value from cache.
   if (thd.lex->m_IS_tablespace_stats.read_stat(
-          &thd, *tablespace_name_ptr, *file_name_ptr, *engine_name_ptr,
+          thd, *tablespace_name_ptr, *file_name_ptr, *engine_name_ptr,
           (ts_se_private_data_ptr ? ts_se_private_data_ptr->c_ptr_safe()
                                   : nullptr)))
     *null_value = true;

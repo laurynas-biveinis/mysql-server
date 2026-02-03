@@ -137,7 +137,7 @@ void Tablespace_statistics::get_stat(enum_tablespace_stats_type stype,
   Read dynamic table statistics from SE OR by reading cached statistics
   from Query_block.
 */
-bool Tablespace_statistics::read_stat(THD *thd,
+bool Tablespace_statistics::read_stat(THD &thd,
                                       const String &tablespace_name_ptr,
                                       const String &file_name_ptr,
                                       const String &engine_name_ptr,
@@ -162,21 +162,21 @@ bool Tablespace_statistics::read_stat(THD *thd,
   // Diagnostics_area, so "useful warnings" get rejected. In order to avoid
   // that problem we create a Diagnostics_area instance, which is capable of
   // storing "unlimited" number of warnings.
-  Diagnostics_area *da = thd->get_stmt_da();
+  auto *da = thd.get_stmt_da();
   Diagnostics_area tmp_da(true);
 
   // Don't copy existing conditions from the old DA so we don't get them twice
   // when we call copy_non_errors_from_da below.
-  thd->push_diagnostics_area(&tmp_da, false);
+  thd.push_diagnostics_area(&tmp_da, false);
   error = read_stat_from_SE(thd, tablespace_name_ptr, file_name_ptr,
                             engine_name_ptr, ts_se_private_data);
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   // Pass an error if any.
-  if (!thd->is_error() && tmp_da.is_error()) {
+  if (!thd.is_error() && tmp_da.is_error()) {
     da->set_error_status(tmp_da.mysql_errno(), tmp_da.message_text(),
                          tmp_da.returned_sqlstate());
-    da->push_warning(thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
+    da->push_warning(&thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
                      Sql_condition::SL_ERROR, tmp_da.message_text());
   }
 
@@ -184,13 +184,13 @@ bool Tablespace_statistics::read_stat(THD *thd,
   //
   // Filter out warnings with SL_ERROR level, because they
   // correspond to the errors which were filtered out in fill_table().
-  da->copy_non_errors_from_da(thd, &tmp_da);
+  da->copy_non_errors_from_da(&thd, &tmp_da);
 
   return error;
 }
 
 // Fetch stats from SE
-bool Tablespace_statistics::read_stat_from_SE(THD *thd,
+bool Tablespace_statistics::read_stat_from_SE(THD &thd,
                                               const String &tablespace_name_ptr,
                                               const String &file_name_ptr,
                                               const String &engine_name_ptr,
@@ -209,13 +209,13 @@ bool Tablespace_statistics::read_stat_from_SE(THD *thd,
 
   // Push deadlock error handler
   bool error = false;
-  Info_schema_error_handler info_schema_error_handler(*thd,
+  Info_schema_error_handler info_schema_error_handler(thd,
                                                       &tablespace_name_ptr);
-  thd->push_internal_handler(&info_schema_error_handler);
+  thd.push_internal_handler(&info_schema_error_handler);
 
   // Check if engine supports fetching tablespace statistics.
   plugin_ref tmp_plugin = ha_resolve_by_name_raw(
-      thd, lex_cstring_handle(dd::String_type(engine_name_ptr.ptr())));
+      &thd, lex_cstring_handle(dd::String_type(engine_name_ptr.ptr())));
   handlerton *hton = nullptr;
   if (!tmp_plugin) {
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), engine_name_ptr.ptr());
@@ -228,9 +228,9 @@ bool Tablespace_statistics::read_stat_from_SE(THD *thd,
     error = true;
   }
 
-  error = error || thd->mdl_context.acquire_lock(
-                       &mdl_request, thd->variables.lock_wait_timeout);
-  thd->pop_internal_handler();
+  error = error || thd.mdl_context.acquire_lock(
+                       &mdl_request, thd.variables.lock_wait_timeout);
+  thd.pop_internal_handler();
 
   if (!error) {
     // Prepare dd::Properties object for se_private_data and send it to SE.
@@ -249,7 +249,7 @@ bool Tablespace_statistics::read_stat_from_SE(THD *thd,
         *ts_se_private_data_obj.get(), &ha_tablespace_stat);
 
     // Release the lock we got
-    thd->mdl_context.release_lock(mdl_request.ticket);
+    thd.mdl_context.release_lock(mdl_request.ticket);
   }
 
   if (!error) {
@@ -257,11 +257,11 @@ bool Tablespace_statistics::read_stat_from_SE(THD *thd,
     cache_stats(tablespace_name_ptr, file_name_ptr, ha_tablespace_stat);
   }
 
-  if (thd->is_error()) {
-    push_warning(thd, Sql_condition::SL_WARNING,
-                 thd->get_stmt_da()->mysql_errno(),
-                 thd->get_stmt_da()->message_text());
-    thd->clear_error();
+  if (thd.is_error()) {
+    push_warning(&thd, Sql_condition::SL_WARNING,
+                 thd.get_stmt_da()->mysql_errno(),
+                 thd.get_stmt_da()->message_text());
+    thd.clear_error();
     mark_as_error_found(tablespace_name_ptr, file_name_ptr);
   }
 
