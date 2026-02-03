@@ -366,7 +366,7 @@ static bool check_constant_expressions(const mem_root_deque<Item *> &values) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_update::update_single_table(THD *thd) {
+bool Sql_cmd_update::update_single_table(THD &thd) {
   DBUG_TRACE;
 
   myf error_flags = MYF(0); /**< Flag for fatal errors */
@@ -403,17 +403,17 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       has_update_triggers &&
       table->triggers->has_triggers(TRG_EVENT_UPDATE, TRG_ACTION_AFTER);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
 
-  if (unit->set_limit(thd, unit->global_parameters()))
+  if (unit->set_limit(&thd, unit->global_parameters()))
     return true; /* purecov: inspected */
 
   ha_rows limit = unit->select_limit_cnt;
   const bool using_limit = limit != HA_POS_ERROR;
 
-  if (limit == 0 && thd->lex->is_explain()) {
-    Modification_plan plan(thd, MT_UPDATE, table, "LIMIT is zero", true, 0);
-    bool err = explain_single_table_modification(thd, thd, &plan, query_block);
+  if (limit == 0 && thd.lex->is_explain()) {
+    Modification_plan plan(&thd, MT_UPDATE, table, "LIMIT is zero", true, 0);
+    bool err = explain_single_table_modification(&thd, &thd, &plan, query_block);
     return err;
   }
 
@@ -426,13 +426,13 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
                    update_value_list);
   if (update.add_function_default_columns(table, table->write_set)) return true;
 
-  const bool safe_update = thd->variables.option_bits & OPTION_SAFE_UPDATES;
+  const bool safe_update = thd.variables.option_bits & OPTION_SAFE_UPDATES;
 
   assert(!(table->all_partitions_pruned_away || m_empty_query));
 
   Item *conds = nullptr;
   ORDER *order = query_block->order_list.first;
-  if (!no_rows && query_block->get_optimizable_conditions(thd, &conds, nullptr))
+  if (!no_rows && query_block->get_optimizable_conditions(&thd, &conds, nullptr))
     return true; /* purecov: inspected */
 
   /*
@@ -444,7 +444,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     updates are optimized in JOIN::optimize().
   */
   if (conds || order)
-    static_cast<void>(substitute_gc(*thd, query_block, conds, nullptr, order));
+    static_cast<void>(substitute_gc(thd, query_block, conds, nullptr, order));
 
   if (conds != nullptr) {
     if (table_list->check_option) {
@@ -455,22 +455,22 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     }
     COND_EQUAL *cond_equal = nullptr;
     Item::cond_result result;
-    if (optimize_cond(*thd, &conds, &cond_equal,
+    if (optimize_cond(thd, &conds, &cond_equal,
                       query_block->m_current_table_nest, &result))
       return true;
 
     if (result == Item::COND_FALSE) {
       no_rows = true;  // Impossible WHERE
-      if (thd->lex->is_explain()) {
-        Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
+      if (thd.lex->is_explain()) {
+        Modification_plan plan(&thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
     }
     if (conds != nullptr) {
-      conds = substitute_for_best_equal_field(*thd, conds, cond_equal, nullptr);
+      conds = substitute_for_best_equal_field(thd, conds, cond_equal, nullptr);
       if (conds == nullptr) return true;
 
       conds->update_used_tables();
@@ -482,30 +482,30 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     stored programs can be evaluated.
   */
   if (table->part_info && !no_rows) {
-    if (prune_partitions(*thd, table, query_block, conds))
+    if (prune_partitions(thd, table, query_block, conds))
       return true; /* purecov: inspected */
     if (table->all_partitions_pruned_away) {
       no_rows = true;
 
-      if (thd->lex->is_explain()) {
-        Modification_plan plan(thd, MT_UPDATE, table,
+      if (thd.lex->is_explain()) {
+        Modification_plan plan(&thd, MT_UPDATE, table,
                                "No matching rows after partition pruning", true,
                                0);
         bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
-      my_ok(*thd);
+      my_ok(thd);
       return false;
     }
   }
   // Initialize the cost model that will be used for this table
-  table->init_cost_model(thd->cost_model());
+  table->init_cost_model(thd.cost_model());
 
   /* Update the table->file->stats.records number */
   table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
 
-  table->mark_columns_needed_for_update(*thd,
+  table->mark_columns_needed_for_update(thd,
                                         false /*mark_binlog_columns=false*/);
 
   AccessPath *range_scan = nullptr;
@@ -520,38 +520,38 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   });
 
   if (conds &&
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_ENGINE_CONDITION_PUSHDOWN)) {
     table->file->cond_push(conds);
   }
 
   {  // Enter scope for optimizer trace wrapper
-    Opt_trace_object wrapper(&thd->opt_trace);
+    Opt_trace_object wrapper(&thd.opt_trace);
     wrapper.add_utf8_table(update_table_ref);
 
     if (!no_rows && conds != nullptr) {
       Key_map keys_to_use(Key_map::ALL_BITS), needed_reg_dummy;
       MEM_ROOT temp_mem_root(key_memory_test_quick_select_exec,
-                             thd->variables.range_alloc_block_size);
+                             thd.variables.range_alloc_block_size);
       no_rows = test_quick_select(
-                    *thd, thd->mem_root, &temp_mem_root, keys_to_use, 0, 0,
+                    thd, thd.mem_root, &temp_mem_root, keys_to_use, 0, 0,
                     limit, safe_update, ORDER_NOT_RELEVANT, table,
                     /*skip_records_in_range=*/false, conds, &needed_reg_dummy,
                     table->force_index, query_block, &range_scan) < 0;
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
     if (no_rows) {
-      if (thd->lex->is_explain()) {
-        Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
+      if (thd.lex->is_explain()) {
+        Modification_plan plan(&thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
-            explain_single_table_modification(thd, thd, &plan, query_block);
+            explain_single_table_modification(&thd, &thd, &plan, query_block);
         return err;
       }
 
       char buff[MYSQL_ERRMSG_SIZE];
-      snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), 0L, 0L,
-               (long)thd->get_stmt_da()->current_statement_cond_count());
-      my_ok(*thd, 0, 0, buff);
+      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), 0L, 0L,
+               (long)thd.get_stmt_da()->current_statement_cond_count());
+      my_ok(thd, 0, 0, buff);
 
       DBUG_PRINT("info", ("0 records updated"));
       return false;
@@ -560,7 +560,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
   /* If running in safe sql mode, don't allow updates without keys */
   if (table->quick_keys.is_clear_all()) {
-    thd->server_status |= SERVER_QUERY_NO_INDEX_USED;
+    thd.server_status |= SERVER_QUERY_NO_INDEX_USED;
 
     /*
       No safe update error will be returned if:
@@ -572,11 +572,11 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     */
     if (!lex->is_explain() && safe_update && !using_limit) {
       my_error(ER_UPDATE_WITHOUT_KEY_IN_SAFE_MODE, MYF(0),
-               thd->get_stmt_da()->get_first_condition_message());
+               thd.get_stmt_da()->get_first_condition_message());
       return true;
     }
   }
-  if (query_block->has_ft_funcs() && init_ftfuncs(*thd, query_block))
+  if (query_block->has_ft_funcs() && init_ftfuncs(thd, query_block))
     return true; /* purecov: inspected */
 
   if (conds != nullptr) table->update_const_key_parts(conds);
@@ -617,7 +617,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
   const bool using_filesort = order && need_sort;
 
-  table->mark_columns_per_binlog_row_image(*thd);
+  table->mark_columns_per_binlog_row_image(thd);
 
   if (!table_list->is_json_duality_view() &&
       prepare_partial_update(trace, query_block->fields, *update_value_list))
@@ -642,19 +642,19 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       update_table_ref->fetch_number_of_rows();
       rows = table->file->stats.records;
     }
-    DEBUG_SYNC(thd, "before_single_update");
-    Modification_plan plan(thd, MT_UPDATE, table, type, range_scan, conds,
+    DEBUG_SYNC(&thd, "before_single_update");
+    Modification_plan plan(&thd, MT_UPDATE, table, type, range_scan, conds,
                            used_index, limit,
                            (!using_filesort && (used_key_is_modified || order)),
                            using_filesort, used_key_is_modified, rows);
-    DEBUG_SYNC(thd, "planned_single_update");
-    if (thd->lex->is_explain()) {
+    DEBUG_SYNC(&thd, "planned_single_update");
+    if (thd.lex->is_explain()) {
       bool err =
-          explain_single_table_modification(thd, thd, &plan, query_block);
+          explain_single_table_modification(&thd, &thd, &plan, query_block);
       return err;
     }
 
-    if (thd->lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
+    if (thd.lex->is_ignore()) table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
 
     if (used_key_is_modified || order) {
       /*
@@ -669,30 +669,30 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           to update
           NOTE: filesort will call table->prepare_for_position()
         */
-        JOIN join(*thd, query_block);  // Only for holding examined_rows.
+        JOIN join(thd, query_block);  // Only for holding examined_rows.
         AccessPath *path = create_table_access_path(
-            *thd, table, range_scan, /*table_ref=*/nullptr,
+            thd, table, range_scan, /*table_ref=*/nullptr,
             /*position=*/nullptr, /*count_examined_rows=*/true);
 
         if (conds != nullptr) {
-          path = NewFilterAccessPath(*thd, path, conds);
+          path = NewFilterAccessPath(thd, path, conds);
         }
 
         // Force filesort to sort by position.
-        fsort.reset(new (thd->mem_root) Filesort(
-            thd, {table}, /*keep_buffers=*/false, order, limit,
+        fsort.reset(new (thd.mem_root) Filesort(
+            &thd, {table}, /*keep_buffers=*/false, order, limit,
             /*remove_duplicates=*/false,
             /*force_sort_rowids=*/true, /*unwrap_rollup=*/false));
-        path = NewSortAccessPath(*thd, path, fsort.get(), order,
+        path = NewSortAccessPath(thd, path, fsort.get(), order,
                                  /*count_examined_rows=*/false);
         iterator = CreateIteratorFromAccessPath(
-            *thd, path, &join, /*eligible_for_batch_mode=*/true);
+            thd, path, &join, /*eligible_for_batch_mode=*/true);
         // Prevent cleanup in JOIN::destroy() and in the cleanup condition
         // guard, to avoid double-destroy of the SortingIterator.
         table->sorting_iterator = nullptr;
 
         if (iterator == nullptr || iterator->Init()) return true;
-        thd->inc_examined_row_count(join.examined_rows);
+        thd.inc_examined_row_count(join.examined_rows);
 
         /*
           Filesort has already found and selected the rows we want to update,
@@ -736,19 +736,19 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
         AccessPath *path;
         if (used_index == MAX_KEY || range_scan) {
-          path = create_table_access_path(*thd, table, range_scan,
+          path = create_table_access_path(thd, table, range_scan,
                                           /*table_ref=*/nullptr,
                                           /*position=*/nullptr,
                                           /*count_examined_rows=*/false);
         } else {
           empty_record(table);
-          path = NewIndexScanAccessPath(*thd, table, used_index,
+          path = NewIndexScanAccessPath(thd, table, used_index,
                                         /*use_order=*/true, reverse,
                                         /*count_examined_rows=*/false);
         }
 
         iterator = CreateIteratorFromAccessPath(
-            *thd, path, /*join=*/nullptr, /*eligible_for_batch_mode=*/true);
+            thd, path, /*join=*/nullptr, /*eligible_for_batch_mode=*/true);
         // Prevent cleanup in JOIN::destroy() and in the cleanup condition
         // guard, to avoid double-destroy of the SortingIterator.
         table->sorting_iterator = nullptr;
@@ -757,7 +757,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           return true;
         }
 
-        THD_STAGE_INFO(thd, stage_searching_rows_for_update);
+        THD_STAGE_INFO(&thd, stage_searching_rows_for_update);
         ha_rows tmp_limit = limit;
 
         IO_CACHE *tempfile =
@@ -770,13 +770,13 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           return true;
         }
 
-        while (!(error = iterator->Read()) && !thd->killed) {
-          assert(!thd->is_error());
-          thd->inc_examined_row_count(1);
+        while (!(error = iterator->Read()) && !thd.killed) {
+          assert(!thd.is_error());
+          thd.inc_examined_row_count(1);
 
           if (conds != nullptr) {
             const bool skip_record = conds->val_int() == 0;
-            if (thd->is_error()) {
+            if (thd.is_error()) {
               error = 1;
               /*
                 Don't try unlocking the row if skip_record reported an error
@@ -804,7 +804,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           }
         }
 
-        if (thd->killed && !error)  // Aborted
+        if (thd.killed && !error)  // Aborted
           error = 1;                /* purecov: inspected */
         limit = tmp_limit;
         end_semi_consistent_read.reset();
@@ -824,7 +824,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
 
         iterator = NewIterator<SortFileIndirectIterator>(
-            thd, thd->mem_root, Mem_root_array<TABLE *>{table}, tempfile,
+            &thd, thd.mem_root, Mem_root_array<TABLE *>{table}, tempfile,
             /*ignore_not_found_rows=*/false, /*has_null_flags=*/false,
             /*examined_rows=*/nullptr);
         if (iterator->Init()) return true;
@@ -838,7 +838,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     } else {
       // No ORDER BY or updated key underway, so we can use a regular read.
       iterator =
-          init_table_iterator(*thd, table, range_scan,
+          init_table_iterator(thd, table, range_scan,
                               /*table_ref=*/nullptr, /*position=*/nullptr,
                               /*ignore_not_found_rows=*/false,
                               /*count_examined_rows=*/false);
@@ -853,9 +853,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       Generate an error (in TRADITIONAL mode) or warning
       when trying to set a NOT NULL field to NULL.
     */
-    thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-    thd->num_truncated_fields = 0L;
-    THD_STAGE_INFO(thd, stage_updating);
+    thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+    thd.num_truncated_fields = 0L;
+    THD_STAGE_INFO(&thd, stage_updating);
 
     bool will_batch;
     /// read_removal is only used by NDB storage engine
@@ -874,7 +874,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       will_batch = !table->file->start_bulk_update();
     }
     if ((table->file->ha_table_flags() & HA_READ_BEFORE_WRITE_REMOVAL) &&
-        !thd->lex->is_ignore() && !using_limit && !has_update_triggers &&
+        !thd.lex->is_ignore() && !using_limit && !has_update_triggers &&
         range_scan && ::used_index(range_scan) != MAX_KEY &&
         check_constant_expressions(*update_value_list))
       read_removal = table->check_read_removal(::used_index(range_scan));
@@ -886,22 +886,22 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
     while (true) {
       error = iterator->Read();
-      if (error || thd->killed) break;
-      thd->inc_examined_row_count(1);
+      if (error || thd.killed) break;
+      thd.inc_examined_row_count(1);
       if (conds != nullptr) {
         const bool skip_record = conds->val_int() == 0;
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           error = 1;
           break;
         }
         if (skip_record) {
           table->file
               ->unlock_row();  // Row failed condition check, release lock
-          thd->get_stmt_da()->inc_current_row_for_condition();
+          thd.get_stmt_da()->inc_current_row_for_condition();
           continue;
         }
       }
-      assert(!thd->is_error());
+      assert(!thd.is_error());
 
       if (table->file->was_semi_consistent_read())
         /*
@@ -933,9 +933,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
         found_rows++;
 
-        if (jdv::jdv_update(thd, table_list, &query_block->fields,
+        if (jdv::jdv_update(&thd, table_list, &query_block->fields,
                             update_value_list, &jdv_affected_rows)) {
-          assert(thd->is_error());
+          assert(thd.is_error());
           error = 1;
           break;
         }
@@ -944,7 +944,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
 
       bool is_row_changed = false;
       if (fill_record_n_invoke_before_triggers(
-              *thd, &update, query_block->fields, *update_value_list, table,
+              thd, &update, query_block->fields, *update_value_list, table,
               TRG_EVENT_UPDATE, 0, false, &is_row_changed)) {
         error = 1;
         break;
@@ -961,7 +961,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           In this case the row is coming from the view and thus should satisfy
           the CHECK OPTION.
         */
-        int check_result = table_list->view_check_option(thd);
+        int check_result = table_list->view_check_option(&thd);
         if (check_result != VIEW_CHECK_OK) {
           if (check_result == VIEW_CHECK_SKIP)
             continue;
@@ -983,8 +983,8 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           probably going to be confusing for users. So it makes sense to stick
           to current behavior.
         */
-        if (invoke_table_check_constraints(*thd, table)) {
-          if (thd->is_error()) {
+        if (invoke_table_check_constraints(thd, table)) {
+          if (thd.is_error()) {
             error = 1;
             break;
           }
@@ -992,11 +992,11 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           continue;
         }
 
-        if (use_sql_fk_checks_for_table(*thd, table)) {
-          if (check_all_child_fk_ref(*thd, table, enum_fk_dml_type::FK_UPDATE) ||
-              check_all_parent_fk_ref(*thd, table,
+        if (use_sql_fk_checks_for_table(thd, table)) {
+          if (check_all_child_fk_ref(thd, table, enum_fk_dml_type::FK_UPDATE) ||
+              check_all_parent_fk_ref(thd, table,
                                       enum_fk_dml_type::FK_UPDATE)) {
-            if (thd->is_error()) {
+            if (thd.is_error()) {
               error = 1;
               break;
             }
@@ -1050,12 +1050,12 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
           table->file->print_error(error, error_flags);
 
           // The error can have been downgraded to warning by IGNORE.
-          if (thd->is_error()) break;
+          if (thd.is_error()) break;
         }
       }
 
       if (!error && has_after_triggers &&
-          table->triggers->process_triggers(thd, TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(&thd, TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true)) {
         error = 1;
         break;
@@ -1109,9 +1109,9 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
         }
       }
 
-      thd->get_stmt_da()->inc_current_row_for_condition();
-      assert(!thd->is_error());
-      if (thd->is_error()) {
+      thd.get_stmt_da()->inc_current_row_for_condition();
+      assert(!thd.is_error());
+      if (thd.is_error()) {
         error = 1;
         break;
       }
@@ -1127,10 +1127,10 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
       It's assumed that if an error was set in combination with an effective
       killed status then the error is due to killing.
     */
-    killed_status = thd->killed;  // get the status of the atomic
+    killed_status = thd.killed;  // get the status of the atomic
     // simulated killing after the loop must be ineffective for binlogging
     DBUG_EXECUTE_IF("simulate_kill_bug27571",
-                    { thd->killed = THD::KILL_QUERY; };);
+                    { thd.killed = THD::KILL_QUERY; };);
     if (killed_status != THD::NOT_KILLED) error = 1;
 
     int loc_error;
@@ -1165,7 +1165,7 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   }  // End of scope for Modification_plan
 
   if (!transactional_table && updated_rows > 0)
-    thd->get_transaction()->mark_modified_non_trans_table(
+    thd.get_transaction()->mark_modified_non_trans_table(
         Transaction_ctx::STMT);
 
   iterator.reset();
@@ -1173,14 +1173,14 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
   if (table_list->is_json_duality_view()) {
     if (error < 0) {
       char buff[MYSQL_ERRMSG_SIZE];
-      snprintf(buff, sizeof(buff), ER_THD(thd, ER_JDV_DML_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_JDV_DML_INFO),
                static_cast<long>(jdv_affected_rows),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
-      my_ok(*thd, jdv_affected_rows, 0, buff);
+               (long)thd.get_stmt_da()->current_statement_cond_count());
+      my_ok(thd, jdv_affected_rows, 0, buff);
       DBUG_PRINT("info", ("%ld records affected",
                           static_cast<long>(jdv_affected_rows)));
     }
-    return error >= 0 || thd->is_error();
+    return error >= 0 || thd.is_error();
   }
 
   /*
@@ -1193,49 +1193,49 @@ bool Sql_cmd_update::update_single_table(THD *thd) {
     it to be sure master and slave are in same state.
   */
   if ((error < 0) ||
-      thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+      thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
     if (mysql_bin_log.is_open()) {
       int errcode = 0;
       if (error < 0)
-        thd->clear_error();
+        thd.clear_error();
       else
-        errcode = query_error_code(*thd, killed_status == THD::NOT_KILLED);
+        errcode = query_error_code(thd, killed_status == THD::NOT_KILLED);
 
-      if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                            thd->query().length, transactional_table, false,
+      if (thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                            thd.query().length, transactional_table, false,
                             false, errcode)) {
         error = 1;  // Rollback update
       }
     }
   }
   assert(transactional_table || updated_rows == 0 ||
-         thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+         thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
 
   // If LAST_INSERT_ID(X) was used, report X
-  const ulonglong id = thd->arg_of_last_insert_id_function
-                           ? thd->first_successful_insert_id_in_prev_stmt
+  const ulonglong id = thd.arg_of_last_insert_id_function
+                           ? thd.first_successful_insert_id_in_prev_stmt
                            : 0;
 
   if (error < 0) {
     char buff[MYSQL_ERRMSG_SIZE];
-    snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
+    snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), (long)found_rows,
              (long)updated_rows,
-             (long)thd->get_stmt_da()->current_statement_cond_count());
-    my_ok(*thd,
-          thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+             (long)thd.get_stmt_da()->current_statement_cond_count());
+    my_ok(thd,
+          thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,
           id, buff);
     DBUG_PRINT("info", ("%ld records updated", (long)updated_rows));
   }
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
-  thd->current_found_rows = found_rows;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.current_found_rows = found_rows;
 
   assert(CountHiddenFields(*update_value_list) == 0);
 
   // Following test is disabled, as we get RQG errors that are hard to debug
-  // assert((error >= 0) == thd->is_error());
-  return error >= 0 || thd->is_error();
+  // assert((error >= 0) == thd.is_error());
+  return error >= 0 || thd.is_error();
 }
 
 /***************************************************************************
@@ -1904,7 +1904,7 @@ bool Sql_cmd_update::execute_inner(THD *thd) {
     return false;
   }
   return multitable ? Sql_cmd_dml::execute_inner(thd)
-                    : update_single_table(thd);
+                    : update_single_table(*thd);
 }
 
 /*
