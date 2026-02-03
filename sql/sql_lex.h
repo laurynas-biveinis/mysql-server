@@ -1880,7 +1880,7 @@ class Query_block : public Query_term {
     Does permanent transformations which are local to a query block (which do
     not merge it to another block).
   */
-  bool apply_local_transforms(THD *thd, bool prune);
+  bool apply_local_transforms(THD &thd, bool prune);
 
   /// Pushes parts of the WHERE condition of this query block to materialized
   /// derived tables.

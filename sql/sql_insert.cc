@@ -1473,7 +1473,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (insert_table->triggers->mark_fields(TRG_EVENT_INSERT)) return true;
   }
 
-  if (!unit->is_set_operation() && select->apply_local_transforms(thd, false))
+  if (!unit->is_set_operation() && select->apply_local_transforms(*thd, false))
     return true; /* purecov: inspected */
 
   if (select_insert) {

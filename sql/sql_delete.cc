@@ -929,7 +929,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   select->set_sj_candidates(nullptr);
 
-  if (select->apply_local_transforms(thd, true))
+  if (select->apply_local_transforms(*thd, true))
     return true; /* purecov: inspected */
 
   if (select->is_empty_query()) set_empty_query();

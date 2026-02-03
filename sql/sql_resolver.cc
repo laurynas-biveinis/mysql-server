@@ -625,7 +625,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       apply_local_transforms() is initiated only by the top query, and then
       recurses into subqueries.
      */
-    if (apply_local_transforms(thd, true)) return true;
+    if (apply_local_transforms(*thd, true)) return true;
   }
 
   // Eliminate unused window definitions, redundant sorts etc.
@@ -839,11 +839,11 @@ bool Query_block::prepare_values(THD *thd) {
   while traversing the query block hierarchy top-down.
 */
 
-bool Query_block::apply_local_transforms(THD *thd, bool prune) {
+bool Query_block::apply_local_transforms(THD &thd, bool prune) {
   DBUG_TRACE;
 
   assert(first_execution);
-  assert(thd->lex->current_query_block() == this);
+  assert(thd.lex->current_query_block() == this);
   /*
     If query block contains one or more merged derived tables/views,
     walk through lists of columns in select lists and remove unused columns.
@@ -854,14 +854,14 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
   for (Query_expression *unit = first_inner_query_expression(); unit;
        unit = unit->next_query_expression()) {
     for (auto qt : unit->query_terms<>()) {
-      thd->lex->set_current_query_block(qt->query_block());
+      thd.lex->set_current_query_block(qt->query_block());
       if (qt->query_block()->apply_local_transforms(thd, true)) return true;
     }
   }
-  thd->lex->set_current_query_block(this);
+  thd.lex->set_current_query_block(this);
 
   // Convert all outer joins to inner joins if possible
-  if (simplify_joins(thd, &m_table_nest, true, false, &m_where_cond))
+  if (simplify_joins(&thd, &m_table_nest, true, false, &m_where_cond))
     return true;
   if (record_join_nest_info(&m_table_nest)) return true;
   build_bitmap_for_nested_joins(&m_table_nest, 0);
@@ -891,8 +891,8 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
     when the view is later used (SELECTed...)
   */
   if ((is_distinct() || is_grouped()) &&
-      (thd->variables.sql_mode & MODE_ONLY_FULL_GROUP_BY) &&
-      check_only_full_group_by(thd))
+      (thd.variables.sql_mode & MODE_ONLY_FULL_GROUP_BY) &&
+      check_only_full_group_by(&thd))
     return true;
 
   /*
@@ -905,7 +905,7 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
         This will only prune constant conditions, which will be used for
         lock pruning.
       */
-      if (prune_partitions(*thd, tbl->table, this,
+      if (prune_partitions(thd, tbl->table, this,
                            tbl->join_cond() ? tbl->join_cond() : m_where_cond))
         return true; /* purecov: inspected */
 
@@ -927,7 +927,7 @@ bool Query_block::apply_local_transforms(THD *thd, bool prune) {
      - a pushed-down condition cannot help to convert LEFT JOIN to inner join
      inside a derived table's definition.
    */
-  if (outer_query_block() == nullptr && push_conditions_to_derived_tables(thd))
+  if (outer_query_block() == nullptr && push_conditions_to_derived_tables(&thd))
     return true;
 
   return false;

@@ -173,7 +173,7 @@ bool Sql_cmd_call::prepare_inner(THD *thd) {
     arg_no++;
   }
 
-  if (select->apply_local_transforms(thd, true)) return true;
+  if (select->apply_local_transforms(*thd, true)) return true;
 
   lex->unit->set_prepared();
 
