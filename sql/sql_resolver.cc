@@ -7554,7 +7554,7 @@ bool Query_block::setup_counts_over_partitions(
   already present.
 */
 bool Query_block::add_inner_exprs_to_group_by(
-    THD *thd, List_iterator<Item> &inner_exprs, Item *selected_item,
+    THD &thd, List_iterator<Item> &inner_exprs, Item *selected_item,
     bool *selected_expr_added_to_group_by,
     mem_root_deque<Item *> *exprs_added_to_group_by) {
   //
@@ -7577,7 +7577,7 @@ bool Query_block::add_inner_exprs_to_group_by(
         in_select = selected_item;
         *selected_expr_added_to_group_by = true;
       }
-      ORDER *o = new (thd->mem_root) PT_order_expr(POS(), in_select, ORDER_ASC);
+      ORDER *o = new (thd.mem_root) PT_order_expr(POS(), in_select, ORDER_ASC);
       if (o == nullptr) return true;
       o->direction = ORDER_NOT_RELEVANT;  // ignored by constructor
       o->in_field_list = true;
@@ -7609,7 +7609,7 @@ bool Query_block::add_inner_exprs_to_group_by(
   @return                 true if error, else false
 */
 bool Query_block::add_inner_fields_to_select_list(
-    THD *thd, Lifted_expressions_map *lifted_exprs, Item *selected_field_or_ref,
+    THD &thd, Lifted_expressions_map *lifted_exprs, Item *selected_field_or_ref,
     uint first_non_hidden [[maybe_unused]]) {
   //
   List_iterator<Item> inner_fields(lifted_exprs->m_inner_fields);
@@ -7638,7 +7638,7 @@ bool Query_block::add_inner_fields_to_select_list(
       if (f->hidden) {
         // Make a new Item_field to avoid changing the set of hidden
         // Item_fields.
-        inner_field = new (thd->mem_root) Item_field(thd, f);
+        inner_field = new (thd.mem_root) Item_field(&thd, f);
         if (inner_field == nullptr) return true;
         assert(!inner_field->hidden);
       } else {
@@ -7669,7 +7669,7 @@ bool Query_block::add_inner_fields_to_select_list(
 }
 
 bool Query_block::add_inner_func_calls_to_select_list(
-    THD *thd, Lifted_expressions_map *lifted_exprs) {
+    THD &thd, Lifted_expressions_map *lifted_exprs) {
   // Add non-correlated function calls in WHERE clause to select list, if not
   // present.
   List_iterator<Item> inner_calls(lifted_exprs->m_inner_func_calls);
@@ -7748,7 +7748,7 @@ bool Query_block::add_inner_func_calls_to_select_list(
       lifted_exprs->m_func_call_positions.push_back(fields.size() -
                                                     hidden_fields);
       int item_no = fields.size() + 1;
-      baptize_item(*thd, func, &item_no);
+      baptize_item(thd, func, &item_no);
       fields.push_back(func);
       func->increment_ref_count();
       assert(master_query_expression()->query_term()->term_type() ==
@@ -7952,11 +7952,11 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
   //**************************************************************
   // Add inner fields and calls to the derived table's select list
   //**************************************************************
-  if (add_inner_fields_to_select_list(thd, lifted_exprs, selected_field_or_ref,
+  if (add_inner_fields_to_select_list(*thd, lifted_exprs, selected_field_or_ref,
                                       first_non_hidden))
     return true;
 
-  if (add_inner_func_calls_to_select_list(thd, lifted_exprs)) return true;
+  if (add_inner_func_calls_to_select_list(*thd, lifted_exprs)) return true;
 
   //****************************************************************
   // Add inner fields and calls to the derived table's GROUP BY list
@@ -7972,7 +7972,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
   bool selected_expr_added_to_group_by = false;
 
   List_iterator<Item> inner_fields(lifted_exprs->m_inner_fields);
-  if (add_inner_exprs_to_group_by(thd, inner_fields, selected_field_or_ref,
+  if (add_inner_exprs_to_group_by(*thd, inner_fields, selected_field_or_ref,
                                   &selected_expr_added_to_group_by,
                                   &exprs_added_to_group_by))
     return true;
@@ -7981,7 +7981,7 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
   const auto sz = group_list.elements;
 
   List_iterator<Item> inner_calls(lifted_exprs->m_inner_func_calls);
-  if (add_inner_exprs_to_group_by(thd, inner_calls, selected_func_call,
+  if (add_inner_exprs_to_group_by(*thd, inner_calls, selected_func_call,
                                   &selected_expr_added_to_group_by,
                                   &exprs_added_to_group_by))
     return true;

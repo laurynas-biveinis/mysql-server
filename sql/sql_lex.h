@@ -2338,14 +2338,14 @@ class Query_block : public Query_term {
   bool setup_counts_over_partitions(
       THD *thd, Table_ref *derived, Lifted_expressions_map *lifted_expressions,
       mem_root_deque<Item *> &exprs_added_to_group_by, uint hidden_fields);
-  bool add_inner_fields_to_select_list(THD *thd,
+  bool add_inner_fields_to_select_list(THD &thd,
                                        Lifted_expressions_map *lifted_exprs,
                                        Item *selected_field_or_ref,
                                        const uint first_non_hidden);
   bool add_inner_func_calls_to_select_list(
-      THD *thd, Lifted_expressions_map *lifted_exprs);
+      THD &thd, Lifted_expressions_map *lifted_exprs);
   bool add_inner_exprs_to_group_by(
-      THD *thd, List_iterator<Item> &inner_exprs, Item *selected_item,
+      THD &thd, List_iterator<Item> &inner_exprs, Item *selected_item,
       bool *selected_expr_added_to_group_by,
       mem_root_deque<Item *> *exprs_added_to_group_by);
   bool decorrelate_derived_scalar_subquery_pre(
