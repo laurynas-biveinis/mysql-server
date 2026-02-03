@@ -59,14 +59,14 @@ bool check_supported_languages(
 }  // namespace
 
 Sql_cmd_create_library::Sql_cmd_create_library(
-    THD *thd, bool if_not_exists, sp_name *name, LEX_CSTRING comment,
+    THD &thd, bool if_not_exists, sp_name *name, LEX_CSTRING comment,
     LEX_CSTRING language, LEX_STRING source_code, bool is_binary)
     : m_if_not_exists{if_not_exists},
       m_name{name},
       m_language{language},
-      m_source{thd->strmake(source_code.str, source_code.length),
+      m_source{thd.strmake(source_code.str, source_code.length),
                source_code.length},
-      m_comment{thd->strmake(comment.str, comment.length), comment.length},
+      m_comment{thd.strmake(comment.str, comment.length), comment.length},
       m_is_binary{is_binary} {}
 
 bool Sql_cmd_create_library::execute(THD *thd) {
@@ -169,10 +169,10 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   return false;
 }
 
-Sql_cmd_alter_library::Sql_cmd_alter_library(THD *thd, sp_name *name,
+Sql_cmd_alter_library::Sql_cmd_alter_library(THD &thd, sp_name *name,
                                              LEX_STRING comment)
     : m_name{name},
-      m_comment{thd->strmake(comment.str, comment.length), comment.length} {}
+      m_comment{thd.strmake(comment.str, comment.length), comment.length} {}
 
 bool Sql_cmd_alter_library::execute(THD *thd) {
   if (check_routine_access(*thd, ALTER_PROC_ACL, m_name->m_db.str,

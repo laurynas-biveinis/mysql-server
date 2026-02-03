@@ -73,7 +73,7 @@ class sp_name;
 
 class Sql_cmd_create_library final : public Sql_cmd_ddl {
  public:
-  Sql_cmd_create_library(THD *thd, bool if_not_exists, sp_name *name,
+  Sql_cmd_create_library(THD &thd, bool if_not_exists, sp_name *name,
                          LEX_CSTRING language, LEX_CSTRING comment,
                          LEX_STRING source_code, bool is_binary);
 
@@ -96,7 +96,7 @@ class Sql_cmd_create_library final : public Sql_cmd_ddl {
 
 class Sql_cmd_alter_library final : public Sql_cmd_ddl {
  public:
-  Sql_cmd_alter_library(THD *thd, sp_name *name, LEX_STRING comment);
+  Sql_cmd_alter_library(THD &thd, sp_name *name, LEX_STRING comment);
 
   enum_sql_command sql_command_code() const override {
     return SQLCOM_ALTER_LIBRARY;
