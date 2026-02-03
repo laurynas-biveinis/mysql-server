@@ -1538,9 +1538,9 @@ String *Item_func_left::val_str(String *str) {
   return &tmp_value;
 }
 
-void Item_str_func::left_right_max_length(THD *thd) {
+void Item_str_func::left_right_max_length(THD &thd) {
   uint32 char_length = args[0]->max_char_length();
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     const longlong length = args[1]->val_int();
     if (args[1]->null_value) goto end;
 
@@ -1571,7 +1571,7 @@ bool Item_func_left::resolve_type(THD *thd) {
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
   assert(collation.collation != nullptr);
-  left_right_max_length(thd);
+  left_right_max_length(*thd);
   return false;
 }
 
@@ -1604,7 +1604,7 @@ bool Item_func_right::resolve_type(THD *thd) {
   if (reject_vector_args()) return true;
 
   assert(collation.collation != nullptr);
-  left_right_max_length(thd);
+  left_right_max_length(*thd);
   return false;
 }
 
