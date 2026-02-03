@@ -183,15 +183,14 @@ bool append_str(String *str, bool comma, const char *key, const char *val) {
   @param [in]       comma   Separator to be prefixed before adding user info
   @param [in, out]  str     The string in which authID is suffixed
 */
-void append_auth_id(const THD *thd, const LEX_USER *user, bool comma,
+void append_auth_id(const THD &thd, const LEX_USER *user, bool comma,
                     String *str) {
-  assert(thd);
   String from_user(user->user.str, user->user.length, system_charset_info);
   String from_host(user->host.str, user->host.length, system_charset_info);
   if (comma) str->append(',');
-  append_query_string(thd, system_charset_info, &from_user, str);
+  append_query_string(&thd, system_charset_info, &from_user, str);
   str->append(STRING_WITH_LEN("@"));
-  append_query_string(thd, system_charset_info, &from_host, str);
+  append_query_string(&thd, system_charset_info, &from_host, str);
 }
 
 /**
@@ -203,11 +202,10 @@ void append_auth_id(const THD *thd, const LEX_USER *user, bool comma,
   @param [in]       comma   Separator to be prefixed before adding user info
   @param [in, out]  str     The string in which authID is suffixed
 */
-void append_auth_id_identifier(const THD *thd, const LEX_USER *user, bool comma,
+void append_auth_id_identifier(const THD &thd, const LEX_USER *user, bool comma,
                                String *str) {
-  assert(thd);
   if (comma) str->append(',');
-  append_auth_id_string(*thd, user->user.str, user->user.length, user->host.str,
+  append_auth_id_string(thd, user->user.str, user->user.length, user->host.str,
                         user->host.length, str);
 }
 
@@ -918,7 +916,7 @@ bool Rewriter_create_user::rewrite(String &rlb) const {
 */
 void Rewriter_create_user::append_user_auth_info(LEX_USER *user, bool comma,
                                                  String *str) const {
-  append_auth_id(m_thd, user, comma, str);
+  append_auth_id(*m_thd, user, comma, str);
   List_iterator<LEX_MFA> mfa_list(user->mfa_list);
   LEX_MFA *tmp_mfa;
   if (user->with_initial_auth) {
@@ -1025,7 +1023,7 @@ bool Rewriter_alter_user::rewrite(String &rlb) const {
 */
 void Rewriter_alter_user::append_user_auth_info(LEX_USER *user, bool comma,
                                                 String *str) const {
-  append_auth_id(m_thd, user, comma, str);
+  append_auth_id(*m_thd, user, comma, str);
   if (user->first_factor_auth_info.uses_identified_by_clause ||
       user->first_factor_auth_info.uses_identified_with_clause ||
       user->first_factor_auth_info.uses_authentication_string_clause) {
@@ -1224,7 +1222,7 @@ void Rewriter_show_create_user::rewrite_password_reuse(const LEX *lex,
 void Rewriter_show_create_user::append_user_auth_info(LEX_USER *user,
                                                       bool comma,
                                                       String *str) const {
-  append_auth_id_identifier(m_thd, user, comma, str);
+  append_auth_id_identifier(*m_thd, user, comma, str);
   List_iterator<LEX_MFA> mfa_list(user->mfa_list);
   LEX_MFA *tmp_mfa;
   bool is_passwordless = false;
@@ -1385,7 +1383,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     bool comma = false;
     while ((tmp_user_name = list++)) {
       if ((user_name = get_current_user(*thd, tmp_user_name))) {
-        append_auth_id(thd, user_name, comma, &rlb);
+        append_auth_id(*thd, user_name, comma, &rlb);
         comma = true;
       }
     }
@@ -1477,7 +1475,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     bool comma = false;
     tmp_user_name = user_list++;
     user_name = get_current_user(*m_thd, tmp_user_name);
-    if (user_name) append_auth_id(m_thd, user_name, comma, &rlb);
+    if (user_name) append_auth_id(*m_thd, user_name, comma, &rlb);
   } else if (first_table) {
     append_identifier(m_thd, &rlb, first_table->db, strlen(first_table->db));
     rlb.append(STRING_WITH_LEN("."));
@@ -1513,7 +1511,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
          grant_as->grant_as_used)) {
       if ((user_name = get_current_user(*m_thd, grant_as->user))) {
         rlb.append(STRING_WITH_LEN(" AS "));
-        append_auth_id(m_thd, user_name, false, &rlb);
+        append_auth_id(*m_thd, user_name, false, &rlb);
         rlb.append(STRING_WITH_LEN(" WITH ROLE "));
         switch (grant_as->role_type) {
           case role_enum::ROLE_DEFAULT:
