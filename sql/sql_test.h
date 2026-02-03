@@ -50,6 +50,6 @@ void dump_TABLE_LIST_graph(Query_block *query_block, Table_ref *tl);
 #endif
 class Opt_trace_context;
 
-void print_keyuse_array(THD *thd, Opt_trace_context *trace,
+void print_keyuse_array(THD &thd, Opt_trace_context *trace,
                         const Key_use_array *keyuse_array);
 #endif /* SQL_TEST_INCLUDED */
