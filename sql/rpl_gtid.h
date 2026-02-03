@@ -4280,7 +4280,7 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD &thd);
 */
 bool set_gtid_next(THD &thd, const Gtid_specification &spec);
 #ifdef HAVE_GTID_NEXT_LIST
-int gtid_acquire_ownership_multiple(THD *thd);
+int gtid_acquire_ownership_multiple(THD &thd);
 #endif
 
 /**

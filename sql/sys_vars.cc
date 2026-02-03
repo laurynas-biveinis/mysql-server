@@ -6505,7 +6505,7 @@ static bool check_gtid_next_list(sys_var *self, THD *thd, set_var *var) {
 static bool update_gtid_next_list(sys_var *self, THD *thd, enum_var_type type) {
   assert(type == OPT_SESSION);
   if (thd->get_gtid_next_list() != nullptr)
-    return gtid_acquire_ownership_multiple(thd) != 0 ? true : false;
+    return gtid_acquire_ownership_multiple(*thd) != 0 ? true : false;
   return false;
 }
 

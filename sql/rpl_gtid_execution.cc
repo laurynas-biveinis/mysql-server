@@ -229,8 +229,8 @@ err:
   begin a commit-sequence when @@SESSION.GTID_NEXT_LIST != NULL.
 */
 #ifdef HAVE_GTID_NEXT_LIST
-int gtid_acquire_ownership_multiple(THD *thd) {
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+int gtid_acquire_ownership_multiple(THD &thd) {
+  const Gtid_set *gtid_next_list = thd.get_gtid_next_list_const();
   rpl_sidno greatest_sidno = 0;
   DBUG_TRACE;
   // first check if we need to wait for any GTID
@@ -247,7 +247,7 @@ int gtid_acquire_ownership_multiple(THD *thd) {
         owner = gtid_state->get_owner(g);
         // break the do-loop and wait for the sid to be updated
         if (owner != 0) {
-          assert(owner != thd->id);
+          assert(owner != thd.id);
           break;
         }
       }
@@ -269,26 +269,26 @@ int gtid_acquire_ownership_multiple(THD *thd) {
 
     // wait. this call releases the read lock on global_tsid_lock and
     // the mutex lock on SIDNO
-    gtid_state->wait_for_gtid(*thd, g);
+    gtid_state->wait_for_gtid(thd, g);
 
     // global_tsid_lock and mutex are now released
 
     // at this point, we don't hold any locks. re-acquire the global
     // read lock that was held when this function was invoked
-    if (thd->killed || connection_events_loop_aborted()) return 1;
+    if (thd.killed || connection_events_loop_aborted()) return 1;
     // If this thread is a slave SQL thread or slave SQL worker
     // thread, we need this additional condition to determine if it
     // has been stopped by STOP REPLICA [SQL_THREAD].
-    if ((thd->system_thread &
+    if ((thd.system_thread &
          (SYSTEM_THREAD_SLAVE_SQL | SYSTEM_THREAD_SLAVE_WORKER)) != 0) {
-      assert(thd->rli_slave != nullptr);
-      Relay_log_info *c_rli = thd->rli_slave->get_c_rli();
+      assert(thd.rli_slave != nullptr);
+      auto *c_rli = thd.rli_slave->get_c_rli();
       if (c_rli->abort_slave) return 1;
     }
   }
 
   // global_tsid_lock is now held
-  thd->owned_gtid_set.ensure_sidno(greatest_sidno);
+  thd.owned_gtid_set.ensure_sidno(greatest_sidno);
 
   /*
     Now the following hold:
@@ -302,12 +302,12 @@ int gtid_acquire_ownership_multiple(THD *thd) {
   Gtid g = git.get();
   do {
     if (!gtid_state->is_executed(g)) {
-      if (gtid_state->acquire_ownership(*thd, g) != RETURN_STATUS_OK) {
+      if (gtid_state->acquire_ownership(thd, g) != RETURN_STATUS_OK) {
         /// @todo release ownership on error
         ret = 1;
         break;
       }
-      thd->owned_gtid_set._add_gtid(g);
+      thd.owned_gtid_set._add_gtid(g);
     }
     git.next();
     g = git.get();
