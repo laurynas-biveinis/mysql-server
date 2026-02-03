@@ -2411,9 +2411,9 @@ class Query_block : public Query_term {
                                   Item::Item_replacement *info,
                                   Item_transformer transformer);
   bool transform_grouped_to_derived(THD *thd, bool *break_off);
-  bool replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
+  bool replace_subquery_in_expr(THD &thd, Item::Css_info *subquery,
                                 Table_ref *tr, Item **expr);
-  bool nest_derived(THD *thd, Item *join_cond,
+  bool nest_derived(THD &thd, Item *join_cond,
                     mem_root_deque<Table_ref *> *join_list,
                     Table_ref *new_derived_table);
 

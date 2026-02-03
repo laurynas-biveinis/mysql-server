@@ -6394,7 +6394,7 @@ Table_ref *Query_block::synthesize_derived(THD *thd, Query_expression *unit,
     if (join_cond != nullptr) {
       // impossible if table subquery:
       assert(derived_table->m_was_scalar_subquery);
-      if (nest_derived(thd, join_cond, m_current_table_nest, derived_table))
+      if (nest_derived(*thd, join_cond, m_current_table_nest, derived_table))
         return nullptr;
     } else {
       // The derived table is not for a subquery in a join condition
@@ -7169,7 +7169,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
   @param      tr        The table reference for the derived table
   @param      expr      The expression we are replacing (in)
 */
-bool Query_block::replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
+bool Query_block::replace_subquery_in_expr(THD &thd, Item::Css_info *subquery,
                                            Table_ref *tr, Item **expr) {
   if (!(*expr)->has_subquery()) return false;
 
@@ -7210,12 +7210,12 @@ bool Query_block::replace_subquery_in_expr(THD *thd, Item::Css_info *subquery,
        !(new_item->type() == Item::SUM_FUNC_ITEM &&
          !new_item->m_is_window_function)) ||  // (1)
       new_item->has_wf()) {                    // (2)
-    LEX::Splitting_window_expression s(thd->lex, new_item->has_wf());
-    if (new_item->split_sum_func(thd, base_ref_items, &fields)) {
+    LEX::Splitting_window_expression s(thd.lex, new_item->has_wf());
+    if (new_item->split_sum_func(&thd, base_ref_items, &fields)) {
       return true;
     }
   }
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -7322,7 +7322,7 @@ static void remember_transform(THD &thd, Query_block *select) {
 
   @returns true on error
 */
-bool Query_block::nest_derived(THD *thd, Item *join_cond,
+bool Query_block::nest_derived(THD &thd, Item *join_cond,
                                mem_root_deque<Table_ref *> *nested_join_list,
                                Table_ref *derived_table) {
   // Locate join nest in which the joinee with the condition sits
@@ -7384,7 +7384,7 @@ bool Query_block::nest_derived(THD *thd, Item *join_cond,
   derived_table->join_list = &jlist;
   derived_table->embedding = copy_list[idx]->embedding;
 
-  if (nest_join(*thd, this, copy_list[idx]->embedding, &jlist, idx + 1,
+  if (nest_join(thd, this, copy_list[idx]->embedding, &jlist, idx + 1,
                 "(nest_join)") == nullptr)
     return true;
 
@@ -9008,7 +9008,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     // Replace in WHERE clause?
     if (subquery.m_locations & Item::Collect_scalar_subquery_info::L_WHERE) {
       if (*where_expr_p != nullptr &&
-          replace_subquery_in_expr(thd, &subquery, tl, where_expr_p))
+          replace_subquery_in_expr(*thd, &subquery, tl, where_expr_p))
         return true; /* purecov: inspected */
     }
 
@@ -9021,7 +9021,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
                 subqueries.m_location =
                     Item::Collect_scalar_subquery_info::L_JOIN_COND;
                 if (*expr_p != nullptr &&
-                    replace_subquery_in_expr(thd, &subquery, tl, expr_p))
+                    replace_subquery_in_expr(*thd, &subquery, tl, expr_p))
                   return true; /* purecov: inspected */
                 return false;
               },
@@ -9037,7 +9037,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
         // wrapper. It is the inner item of the rollup group item that
         // gets replaced. We take care to retain the rollup wrappers.
         Item *prev_value = unwrap_rollup_group(select_expr);
-        if (replace_subquery_in_expr(thd, &subquery, tl, &select_expr))
+        if (replace_subquery_in_expr(*thd, &subquery, tl, &select_expr))
           return true;
         Item *unwrapped_select_expr = unwrap_rollup_group(select_expr);
         if (unwrapped_select_expr != prev_value) {
@@ -9056,14 +9056,14 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
     // Replace in HAVING clause?
     if (subquery.m_locations & (Item::Collect_scalar_subquery_info::L_HAVING)) {
       if (*having_expr_p != nullptr &&
-          replace_subquery_in_expr(thd, &subquery, tl, having_expr_p))
+          replace_subquery_in_expr(*thd, &subquery, tl, having_expr_p))
         return true; /* purecov: inspected */
     }
 
     // A subquery in the SELECT list can be present in the GROUP BY clause
     // so we potentially need to replace there too.
     for (ORDER *ord = group_list.first; ord != nullptr; ord = ord->next) {
-      if (replace_subquery_in_expr(thd, &subquery, tl, ord->item)) return true;
+      if (replace_subquery_in_expr(*thd, &subquery, tl, ord->item)) return true;
     }
 
     OPT_TRACE_TRANSFORM(
