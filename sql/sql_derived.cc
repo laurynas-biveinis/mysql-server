@@ -514,7 +514,7 @@ static void swap_column_names_of_unit_and_tmp_table(
 
   @returns true on error, false otherwise
 */
-bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
+bool copy_field_info(THD &thd, Item *orig_expr, Item *cloned_expr) {
   class Field_info {
    public:
     Name_resolution_context *m_field_context{nullptr};
@@ -528,7 +528,7 @@ bool copy_field_info(THD *thd, Item *orig_expr, Item *cloned_expr) {
           m_depended_from(depended_from),
           m_field(field) {}
   };
-  mem_root_deque<Field_info> field_info(thd->mem_root);
+  mem_root_deque<Field_info> field_info(thd.mem_root);
   class Collect_field_info : public Item_tree_walker {
    public:
     using Item_tree_walker::is_stopped;
@@ -830,7 +830,7 @@ Item *Query_block::clone_expression(THD *thd, Item *item,
   // Collect details like table reference, field etc from the fields in the
   // original expression. Assign it to the corresponding field in the cloned
   // expression.
-  if (copy_field_info(thd, item, cloned_item)) return nullptr;
+  if (copy_field_info(*thd, item, cloned_item)) return nullptr;
   // A boolean expression to be cloned comes from a WHERE condition,
   // which treats UNKNOWN the same as FALSE, thus the cloned expression
   // should have the same property. apply_is_true() is ignored for
