@@ -183,13 +183,13 @@ class View_metadata_update_ctx {
 
   @returns false on success, else true.
 */
-bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
+bool store_in_dd(THD &thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
                  unsigned int version) {
   // Skip I_S tables that are hidden from users.
   if (schema_table->hidden) return false;
 
   std::unique_ptr<dd::View> view_obj(
-      ctx->info_schema()->create_system_view(*thd));
+      ctx->info_schema()->create_system_view(thd));
 
   // Set view properties
   view_obj->set_client_collation_id(ctx->info_schema()->default_collation_id());
@@ -241,7 +241,7 @@ bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
     col_obj->set_collation_id(system_charset_info->number);
 
     col_obj->set_column_type_utf8(dd::get_sql_type_by_field_info(
-        *thd, ft, fl, 0, col_obj->is_nullable(), col_obj->is_unsigned(), cs));
+        thd, ft, fl, 0, col_obj->is_nullable(), col_obj->is_unsigned(), cs));
 
     col_obj->set_default_value_utf8(dd::String_type(STRING_WITH_LEN("")));
   }
@@ -252,21 +252,21 @@ bool store_in_dd(THD *thd, Update_context *ctx, ST_SCHEMA_TABLE *schema_table,
     In case of INSTALL PLUGIN, the lock would be already taken. We acquire
     lock here during server restart and bootstrap.
   */
-  if (thd->mdl_context.owns_equal_or_stronger_lock(
+  if (thd.mdl_context.owns_equal_or_stronger_lock(
           MDL_key::TABLE, ctx->info_schema()->name().c_str(),
           view_obj->name().c_str(), MDL_EXCLUSIVE) == false) {
     MDL_request mdl_request;
     MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE,
                      ctx->info_schema()->name().c_str(),
                      view_obj->name().c_str(), MDL_EXCLUSIVE, MDL_TRANSACTION);
-    if (thd->mdl_context.acquire_lock(&mdl_request,
-                                      thd->variables.lock_wait_timeout))
+    if (thd.mdl_context.acquire_lock(&mdl_request,
+                                     thd.variables.lock_wait_timeout))
       return true;
   }
 
   // Store the metadata into DD
-  if (thd->dd_client()->store(view_obj.get())) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+  if (thd.dd_client()->store(view_obj.get())) {
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return (true);
   }
 
@@ -293,7 +293,7 @@ static bool store_plugin_metadata(THD &thd, plugin_ref plugin,
   // Store in DD tables.
   auto *const pi = plugin_ref_to_int(plugin);
   auto *const schema_table = plugin_data<ST_SCHEMA_TABLE *>(plugin);
-  return store_in_dd(&thd, ctx, schema_table, pi->plugin->version);
+  return store_in_dd(thd, ctx, schema_table, pi->plugin->version);
 }
 
 /**
@@ -624,7 +624,7 @@ bool store_server_I_S_metadata(THD &thd) {
     Uncommitted_tables_guard uncommitted_tables(&thd);
 
     for (; schema_tables->table_name && !error; schema_tables++) {
-      error = store_in_dd(&thd, &ctx, schema_tables, UNKNOWN_PLUGIN_VERSION);
+      error = store_in_dd(thd, &ctx, schema_tables, UNKNOWN_PLUGIN_VERSION);
       if (!error) {
         // Update column metadata of views referencing I_S plugin table.
         error = update_referencing_views_metadata(
