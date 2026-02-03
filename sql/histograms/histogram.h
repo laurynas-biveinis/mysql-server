@@ -649,7 +649,7 @@ class Histogram {
 
     @return false on success, true on error.
   */
-  bool store_histogram(THD *thd) const;
+  bool store_histogram(THD &thd) const;
 
   /**
     Get selectivity estimation.

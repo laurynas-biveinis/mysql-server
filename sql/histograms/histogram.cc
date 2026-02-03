@@ -1449,7 +1449,7 @@ static bool update_histogram_using_data(THD &thd, Table_ref *table,
       *down_cast<Json_object *>(dom.get()), &context);
 
   // Store it to persistent storage.
-  if (histogram == nullptr || histogram->store_histogram(&thd)) return true;
+  if (histogram == nullptr || histogram->store_histogram(thd)) return true;
   results.emplace(column_name, Message::HISTOGRAM_CREATED);
   error_guard.release();
   return false;
@@ -1522,7 +1522,7 @@ bool update_histograms(THD &thd, Table_ref *table,
     }
 
     histogram->set_auto_update(setting.auto_update);
-    if (histogram->store_histogram(&thd)) {
+    if (histogram->store_histogram(thd)) {
       return true;  // Errors have already been reported.
     }
     results.emplace(std::string(setting.field->field_name),
@@ -1995,10 +1995,10 @@ bool drop_histograms(THD &thd, Table_ref &table, const columns_set &columns,
   return false;
 }
 
-bool Histogram::store_histogram(THD *thd) const {
-  dd::cache::Dictionary_client *client = thd->dd_client();
+bool Histogram::store_histogram(THD &thd) const {
+  auto *client = thd.dd_client();
 
-  DEBUG_SYNC(thd, "store_histogram_after_write_lock");
+  DEBUG_SYNC(&thd, "store_histogram_after_write_lock");
 
   dd::String_type dd_name = dd::Column_statistics::create_name(
       get_database_name().str, get_table_name().str, get_column_name().str);
