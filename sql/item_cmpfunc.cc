@@ -6006,11 +6006,11 @@ bool Item_cond::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-void Item_cond::copy_andor_arguments(THD *thd, Item_cond *item) {
+void Item_cond::copy_andor_arguments(THD &thd, Item_cond *item) {
   List_iterator_fast<Item> li(item->list);
   while (Item *it = li++) {
     assert(it->real_item());  // Sanity check (no dangling 'ref')
-    list.push_back(it->copy_andor_structure(thd));
+    list.push_back(it->copy_andor_structure(&thd));
   }
 }
 

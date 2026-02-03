@@ -2614,7 +2614,7 @@ class Item_cond : public Item_bool_func {
   bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   void apply_is_true() override { abort_on_null = true; }
-  void copy_andor_arguments(THD *thd, Item_cond *item);
+  void copy_andor_arguments(THD &thd, Item_cond *item);
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   Item *transform(Item_transformer transformer, uchar *arg) override;
   void traverse_cond(Cond_traverser, void *arg, traverse_order order) override;
@@ -2878,7 +2878,7 @@ class Item_cond_and final : public Item_cond {
   Item *copy_andor_structure(THD *thd) override {
     Item_cond_and *item;
     if ((item = new Item_cond_and(thd, this)))
-      item->copy_andor_arguments(thd, this);
+      item->copy_andor_arguments(*thd, this);
     return item;
   }
   Item *truth_transformer(THD *, Bool_test) override;
@@ -2909,7 +2909,7 @@ class Item_cond_or final : public Item_cond {
   Item *copy_andor_structure(THD *thd) override {
     Item_cond_or *item;
     if ((item = new Item_cond_or(thd, this)))
-      item->copy_andor_arguments(thd, this);
+      item->copy_andor_arguments(*thd, this);
     return item;
   }
   Item *truth_transformer(THD *, Bool_test) override;
