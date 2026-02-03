@@ -1762,7 +1762,7 @@ class Field {
 
   */
 
-  bool is_part_of_actual_key(THD *thd, uint cur_index,
+  bool is_part_of_actual_key(THD &thd, uint cur_index,
                              KEY *cur_index_info) const;
 
   /**

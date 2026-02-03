@@ -575,7 +575,7 @@ void collect_group_skip_scans(
           part of 'cur_index'
         */
         if (bitmap_is_set(table->read_set, cur_field->field_index()) &&
-            !cur_field->is_part_of_actual_key(&thd, cur_index, cur_index_info)) {
+            !cur_field->is_part_of_actual_key(thd, cur_index, cur_index_info)) {
           cause = "not_covering";
           goto next_index;  // Field was not part of key
         }
