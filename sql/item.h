@@ -4677,7 +4677,7 @@ class Item_field : public Item_ident {
   Item *replace_equal_field(uchar *) override;
   inline uint32 max_disp_length() { return field->max_display_length(); }
   Item_field *field_for_view_update() override { return this; }
-  bool fix_outer_field(THD *thd, Field **field, Item_ident **ref_field,
+  bool fix_outer_field(THD &thd, Field **field, Item_ident **ref_field,
                        bool *complete);
   Item *update_value_transformer(uchar *select_arg) override;
   void print(const THD *thd, String *str,

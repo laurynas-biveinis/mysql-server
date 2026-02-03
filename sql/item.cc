@@ -5680,7 +5680,7 @@ static bool resolve_ref_in_select_and_group(THD &thd, Item_ident *ref,
   @endcode
 */
 
-bool Item_field::fix_outer_field(THD *thd, Field **base_field,
+bool Item_field::fix_outer_field(THD &thd, Field **base_field,
                                  Item_ident **ref_field, bool *complete) {
   *complete = false;
 
@@ -5774,9 +5774,9 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     if (place == CTX_DERIVED && select->end_lateral_table == nullptr) continue;
 
     if (find_field_in_tables(
-            *thd, this, outer_context->first_name_resolution_table,
+            thd, this, outer_context->first_name_resolution_table,
             outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
-            thd->want_privilege, &result, base_field, ref_field)) {
+            thd.want_privilege, &result, base_field, ref_field)) {
       return true;
     }
     if (result == BASE_FIELD_FOUND) {  // base_field is the resolved field
@@ -5795,23 +5795,23 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
         */
         Item_outer_ref *rf = new Item_outer_ref(context, this, select);
         if (rf == nullptr) return true;
-        rf->in_sum_func = thd->lex->in_sum_func;
+        rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
-        if (rf->fix_fields(thd, nullptr)) return true;
+        if (rf->fix_fields(&thd, nullptr)) return true;
       }
       /*
         A column reference is resolved to a nest level that is outer or
         the same as the nest level of the enclosing set function :
         adjust the value of max_aggr_level for the function if needed.
       */
-      if (thd->lex->in_sum_func != nullptr &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func != nullptr &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               select->nest_level) {
-        thd->lex->in_sum_func->max_aggr_level = max(
-            thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
+        thd.lex->in_sum_func->max_aggr_level = max(
+            thd.lex->in_sum_func->max_aggr_level, int8(select->nest_level));
         set_field(*base_field);
         fixed = true;
-        mark_as_dependent(*thd, last_checked_context->query_block,
+        mark_as_dependent(thd, last_checked_context->query_block,
                           context->query_block, this, *ref_field);
         *complete = true;
         if (*ref_field != nullptr) {
@@ -5841,19 +5841,19 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
         Item_outer_ref *const rf =
             new Item_outer_ref(context, *ref_field, select);
         if (rf == nullptr) return true;
-        rf->in_sum_func = thd->lex->in_sum_func;
+        rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
-        if (rf->fix_fields(thd, nullptr)) return true;
+        if (rf->fix_fields(&thd, nullptr)) return true;
       }
 
-      if (thd->lex->in_sum_func != nullptr &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func != nullptr &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               select->nest_level)
-        thd->lex->in_sum_func->max_aggr_level = max(
-            thd->lex->in_sum_func->max_aggr_level, int8(select->nest_level));
+        thd.lex->in_sum_func->max_aggr_level = max(
+            thd.lex->in_sum_func->max_aggr_level, int8(select->nest_level));
 
       if ((*ref_field)->used_tables() != 0) {
-        mark_as_dependent(*thd, last_checked_context->query_block,
+        mark_as_dependent(thd, last_checked_context->query_block,
                           context->query_block, this, *ref_field);
       }
       /*
@@ -5867,7 +5867,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     // Search in SELECT and GROUP lists of this outer query block.
     if (select_alias_referencable(place) && table_name == nullptr &&
         outer_context->resolve_in_select_list) {
-      if (resolve_ref_in_select_and_group(*thd, this, select, &ref)) {
+      if (resolve_ref_in_select_and_group(thd, this, select, &ref)) {
         return true; /* Some error occurred (e.g. ambiguous names). */
       }
       if (ref != nullptr) {
@@ -5892,13 +5892,13 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
   if (ref == nullptr && result == FIELD_NOT_FOUND) {
     if (has_outer_context) {
       // We can't say exactly what absent table or field
-      my_error(ER_BAD_FIELD_ERROR, MYF(0), full_name(), thd->where);
+      my_error(ER_BAD_FIELD_ERROR, MYF(0), full_name(), thd.where);
     } else {
       // Call find_field_in_tables to report error based on original context.
-      if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
+      if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
                                REPORT_ALL_ERRORS,
-                               any_privileges ? 0 : thd->want_privilege,
+                               any_privileges ? 0 : thd.want_privilege,
                                &result, &field, ref_field))
         return true;
     }
@@ -5927,7 +5927,7 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
     if (rf == nullptr) return true;
 
     if (!use_plain_ref)
-      ((Item_outer_ref *)rf)->in_sum_func = thd->lex->in_sum_func;
+      ((Item_outer_ref *)rf)->in_sum_func = thd.lex->in_sum_func;
 
     *ref_field = rf;
     /*
@@ -5935,16 +5935,16 @@ bool Item_field::fix_outer_field(THD *thd, Field **base_field,
       during fix_fields() => we can use rf after fix_fields()
     */
     assert(!rf->fixed);  // Assured by Item_ref()
-    if (rf->fix_fields(thd, pointer_cast<Item **>(ref_field)) ||
+    if (rf->fix_fields(&thd, pointer_cast<Item **>(ref_field)) ||
         rf->check_cols(1)) {
       return true;
     }
     if (rf->used_tables() != 0)
-      mark_as_dependent(*thd, last_checked_context->query_block,
+      mark_as_dependent(thd, last_checked_context->query_block,
                         context->query_block, this, rf);
     *complete = true;
   } else {
-    mark_as_dependent(*thd, last_checked_context->query_block,
+    mark_as_dependent(thd, last_checked_context->query_block,
                       context->query_block, this, *ref_field);
     if (last_checked_context->query_block->having_fix_field) {
       Item **pitem = last_checked_context->query_block->add_hidden_item(this);
@@ -6130,7 +6130,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     // 't1.col1' must be resolved with respect to the outer SELECT's context,
     // and treated as an outer reference after inlining.
     bool complete;
-    if (fix_outer_field(thd, &base_field, &ref_field, &complete)) {
+    if (fix_outer_field(*thd, &base_field, &ref_field, &complete)) {
       return true;
     }
     if (complete && ref_field != nullptr) {
@@ -6216,7 +6216,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       }
     }
     bool complete;
-    if (fix_outer_field(thd, &base_field, &ref_field, &complete)) {
+    if (fix_outer_field(*thd, &base_field, &ref_field, &complete)) {
       return true;
     }
     assert(!(base_field != nullptr && ref_field != nullptr));
