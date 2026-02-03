@@ -2924,7 +2924,7 @@ bool Query_result_create::start_execution(THD *thd) {
     the table) and thus can't get aborted.
   */
   if (!(extra_lock = mysql_lock_tables(*thd, &table, 1, 0)) ||
-      binlog_show_create_table(thd)) {
+      binlog_show_create_table(*thd)) {
     if (extra_lock) {
       mysql_unlock_tables(*thd, extra_lock);
       extra_lock = nullptr;
@@ -3004,22 +3004,21 @@ bool Query_result_create::start_execution(THD *thd) {
   statement until the statement has finished.
 */
 
-int Query_result_create::binlog_show_create_table(THD *thd) {
+int Query_result_create::binlog_show_create_table(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *save_next_global = create_table->next_global;
   create_table->next_global = select_tables;
-  const int error = thd->decide_logging_format(create_table);
+  const int error = thd.decide_logging_format(create_table);
   create_table->next_global = save_next_global;
 
   if (error) return error;
 
   create_table->table->set_binlog_drop_if_temp(
-      !thd->is_current_stmt_binlog_disabled() &&
-      !thd->is_current_stmt_binlog_format_row());
+      !thd.is_current_stmt_binlog_disabled() &&
+      !thd.is_current_stmt_binlog_format_row());
 
-  if (!thd->is_current_stmt_binlog_format_row() || table->s->tmp_table)
-    return 0;
+  if (!thd.is_current_stmt_binlog_format_row() || table->s->tmp_table) return 0;
 
   /*
     Note 1: In RBR mode, we generate a CREATE TABLE statement for the
@@ -3050,13 +3049,13 @@ int Query_result_create::binlog_show_create_table(THD *thd) {
 
   query.length(0);  // Have to zero it since constructor doesn't
 
-  result = store_create_info(*thd, &tmp_table_list, &query, create_info,
+  result = store_create_info(thd, &tmp_table_list, &query, create_info,
                              /* show_database */ true,
                              /* SHOW CREATE TABLE */ false);
   assert(result == 0); /* store_create_info() always return 0 */
 
   if (mysql_bin_log.is_open()) {
-    DEBUG_SYNC(thd, "create_select_before_write_create_event");
+    DEBUG_SYNC(&thd, "create_select_before_write_create_event");
     /*
       Binary log layer has special code to handle rollback of CREATE TABLE
       SELECT in RBR mode - it truncates statement cache in this case.
@@ -3064,19 +3063,19 @@ int Query_result_create::binlog_show_create_table(THD *thd) {
       If SE is transactional and supports atomic DDL, we log the Query_log
       event into transactional cache and do not flush it immediately.
     */
-    int errcode = query_error_code(*thd, thd->killed == THD::NOT_KILLED);
+    int errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
 
     bool is_trans = false;
     bool direct = true;
-    if (get_default_handlerton(thd, thd->lex->create_info->db_type)->flags &
+    if (get_default_handlerton(&thd, thd.lex->create_info->db_type)->flags &
         HTON_SUPPORTS_ATOMIC_DDL) {
       is_trans = true;
       direct = false;
     }
     result =
-        thd->binlog_query(THD::STMT_QUERY_TYPE, query.ptr(), query.length(),
-                          is_trans, direct, /* suppress_use */ false, errcode);
-    DEBUG_SYNC(thd, "create_select_after_write_create_event");
+        thd.binlog_query(THD::STMT_QUERY_TYPE, query.ptr(), query.length(),
+                         is_trans, direct, /* suppress_use */ false, errcode);
+    DEBUG_SYNC(&thd, "create_select_after_write_create_event");
   }
   return result;
 }
@@ -3269,7 +3268,7 @@ bool Query_result_create::send_eof(THD *thd) {
         and a data lock on it, if any, has been released.
 */
 
-void Query_result_create::drop_open_table(THD *thd) {
+void Query_result_create::drop_open_table(THD &thd) {
   DBUG_TRACE;
 
   if (table->s->tmp_table) {
@@ -3285,20 +3284,20 @@ void Query_result_create::drop_open_table(THD *thd) {
       handler::reset() have not yet been initialized.
     */
     table->file->ha_reset();
-    close_temporary_table(*thd, table, true, true);
+    close_temporary_table(thd, table, true, true);
   } else {
-    assert(table == thd->open_tables);
+    assert(table == thd.open_tables);
 
     handlerton *table_type = table->s->db_type();
 
     table->file->ha_extra(HA_EXTRA_PREPARE_FOR_DROP);
-    close_thread_table(*thd, &thd->open_tables);
+    close_thread_table(thd, &thd.open_tables);
     /*
       Remove TABLE and TABLE_SHARE objects for the table we have failed
       to create from the caches. This also nicely covers the case when
       addition of table to data-dictionary was not even committed.
     */
-    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, create_table->db,
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, create_table->db,
                      create_table->table_name, false);
 
     if (!(table_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
@@ -3312,10 +3311,10 @@ void Query_result_create::drop_open_table(THD *thd) {
         function or trigger. OTOH in such contexts only creation of temporary
         tables is allowed.
       */
-      trans_rollback_stmt(*thd);
-      if (thd->transaction_rollback_request) trans_rollback_implicit(*thd);
+      trans_rollback_stmt(thd);
+      if (thd.transaction_rollback_request) trans_rollback_implicit(thd);
 
-      quick_rm_table(*thd, table_type, create_table->db,
+      quick_rm_table(thd, table_type, create_table->db,
                      create_table->table_name, 0);
     }
 #ifdef HAVE_PSI_TABLE_INTERFACE
@@ -3362,7 +3361,7 @@ void Query_result_create::abort_result_set(THD *thd) {
   }
 
   if (table) {
-    drop_open_table(thd);
+    drop_open_table(*thd);
     table = nullptr;  // Safety
   }
 

@@ -214,8 +214,8 @@ class Query_result_create final : public Query_result_insert {
 
  private:
   bool stmt_binlog_is_trans() const override;
-  int binlog_show_create_table(THD *thd);
-  void drop_open_table(THD *thd);
+  int binlog_show_create_table(THD &thd);
+  void drop_open_table(THD &thd);
 };
 
 /**
