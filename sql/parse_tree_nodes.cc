@@ -2931,10 +2931,10 @@ bool PT_table_locking_clause::set_lock_for_tables(Parse_context *pc) {
     auto &thd = *pc->thd;
 
     if (table_list == nullptr)
-      return raise_error(&thd, table_ident, ER_UNRESOLVED_TABLE_LOCK);
+      return raise_error(thd, table_ident, ER_UNRESOLVED_TABLE_LOCK);
 
     if (table_list->lock_descriptor().type != TL_READ_DEFAULT)
-      return raise_error(&thd, table_ident, ER_DUPLICATE_TABLE_LOCK);
+      return raise_error(thd, table_ident, ER_DUPLICATE_TABLE_LOCK);
 
     select->set_lock_for_table(get_lock_descriptor(), table_list);
   }
@@ -4510,10 +4510,10 @@ void PT_joined_table_using::add_json_info(Json_object *obj) {
                                              using_fields_str.length()));
 }
 
-bool PT_table_locking_clause::raise_error(THD *thd, const Table_ident *name,
+bool PT_table_locking_clause::raise_error(THD &thd, const Table_ident *name,
                                           int error) {
   String s;
-  print_table_ident(thd, name, &s);
+  print_table_ident(&thd, name, &s);
   my_error(error, MYF(0), s.ptr());
   return true;
 }

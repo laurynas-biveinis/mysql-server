@@ -823,7 +823,7 @@ class PT_table_locking_clause : public PT_locking_clause {
   bool set_lock_for_tables(Parse_context *pc) override;
 
  private:
-  bool raise_error(THD *thd, const Table_ident *name, int error);
+  bool raise_error(THD &thd, const Table_ident *name, int error);
 
   bool raise_error(int error);
 
