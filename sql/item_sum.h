@@ -649,7 +649,7 @@ class Item_sum : public Item_func {
   bool aggregate_check_distinct(uchar *arg) override;
   bool has_aggregate_ref_in_group_by(uchar *arg) override;
   bool init_sum_func_check(THD *thd);
-  bool check_sum_func(THD *thd, Item **ref);
+  bool check_sum_func(THD &thd, Item **ref);
 
   Item *set_arg(THD *thd, uint i, Item *new_val) override;
   /// @todo delete this when we no longer support temporary transformations
@@ -1996,7 +1996,7 @@ class Item_udf_sum : public Item_sum {
     fixed = true;
     if (udf.fix_fields(thd, this, this->arg_count, this->args)) return true;
 
-    return check_sum_func(thd, ref);
+    return check_sum_func(*thd, ref);
   }
   enum Sumfunctype sum_func() const override { return UDF_SUM_FUNC; }
 

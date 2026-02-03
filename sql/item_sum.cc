@@ -249,20 +249,20 @@ bool Item_sum::init_sum_func_check(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Item_sum::check_sum_func(THD *thd, Item **ref) {
+bool Item_sum::check_sum_func(THD &thd, Item **ref) {
   DBUG_TRACE;
 
   if (m_is_window_function) {
     update_used_tables();
-    thd->lex->m_deny_window_func = save_deny_window_func;
+    thd.lex->m_deny_window_func = save_deny_window_func;
     return false;
   }
 
-  const nesting_map allow_sum_func = thd->lex->allow_sum_func;
+  const nesting_map allow_sum_func = thd.lex->allow_sum_func;
   const nesting_map nest_level_map = (nesting_map)1
                                      << base_query_block->nest_level;
 
-  assert(thd->lex->current_query_block() == base_query_block);
+  assert(thd.lex->current_query_block() == base_query_block);
   assert(aggr_query_block == nullptr);
 
   /*
@@ -302,7 +302,7 @@ bool Item_sum::check_sum_func(THD *thd, Item **ref) {
   }
 
   if (aggr_query_block == nullptr && (allow_sum_func & nest_level_map) != 0 &&
-      !(thd->variables.sql_mode & MODE_ANSI))
+      !(thd.variables.sql_mode & MODE_ANSI))
     aggr_query_block = base_query_block;
 
   /*
@@ -418,8 +418,8 @@ bool Item_sum::check_sum_func(THD *thd, Item **ref) {
   if (sum_func() == JSON_OBJECTAGG_FUNC || sum_func() == JSON_ARRAYAGG_FUNC)
     aggr_query_block->set_json_agg_func_used(true);
   update_used_tables();
-  thd->lex->in_sum_func = in_sum_func;
-  thd->lex->m_deny_window_func = save_deny_window_func;
+  thd.lex->in_sum_func = in_sum_func;
+  thd.lex->m_deny_window_func = save_deny_window_func;
 
   return false;
 }
@@ -1509,7 +1509,7 @@ bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
 
   if (resolve_type(thd)) return true;
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   fixed = true;
   return false;
@@ -1534,7 +1534,7 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
 
   assert(!thd->is_error());
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   fixed = true;
   return false;
@@ -1846,7 +1846,7 @@ bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
 
   set_data_type_from_item(item->real_item());
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   fixed = true;
   return false;
@@ -4634,7 +4634,7 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     separator = new_separator;
   }
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   // Create a list with all the non-NULL fields:
   mem_root_deque<Item *> fields(thd->mem_root);
@@ -4898,7 +4898,7 @@ bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
 
   if (resolve_type(thd)) return true;
 
-  if (check_sum_func(thd, items)) return true;
+  if (check_sum_func(*thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5301,7 +5301,7 @@ bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
 
   if (setup_first_last()) return true;
 
-  if (check_sum_func(thd, items)) return true;
+  if (check_sum_func(*thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5491,7 +5491,7 @@ bool Item_nth_value::fix_fields(THD *thd, Item **items) {
 
   if (setup_nth()) return true;
 
-  if (check_sum_func(thd, items)) return true;
+  if (check_sum_func(*thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5998,7 +5998,7 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
 
   if (resolve_type(thd)) return true;
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   set_nullable(true);
   null_value = true;
@@ -6756,7 +6756,7 @@ bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
 
   if (resolve_type(thd)) return true;
 
-  if (check_sum_func(thd, ref)) return true;
+  if (check_sum_func(*thd, ref)) return true;
 
   set_nullable(true);
   null_value = true;
