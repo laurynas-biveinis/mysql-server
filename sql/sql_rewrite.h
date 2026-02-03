@@ -107,7 +107,7 @@ void mysql_rewrite_query(THD &thd, Consumer_type type = Consumer_type::TEXTLOG,
   If do_ps_instrument, it sets the thd->rewritten_query with
   a rewritten query.
 */
-void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
+void mysql_rewrite_acl_query(THD &thd, String &rlb, Consumer_type type,
                              const Rewrite_params *params = nullptr,
                              bool do_ps_instrument = true);
 /**

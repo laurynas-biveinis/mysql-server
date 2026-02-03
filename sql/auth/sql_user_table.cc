@@ -704,7 +704,7 @@ bool log_and_commit_acl_ddl(
       We're requesting a rewrite with instrumentation. This will change
       the value on the THD and those seen in instrumentation.
     */
-    mysql_rewrite_acl_query(&thd, rlb, Consumer_type::BINLOG, rewrite_params);
+    mysql_rewrite_acl_query(thd, rlb, Consumer_type::BINLOG, rewrite_params);
     if (write_to_binlog) {
       LEX_CSTRING query;
       enum_sql_command command;
@@ -773,7 +773,7 @@ bool log_and_commit_acl_ddl(
       We're requesting a rewrite with instrumentation. This will change
       (back) the value on the THD and those seen in instrumentation.
     */
-    mysql_rewrite_acl_query(&thd, rlb, Consumer_type::TEXTLOG, rewrite_params);
+    mysql_rewrite_acl_query(thd, rlb, Consumer_type::TEXTLOG, rewrite_params);
   }
 
   if (acl_end_trans_and_close_tables(&thd, result,

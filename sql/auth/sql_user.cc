@@ -463,7 +463,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
       local buffer, sql_text. The value on the THD and those seen in
       instrumentation remain unchanged.
     */
-    mysql_rewrite_acl_query(&thd, sql_text, Consumer_type::STDOUT,
+    mysql_rewrite_acl_query(thd, sql_text, Consumer_type::STDOUT,
                             &show_user_params, false);
   }
 

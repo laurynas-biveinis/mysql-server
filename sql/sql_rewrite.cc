@@ -447,12 +447,12 @@ void mysql_rewrite_query(THD &thd, Consumer_type type,
                           in the PSI. Default value is true.
                           If instrumented, the previous
 */
-void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
+void mysql_rewrite_acl_query(THD &thd, String &rlb, Consumer_type type,
                              const Rewrite_params *params /* = nullptr */,
                              bool do_ps_instrument /* = true */) {
-  if (rewrite_query(thd, type, params, rlb) && (rlb.length() > 0) &&
+  if (rewrite_query(&thd, type, params, rlb) && (rlb.length() > 0) &&
       do_ps_instrument) {
-    thd->swap_rewritten_query(rlb);
+    thd.swap_rewritten_query(rlb);
 
     /*
       Queries rewritten for Consumer_type::BINLOG may contain
@@ -462,8 +462,8 @@ void mysql_rewrite_acl_query(THD *thd, String &rlb, Consumer_type type,
       will display a proper sanitized query.
     */
     if (type != Consumer_type::BINLOG) {
-      thd->set_query_for_display(thd->rewritten_query().ptr(),
-                                 thd->rewritten_query().length());
+      thd.set_query_for_display(thd.rewritten_query().ptr(),
+                                thd.rewritten_query().length());
     }
     /*
       rlb now contains the previous rewritten query.
