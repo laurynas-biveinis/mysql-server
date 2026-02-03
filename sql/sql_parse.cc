@@ -1677,22 +1677,22 @@ int call_gr_incoming_connection_cb(THD *thd, int fd, SSL *ssl_ctx) {
  *
  * @param thd THD of the delegated connection.
  */
-void wait_for_gr_connection_end(THD *thd) {
+void wait_for_gr_connection_end(THD &thd) {
   PSI_stage_info saved_stage;
-  mysql_mutex_lock(&thd->LOCK_group_replication_connection_mutex);
-  thd->ENTER_COND(&thd->COND_group_replication_connection_cond_var,
-                  &thd->LOCK_group_replication_connection_mutex,
-                  &stage_communication_delegation, &saved_stage);
+  mysql_mutex_lock(&thd.LOCK_group_replication_connection_mutex);
+  thd.ENTER_COND(&thd.COND_group_replication_connection_cond_var,
+                 &thd.LOCK_group_replication_connection_mutex,
+                 &stage_communication_delegation, &saved_stage);
   while (get_gr_incoming_connection() != nullptr &&
-         thd->is_killed() == THD::NOT_KILLED) {
+         thd.is_killed() == THD::NOT_KILLED) {
     struct timespec abstime;
     set_timespec(&abstime, 1);
-    mysql_cond_timedwait(&thd->COND_group_replication_connection_cond_var,
-                         &thd->LOCK_group_replication_connection_mutex,
+    mysql_cond_timedwait(&thd.COND_group_replication_connection_cond_var,
+                         &thd.LOCK_group_replication_connection_mutex,
                          &abstime);
   }
-  mysql_mutex_unlock(&thd->LOCK_group_replication_connection_mutex);
-  thd->EXIT_COND(&saved_stage);
+  mysql_mutex_unlock(&thd.LOCK_group_replication_connection_mutex);
+  thd.EXIT_COND(&saved_stage);
 }
 
 /**
@@ -2466,7 +2466,7 @@ done:
   }
 
   if (command == COM_SUBSCRIBE_GROUP_REPLICATION_STREAM && !error) {
-    wait_for_gr_connection_end(&thd);
+    wait_for_gr_connection_end(thd);
   }
 
   thd.rpl_thd_ctx.session_gtids_ctx().notify_after_response_packet(thd);
