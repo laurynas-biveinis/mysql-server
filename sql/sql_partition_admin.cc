@@ -114,7 +114,7 @@ bool Sql_cmd_alter_table_exchange_partition::execute(THD *thd) {
   assert(!create_info.data_file_name && !create_info.index_file_name);
 
   thd->enable_slow_log = opt_log_slow_admin_statements;
-  return exchange_partition(thd, first_table, &alter_info);
+  return exchange_partition(*thd, first_table, &alter_info);
 }
 
 /**
@@ -309,7 +309,7 @@ static bool compare_table_with_partition(THD &thd, TABLE *table,
   @note This is a DDL operation so triggers will not be used.
 */
 bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
-    THD *thd, Table_ref *table_list, Alter_info *alter_info) {
+    THD &thd, Table_ref *table_list, Alter_info *alter_info) {
   TABLE *part_table, *swap_table;
   Table_ref *swap_table_list;
   partition_element *part_elem;
@@ -344,7 +344,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     to be able to verify the structure/metadata.
   */
   table_list->mdl_request.set_type(MDL_SHARED_NO_WRITE);
-  if (open_tables(*thd, &table_list, &table_counter, 0,
+  if (open_tables(thd, &table_list, &table_counter, 0,
                   &alter_prelocking_strategy))
     return true;
 
@@ -359,9 +359,9 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
           partition_name->c_ptr(), partition_name->length()))
     return true;
 
-  if (lock_tables(*thd, table_list, table_counter, 0)) return true;
+  if (lock_tables(thd, table_list, table_counter, 0)) return true;
 
-  THD_STAGE_INFO(thd, stage_verifying_table);
+  THD_STAGE_INFO(&thd, stage_verifying_table);
 
   if (!(part_elem = part_table->part_info->get_part_elem(
             partition_name->c_ptr(), &swap_part_id))) {
@@ -376,14 +376,14 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     return true;
   }
 
-  if (compare_table_with_partition(*thd, swap_table, part_table, part_elem,
+  if (compare_table_with_partition(thd, swap_table, part_table, part_elem,
                                    swap_part_id))
     return true;
 
   /* Table and partition has same structure/options */
 
   if (alter_info->with_validation != Alter_info::ALTER_WITHOUT_VALIDATION) {
-    thd_proc_info(thd, "verifying data with partition");
+    thd_proc_info(&thd, "verifying data with partition");
 
     if (verify_data_with_partition(swap_table, part_table, swap_part_id)) {
       return true;
@@ -396,8 +396,8 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     Get exclusive mdl lock on both tables, always the non partitioned table
     first. Remember the tickets for downgrading locks later.
   */
-  auto downgrade_mdl_lambda = [thd](MDL_ticket *ticket) {
-    if (thd->locked_tables_mode)
+  auto downgrade_mdl_lambda = [&thd](MDL_ticket *ticket) {
+    if (thd.locked_tables_mode)
       ticket->downgrade_lock(MDL_SHARED_NO_READ_WRITE);
   };
   std::unique_ptr<MDL_ticket, decltype(downgrade_mdl_lambda)>
@@ -413,11 +413,11 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     that flag. And the action would probably be to force close all other
     instances which is what we are doing any way.
   */
-  if (wait_while_table_is_used(*thd, swap_table, HA_EXTRA_PREPARE_FOR_RENAME) ||
-      wait_while_table_is_used(*thd, part_table, HA_EXTRA_PREPARE_FOR_RENAME))
+  if (wait_while_table_is_used(thd, swap_table, HA_EXTRA_PREPARE_FOR_RENAME) ||
+      wait_while_table_is_used(thd, part_table, HA_EXTRA_PREPARE_FOR_RENAME))
     return true;
 
-  DEBUG_SYNC(thd, "swap_partition_after_wait");
+  DEBUG_SYNC(&thd, "swap_partition_after_wait");
 
   Partition_handler *part_handler;
 
@@ -426,13 +426,13 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     return true;
   }
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *part_table_def = nullptr;
   dd::Table *swap_table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification<dd::Table>(
+  if (thd.dd_client()->acquire_for_modification<dd::Table>(
           table_list->db, table_list->table_name, &part_table_def) ||
-      thd->dd_client()->acquire_for_modification<dd::Table>(
+      thd.dd_client()->acquire_for_modification<dd::Table>(
           swap_table_list->db, swap_table_list->table_name, &swap_table_def))
     return true;
 
@@ -448,7 +448,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     return true;
   }
 
-  DEBUG_SYNC(thd, "swap_partition_before_exchange");
+  DEBUG_SYNC(&thd, "swap_partition_before_exchange");
 
   const int ha_error = part_handler->exchange_partition(
       swap_part_id, part_table_def, swap_table_def);
@@ -457,35 +457,35 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
     handlerton *hton = part_table->file->ht;
     part_table->file->print_error(ha_error, MYF(0));
     // Close TABLE instances which marked as old earlier.
-    close_all_tables_for_name(*thd, swap_table->s, false, nullptr);
-    close_all_tables_for_name(*thd, part_table->s, false, nullptr);
+    close_all_tables_for_name(thd, swap_table->s, false, nullptr);
+    close_all_tables_for_name(thd, part_table->s, false, nullptr);
     /*
       Rollback all possible changes to data-dictionary and SE which
       Partition_handler::exchange_partitions() might have done before
       reporting an error.
       Do this before we downgrade metadata locks.
     */
-    (void)trans_rollback_stmt(*thd);
+    (void)trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    (void)trans_rollback(*thd);
+    (void)trans_rollback(thd);
     if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)
-      hton->post_ddl(thd);
-    (void)thd->locked_tables_list.reopen_tables(*thd);
+      hton->post_ddl(&thd);
+    (void)thd.locked_tables_list.reopen_tables(thd);
     return true;
   } else {
-    bool drop_sdi_res = dd::sdi::drop_all_for_table(*thd, swap_table_def) ||
-                        dd::sdi::drop_all_for_table(*thd, part_table_def);
+    bool drop_sdi_res = dd::sdi::drop_all_for_table(thd, swap_table_def) ||
+                        dd::sdi::drop_all_for_table(thd, part_table_def);
 
     if (part_table->file->ht->flags & HTON_SUPPORTS_ATOMIC_DDL) {
       handlerton *hton = part_table->file->ht;
 
       // Close TABLE instances which marked as old earlier.
-      close_all_tables_for_name(*thd, swap_table->s, false, nullptr);
-      close_all_tables_for_name(*thd, part_table->s, false, nullptr);
+      close_all_tables_for_name(thd, swap_table->s, false, nullptr);
+      close_all_tables_for_name(thd, part_table->s, false, nullptr);
 
       /*
         Ensure that we call post-DDL hook and re-open tables even
@@ -512,33 +512,33 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
       };
 
       std::unique_ptr<THD, decltype(rollback_post_ddl_reopen_lambda)>
-          rollback_post_ddl_reopen_guard(thd, rollback_post_ddl_reopen_lambda);
+          rollback_post_ddl_reopen_guard(&thd, rollback_post_ddl_reopen_lambda);
 
-      if (drop_sdi_res || thd->dd_client()->update(part_table_def) ||
-          thd->dd_client()->update(swap_table_def) ||
-          write_bin_log(*thd, true, thd->query().str, thd->query().length,
+      if (drop_sdi_res || thd.dd_client()->update(part_table_def) ||
+          thd.dd_client()->update(swap_table_def) ||
+          write_bin_log(thd, true, thd.query().str, thd.query().length,
                         true)) {
         return true;
       }
 
-      if (trans_commit_stmt(*thd) || trans_commit_implicit(*thd)) return true;
+      if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) return true;
     } else {
       /*
         Close TABLE instances which were marked as old earlier and reopen
         tables. Ignore the fact that the statement might fail due to binlog
         write failure.
       */
-      close_all_tables_for_name(*thd, swap_table->s, false, nullptr);
-      close_all_tables_for_name(*thd, part_table->s, false, nullptr);
-      (void)thd->locked_tables_list.reopen_tables(*thd);
+      close_all_tables_for_name(thd, swap_table->s, false, nullptr);
+      close_all_tables_for_name(thd, part_table->s, false, nullptr);
+      (void)thd.locked_tables_list.reopen_tables(thd);
 
       if (drop_sdi_res ||
-          write_bin_log(*thd, true, thd->query().str, thd->query().length))
+          write_bin_log(thd, true, thd.query().str, thd.query().length))
         return true;
     }
   }
 
-  my_ok(*thd);
+  my_ok(thd);
 
   return false;
 }

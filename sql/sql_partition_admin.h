@@ -43,7 +43,7 @@ class Sql_cmd_alter_table_exchange_partition
   bool execute(THD *thd) override;
 
  private:
-  bool exchange_partition(THD *thd, Table_ref *, Alter_info *);
+  bool exchange_partition(THD &thd, Table_ref *, Alter_info *);
 };
 
 /**
