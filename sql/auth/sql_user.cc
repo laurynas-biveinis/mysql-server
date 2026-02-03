@@ -1345,7 +1345,7 @@ static bool add_default_auth_plugins(
 */
 
 bool set_and_validate_user_attributes(
-    THD *thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
+    THD &thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
     bool is_privileged_user, bool is_role, Table_ref *history_table,
     bool *history_check_done, const char *cmd,
     Userhostpassword_list &generated_passwords, I_multi_factor_auth **i_mfa,
@@ -1357,7 +1357,7 @@ bool set_and_validate_user_attributes(
   unsigned int buflen = MAX_FIELD_WIDTH, inbuflen;
   const char *inbuf;
   const char *password = nullptr;
-  const enum_sql_command command = thd->lex->sql_command;
+  const enum_sql_command command = thd.lex->sql_command;
   bool current_password_empty = false;
   bool new_password_empty = false;
   char new_password[MAX_FIELD_WIDTH]{0};
@@ -1367,7 +1367,7 @@ bool set_and_validate_user_attributes(
 
   what_to_set.m_what = NONE_ATTR;
   what_to_set.m_user_attributes = acl_table::USER_ATTRIBUTE_NONE;
-  assert(assert_acl_cache_read_lock(*thd) || assert_acl_cache_write_lock(*thd));
+  assert(assert_acl_cache_read_lock(thd) || assert_acl_cache_write_lock(thd));
 
   if (history_check_done) *history_check_done = false;
   /* update plugin,auth str attributes */
@@ -1379,19 +1379,19 @@ bool set_and_validate_user_attributes(
     what_to_set.m_what |= DEFAULT_AUTH_ATTR;
 
   /* update ssl attributes */
-  if (thd->lex->ssl_type != SSL_TYPE_NOT_SPECIFIED)
+  if (thd.lex->ssl_type != SSL_TYPE_NOT_SPECIFIED)
     what_to_set.m_what |= SSL_ATTR;
   /* update connection attributes */
-  if (thd->lex->mqh.specified_limits) what_to_set.m_what |= RESOURCE_ATTR;
+  if (thd.lex->mqh.specified_limits) what_to_set.m_what |= RESOURCE_ATTR;
 
   if ((acl_user = find_acl_user(Str->host.str, Str->user.str, true)))
     user_exists = true;
 
   /* copy password expire attributes to individual user */
-  Str->alter_status = thd->lex->alter_password;
+  Str->alter_status = thd.lex->alter_password;
 
-  if ((!user_exists && thd->lex->ignore_unknown_user) ||
-      (user_exists && thd->lex->grant_if_exists)) {
+  if ((!user_exists && thd.lex->ignore_unknown_user) ||
+      (user_exists && thd.lex->grant_if_exists)) {
     /*
      REVOKE IF EXISTS ... with missing privilege AND
      REVOKE ... IGNORE UNKNOWN USER with missing user account
@@ -1413,7 +1413,7 @@ bool set_and_validate_user_attributes(
     /* use the default plugin when it's not supplied */
     if (!Str->first_factor_auth_info.uses_identified_with_clause)
       authentication_policy::get_first_factor_default_plugin(
-          thd->mem_root, &Str->first_factor_auth_info.plugin);
+          thd.mem_root, &Str->first_factor_auth_info.plugin);
 
     /*
       Make sure the hashed credentials are set so the statement is logged
@@ -1448,9 +1448,9 @@ bool set_and_validate_user_attributes(
           generate_authentication_string may return error status
           without setting actual error.
         */
-        if (!thd->is_error()) {
+        if (!thd.is_error()) {
           String error_user;
-          log_user(*thd, &error_user, Str, false,
+          log_user(thd, &error_user, Str, false,
                    "The authentication plugin failed to generate an "
                    "authentication string, but "
                    "returned no specific error");
@@ -1458,7 +1458,7 @@ bool set_and_validate_user_attributes(
         }
         return true;
       }
-      password = strmake_root(thd->mem_root, outbuf, buflen);
+      password = strmake_root(thd.mem_root, outbuf, buflen);
       Str->first_factor_auth_info.auth = {password, buflen};
     } else if (Str->first_factor_auth_info.uses_authentication_string_clause) {
       assert(!is_role);
@@ -1513,7 +1513,7 @@ bool set_and_validate_user_attributes(
         */
         if (!Str->first_factor_auth_info.uses_identified_with_clause)
           authentication_policy::get_first_factor_default_plugin(
-              thd->mem_root, &Str->first_factor_auth_info.plugin);
+              thd.mem_root, &Str->first_factor_auth_info.plugin);
         break;
       }
       case SQLCOM_ALTER_USER: {
@@ -1649,7 +1649,7 @@ bool set_and_validate_user_attributes(
             acl_user->password_reuse_interval;
     }
   } else { /* User does not exist */
-    if (add_default_auth_plugins(thd, Str, policy_factors)) return true;
+    if (add_default_auth_plugins(&thd, Str, policy_factors)) return true;
 
     if (command == SQLCOM_GRANT) {
       my_error(ER_CANT_CREATE_USER_WITH_GRANT, MYF(0));
@@ -1704,9 +1704,9 @@ bool set_and_validate_user_attributes(
         */
         what_to_set.m_what = NONE_ATTR;
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0),
-                 thd->security_context()->priv_user().str,
-                 thd->security_context()->priv_host().str,
-                 thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
+                 thd.security_context()->priv_user().str,
+                 thd.security_context()->priv_host().str,
+                 thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO));
         plugin_unlock(nullptr, plugin);
         return (true);
       }
@@ -1736,9 +1736,9 @@ bool set_and_validate_user_attributes(
       if (Str->alter_status.update_password_history ||
           Str->alter_status.update_password_reuse_interval)
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING,
+            &thd, Sql_condition::SL_WARNING,
             ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID,
-            ER_THD(thd, ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID),
+            ER_THD(&thd, ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
       /* reset back the password history clauses for that user */
       Str->alter_status.password_history_length = 0;
@@ -1756,7 +1756,7 @@ bool set_and_validate_user_attributes(
       Plugin which requires registration step is not allowed as part of first
       factor auth method if user does not have PASSWORDLESS_USER_ADMIN privilege
     */
-    if (!(thd->security_context()
+    if (!(thd.security_context()
               ->has_global_grant(STRING_WITH_LEN("PASSWORDLESS_USER_ADMIN"))
               .first)) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -1779,9 +1779,9 @@ bool set_and_validate_user_attributes(
     inbuflen = (unsigned)Str->first_factor_auth_info.auth.length;
     std::string gen_password;
     if (Str->first_factor_auth_info.has_password_generator) {
-      thd->m_disable_password_validation = true;
+      thd.m_disable_password_validation = true;
       generate_random_password(&gen_password,
-                               thd->variables.generated_random_password_length);
+                               thd.variables.generated_random_password_length);
       inbuf = gen_password.c_str();
       inbuflen = gen_password.length();
       random_password_info p{std::string(Str->user.str),
@@ -1790,7 +1790,7 @@ bool set_and_validate_user_attributes(
     }
     if (auth->generate_authentication_string(outbuf, &buflen, inbuf,
                                              inbuflen) ||
-        auth_verify_password_history(thd, &Str->user, &Str->host,
+        auth_verify_password_history(&thd, &Str->user, &Str->host,
                                      Str->alter_status.password_history_length,
                                      Str->alter_status.password_reuse_interval,
                                      auth, inbuf, inbuflen, outbuf, buflen,
@@ -1801,18 +1801,18 @@ bool set_and_validate_user_attributes(
         generate_authentication_string may return error status
         without setting actual error.
       */
-      if (!thd->is_error()) {
+      if (!thd.is_error()) {
         String error_user;
-        log_user(*thd, &error_user, Str, false, nullptr);
+        log_user(thd, &error_user, Str, false, nullptr);
         my_error(ER_CANNOT_USER, MYF(0), cmd, error_user.c_ptr_safe());
       }
       return (true);
     }
     /* Allow for password validation in case it was disabled before */
-    thd->m_disable_password_validation = false;
+    thd.m_disable_password_validation = false;
     if (history_check_done) *history_check_done = true;
     if (buflen) {
-      password = strmake_root(thd->mem_root, outbuf, buflen);
+      password = strmake_root(thd.mem_root, outbuf, buflen);
     } else
       password = const_cast<char *>("");
     /*
@@ -1837,7 +1837,7 @@ bool set_and_validate_user_attributes(
 
   /* Check iff the REPLACE clause is specified correctly for the user */
   if ((what_to_set.m_what & PLUGIN_ATTR) &&
-      validate_password_require_current(thd, Str, acl_user, auth, new_password,
+      validate_password_require_current(&thd, Str, acl_user, auth, new_password,
                                         new_password_length, is_privileged_user,
                                         user_exists)) {
     plugin_unlock(nullptr, plugin);
@@ -1873,7 +1873,7 @@ bool set_and_validate_user_attributes(
       rewritten to IDENTIFIED ... WITH ... AS
     */
     if (auth_verify_password_history(
-            thd, &Str->user, &Str->host,
+            &thd, &Str->user, &Str->host,
             Str->alter_status.password_history_length,
             Str->alter_status.password_reuse_interval, auth, nullptr, 0,
             Str->first_factor_auth_info.auth.str,
@@ -1894,9 +1894,9 @@ bool set_and_validate_user_attributes(
       /* We do not support multiple passwords */
       if (Str->retain_current_password) {
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING,
+            &thd, Sql_condition::SL_WARNING,
             ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID,
-            ER_THD(thd, ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID),
+            ER_THD(&thd, ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
         what_to_set.m_user_attributes &=
             ~acl_table::USER_ATTRIBUTE_RETAIN_PASSWORD;
@@ -1904,9 +1904,9 @@ bool set_and_validate_user_attributes(
 
       if (Str->discard_old_password) {
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING,
+            &thd, Sql_condition::SL_WARNING,
             ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID,
-            ER_THD(thd, ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID),
+            ER_THD(&thd, ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
         what_to_set.m_user_attributes &=
             ~acl_table::USER_ATTRIBUTE_DISCARD_PASSWORD;
@@ -1956,13 +1956,13 @@ bool set_and_validate_user_attributes(
     We issued a ALTER USER x ATTRIBUTE or COMMENT statement and need
     to update the user attributes.
   */
-  if (thd->lex->alter_user_attribute !=
+  if (thd.lex->alter_user_attribute !=
       enum_alter_user_attribute::ALTER_USER_COMMENT_NOT_USED) {
     what_to_set.m_what |= USER_ATTRIBUTES;
   }
   plugin_unlock(nullptr, plugin);
 
-  if (check_for_authentication_policy(thd, Str, command,
+  if (check_for_authentication_policy(&thd, Str, command,
                                       (acl_user ? acl_user->m_mfa : nullptr),
                                       policy_factors))
     return true;
@@ -1981,7 +1981,7 @@ bool set_and_validate_user_attributes(
 
     if (user_exists) {
       if (acl_user->m_mfa) {
-        if (acl_user->m_mfa->is_alter_allowed(thd, Str)) return true;
+        if (acl_user->m_mfa->is_alter_allowed(&thd, Str)) return true;
         /*
           copy attributes from in memory copy of ACL_USER::m_mfa to new Multi
           factor authentication method interface.
@@ -1990,7 +1990,7 @@ bool set_and_validate_user_attributes(
       } else {
         MEM_ROOT mr(PSI_NOT_INSTRUMENTED, 256);
         I_multi_factor_auth *tmp = new (&mr) Multi_factor_auth_list(&mr);
-        if (tmp->is_alter_allowed(thd, Str)) {
+        if (tmp->is_alter_allowed(&thd, Str)) {
           mr.Clear();
           return true;
         }
@@ -2000,16 +2000,16 @@ bool set_and_validate_user_attributes(
       while ((tmp_lex_mfa = mfa_list_it++)) {
         if (tmp_lex_mfa->init_registration) {
           /* initiate registration step */
-          if (mfa->init_registration(thd, tmp_lex_mfa->nth_factor)) return true;
+          if (mfa->init_registration(&thd, tmp_lex_mfa->nth_factor)) return true;
           break;
         } else if (tmp_lex_mfa->finish_registration) {
           /* finish registration step */
-          if (mfa->finish_registration(thd, Str, tmp_lex_mfa->nth_factor))
+          if (mfa->finish_registration(&thd, Str, tmp_lex_mfa->nth_factor))
             return true;
         }
         if (mfa->is_passwordless()) {
           /* save auth string in LEX_USER::mfa_list before replacing */
-          mfa->get_info_for_query_rewrite(thd, Str);
+          mfa->get_info_for_query_rewrite(&thd, Str);
           /*
             On replica, ALTER USER ... FINISH REGISTRATION is converted to
             ALTER USER .. MODIFY 2 FACTOR IDENTIFIED WITH ..., thus copy
@@ -2017,9 +2017,9 @@ bool set_and_validate_user_attributes(
           */
           if (tmp_lex_mfa->modify_factor) {
             lex_string_strmake(
-                thd->mem_root, &Str->first_factor_auth_info.plugin,
+                thd.mem_root, &Str->first_factor_auth_info.plugin,
                 tmp_lex_mfa->plugin.str, tmp_lex_mfa->plugin.length);
-            lex_string_strmake(thd->mem_root, &Str->first_factor_auth_info.auth,
+            lex_string_strmake(thd.mem_root, &Str->first_factor_auth_info.auth,
                                tmp_lex_mfa->auth.str, tmp_lex_mfa->auth.length);
           }
           what_to_set.m_what |= PLUGIN_ATTR;
@@ -2032,19 +2032,19 @@ bool set_and_validate_user_attributes(
     }
     if (mfa) {
       /* validate auth plugins in Multi factor authentication methods */
-      if (mfa->validate_plugins_in_auth_chain(thd, policy_factors)) return true;
+      if (mfa->validate_plugins_in_auth_chain(&thd, policy_factors)) return true;
       /*
         Once alter is done check that new mfa methods are inline with
         authentication policy.
       */
       if (command == SQLCOM_ALTER_USER &&
-          mfa->validate_against_authentication_policy(thd, policy_factors))
+          mfa->validate_against_authentication_policy(&thd, policy_factors))
         return true;
       /*
         Fill in details related to Multi factor authentication methods into
         LEX_USER::mfa_list, to be consumed by query rewrite methods.
       */
-      mfa->get_info_for_query_rewrite(thd, Str);
+      mfa->get_info_for_query_rewrite(&thd, Str);
     }
     *i_mfa = mfa;
     /* update MFA details in user attributes */
@@ -2187,7 +2187,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
     */
     Userhostpassword_list dummy;
     if (set_and_validate_user_attributes(
-            &thd, combo, what_to_set, is_privileged_user, false,
+            thd, combo, what_to_set, is_privileged_user, false,
             &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
             "SET PASSWORD", dummy)) {
       authentication_plugin.assign(combo->first_factor_auth_info.plugin.str);
@@ -2874,7 +2874,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
         continue;
       }
       if (set_and_validate_user_attributes(
-              &thd, user_name, what_to_update, true, is_role,
+              thd, user_name, what_to_update, true, is_role,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], &history_check_done,
               "CREATE USER", generated_passwords, &mfa, if_not_exists)) {
         result = 1;
@@ -3565,7 +3565,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
       user_from->alter_status = thd.lex->alter_password;
 
       if (set_and_validate_user_attributes(
-              &thd, user_from, what_to_alter, is_privileged_user, false,
+              thd, user_from, what_to_alter, is_privileged_user, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], &history_check_done,
               "ALTER USER", generated_passwords, &mfa)) {
         result = 1;

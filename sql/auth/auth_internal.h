@@ -308,7 +308,7 @@ Auth_id_ref create_authid_from(const LEX_CSTRING &user,
 bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
                          LEX_USER *user_from, LEX_USER *user_to);
 bool set_and_validate_user_attributes(
-    THD *thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
+    THD &thd, LEX_USER *Str, acl_table::Pod_user_what_to_update &what_to_set,
     bool is_privileged_user, bool is_role, Table_ref *history_table,
     bool *history_check_done, const char *cmd, Userhostpassword_list &,
     I_multi_factor_auth **mfa = nullptr, bool if_not_exists = false);

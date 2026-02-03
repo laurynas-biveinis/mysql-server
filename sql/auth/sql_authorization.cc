@@ -2798,7 +2798,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              &thd, Str, what_to_set, false, false,
+              thd, Str, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         result = true;
@@ -3012,7 +3012,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              &thd, Str, what_to_set, false, false,
+              thd, Str, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         result = true;
@@ -3535,7 +3535,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
 
       Userhostpassword_list password_list;
       if (set_and_validate_user_attributes(
-              &thd, user, what_to_set, false, false,
+              thd, user, what_to_set, false, false,
               &tables[ACL_TABLES::TABLE_PASSWORD_HISTORY], nullptr,
               revoke_grant ? "REVOKE" : "GRANT", password_list)) {
         error = true;
