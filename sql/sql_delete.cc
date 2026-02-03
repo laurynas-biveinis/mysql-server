@@ -755,7 +755,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   thd->mark_used_columns = MARK_COLUMNS_READ;
 
   if (select->derived_table_count || select->table_func_count) {
-    if (select->resolve_placeholder_tables(thd, apply_semijoin)) return true;
+    if (select->resolve_placeholder_tables(*thd, apply_semijoin)) return true;
 
     if (select->check_view_privileges(thd, DELETE_ACL, SELECT_ACL)) return true;
   }

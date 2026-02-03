@@ -250,7 +250,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (setup_tables(*thd, get_table_list(), false)) return true;
 
   if ((derived_table_count || table_func_count) &&
-      resolve_placeholder_tables(thd, true))
+      resolve_placeholder_tables(*thd, true))
     return true;
 
   // Wait with privilege checking until all derived tables are resolved.
@@ -1406,7 +1406,7 @@ void Query_block::remap_tables(THD &thd) {
   @return false if success, true if error
 */
 
-bool Query_block::resolve_placeholder_tables(THD *thd, bool apply_semijoin) {
+bool Query_block::resolve_placeholder_tables(THD &thd, bool apply_semijoin) {
   DBUG_TRACE;
 
   assert(derived_table_count > 0 || table_func_count > 0);
@@ -1424,23 +1424,23 @@ bool Query_block::resolve_placeholder_tables(THD *thd, bool apply_semijoin) {
 
     assert(!tl->is_merged() && !tl->uses_materialization());
 
-    if (tl->resolve_derived(thd, apply_semijoin)) return true;
+    if (tl->resolve_derived(&thd, apply_semijoin)) return true;
     /*
       Merge the derived tables that do not require materialization into
       the current query block, if possible.
       Merging is only done once and must not be repeated for prepared execs.
     */
-    if (!thd->lex->is_view_context_analysis()) {
-      if (tl->is_mergeable() && merge_derived(thd, tl))
+    if (!thd.lex->is_view_context_analysis()) {
+      if (tl->is_mergeable() && merge_derived(&thd, tl))
         return true; /* purecov: inspected */
     }
     if (tl->is_merged()) continue;
     // Prepare remaining derived tables for materialization
     if (tl->is_table_function()) {
-      if (tl->setup_table_function(thd)) {
+      if (tl->setup_table_function(&thd)) {
         return true;
       }
-    } else if (tl->table == nullptr && tl->setup_materialized_derived(thd)) {
+    } else if (tl->table == nullptr && tl->setup_materialized_derived(&thd)) {
       return true;
     }
     materialized_derived_table_count++;
@@ -6995,7 +6995,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
   }  // Prepared_stmt_arena_holder scope
 
   // Resolving the new derived table needs normal arena
-  if (resolve_placeholder_tables(thd, true)) return true;
+  if (resolve_placeholder_tables(*thd, true)) return true;
 
   {
     Prepared_stmt_arena_holder ps_arena_holder(thd);

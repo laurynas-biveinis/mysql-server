@@ -881,7 +881,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
 
   if (run_before_dml_hook(thd)) return true;
 
-  if (table_list->is_view() && select->resolve_placeholder_tables(&thd, false))
+  if (table_list->is_view() && select->resolve_placeholder_tables(thd, false))
     return true; /* purecov: inspected */
 
   Table_ref *const insert_table_ref =

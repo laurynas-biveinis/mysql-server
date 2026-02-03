@@ -1449,7 +1449,7 @@ class Query_block : public Query_term {
   bool resolve_limits(THD &thd);
 
   /// Resolve derived table, view, table function information for a query block
-  bool resolve_placeholder_tables(THD *thd, bool apply_semijoin);
+  bool resolve_placeholder_tables(THD &thd, bool apply_semijoin);
 
   /// Propagate exclusion from table uniqueness test into subqueries
   void propagate_unique_test_exclusion();

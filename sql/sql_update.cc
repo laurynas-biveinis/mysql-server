@@ -1570,7 +1570,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
             to be evaluated as part of the UPDATE, and those two uses are
             incompatible.
     */
-    if (select->resolve_placeholder_tables(thd, /*apply_semijoin=*/false))
+    if (select->resolve_placeholder_tables(*thd, /*apply_semijoin=*/false))
       return true;
     /*
       @todo - This check is a bit primitive and ad-hoc. We have not yet analyzed
