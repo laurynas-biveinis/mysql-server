@@ -3837,7 +3837,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         bind_fields(thd.stmt_arena->item_list());
         if (all_tables != nullptr &&
             !thd.stmt_arena->is_stmt_prepare_or_first_stmt_execute() &&
-            query_block->check_privileges_for_subqueries(&thd))
+            query_block->check_privileges_for_subqueries(thd))
           return true;
       }
       if (!(res = sql_set_variables(thd, lex_var_list, true)))

@@ -466,7 +466,7 @@ bool Sql_cmd_insert_base::check_privileges(THD *thd) {
 
   for (Query_block *sl = lex->unit->first_query_block(); sl;
        sl = sl->next_query_block()) {
-    if (sl->check_column_privileges(thd)) return true;
+    if (sl->check_column_privileges(*thd)) return true;
   }
   return false;
 }
@@ -1110,7 +1110,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
                                (duplicates == DUP_REPLACE ? DELETE_ACL : 0) |
                                (update_value_list.empty() ? 0 : UPDATE_ACL);
 
-    if (select->check_view_privileges(thd, privilege, privilege)) return true;
+    if (select->check_view_privileges(*thd, privilege, privilege)) return true;
     /*
       On second preparation, we may need to resolve view condition generated
       when merging the view.

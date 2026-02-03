@@ -255,7 +255,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   // Wait with privilege checking until all derived tables are resolved.
   if (derived_table_count && !thd->derived_tables_processing &&
-      check_view_privileges(thd, SELECT_ACL, SELECT_ACL))
+      check_view_privileges(*thd, SELECT_ACL, SELECT_ACL))
     return true;
 
   is_item_list_lookup = true;
@@ -1240,17 +1240,17 @@ static Table_ref **make_leaf_tables(Table_ref **list, Table_ref *tables) {
   @returns false if success, true if error.
 */
 
-bool Query_block::check_view_privileges(THD *thd,
+bool Query_block::check_view_privileges(THD &thd,
                                         Access_bitmask want_privilege_first,
                                         Access_bitmask want_privilege_next) {
   Access_bitmask want_privilege = want_privilege_first;
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, true, leaf_tables);
+      &thd, true, leaf_tables);
 
   for (Table_ref *tl = leaf_tables; tl; tl = tl->next_leaf) {
     for (Table_ref *ref = tl; ref->referencing_view;
          ref = ref->referencing_view) {
-      if (check_single_table_access(*thd, want_privilege, ref, false))
+      if (check_single_table_access(thd, want_privilege, ref, false))
         return true;
     }
     want_privilege = want_privilege_next;

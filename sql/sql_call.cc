@@ -105,7 +105,7 @@ bool Sql_cmd_call::check_privileges(THD *thd) {
     }
   }
   thd->want_privilege = SELECT_ACL;
-  if (lex->query_block->check_privileges_for_subqueries(thd)) {
+  if (lex->query_block->check_privileges_for_subqueries(*thd)) {
     return true;
   }
 

@@ -1292,7 +1292,7 @@ bool Sql_cmd_select::check_privileges(THD *thd) {
   Query_expression *const unit = lex->unit;
 
   for (auto qt : unit->query_terms<>())
-    if (qt->query_block()->check_column_privileges(thd)) return true;
+    if (qt->query_block()->check_column_privileges(*thd)) return true;
 
   return false;
 }
@@ -2162,48 +2162,47 @@ bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
 
   @todo - skip this if we have table SELECT privileges for all tables
 */
-bool Query_block::check_column_privileges(THD *thd) {
-  const Column_privilege_tracker tracker(thd, SELECT_ACL);
+bool Query_block::check_column_privileges(THD &thd) {
+  const Column_privilege_tracker tracker(&thd, SELECT_ACL);
 
   for (Item *item : visible_fields()) {
     if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
-  if (m_current_table_nest &&
-      check_privileges_for_join(*thd, m_current_table_nest))
+  if (m_current_table_nest && check_privileges_for_join(thd, m_current_table_nest))
     return true;
   if (where_cond() != nullptr &&
       where_cond()->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                         pointer_cast<uchar *>(thd)))
+                         pointer_cast<uchar *>(&thd)))
     return true;
   for (ORDER *group = group_list.first; group; group = group->next) {
     if ((*group->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
   if (having_cond() != nullptr &&
       having_cond()->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                          pointer_cast<uchar *>(thd)))
+                          pointer_cast<uchar *>(&thd)))
     return true;
   List_iterator<Window> wi(m_windows);
   Window *w;
   while ((w = wi++)) {
     for (ORDER *wp = w->first_partition_by(); wp != nullptr; wp = wp->next)
       if ((*wp->item)->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                            pointer_cast<uchar *>(thd)))
+                            pointer_cast<uchar *>(&thd)))
         return true;
 
     for (ORDER *wo = w->first_order_by(); wo != nullptr; wo = wo->next)
       if ((*wo->item)->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                            pointer_cast<uchar *>(thd)))
+                            pointer_cast<uchar *>(&thd)))
         return true;
   }
   for (ORDER *order = order_list.first; order; order = order->next) {
     if ((*order->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
 
@@ -2267,7 +2266,7 @@ bool check_privileges_for_list(THD &thd, const mem_root_deque<Item *> &items,
   @returns false if success, true if error (insufficient privileges)
 */
 
-bool Query_block::check_privileges_for_subqueries(THD *thd) {
+bool Query_block::check_privileges_for_subqueries(THD &thd) {
   for (Query_expression *query_expression = first_inner_query_expression();
        query_expression;
        query_expression = query_expression->next_query_expression()) {

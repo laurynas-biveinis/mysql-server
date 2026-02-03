@@ -1434,13 +1434,13 @@ class Query_block : public Query_term {
   size_t visible_column_count() const override { return num_visible_fields(); }
 
   /// Check privileges for views that are merged into query block
-  bool check_view_privileges(THD *thd, Access_bitmask want_privilege_first,
+  bool check_view_privileges(THD &thd, Access_bitmask want_privilege_first,
                              Access_bitmask want_privilege_next);
   /// Check privileges for all columns referenced from query block
-  bool check_column_privileges(THD *thd);
+  bool check_column_privileges(THD &thd);
 
   /// Check privileges for column references in subqueries of a query block
-  bool check_privileges_for_subqueries(THD *thd);
+  bool check_privileges_for_subqueries(THD &thd);
 
   /// Resolve and prepare information about tables for one query block
   bool setup_tables(THD &thd, Table_ref *tables, bool select_insert);

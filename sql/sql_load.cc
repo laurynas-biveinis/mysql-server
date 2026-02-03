@@ -904,7 +904,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
     return true;
   }
   if (select->derived_table_count &&
-      select->check_view_privileges(&thd, INSERT_ACL, SELECT_ACL))
+      select->check_view_privileges(thd, INSERT_ACL, SELECT_ACL))
     return true; /* purecov: inspected */
 
   if (table_list->is_merged()) {

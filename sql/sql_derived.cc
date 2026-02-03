@@ -963,7 +963,7 @@ bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
       SELECT privilege is needed for all materialized derived tables and views,
       and columns must be marked for read.
     */
-    if (sl->check_view_privileges(thd_arg, SELECT_ACL, SELECT_ACL)) return true;
+    if (sl->check_view_privileges(*thd_arg, SELECT_ACL, SELECT_ACL)) return true;
 
     // Set all selected fields to be read:
     // @todo Do not set fields that are not referenced from outer query

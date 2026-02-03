@@ -227,7 +227,7 @@ bool Sql_cmd_update::check_privileges(THD *thd) {
   }
 
   thd->want_privilege = SELECT_ACL;
-  if (select->check_privileges_for_subqueries(thd)) return true;
+  if (select->check_privileges_for_subqueries(*thd)) return true;
 
   return false;
 }
@@ -1580,7 +1580,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
       that are selected from. However, check_view_privileges() lacks
       functionality for detailed privilege checking.
     */
-    if (select->check_view_privileges(thd, UPDATE_ACL, SELECT_ACL)) return true;
+    if (select->check_view_privileges(*thd, UPDATE_ACL, SELECT_ACL)) return true;
   }
 
   /*

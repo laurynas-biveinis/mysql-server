@@ -192,7 +192,7 @@ bool Sql_cmd_delete::check_privileges(THD *thd) {
 
   if (check_all_table_privileges(*thd)) return true;
 
-  if (lex->query_block->check_column_privileges(thd)) return true;
+  if (lex->query_block->check_column_privileges(*thd)) return true;
 
   return false;
 }
@@ -757,7 +757,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   if (select->derived_table_count || select->table_func_count) {
     if (select->resolve_placeholder_tables(*thd, apply_semijoin)) return true;
 
-    if (select->check_view_privileges(thd, DELETE_ACL, SELECT_ACL)) return true;
+    if (select->check_view_privileges(*thd, DELETE_ACL, SELECT_ACL)) return true;
   }
 
   if (table_list->is_json_duality_view() &&
