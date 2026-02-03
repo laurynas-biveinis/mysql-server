@@ -381,13 +381,13 @@ bool get_dd_hton(THD *thd, const dd::String_type &dd_engine,
   return false;
 }
 
-bool intermediate_commit_unless_atomic_ddl(THD *thd, handlerton *hton) {
+bool intermediate_commit_unless_atomic_ddl(THD &thd, handlerton *hton) {
   if (ddl_is_atomic(hton)) {
     return false;
   }
   /* purecov: begin inspected */
-  const Implicit_substatement_state_guard substatement_guard{thd};
-  return (trans_commit_stmt(*thd) || trans_commit(*thd));
+  const Implicit_substatement_state_guard substatement_guard{&thd};
+  return (trans_commit_stmt(thd) || trans_commit(thd));
   /* purecov: end */
 }
 
@@ -601,7 +601,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
     present in the data-dictionary and not present in SE. But this can be
     easily fixed by doing DROP TABLESPACE.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true; /* purecov: inspected */
   }
 
@@ -747,7 +747,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
     DROP for engines which don't support atomic DDL still needs to be
     handled by doing commit right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true; /* purecov: inspected */
   }
 
@@ -1048,7 +1048,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     don't support atomic DDL still needs to be handled by doing commit
     right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true;
   }
 
@@ -1140,7 +1140,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
     needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true;
   }
 
@@ -1224,7 +1224,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     DDL still needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true; /* purecov: inspected */
   }
 
@@ -1357,7 +1357,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
     DDL still needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true;
   }
 
@@ -1461,7 +1461,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
     present in the data-dictionary and not present in SE. But this can be
     easily fixed by doing DROP TABLESPACE.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true;
   }
 
@@ -1704,7 +1704,7 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
     DROP for engines which don't support atomic DDL still needs to be
     handled by doing commit right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
     return true; /* purecov: inspected */
   }
 
