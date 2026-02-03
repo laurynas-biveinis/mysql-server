@@ -6893,7 +6893,7 @@ static bool prepare_foreign_key(THD &thd, HA_CREATE_INFO *create_info,
           0;
 
   if (fk_key->ref_columns.empty() &&
-      fk_key->set_ref_columns_for_implicit_pk(&thd, is_self_referencing_fk,
+      fk_key->set_ref_columns_for_implicit_pk(thd, is_self_referencing_fk,
                                               alter_info->key_list))
     return true;
 

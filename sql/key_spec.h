@@ -312,7 +312,7 @@ class Foreign_key_spec : public Key_spec {
                     parent table is missing.
     @retval true    if any error
   */
-  bool set_ref_columns_for_implicit_pk(THD *thd, bool is_self_referencing_fk,
+  bool set_ref_columns_for_implicit_pk(THD &thd, bool is_self_referencing_fk,
                                        Mem_root_array<Key_spec *> &key_list);
 };
 
