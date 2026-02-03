@@ -664,7 +664,7 @@ inline bool is_param_long_data_type(Item_param *param) {
 */
 
 bool Prepared_statement::insert_parameters(
-    THD *thd, String *query, bool has_new_types, PS_PARAM *parameters,
+    THD &thd, String *query, bool has_new_types, PS_PARAM *parameters,
     enum enum_param_pack_type pack_type) {
   DBUG_TRACE;
 
@@ -681,7 +681,7 @@ bool Prepared_statement::insert_parameters(
 
     if (has_new_types) {
       set_parameter_type(param, parameters[i].type, parameters[i].unsigned_type,
-                         thd->variables.character_set_client);
+                         thd.variables.character_set_client);
       // Client may have provided invalid metadata:
       if (param->data_type_source() == MYSQL_TYPE_INVALID) {
         my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -735,7 +735,7 @@ bool Prepared_statement::insert_parameters(
         if (param->data_type() == MYSQL_TYPE_LONGLONG) {
           if (param->data_type_actual() == MYSQL_TYPE_VARCHAR) {
             const longlong val = param->val_int();
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             if (param->unsigned_flag)
               param->set_int((ulonglong)val);
             else
@@ -757,7 +757,7 @@ bool Prepared_statement::insert_parameters(
               param->data_type_actual() == MYSQL_TYPE_LONGLONG) {
             my_decimal val;
             my_decimal *v = param->val_decimal(&val);
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             param->set_decimal(v);
           } else if (param->data_type_actual() != MYSQL_TYPE_NEWDECIMAL) {
             my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -768,7 +768,7 @@ bool Prepared_statement::insert_parameters(
               param->data_type_actual() == MYSQL_TYPE_LONGLONG ||
               param->data_type_actual() == MYSQL_TYPE_NEWDECIMAL) {
             const double val = param->val_real();
-            if (thd->is_error()) return true;
+            if (thd.is_error()) return true;
             param->set_double(val);
           } else if (param->data_type_actual() != MYSQL_TYPE_DOUBLE) {
             my_error(ER_WRONG_ARGUMENTS, MYF(0), "mysqld_stmt_execute");
@@ -779,7 +779,7 @@ bool Prepared_statement::insert_parameters(
     }
     if (m_with_log) {
       String str;
-      const String *val = param->query_val_str(thd, &str);
+      const String *val = param->query_val_str(&thd, &str);
       if (val == nullptr) return true;
       if (param->convert_value()) return true; /* out of memory */
 
@@ -883,7 +883,7 @@ static void swap_parameter_array(Item_param **param_array_dst,
   @returns false if success, true if error
 */
 
-bool Prepared_statement::insert_parameters_from_vars(THD *thd,
+bool Prepared_statement::insert_parameters_from_vars(THD &thd,
                                                      List<LEX_STRING> &varnames,
                                                      String *query) {
   Item_param **end = m_param_array + m_param_count;
@@ -896,15 +896,15 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
   // Reserve an extra space of 32 bytes for each placeholder parameter.
   if (m_with_log) query->reserve(m_query_string.length + 32 * m_param_count);
 
-  // Protects thd->user_vars
-  mysql_mutex_lock(&thd->LOCK_thd_data);
+  // Protects thd.user_vars
+  mysql_mutex_lock(&thd.LOCK_thd_data);
 
   for (Item_param **it = m_param_array; it < end; ++it) {
     Item_param *const param = *it;
     LEX_STRING *const varname = var_it++;
 
     user_var_entry *entry =
-        find_or_nullptr(thd->user_vars, to_string(*varname));
+        find_or_nullptr(thd.user_vars, to_string(*varname));
     if (m_with_log) {
       if (entry != nullptr) {
         set_parameter_type(param, Item::result_to_type(entry->type()),
@@ -914,8 +914,8 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
                            param->collation.collation);
       }
 
-      if (param->set_from_user_var(thd, entry)) goto error;
-      const String *val = param->query_val_str(thd, &buf);
+      if (param->set_from_user_var(&thd, entry)) goto error;
+      const String *val = param->query_val_str(&thd, &buf);
       if (val == nullptr) goto error;
 
       if (param->convert_value()) goto error;
@@ -932,7 +932,7 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
       length = param->pos_in_query + 1;
     } else {
       assert(false);
-      if (param->set_from_user_var(thd, entry)) goto error;
+      if (param->set_from_user_var(&thd, entry)) goto error;
 
       if (entry) length += entry->length();
 
@@ -947,11 +947,11 @@ bool Prepared_statement::insert_parameters_from_vars(THD *thd,
                                   m_query_string.length - length))
     goto error;
 
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return false;
 
 error:
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
   return true;
 }
 
@@ -1213,9 +1213,9 @@ err:
   @retval true  error, error message is set in THD (but not sent)
 */
 
-bool Prepared_statement::prepare_query(THD *thd) {
+bool Prepared_statement::prepare_query(THD &thd) {
   DBUG_TRACE;
-  assert(m_lex == thd->lex);  // set_n_backup_active_arena() guarantees that
+  assert(m_lex == thd.lex);  // set_n_backup_active_arena() guarantees that
   Query_block *query_block = m_lex->query_block;
   enum enum_sql_command sql_command = m_lex->sql_command;
   int res = 0;
@@ -1233,12 +1233,12 @@ bool Prepared_statement::prepare_query(THD *thd) {
     For the optimizer trace, this is the symmetric, for statement preparation,
     of what is done at statement execution (in mysql_execute_command()).
   */
-  Opt_trace_start ots(thd, tables, sql_command, &m_lex->var_list,
-                      thd->query().str, thd->query().length, nullptr,
-                      thd->variables.character_set_client);
+  Opt_trace_start ots(&thd, tables, sql_command, &m_lex->var_list,
+                      thd.query().str, thd.query().length, nullptr,
+                      thd.variables.character_set_client);
 
-  const Opt_trace_object trace_command(&thd->opt_trace);
-  const Opt_trace_array trace_command_steps(&thd->opt_trace, "steps");
+  const Opt_trace_object trace_command(&thd.opt_trace);
+  const Opt_trace_array trace_command_steps(&thd.opt_trace, "steps");
 
   if ((m_lex->keep_diagnostics == DA_KEEP_COUNTS) ||
       (m_lex->keep_diagnostics == DA_KEEP_DIAGNOSTICS &&
@@ -1252,14 +1252,14 @@ bool Prepared_statement::prepare_query(THD *thd) {
   }
 
   if (sql_command_flags[sql_command] & CF_HA_CLOSE)
-    mysql_ha_rm_tables(*thd, tables);
+    mysql_ha_rm_tables(thd, tables);
 
   /*
     Open temporary tables that are known now. Temporary tables added by
     prelocking will be opened afterwards (during open_tables()).
   */
   if (sql_command_flags[sql_command] & CF_PREOPEN_TMP_TABLES) {
-    if (open_temporary_tables(*thd, tables)) return true;
+    if (open_temporary_tables(thd, tables)) return true;
   }
 
   switch (sql_command) {
@@ -1268,12 +1268,12 @@ bool Prepared_statement::prepare_query(THD *thd) {
         my_error(ER_UNSUPPORTED_PS, MYF(0));
         return true;
       }
-      res = mysql_test_create_view(*thd, this);
+      res = mysql_test_create_view(thd, this);
       break;
 
     case SQLCOM_SET_PASSWORD:
     case SQLCOM_SET_OPTION:
-      res = mysql_test_set_fields(*thd, this, tables, &m_lex->var_list);
+      res = mysql_test_set_fields(thd, this, tables, &m_lex->var_list);
       break;
 
       /*
@@ -1395,7 +1395,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
     case SQLCOM_SHOW_VARIABLES:
     case SQLCOM_SET_RESOURCE_GROUP:
     case SQLCOM_SHOW_WARNS:
-      res = m_lex->m_sql_cmd->prepare(thd);
+      res = m_lex->m_sql_cmd->prepare(&thd);
       break;
 
     case SQLCOM_PREPARE:
@@ -1417,7 +1417,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
   }
   if (res) return true;
 
-  trace_parameter_types(thd);
+  trace_parameter_types(&thd);
 
   if (is_sql_prepare()) return false;
 
@@ -1435,7 +1435,7 @@ bool Prepared_statement::prepare_query(THD *thd) {
     no_columns = result->field_count(*types);
   }
 
-  return send_statement(*thd, this, no_columns, result, types);
+  return send_statement(thd, this, no_columns, result, types);
 }
 
 const char *fieldtype2str(enum enum_field_types type);
@@ -2596,7 +2596,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     if (m_lex->opt_hints_global && m_lex->opt_hints_global->sys_var_hint)
       m_lex->opt_hints_global->sys_var_hint->update_vars(*thd);
 
-    error = prepare_query(thd);
+    error = prepare_query(*thd);
 
     if (m_lex->opt_hints_global && m_lex->opt_hints_global->sys_var_hint)
       m_lex->opt_hints_global->sys_var_hint->restore_vars(*thd);
@@ -2803,7 +2803,7 @@ bool Prepared_statement::set_parameters(THD *thd, String *expanded_query,
                                         enum enum_param_pack_type pack_type) {
   if (m_param_count == 0) return false;
 
-  if (insert_parameters(thd, expanded_query, has_new_types, parameters,
+  if (insert_parameters(*thd, expanded_query, has_new_types, parameters,
                         pack_type)) {
     reset_stmt_parameters(this);
     return true;
@@ -2825,7 +2825,7 @@ bool Prepared_statement::set_parameters(THD *thd, String *expanded_query,
 */
 
 bool Prepared_statement::set_parameters(THD *thd, String *expanded_query) {
-  if (insert_parameters_from_vars(thd, thd->lex->prepared_stmt_params,
+  if (insert_parameters_from_vars(*thd, thd->lex->prepared_stmt_params,
                                   expanded_query)) {
     reset_stmt_parameters(this);
     return true;

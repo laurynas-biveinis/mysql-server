@@ -238,7 +238,7 @@ class Prepared_statement final {
   /** Length of m_token_array. */
   size_t m_token_array_length{0};
 
-  bool prepare_query(THD *thd);
+  bool prepare_query(THD &thd);
 
  public:
   explicit Prepared_statement(THD *thd_arg);
@@ -338,9 +338,9 @@ class Prepared_statement final {
   bool reprepare(THD *thd);
   bool validate_metadata(THD *thd, Prepared_statement *copy);
   void swap_prepared_statement(Prepared_statement *copy);
-  bool insert_parameters_from_vars(THD *thd, List<LEX_STRING> &varnames,
+  bool insert_parameters_from_vars(THD &thd, List<LEX_STRING> &varnames,
                                    String *query);
-  bool insert_parameters(THD *thd, String *query, bool has_new_types,
+  bool insert_parameters(THD &thd, String *query, bool has_new_types,
                          PS_PARAM *parameters,
                          enum enum_param_pack_type param_pack_type);
 };
