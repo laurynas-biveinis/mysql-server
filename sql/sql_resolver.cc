@@ -8536,7 +8536,7 @@ static bool extract_correlated_condition(THD &thd, Item **cond,
   @param[out]   lifted_where  set of predicates lifted out of WHERE
   @returns true for error else false
 */
-bool Query_block::supported_correlated_scalar_subquery(THD *thd,
+bool Query_block::supported_correlated_scalar_subquery(THD &thd,
                                                        Item::Css_info *subquery,
                                                        Item **lifted_where) {
   // Disallow if subquery is in a JOIN clause
@@ -8731,9 +8731,9 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
   // Extract the predicates that must be moved out to JOIN, i.e. those AND
   // constituents which contain an outer reference, and those which shall
   // remain.
-  Mem_root_array<Item *> staying(thd->mem_root);
+  Mem_root_array<Item *> staying(thd.mem_root);
   List<Item> going;
-  Mem_root_array<Item *> condition_parts(thd->mem_root);
+  Mem_root_array<Item *> condition_parts(thd.mem_root);
   bool orig_where_modified = false;
   ExtractConditions(m_where_cond, &condition_parts);  // all elements AND'ed
   for (Item *cond_part : condition_parts) {
@@ -8745,7 +8745,7 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
       if (cond_part->type() == Item::COND_ITEM) {
         assert(down_cast<Item_cond *>(cond_part)->functype() ==
                Item_func::COND_OR_FUNC);
-        if (extract_correlated_condition(*thd, &cond_part, &cor_pred))
+        if (extract_correlated_condition(thd, &cond_part, &cor_pred))
           return false;
         // Make a note if this extracted predicate is the same as the original
         // where condition.
@@ -8790,7 +8790,7 @@ bool Query_block::supported_correlated_scalar_subquery(THD *thd,
 
   // Construct the lifted part of the WHERE condition, which will go to the
   // JOIN condition
-  auto *cond = new (thd->mem_root) Item_cond_and(going);
+  auto *cond = new (thd.mem_root) Item_cond_and(going);
   if (cond == nullptr) return true;
 
   cond->update_used_tables();
@@ -8957,7 +8957,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
       // applicable for subqueries without set operations)
       if (!subs_query_expression->is_set_operation()) {
         if (subs_query_expression->first_query_block()
-                ->supported_correlated_scalar_subquery(thd, &subquery,
+                ->supported_correlated_scalar_subquery(*thd, &subquery,
                                                        &lifted_where))
           return true;
         if (lifted_where == nullptr) continue;
