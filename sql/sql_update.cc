@@ -1493,7 +1493,7 @@ static bool prepare_partial_update(Opt_trace_context *trace,
   @param table_list  Table to modify
   @returns true if we should switch
  */
-bool should_switch_to_multi_table_if_subqueries(const THD *thd,
+bool should_switch_to_multi_table_if_subqueries(const THD &thd,
                                                 const Query_block *qb,
                                                 const Table_ref *table_list) {
   TABLE *t = table_list->updatable_base_table()->table;
@@ -1517,11 +1517,11 @@ bool should_switch_to_multi_table_if_subqueries(const THD *thd,
         (qe->item->subquery_type() == Item_subselect::IN_SUBQUERY ||
          qe->item->subquery_type() == Item_subselect::EXISTS_SUBQUERY)) {
       Query_block *sub_query_block = qe->first_query_block();
-      Subquery_strategy subq_mat = sub_query_block->subquery_strategy(thd);
+      Subquery_strategy subq_mat = sub_query_block->subquery_strategy(&thd);
       if (subq_mat == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
           subq_mat == Subquery_strategy::SUBQ_MATERIALIZATION)
         return true;
-      if (sub_query_block->semijoin_enabled(*thd)) return true;
+      if (sub_query_block->semijoin_enabled(thd)) return true;
     }
   }
   return false;
@@ -1622,7 +1622,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     }
 
     if (!multitable && select->first_inner_query_expression() != nullptr &&
-        should_switch_to_multi_table_if_subqueries(thd, select, table_list))
+        should_switch_to_multi_table_if_subqueries(*thd, select, table_list))
       multitable = true;
 
     if (multitable) select->set_sj_candidates(&sj_candidates_local);

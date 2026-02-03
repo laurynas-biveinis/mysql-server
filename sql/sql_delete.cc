@@ -832,7 +832,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   }
 
   if (!multitable && select->first_inner_query_expression() != nullptr &&
-      should_switch_to_multi_table_if_subqueries(thd, select, table_list))
+      should_switch_to_multi_table_if_subqueries(*thd, select, table_list))
     multitable = true;
 
   if (multitable) {
