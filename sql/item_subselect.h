@@ -668,7 +668,7 @@ class Item_in_subselect : public Item_exists_subselect {
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   void update_used_tables() override;
-  bool init_left_expr_cache(THD *thd);
+  bool init_left_expr_cache(THD &thd);
 
   /**
      Once the decision to use IN->EXISTS has been taken, performs some last
