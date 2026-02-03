@@ -4633,15 +4633,15 @@ void Query_block::include_chain_in_global(Query_block **start) {
    @returns true if OOM
 */
 static bool get_optimizable_join_conditions(
-    THD *thd, mem_root_deque<Table_ref *> &join_list) {
-  for (Table_ref *table : join_list) {
-    NESTED_JOIN *const nested_join = table->nested_join;
+    THD &thd, mem_root_deque<Table_ref *> &join_list) {
+  for (auto *table : join_list) {
+    auto *const nested_join = table->nested_join;
     if (nested_join &&
         get_optimizable_join_conditions(thd, nested_join->m_tables))
       return true;
-    Item *const jc = table->join_cond();
-    if (jc && !thd->stmt_arena->is_regular()) {
-      table->set_join_cond_optim(jc->copy_andor_structure(thd));
+    auto *const jc = table->join_cond();
+    if (jc && !thd.stmt_arena->is_regular()) {
+      table->set_join_cond_optim(jc->copy_andor_structure(&thd));
       if (!table->join_cond_optim()) return true;
     } else
       table->set_join_cond_optim(jc);
@@ -4666,7 +4666,7 @@ static bool get_optimizable_join_conditions(
 
    @returns true if OOM
 */
-bool Query_block::get_optimizable_conditions(THD *thd, Item **new_where,
+bool Query_block::get_optimizable_conditions(THD &thd, Item **new_where,
                                              Item **new_having) {
   /*
     We want to guarantee that
@@ -4674,14 +4674,14 @@ bool Query_block::get_optimizable_conditions(THD *thd, Item **new_where,
     So if we are here, this should hold:
   */
   assert(!(join && join->is_optimized()));
-  if (m_where_cond && !thd->stmt_arena->is_regular()) {
-    *new_where = m_where_cond->copy_andor_structure(thd);
+  if (m_where_cond && !thd.stmt_arena->is_regular()) {
+    *new_where = m_where_cond->copy_andor_structure(&thd);
     if (!*new_where) return true;
   } else
     *new_where = m_where_cond;
   if (new_having) {
-    if (m_having_cond && !thd->stmt_arena->is_regular()) {
-      *new_having = m_having_cond->copy_andor_structure(thd);
+    if (m_having_cond && !thd.stmt_arena->is_regular()) {
+      *new_having = m_having_cond->copy_andor_structure(&thd);
       if (!*new_having) return true;
     } else
       *new_having = m_having_cond;

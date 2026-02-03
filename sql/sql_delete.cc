@@ -284,7 +284,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
       limit == 0 || is_empty_query() || table->all_partitions_pruned_away;
 
   Item *conds = nullptr;
-  if (!no_rows && query_block->get_optimizable_conditions(&thd, &conds, nullptr))
+  if (!no_rows && query_block->get_optimizable_conditions(thd, &conds, nullptr))
     return true; /* purecov: inspected */
 
   /*

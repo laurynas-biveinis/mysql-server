@@ -1884,9 +1884,9 @@ class Query_block : public Query_term {
 
   /// Pushes parts of the WHERE condition of this query block to materialized
   /// derived tables.
-  bool push_conditions_to_derived_tables(THD *thd);
+  bool push_conditions_to_derived_tables(THD &thd);
 
-  bool get_optimizable_conditions(THD *thd, Item **new_where,
+  bool get_optimizable_conditions(THD &thd, Item **new_where,
                                   Item **new_having);
 
   bool validate_outermost_option(LEX *lex, const char *wrong_option) const;
@@ -2433,7 +2433,7 @@ class Query_block : public Query_term {
     be positioned on the correct row. Storing the value before aggregation
     removes the need for evaluating MATCH again after materialization.
   */
-  bool lift_fulltext_from_having_to_select_list(THD *thd);
+  bool lift_fulltext_from_having_to_select_list(THD &thd);
 
   //
   // Members:

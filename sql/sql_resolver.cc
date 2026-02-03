@@ -572,7 +572,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     // lift calls to the full-text search MATCH function to the SELECT list (as
     // hidden items), so the results can be materialized before or during
     // aggregation.
-    if (lift_fulltext_from_having_to_select_list(thd)) {
+    if (lift_fulltext_from_having_to_select_list(*thd)) {
       return true;
     }
 
@@ -708,14 +708,14 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   Since this is called at the end after applying local transformations,
   call this function while traversing the query block hierarchy top-down.
 */
-bool Query_block::push_conditions_to_derived_tables(THD *thd) {
+bool Query_block::push_conditions_to_derived_tables(THD &thd) {
   if (materialized_derived_table_count > 0)
-    for (Table_ref *tl = leaf_tables; tl; tl = tl->next_leaf) {
+    for (auto *tl = leaf_tables; tl; tl = tl->next_leaf) {
       if (tl->is_view_or_derived() && tl->uses_materialization() &&
-          where_cond() && tl->can_push_condition_to_derived(thd)) {
-        Item **where = where_cond_ref();
-        Opt_trace_context *const trace = &thd->opt_trace;
-        Condition_pushdown cp(*where, tl, thd, trace);
+          where_cond() && tl->can_push_condition_to_derived(&thd)) {
+        auto **where = where_cond_ref();
+        auto *const trace = &thd.opt_trace;
+        Condition_pushdown cp(*where, tl, &thd, trace);
         // Make condition for the derived table
         if (cp.make_cond_for_derived()) return true;
         // The remaining condition that could not be pushed stays in this
@@ -729,10 +729,9 @@ bool Query_block::push_conditions_to_derived_tables(THD *thd) {
     even more, in the case where a derived table contains an inner derived
     table.
    */
-  for (Query_expression *unit = first_inner_query_expression(); unit;
+  for (auto *unit = first_inner_query_expression(); unit;
        unit = unit->next_query_expression()) {
-    for (Query_block *sl = unit->first_query_block(); sl;
-         sl = sl->next_query_block()) {
+    for (auto *sl = unit->first_query_block(); sl; sl = sl->next_query_block()) {
       if (sl->push_conditions_to_derived_tables(thd)) return true;
     }
   }
@@ -927,7 +926,7 @@ bool Query_block::apply_local_transforms(THD &thd, bool prune) {
      - a pushed-down condition cannot help to convert LEFT JOIN to inner join
      inside a derived table's definition.
    */
-  if (outer_query_block() == nullptr && push_conditions_to_derived_tables(&thd))
+  if (outer_query_block() == nullptr && push_conditions_to_derived_tables(thd))
     return true;
 
   return false;
@@ -9077,8 +9076,8 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD *thd) {
   return false;
 }
 
-bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
-  Item *having_cond = m_having_cond;
+bool Query_block::lift_fulltext_from_having_to_select_list(THD &thd) {
+  auto *having_cond = m_having_cond;
   if (having_cond == nullptr) return false;
 
   Prealloced_array<Item **, 8> refs_to_fulltext(PSI_NOT_INSTRUMENTED);
@@ -9087,9 +9086,9 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
   // they are not already there.
   if (WalkItem(having_cond, enum_walk::PREFIX | enum_walk::POSTFIX,
                NonAggregatedFullTextSearchVisitor(
-                   [this, thd, &refs_to_fulltext](Item_func_match *item) {
+                   [this, &thd, &refs_to_fulltext](Item_func_match *item) {
                      const auto it = find(fields.begin(), fields.end(), item);
-                     Item **ref =
+                     auto **ref =
                          it != fields.end() ? &*it : add_hidden_item(item);
                      // The above is sufficient for the hypergraph optimizer.
                      // The old optimizer additionally needs to have references
@@ -9098,7 +9097,7 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
                      // results from a temporary table instead of evaluating the
                      // expressions if they have been materialized. So we wrap
                      // these items in an Item_ref later.
-                     if (!thd->lex->using_hypergraph_optimizer()) {
+                     if (!thd.lex->using_hypergraph_optimizer()) {
                        return refs_to_fulltext.push_back(ref);
                      }
                      return false;
@@ -9107,11 +9106,11 @@ bool Query_block::lift_fulltext_from_having_to_select_list(THD *thd) {
   }
 
   // Add Item_ref indirection in the old optimizer.
-  for (Item **item_to_replace : refs_to_fulltext) {
-    assert(!thd->lex->using_hypergraph_optimizer());
+  for (auto **item_to_replace : refs_to_fulltext) {
+    assert(!thd.lex->using_hypergraph_optimizer());
     having_cond = TransformItem(having_cond, [&](Item *sub_item) -> Item * {
       if (sub_item == *item_to_replace) {
-        return new (thd->mem_root)
+        return new (thd.mem_root)
             Item_ref(&context, item_to_replace, "<fulltext>");
       } else {
         return sub_item;

@@ -432,7 +432,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
 
   Item *conds = nullptr;
   ORDER *order = query_block->order_list.first;
-  if (!no_rows && query_block->get_optimizable_conditions(&thd, &conds, nullptr))
+  if (!no_rows && query_block->get_optimizable_conditions(thd, &conds, nullptr))
     return true; /* purecov: inspected */
 
   /*

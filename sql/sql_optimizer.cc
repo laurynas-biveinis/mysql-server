@@ -381,7 +381,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
 
   if (alloc_func_list()) return true; /* purecov: inspected */
 
-  if (query_block->get_optimizable_conditions(thd, &where_cond, &having_cond))
+  if (query_block->get_optimizable_conditions(*thd, &where_cond, &having_cond))
     return true;
 
   for (Item_rollup_group_item *item : query_block->rollup_group_items) {
