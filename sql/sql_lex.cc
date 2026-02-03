@@ -2592,8 +2592,8 @@ bool Query_block::add_item_to_list(Item *item) {
 
   @returns false if success, true if error
 */
-bool Query_block::add_grouping_expr(THD *thd, Item *item) {
-  ORDER *grouping = new (thd->mem_root) ORDER(item);
+bool Query_block::add_grouping_expr(THD &thd, Item *item) {
+  auto *grouping = new (thd.mem_root) ORDER(item);
   if (grouping == nullptr) return true;
   group_list.link_in_list(grouping, &grouping->next);
   return false;

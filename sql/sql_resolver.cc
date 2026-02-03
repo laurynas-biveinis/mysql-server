@@ -5843,7 +5843,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       inner_qb->fields.push_back(inner);
 
       // Add as grouping expression, if required:
-      if (grouped_subquery && inner_qb->add_grouping_expr(thd, inner)) {
+      if (grouped_subquery && inner_qb->add_grouping_expr(*thd, inner)) {
         return true;
       }
       // Needed for fix_after_pullout:

@@ -1395,7 +1395,7 @@ class Query_block : public Query_term {
   uint get_in_sum_expr() const { return in_sum_expr; }
 
   bool add_item_to_list(Item *item);
-  bool add_grouping_expr(THD *thd, Item *item);
+  bool add_grouping_expr(THD &thd, Item *item);
   bool add_ftfunc_to_list(Item_func_match *func);
   Table_ref *add_table_to_list(THD *thd, Table_ident *table, const char *alias,
                                ulong table_options,
