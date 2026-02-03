@@ -620,7 +620,7 @@ bool Query_term_set_op::prepare_query_term(
 
     if (qb->base_ref_items.is_null()) qb->n_child_sum_items += qb->n_sum_items;
   } else {
-    if (qb->resolve_limits(thd)) return true;
+    if (qb->resolve_limits(*thd)) return true;
     if (qb->query_result() != nullptr &&
         qb->query_result()->prepare(thd, qb->fields, qe))
       return true;

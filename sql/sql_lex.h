@@ -1446,7 +1446,7 @@ class Query_block : public Query_term {
   bool setup_tables(THD &thd, Table_ref *tables, bool select_insert);
 
   /// Resolve OFFSET and LIMIT clauses
-  bool resolve_limits(THD *thd);
+  bool resolve_limits(THD &thd);
 
   /// Resolve derived table, view, table function information for a query block
   bool resolve_placeholder_tables(THD *thd, bool apply_semijoin);

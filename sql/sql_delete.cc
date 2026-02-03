@@ -872,7 +872,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   assert(select->having_cond() == nullptr && select->group_list.elements == 0 &&
          select->offset_limit == nullptr);
 
-  if (select->resolve_limits(thd)) return true; /* purecov: inspected */
+  if (select->resolve_limits(*thd)) return true; /* purecov: inspected */
 
   // check ORDER BY even if it can be ignored
   if (select->order_list.first) {

@@ -418,7 +418,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   }
 
   // Resolve OFFSET and LIMIT clauses
-  if (resolve_limits(thd)) return true;
+  if (resolve_limits(*thd)) return true;
 
   if (has_limit()) {
     m_limit_1 = (offset_limit == nullptr && select_limit->const_item() &&
@@ -811,7 +811,7 @@ bool Query_block::prepare_values(THD *thd) {
   if (query_result() && query_result()->prepare(thd, fields, unit))
     return true; /* purecov: inspected */
 
-  if (resolve_limits(thd)) return true;
+  if (resolve_limits(*thd)) return true;
 
   // If this is a subquery, remove redundant clauses (ORDER BY in particular).
   if (unit->item != nullptr && !thd->lex->is_view_context_analysis()) {
@@ -1002,24 +1002,24 @@ void replace_order_item(ORDER *order, Item *old_expr, Item *new_expr) {
   If parameters, ensure that the type is unsigned integer.
 */
 
-bool Query_block::resolve_limits(THD *thd) {
+bool Query_block::resolve_limits(THD &thd) {
   if (offset_limit != nullptr) {
-    if (offset_limit->fix_fields(thd, nullptr))
+    if (offset_limit->fix_fields(&thd, nullptr))
       return true; /* purecov: inspected */
     if (offset_limit->data_type() == MYSQL_TYPE_INVALID) {
       if (offset_limit->propagate_type(
-              thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
+              &thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
         return true;
       offset_limit->pin_data_type();
     }
   }
 
   if (select_limit != nullptr) {
-    if (select_limit->fix_fields(thd, nullptr))
+    if (select_limit->fix_fields(&thd, nullptr))
       return true; /* purecov: inspected */
     if (select_limit->data_type() == MYSQL_TYPE_INVALID) {
       if (select_limit->propagate_type(
-              thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
+              &thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
         return true;
       select_limit->pin_data_type();
     }

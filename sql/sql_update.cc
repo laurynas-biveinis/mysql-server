@@ -1715,7 +1715,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   thd->mark_used_columns = mark_used_columns_saved;
 
-  if (select->resolve_limits(thd)) return true;
+  if (select->resolve_limits(*thd)) return true;
 
   if (!multitable) {
     // Add default values provided by a function, required for part. pruning
