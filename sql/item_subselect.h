@@ -674,12 +674,12 @@ class Item_in_subselect : public Item_exists_subselect {
      Once the decision to use IN->EXISTS has been taken, performs some last
      steps of this transformation.
   */
-  bool finalize_exists_transform(THD *thd, Query_block *select);
+  bool finalize_exists_transform(THD &thd, Query_block *select);
   /**
      Once the decision to use materialization has been taken, performs some
      last steps of this transformation.
   */
-  bool finalize_materialization_transform(THD *thd, JOIN *join);
+  bool finalize_materialization_transform(THD &thd, JOIN *join);
   AccessPath *root_access_path() const override;
   std::optional<ContainedSubquery> get_contained_subquery(
       const Query_block *outer_query_block) override;

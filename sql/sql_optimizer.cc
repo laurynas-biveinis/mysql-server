@@ -11201,9 +11201,9 @@ bool JOIN::decide_subquery_strategy() {
                  " comparison operator and with contained window functions");
         return true;
       }
-      return in_pred->finalize_exists_transform(thd, query_block);
+      return in_pred->finalize_exists_transform(*thd, query_block);
     case Subquery_strategy::SUBQ_MATERIALIZATION:
-      return in_pred->finalize_materialization_transform(thd, this);
+      return in_pred->finalize_materialization_transform(*thd, this);
     default:
       assert(false);
       return true;

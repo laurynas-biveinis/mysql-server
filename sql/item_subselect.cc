@@ -462,7 +462,7 @@ bool Item_in_subselect::mark_as_outer(Item *left_row, size_t col) {
          (left_row->type() == SUBQUERY_ITEM && !left_col->basic_const_item());
 }
 
-bool Item_in_subselect::finalize_exists_transform(THD *thd,
+bool Item_in_subselect::finalize_exists_transform(THD &thd,
                                                   Query_block *query_block) {
   assert(strategy == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
          strategy == Subquery_strategy::SUBQ_EXISTS);
@@ -475,10 +475,10 @@ bool Item_in_subselect::finalize_exists_transform(THD *thd,
   }
   query_expr()->global_parameters()->m_internal_limit = true;
 
-  if (query_expr()->set_limit(thd, query_expr()->global_parameters()))
+  if (query_expr()->set_limit(&thd, query_expr()->global_parameters()))
     return true; /* purecov: inspected */
 
-  if (query_expr()->finalize(thd)) {
+  if (query_expr()->finalize(&thd)) {
     return true;
   }
 
@@ -503,7 +503,7 @@ Item *remove_in2exists_conds(Item *conds) {
   return modified ? CreateConjunction(&new_conds) : conds;
 }
 
-bool Item_in_subselect::finalize_materialization_transform(THD *thd,
+bool Item_in_subselect::finalize_materialization_transform(THD &thd,
                                                            JOIN *join) {
   assert(strategy == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT);
 
@@ -530,24 +530,24 @@ bool Item_in_subselect::finalize_materialization_transform(THD *thd,
     join->having_cond = remove_in2exists_conds(join->having_cond);
 
   // This part is only relevant for the hypergraph optimizer.
-  query_expr()->change_to_access_path_without_in2exists(thd);
+  query_expr()->change_to_access_path_without_in2exists(&thd);
   assert(!m_in2exists_info->dependent_before);
-  if (query_expr()->finalize(thd)) {
+  if (query_expr()->finalize(&thd)) {
     return true;
   }
 
   join->query_block->uncacheable &= ~UNCACHEABLE_DEPENDENT;
   query_expr()->uncacheable &= ~UNCACHEABLE_DEPENDENT;
 
-  OPT_TRACE_TRANSFORM(&thd->opt_trace, oto0, oto1,
+  OPT_TRACE_TRANSFORM(&thd.opt_trace, oto0, oto1,
                       query_expr()->first_query_block()->select_number,
                       "IN (SELECT)", "materialization");
   oto1.add("chosen", true);
 
   subselect_hash_sj_engine *const new_engine =
-      new (thd->mem_root) subselect_hash_sj_engine(this, query_expr());
+      new (thd.mem_root) subselect_hash_sj_engine(this, query_expr());
   if (!new_engine) return true;
-  if (new_engine->setup(thd, *query_expr()->get_unit_column_types())) {
+  if (new_engine->setup(&thd, *query_expr()->get_unit_column_types())) {
     /*
       For some reason we cannot use materialization for this IN predicate.
       Delete all materialization-related objects, and return error.
