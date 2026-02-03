@@ -1288,7 +1288,7 @@ class Query_block : public Query_term {
   /// @returns a map of all tables references in the query block
   table_map all_tables_map() const { return (1ULL << leaf_table_count) - 1; }
 
-  bool remove_aggregates(THD *thd, Query_block *select);
+  bool remove_aggregates(THD &thd, Query_block *select);
 
   Query_expression *master_query_expression() const { return master; }
   Query_expression *first_inner_query_expression() const { return slave; }
@@ -2357,7 +2357,7 @@ class Query_block : public Query_term {
       bool added_card_check, size_t added_window_card_checks);
   /// Replace the first visible item in the select list with a wrapping
   /// MIN or MAX aggregate function.
-  bool replace_first_item_with_min_max(THD *thd, int item_no, bool use_min);
+  bool replace_first_item_with_min_max(THD &thd, int item_no, bool use_min);
   void replace_referenced_item(Item *const old_item, Item *const new_item);
   void remap_tables(THD &thd);
   void mark_item_as_maybe_null_if_non_primitive_grouped(Item *item) const;

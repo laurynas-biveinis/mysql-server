@@ -6466,7 +6466,7 @@ static bool replace_aggregate_in_list(Item::Aggregate_replacement &info,
                   derived table
   @returns true on error, else false
 */
-bool Query_block::remove_aggregates(THD *thd,
+bool Query_block::remove_aggregates(THD &thd,
                                     [[maybe_unused]] Query_block *select) {
   for (auto it = fields.begin(); it != fields.end(); ++it) {
     Item *select_expr = *it;
@@ -6476,7 +6476,7 @@ bool Query_block::remove_aggregates(THD *thd,
       // transformed query block since it is not needed on that
       // level any more
       assert(select->having_cond() != nullptr);
-      Item *int_item = new (thd->mem_root) Item_int(0);
+      Item *int_item = new (thd.mem_root) Item_int(0);
       int_item->hidden = select_expr->hidden;
       if (int_item == nullptr) return true;
       *it = int_item;
@@ -7090,7 +7090,7 @@ bool Query_block::transform_grouped_to_derived(THD *thd, bool *break_off) {
       Remove any moved aggregates from top query block that did not get
       replaced above.
     */
-    if (remove_aggregates(thd, new_derived)) return true;
+    if (remove_aggregates(*thd, new_derived)) return true;
 
     // field_ptr now points to the first of any view references added to the
     // select list of the derived table's query block. We now create new fields
@@ -7758,31 +7758,31 @@ bool Query_block::add_inner_func_calls_to_select_list(
   return false;
 }
 
-bool Query_block::replace_first_item_with_min_max(THD *thd, int item_no,
+bool Query_block::replace_first_item_with_min_max(THD &thd, int item_no,
                                                   bool use_min) {
   Item *expr = fields[item_no];
   Item *min_max{nullptr};
   if (use_min) {
-    min_max = new (thd->mem_root) Item_sum_min(expr);
+    min_max = new (thd.mem_root) Item_sum_min(expr);
   } else {
-    min_max = new (thd->mem_root) Item_sum_max(expr);
+    min_max = new (thd.mem_root) Item_sum_max(expr);
   }
   if (min_max == nullptr) return true;
   int tmp = item_no;
-  baptize_item(*thd, min_max, &tmp);
+  baptize_item(thd, min_max, &tmp);
 
   // prelude to binding MIN/MAX
-  Query_block *save_query_block = thd->lex->current_query_block();
+  Query_block *save_query_block = thd.lex->current_query_block();
   assert(save_query_block == outer_query_block());
-  thd->lex->set_current_query_block(this);
-  const auto save_allow_sum_func = thd->lex->allow_sum_func;
-  thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+  thd.lex->set_current_query_block(this);
+  const auto save_allow_sum_func = thd.lex->allow_sum_func;
+  thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
-  if (min_max->fix_fields(thd, &min_max)) return true;
+  if (min_max->fix_fields(&thd, &min_max)) return true;
 
   // postlude to binding MIN/MAX
-  thd->lex->set_current_query_block(save_query_block);
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->set_current_query_block(save_query_block);
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   // replace first visible field with MIN/MAX(first visible field)
   fields[item_no] = min_max;
@@ -7936,8 +7936,8 @@ bool Query_block::decorrelate_derived_scalar_subquery_pre(
     // work as expected due to their reliance on selected_field_or_ref/
     // selected_func_call.
     if (replace_first_item_with_min_max(
-            thd, CountHiddenFields(fields),  // index of first visible
-            order_list.elements == 0 ||      // use min or max
+            *thd, CountHiddenFields(fields),  // index of first visible
+            order_list.elements == 0 ||       // use min or max
                 order_list.first->direction != ORDER_DESC))
       return true;
 
