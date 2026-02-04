@@ -108,7 +108,7 @@ static bool populate_table(THD &thd, LEX *lex) {
     Table creation may perform an intermediate commit and must therefore
     be performed before locking the tables in the query expression.
   */
-  if (unit->query_result()->create_table_for_query_block(&thd)) return true;
+  if (unit->query_result()->create_table_for_query_block(thd)) return true;
 
   if (lock_tables(thd, lex->query_tables, lex->table_count, 0)) return true;
 
@@ -451,7 +451,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
     lex->clear_values_map();
 
     // Abort the result set if execution ended in error
-    if (res) result->abort_result_set(&thd);
+    if (res) result->abort_result_set(thd);
 
     result->cleanup();
 

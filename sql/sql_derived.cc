@@ -443,7 +443,7 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
 
   /// Give the unit to the result (the other fields are ignored).
   mem_root_deque<Item *> empty_list(thd->mem_root);
-  if (derived_result->prepare(thd, empty_list, derived_query_expression()))
+  if (derived_result->prepare(*thd, empty_list, derived_query_expression()))
     return true;
 
   /*

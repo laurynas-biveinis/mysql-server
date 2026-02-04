@@ -579,7 +579,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     if (setup_ftfuncs(*thd, this)) return true;
   }
 
-  if (query_result() && query_result()->prepare(thd, fields, unit)) return true;
+  if (query_result() && query_result()->prepare(*thd, fields, unit)) return true;
 
   if (has_sj_candidates() && flatten_subqueries(*thd)) return true;
 
@@ -807,7 +807,7 @@ bool Query_block::prepare_values(THD &thd) {
   }
   hidden_order_field_count = fields.size() - all_fields_count;
 
-  if (query_result() && query_result()->prepare(&thd, fields, unit))
+  if (query_result() && query_result()->prepare(thd, fields, unit))
     return true; /* purecov: inspected */
 
   if (resolve_limits(thd)) return true;

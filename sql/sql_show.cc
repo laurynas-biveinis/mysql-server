@@ -3594,7 +3594,7 @@ void mysqld_list_processes(THD &thd, const char *user, bool verbose,
     when this function is called as part of Sql_cmd execution.
   */
   if (has_cursor)
-    thd.lex->unit->query_result()->send_eof(&thd);
+    thd.lex->unit->query_result()->send_eof(thd);
   else
     my_eof(thd);
 }

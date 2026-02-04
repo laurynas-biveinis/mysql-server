@@ -1952,7 +1952,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
     if (result == nullptr) return true;
   }
 
-  if (result->prepare(explain_thd, dummy, explain_thd->lex->unit))
+  if (result->prepare(*explain_thd, dummy, explain_thd->lex->unit))
     return true; /* purecov: inspected */
 
   explain_thd->lex->explain_format->send_headers(result);
@@ -1994,7 +1994,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
             explain_thd->is_error();
   }
   if (ret)
-    result->abort_result_set(explain_thd);
+    result->abort_result_set(*explain_thd);
   else {
     if (!other && !is_explain_into) {
       StringBuffer<1024> str;
@@ -2006,7 +2006,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
       push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
     }
 
-    result->send_eof(explain_thd);
+    result->send_eof(*explain_thd);
   }
   return ret;
 }
@@ -2125,7 +2125,7 @@ static bool ExplainIterator(THD &ethd, const THD &query_thd,
         new Item_empty_string("EXPLAIN", 78, system_charset_info);
     field_list.push_back(item);
     if (result->send_result_set_metadata(
-            &ethd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+            ethd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
       return true;
     }
   }
@@ -2145,11 +2145,11 @@ static bool ExplainIterator(THD &ethd, const THD &query_thd,
       ethd.raise_warning(ER_QUERY_INTERRUPTED);
     }
 
-    if (result->send_data(&ethd, field_list)) {
+    if (result->send_data(ethd, field_list)) {
       return true;
     }
   }
-  return result->send_eof(&ethd);
+  return result->send_eof(ethd);
 }
 
 /**
@@ -2160,21 +2160,21 @@ class Query_result_null : public Query_result_interceptor {
  public:
   Query_result_null() : Query_result_interceptor() {}
   uint field_count(const mem_root_deque<Item *> &) const override { return 0; }
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     return false;
   }
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override {
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override {
     // Evaluate all the items, to make sure that any subqueries in SELECT lists
     // are evaluated. We don't get their timings added to any parents, but at
     // least we will have real row counts and times printed out.
     for (Item *item : VisibleFields(items)) {
       item->val_str(&m_str);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
     }
     return false;
   }
-  bool send_eof(THD *) override { return false; }
+  bool send_eof(THD &) override { return false; }
 
  private:
   String m_str;
@@ -2332,7 +2332,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
     if (!((explain_result = new (explain_thd->mem_root) Query_result_send())))
       return true; /* purecov: inspected */
     mem_root_deque<Item *> dummy(explain_thd->mem_root);
-    if (explain_result->prepare(explain_thd, dummy, explain_thd->lex->unit))
+    if (explain_result->prepare(*explain_thd, dummy, explain_thd->lex->unit))
       return true; /* purecov: inspected */
   } else {
     assert(unit->is_optimized());
@@ -2372,9 +2372,9 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
   }
 
   if (res)
-    explain_result->abort_result_set(explain_thd);
+    explain_result->abort_result_set(*explain_thd);
   else
-    explain_result->send_eof(explain_thd);
+    explain_result->send_eof(*explain_thd);
 
   return res;
 }
@@ -2652,17 +2652,17 @@ Modification_plan::~Modification_plan() {
 }
 
 bool Query_result_explain_into_var::send_data(
-    THD *thd, const mem_root_deque<Item *> &items) {
+    THD &thd, const mem_root_deque<Item *> &items) {
   assert(items.size() == 1);
   Item_func_set_user_var *suv = new Item_func_set_user_var(
       Name_string(m_variable_name.data(), m_variable_name.length()), items[0]);
-  if (suv->fix_fields(thd, nullptr)) return true;
+  if (suv->fix_fields(&thd, nullptr)) return true;
   suv->save_item_result(items[0]);
   if (suv->update()) return true;
   return false;
 }
 
-bool Query_result_explain_into_var::send_eof(THD *thd) {
-  my_ok(*thd);
+bool Query_result_explain_into_var::send_eof(THD &thd) {
+  my_ok(thd);
   return false;
 }

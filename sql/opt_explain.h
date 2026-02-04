@@ -150,13 +150,13 @@ class Query_result_explain : public Query_result_send {
   bool use_protocol_adapter() const override { return false; }
 
  protected:
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override {
     return Query_result_send::prepare(thd, list, u) ||
            interceptor->prepare(thd, list, u);
   }
 
-  bool start_execution(THD *thd) override {
+  bool start_execution(THD &thd) override {
     return Query_result_send::start_execution(thd) ||
            interceptor->start_execution(thd);
   }
@@ -179,14 +179,14 @@ class Query_result_explain_into_var final : public Query_result_explain {
                                 std::string_view variable_name)
       : Query_result_explain(expr, child), m_variable_name(variable_name) {}
 
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     return false;
   }
 
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 
-  bool send_eof(THD *thd) override;
+  bool send_eof(THD &thd) override;
 
  private:
   std::string_view m_variable_name;

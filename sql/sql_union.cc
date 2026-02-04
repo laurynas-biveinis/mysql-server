@@ -106,15 +106,15 @@ class Item_rollup_group_item;
 class Item_rollup_sum_switcher;
 class Opt_trace_context;
 
-bool Query_result_union::prepare(THD *, const mem_root_deque<Item *> &,
+bool Query_result_union::prepare(THD &, const mem_root_deque<Item *> &,
                                  Query_expression *u) {
   unit = u;
   return false;
 }
 
-bool Query_result_union::send_data(THD *thd,
+bool Query_result_union::send_data(THD &thd,
                                    const mem_root_deque<Item *> &values) {
-  if (fill_record(*thd, table, table->visible_field_ptr(), values, nullptr,
+  if (fill_record(thd, table, table->visible_field_ptr(), values, nullptr,
                   nullptr, false))
     return true; /* purecov: inspected */
 
@@ -127,7 +127,7 @@ bool Query_result_union::send_data(THD *thd,
   // create_ondisk_from_heap will generate error if needed
   if (!table->file->is_ignorable_error(error)) {
     bool is_duplicate;
-    if (create_ondisk_from_heap(*thd, table, error, /*insert_last_record=*/true,
+    if (create_ondisk_from_heap(thd, table, error, /*insert_last_record=*/true,
                                 /*ignore_last_dup=*/true, &is_duplicate))
       return true; /* purecov: inspected */
     // Table's engine changed, index is not initialized anymore
@@ -136,7 +136,7 @@ bool Query_result_union::send_data(THD *thd,
   return false;
 }
 
-bool Query_result_union::send_eof(THD *) { return false; }
+bool Query_result_union::send_eof(THD &) { return false; }
 
 bool Query_result_union::flush() { return false; }
 
@@ -276,29 +276,29 @@ class Query_result_union_direct final : public Query_result_union {
         execution_started(false) {
     unit = last_query_block->master_query_expression();
   }
-  bool change_query_result(THD *thd, Query_result *new_result) override;
+  bool change_query_result(THD &thd, Query_result *new_result) override;
   uint field_count(const mem_root_deque<Item *> &) const override {
     // Only called for top-level Query_results, usually Query_result_send
     assert(false); /* purecov: inspected */
     return 0;      /* purecov: inspected */
   }
-  bool postponed_prepare(THD *thd,
+  bool postponed_prepare(THD &thd,
                          const mem_root_deque<Item *> &types) override;
-  bool send_result_set_metadata(THD *, const mem_root_deque<Item *> &,
+  bool send_result_set_metadata(THD &, const mem_root_deque<Item *> &,
                                 uint) override {
     // Should never be called.
     my_abort();
   }
-  bool send_data(THD *, const mem_root_deque<Item *> &) override {
+  bool send_data(THD &, const mem_root_deque<Item *> &) override {
     // Should never be called.
     my_abort();
   }
-  bool start_execution(THD *thd) override {
+  bool start_execution(THD &thd) override {
     if (execution_started) return false;
     execution_started = true;
     return result->start_execution(thd);
   }
-  bool send_eof(THD *) override {
+  bool send_eof(THD &) override {
     // Should never be called.
     my_abort();
   }
@@ -308,7 +308,7 @@ class Query_result_union_direct final : public Query_result_union {
     assert(false); /* purecov: inspected */
     return false;  /* purecov: inspected */
   }
-  void abort_result_set(THD *thd) override {
+  void abort_result_set(THD &thd) override {
     result->abort_result_set(thd); /* purecov: inspected */
   }
   void cleanup() override {}
@@ -322,14 +322,14 @@ class Query_result_union_direct final : public Query_result_union {
 
   @returns false if success, true if error
 */
-bool Query_result_union_direct::change_query_result(THD *thd,
+bool Query_result_union_direct::change_query_result(THD &thd,
                                                     Query_result *new_result) {
   result = new_result;
   return result->prepare(thd, *unit->get_unit_column_types(), unit);
 }
 
 bool Query_result_union_direct::postponed_prepare(
-    THD *thd, const mem_root_deque<Item *> &types) {
+    THD &thd, const mem_root_deque<Item *> &types) {
   if (result == nullptr) return false;
 
   return result->prepare(thd, types, unit);
@@ -1053,10 +1053,10 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
   Query_result *query_result = this->query_result();
   assert(query_result != nullptr);
 
-  if (query_result->start_execution(thd)) return true;
+  if (query_result->start_execution(*thd)) return true;
 
   if (query_result->send_result_set_metadata(
-          thd, *fields, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+          *thd, *fields, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     return true;
   }
 
@@ -1081,7 +1081,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
       thd->current_found_rows =
           std::min(thd->current_found_rows, select_limit_cnt);
     }
-    return query_result->send_eof(thd);
+    return query_result->send_eof(*thd);
   }
 
   if (item != nullptr) {
@@ -1150,7 +1150,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
 
       ++*send_records_ptr;
 
-      if (query_result->send_data(thd, *fields)) {
+      if (query_result->send_data(*thd, *fields)) {
         return true;
       }
       thd->get_stmt_da()->inc_current_row_for_condition();
@@ -1165,7 +1165,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
 
   thd->current_found_rows = *send_records_ptr;
 
-  return query_result->send_eof(thd);
+  return query_result->send_eof(*thd);
 }
 
 /**

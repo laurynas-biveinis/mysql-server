@@ -34,7 +34,7 @@
 #include "sql/visible_fields.h"
 #include "sql_string.h"
 
-bool Query_result_do::send_data(THD *thd, const mem_root_deque<Item *> &items) {
+bool Query_result_do::send_data(THD &thd, const mem_root_deque<Item *> &items) {
   DBUG_TRACE;
 
   char buffer[MAX_FIELD_WIDTH];
@@ -42,18 +42,18 @@ bool Query_result_do::send_data(THD *thd, const mem_root_deque<Item *> &items) {
 
   // Evaluate all fields, but do not send them
   for (Item *item : VisibleFields(items)) {
-    if (item->evaluate(*thd, &str_buffer)) return true;
+    if (item->evaluate(thd, &str_buffer)) return true;
   }
 
   return false;
 }
 
-bool Query_result_do::send_eof(THD *thd) {
+bool Query_result_do::send_eof(THD &thd) {
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)
   */
-  if (thd->is_error()) return true;
-  ::my_ok(*thd);
+  if (thd.is_error()) return true;
+  ::my_ok(thd);
   return false;
 }

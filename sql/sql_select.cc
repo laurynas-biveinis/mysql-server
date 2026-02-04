@@ -759,7 +759,7 @@ bool Sql_cmd_dml::execute(THD &thd) {
     if (m_lazy_result) {
       const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-      if (result->prepare(&thd, *unit->get_unit_column_types(), unit)) goto err;
+      if (result->prepare(thd, *unit->get_unit_column_types(), unit)) goto err;
       m_lazy_result = false;
     }
   }
@@ -872,7 +872,7 @@ err:
 
   // Abort and cleanup the result set (if it has been prepared).
   if (result != nullptr) {
-    result->abort_result_set(&thd);
+    result->abort_result_set(thd);
     result->cleanup();
   }
   if (error_handler_active) thd.pop_internal_handler();
@@ -1994,7 +1994,7 @@ bool JOIN::prepare_result() {
 
   error = 0;
 
-  if (query_block->query_result()->start_execution(thd)) goto err;
+  if (query_block->query_result()->start_execution(*thd)) goto err;
 
   return false;
 
@@ -4281,11 +4281,11 @@ bool Query_block::change_query_result(THD *thd,
   DBUG_TRACE;
   if (old_result == nullptr || query_result() == old_result) {
     set_query_result(new_result);
-    if (query_result()->prepare(thd, fields, master_query_expression()))
+    if (query_result()->prepare(*thd, fields, master_query_expression()))
       return true; /* purecov: inspected */
     return false;
   } else {
-    const bool ret = query_result()->change_query_result(thd, new_result);
+    const bool ret = query_result()->change_query_result(*thd, new_result);
     return ret;
   }
 }

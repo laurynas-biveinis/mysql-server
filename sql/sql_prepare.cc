@@ -214,10 +214,10 @@ class Query_fetch_protocol_binary final : public Query_result_send {
  public:
   explicit Query_fetch_protocol_binary(THD *thd)
       : Query_result_send(), protocol(thd) {}
-  bool send_result_set_metadata(THD *thd, const mem_root_deque<Item *> &list,
+  bool send_result_set_metadata(THD &thd, const mem_root_deque<Item *> &list,
                                 uint flags) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   bool use_protocol_adapter() const override { return false; }
 };
 
@@ -975,7 +975,7 @@ static bool send_statement(THD &thd, const Prepared_statement *stmt,
 
   // Send
   if (types && result &&
-      result->send_result_set_metadata(&thd, *types, Protocol::SEND_EOF))
+      result->send_result_set_metadata(thd, *types, Protocol::SEND_EOF))
     return true; /* purecov: inspected */
 
   // Flag that a response has already been sent
@@ -2137,45 +2137,45 @@ void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
 namespace {
 
 bool Query_fetch_protocol_binary::send_result_set_metadata(
-    THD *thd, const mem_root_deque<Item *> &list, uint flags) {
+    THD &thd, const mem_root_deque<Item *> &list, uint flags) {
   bool rc;
 
   protocol.set_client_capabilities(
-      thd->get_protocol()->get_client_capabilities());
+      thd.get_protocol()->get_client_capabilities());
   /*
     Protocol::send_result_set_metadata caches the information about column
     types: this information is later used to send data. Therefore, the same
     dedicated Protocol object must be used for all operations with
     a cursor.
   */
-  thd->push_protocol(&protocol);
+  thd.push_protocol(&protocol);
   rc = Query_result_send::send_result_set_metadata(thd, list, flags);
-  thd->pop_protocol();
+  thd.pop_protocol();
 
   return rc;
 }
 
-bool Query_fetch_protocol_binary::send_eof(THD *thd) {
+bool Query_fetch_protocol_binary::send_eof(THD &thd) {
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
-  ::my_eof(*thd);
+  ::my_eof(thd);
   return false;
 }
 
 bool Query_fetch_protocol_binary::send_data(
-    THD *thd, const mem_root_deque<Item *> &fields) {
+    THD &thd, const mem_root_deque<Item *> &fields) {
   bool rc;
 
   // set the current client capabilities before switching the protocol
   protocol.set_client_capabilities(
-      thd->get_protocol()->get_client_capabilities());
-  thd->push_protocol(&protocol);
+      thd.get_protocol()->get_client_capabilities());
+  thd.push_protocol(&protocol);
   rc = Query_result_send::send_data(thd, fields);
-  thd->pop_protocol();
+  thd.pop_protocol();
 
   return rc;
 }

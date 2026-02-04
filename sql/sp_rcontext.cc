@@ -525,7 +525,7 @@ bool sp_cursor::fetch(List<sp_variable> *vars) {
 ///////////////////////////////////////////////////////////////////////////
 
 bool sp_cursor::Query_fetch_into_spvars::prepare(
-    THD *thd, const mem_root_deque<Item *> &fields, Query_expression *u) {
+    THD &thd, const mem_root_deque<Item *> &fields, Query_expression *u) {
   /*
     Cache the number of columns in the result set in order to easily
     return an error if column count does not match value count.
@@ -535,7 +535,7 @@ bool sp_cursor::Query_fetch_into_spvars::prepare(
 }
 
 bool sp_cursor::Query_fetch_into_spvars::send_data(
-    THD *thd, const mem_root_deque<Item *> &items) {
+    THD &thd, const mem_root_deque<Item *> &items) {
   List_iterator_fast<sp_variable> spvar_iter(*spvar_list);
   auto item_iter = VisibleFields(items).begin();
   sp_variable *spvar;
@@ -549,7 +549,7 @@ bool sp_cursor::Query_fetch_into_spvars::send_data(
   */
   while ((spvar = spvar_iter++)) {
     Item *item = *item_iter++;
-    if (thd->sp_runtime_ctx->set_variable(*thd, false, spvar->offset, &item))
+    if (thd.sp_runtime_ctx->set_variable(thd, false, spvar->offset, &item))
       return true;
   }
   return false;

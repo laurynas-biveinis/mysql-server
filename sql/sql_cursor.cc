@@ -124,10 +124,10 @@ class Query_result_materialize final : public Query_result_union {
     }
   }
   bool check_supports_cursor() const override { return false; }
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
-  bool start_execution(THD *thd) override;
-  bool send_result_set_metadata(THD *thd, const mem_root_deque<Item *> &list,
+  bool start_execution(THD &thd) override;
+  bool send_result_set_metadata(THD &thd, const mem_root_deque<Item *> &list,
                                 uint flags) override;
   void cleanup() override { m_result->cleanup(); }
   Server_side_cursor *cursor() const override { return m_cursor; }
@@ -256,7 +256,7 @@ bool mysql_open_cursor(THD &thd, Query_result *result,
       back and the cursor is closed (if it is open).
     */
     if (cursor != nullptr) {
-      result_materialize->abort_result_set(&thd);
+      result_materialize->abort_result_set(thd);
       cursor->close();
     }
     return true;
@@ -348,7 +348,7 @@ int Materialized_cursor::send_result_set_metadata(
     mysql_execute_command() is finished, item_list can not be used for
     sending metadata, because it references closed table.
   */
-  if (m_result->send_result_set_metadata(thd, item_list,
+  if (m_result->send_result_set_metadata(*thd, item_list,
                                          Protocol::SEND_NUM_ROWS)) {
     thd->swap_query_arena(backup_arena, &m_arena);
     return true;
@@ -369,7 +369,7 @@ bool Materialized_cursor::open(THD &thd) {
 
   /* Create a list of fields and start sequential scan. */
 
-  rc = m_result->prepare(&thd, item_list, &fake_query_expression);
+  rc = m_result->prepare(thd, item_list, &fake_query_expression);
   rc = !rc && m_table->file->ha_rnd_init(true);
   is_rnd_inited = !rc;
 
@@ -379,9 +379,9 @@ bool Materialized_cursor::open(THD &thd) {
 
   if (!rc) {
     thd.server_status |= SERVER_STATUS_CURSOR_EXISTS;
-    m_result->send_eof(&thd);
+    m_result->send_eof(thd);
   } else {
-    m_result->abort_result_set(&thd);
+    m_result->abort_result_set(thd);
   }
 
   fetch_limit = 0;
@@ -414,17 +414,17 @@ bool Materialized_cursor::fetch(ulong num_rows) {
       the error has already been set. Return true if the error
       is set.
     */
-    if (m_result->send_data(&thd, item_list)) return true;
+    if (m_result->send_data(thd, item_list)) return true;
   }
 
   switch (res) {
     case 0:
       thd.server_status |= SERVER_STATUS_CURSOR_EXISTS;
-      m_result->send_eof(&thd);
+      m_result->send_eof(thd);
       break;
     case HA_ERR_END_OF_FILE:
       thd.server_status |= SERVER_STATUS_LAST_ROW_SENT;
-      m_result->send_eof(&thd);
+      m_result->send_eof(thd);
       close();
       break;
     default:
@@ -456,7 +456,7 @@ Materialized_cursor::~Materialized_cursor() {
  Query_result_materialize
 ****************************************************************************/
 
-bool Query_result_materialize::prepare(THD *thd,
+bool Query_result_materialize::prepare(THD &thd,
                                        const mem_root_deque<Item *> &fields,
                                        Query_expression *u) {
   unit = u;
@@ -465,7 +465,7 @@ bool Query_result_materialize::prepare(THD *thd,
 
   assert(table == nullptr && m_cursor == nullptr);
 
-  m_cursor = new (thd->mem_root) Materialized_cursor(m_result);
+  m_cursor = new (thd.mem_root) Materialized_cursor(m_result);
   if (m_cursor == nullptr) return true;
   /*
     Objects associated with the temporary table should be created as follows:
@@ -475,8 +475,8 @@ bool Query_result_materialize::prepare(THD *thd,
       since the handler must be kept open for subsequent FETCH operations.
       This must be ensured when the temporary table is instantiated.
   */
-  if (create_result_table(thd, *unit->get_unit_column_types(), false,
-                          thd->variables.option_bits | TMP_TABLE_ALL_COLUMNS,
+  if (create_result_table(&thd, *unit->get_unit_column_types(), false,
+                          thd.variables.option_bits | TMP_TABLE_ALL_COLUMNS,
                           "", false)) {
     ::destroy_at(m_cursor);
     return true;
@@ -486,27 +486,27 @@ bool Query_result_materialize::prepare(THD *thd,
   return false;
 }
 
-bool Query_result_materialize::start_execution(THD *thd) {
+bool Query_result_materialize::start_execution(THD &thd) {
   // If UNION, we may call this function multiple times.
   if (table->is_created()) return false;
 
-  MEM_ROOT *saved_mem_root = thd->mem_root;
-  thd->mem_root = &m_cursor->mem_root;
-  if (instantiate_tmp_table(*thd, table)) {
-    thd->mem_root = saved_mem_root;
+  MEM_ROOT *saved_mem_root = thd.mem_root;
+  thd.mem_root = &m_cursor->mem_root;
+  if (instantiate_tmp_table(thd, table)) {
+    thd.mem_root = saved_mem_root;
     return true;
   }
 
   table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
   if (table->hash_field) table->file->ha_index_init(0, false);
-  thd->mem_root = saved_mem_root;
+  thd.mem_root = saved_mem_root;
 
   return false;
 }
 
 bool Query_result_materialize::send_result_set_metadata(
-    THD *thd, const mem_root_deque<Item *> &list, uint) {
-  if (m_cursor->send_result_set_metadata(thd, list)) {
+    THD &thd, const mem_root_deque<Item *> &list, uint) {
+  if (m_cursor->send_result_set_metadata(&thd, list)) {
     return true;
   }
 

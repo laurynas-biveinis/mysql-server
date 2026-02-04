@@ -101,12 +101,12 @@ namespace {
 class Query_result_delete final : public Query_result_interceptor {
  public:
   bool need_explain_interceptor() const override { return true; }
-  bool send_data(THD *, const mem_root_deque<Item *> &) override {
+  bool send_data(THD &, const mem_root_deque<Item *> &) override {
     assert(false);  // DELETE does not return any data.
     return false;
   }
-  bool send_eof(THD *thd) override {
-    my_ok(*thd, thd->get_row_count_func());
+  bool send_eof(THD &thd) override {
+    my_ok(thd, thd.get_row_count_func());
     return false;
   }
 };
@@ -918,7 +918,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   select->exclude_from_table_unique_test = false;
 
   if (select->query_result() &&
-      select->query_result()->prepare(thd, select->fields, lex->unit))
+      select->query_result()->prepare(*thd, select->fields, lex->unit))
     return true; /* purecov: inspected */
 
   opt_trace_print_expanded_query(thd, select, &trace_wrapper);

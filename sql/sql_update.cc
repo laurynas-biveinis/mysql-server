@@ -1864,7 +1864,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     return true; /* purecov: inspected */
 
   if (select->query_result() &&
-      select->query_result()->prepare(thd, select->fields, lex->unit))
+      select->query_result()->prepare(*thd, select->fields, lex->unit))
     return true; /* purecov: inspected */
 
   Opt_trace_array trace_steps(trace, "steps");
@@ -1911,7 +1911,7 @@ bool Sql_cmd_update::execute_inner(THD *thd) {
   Connect fields with tables and create list of tables that are updated
 */
 
-bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
+bool Query_result_update::prepare(THD &thd, const mem_root_deque<Item *> &,
                                   Query_expression *u) {
   SQL_I_List<Table_ref> update_list;
   DBUG_TRACE;
@@ -1927,7 +1927,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
     if (tr->check_option) {
       // Resolving may be needed for subsequent executions
       if (!tr->check_option->fixed &&
-          tr->check_option->fix_fields(thd, nullptr))
+          tr->check_option->fix_fields(&thd, nullptr))
         return true; /* purecov: inspected */
       /*
         Do not do cross-predicate column substitution in CHECK OPTION. Imagine
@@ -1955,7 +1955,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
   for (Table_ref *tr = leaves; tr; tr = tr->next_leaf) {
     /* TODO: add support of view of join support */
     if (tables_to_update & tr->map()) {
-      auto dup = new (thd->mem_root) Table_ref(*tr);
+      auto dup = new (thd.mem_root) Table_ref(*tr);
       if (dup == nullptr) return true;
 
       update_list.link_in_list(dup, &dup->next_local);
@@ -1975,25 +1975,25 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
   update_table_count = update_list.elements;
   update_tables = update_list.first;
 
-  tmp_tables = (TABLE **)thd->mem_calloc(sizeof(TABLE *) * update_table_count);
+  tmp_tables = (TABLE **)thd.mem_calloc(sizeof(TABLE *) * update_table_count);
   if (tmp_tables == nullptr) return true;
-  tmp_table_param = new (thd->mem_root) Temp_table_param[update_table_count];
+  tmp_table_param = new (thd.mem_root) Temp_table_param[update_table_count];
   if (tmp_table_param == nullptr) return true;
-  fields_for_table = thd->mem_root->ArrayAlloc<List_item *>(update_table_count);
+  fields_for_table = thd.mem_root->ArrayAlloc<List_item *>(update_table_count);
   if (fields_for_table == nullptr) return true;
-  values_for_table = thd->mem_root->ArrayAlloc<List_item *>(update_table_count);
+  values_for_table = thd.mem_root->ArrayAlloc<List_item *>(update_table_count);
   if (values_for_table == nullptr) return true;
 
   assert(update_operations == nullptr);
   update_operations =
-      (COPY_INFO **)thd->mem_calloc(sizeof(COPY_INFO *) * update_table_count);
+      (COPY_INFO **)thd.mem_calloc(sizeof(COPY_INFO *) * update_table_count);
 
   if (update_operations == nullptr) return true;
   for (uint i = 0; i < update_table_count; i++) {
-    fields_for_table[i] = new (thd->mem_root) List_item(thd->mem_root);
-    values_for_table[i] = new (thd->mem_root) List_item(thd->mem_root);
+    fields_for_table[i] = new (thd.mem_root) List_item(thd.mem_root);
+    values_for_table[i] = new (thd.mem_root) List_item(thd.mem_root);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   /* Split fields into fields_for_table[] and values_by_table[] */
 
@@ -2007,14 +2007,14 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
     fields_for_table[offset]->push_back(field);
     values_for_table[offset]->push_back(value);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   /* Allocate copy fields */
   size_t max_fields = 0;
   for (uint i = 0; i < update_table_count; i++)
     max_fields = std::max(max_fields, size_t(fields_for_table[i]->size() +
                                              select->leaf_table_count));
-  copy_field = new (thd->mem_root) Copy_field[max_fields];
+  copy_field = new (thd.mem_root) Copy_field[max_fields];
 
   for (Table_ref *ref = leaves; ref != nullptr; ref = ref->next_leaf) {
     if (tables_to_update & ref->map()) {
@@ -2023,7 +2023,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
       mem_root_deque<Item *> *vals = values_for_table[position];
       TABLE *const table = ref->table;
 
-      COPY_INFO *update = new (thd->mem_root)
+      COPY_INFO *update = new (thd.mem_root)
           COPY_INFO(COPY_INFO::UPDATE_OPERATION, cols, vals);
       if (update == nullptr ||
           update->add_function_default_columns(table, table->write_set))
@@ -2047,7 +2047,7 @@ bool Query_result_update::prepare(THD *thd, const mem_root_deque<Item *> &,
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -2462,9 +2462,9 @@ bool Query_result_update::optimize() {
   return false;
 }
 
-bool Query_result_update::start_execution(THD *thd) {
-  thd->check_for_truncated_fields = CHECK_FIELD_WARN;
-  thd->num_truncated_fields = 0L;
+bool Query_result_update::start_execution(THD &thd) {
+  thd.check_for_truncated_fields = CHECK_FIELD_WARN;
+  thd.num_truncated_fields = 0L;
   return false;
 }
 
@@ -2496,7 +2496,7 @@ void Query_result_update::cleanup() {
   unupdated_check_opt_tables.clear();
 }
 
-bool Query_result_update::send_data(THD *, const mem_root_deque<Item *> &) {
+bool Query_result_update::send_data(THD &, const mem_root_deque<Item *> &) {
   DBUG_TRACE;
   assert(false);  // UPDATE does not return any data.
   return false;
@@ -3050,21 +3050,21 @@ int UpdateRowsIterator::DoRead() {
   return local_error ? 1 : -1;
 }
 
-bool Query_result_update::send_eof(THD *thd) {
+bool Query_result_update::send_eof(THD &thd) {
   char buff[STRING_BUFFER_USUAL_SIZE];
-  const ulonglong id = thd->arg_of_last_insert_id_function
-                           ? thd->first_successful_insert_id_in_prev_stmt
+  const ulonglong id = thd.arg_of_last_insert_id_function
+                           ? thd.first_successful_insert_id_in_prev_stmt
                            : 0;
   const UpdateRowsIterator *iterator =
       down_cast<UpdateRowsIterator *>(unit->root_iterator()->real_iterator());
   const ha_rows found_rows = iterator->found_rows();
   const ha_rows updated_rows = iterator->updated_rows();
 
-  snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
+  snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), (long)found_rows,
            (long)updated_rows,
-           (long)thd->get_stmt_da()->current_statement_cond_count());
-  ::my_ok(*thd,
-          thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+           (long)thd.get_stmt_da()->current_statement_cond_count());
+  ::my_ok(thd,
+          thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
               ? found_rows
               : updated_rows,
           id, buff);

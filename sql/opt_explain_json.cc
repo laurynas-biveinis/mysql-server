@@ -2069,7 +2069,7 @@ bool Explain_format_JSON::end_context(enum_parsing_context ctx) {
 
     mem_root_deque<Item *> field_list(current_thd->mem_root);
     field_list.push_back(item);
-    ret = (item == nullptr || output->send_data(current_thd, field_list));
+    ret = (item == nullptr || output->send_data(*current_thd, field_list));
   } else if (ctx == CTX_DERIVED) {
     if (!current_context->parent->find_and_set_derived(current_context)) {
       assert(!"No derived table found!");
@@ -2089,7 +2089,7 @@ bool Explain_format_JSON::send_headers(Query_result *result) {
   if (item == nullptr) return true;
   field_list.push_back(item);
   return result->send_result_set_metadata(
-      current_thd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
+      *current_thd, field_list, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
 }
 
 void qep_row::format_extra(Opt_trace_object *obj) {

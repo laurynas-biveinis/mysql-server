@@ -995,7 +995,7 @@ bool send_password_result_set(
   mem_root_deque<Item *> item_list(thd.mem_root);
   Query_result_send output;
   if (output.send_result_set_metadata(
-          &thd, meta_data, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+          thd, meta_data, Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
     return true;
   for (auto password : generated_passwords) {
     Item *item = new Item_string(password.user.c_str(), password.user.length(),
@@ -1009,7 +1009,7 @@ bool send_password_result_set(
     item_list.push_back(item);
     item = new Item_uint(password.authentication_factor);
     item_list.push_back(item);
-    if (output.send_data(&thd, item_list)) {
+    if (output.send_data(thd, item_list)) {
       return true;
     }
     // items clean themselves up when THD dies.
@@ -3764,7 +3764,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
         field_list.push_back(
             new Item_string("Client_plugin", 13, system_charset_info));
         Query_result_send output;
-        if (output.send_result_set_metadata(&thd, field_list,
+        if (output.send_result_set_metadata(thd, field_list,
                                             Protocol::SEND_NUM_ROWS))
           result = 1;
         mem_root_deque<Item *> item_list(thd.mem_root);
@@ -3775,7 +3775,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
               sc.second.c_str(), sc.second.length(), system_charset_info);
           item_list.push_back(item_challenge);
           item_list.push_back(item_plugin);
-          if (output.send_data(&thd, item_list)) result = 1;
+          if (output.send_data(thd, item_list)) result = 1;
           item_list.clear();
         }
         my_eof(thd);

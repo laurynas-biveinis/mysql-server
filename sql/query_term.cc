@@ -622,7 +622,7 @@ bool Query_term_set_op::prepare_query_term(
   } else {
     if (qb->resolve_limits(*thd)) return true;
     if (qb->query_result() != nullptr &&
-        qb->query_result()->prepare(thd, qb->fields, qe))
+        qb->query_result()->prepare(*thd, qb->fields, qe))
       return true;
 
     auto *fields = new (thd->mem_root) mem_root_deque<Item *>(thd->mem_root);

@@ -413,9 +413,9 @@ class sp_cursor {
     uint get_field_count() { return field_count; }
     void set_spvar_list(List<sp_variable> *vars) { spvar_list = vars; }
 
-    bool send_eof(THD *) override { return false; }
-    bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-    bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+    bool send_eof(THD &) override { return false; }
+    bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+    bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                  Query_expression *u) override;
   };
 

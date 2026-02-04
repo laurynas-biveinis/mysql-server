@@ -110,13 +110,13 @@ class Query_result_update final : public Query_result_interceptor {
                       mem_root_deque<Item *> *value_list)
       : Query_result_interceptor(), fields(field_list), values(value_list) {}
   bool need_explain_interceptor() const override { return true; }
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
   bool optimize();
-  bool start_execution(THD *thd) override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool do_updates(THD *thd);
-  bool send_eof(THD *thd) override;
+  bool start_execution(THD &thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool do_updates(THD &thd);
+  bool send_eof(THD &thd) override;
   void cleanup() override;
   unique_ptr_destroy_only<RowIterator> create_iterator(
       THD *thd, MEM_ROOT *mem_root,

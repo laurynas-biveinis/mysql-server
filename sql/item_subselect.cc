@@ -108,7 +108,7 @@ class Query_result_scalar_subquery : public Query_result_subquery {
  public:
   explicit Query_result_scalar_subquery(Item_subselect *item_arg)
       : Query_result_subquery(item_arg) {}
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 };
 
 /**
@@ -901,7 +901,7 @@ void Item_subselect::print(const THD *thd, String *str,
 }
 
 bool Query_result_scalar_subquery::send_data(
-    THD *thd, const mem_root_deque<Item *> &items) {
+    THD &thd, const mem_root_deque<Item *> &items) {
   DBUG_TRACE;
   Item_singlerow_subselect *it = down_cast<Item_singlerow_subselect *>(item);
   if (it->is_value_assigned()) {
@@ -912,7 +912,7 @@ bool Query_result_scalar_subquery::send_data(
   for (Item *val_item : VisibleFields(items)) {
     it->store(i++, val_item);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
   it->set_value_assigned();
   return false;
@@ -971,7 +971,7 @@ class Query_result_max_min_subquery final : public Query_result_subquery {
         fmax(mx),
         ignore_nulls(ignore_nulls) {}
   void cleanup() override;
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 
  private:
   bool cmp_real();
@@ -986,7 +986,7 @@ void Query_result_max_min_subquery::cleanup() {
 }
 
 bool Query_result_max_min_subquery::send_data(
-    THD *, const mem_root_deque<Item *> &items) {
+    THD &, const mem_root_deque<Item *> &items) {
   DBUG_TRACE;
   Item_maxmin_subselect *it = (Item_maxmin_subselect *)item;
   Item *val_item = nullptr;
@@ -1334,10 +1334,10 @@ class Query_result_exists_subquery : public Query_result_subquery {
  public:
   explicit Query_result_exists_subquery(Item_subselect *item_arg)
       : Query_result_subquery(item_arg) {}
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
 };
 
-bool Query_result_exists_subquery::send_data(THD *,
+bool Query_result_exists_subquery::send_data(THD &,
                                              const mem_root_deque<Item *> &) {
   DBUG_TRACE;
   Item_exists_subselect *it = (Item_exists_subselect *)item;

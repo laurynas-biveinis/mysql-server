@@ -70,17 +70,17 @@ uint Query_result::field_count(const mem_root_deque<Item *> &fields) const {
 }
 
 bool Query_result_send::send_result_set_metadata(
-    THD *thd, const mem_root_deque<Item *> &list, uint flags) {
+    THD &thd, const mem_root_deque<Item *> &list, uint flags) {
   bool res;
-  if (!(res = thd->send_result_metadata(list, flags)))
+  if (!(res = thd.send_result_metadata(list, flags)))
     is_result_set_started = true;
   return res;
 }
 
-void Query_result_send::abort_result_set(THD *thd) {
+void Query_result_send::abort_result_set(THD &thd) {
   DBUG_TRACE;
 
-  if (is_result_set_started && thd->sp_runtime_ctx) {
+  if (is_result_set_started && thd.sp_runtime_ctx) {
     /*
       We're executing a stored procedure, have an open result
       set and an SQL exception condition. In this situation we
@@ -90,34 +90,34 @@ void Query_result_send::abort_result_set(THD *thd) {
       otherwise the client will hang due to the violation of the
       client/server protocol.
     */
-    thd->sp_runtime_ctx->end_partial_result_set = true;
+    thd.sp_runtime_ctx->end_partial_result_set = true;
   }
 }
 
 /* Send data to client. Returns 0 if ok */
 
-bool Query_result_send::send_data(THD *thd,
+bool Query_result_send::send_data(THD &thd,
                                   const mem_root_deque<Item *> &items) {
-  Protocol *protocol = thd->get_protocol();
+  Protocol *protocol = thd.get_protocol();
   DBUG_TRACE;
 
   protocol->start_row();
-  if (thd->send_result_set_row(items)) {
+  if (thd.send_result_set_row(items)) {
     protocol->abort_row();
     return true;
   }
 
-  thd->inc_sent_row_count(1);
+  thd.inc_sent_row_count(1);
   return protocol->end_row();
 }
 
-bool Query_result_send::send_eof(THD *thd) {
+bool Query_result_send::send_eof(THD &thd) {
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)
   */
-  if (thd->is_error()) return true;
-  ::my_eof(*thd);
+  if (thd.is_error()) return true;
+  ::my_eof(thd);
   is_result_set_started = false;
   return false;
 }
@@ -445,12 +445,12 @@ bool Query_result_to_file::check_supports_cursor() const {
   return true;
 }
 
-bool Query_result_to_file::send_eof(THD *thd) {
+bool Query_result_to_file::send_eof(THD &thd) {
   bool error = (end_io_cache(&cache) != 0);
-  if (mysql_file_close(file, MYF(MY_WME)) || thd->is_error()) error = true;
+  if (mysql_file_close(file, MYF(MY_WME)) || thd.is_error()) error = true;
 
   if (!error) {
-    ::my_ok(*thd, row_count);
+    ::my_ok(thd, row_count);
   }
   file = -1;
   return error;
@@ -474,9 +474,9 @@ void Query_result_to_file::cleanup() {
 /**
  * \brief Returns true incase of an error.
  */
-bool Query_result_to_object_store::send_eof(THD *thd) {
-  if (thd->is_error()) return true;
-  ::my_ok(*thd, thd->current_found_rows);
+bool Query_result_to_object_store::send_eof(THD &thd) {
+  if (thd.is_error()) return true;
+  ::my_ok(thd, thd.current_found_rows);
   return false;
 }
 
@@ -561,7 +561,7 @@ static File create_file(THD &thd, char *path, sql_exchange *exchange,
   return file;
 }
 
-bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
+bool Query_result_export::prepare(THD &thd, const mem_root_deque<Item *> &list,
                                   Query_expression *u) {
   bool blob_flag = false;
   bool string_results = false, non_string_results = false;
@@ -605,9 +605,9 @@ bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
 
         Non-ASCII separator arguments are not fully supported
     */
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(&thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
-                 ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
+                 ER_THD(&thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
   field_term_length = exchange->field.field_term->length();
   field_term_char = field_term_length
@@ -621,7 +621,7 @@ bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
                         : field_term_char);
   if (exchange->field.escaped->length() &&
       (exchange->escaped_given() ||
-       !(thd->variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)))
+       !(thd.variables.sql_mode & MODE_NO_BACKSLASH_ESCAPES)))
     escape_char = (int)(uchar)(*exchange->field.escaped)[0];
   else
     escape_char = -1;
@@ -639,8 +639,8 @@ bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
        (string_results || is_unsafe_field_sep)) ||
       (exchange->field.opt_enclosed && non_string_results &&
        field_term_length && strchr(NUMERIC_CHARS, field_term_char))) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_AMBIGUOUS_FIELD_TERM,
-                 ER_THD(thd, ER_AMBIGUOUS_FIELD_TERM));
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_AMBIGUOUS_FIELD_TERM,
+                 ER_THD(&thd, ER_AMBIGUOUS_FIELD_TERM));
     is_ambiguous_field_term = true;
   } else
     is_ambiguous_field_term = false;
@@ -648,8 +648,8 @@ bool Query_result_export::prepare(THD *thd, const mem_root_deque<Item *> &list,
   return false;
 }
 
-bool Query_result_export::start_execution(THD *thd) {
-  if ((file = create_file(*thd, path, exchange, &cache)) < 0) return true;
+bool Query_result_export::start_execution(THD &thd) {
+  if ((file = create_file(thd, path, exchange, &cache)) < 0) return true;
   return false;
 }
 
@@ -659,7 +659,7 @@ bool Query_result_export::start_execution(THD *thd) {
              : (int)(uchar)(x) == field_term_char) || \
    (int)(uchar)(x) == line_sep_char || !(x))
 
-bool Query_result_export::send_data(THD *thd,
+bool Query_result_export::send_data(THD &thd,
                                     const mem_root_deque<Item *> &items) {
   DBUG_TRACE;
   char buff[MAX_FIELD_WIDTH], null_buff[2], space[MAX_FIELD_WIDTH];
@@ -717,17 +717,17 @@ bool Query_result_export::send_data(THD *thd,
         convert_to_printable(printable_buff, sizeof(printable_buff), error_pos,
                              res->ptr() + res->length() - error_pos,
                              res->charset(), 6);
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-                            ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD),
+                            ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD),
                             "string", printable_buff, item->item_name.ptr(),
                             static_cast<long>(row_count));
       } else if (from_end_pos < res->ptr() + res->length()) {
         /*
           result is longer than UINT_MAX32 and doesn't fit into String
         */
-        push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
-                            ER_THD(thd, WARN_DATA_TRUNCATED), item->full_name(),
+        push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+                            ER_THD(&thd, WARN_DATA_TRUNCATED), item->full_name(),
                             static_cast<long>(row_count));
       }
       cvt_str.length(bytes);
@@ -764,7 +764,7 @@ bool Query_result_export::send_data(THD *thd,
         int in_escapable_4_bytes = 0;
         const CHARSET_INFO *res_charset = res->charset();
         const CHARSET_INFO *character_set_client =
-            thd->variables.character_set_client;
+            thd.variables.character_set_client;
         bool check_following_byte =
             (res_charset == &my_charset_bin) &&
             character_set_client->escape_with_backslash_is_dangerous;
@@ -962,18 +962,18 @@ void Query_result_export::cleanup() {
 ** Dump of query to a binary file
 ***************************************************************************/
 
-bool Query_result_dump::prepare(THD *, const mem_root_deque<Item *> &,
+bool Query_result_dump::prepare(THD &, const mem_root_deque<Item *> &,
                                 Query_expression *u) {
   unit = u;
   return false;
 }
 
-bool Query_result_dump::start_execution(THD *thd) {
-  if ((file = create_file(*thd, path, exchange, &cache)) < 0) return true;
+bool Query_result_dump::start_execution(THD &thd) {
+  if ((file = create_file(thd, path, exchange, &cache)) < 0) return true;
   return false;
 }
 
-bool Query_result_dump::send_data(THD *, const mem_root_deque<Item *> &items) {
+bool Query_result_dump::send_data(THD &, const mem_root_deque<Item *> &items) {
   char buff[MAX_FIELD_WIDTH];
   String tmp(buff, sizeof(buff), &my_charset_bin), *res;
   tmp.length(0);
@@ -1004,7 +1004,7 @@ err:
   Dump of select to variables
 ***************************************************************************/
 
-bool Query_dumpvar::prepare(THD *, const mem_root_deque<Item *> &list,
+bool Query_dumpvar::prepare(THD &, const mem_root_deque<Item *> &list,
                             Query_expression *u) {
   unit = u;
 
@@ -1021,7 +1021,7 @@ bool Query_dumpvar::check_supports_cursor() const {
   return true;
 }
 
-bool Query_dumpvar::send_data(THD *thd, const mem_root_deque<Item *> &items) {
+bool Query_dumpvar::send_data(THD &thd, const mem_root_deque<Item *> &items) {
   List_iterator_fast<PT_select_var> var_li(var_list);
   auto it = VisibleFields(items).begin();
   PT_select_var *mv;
@@ -1034,12 +1034,11 @@ bool Query_dumpvar::send_data(THD *thd, const mem_root_deque<Item *> &items) {
   while ((mv = var_li++) && it != VisibleFields(items).end()) {
     Item *item = *it++;
     if (mv->is_local()) {
-      if (thd->sp_runtime_ctx->set_variable(*thd, false, mv->get_offset(),
-                                            &item))
+      if (thd.sp_runtime_ctx->set_variable(thd, false, mv->get_offset(), &item))
         return true;
     } else {
       Item_func_set_user_var *suv = new Item_func_set_user_var(mv->name, item);
-      if (suv->fix_fields(thd, nullptr)) return true;
+      if (suv->fix_fields(&thd, nullptr)) return true;
       suv->save_item_result(item);
       if (suv->update()) return true;
       /*
@@ -1050,19 +1049,19 @@ bool Query_dumpvar::send_data(THD *thd, const mem_root_deque<Item *> &items) {
       */
     }
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
-bool Query_dumpvar::send_eof(THD *thd) {
+bool Query_dumpvar::send_eof(THD &thd) {
   if (!row_count)
-    push_warning(thd, Sql_condition::SL_WARNING, ER_SP_FETCH_NO_DATA,
-                 ER_THD(thd, ER_SP_FETCH_NO_DATA));
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_SP_FETCH_NO_DATA,
+                 ER_THD(&thd, ER_SP_FETCH_NO_DATA));
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)
   */
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
 
-  ::my_ok(*thd, row_count);
+  ::my_ok(thd, row_count);
   return false;
 }

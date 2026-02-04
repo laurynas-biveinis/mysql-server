@@ -45,7 +45,7 @@ class Query_result_union : public Query_result_interceptor {
   TABLE *table;
 
   Query_result_union() : Query_result_interceptor(), table(nullptr) {}
-  bool prepare(THD *thd, const mem_root_deque<Item *> &list,
+  bool prepare(THD &thd, const mem_root_deque<Item *> &list,
                Query_expression *u) override;
   /**
     Do prepare() if preparation has been postponed until column type
@@ -56,13 +56,13 @@ class Query_result_union : public Query_result_interceptor {
 
     @return false on success, true on failure
   */
-  virtual bool postponed_prepare(THD *thd [[maybe_unused]],
+  virtual bool postponed_prepare(THD &thd [[maybe_unused]],
                                  const mem_root_deque<Item *> &types
                                  [[maybe_unused]]) {
     return false;
   }
-  bool send_data(THD *thd, const mem_root_deque<Item *> &items) override;
-  bool send_eof(THD *thd) override;
+  bool send_data(THD &thd, const mem_root_deque<Item *> &items) override;
+  bool send_eof(THD &thd) override;
   virtual bool flush();
   void cleanup() override { (void)reset(); }
   bool reset() override;
