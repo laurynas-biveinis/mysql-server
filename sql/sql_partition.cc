@@ -873,7 +873,7 @@ static bool init_lex_with_single_table(THD &thd, TABLE *table, LEX *lex) {
   if (table_ident == nullptr) return true;
 
   auto *const table_list =
-      query_block->add_table_to_list(&thd, table_ident, nullptr, 0);
+      query_block->add_table_to_list(thd, table_ident, nullptr, 0);
   if (table_list == nullptr) return true;
 
   context->resolve_in_table_list_only(table_list);

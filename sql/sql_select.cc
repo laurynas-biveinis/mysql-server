@@ -675,7 +675,7 @@ bool Sql_cmd_select::prepare_inner(THD &thd) {
   } else {
     // If we have multiple query blocks, don't unlock and re-lock
     // tables between each each of them.
-    if (unit->prepare(&thd, result, nullptr, SELECT_NO_UNLOCK, 0)) return true;
+    if (unit->prepare(thd, result, nullptr, SELECT_NO_UNLOCK, 0)) return true;
   }
 
   return false;
@@ -1121,11 +1121,11 @@ void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd) {
 bool Sql_cmd_dml::execute_inner(THD &thd) {
   Query_expression *unit = lex->unit;
 
-  if (unit->optimize(&thd, /*materialize_destination=*/nullptr,
+  if (unit->optimize(thd, /*materialize_destination=*/nullptr,
                      /*finalize_access_paths=*/true))
     return true;
 
-  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(&thd, "ast"); });
+  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
   if (optimize_secondary_engine(thd)) return true;
@@ -1164,7 +1164,7 @@ bool Sql_cmd_dml::restore_cmd_properties(THD &thd) {
 }
 
 bool Sql_cmd_dml::save_cmd_properties(THD &thd) {
-  return lex->save_cmd_properties(&thd);
+  return lex->save_cmd_properties(thd);
 }
 
 Query_result *Sql_cmd_dml::query_result() const {
@@ -2144,7 +2144,7 @@ bool Query_block::optimize(THD &thd, bool finalize_access_paths) {
        query_expression = query_expression->next_query_expression()) {
     // Derived tables and const subqueries are already optimized
     if (!query_expression->is_optimized() &&
-        query_expression->optimize(&thd, /*materialize_destination=*/nullptr,
+        query_expression->optimize(thd, /*materialize_destination=*/nullptr,
                                    /*finalize_access_paths=*/true))
       return true;
   }
@@ -4275,17 +4275,17 @@ void free_underlaid_joins(Query_block *select) {
   @retval true  Error
 */
 
-bool Query_block::change_query_result(THD *thd,
+bool Query_block::change_query_result(THD &thd,
                                       Query_result_interceptor *new_result,
                                       Query_result_interceptor *old_result) {
   DBUG_TRACE;
   if (old_result == nullptr || query_result() == old_result) {
     set_query_result(new_result);
-    if (query_result()->prepare(*thd, fields, master_query_expression()))
+    if (query_result()->prepare(thd, fields, master_query_expression()))
       return true; /* purecov: inspected */
     return false;
   } else {
-    const bool ret = query_result()->change_query_result(*thd, new_result);
+    const bool ret = query_result()->change_query_result(thd, new_result);
     return ret;
   }
 }

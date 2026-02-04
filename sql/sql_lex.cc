@@ -2315,7 +2315,7 @@ bool Query_block::set_context(Name_resolution_context *outer_context) {
   @returns true if error (reported), otherwise false.
 */
 
-bool Query_block::add_tables(THD *thd,
+bool Query_block::add_tables(THD &thd,
                              const Mem_root_array<Table_ident *> *tables,
                              ulong table_options, thr_lock_type lock_type,
                              enum_mdl_type mdl_type) {
@@ -2541,17 +2541,17 @@ enum_parsing_context Query_expression::get_explain_marker(
   return explain_marker;
 }
 
-void Query_expression::set_explain_marker(THD *thd, enum_parsing_context m) {
-  thd->lock_query_plan();
+void Query_expression::set_explain_marker(THD &thd, enum_parsing_context m) {
+  thd.lock_query_plan();
   explain_marker = m;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 }
 
-void Query_expression::set_explain_marker_from(THD *thd,
+void Query_expression::set_explain_marker_from(THD &thd,
                                                const Query_expression *u) {
-  thd->lock_query_plan();
+  thd.lock_query_plan();
   explain_marker = u->explain_marker;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 }
 
 ha_rows Query_block::get_offset(const THD *) const {
@@ -4028,7 +4028,7 @@ void Query_expression::renumber_selects(LEX *lex) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_expression::save_cmd_properties(THD *thd) {
+bool Query_expression::save_cmd_properties(THD &thd) {
   assert(is_prepared());
 
   for (auto qt : query_terms<>()) qt->query_block()->save_cmd_properties(thd);
@@ -4955,12 +4955,12 @@ Table_ref *Query_block::find_table_by_name(const Table_ident *ident) {
 
   @returns false if success, true if error (out of memory)
 */
-bool Query_block::save_cmd_properties(THD *thd) {
+bool Query_block::save_cmd_properties(THD &thd) {
   for (Query_expression *u = first_inner_query_expression(); u;
        u = u->next_query_expression())
     if (u->save_cmd_properties(thd)) return true;
 
-  if (save_properties(*thd)) return true;
+  if (save_properties(thd)) return true;
 
   for (Table_ref *tbl = leaf_tables; tbl; tbl = tbl->next_leaf) {
     if (!tbl->is_base_table()) continue;

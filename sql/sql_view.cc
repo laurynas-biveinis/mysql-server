@@ -622,7 +622,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
       @todo - the following code is duplicated in mysql_test_create_view.
               ensure that we have a single preparation function for create view.
     */
-    if (unit->prepare(&thd, nullptr, nullptr, 0, 0)) {
+    if (unit->prepare(thd, nullptr, nullptr, 0, 0)) {
       /*
         some errors from prepare are reported to user, if is not then
         it will be checked after err: label

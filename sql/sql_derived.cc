@@ -449,7 +449,7 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
   /*
     Prepare the underlying query expression of the derived table.
   */
-  if (derived->prepare(thd, derived_result, nullptr,
+  if (derived->prepare(*thd, derived_result, nullptr,
                        !apply_semijoin ? SELECT_NO_SEMI_JOIN : 0, 0))
     return true;
 
@@ -820,9 +820,9 @@ Item *resolve_expression(THD &thd, Item *item, Query_block *query_block) {
   Cloned object for the item.
 */
 
-Item *Query_block::clone_expression(THD *thd, Item *item,
+Item *Query_block::clone_expression(THD &thd, Item *item,
                                     Table_ref *derived_table) {
-  Item *cloned_item = parse_expression(*thd, item, this, derived_table);
+  Item *cloned_item = parse_expression(thd, item, this, derived_table);
   if (cloned_item == nullptr) return nullptr;
   if (item->item_name.is_set())
     cloned_item->item_name.set(item->item_name.ptr(), item->item_name.length());
@@ -830,13 +830,13 @@ Item *Query_block::clone_expression(THD *thd, Item *item,
   // Collect details like table reference, field etc from the fields in the
   // original expression. Assign it to the corresponding field in the cloned
   // expression.
-  if (copy_field_info(*thd, item, cloned_item)) return nullptr;
+  if (copy_field_info(thd, item, cloned_item)) return nullptr;
   // A boolean expression to be cloned comes from a WHERE condition,
   // which treats UNKNOWN the same as FALSE, thus the cloned expression
   // should have the same property. apply_is_true() is ignored for
   // non-boolean expressions
   cloned_item->apply_is_true();
-  return resolve_expression(*thd, cloned_item, this);
+  return resolve_expression(thd, cloned_item, this);
 }
 
 /**
@@ -854,7 +854,7 @@ bool Table_ref::setup_materialized_derived(THD *thd)
 
 {
   return setup_materialized_derived_tmp_table(thd) ||
-         derived->check_materialized_derived_query_blocks(thd);
+         derived->check_materialized_derived_query_blocks(*thd);
 }
 
 /**
@@ -949,7 +949,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
   @return false if successful, true if error
 */
 
-bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
+bool Query_expression::check_materialized_derived_query_blocks(THD &thd_arg) {
   for (Query_block *sl = first_query_block(); sl; sl = sl->next_query_block()) {
     // All underlying tables are read-only
     sl->set_tables_readonly();
@@ -963,15 +963,15 @@ bool Query_expression::check_materialized_derived_query_blocks(THD *thd_arg) {
       SELECT privilege is needed for all materialized derived tables and views,
       and columns must be marked for read.
     */
-    if (sl->check_view_privileges(*thd_arg, SELECT_ACL, SELECT_ACL)) return true;
+    if (sl->check_view_privileges(thd_arg, SELECT_ACL, SELECT_ACL)) return true;
 
     // Set all selected fields to be read:
     // @todo Do not set fields that are not referenced from outer query
-    const Column_privilege_tracker tracker(thd_arg, SELECT_ACL);
+    const Column_privilege_tracker tracker(&thd_arg, SELECT_ACL);
     Mark_field mf(MARK_COLUMNS_READ);
     for (Item *item : sl->fields) {
       if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                     (uchar *)thd_arg))
+                     (uchar *)&thd_arg))
         return true;
       item->walk(&Item::mark_field_in_map, enum_walk::POSTFIX, (uchar *)&mf);
     }
@@ -1124,7 +1124,7 @@ bool Condition_pushdown::make_cond_for_derived() {
     if (derived_query_expression->is_set_operation()) {
       m_cond_to_push =
           derived_query_expression->outer_query_block()->clone_expression(
-              thd, orig_cond_to_push, /*derived_table=*/nullptr);
+              *thd, orig_cond_to_push, /*derived_table=*/nullptr);
       if (m_cond_to_push == nullptr) return true;
       m_cond_to_push->apply_is_true();
     }
@@ -1652,7 +1652,7 @@ bool Table_ref::optimize_derived(THD *thd) {
   }
 
   TABLE *materialization_destination = is_mv_se_available() ? nullptr : table;
-  if (unit->optimize(thd, materialization_destination,
+  if (unit->optimize(*thd, materialization_destination,
                      /*finalize_access_paths=*/true) ||
       thd->is_error()) {
     return true;

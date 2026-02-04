@@ -1029,7 +1029,7 @@ static bool mysql_test_set_fields(THD &thd,
   }
 
   thd.lex->unit->set_prepared();
-  thd.lex->save_cmd_properties(&thd);
+  thd.lex->save_cmd_properties(thd);
   thd.lex->cleanup(false);
 
   return false;
@@ -1050,10 +1050,10 @@ static bool select_like_stmt_test(THD &thd, Query_result *result,
 
   lex->query_block->context.resolve_in_select_list = true;
 
-  if (lex->unit->prepare(&thd, result, nullptr, added_options, 0)) {
+  if (lex->unit->prepare(thd, result, nullptr, added_options, 0)) {
     return true;
   }
-  lex->save_cmd_properties(&thd);
+  lex->save_cmd_properties(thd);
 
   return false;
 }

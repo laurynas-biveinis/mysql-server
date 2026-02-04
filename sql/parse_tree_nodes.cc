@@ -1207,7 +1207,7 @@ bool PT_delete::add_table(Parse_context *pc, Table_ident *table) {
                                      ? MDL_SHARED_WRITE_LOW_PRIO
                                      : MDL_SHARED_WRITE;
   return !pc->select->add_table_to_list(
-      pc->thd, table, opt_table_alias, table_opts, lock_type, mdl_type, nullptr,
+      *pc->thd, table, opt_table_alias, table_opts, lock_type, mdl_type, nullptr,
       opt_use_partition, nullptr, pc);
 }
 
@@ -1386,7 +1386,7 @@ Sql_cmd *PT_insert::make_cmd(THD &thd) {
 
   Yacc_state *yyps = &pc.thd->m_parser_state->m_yacc;
   if (!pc.select->add_table_to_list(
-          &thd, table_ident, nullptr, TL_OPTION_UPDATING, yyps->m_lock_type,
+          thd, table_ident, nullptr, TL_OPTION_UPDATING, yyps->m_lock_type,
           yyps->m_mdl_type, nullptr, opt_use_partition)) {
     return nullptr;
   }
@@ -1453,7 +1453,7 @@ Sql_cmd *PT_insert::make_cmd(THD &thd) {
     if (ti == nullptr) return nullptr;
 
     values_table = pc.select->add_table_to_list(
-        pc.thd, ti, opt_values_table_alias, 0, TL_READ, MDL_SHARED_READ);
+        *pc.thd, ti, opt_values_table_alias, 0, TL_READ, MDL_SHARED_READ);
     if (values_table == nullptr) return nullptr;
   }
 
@@ -1686,7 +1686,7 @@ bool PT_table_factor_function::do_contextualize(Parse_context *pc) {
   auto ti = new (pc->mem_root) Table_ident(alias, jtf);
   if (ti == nullptr) return true;
 
-  m_table_ref = pc->select->add_table_to_list(pc->thd, ti, m_table_alias.str, 0,
+  m_table_ref = pc->select->add_table_to_list(*pc->thd, ti, m_table_alias.str, 0,
                                               TL_READ, MDL_SHARED_READ);
   if (m_table_ref == nullptr || pc->select->add_joined_table(m_table_ref))
     return true;
@@ -1737,7 +1737,7 @@ bool PT_derived_table::do_contextualize(Parse_context *pc) {
   Table_ident *ti = new (pc->mem_root) Table_ident(unit);
   if (ti == nullptr) return true;
 
-  m_table_ref = pc->select->add_table_to_list(pc->thd, ti, m_table_alias, 0,
+  m_table_ref = pc->select->add_table_to_list(*pc->thd, ti, m_table_alias, 0,
                                               TL_READ, MDL_SHARED_READ);
   if (m_table_ref == nullptr) return true;
   if (column_names.size()) m_table_ref->set_derived_column_names(&column_names);
@@ -2178,7 +2178,7 @@ Sql_cmd *PT_create_index_stmt::make_cmd(THD &thd) {
 
   thd.lex->sql_command = SQLCOM_CREATE_INDEX;
 
-  if (query_block->add_table_to_list(&thd, m_table_ident, nullptr,
+  if (query_block->add_table_to_list(thd, m_table_ident, nullptr,
                                      TL_OPTION_UPDATING, TL_READ_NO_INSERT,
                                      MDL_SHARED_UPGRADABLE) == nullptr)
     return nullptr;
@@ -2531,7 +2531,7 @@ bool PT_create_union_option::do_contextualize(Table_ddl_parse_context *pc) {
   Table_ref **exclude_merge_engine_tables = lex->query_tables_last;
   SQL_I_List<Table_ref> save_list;
   lex->query_block->m_table_list.save_and_clear(&save_list);
-  if (pc->select->add_tables(thd, tables, TL_OPTION_UPDATING, yyps->m_lock_type,
+  if (pc->select->add_tables(*thd, tables, TL_OPTION_UPDATING, yyps->m_lock_type,
                              yyps->m_mdl_type))
     return true;
   /*
@@ -2753,7 +2753,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
   Parse_context pc(&thd, lex->current_query_block());
 
   Table_ref *table = pc.select->add_table_to_list(
-      &thd, table_name, nullptr, TL_OPTION_UPDATING, TL_WRITE, MDL_SHARED);
+      thd, table_name, nullptr, TL_OPTION_UPDATING, TL_WRITE, MDL_SHARED);
   if (table == nullptr) return nullptr;
 
   table->open_strategy = Table_ref::OPEN_FOR_CREATE;
@@ -2788,7 +2788,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
     pc2.create_info->options |= HA_LEX_CREATE_TABLE_LIKE;
     Table_ref **like_clause_table = &lex->query_tables->next_global;
     Table_ref *src_table = pc.select->add_table_to_list(
-        &thd, opt_like_clause, nullptr, 0, TL_READ, MDL_SHARED_READ);
+        thd, opt_like_clause, nullptr, 0, TL_READ, MDL_SHARED_READ);
     if (!src_table) return nullptr;
     /* CREATE TABLE ... LIKE is not allowed for views. */
     src_table->required_type = dd::enum_table_type::BASE_TABLE;
@@ -2953,7 +2953,7 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
   Query_block *schema_query_block = lex->new_empty_query_block();
   if (schema_query_block == nullptr) return true;
   Table_ref *tbl = schema_query_block->add_table_to_list(
-      thd, m_table_ident, nullptr, 0, TL_READ, MDL_SHARED_READ);
+      *thd, m_table_ident, nullptr, 0, TL_READ, MDL_SHARED_READ);
   if (tbl == nullptr) return true;
   lex->query_tables_last = query_tables_last;
 
@@ -3677,7 +3677,7 @@ bool PT_alter_table_exchange_partition::do_contextualize(
   String *s = new (pc->mem_root) String(
       m_partition_name.str, m_partition_name.length, system_charset_info);
   if (s == nullptr || pc->alter_info->partition_names.push_back(s) ||
-      !pc->select->add_table_to_list(pc->thd, m_table_name, nullptr,
+      !pc->select->add_table_to_list(*pc->thd, m_table_name, nullptr,
                                      TL_OPTION_UPDATING, TL_READ_NO_INSERT,
                                      MDL_SHARED_NO_WRITE)) {
     return true;
@@ -3705,7 +3705,7 @@ static bool init_alter_table_stmt(Table_ddl_parse_context *pc,
                                   Alter_info::enum_with_validation validation) {
   LEX *lex = pc->thd->lex;
   if (!lex->query_block->add_table_to_list(
-          pc->thd, table_name, nullptr, TL_OPTION_UPDATING, TL_READ_NO_INSERT,
+          *pc->thd, table_name, nullptr, TL_OPTION_UPDATING, TL_READ_NO_INSERT,
           MDL_SHARED_UPGRADABLE))
     return true;
   lex->query_block->init_order();
@@ -3788,7 +3788,7 @@ Sql_cmd *PT_repair_table_stmt::make_cmd(THD &thd) {
   lex->no_write_to_binlog = m_no_write_to_binlog;
   lex->check_opt.flags |= m_flags;
   lex->check_opt.sql_flags |= m_sql_flags;
-  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
@@ -3803,7 +3803,7 @@ Sql_cmd *PT_analyze_table_stmt::make_cmd(THD &thd) {
   Query_block *const select = lex->current_query_block();
 
   lex->no_write_to_binlog = m_no_write_to_binlog;
-  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
@@ -3831,7 +3831,7 @@ Sql_cmd *PT_check_table_stmt::make_cmd(THD &thd) {
 
   lex->check_opt.flags |= m_flags;
   lex->check_opt.sql_flags |= m_sql_flags;
-  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
@@ -3846,7 +3846,7 @@ Sql_cmd *PT_optimize_table_stmt::make_cmd(THD &thd) {
   Query_block *const select = lex->current_query_block();
 
   lex->no_write_to_binlog = m_no_write_to_binlog;
-  if (select->add_tables(&thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
+  if (select->add_tables(thd, m_table_list, TL_OPTION_UPDATING, TL_UNLOCK,
                          MDL_SHARED_READ))
     return nullptr;
 
@@ -3862,7 +3862,7 @@ Sql_cmd *PT_drop_index_stmt::make_cmd(THD &thd) {
 
   m_alter_info.flags = Alter_info::ALTER_DROP_INDEX;
   m_alter_info.drop_list.push_back(&m_alter_drop);
-  if (!select->add_table_to_list(&thd, m_table, nullptr, TL_OPTION_UPDATING,
+  if (!select->add_table_to_list(thd, m_table, nullptr, TL_OPTION_UPDATING,
                                  TL_READ_NO_INSERT, MDL_SHARED_UPGRADABLE))
     return nullptr;
 
@@ -3879,7 +3879,7 @@ Sql_cmd *PT_truncate_table_stmt::make_cmd(THD &thd) {
   LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  if (!select->add_table_to_list(&thd, m_table, nullptr, TL_OPTION_UPDATING,
+  if (!select->add_table_to_list(thd, m_table, nullptr, TL_OPTION_UPDATING,
                                  TL_WRITE, MDL_EXCLUSIVE))
     return nullptr;
   return &m_cmd_truncate_table;
@@ -3888,7 +3888,7 @@ Sql_cmd *PT_truncate_table_stmt::make_cmd(THD &thd) {
 bool PT_assign_to_keycache::do_contextualize(Table_ddl_parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  if (!pc->select->add_table_to_list(pc->thd, m_table, nullptr, 0, TL_READ,
+  if (!pc->select->add_table_to_list(*pc->thd, m_table, nullptr, 0, TL_READ,
                                      MDL_SHARED_READ, m_index_hints))
     return true;
   return false;
@@ -3928,7 +3928,7 @@ Sql_cmd *PT_cache_index_partitions_stmt::make_cmd(THD &thd) {
 
   if (m_partitions->contextualize(&pc)) return nullptr;
 
-  if (!select->add_table_to_list(&thd, m_table, nullptr, 0, TL_READ,
+  if (!select->add_table_to_list(thd, m_table, nullptr, 0, TL_READ,
                                  MDL_SHARED_READ, m_opt_key_usage_list))
     return nullptr;
 
@@ -3947,7 +3947,7 @@ Sql_cmd *PT_load_index_partitions_stmt::make_cmd(THD &thd) {
   if (m_partitions->contextualize(&pc)) return nullptr;
 
   if (!select->add_table_to_list(
-          &thd, m_table, nullptr, m_ignore_leaves ? TL_OPTION_IGNORE_LEAVES : 0,
+          thd, m_table, nullptr, m_ignore_leaves ? TL_OPTION_IGNORE_LEAVES : 0,
           TL_READ, MDL_SHARED_READ, m_opt_cache_key_list))
     return nullptr;
 
@@ -4299,7 +4299,7 @@ Sql_cmd *PT_load_table::make_cmd(THD &thd) {
     }
   }
 
-  if (!select->add_table_to_list(&thd, m_cmd.m_table, nullptr,
+  if (!select->add_table_to_list(thd, m_cmd.m_table, nullptr,
                                  TL_OPTION_UPDATING, lock_type, mdl_type,
                                  nullptr, m_cmd.m_opt_partitions))
     return nullptr;
@@ -4362,7 +4362,7 @@ bool PT_table_factor_table_ident::do_contextualize(Parse_context *pc) {
   }
 
   m_table_ref = pc->select->add_table_to_list(
-      &thd, table_ident, opt_table_alias, 0, yyps->m_lock_type, yyps->m_mdl_type,
+      thd, table_ident, opt_table_alias, 0, yyps->m_lock_type, yyps->m_mdl_type,
       opt_key_definition, opt_use_partition, nullptr, pc);
   if (m_table_ref == nullptr) return true;
 
@@ -5403,7 +5403,7 @@ bool PT_alter_table_reorganize_partition::do_contextualize(
 bool PT_preload_keys::do_contextualize(Table_ddl_parse_context *pc) {
   if (super::do_contextualize(pc) ||
       !pc->select->add_table_to_list(
-          pc->thd, m_table, nullptr,
+          *pc->thd, m_table, nullptr,
           m_ignore_leaves ? TL_OPTION_IGNORE_LEAVES : 0, TL_READ,
           MDL_SHARED_READ, m_opt_cache_key_list))
     return true;

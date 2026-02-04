@@ -48,7 +48,7 @@ Sql_cmd *PT_handler_open::make_cmd(THD &thd) {
     return nullptr;
   }
 
-  if (!lex->current_query_block()->add_table_to_list(&thd, m_table,
+  if (!lex->current_query_block()->add_table_to_list(thd, m_table,
                                                      m_opt_table_alias, 0))
     return nullptr;
 
@@ -68,7 +68,7 @@ Sql_cmd *PT_handler_close::make_cmd(THD &thd) {
   auto table =
       new (thd.mem_root) Table_ident(thd.get_protocol(), db, m_table, false);
   if (table == nullptr ||
-      !lex->current_query_block()->add_table_to_list(&thd, table, nullptr, 0))
+      !lex->current_query_block()->add_table_to_list(thd, table, nullptr, 0))
     return nullptr;
 
   lex->sql_command = SQLCOM_HA_CLOSE;
@@ -97,7 +97,7 @@ bool PT_handler_read_base::do_contextualize(Parse_context *pc) {
   auto table =
       new (pc->mem_root) Table_ident(thd->get_protocol(), db, m_table, false);
   if (table == nullptr ||
-      !select->add_table_to_list(pc->thd, table, nullptr, 0))
+      !select->add_table_to_list(*pc->thd, table, nullptr, 0))
     return true;
 
   if (m_opt_where_clause != nullptr &&

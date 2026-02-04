@@ -2909,7 +2909,7 @@ Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr) {
   // If item is a separate query expression, set it's state to executing
   if (lex != nullptr) {
     lex->unit->set_prepared();
-    lex->save_cmd_properties(&thd);
+    lex->save_cmd_properties(thd);
     lex->set_exec_started();
   }
   return *it_addr;

@@ -432,7 +432,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
          unit; unit = unit->next_query_expression()) {
       // Derived tables and const subqueries are already optimized
       if (!unit->is_optimized() &&
-          unit->optimize(thd, /*materialize_destination=*/nullptr,
+          unit->optimize(*thd, /*materialize_destination=*/nullptr,
                          /*finalize_access_paths=*/false))
         return true;
     }

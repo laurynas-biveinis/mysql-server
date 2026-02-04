@@ -112,9 +112,9 @@ static bool populate_table(THD &thd, LEX *lex) {
 
   if (lock_tables(thd, lex->query_tables, lex->table_count, 0)) return true;
 
-  if (unit->optimize(&thd, nullptr, /*finalize_access_paths=*/true)) return true;
+  if (unit->optimize(thd, nullptr, /*finalize_access_paths=*/true)) return true;
 
-  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(&thd, "ast"); });
+  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
   if (optimize_secondary_engine(thd)) return true;
@@ -403,12 +403,12 @@ bool Sql_cmd_create_table::execute(THD &thd) {
         return true;
       }
 
-      if (query_expression->prepare(&thd, result, nullptr, SELECT_NO_UNLOCK,
+      if (query_expression->prepare(thd, result, nullptr, SELECT_NO_UNLOCK,
                                     0)) {
         lex->link_first_table_back(create_table, link_to_local);
         return true;
       }
-      if (!thd.stmt_arena->is_regular() && lex->save_cmd_properties(&thd)) {
+      if (!thd.stmt_arena->is_regular() && lex->save_cmd_properties(thd)) {
         lex->link_first_table_back(create_table, link_to_local);
         return true;
       }

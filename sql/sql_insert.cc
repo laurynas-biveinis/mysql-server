@@ -1406,7 +1406,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
     context->table_list = first_query_block_table;
     context->first_name_resolution_table = first_query_block_table;
 
-    if (unit->prepare(&thd, result, &insert_field_list, added_options, 0))
+    if (unit->prepare(thd, result, &insert_field_list, added_options, 0))
       return true;
 
     /* Restore the insert table but not the name resolution context */

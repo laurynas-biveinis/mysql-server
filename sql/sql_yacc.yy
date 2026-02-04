@@ -9613,7 +9613,7 @@ checksum:
             lex->sql_command = SQLCOM_CHECKSUM;
             /* Will be overriden during execution. */
             YYPS->m_lock_type= TL_UNLOCK;
-            if (Select->add_tables(YYTHD, $3, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $3, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
             Lex->check_opt.flags= $4;
@@ -9833,9 +9833,9 @@ table_to_table:
           {
             LEX *lex=Lex;
             Query_block *sl= Select;
-            if (!sl->add_table_to_list(lex->thd, $1,nullptr,TL_OPTION_UPDATING,
+            if (!sl->add_table_to_list(*lex->thd, $1,nullptr,TL_OPTION_UPDATING,
                                        TL_IGNORE, MDL_EXCLUSIVE) ||
-                !sl->add_table_to_list(lex->thd, $3,nullptr,TL_OPTION_UPDATING,
+                !sl->add_table_to_list(*lex->thd, $3,nullptr,TL_OPTION_UPDATING,
                                        TL_IGNORE, MDL_EXCLUSIVE))
               MYSQL_YYABORT;
           }
@@ -13234,7 +13234,7 @@ drop_table_stmt:
             lex->drop_if_exists= $4;
             YYPS->m_lock_type= TL_UNLOCK;
             YYPS->m_mdl_type= MDL_EXCLUSIVE;
-            if (Select->add_tables(YYTHD, $5, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $5, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
 
@@ -13367,7 +13367,7 @@ drop_view_stmt:
             lex->drop_if_exists= $3;
             YYPS->m_lock_type= TL_UNLOCK;
             YYPS->m_mdl_type= MDL_EXCLUSIVE;
-            if (Select->add_tables(YYTHD, $4, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $4, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
             MAKE_CMD_DDL_DUMMY();
@@ -14655,7 +14655,7 @@ flush_options:
             */
             YYPS->m_lock_type= TL_READ_NO_INSERT;
             YYPS->m_mdl_type= MDL_SHARED_HIGH_PRIO;
-            if (Select->add_tables(YYTHD, $2, TL_OPTION_UPDATING,
+            if (Select->add_tables(*YYTHD, $2, TL_OPTION_UPDATING,
                                    YYPS->m_lock_type, YYPS->m_mdl_type))
               MYSQL_YYABORT;
           }
@@ -16810,7 +16810,7 @@ table_lock:
               mdl_lock_type= MDL_SHARED_READ_ONLY;
             }
 
-            if (!Select->add_table_to_list(YYTHD, $1, $2.str, 0, lock_type,
+            if (!Select->add_table_to_list(*YYTHD, $1, $2.str, 0, lock_type,
                                            mdl_lock_type))
               MYSQL_YYABORT;
           }
@@ -17339,7 +17339,7 @@ grant_ident:
             if (tmp == nullptr)
               MYSQL_YYABORT;
             LEX *lex=Lex;
-            if (!lex->current_query_block()->add_table_to_list(lex->thd, tmp, nullptr,
+            if (!lex->current_query_block()->add_table_to_list(*lex->thd, tmp, nullptr,
                                                         TL_OPTION_UPDATING))
               MYSQL_YYABORT;
             if (lex->grant == GLOBAL_ACLS)
@@ -17353,7 +17353,7 @@ grant_ident:
             if (tmp == nullptr)
               MYSQL_YYABORT;
             LEX *lex=Lex;
-            if (!lex->current_query_block()->add_table_to_list(lex->thd, tmp, nullptr,
+            if (!lex->current_query_block()->add_table_to_list(*lex->thd, tmp, nullptr,
                                                         TL_OPTION_UPDATING))
               MYSQL_YYABORT;
             if (lex->grant == GLOBAL_ACLS)
@@ -18166,7 +18166,7 @@ view_tail:
               lex->create_info->options= HA_LEX_CREATE_IF_NOT_EXISTS;
             }
             /* first table in list is target VIEW name */
-            if (!lex->query_block->add_table_to_list(thd, $5, nullptr,
+            if (!lex->query_block->add_table_to_list(*thd, $5, nullptr,
                                                     TL_OPTION_UPDATING,
                                                     TL_IGNORE,
                                                     MDL_EXCLUSIVE))
@@ -18370,7 +18370,7 @@ trigger_tail:
               sp_proc_stmt alternatives are not saving/restoring LEX, so
               lex->query_tables can be wiped out.
             */
-            if (!lex->query_block->add_table_to_list(thd, $7,
+            if (!lex->query_block->add_table_to_list(*thd, $7,
                                                     nullptr,
                                                     TL_OPTION_UPDATING,
                                                     TL_READ_NO_INSERT,

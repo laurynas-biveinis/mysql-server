@@ -404,7 +404,7 @@ bool Item_singlerow_subselect::fix_fields(THD *thd, Item **ref) {
     }
     if (single_field->type() == SUBQUERY_ITEM) {
       Item_subselect *subs = down_cast<Item_subselect *>(single_field);
-      subs->query_expr()->set_explain_marker_from(thd, query_expr());
+      subs->query_expr()->set_explain_marker_from(*thd, query_expr());
     }
     // Unlink the subquery's query expression:
     query_expr()->exclude_level();
@@ -530,7 +530,7 @@ bool Item_in_subselect::finalize_materialization_transform(THD &thd,
     join->having_cond = remove_in2exists_conds(join->having_cond);
 
   // This part is only relevant for the hypergraph optimizer.
-  query_expr()->change_to_access_path_without_in2exists(&thd);
+  query_expr()->change_to_access_path_without_in2exists(thd);
   assert(!m_in2exists_info->dependent_before);
   if (query_expr()->finalize(thd)) {
     return true;
@@ -628,7 +628,7 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
   if (check_stack_overrun(*thd, STACK_MIN_SIZE, (uchar *)&res)) return true;
 
   if (!query_expr()->is_prepared() &&
-      query_expr()->prepare(thd, m_query_result, nullptr, SELECT_NO_UNLOCK, 0))
+      query_expr()->prepare(*thd, m_query_result, nullptr, SELECT_NO_UNLOCK, 0))
     return true;
 
   // Accumulate properties referring to "inner tables"
@@ -732,7 +732,7 @@ bool Item_subselect::exec(THD *thd) {
   // like DO and SET may still rely on lazy optimization. Also, we might not
   // have iterators, so make sure to create them if they're missing.
   if (!query_expr()->is_optimized()) {
-    if (query_expr()->optimize(thd, /*materialize_destination=*/nullptr,
+    if (query_expr()->optimize(*thd, /*materialize_destination=*/nullptr,
                                /*finalize_access_paths=*/false))
       return true;
 
@@ -2112,7 +2112,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
     }
     if (m_upper_item) m_upper_item->set_subselect(this);
 
-    if (subquery->query_expr()->change_query_result(thd, new_result,
+    if (subquery->query_expr()->change_query_result(*thd, new_result,
                                                     m_query_result))
       return true;
 
@@ -3037,7 +3037,7 @@ bool Item_subselect::inform_item_in_cond_of_tab(uchar *arg) {
 */
 
 bool Item_subselect::subq_opt_away_processor(uchar *) {
-  query_expr()->set_explain_marker(current_thd, CTX_OPTIMIZED_AWAY_SUBQUERY);
+  query_expr()->set_explain_marker(*current_thd, CTX_OPTIMIZED_AWAY_SUBQUERY);
   // Return false to continue marking all subqueries in the expression.
   return false;
 }

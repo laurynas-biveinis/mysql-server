@@ -6383,7 +6383,7 @@ Table_ref *Query_block::synthesize_derived(THD &thd, Query_expression *unit,
   if (ti == nullptr) return nullptr;
 
   Table_ref *derived_table =
-      add_table_to_list(&thd, ti, namep, 0, TL_READ, MDL_SHARED_READ);
+      add_table_to_list(thd, ti, namep, 0, TL_READ, MDL_SHARED_READ);
   if (derived_table == nullptr) return nullptr;
 
   if (left_outer) {
@@ -8330,7 +8330,7 @@ bool Query_block::transform_subquery_to_derived(
     if (!(tl->derived_result = new (thd.mem_root) Query_result_union()))
       return true; /* purecov: inspected */
     subs_query_expression->m_reject_multiple_rows = reject_multiple_rows;
-    subs_query_expression->set_explain_marker(&thd, CTX_DERIVED);
+    subs_query_expression->set_explain_marker(thd, CTX_DERIVED);
     subs_query_expression->first_query_block()->linkage = DERIVED_TABLE_TYPE;
 
     // Break connection to the subquery expression:

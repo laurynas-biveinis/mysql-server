@@ -775,7 +775,7 @@ class Query_expression {
     Convert the executor structures to a set of access paths, storing the result
     in m_root_access_path.
    */
-  void create_access_paths(THD *thd);
+  void create_access_paths(THD &thd);
 
  public:
   /**
@@ -886,7 +886,7 @@ class Query_expression {
   // Asks each query block to switch to an access path with in2exists
   // conditions removed (if they were ever added).
   // See JOIN::change_to_access_path_without_in2exists().
-  void change_to_access_path_without_in2exists(THD *thd);
+  void change_to_access_path_without_in2exists(THD &thd);
 
   void clear_root_access_path() {
     m_root_access_path = nullptr;
@@ -939,7 +939,7 @@ class Query_expression {
    */
   bool can_materialize_directly_into_result() const;
 
-  bool prepare(THD *thd, Query_result *result,
+  bool prepare(THD &thd, Query_result *result,
                mem_root_deque<Item *> *insert_field_list,
                ulonglong added_options, ulonglong removed_options);
 
@@ -972,7 +972,7 @@ class Query_expression {
       allowed to finalize a query block once. "Fake" query blocks (see
       query_term.h) are always finalized.
    */
-  bool optimize(THD *thd, TABLE *materialize_destination,
+  bool optimize(THD &thd, TABLE *materialize_destination,
                 bool finalize_access_paths);
 
   /**
@@ -983,7 +983,7 @@ class Query_expression {
   bool finalize(THD &thd);
 
 #ifndef NDEBUG
-  void DebugPrintQueryPlan(THD *thd, const char *keyword) const;
+  void DebugPrintQueryPlan(THD &thd, const char *keyword) const;
 #endif
   /**
     Do everything that would be needed before running Init() on the root
@@ -992,7 +992,7 @@ class Query_expression {
    */
   bool ClearForExecution();
 
-  bool ExecuteIteratorQuery(THD *thd);
+  bool ExecuteIteratorQuery(THD &thd);
   bool execute(THD &thd);
   bool explain(THD *explain_thd, const THD *query_thd);
   bool explain_query_term(THD *explain_thd, const THD *query_thd,
@@ -1056,7 +1056,7 @@ class Query_expression {
     LEX::is_exec_completed() instead.
   */
   bool is_executed() const { return executed; }
-  bool change_query_result(THD *thd, Query_result_interceptor *result,
+  bool change_query_result(THD &thd, Query_result_interceptor *result,
                            Query_result_interceptor *old_result);
   bool set_limit(THD &thd, Query_block *provider);
   bool has_any_limit() const;
@@ -1077,7 +1077,7 @@ class Query_expression {
   void renumber_selects(LEX *lex);
 
   void restore_cmd_properties();
-  bool save_cmd_properties(THD *thd);
+  bool save_cmd_properties(THD &thd);
 
   friend class Query_block;
 
@@ -1093,8 +1093,8 @@ class Query_expression {
   ha_rows send_records;
 
   enum_parsing_context get_explain_marker(const THD *thd) const;
-  void set_explain_marker(THD *thd, enum_parsing_context m);
-  void set_explain_marker_from(THD *thd, const Query_expression *u);
+  void set_explain_marker(THD &thd, enum_parsing_context m);
+  void set_explain_marker_from(THD &thd, const Query_expression *u);
 
 #ifndef NDEBUG
   /**
@@ -1109,7 +1109,7 @@ class Query_expression {
 
   bool is_recursive() const { return first_recursive != nullptr; }
 
-  bool check_materialized_derived_query_blocks(THD *thd);
+  bool check_materialized_derived_query_blocks(THD &thd);
 
   bool clear_correlated_query_blocks();
 
@@ -1190,19 +1190,19 @@ class Query_block : public Query_term {
   void debugPrint(int level, std::ostringstream &buf) const override;
   /// Minion of debugPrint
   void qbPrint(int level, std::ostringstream &buf) const;
-  bool prepare_query_term(THD *thd, Query_expression *qe,
+  bool prepare_query_term(THD &thd, Query_expression *qe,
                           Change_current_query_block *save_query_block,
                           mem_root_deque<Item *> *insert_field_list,
                           Query_result *common_result, ulonglong added_options,
                           ulonglong removed_options,
                           ulonglong create_option) override;
-  bool optimize_query_term(THD *, Query_expression *) override {
+  bool optimize_query_term(THD &, Query_expression *) override {
     // leaf block optimization done elsewhere
     return false;
   }
 
   AccessPath *make_set_op_access_path(
-      THD *thd, Query_term_set_op *parent,
+      THD &thd, Query_term_set_op *parent,
       Mem_root_array<AppendPathParameters> *union_all_subpaths,
       bool calc_found_rows) override;
 
@@ -1215,7 +1215,7 @@ class Query_block : public Query_term {
   void label_children() override {}
   void destroy_tree() override { m_parent = nullptr; }
 
-  bool open_result_tables(THD *, int) override;
+  bool open_result_tables(THD &, int) override;
   /// end of overridden methods from Query_term
   bool absorb_limit_of(Query_block *block);
 
@@ -1230,7 +1230,7 @@ class Query_block : public Query_term {
   void set_qualify_cond(Item *cond) { m_qualify_cond = cond; }
   void set_query_result(Query_result *result) { m_query_result = result; }
   Query_result *query_result() const { return m_query_result; }
-  bool change_query_result(THD *thd, Query_result_interceptor *new_result,
+  bool change_query_result(THD &thd, Query_result_interceptor *new_result,
                            Query_result_interceptor *old_result);
 
   /// Set base options for a query block (and active options too)
@@ -1397,7 +1397,7 @@ class Query_block : public Query_term {
   bool add_item_to_list(Item *item);
   bool add_grouping_expr(THD &thd, Item *item);
   bool add_ftfunc_to_list(Item_func_match *func);
-  Table_ref *add_table_to_list(THD *thd, Table_ident *table, const char *alias,
+  Table_ref *add_table_to_list(THD &thd, Table_ident *table, const char *alias,
                                ulong table_options,
                                thr_lock_type flags = TL_UNLOCK,
                                enum_mdl_type mdl_type = MDL_SHARED_READ,
@@ -1894,7 +1894,7 @@ class Query_block : public Query_term {
 
   bool walk(Item_processor processor, enum_walk walk, uchar *arg);
 
-  bool add_tables(THD *thd, const Mem_root_array<Table_ident *> *tables,
+  bool add_tables(THD &thd, const Mem_root_array<Table_ident *> *tables,
                   ulong table_options, thr_lock_type lock_type,
                   enum_mdl_type mdl_type);
 
@@ -1917,7 +1917,7 @@ class Query_block : public Query_term {
 
   /// Creates a clone for the given expression by re-parsing the
   /// expression. Used in condition pushdown to derived tables.
-  Item *clone_expression(THD *thd, Item *item, Table_ref *derived_table);
+  Item *clone_expression(THD &thd, Item *item, Table_ref *derived_table);
   /// Returns an expression from the select list of the query block
   /// using the field's index in a derived table.
   Item *get_derived_expr(uint expr_index);
@@ -2229,7 +2229,7 @@ class Query_block : public Query_term {
 
   void update_used_tables();
   void restore_cmd_properties();
-  bool save_cmd_properties(THD *thd);
+  bool save_cmd_properties(THD &thd);
 
   /**
     This variable is required to ensure proper work of subqueries and
@@ -4754,7 +4754,7 @@ struct LEX : public Query_tables_list {
       tr->restore_properties();
   }
 
-  bool save_cmd_properties(THD *thd) { return unit->save_cmd_properties(thd); }
+  bool save_cmd_properties(THD &thd) { return unit->save_cmd_properties(thd); }
 
   bool can_use_merged();
   bool can_not_use_merged();

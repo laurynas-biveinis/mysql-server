@@ -2618,7 +2618,7 @@ int prepare_schema_table(THD &thd, LEX *lex, Table_ident *table_ident,
       Table_ref **query_tables_last = lex->query_tables_last;
       if ((schema_query_block = lex->new_empty_query_block()) == nullptr)
         return 1; /* purecov: inspected */
-      if (!schema_query_block->add_table_to_list(&thd, table_ident, nullptr, 0,
+      if (!schema_query_block->add_table_to_list(thd, table_ident, nullptr, 0,
                                                  TL_READ, MDL_SHARED_READ))
         return 1;
       lex->query_tables_last = query_tables_last;
@@ -6033,13 +6033,13 @@ bool PT_common_table_expr::match_table_ref(Table_ref *tl, bool in_self,
 */
 
 Table_ref *Query_block::add_table_to_list(
-    THD *thd, Table_ident *table_name, const char *alias, ulong table_options,
+    THD &thd, Table_ident *table_name, const char *alias, ulong table_options,
     thr_lock_type lock_type, enum_mdl_type mdl_type,
     List<Index_hint> *index_hints_arg, List<String> *partition_names,
     LEX_STRING *option, Parse_context *pc) {
   Table_ref *previous_table_ref =
       nullptr; /* The table preceding the current one. */
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   DBUG_TRACE;
 
   assert(table_name != nullptr);
@@ -6069,11 +6069,11 @@ Table_ref *Query_block::add_table_to_list(
       return nullptr;
     }
     if (!(alias_str =
-              (char *)thd->memdup(alias_str, table_name->table.length + 1)))
+              (char *)thd.memdup(alias_str, table_name->table.length + 1)))
       return nullptr;
   }
 
-  Table_ref *ptr = new (thd->mem_root) Table_ref;
+  Table_ref *ptr = new (thd.mem_root) Table_ref;
   if (ptr == nullptr) return nullptr; /* purecov: inspected */
 
   if (lower_case_table_names && table_name->table.length)
@@ -6102,7 +6102,7 @@ Table_ref *Query_block::add_table_to_list(
     // the aliases will be resolved when we later resolve the FROM list.
     bool found_cte = false;
     if ((table_options & TL_OPTION_ALIAS) == 0) {
-      if (find_common_table_expr(*thd, table_name, ptr, pc, &found_cte))
+      if (find_common_table_expr(thd, table_name, ptr, pc, &found_cte))
         return nullptr;
     }
     if (!found_cte && lex->copy_db_to(&ptr->db, &ptr->db_length))
@@ -6131,19 +6131,19 @@ Table_ref *Query_block::add_table_to_list(
         lex->sql_command != SQLCOM_CHECKSUM &&
         !(lex->sql_command == SQLCOM_CREATE_VIEW && ptr->is_system_view)) {
       my_error(ER_DBACCESS_DENIED_ERROR, MYF(0),
-               thd->security_context()->priv_user().str,
-               thd->security_context()->priv_host().str,
+               thd.security_context()->priv_user().str,
+               thd.security_context()->priv_host().str,
                INFORMATION_SCHEMA_NAME.str);
       return nullptr;
     }
     if (ptr->is_system_view) {
-      if (thd->lex->sql_command != SQLCOM_CREATE_VIEW) {
+      if (thd.lex->sql_command != SQLCOM_CREATE_VIEW) {
         /*
           Stop users from using hidden system views, unless
           it is used by SHOW commands.
         */
-        if (thd->lex->query_block && hidden_system_view &&
-            !(thd->lex->query_block->active_options() &
+        if (thd.lex->query_block && hidden_system_view &&
+            !(thd.lex->query_block->active_options() &
               OPTION_SELECT_FOR_SHOW)) {
           my_error(ER_NO_SYSTEM_VIEW_ACCESS, MYF(0), ptr->table_name);
           return nullptr;
@@ -6154,11 +6154,11 @@ Table_ref *Query_block::add_table_to_list(
           PROCESS privilege.
         */
         if (!strcmp(ptr->table_name, "FILES") &&
-            check_global_access(*thd, PROCESS_ACL))
+            check_global_access(thd, PROCESS_ACL))
           return nullptr;
       }
     } else {
-      schema_table = find_schema_table(*thd, ptr->table_name);
+      schema_table = find_schema_table(thd, ptr->table_name);
       /*
         Report an error
           if hidden schema table name is used in the statement other than
@@ -6169,8 +6169,8 @@ Table_ref *Query_block::add_table_to_list(
         the table open stage.
       */
       if ((!schema_table &&
-           !(thd->query_plan.get_command() == SQLCOM_SHOW_CREATE &&
-             thd->query_plan.get_lex()->only_view)) ||
+           !(thd.query_plan.get_command() == SQLCOM_SHOW_CREATE &&
+             thd.query_plan.get_lex()->only_view)) ||
           (schema_table && schema_table->hidden &&
            (sql_command_flags[lex->sql_command] & CF_STATUS_COMMAND) == 0)) {
         my_error(ER_UNKNOWN_TABLE, MYF(0), ptr->table_name,
@@ -6251,8 +6251,8 @@ Table_ref *Query_block::add_table_to_list(
   const dd::Dictionary *dictionary = dd::get_dictionary();
   if (dictionary &&
       !dictionary->is_dd_table_access_allowed(
-          thd->is_dd_system_thread() || thd->is_initialize_system_thread() ||
-              thd->is_server_upgrade_thread(),
+          thd.is_dd_system_thread() || thd.is_initialize_system_thread() ||
+              thd.is_server_upgrade_thread(),
           (ptr->mdl_request.is_ddl_or_lock_tables_lock_request() ||
            (lex->sql_command == SQLCOM_CREATE_TABLE &&
             ptr == lex->query_tables)) &&
@@ -6265,11 +6265,11 @@ Table_ref *Query_block::add_table_to_list(
           dd::get_dictionary()->is_system_view_name(
               lex->query_tables->db, lex->query_tables->table_name))) {
       my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
-               ER_THD_NONCONST(thd, dictionary->table_type_error_code(
-                                        ptr->db, ptr->table_name)),
+               ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
+                                         ptr->db, ptr->table_name)),
                ptr->db, ptr->table_name);
       // Take error handler into account to see if we should return.
-      if (thd->is_error()) return nullptr;
+      if (thd.is_error()) return nullptr;
     }
   }
 

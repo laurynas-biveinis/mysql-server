@@ -382,7 +382,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD &thd) {
   // Disable constant subquery evaluation as we won't be locking tables.
   lex->context_analysis_only = CONTEXT_ANALYSIS_ONLY_VIEW;
 
-  if (lex->query_block->add_table_to_list(&thd, m_table_ident, nullptr, 0) ==
+  if (lex->query_block->add_table_to_list(thd, m_table_ident, nullptr, 0) ==
       nullptr)
     return true;
   Table_ref *tbl = lex->query_tables;
@@ -4383,7 +4383,7 @@ bool make_table_list(THD &thd, Query_block *sel, const LEX_CSTRING &db_name,
                      const LEX_CSTRING &table_name) {
   Table_ident *table_ident = new (thd.mem_root)
       Table_ident(thd.get_protocol(), db_name, table_name, true);
-  if (!sel->add_table_to_list(&thd, table_ident, nullptr, 0, TL_READ,
+  if (!sel->add_table_to_list(thd, table_ident, nullptr, 0, TL_READ,
                               MDL_SHARED_READ))
     return true;
   return false;
@@ -5408,7 +5408,7 @@ bool make_schema_query_block(THD &thd, Query_block *sel,
   }
 
   Table_ref *const schema_tlist = sel->add_table_to_list(
-      &thd,
+      thd,
       new (thd.mem_root) Table_ident(thd.get_protocol(), to_lex_cstring(db),
                                      to_lex_cstring(table), false),
       nullptr, 0, TL_READ, MDL_SHARED_READ);

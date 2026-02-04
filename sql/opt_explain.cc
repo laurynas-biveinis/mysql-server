@@ -1968,7 +1968,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
          unit = unit->next_query_expression()) {
       // Derived tables and const subqueries are already optimized
       if (!unit->is_optimized() &&
-          unit->optimize(explain_thd, /*materialize_destination=*/nullptr,
+          unit->optimize(*explain_thd, /*materialize_destination=*/nullptr,
                          /*finalize_access_paths=*/true))
         return true; /* purecov: inspected */
     }
