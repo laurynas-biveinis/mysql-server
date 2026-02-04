@@ -2353,13 +2353,13 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
     case COM_BINLOG_DUMP_GTID:
       // TODO: access of protocol_classic should be removed
       error = com_binlog_dump_gtid(
-          &thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
+          thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
           thd.get_protocol_classic()->get_packet_length());
       break;
     case COM_BINLOG_DUMP:
       // TODO: access of protocol_classic should be removed
       error = com_binlog_dump(
-          &thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
+          thd, (char *)thd.get_protocol_classic()->get_raw_packet(),
           thd.get_protocol_classic()->get_packet_length());
       break;
     case COM_STATISTICS: {

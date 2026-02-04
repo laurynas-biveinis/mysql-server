@@ -78,7 +78,7 @@ void kill_zombie_dump_threads(THD &thd);
   @retval true Error
   @retval false Success
 */
-bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length);
+bool com_binlog_dump_gtid(THD &thd, char *packet, size_t packet_length);
 
 /**
   Process a COM_BINLOG_DUMP packet.
@@ -91,7 +91,7 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length);
   @retval true Error
   @retval false Success
 */
-bool com_binlog_dump(THD *thd, char *packet, size_t packet_length);
+bool com_binlog_dump(THD &thd, char *packet, size_t packet_length);
 
 /**
   Low-level function where the dump thread iterates over the binary

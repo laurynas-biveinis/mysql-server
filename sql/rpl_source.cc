@@ -918,27 +918,27 @@ bool show_replicas(THD &thd) {
     VAR[BYTES] = '\0';                                     \
   } while (0)
 
-bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
+bool com_binlog_dump(THD &thd, char *packet, size_t packet_length) {
   DBUG_TRACE;
   ulong pos;
   ushort flags = 0;
   const uchar *packet_position = (uchar *)packet;
   size_t packet_bytes_todo = packet_length;
 
-  assert(!thd->status_var_aggregated);
-  thd->status_var.com_other++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-  thd->enable_slow_log = opt_log_slow_admin_statements;
-  if (check_global_access(*thd, REPL_SLAVE_ACL)) return false;
+  assert(!thd.status_var_aggregated);
+  thd.status_var.com_other++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
+  if (check_global_access(thd, REPL_SLAVE_ACL)) return false;
 
   // if we first registered a replica, user will already be initialized and
   // using a resource
-  if (!thd->rpl_thd_ctx.dump_thread_user) {
-    thd->rpl_thd_ctx.dump_thread_user =
+  if (!thd.rpl_thd_ctx.dump_thread_user) {
+    thd.rpl_thd_ctx.dump_thread_user =
         resource_blocker::User(get_dump_thread_resource());
     // failed to create a user, resource is blocked
     if (!check_and_report_dump_thread_blocked(
-            thd->rpl_thd_ctx.dump_thread_user)) {
+            thd.rpl_thd_ctx.dump_thread_user)) {
       return false;
     }
   }
@@ -949,19 +949,19 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length) {
   */
   READ_INT(pos, 4);
   READ_INT(flags, 2);
-  READ_INT(thd->server_id, 4);
+  READ_INT(thd.server_id, 4);
 
   DBUG_PRINT("info",
-             ("pos=%lu flags=%d server_id=%d", pos, flags, thd->server_id));
+             ("pos=%lu flags=%d server_id=%d", pos, flags, thd.server_id));
 
-  kill_zombie_dump_threads(*thd);
+  kill_zombie_dump_threads(thd);
 
-  query_logger.general_log_print(thd, thd->get_command(), "Log: '%s'  Pos: %ld",
+  query_logger.general_log_print(&thd, thd.get_command(), "Log: '%s'  Pos: %ld",
                                  packet + 10, (long)pos);
-  mysql_binlog_send(thd, thd->mem_strdup(packet + 10), (my_off_t)pos, nullptr,
+  mysql_binlog_send(&thd, thd.mem_strdup(packet + 10), (my_off_t)pos, nullptr,
                     flags);
 
-  unregister_replica(*thd, true, true /*need_lock_slave_list=true*/);
+  unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
   /*  fake COM_QUIT -- if we get here, the thread needs to terminate */
   return true;
 
@@ -970,7 +970,7 @@ error_malformed_packet:
   return true;
 }
 
-bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
+bool com_binlog_dump_gtid(THD &thd, char *packet, size_t packet_length) {
   DBUG_TRACE;
   /*
     Before going GA, we need to make this protocol extensible without
@@ -988,31 +988,31 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
       nullptr /*no tsid_lock because this is a completely local object*/);
   Gtid_set slave_gtid_executed(&tsid_map);
 
-  assert(!thd->status_var_aggregated);
-  thd->status_var.com_other++;
-  global_aggregated_stats.get_shard(thd->thread_id()).com_other++;
-  thd->enable_slow_log = opt_log_slow_admin_statements;
-  if (check_global_access(*thd, REPL_SLAVE_ACL)) return false;
+  assert(!thd.status_var_aggregated);
+  thd.status_var.com_other++;
+  global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
+  if (check_global_access(thd, REPL_SLAVE_ACL)) return false;
 
   // if we first registered a replica, user will already be initialized and
   // using a resource
-  if (!thd->rpl_thd_ctx.dump_thread_user) {
-    thd->rpl_thd_ctx.dump_thread_user =
+  if (!thd.rpl_thd_ctx.dump_thread_user) {
+    thd.rpl_thd_ctx.dump_thread_user =
         resource_blocker::User(get_dump_thread_resource());
     // failed to create a user, resource is blocked
     if (!check_and_report_dump_thread_blocked(
-            thd->rpl_thd_ctx.dump_thread_user)) {
+            thd.rpl_thd_ctx.dump_thread_user)) {
       return false;
     }
   }
 
   READ_INT(flags, 2);
-  READ_INT(thd->server_id, 4);
+  READ_INT(thd.server_id, 4);
   READ_INT(name_size, 4);
   READ_STRING(name, name_size, sizeof(name));
   READ_INT(pos, 8);
   DBUG_PRINT("info", ("pos=%" PRIu64 " flags=%d server_id=%d", pos, flags,
-                      thd->server_id));
+                      thd.server_id));
   READ_INT(data_size, 4);
   CHECK_PACKET_SIZE(data_size);
   if (slave_gtid_executed.add_gtid_encoding(packet_position, data_size) !=
@@ -1022,16 +1022,16 @@ bool com_binlog_dump_gtid(THD *thd, char *packet, size_t packet_length) {
   DBUG_PRINT("info", ("Replica %d requested to read %s at position %" PRIu64
                       " gtid set "
                       "'%s'.",
-                      thd->server_id, name, pos, gtid_string));
+                      thd.server_id, name, pos, gtid_string));
 
-  kill_zombie_dump_threads(*thd);
-  query_logger.general_log_print(thd, thd->get_command(),
+  kill_zombie_dump_threads(thd);
+  query_logger.general_log_print(&thd, thd.get_command(),
                                  "Log: '%s' Pos: %" PRIu64 " GTIDs: '%s'", name,
                                  pos, gtid_string);
   my_free(gtid_string);
-  mysql_binlog_send(thd, name, (my_off_t)pos, &slave_gtid_executed, flags);
+  mysql_binlog_send(&thd, name, (my_off_t)pos, &slave_gtid_executed, flags);
 
-  unregister_replica(*thd, true, true /*need_lock_slave_list=true*/);
+  unregister_replica(thd, true, true /*need_lock_slave_list=true*/);
   /*  fake COM_QUIT -- if we get here, the thread needs to terminate */
   return true;
 
