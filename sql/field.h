@@ -1693,7 +1693,7 @@ class Field {
   }
 
   /* Validate the value stored in a field */
-  virtual type_conversion_status validate_stored_val(THD *thd
+  virtual type_conversion_status validate_stored_val(THD &thd
                                                      [[maybe_unused]]) {
     return TYPE_OK;
   }
@@ -2856,7 +2856,7 @@ class Field_temporal_with_date : public Field_temporal {
   longlong val_date_temporal_at_utc() const override;
   bool val_time(Time_val *time) const final;
   /* Validate the value stored in a field */
-  type_conversion_status validate_stored_val(THD *thd) override;
+  type_conversion_status validate_stored_val(THD &thd) override;
 };
 
 /**
@@ -2979,7 +2979,7 @@ class Field_timestamp : public Field_temporal_with_date_and_time {
 
   bool get_timestamp(my_timeval *tm, int *warnings) const final;
   /* Validate the value stored in a field */
-  type_conversion_status validate_stored_val(THD *thd) final;
+  type_conversion_status validate_stored_val(THD &thd) final;
 
  private:
   /**

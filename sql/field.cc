@@ -5125,7 +5125,7 @@ type_conversion_status Field_temporal_with_date::store_internal_adjust_frac(
   Now we check whether date value is zero or has zero in date or not and sets
   warning/error message appropriately(depending on the sql_mode).
 */
-type_conversion_status Field_temporal_with_date::validate_stored_val(THD *) {
+type_conversion_status Field_temporal_with_date::validate_stored_val(THD &) {
   MYSQL_TIME ltime;
   type_conversion_status error = TYPE_OK;
   int warnings = 0;
@@ -5327,15 +5327,15 @@ bool Field_timestamp::get_date_internal_at(const Time_zone *tz,
   return false;
 }
 
-type_conversion_status Field_timestamp::validate_stored_val(THD *thd) {
+type_conversion_status Field_timestamp::validate_stored_val(THD &thd) {
   /*
     While deprecating "TIMESTAMP with implicit DEFAULT value", we can
     remove this function implementation and depend directly on
     "Field_temporal_with_date::validate_stored_val"
   */
-  if (!thd->variables.explicit_defaults_for_timestamp) return TYPE_OK;
+  if (!thd.variables.explicit_defaults_for_timestamp) return TYPE_OK;
 
-  return (Field_temporal_with_date::validate_stored_val(thd));
+  return Field_temporal_with_date::validate_stored_val(thd);
 }
 
 bool Field_time::convert_str_to_TIME(const char *str, size_t len,

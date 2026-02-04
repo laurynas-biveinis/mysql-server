@@ -9491,7 +9491,7 @@ type_conversion_status Item_default_value::save_in_field_inner(
     }
 
     field_arg->set_default();
-    return field_arg->validate_stored_val(&thd);
+    return field_arg->validate_stored_val(thd);
   }
   return Item_field::save_in_field_inner(field_arg, no_conversions);
 }

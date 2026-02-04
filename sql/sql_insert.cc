@@ -315,7 +315,7 @@ bool validate_default_values_of_unset_fields(THD &thd, TABLE *table) {
   for (Field **field = table->field; *field; field++) {
     if (!bitmap_is_set(write_set, (*field)->field_index()) &&
         !(*field)->is_flag_set(NO_DEFAULT_VALUE_FLAG)) {
-      if ((*field)->validate_stored_val(&thd) && thd.is_error()) return true;
+      if ((*field)->validate_stored_val(thd) && thd.is_error()) return true;
     }
   }
 
