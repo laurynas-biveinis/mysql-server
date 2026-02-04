@@ -95,7 +95,7 @@ class Materialized_cursor final : public Server_side_cursor {
   int send_result_set_metadata(
       THD *thd, const mem_root_deque<Item *> &send_result_set_metadata);
   bool is_open() const override { return m_table->has_storage_handler(); }
-  bool open(THD *) override;
+  bool open(THD &thd) override;
   bool fetch(ulong num_rows) override;
   void close() override;
   ~Materialized_cursor() override;
@@ -275,7 +275,7 @@ bool mysql_open_cursor(THD &thd, Query_result *result,
       mysql_execute_command(), so all tables except from the cursor
       temporary table have been closed.
     */
-    if (cursor->open(&thd)) {
+    if (cursor->open(thd)) {
       return true;
     }
   }
@@ -361,27 +361,27 @@ int Materialized_cursor::send_result_set_metadata(
   return false;
 }
 
-bool Materialized_cursor::open(THD *thd) {
+bool Materialized_cursor::open(THD &thd) {
   bool rc;
   Query_arena backup_arena;
 
-  thd->swap_query_arena(m_arena, &backup_arena);
+  thd.swap_query_arena(m_arena, &backup_arena);
 
   /* Create a list of fields and start sequential scan. */
 
-  rc = m_result->prepare(thd, item_list, &fake_query_expression);
+  rc = m_result->prepare(&thd, item_list, &fake_query_expression);
   rc = !rc && m_table->file->ha_rnd_init(true);
   is_rnd_inited = !rc;
 
-  thd->swap_query_arena(backup_arena, &m_arena);
+  thd.swap_query_arena(backup_arena, &m_arena);
 
   /* Commit or rollback metadata in the client-server protocol. */
 
   if (!rc) {
-    thd->server_status |= SERVER_STATUS_CURSOR_EXISTS;
-    m_result->send_eof(thd);
+    thd.server_status |= SERVER_STATUS_CURSOR_EXISTS;
+    m_result->send_eof(&thd);
   } else {
-    m_result->abort_result_set(thd);
+    m_result->abort_result_set(&thd);
   }
 
   fetch_limit = 0;

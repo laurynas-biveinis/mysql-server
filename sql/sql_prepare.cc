@@ -3817,7 +3817,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
         NOTE: close_thread_tables() has been called in mysql_execute_command(),
         so all tables except for the cursor temporary table have been closed.
       */
-      if (m_cursor->open(thd)) {
+      if (m_cursor->open(*thd)) {
         return true;
       }
     }
