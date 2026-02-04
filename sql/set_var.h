@@ -959,7 +959,7 @@ class set_var_base {
   virtual int resolve(THD &thd) = 0;  ///< Check privileges & fix_fields
   virtual int check(THD &thd) = 0;    ///< Evaluate the expression
   virtual int update(THD &thd) = 0;   ///< Set the value
-  virtual bool print(const THD *thd, String *str) = 0;  ///< To self-print
+  virtual bool print(const THD &thd, String *str) = 0;  ///< To self-print
 
   /**
     @returns whether this variable is @@@@optimizer_trace.
@@ -1012,8 +1012,8 @@ class set_var : public set_var_base {
     @param thd Thread handle.
     @param str String buffer to append the partial assignment to.
   */
-  void print_short(const THD *thd, String *str);
-  bool print(const THD *, String *str) override; /* To self-print */
+  void print_short(const THD &thd, String *str);
+  bool print(const THD &, String *str) override; /* To self-print */
   bool is_global_persist() {
     return (type == OPT_GLOBAL || type == OPT_PERSIST ||
             type == OPT_PERSIST_ONLY);
@@ -1038,7 +1038,7 @@ class set_var_user : public set_var_base {
   int check(THD &thd) override;
   int update(THD &thd) override;
   int light_check(THD &thd) override;
-  bool print(const THD *thd, String *str) override; /* To self-print */
+  bool print(const THD &thd, String *str) override; /* To self-print */
 };
 
 class set_var_password : public set_var_base {
@@ -1060,7 +1060,7 @@ class set_var_password : public set_var_base {
   int resolve(THD &) override { return 0; }
   int check(THD &thd) override;
   int update(THD &thd) override;
-  bool print(const THD *thd, String *str) override; /* To self-print */
+  bool print(const THD &thd, String *str) override; /* To self-print */
   ~set_var_password() override;
 };
 
@@ -1089,7 +1089,7 @@ class set_var_collation_client : public set_var_base {
   int resolve(THD &) override { return 0; }
   int check(THD &thd) override;
   int update(THD &thd) override;
-  bool print(const THD *thd, String *str) override; /* To self-print */
+  bool print(const THD &thd, String *str) override; /* To self-print */
 };
 
 /* optional things, have_* variables */

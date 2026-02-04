@@ -1268,7 +1268,7 @@ bool Index_key_hint::is_hint_conflicting(Opt_hints_table *table_hint,
 
 static void print_hint_from_var(const THD &thd, String *str, set_var *var) {
   str->append(STRING_WITH_LEN("SET_VAR("));
-  var->print_short(&thd, str);
+  var->print_short(thd, str);
   str->append(STRING_WITH_LEN(") "));
 }
 

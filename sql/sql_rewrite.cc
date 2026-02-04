@@ -1285,7 +1285,7 @@ bool Rewriter_set::rewrite(String &rlb) const {
 
   while ((var = it++)) {
     comma_maybe(&local_rlb, &comma);
-    if (var->print(m_thd, &local_rlb) == false) {
+    if (var->print(*m_thd, &local_rlb) == false) {
       return false;
     }
   }

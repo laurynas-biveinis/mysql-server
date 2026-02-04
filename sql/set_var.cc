@@ -1892,14 +1892,14 @@ int set_var::update(THD &thd) {
              : 0;
 }
 
-void set_var::print_short(const THD *thd, String *str) {
+void set_var::print_short(const THD &thd, String *str) {
   str->append(m_var_tracker.get_var_name());
   str->append(STRING_WITH_LEN("="));
   if (value) {
     if (m_var_tracker.cached_is_sensitive()) {
       str->append(STRING_WITH_LEN("<REDACTED>"));
     } else {
-      value->print(thd, str, QT_ORDINARY);
+      value->print(&thd, str, QT_ORDINARY);
     }
   } else
     str->append(STRING_WITH_LEN("DEFAULT"));
@@ -1913,7 +1913,7 @@ void set_var::print_short(const THD *thd, String *str) {
 
   @returns status of rewritten
 */
-bool set_var::print(const THD *thd, String *str) {
+bool set_var::print(const THD &thd, String *str) {
   switch (type) {
     case OPT_PERSIST:
       str->append("PERSIST ");
@@ -1998,8 +1998,8 @@ int set_var_user::update(THD &thd) {
   return 0;
 }
 
-bool set_var_user::print(const THD *thd, String *str) {
-  user_var_item->print_assignment(thd, str, QT_ORDINARY);
+bool set_var_user::print(const THD &thd, String *str) {
+  user_var_item->print_assignment(&thd, str, QT_ORDINARY);
   return true;
 }
 
@@ -2069,13 +2069,13 @@ int set_var_password::update(THD &thd) {
   return res;
 }
 
-bool set_var_password::print(const THD *thd, String *str) {
+bool set_var_password::print(const THD &thd, String *str) {
   if (user->user.str != nullptr && user->user.length > 0) {
     str->append(STRING_WITH_LEN("PASSWORD FOR "));
-    append_identifier(thd, str, user->user.str, user->user.length);
+    append_identifier(&thd, str, user->user.str, user->user.length);
     if (user->host.str != nullptr && user->host.length > 0) {
       str->append(STRING_WITH_LEN("@"));
-      append_identifier(thd, str, user->host.str, user->host.length);
+      append_identifier(&thd, str, user->host.str, user->host.length);
     }
     str->append(STRING_WITH_LEN("="));
   } else
@@ -2132,7 +2132,7 @@ int set_var_collation_client::update(THD &thd) {
   return 0;
 }
 
-bool set_var_collation_client::print(const THD *, String *str) {
+bool set_var_collation_client::print(const THD &, String *str) {
   str->append((set_cs_flags & SET_CS_NAMES) ? "NAMES " : "CHARACTER SET ");
   if (set_cs_flags & SET_CS_DEFAULT)
     str->append("DEFAULT");
