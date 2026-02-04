@@ -716,7 +716,7 @@ class Item_sum : public Item_func {
 
     @returns true if error
    */
-  virtual bool check_wf_semantics1(THD *thd, Query_block *select,
+  virtual bool check_wf_semantics1(THD &thd, Query_block *select,
                                    Window_evaluation_requirements *reqs);
 
   /**
@@ -1071,7 +1071,7 @@ class Item_sum_sum : public Item_sum_num {
   String *val_str(String *str) override;
   my_decimal *val_decimal(my_decimal *) override;
   enum Item_result result_type() const override { return hybrid_type; }
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   void no_rows_in_result() override;
   void reset_field() override;
@@ -1286,7 +1286,7 @@ class Item_sum_json : public Item_sum {
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override;
 };
 
@@ -1347,7 +1347,7 @@ class Item_sum_json_object final : public Item_sum_json {
   void clear() override;
   bool add() override;
   Item *copy_or_same(THD &thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 };
 
@@ -1519,7 +1519,7 @@ class Item_sum_variance : public Item_sum_num {
     count = 0;
     Item_sum_num::cleanup();
   }
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 };
 
@@ -1720,7 +1720,7 @@ class Item_sum_hybrid : public Item_sum {
   bool uses_only_one_row() const override { return m_optimize; }
   bool add() override;
   Item *copy_or_same(THD &thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *r) override;
 
  private:
@@ -2257,7 +2257,7 @@ class Item_func_group_concat final : public Item_sum {
     return false;
   }
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override {
     unsupported_as_wf();
     return true;
@@ -2333,7 +2333,7 @@ class Item_row_number : public Item_non_framing_wf {
 
   Item_result result_type() const override { return INT_RESULT; }
 
-  bool check_wf_semantics1(THD *, Query_block *,
+  bool check_wf_semantics1(THD &, Query_block *,
                            Window_evaluation_requirements *) override {
     return false;
   }
@@ -2382,7 +2382,7 @@ class Item_rank : public Item_non_framing_wf {
   String *val_str(String *) override;
 
   void update_after_wf_arguments_changed(THD *thd) override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   /**
     Clear state for a new partition
@@ -2408,7 +2408,7 @@ class Item_cume_dist : public Item_non_framing_wf {
     return false;
   }
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
 
   bool needs_partition_cardinality() const override { return true; }
@@ -2449,7 +2449,7 @@ class Item_percent_rank : public Item_non_framing_wf {
     return false;
   }
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool needs_partition_cardinality() const override { return true; }
 
@@ -2490,7 +2490,7 @@ class Item_ntile : public Item_non_framing_wf {
   my_decimal *val_decimal(my_decimal *buff) override;
   String *val_str(String *) override;
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
   Item_result result_type() const override { return INT_RESULT; }
@@ -2545,7 +2545,7 @@ class Item_lead_lag final : public Item_non_framing_wf {
   TYPELIB *get_typelib() const override;
   void update_after_wf_arguments_changed(THD *thd) override;
   void clear() override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
   enum Item_result result_type() const override { return m_hybrid_type; }
@@ -2623,7 +2623,7 @@ class Item_first_last_value : public Item_sum {
   bool fix_fields(THD &thd, Item **items) override;
   void update_after_wf_arguments_changed(THD *thd) override;
   void clear() override;
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   enum Item_result result_type() const override { return m_hybrid_type; }
 
@@ -2693,7 +2693,7 @@ class Item_nth_value : public Item_sum {
   bool setup_nth();
   void clear() override;
 
-  bool check_wf_semantics1(THD *thd, Query_block *select,
+  bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   bool check_wf_semantics2(Window_evaluation_requirements *reqs) override;
 
@@ -2910,7 +2910,7 @@ class Item_sum_collect : public Item_sum {
      We need to override check_wf_semantics1 because it reports an error when
      with_distinct is set.
      */
-  bool check_wf_semantics1(THD *thd, Query_block *,
+  bool check_wf_semantics1(THD &thd, Query_block *,
                            Window_evaluation_requirements *r) override;
 
   Item *copy_or_same(THD &thd) override;

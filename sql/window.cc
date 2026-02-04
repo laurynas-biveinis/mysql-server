@@ -130,7 +130,7 @@ bool Window::check_window_functions1(THD &thd, Query_block *select) {
   for (Item_sum &wf : m_functions) {
     Window_evaluation_requirements reqs;
 
-    if (wf.check_wf_semantics1(&thd, select, &reqs)) return true;
+    if (wf.check_wf_semantics1(thd, select, &reqs)) return true;
 
     // [Not] buffering depends only on facts known at resolution time
     m_needs_frame_buffering |= reqs.needs_buffer;
