@@ -124,7 +124,7 @@ class Aggregator {
     Allocates and sets up the internal aggregation structures used,
     e.g. the Unique instance used to calculate distinct.
   */
-  virtual bool setup(THD *) = 0;
+  virtual bool setup(THD &) = 0;
 
   /**
     Called when we need to wipe out all the data from the aggregator:
@@ -667,13 +667,13 @@ class Item_sum : public Item_func {
     have been materialized into temporary tables, or that they
     should read their values from the framebuffer.
   */
-  virtual void update_after_wf_arguments_changed(THD *) {}
+  virtual void update_after_wf_arguments_changed(THD &) {}
 
   /**
     Called to initialize the aggregator.
   */
 
-  virtual bool aggregator_setup(THD *thd) { return aggr->setup(thd); }
+  virtual bool aggregator_setup(THD &thd) { return aggr->setup(thd); }
 
   /**
     Called to cleanup the aggregator.
@@ -703,7 +703,7 @@ class Item_sum : public Item_func {
 
   virtual void clear() = 0;
   virtual bool add() = 0;
-  virtual bool setup(THD *) { return false; }
+  virtual bool setup(THD &) { return false; }
 
   /**
     Only relevant for aggregates qua window functions. Checks semantics after
@@ -912,7 +912,7 @@ class Aggregator_distinct : public Aggregator {
   ~Aggregator_distinct() override;
   Aggregator_type Aggrtype() override { return DISTINCT_AGGREGATOR; }
 
-  bool setup(THD *) override;
+  bool setup(THD &) override;
   void clear() override;
   bool add() override;
   void endup() override;
@@ -934,7 +934,7 @@ class Aggregator_simple : public Aggregator {
   Aggregator_simple(Item_sum *sum) : Aggregator(sum) {}
   Aggregator_type Aggrtype() override { return Aggregator::SIMPLE_AGGREGATOR; }
 
-  bool setup(THD *thd) override { return item_sum->setup(thd); }
+  bool setup(THD &thd) override { return item_sum->setup(thd); }
   void clear() override { item_sum->clear(); }
   bool add() override { return item_sum->add(); }
   void endup() override {}
@@ -1693,7 +1693,7 @@ class Item_sum_hybrid : public Item_sum {
  public:
   bool fix_fields(THD &, Item **) override;
   void clear() override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
   double val_real() override;
@@ -2216,7 +2216,7 @@ class Item_func_group_concat final : public Item_sum {
   void reset_field() override { assert(0); }   // not used
   void update_field() override { assert(0); }  // not used
   bool fix_fields(THD &, Item **) override;
-  bool setup(THD *thd) override;
+  bool setup(THD &thd) override;
   void make_unique() override;
   double val_real() override;
   longlong val_int() override {
@@ -2381,7 +2381,7 @@ class Item_rank : public Item_non_framing_wf {
   my_decimal *val_decimal(my_decimal *buff) override;
   String *val_str(String *) override;
 
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
   /**
@@ -2543,7 +2543,7 @@ class Item_lead_lag final : public Item_non_framing_wf {
   bool resolve_type(THD &thd) override;
   bool fix_fields(THD &thd, Item **items) override;
   TYPELIB *get_typelib() const override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   void clear() override;
   bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
@@ -2621,7 +2621,7 @@ class Item_first_last_value : public Item_sum {
 
   bool resolve_type(THD &thd) override;
   bool fix_fields(THD &thd, Item **items) override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   void clear() override;
   bool check_wf_semantics1(THD &thd, Query_block *select,
                            Window_evaluation_requirements *reqs) override;
@@ -2689,7 +2689,7 @@ class Item_nth_value : public Item_sum {
 
   bool resolve_type(THD &thd) override;
   bool fix_fields(THD &thd, Item **items) override;
-  void update_after_wf_arguments_changed(THD *thd) override;
+  void update_after_wf_arguments_changed(THD &thd) override;
   bool setup_nth();
   void clear() override;
 
@@ -2823,7 +2823,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
   bool reset_and_add_for_rollup(int last_unchanged_group_item_idx);
 
   int set_aggregator(Aggregator::Aggregator_type aggregator) override;
-  bool aggregator_setup(THD *thd) override;
+  bool aggregator_setup(THD &thd) override;
   inline bool aggregator_add_all() {
     for (int i = 0; i < m_num_levels; ++i) {
       if (child(i)->aggregator_add()) {

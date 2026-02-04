@@ -4809,7 +4809,7 @@ bool WalkAndReplace(THD &thd, Item *item,
 
     if (item->m_is_window_function) {
       thd.lex->set_splitting_window_expression(saved);
-      down_cast<Item_sum *>(item)->update_after_wf_arguments_changed(&thd);
+      down_cast<Item_sum *>(item)->update_after_wf_arguments_changed(thd);
     }
   } else if (item->type() == Item::ROW_ITEM) {
     // Pretty much exactly the same logic as functions above.

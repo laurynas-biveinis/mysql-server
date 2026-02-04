@@ -978,7 +978,7 @@ bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block) {
             Aggregator::Aggregator_type type =
                 func->has_with_distinct() ? Aggregator::DISTINCT_AGGREGATOR
                                           : Aggregator::SIMPLE_AGGREGATOR;
-            if (func->set_aggregator(type) || func->aggregator_setup(&thd)) {
+            if (func->set_aggregator(type) || func->aggregator_setup(thd)) {
               error = true;
               return true;
             }

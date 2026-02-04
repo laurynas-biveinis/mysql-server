@@ -1090,7 +1090,7 @@ static int item_sum_distinct_walk(void *element, element_count, void *item) {
     Called by Item_sum::aggregator_setup()
 */
 
-bool Aggregator_distinct::setup(THD *thd) {
+bool Aggregator_distinct::setup(THD &thd) {
   endup_done = false;
   /*
     Setup can be called twice for ROLLUP items. This is a bug.
@@ -1098,15 +1098,15 @@ bool Aggregator_distinct::setup(THD *thd) {
   */
   if (tree || table || tmp_table_param) return false;
 
-  assert(thd->lex->current_query_block() == item_sum->aggr_query_block);
+  assert(thd.lex->current_query_block() == item_sum->aggr_query_block);
 
   if (item_sum->setup(thd)) return true;
   if (item_sum->sum_func() == Item_sum::COUNT_FUNC ||
       item_sum->sum_func() == Item_sum::COUNT_DISTINCT_FUNC) {
-    mem_root_deque<Item *> list(thd->mem_root);
-    Query_block *query_block = item_sum->aggr_query_block;
+    mem_root_deque<Item *> list(thd.mem_root);
+    auto *query_block = item_sum->aggr_query_block;
 
-    if (!(tmp_table_param = new (thd->mem_root) Temp_table_param)) return true;
+    if (!(tmp_table_param = new (thd.mem_root) Temp_table_param)) return true;
 
     /**
       Create a table with an unique key over all parameters.
@@ -1125,7 +1125,7 @@ bool Aggregator_distinct::setup(THD *thd) {
       list.push_back(item);
       if (item->const_item()) {
         const bool is_null = item->is_null();
-        if (thd->is_error()) return true;  // is_null can fail
+        if (thd.is_error()) return true;  // is_null can fail
         if (is_null) {
           const_distinct = CONST_NULL;
           return false;
@@ -1158,7 +1158,7 @@ bool Aggregator_distinct::setup(THD *thd) {
       assert(!item->hidden);
     }
 
-    if (!(table = create_tmp_table(*thd, tmp_table_param, list, nullptr, true,
+    if (!(table = create_tmp_table(thd, tmp_table_param, list, nullptr, true,
                                    false, query_block->active_options(),
                                    HA_POS_ERROR, "")))
       return true;
@@ -1213,7 +1213,7 @@ bool Aggregator_distinct::setup(THD *thd) {
           compare_key = composite_key_cmp;
           cmp_arg = (void *)this;
           field_lengths =
-              (uint32 *)thd->alloc(table->s->fields * sizeof(uint32));
+              (uint32 *)thd.alloc(table->s->fields * sizeof(uint32));
           for (tree_key_length = 0, length = field_lengths,
               field = table->field;
                field < field_end; ++field, ++length) {
@@ -1223,8 +1223,8 @@ bool Aggregator_distinct::setup(THD *thd) {
         }
       }
       assert(tree == nullptr);
-      tree = new (thd->mem_root) Unique(compare_key, cmp_arg, tree_key_length,
-                                        item_sum->ram_limitation(thd));
+      tree = new (thd.mem_root) Unique(compare_key, cmp_arg, tree_key_length,
+                                        item_sum->ram_limitation(&thd));
       /*
         The only time tree_key_length could be 0 is if someone does
         count(distinct) on a char(0) field - stupid thing to do,
@@ -1274,7 +1274,7 @@ bool Aggregator_distinct::setup(THD *thd) {
             : item_sum->decimals,
         item_sum->is_nullable(), item_sum->unsigned_flag, 0);
 
-    if (!(table = create_tmp_table_from_fields(*thd, field_list))) return true;
+    if (!(table = create_tmp_table_from_fields(thd, field_list))) return true;
 
     /* XXX: check that the case of CHAR(0) works OK */
     tree_key_length = table->s->reclength - table->s->null_bytes;
@@ -1287,13 +1287,13 @@ bool Aggregator_distinct::setup(THD *thd) {
       representation as well.
     */
     if (field_type == MYSQL_TYPE_FLOAT || field_type == MYSQL_TYPE_DOUBLE) {
-      tree = new (thd->mem_root)
+      tree = new (thd.mem_root)
           Unique(simple_generic_key_cmp, table->field[0], tree_key_length,
-                 item_sum->ram_limitation(thd));
+                 item_sum->ram_limitation(&thd));
     } else {
-      tree = new (thd->mem_root)
+      tree = new (thd.mem_root)
           Unique(simple_raw_key_cmp, &tree_key_length, tree_key_length,
-                 item_sum->ram_limitation(thd));
+                 item_sum->ram_limitation(&thd));
     }
     return tree == nullptr;
   }
@@ -2860,7 +2860,7 @@ void Item_sum_hybrid::clear() {
   m_saved_last_value_at = 0;
 }
 
-void Item_sum_hybrid::update_after_wf_arguments_changed(THD *) {
+void Item_sum_hybrid::update_after_wf_arguments_changed(THD &) {
   value->setup(args[0]);
   arg_cache->setup(args[0]);
 }
@@ -3142,7 +3142,7 @@ bool Item_sum_hybrid::split_sum_func(THD &thd, Ref_item_array ref_item_array,
     replaced with aggregate ref's in split_sum_func. So need to redo the cache
     setup.
   */
-  update_after_wf_arguments_changed(&thd);
+  update_after_wf_arguments_changed(thd);
 
   return false;
 }
@@ -4667,7 +4667,7 @@ bool Item_func_group_concat::fix_fields(THD &thd, Item **ref) {
   return false;
 }
 
-bool Item_func_group_concat::setup(THD *thd) {
+bool Item_func_group_concat::setup(THD &thd) {
   DBUG_TRACE;
   /*
     Currently setup() can be called twice. Please add
@@ -4680,20 +4680,20 @@ bool Item_func_group_concat::setup(THD *thd) {
   // Nothing to set up if value is NULL:
   if (m_null_executed) return false;
 
-  assert(thd->lex->current_query_block() == aggr_query_block);
+  assert(thd.lex->current_query_block() == aggr_query_block);
 
   uint new_max_len;
-  if (thd->variables.group_concat_max_len > UINT_MAX32)
+  if (thd.variables.group_concat_max_len > UINT_MAX32)
     new_max_len = UINT_MAX32;
   else
-    new_max_len = static_cast<uint>(thd->variables.group_concat_max_len);
+    new_max_len = static_cast<uint>(thd.variables.group_concat_max_len);
   if (group_concat_max_len < new_max_len) {
     /*
       Probably the user increased @@group_concat_max_len between preparation
       and execution. The Field we have set up may be too short for the
       new requested length.
     */
-    if (ask_to_reprepare(*thd)) return true;
+    if (ask_to_reprepare(thd)) return true;
     assert(false);
     // Continue; we'll truncate more than wanted. Should not happen.
   }
@@ -4701,11 +4701,11 @@ bool Item_func_group_concat::setup(THD *thd) {
   const bool order_or_distinct = m_order_arg_count > 0 || distinct;
 
   assert(tmp_table_param == nullptr);
-  tmp_table_param = new (thd->mem_root) Temp_table_param;
+  tmp_table_param = new (thd.mem_root) Temp_table_param;
   if (tmp_table_param == nullptr) return true;
 
   // Create a temporary list with the required fields
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
 
   // First add the fields from the concat field list
   for (uint i = 0; i < m_field_arg_count; i++) {
@@ -4714,7 +4714,7 @@ bool Item_func_group_concat::setup(THD *thd) {
     if (item->const_for_execution() &&
         evaluate_during_optimization(item, aggr_query_block)) {
       if (item->is_null()) m_null_executed = true;
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (m_null_executed) return false;
     }
   }
@@ -4737,7 +4737,7 @@ bool Item_func_group_concat::setup(THD *thd) {
   */
   assert(table == nullptr);
   table =
-      create_tmp_table(*thd, tmp_table_param, fields, nullptr, false, true,
+      create_tmp_table(thd, tmp_table_param, fields, nullptr, false, true,
                        aggr_query_block->active_options(), HA_POS_ERROR, "");
   if (table == nullptr) return true;
 
@@ -4749,7 +4749,7 @@ bool Item_func_group_concat::setup(THD *thd) {
     with ORDER BY | DISTINCT and BLOB field count > 0.
   */
   if (order_or_distinct && table->s->blob_fields) {
-    table->blob_storage = new (thd->mem_root) Blob_mem_storage();
+    table->blob_storage = new (thd.mem_root) Blob_mem_storage();
     if (table->blob_storage == nullptr) return true;
   }
   /*
@@ -4771,9 +4771,9 @@ bool Item_func_group_concat::setup(THD *thd) {
   }
 
   if (distinct) {
-    unique_filter = new (thd->mem_root)
+    unique_filter = new (thd.mem_root)
         Unique(group_concat_key_cmp_with_distinct, (void *)this,
-               tree_key_length, ram_limitation(thd));
+               tree_key_length, ram_limitation(&thd));
     if (unique_filter == nullptr) return true;
   }
 
@@ -4934,24 +4934,24 @@ my_decimal *Item_row_number::val_decimal(my_decimal *buffer) {
 
 void Item_row_number::clear() { m_ctr = 0; }
 
-void Item_rank::update_after_wf_arguments_changed(THD *thd) {
-  const PT_order_list *order = m_window->effective_order_by();
+void Item_rank::update_after_wf_arguments_changed(THD &thd) {
+  const auto *order = m_window->effective_order_by();
   if (!order) return;
-  ORDER *o = order->value.first;
+  auto *o = order->value.first;
   for (unsigned i = 0; i < m_previous.size(); ++i, o = o->next) {
     // If using the old optimizer, the references created for ORDER BY
     // expressions should not be disturbed. The ref array slices depend
     // on them. This is called only during resolving with ROLLUP in case
     // of old optimizer.
     Item **item_to_be_changed;
-    if (!thd->lex->using_hypergraph_optimizer()) {
-      Item_ref *item_ref = down_cast<Item_ref *>(m_previous[i]->get_item());
+    if (!thd.lex->using_hypergraph_optimizer()) {
+      auto *item_ref = down_cast<Item_ref *>(m_previous[i]->get_item());
       item_to_be_changed = item_ref->ref_pointer();
     } else {
       item_to_be_changed = m_previous[i]->get_item_ptr();
     }
-    if (thd->lex->is_exec_started()) {
-      thd->change_item_tree(item_to_be_changed, (*o->item)->real_item());
+    if (thd.lex->is_exec_started()) {
+      thd.change_item_tree(item_to_be_changed, (*o->item)->real_item());
     } else {
       *item_to_be_changed = (*o->item)->real_item();
     }
@@ -5314,7 +5314,7 @@ bool Item_first_last_value::split_sum_func(THD &thd,
     return true;
   }
   // Need to redo this now:
-  update_after_wf_arguments_changed(&thd);
+  update_after_wf_arguments_changed(thd);
 
   return false;
 }
@@ -5336,7 +5336,7 @@ void Item_first_last_value::clear() {
   cnt = 0;
 }
 
-void Item_first_last_value::update_after_wf_arguments_changed(THD *) {
+void Item_first_last_value::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
 }
 
@@ -5503,7 +5503,7 @@ bool Item_nth_value::split_sum_func(THD &thd, Ref_item_array ref_item_array,
     return true;
   }
   // If function was set up, need to redo this now:
-  update_after_wf_arguments_changed(&thd);
+  update_after_wf_arguments_changed(thd);
 
   return false;
 }
@@ -5525,7 +5525,7 @@ void Item_nth_value::clear() {
   m_cnt = 0;
 }
 
-void Item_nth_value::update_after_wf_arguments_changed(THD *) {
+void Item_nth_value::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
 }
 
@@ -5782,7 +5782,7 @@ bool Item_lead_lag::split_sum_func(THD &thd, Ref_item_array ref_item_array,
     return true;
   }
   // If function was set up, need to redo these now:
-  update_after_wf_arguments_changed(&thd);
+  update_after_wf_arguments_changed(thd);
 
   return false;
 }
@@ -5822,7 +5822,7 @@ void Item_lead_lag::clear() {
   m_use_default = false;
 }
 
-void Item_lead_lag::update_after_wf_arguments_changed(THD *) {
+void Item_lead_lag::update_after_wf_arguments_changed(THD &) {
   m_value->setup(args[0]);
   if (m_default != nullptr) m_default->setup(args[2]);
 }
@@ -6702,7 +6702,7 @@ int Item_rollup_sum_switcher::set_aggregator(
   return 0;
 }
 
-bool Item_rollup_sum_switcher::aggregator_setup(THD *thd) {
+bool Item_rollup_sum_switcher::aggregator_setup(THD &thd) {
   for (int i = 0; i < m_num_levels; ++i) {
     if (child(i)->aggregator_setup(thd)) {
       return true;

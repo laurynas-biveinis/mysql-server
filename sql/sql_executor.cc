@@ -453,7 +453,7 @@ bool setup_sum_funcs(THD &thd, Item_sum **func_ptr) {
   DBUG_TRACE;
   Item_sum *func;
   while ((func = *(func_ptr++))) {
-    if (func->aggregator_setup(&thd)) return true;
+    if (func->aggregator_setup(thd)) return true;
   }
   return false;
 }
