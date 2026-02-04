@@ -515,7 +515,7 @@ class Item_exists_subselect : public Item_subselect {
 
     @returns false if success, true if error
   */
-  virtual bool transformer(THD *thd, Item **transformed);
+  virtual bool transformer(THD &thd, Item **transformed);
 
   Subquery_type subquery_type() const override { return EXISTS_SUBQUERY; }
   bool is_bool_func() const override { return true; }
@@ -634,7 +634,7 @@ class Item_in_subselect : public Item_exists_subselect {
   virtual bool process_nulls() const { return value_transform != BOOL_IS_TRUE; }
   bool return_value(bool v) override;
 
-  bool transformer(THD *thd, Item **transformed) override;
+  bool transformer(THD &thd, Item **transformed) override;
   bool quantified_comp_transformer(THD *thd, Comp_creator *func,
                                    Item **transformed);
   bool single_value_transformer(THD *thd, Comp_creator *func,
@@ -808,7 +808,7 @@ class Item_allany_subselect final : public Item_in_subselect {
   bool eqne_op() const;
   bool return_value(bool v) override;
 
-  bool transformer(THD *thd, Item **transformed) override;
+  bool transformer(THD &thd, Item **transformed) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 

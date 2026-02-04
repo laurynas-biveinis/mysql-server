@@ -3890,7 +3890,7 @@ bool Query_block::flatten_subqueries(THD &thd) {
     thd.lex->set_current_query_block(item->query_expr()->first_query_block());
 
     Item *transformed = nullptr;
-    if (item->transformer(&thd, &transformed)) {
+    if (item->transformer(thd, &transformed)) {
       return true;
     }
     thd.lex->set_current_query_block(save_query_block);

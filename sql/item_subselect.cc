@@ -1581,7 +1581,7 @@ bool Item_exists_subselect::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_exists_subselect::transformer(THD *, Item **) {
+bool Item_exists_subselect::transformer(THD &, Item **) {
   strategy = Subquery_strategy::SUBQ_EXISTS;
   /*
     Only 1 row is needed to determine existence if LIMIT is not 0.
@@ -2702,8 +2702,8 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
   return false;
 }
 
-bool Item_in_subselect::transformer(THD *thd, Item **transformed) {
-  return quantified_comp_transformer(thd, &eq_creator, transformed);
+bool Item_in_subselect::transformer(THD &thd, Item **transformed) {
+  return quantified_comp_transformer(&thd, &eq_creator, transformed);
 }
 
 /**
@@ -2905,7 +2905,7 @@ bool Item_exists_subselect::fix_fields(THD &thd, Item **ref) {
     outer_condition_context = outer->condition_context;
   } else {
     // Transform the subquery predicate, if possible
-    if (transformer(&thd, ref)) return true;
+    if (transformer(thd, ref)) return true;
     if (*ref != this) {
       (*ref)->item_name = item_name;
       if (!(*ref)->fixed && (*ref)->fix_fields(thd, ref)) {
@@ -3130,11 +3130,11 @@ Item *Item_allany_subselect::truth_transformer(THD &, enum Bool_test test) {
   return this;
 }
 
-bool Item_allany_subselect::transformer(THD *thd, Item **transformed) {
+bool Item_allany_subselect::transformer(THD &thd, Item **transformed) {
   DBUG_TRACE;
 
-  Item_func_not_all *outer = m_all_subquery ? new Item_func_not_all(this)
-                                            : new Item_func_nop_all(this);
+  auto *outer = m_all_subquery ? new Item_func_not_all(this)
+                               : new Item_func_nop_all(this);
   if (outer == nullptr) return true;
 
   m_upper_item = outer;
@@ -3146,15 +3146,15 @@ bool Item_allany_subselect::transformer(THD *thd, Item **transformed) {
   */
   if (ignore_unknown()) outer->apply_is_true();
 
-  if (outer->fix_fields(*thd, nullptr)) return true;
+  if (outer->fix_fields(thd, nullptr)) return true;
 
   outer->show = true;
 
-  if (quantified_comp_transformer(thd, m_compare_func, outer->arguments())) {
+  if (quantified_comp_transformer(&thd, m_compare_func, outer->arguments())) {
     return true;
   }
   if (!outer->arguments()[0]->fixed &&
-      outer->arguments()[0]->fix_fields(*thd, outer->arguments())) {
+      outer->arguments()[0]->fix_fields(thd, outer->arguments())) {
     return true;
   }
   *transformed = outer;
