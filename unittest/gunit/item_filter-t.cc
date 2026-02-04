@@ -140,7 +140,7 @@ class ItemFilterTest : public ::testing::Test {
     Item_cond_and *and_item = new Item_cond_and(lst);
 
     Item *itm = static_cast<Item *>(and_item);
-    and_item->fix_fields(thd(), &itm);
+    and_item->fix_fields(*thd(), &itm);
 
     const float filter =
         and_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
@@ -160,7 +160,7 @@ class ItemFilterTest : public ::testing::Test {
     Item_cond_or *or_item = new Item_cond_or(lst);
 
     Item *itm = static_cast<Item *>(or_item);
-    or_item->fix_fields(thd(), &itm);
+    or_item->fix_fields(*thd(), &itm);
 
     const float filter =
         or_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
@@ -185,7 +185,7 @@ class ItemFilterTest : public ::testing::Test {
     EXPECT_FALSE(in_item->itemize(&pc, (Item **)&in_item));
 
     Item *itm = static_cast<Item *>(in_item);
-    in_item->fix_fields(thd(), &itm);
+    in_item->fix_fields(*thd(), &itm);
 
     const float filter =
         in_item->get_filtering_effect(thd(), m_table_list->map(), used_tables,
@@ -256,7 +256,7 @@ Item_func *ItemFilterTest::create_item(Item_func::Functype type, Field *fld,
       return result;
   }
   Item *itm = static_cast<Item *>(result);
-  result->fix_fields(thd(), &itm);
+  result->fix_fields(*thd(), &itm);
   return result;
 }
 

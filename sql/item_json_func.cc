@@ -671,14 +671,14 @@ static bool evaluate_constant_json_schema(
   return false;
 }
 
-bool Item_func_json_schema_valid::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_schema_valid::fix_fields(THD &thd, Item **ref) {
   if (Item_bool_func::fix_fields(thd, ref)) return true;
 
   // Both arguments must have types that are convertible to JSON.
   for (uint i = 0; i < arg_count; ++i)
     if (check_convertible_to_json(args[i], i + 1, func_name())) return true;
 
-  return evaluate_constant_json_schema(thd, args[0], &m_cached_schema_validator,
+  return evaluate_constant_json_schema(&thd, args[0], &m_cached_schema_validator,
                                        ref);
 }
 
@@ -775,14 +775,14 @@ bool Item_func_json_schema_valid::val_bool() {
   return validation_result;
 }
 
-bool Item_func_json_schema_validation_report::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_schema_validation_report::fix_fields(THD &thd, Item **ref) {
   if (Item_json_func::fix_fields(thd, ref)) return true;
 
   // Both arguments must have types that are convertible to JSON.
   for (uint i = 0; i < arg_count; ++i)
     if (check_convertible_to_json(args[i], i + 1, func_name())) return true;
 
-  return evaluate_constant_json_schema(thd, args[0], &m_cached_schema_validator,
+  return evaluate_constant_json_schema(&thd, args[0], &m_cached_schema_validator,
                                        ref);
 }
 
@@ -2691,7 +2691,7 @@ Mem_root_array<uint> *Item_func_json_duality_object::col_tags_list() {
   return m_jdv_name_value_list->col_tags_list();
 }
 
-bool Item_func_json_search::fix_fields(THD *thd, Item **items) {
+bool Item_func_json_search::fix_fields(THD &thd, Item **items) {
   if (Item_json_func::fix_fields(thd, items)) return true;
 
   // Fabricate a LIKE node
@@ -3635,7 +3635,7 @@ bool Item_func_array_cast::val_json(Json_wrapper *wr) {
   /* purecov: end */
 }
 
-bool Item_func_array_cast::fix_fields(THD *thd, Item **ref) {
+bool Item_func_array_cast::fix_fields(THD &thd, Item **ref) {
   // Prohibit use of CAST AS ARRAY outside of functional index expressions.
   if (!m_is_allowed) {
     my_error(ER_NOT_SUPPORTED_YET, MYF(0),
@@ -3645,8 +3645,8 @@ bool Item_func_array_cast::fix_fields(THD *thd, Item **ref) {
   }
 
   if (m_result_array == nullptr) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_result_array.reset(::new (thd->mem_root) Json_array);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    m_result_array.reset(::new (thd.mem_root) Json_array);
     if (m_result_array == nullptr) return true;
   }
 
@@ -4468,7 +4468,7 @@ Item_func_json_value::create_json_value_default(THD &thd, Item *item) {
   return default_value;
 }
 
-bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
+bool Item_func_json_value::fix_fields(THD &thd, Item **ref) {
   if (Item_func::fix_fields(thd, ref)) return true;
 
   if (check_convertible_to_json(args[0], 1, func_name())) return true;
@@ -4481,16 +4481,16 @@ bool Item_func_json_value::fix_fields(THD *thd, Item **ref) {
   if (m_on_empty == Json_on_response_type::DEFAULT &&
       m_default_empty == nullptr) {
     assert(args[2]->basic_const_item());
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_default_empty = create_json_value_default(*thd, args[2]);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    m_default_empty = create_json_value_default(thd, args[2]);
     if (m_default_empty == nullptr) return true;
   }
 
   if (m_on_error == Json_on_response_type::DEFAULT &&
       m_default_error == nullptr) {
     assert(args[3]->basic_const_item());
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    m_default_error = create_json_value_default(*thd, args[3]);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    m_default_error = create_json_value_default(thd, args[3]);
     if (m_default_error == nullptr) return true;
   }
 

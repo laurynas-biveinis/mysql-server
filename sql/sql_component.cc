@@ -86,7 +86,7 @@ bool Sql_cmd_install_component::execute(THD &thd) {
   *arg++ = nullptr;  // no program name
 
   for (auto &set : *m_set_exprs) {
-    if (!set.expr->fixed && set.expr->fix_fields(&thd, &set.expr)) return ret;
+    if (!set.expr->fixed && set.expr->fix_fields(thd, &set.expr)) return ret;
 
     char buff[STRING_BUFFER_USUAL_SIZE];
     String value(buff, sizeof(buff), system_charset_info), *val;

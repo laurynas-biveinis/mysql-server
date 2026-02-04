@@ -3520,7 +3520,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       }
       /* PURGE BINARY LOGS BEFORE 'data' */
       it = lex->purge_value_list.head();
-      if ((!it->fixed && it->fix_fields(lex->thd, &it)) || it->check_cols(1)) {
+      if ((!it->fixed && it->fix_fields(*lex->thd, &it)) || it->check_cols(1)) {
         my_error(ER_WRONG_ARGUMENTS, MYF(0), "PURGE LOGS BEFORE");
         goto error;
       }
@@ -4303,7 +4303,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         goto error;
       }
 
-      if ((!it->fixed && it->fix_fields(lex->thd, &it)) || it->check_cols(1)) {
+      if ((!it->fixed && it->fix_fields(*lex->thd, &it)) || it->check_cols(1)) {
         my_error(ER_SET_CONSTANTS_ONLY, MYF(0));
         goto error;
       }

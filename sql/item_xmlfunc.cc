@@ -2335,7 +2335,7 @@ bool Item_xml_str_func::parse_xpath(Item *xpath_expr) {
 
   assert(nodeset_func == nullptr);
   nodeset_func = xpath.item;
-  if (nodeset_func && nodeset_func->fix_fields(current_thd, &nodeset_func))
+  if (nodeset_func && nodeset_func->fix_fields(*current_thd, &nodeset_func))
     return true;
 
   return false;

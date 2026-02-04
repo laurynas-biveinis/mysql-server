@@ -742,7 +742,7 @@ Item *resolve_expression(THD &thd, Item *item, Query_block *query_block) {
   thd.lex->allow_sum_func |= static_cast<nesting_map>(1)
                              << thd.lex->current_query_block()->nest_level;
 
-  if (item->fix_fields(&thd, &item)) {
+  if (item->fix_fields(thd, &item)) {
     return nullptr;
   }
   // For items with params, propagate the default data type.
@@ -1167,7 +1167,7 @@ bool Condition_pushdown::make_cond_for_derived() {
     m_having_cond = nullptr;
   }
   if (m_remainder_cond != nullptr && !m_remainder_cond->fixed &&
-      m_remainder_cond->fix_fields(thd, &m_remainder_cond))
+      m_remainder_cond->fix_fields(*thd, &m_remainder_cond))
     return true;
 
   assert(!thd->is_error());
@@ -1419,12 +1419,12 @@ bool Condition_pushdown::make_remainder_cond(Item *cond,
       case 0:
         return false;
       case 1:
-        if (new_cond->fix_fields(thd, reinterpret_cast<Item **>(&new_cond)))
+        if (new_cond->fix_fields(*thd, reinterpret_cast<Item **>(&new_cond)))
           return true;
         *remainder_cond = new_cond->argument_list()->head();
         return false;
       default:
-        if (new_cond->fix_fields(thd, reinterpret_cast<Item **>(&new_cond)))
+        if (new_cond->fix_fields(*thd, reinterpret_cast<Item **>(&new_cond)))
           return true;
         *remainder_cond = new_cond;
         return false;
@@ -1607,7 +1607,7 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
     }
   }
   if (having) m_query_block->having_fix_field = true;
-  if (!derived_cond->fixed && derived_cond->fix_fields(thd, &derived_cond)) {
+  if (!derived_cond->fixed && derived_cond->fix_fields(*thd, &derived_cond)) {
     m_query_block->having_fix_field = fix_having;
     thd->lex->set_current_query_block(saved_query_block);
     return true;

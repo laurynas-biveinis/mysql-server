@@ -356,7 +356,7 @@ class Item_func_json_schema_valid final : public Item_bool_func {
 
   longlong val_int() override { return val_bool() ? 1 : 0; }
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   void cleanup() override;
 
@@ -391,7 +391,7 @@ class Item_func_json_schema_validation_report final : public Item_json_func {
     return false;
   }
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   void cleanup() override;
 
@@ -851,7 +851,7 @@ class Item_func_json_search : public Item_json_func {
   /**
     Bind logic for the JSON_SEARCH() node.
   */
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   bool resolve_type(THD &thd) override {
     if (Item_json_func::resolve_type(thd)) return true;
@@ -1095,7 +1095,7 @@ class Item_func_array_cast final : public Item_func {
   enum Item_result result_type() const override;
   bool resolve_type(THD &) override;
   Field *tmp_table_field(TABLE *table) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   void allow_array_cast() override { m_is_allowed = true; }
   type_conversion_status save_in_field_inner(Field *field,
@@ -1192,7 +1192,7 @@ class Item_func_json_value final : public Item_func {
   enum Functype functype() const override { return JSON_VALUE_FUNC; }
   enum Item_result result_type() const override;
   bool resolve_type(THD &) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   bool eq_specific(const Item *item) const override;

@@ -405,13 +405,13 @@ bool Item_func::do_itemize(Parse_context *pc, Item **res) {
   true	Got error.  Stored with my_error().
 */
 
-bool Item_func::fix_fields(THD *thd, Item **) {
+bool Item_func::fix_fields(THD &thd, Item **) {
   assert(!fixed || basic_const_item());
 
   Item **arg, **arg_end;
   uchar buff[STACK_BUFF_ALLOC];  // Max argument in function
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   used_tables_cache = get_initial_pseudo_tables();
   not_null_tables_cache = 0;
@@ -423,7 +423,7 @@ bool Item_func::fix_fields(THD *thd, Item **) {
     MIPS, it takes about 22kB to make one recursive
     call to Item_func::fix_fields())
   */
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE * 2, buff))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE * 2, buff))
     return true;    // Fatal error if flag is set!
   if (arg_count) {  // Print purify happy
     for (arg = args, arg_end = args + arg_count; arg != arg_end; arg++) {
@@ -431,13 +431,13 @@ bool Item_func::fix_fields(THD *thd, Item **) {
     }
   }
 
-  if (resolve_type(*thd) || thd->is_error())  // Some impls still not error-safe
+  if (resolve_type(thd) || thd.is_error())  // Some impls still not error-safe
     return true;
   fixed = true;
   return false;
 }
 
-bool Item_func::fix_func_arg(THD *thd, Item **arg) {
+bool Item_func::fix_func_arg(THD &thd, Item **arg) {
   if ((!(*arg)->fixed && (*arg)->fix_fields(thd, arg)))
     return true; /* purecov: inspected */
   Item *item = *arg;
@@ -1245,7 +1245,7 @@ static bool substitute_gc_expression(Item **expr, Item **value,
 
     auto *const jsn =
         new (thd.mem_root) Item_json(std::move(to_wr), predicate->item_name);
-    if (jsn == nullptr || jsn->fix_fields(&thd, nullptr)) return true;
+    if (jsn == nullptr || jsn->fix_fields(thd, nullptr)) return true;
     thd.change_item_tree(value, jsn);
   }
   thd.change_item_tree(expr, item_field);
@@ -1324,7 +1324,7 @@ static void gc_subst_overlaps_contains(Item **func, Item **vals,
   if (res == nullptr) return;
   auto *const array_arg =
       new (thd.mem_root) Item_json(std::move(res), (*func)->item_name);
-  if (!array_arg || array_arg->fix_fields(&thd, nullptr)) return;
+  if (!array_arg || array_arg->fix_fields(thd, nullptr)) return;
   table->mark_column_used(found, MARK_COLUMNS_READ);
   thd.change_item_tree(func, subs_item);
   thd.change_item_tree(vals, array_arg);
@@ -1525,9 +1525,9 @@ bool Item_func_connection_id::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_func_connection_id::fix_fields(THD *thd, Item **ref) {
+bool Item_func_connection_id::fix_fields(THD &thd, Item **ref) {
   if (Item_int_func::fix_fields(thd, ref)) return true;
-  thd->thread_specific_used = true;
+  thd.thread_specific_used = true;
   return false;
 }
 
@@ -3751,7 +3751,7 @@ bool Item_func_rand::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_func_rand::fix_fields(THD *thd, Item **ref) {
+bool Item_func_rand::fix_fields(THD &thd, Item **ref) {
   if (Item_real_func::fix_fields(thd, ref)) return true;
 
   if (arg_count > 0) {  // Only use argument once in query
@@ -3764,7 +3764,7 @@ bool Item_func_rand::fix_fields(THD *thd, Item **ref) {
       as it will be replicated in the query as such.
     */
     assert(m_rand == nullptr);
-    m_rand = pointer_cast<rand_struct *>(thd->alloc(sizeof(*m_rand)));
+    m_rand = pointer_cast<rand_struct *>(thd.alloc(sizeof(*m_rand)));
     if (m_rand == nullptr) return true;
   } else {
     /*
@@ -3772,10 +3772,10 @@ bool Item_func_rand::fix_fields(THD *thd, Item **ref) {
       Once events are forwarded rather than recreated,
       the following can be skipped if inside the slave thread
     */
-    if (!thd->rand_used) {
-      thd->rand_used = true;
-      thd->rand_saved_seed1 = thd->rand.seed1;
-      thd->rand_saved_seed2 = thd->rand.seed2;
+    if (!thd.rand_used) {
+      thd.rand_used = true;
+      thd.rand_saved_seed1 = thd.rand.seed1;
+      thd.rand_saved_seed2 = thd.rand.seed2;
     }
   }
   return false;
@@ -4688,11 +4688,11 @@ void udf_handler::free_handler() {
   m_initialized = false;
 }
 
-bool Item_udf_func::fix_fields(THD *thd, Item **) {
+bool Item_udf_func::fix_fields(THD &thd, Item **) {
   assert(!fixed);
-  assert(!thd->is_error());
-  if (udf.fix_fields(thd, this, arg_count, args)) return true;
-  if (thd->is_error()) return true;
+  assert(!thd.is_error());
+  if (udf.fix_fields(&thd, this, arg_count, args)) return true;
+  if (thd.is_error()) return true;
   used_tables_cache = udf.used_tables_cache;
   m_non_deterministic = is_non_deterministic();
   fixed = true;
@@ -4751,7 +4751,7 @@ bool udf_handler::fix_fields(THD *thd, Item_result_field *func, uint arg_count,
     Item **arg, **arg_end;
     for (i = 0, arg = arguments, arg_end = arguments + arg_count;
          arg != arg_end; arg++, i++) {
-      if (!(*arg)->fixed && (*arg)->fix_fields(thd, arg)) {
+      if (!(*arg)->fixed && (*arg)->fix_fields(*thd, arg)) {
         return true;
       }
 
@@ -6165,13 +6165,13 @@ bool Item_func_set_user_var::set_entry(THD &thd, bool create_if_not_exists) {
   SELECT @a:= ).
 */
 
-bool Item_func_set_user_var::fix_fields(THD *thd, Item **ref) {
+bool Item_func_set_user_var::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
   if (Item_func::fix_fields(thd, ref)) return true;
 
   // This is probably only to get an early validity check on user variable name
-  if (set_entry(*thd, true)) return true;
+  if (set_entry(thd, true)) return true;
   entry = nullptr;
 
   null_item = (args[0]->type() == NULL_ITEM);
@@ -7185,15 +7185,15 @@ bool Item_func_get_user_var::set_value(THD *thd, sp_rcontext * /*ctx*/,
     Item_func_set_user_var is not fixed after construction, call
     fix_fields().
   */
-  return (!suv || suv->fix_fields(thd, it) || suv->check(false) ||
+  return (!suv || suv->fix_fields(*thd, it) || suv->check(false) ||
           suv->update());
 }
 
-bool Item_user_var_as_out_param::fix_fields(THD *thd, Item **ref) {
+bool Item_user_var_as_out_param::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
-  assert(thd->lex->sql_command == SQLCOM_LOAD);
-  const auto *exchange_cs = down_cast<Sql_cmd_load_table *>(thd->lex->m_sql_cmd)
+  assert(thd.lex->sql_command == SQLCOM_LOAD);
+  const auto *exchange_cs = down_cast<Sql_cmd_load_table *>(thd.lex->m_sql_cmd)
                                 ->m_exchange.file_info.cs;
   /*
     Let us set the same collation which is used for loading
@@ -7201,15 +7201,15 @@ bool Item_user_var_as_out_param::fix_fields(THD *thd, Item **ref) {
     (Since Item_user_var_as_out_param is used only there).
   */
   const CHARSET_INFO *cs =
-      exchange_cs ? exchange_cs : thd->variables.collation_database;
+      exchange_cs ? exchange_cs : thd.variables.collation_database;
 
   if (Item::fix_fields(thd, ref)) return true;
 
   /* Protects thd->user_vars. */
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  entry = get_variable(*thd, name, cs);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  entry = get_variable(thd, name, cs);
   if (entry != nullptr) entry->set_type(STRING_RESULT);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   return entry == nullptr;
 }
@@ -7786,7 +7786,7 @@ static void update_table_read_set(const Field *field) {
     table->covering_keys.intersect(field->part_of_key);
 }
 
-bool Item_func_match::fix_fields(THD *thd, Item **ref) {
+bool Item_func_match::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   assert(arg_count > 0);
   Item *item = nullptr;  // Safe as arg_count is > 1
@@ -7799,21 +7799,21 @@ bool Item_func_match::fix_fields(THD *thd, Item **ref) {
     modifications to find_best and auto_close as complement to auto_init code
     above.
   */
-  const enum_mark_columns save_mark_used_columns = thd->mark_used_columns;
+  const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
   /*
     Since different engines require different columns for FTS index lookup
     we prevent updating of table read_set in argument's ::fix_fields().
   */
-  thd->mark_used_columns = MARK_COLUMNS_NONE;
+  thd.mark_used_columns = MARK_COLUMNS_NONE;
   if (Item_func::fix_fields(thd, ref) || fix_func_arg(thd, &against) ||
       !against->const_for_execution()) {
-    thd->mark_used_columns = save_mark_used_columns;
+    thd.mark_used_columns = save_mark_used_columns;
     my_error(ER_WRONG_ARGUMENTS, MYF(0), "AGAINST");
     return true;
   }
-  thd->mark_used_columns = save_mark_used_columns;
+  thd.mark_used_columns = save_mark_used_columns;
 
-  if (against->propagate_type(thd)) return true;
+  if (against->propagate_type(&thd)) return true;
 
   bool allows_multi_table_search = true;
   for (uint i = 0; i < arg_count; i++) {
@@ -7899,8 +7899,8 @@ bool Item_func_match::fix_fields(THD *thd, Item **ref) {
   }
 
   if (!master) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
-    hints = new (thd->mem_root) Ft_hints(flags);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    hints = new (thd.mem_root) Ft_hints(flags);
     if (!hints) {
       my_error(ER_TABLE_CANT_HANDLE_FT, MYF(0));
       return true;
@@ -8646,8 +8646,8 @@ bool Item_func_sp::sp_check_access(THD *thd) {
   return false;
 }
 
-bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
-  Security_context *save_security_ctx = thd->security_context();
+bool Item_func_sp::fix_fields(THD &thd, Item **ref) {
+  Security_context *save_security_ctx = thd.security_context();
 
   DBUG_TRACE;
   assert(!fixed);
@@ -8656,11 +8656,11 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
     Checking privileges to execute the function while creating view and
     executing the function of select.
    */
-  if (!thd->lex->is_view_context_analysis() ||
-      (thd->lex->sql_command == SQLCOM_CREATE_VIEW)) {
+  if (!thd.lex->is_view_context_analysis() ||
+      (thd.lex->sql_command == SQLCOM_CREATE_VIEW)) {
     if (m_name_resolution_ctx->security_ctx != nullptr) {
       /* Set view definer security context */
-      thd->set_security_context(m_name_resolution_ctx->security_ctx);
+      thd.set_security_context(m_name_resolution_ctx->security_ctx);
     }
 
     /*
@@ -8668,13 +8668,13 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
      */
 
     Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-        thd, m_name_resolution_ctx->view_error_handler,
+        &thd, m_name_resolution_ctx->view_error_handler,
         m_name_resolution_ctx->view_error_handler_arg);
 
     const bool res =
-        check_routine_access(*thd, EXECUTE_ACL, m_name->m_db.str,
+        check_routine_access(thd, EXECUTE_ACL, m_name->m_db.str,
                              m_name->m_name.str, Acl_type::FUNCTION, false);
-    thd->set_security_context(save_security_ctx);
+    thd.set_security_context(save_security_ctx);
 
     if (res) return res;
   }
@@ -8684,11 +8684,11 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
     to make m_sp and result_field members available to resolve_type(),
     which is called from Item_func::fix_fields().
   */
-  if (init_result_field(*thd)) return true;
+  if (init_result_field(thd)) return true;
 
-  const bool needs_inlining = sp_inl::needs_stored_function_inlining(*thd);
+  const bool needs_inlining = sp_inl::needs_stored_function_inlining(thd);
 
-  if (needs_inlining || thd->lex->is_view_context_analysis()) {
+  if (needs_inlining || thd.lex->is_view_context_analysis()) {
     /*
       If we don't need stored function inlining, here we check privileges of the
       stored routine only during view creation, in order to validate the view.
@@ -8701,15 +8701,15 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
       When we require stored function inlining the check in execute is
       not performed so we check it here.
     */
-    if (sp_check_access(thd)) return true;
+    if (sp_check_access(&thd)) return true;
     /*
       Try to set and restore the security context to see whether it's valid
     */
     Security_context *save_security_context;
-    if (m_sp->set_security_ctx(*thd, &save_security_context)) {
+    if (m_sp->set_security_ctx(thd, &save_security_context)) {
       return true;
     }
-    m_sp->m_security_ctx.restore_security_context(*thd, save_security_context);
+    m_sp->m_security_ctx.restore_security_context(thd, save_security_context);
   }
 
   /*
@@ -8726,18 +8726,18 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
       }
     });
 
-    if (!sp_inl::can_inline_stored_function(*thd, m_sp, arg_count)) {
+    if (!sp_inl::can_inline_stored_function(thd, m_sp, arg_count)) {
       return true;
     }
     auto *prepared_inline_instrs =
-        sp_inl::prepare(*thd, m_sp, used_sp_functions);
+        sp_inl::prepare(thd, m_sp, used_sp_functions);
 
     if (prepared_inline_instrs == nullptr) {
       return true;
     }
 
     auto *inlined_expression =
-        sp_inl::inline_stored_function(*thd, prepared_inline_instrs, args,
+        sp_inl::inline_stored_function(thd, prepared_inline_instrs, args,
                                        arg_count, m_sp, m_name_resolution_ctx);
     if (inlined_expression == nullptr) {
       return true;
@@ -8766,7 +8766,7 @@ bool Item_func_sp::fix_fields(THD *thd, Item **ref) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID) {
       sp_variable *var = sp_ctx->find_variable(i);
       if (args[i]->propagate_type(
-              thd, is_numeric_type(var->type)
+              &thd, is_numeric_type(var->type)
                        ? Type_properties(var->type, var->field_def.is_unsigned)
                    : is_string_type(var->type)
                        ? Type_properties(var->type, var->field_def.charset)

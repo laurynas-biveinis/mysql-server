@@ -398,7 +398,7 @@ class Item_func_geomfromgeojson : public Item_geometry_func {
       : Item_geometry_func(pos, json_string, options, srid),
         m_srid_found_in_document(-1) {}
   String *val_str(String *) override;
-  bool fix_fields(THD *, Item **ref) override;
+  bool fix_fields(THD &, Item **ref) override;
   const char *func_name() const override { return "st_geomfromgeojson"; }
   Geometry::wkbType get_wkbtype(const char *typestring);
   bool get_positions(const Json_array *coordinates, Gis_point *point);
@@ -524,7 +524,7 @@ class Item_func_as_geojson : public Item_json_func {
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool val_json(Json_wrapper *wr) override;
   const char *func_name() const override { return "st_asgeojson"; }
   bool parse_options_argument();
@@ -597,7 +597,7 @@ class Item_func_geohash : public Item_str_ascii_func {
         upper_limit_output_length(100) {}
   String *val_str_ascii(String *) override;
   bool resolve_type(THD &) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   const char *func_name() const override { return "st_geohash"; }
   char char_to_base32(char char_input);
   void encode_bit(double *upper_value, double *lower_value, double target_value,
@@ -656,7 +656,7 @@ class Item_func_latlongfromgeohash : public Item_real_func {
         start_on_even_bit(start_on_even_bit_arg) {}
   double val_real() override;
   bool resolve_type(THD &thd) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   static bool decode_geohash(String *geohash, double upper_latitude,
                              double lower_latitude, double upper_longitude,
                              double lower_longitude, double *result_latitude,
@@ -825,7 +825,7 @@ class Item_func_pointfromgeohash : public Item_geometry_func {
         lower_longitude(-180.0) {}
   const char *func_name() const override { return "st_pointfromgeohash"; }
   String *val_str(String *) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &thd) override;
   Field::geometry_type get_geometry_type() const override {
     return Field::GEOM_POINT;

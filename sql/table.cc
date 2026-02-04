@@ -2496,7 +2496,7 @@ static bool fix_value_generator_fields(THD &thd, TABLE *table,
 
   // Fix the fields for the value generator expression
   Item *new_func = val_generator_expr;
-  const int fix_fields_error = val_generator_expr->fix_fields(&thd, &new_func);
+  const int fix_fields_error = val_generator_expr->fix_fields(thd, &new_func);
 
   // Restore the current connection character set and collation.
   if (charset_switched)
@@ -4767,7 +4767,7 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   if (check_option && !check_option->fixed) {
     const char *save_where = thd->where;
     thd->where = "check option";
-    if (check_option->fix_fields(thd, &check_option) ||
+    if (check_option->fix_fields(*thd, &check_option) ||
         check_option->check_cols(1))
       return true; /* purecov: inspected */
     thd->where = save_where;
@@ -4817,7 +4817,7 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   if (replace_filter && !replace_filter->fixed) {
     const char *save_where = thd->where;
     thd->where = "replace filter";
-    if (replace_filter->fix_fields(thd, &replace_filter) ||
+    if (replace_filter->fix_fields(*thd, &replace_filter) ||
         replace_filter->check_cols(1))
       return true;
     thd->where = save_where;
@@ -7588,7 +7588,7 @@ bool Table_ref::validate_tablesample_clause(THD *thd) {
   }
 
   if (!sampling_percentage->fixed &&
-      sampling_percentage->fix_fields(thd, &sampling_percentage)) {
+      sampling_percentage->fix_fields(*thd, &sampling_percentage)) {
     return true;
   }
 

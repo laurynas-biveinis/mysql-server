@@ -92,7 +92,7 @@ void Item_row::illegal_method_call(const char *method [[maybe_unused]]) const {
   my_error(ER_OPERAND_COLUMNS, MYF(0), 1);
 }
 
-bool Item_row::fix_fields(THD *thd, Item **) {
+bool Item_row::fix_fields(THD &thd, Item **) {
   assert(!fixed);
   null_value = false;
   set_nullable(false);
@@ -107,7 +107,7 @@ bool Item_row::fix_fields(THD *thd, Item **) {
 
     types_assigned &= item->data_type() != MYSQL_TYPE_INVALID;
 
-    if (const_item() && !thd->lex->is_view_context_analysis()) {
+    if (const_item() && !thd.lex->is_view_context_analysis()) {
       if (item->cols() > 1)
         with_null |= item->null_inside();
       else
@@ -115,7 +115,7 @@ bool Item_row::fix_fields(THD *thd, Item **) {
     }
 
     // item->is_null() may have raised an error.
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     set_nullable(is_nullable() || item->is_nullable());
     add_accum_properties(item);

@@ -73,7 +73,7 @@ TEST_F(ItemTimeFuncTest, dateAddInterval) {
                                           INTERVAL_SECOND_MICROSECOND, false);
   Parse_context pc(thd(), thd()->lex->current_query_block());
   EXPECT_FALSE(item->itemize(&pc, &item));
-  EXPECT_FALSE(item->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item->fix_fields(*thd(), nullptr));
 
   // The below result is not correct, see Bug#16198372
   EXPECT_DOUBLE_EQ(20130122145222.234567, item->val_real());
@@ -121,7 +121,7 @@ static void CheckMetadataConsistency(THD *thd, Item *item) {
   SCOPED_TRACE(ItemToString(item));
 
   Item *ref[] = {item};
-  ASSERT_FALSE(item->fix_fields(thd, ref));
+  ASSERT_FALSE(item->fix_fields(*thd, ref));
   ASSERT_EQ(item, ref[0]);
 
   // Expect a signed integer return type, except for YEAR.
@@ -507,7 +507,7 @@ TEST_P(ItemTimeFuncTestP, secToTime) {
   Item *item;
   EXPECT_FALSE(fn->itemize(&pc, &item));
   EXPECT_EQ(fn, item);
-  EXPECT_FALSE(fn->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(fn->fix_fields(*thd(), nullptr));
 
   Time_val time;
   EXPECT_EQ(0, fn->val_time(&time));
@@ -564,7 +564,7 @@ TEST_P(ItemTimeFuncTruncFracTestP, secToTime) {
   Item *item;
   EXPECT_FALSE(fn->itemize(&pc, &item));
   EXPECT_EQ(fn, item);
-  EXPECT_FALSE(fn->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(fn->fix_fields(*thd(), nullptr));
 
   Time_val time;
   fn->val_time(&time);
@@ -695,7 +695,7 @@ static void BM_add_time_interval(size_t iters) {
   item = new Item_date_add_interval(item, arg1, INTERVAL_MINUTE, false);
   item = new Item_date_add_interval(item, arg1, INTERVAL_SECOND, false);
 
-  (void)item->fix_fields(initializer.thd(), nullptr);
+  (void)item->fix_fields(*initializer.thd(), nullptr);
 
   StartBenchmarkTiming();
 

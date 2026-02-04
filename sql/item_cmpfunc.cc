@@ -1434,7 +1434,7 @@ bool wrap_in_cast(Item **item, enum_field_types type, bool fix_new_item) {
   }
   if (cast == nullptr) return true;
 
-  if (fix_new_item && cast->fix_fields(&thd, item)) {
+  if (fix_new_item && cast->fix_fields(thd, item)) {
     return true;
   }
   thd.change_item_tree(item, cast);
@@ -1455,7 +1455,7 @@ bool wrap_in_decimal_cast(Item **item, int precision, int scale,
   auto &thd = *current_thd;
   auto *const cast = new Item_typecast_decimal(POS(), *item, precision, scale);
   if (cast == nullptr) return true;
-  if (fix_new_item && cast->fix_fields(&thd, item)) return true;
+  if (fix_new_item && cast->fix_fields(thd, item)) return true;
   thd.change_item_tree(item, cast);
 
   return false;
@@ -1478,7 +1478,7 @@ bool wrap_in_int_cast(Item **item, bool is_unsigned, bool fix_new_item) {
   }
   if (cast == nullptr) return true;
 
-  if (fix_new_item && cast->fix_fields(&thd, item)) return true;
+  if (fix_new_item && cast->fix_fields(thd, item)) return true;
   thd.change_item_tree(item, cast);
 
   return false;
@@ -2426,7 +2426,7 @@ bool Item_in_optimizer::fix_left(THD *thd) {
   return false;
 }
 
-bool Item_in_optimizer::fix_fields(THD *, Item **) {
+bool Item_in_optimizer::fix_fields(THD &, Item **) {
   assert(!fixed);
   Item_in_subselect *subqpred = down_cast<Item_in_subselect *>(args[0]);
 
@@ -2925,7 +2925,7 @@ float Item_func_equal::get_filtering_effect(THD *thd,
         return COND_FILTER_ALLPASS;
       }
 
-      if (is_null->fix_fields(thd, &is_null)) {
+      if (is_null->fix_fields(*thd, &is_null)) {
         return COND_FILTER_ALLPASS;
       }
 
@@ -3267,10 +3267,10 @@ longlong Item_func_interval::val_int() {
     1   got error
 */
 
-bool Item_func_between::fix_fields(THD *thd, Item **ref) {
+bool Item_func_between::fix_fields(THD &thd, Item **ref) {
   if (Item_func_opt_neg::fix_fields(thd, ref)) return true;
 
-  thd->lex->current_query_block()->between_count++;
+  thd.lex->current_query_block()->between_count++;
 
   update_not_null_tables();
 
@@ -3282,18 +3282,18 @@ bool Item_func_between::fix_fields(THD *thd, Item **ref) {
   if (args[1]->result_type() == STRING_RESULT &&
       args[2]->result_type() == STRING_RESULT) {
     // Do not evaluate arguments during resolving of CREATE VIEW.
-    if (thd->lex->is_view_context_analysis()) return false;
+    if (thd.lex->is_view_context_analysis()) return false;
 
-    if (simplify_string_args(*thd, args[0]->collation, args + 1, 2)) return true;
+    if (simplify_string_args(thd, args[0]->collation, args + 1, 2)) return true;
     // Errors may have gone unnoticed:
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     if (!args[1]->eq_by_collation(args[2], args[0]->collation.collation))
       return false;
   } else {
     if (!args[1]->eq(args[2])) return false;
   }
-  Item *item = new (thd->mem_root) Item_func_eq(args[0], args[1]);
+  Item *item = new (thd.mem_root) Item_func_eq(args[0], args[1]);
   if (item == nullptr) return true;
   item->item_name = item_name;
   if (item->fix_fields(thd, ref)) return true;
@@ -3801,7 +3801,7 @@ String *Item_func_ifnull::str_op(String *str) {
     1   got error
 */
 
-bool Item_func_if::fix_fields(THD *thd, Item **ref) {
+bool Item_func_if::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   args[0]->apply_is_true();
 
@@ -4270,7 +4270,7 @@ bool Item_func_case::val_time(Time_val *time) {
   return false;
 }
 
-bool Item_func_case::fix_fields(THD *thd, Item **ref) {
+bool Item_func_case::fix_fields(THD &thd, Item **ref) {
   /*
     buff should match stack usage from
     Item_func_case::val_int() -> Item_func_case::find_item()
@@ -4282,7 +4282,7 @@ bool Item_func_case::fix_fields(THD *thd, Item **ref) {
     Call check_stack_overrun after fix_fields to be sure that stack variable
     is not optimized away
   */
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
     return true;  // Fatal error flag is set!
   return res;
 }
@@ -5497,7 +5497,7 @@ void Item_func_in::set_no_constant_propagation() {
     1   got error
 */
 
-bool Item_func_in::fix_fields(THD *thd, Item **ref) {
+bool Item_func_in::fix_fields(THD &thd, Item **ref) {
   if (Item_func_opt_neg::fix_fields(thd, ref)) return true;
   update_not_null_tables();
   return false;
@@ -6014,11 +6014,11 @@ void Item_cond::copy_andor_arguments(THD &thd, Item_cond *item) {
   }
 }
 
-bool Item_cond::fix_fields(THD *thd, Item **ref) {
+bool Item_cond::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   List_iterator<Item> li(list);
   Item *item;
-  Query_block *select = thd->lex->current_query_block();
+  Query_block *select = thd.lex->current_query_block();
 
   auto func_type = functype();
   assert(func_type == COND_AND_FUNC || func_type == COND_OR_FUNC);
@@ -6035,7 +6035,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
   else
     not_null_tables_cache = ~(table_map)0;
 
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, buff))
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, buff))
     return true;  // Fatal error flag is set!
   Item *new_item = nullptr;
   bool remove_condition = false, can_remove_cond = true;
@@ -6109,9 +6109,9 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
     if (ref != nullptr && select->first_execution && item->const_item() &&
         !item->walk(&Item::is_non_const_over_literals, enum_walk::POSTFIX,
                     nullptr) &&
-        !thd->lex->is_view_context_analysis() && ignore_unknown() &&
+        !thd.lex->is_view_context_analysis() && ignore_unknown() &&
         !select->has_ft_funcs() && can_remove_cond) {
-      if (remove_const_conds(thd, item, &new_item)) return true;
+      if (remove_const_conds(&thd, item, &new_item)) return true;
       /*
         If a new_item is returned, indicate that all the items can be removed
         from the list.
@@ -6128,7 +6128,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
       continue;
     }
     // AND/OR take booleans
-    if (item->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
+    if (item->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
 
     used_tables_cache |= item->used_tables();
 
@@ -6156,13 +6156,13 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
                  pointer_cast<uchar *>(&ctx));
       li.remove();
     }
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     list.push_front(new_item);
   }
 
   select->cond_count += list.elements;
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   fixed = true;
   return false;
@@ -6591,7 +6591,7 @@ float Item_func_isnull::get_filtering_effect(THD *thd,
                                                   COND_FILTER_EQUALITY);
 }
 
-bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
+bool Item_func_isnull::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
   if (args[0]->type() == Item::FIELD_ITEM) {
     Field *const field = down_cast<Item_field *>(args[0])->field;
@@ -6624,15 +6624,15 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
       even cause a problem (as we can't distinguish JOIN ON from WHERE
       anymore).
     */
-    if (thd->lex->current_query_block()->resolve_place ==
+    if (thd.lex->current_query_block()->resolve_place ==
             Query_block::RESOLVE_CONDITION &&
-        thd->lex->current_query_block()->condition_context ==
+        thd.lex->current_query_block()->condition_context ==
             enum_condition_context::ANDS &&
-        thd->lex->current_query_block()->first_execution &&
+        thd.lex->current_query_block()->first_execution &&
         (field->type() == MYSQL_TYPE_DATE ||
          field->type() == MYSQL_TYPE_DATETIME) &&
         field->is_flag_set(NOT_NULL_FLAG)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
       Item *item0 = new Item_int(0);
       if (item0 == nullptr) return true;
       Item *new_cond = new Item_func_eq(args[0], item0);
@@ -6661,11 +6661,11 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
 
       SELECT * FROM table_name WHERE auto_increment_column = LAST_INSERT_ID()
     */
-    if (thd->lex->current_query_block()->where_cond() == this &&
-        (thd->variables.option_bits & OPTION_AUTO_IS_NULL) != 0 &&
+    if (thd.lex->current_query_block()->where_cond() == this &&
+        (thd.variables.option_bits & OPTION_AUTO_IS_NULL) != 0 &&
         field->is_flag_set(AUTO_INCREMENT_FLAG) &&
         !field->table->is_nullable()) {
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
       const auto last_insert_id_func = new Item_func_last_insert_id();
       if (last_insert_id_func == nullptr) return true;
       *ref = new Item_func_eq(args[0], last_insert_id_func);
@@ -6892,7 +6892,7 @@ bool Item_func_like::check_covering_prefix_keys(THD &thd) {
   return false;
 }
 
-bool Item_func_like::fix_fields(THD *thd, Item **ref) {
+bool Item_func_like::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
   args[0]->real_item()->set_can_use_prefix_key();
@@ -7393,7 +7393,7 @@ bool Item_multi_eq::update_const(THD *thd) {
   return false;
 }
 
-bool Item_multi_eq::fix_fields(THD *thd, Item **) {
+bool Item_multi_eq::fix_fields(THD &thd, Item **) {
   List_iterator_fast<Item_field> li(fields);
   Item *item;
   not_null_tables_cache = used_tables_cache = 0;
@@ -7404,7 +7404,7 @@ bool Item_multi_eq::fix_fields(THD *thd, Item **) {
     nullable |= item->is_nullable();
   }
   set_nullable(nullable);
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   fixed = true;
   return false;

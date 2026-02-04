@@ -4340,7 +4340,7 @@ bool JOIN::add_having_as_tmp_table_cond(uint curr_tmp_table) {
     else {
       curr_table->set_condition(
           new Item_cond_and(curr_table->condition(), sort_table_cond));
-      if (curr_table->condition()->fix_fields(thd, nullptr)) return true;
+      if (curr_table->condition()->fix_fields(*thd, nullptr)) return true;
     }
     curr_table->condition()->apply_is_true();
     DBUG_EXECUTE("where", print_where(thd, curr_table->condition(),

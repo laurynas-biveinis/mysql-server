@@ -6530,7 +6530,7 @@ static bool add_not_null_conds(JOIN *join) {
         when it is called from make_join_query_block after this function is
         called.
       */
-      if (notnull->fix_fields(join->thd, &notnull)) return true;
+      if (notnull->fix_fields(*join->thd, &notnull)) return true;
       DBUG_EXECUTE("where",
                    print_where(join->thd, notnull, referred_tab->table()->alias,
                                QT_ORDINARY););
@@ -8780,7 +8780,7 @@ bool JOIN::attach_join_condition_to_nest(plan_idx first_inner,
       cond = new Item_func_trig_cond(cond, nullptr, this, first_inner,
                                      Item_func_trig_cond::IS_NOT_NULL_COMPL);
       if (!cond) return true;
-      if (cond->fix_fields(thd, nullptr)) return true;
+      if (cond->fix_fields(*thd, nullptr)) return true;
     }
     if (best_ref[first_inner]->and_with_condition(cond)) return true;
   }
@@ -8826,7 +8826,7 @@ bool JOIN::attach_join_condition_to_nest(plan_idx first_inner,
       cond = new Item_func_trig_cond(cond, nullptr, this, first_inner,
                                      Item_func_trig_cond::IS_NOT_NULL_COMPL);
       if (!cond) return true;
-      if (cond->fix_fields(thd, nullptr)) return true;
+      if (cond->fix_fields(*thd, nullptr)) return true;
     }
     // Add the generated condition to the existing table condition
     if (best_ref[i]->and_with_condition(cond)) return true;
@@ -8967,7 +8967,7 @@ bool JOIN::attach_join_conditions(plan_idx last_tab) {
     cond = new Item_func_trig_cond(cond, nullptr, this, last_tab,
                                    Item_func_trig_cond::IS_NOT_NULL_COMPL);
     if (!cond) return true;
-    if (cond->fix_fields(thd, nullptr)) return true;
+    if (cond->fix_fields(*thd, nullptr)) return true;
     if (lt->and_with_condition(cond)) return true;
     lt->table()->reginfo.not_exists_optimize = true;
 
@@ -9638,7 +9638,7 @@ Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
         case 1:
           return new_cond->argument_list()->head();
         default:
-          if (new_cond->fix_fields(&thd, nullptr)) return nullptr;
+          if (new_cond->fix_fields(thd, nullptr)) return nullptr;
           return new_cond;
       }
     } else {  // Or list
@@ -9652,7 +9652,7 @@ Item *make_cond_for_table(THD &thd, Item *cond, table_map tables,
         if (!fix) return nullptr;  // Always true
         new_cond->argument_list()->push_back(fix);
       }
-      if (new_cond->fix_fields(&thd, nullptr)) return nullptr;
+      if (new_cond->fix_fields(thd, nullptr)) return nullptr;
       return new_cond;
     }
   }

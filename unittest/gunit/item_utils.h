@@ -40,7 +40,7 @@ static Item *make_resolved(THD *thd, Arg_type... args) {
   POS pos;  // We expect this object to be copied.
   Item *item = new (thd->mem_root) Func_item(pos, arglist);
   item->itemize(&pc, &item);
-  item->fix_fields(thd, nullptr);
+  item->fix_fields(*thd, nullptr);
   return item;
 }
 

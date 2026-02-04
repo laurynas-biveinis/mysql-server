@@ -510,8 +510,8 @@ class Item_func : public Item_result_field {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
 
-  bool fix_fields(THD *, Item **ref) override;
-  bool fix_func_arg(THD *, Item **arg);
+  bool fix_fields(THD &, Item **ref) override;
+  bool fix_func_arg(THD &, Item **arg);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   /**
@@ -1118,7 +1118,7 @@ class Item_func_connection_id final : public Item_int_func {
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return "connection_id"; }
   bool resolve_type(THD &thd) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   longlong val_int() override;
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -1573,7 +1573,7 @@ class Item_func_rand final : public Item_real_func {
   table_map get_initial_pseudo_tables() const override {
     return RAND_TABLE_BIT;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &thd) override;
   void cleanup() override {
     first_eval = true;
@@ -2305,7 +2305,7 @@ class Item_udf_func : public Item_func {
   table_map get_initial_pseudo_tables() const override {
     return m_non_deterministic ? RAND_TABLE_BIT : 0;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   Item_result result_type() const override { return udf.result_type(); }
   void print(const THD *thd, String *str,
@@ -3394,7 +3394,7 @@ class Item_func_set_user_var : public Item_var_func {
   void save_item_result(Item *item);
   bool update();
   enum Item_result result_type() const override { return cached_result_type; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
@@ -3501,7 +3501,7 @@ class Item_user_var_as_out_param : public Item {
     return true;
   }
   /* fix_fields() binds variable name with its entry structure */
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
@@ -3666,7 +3666,7 @@ class Item_func_match final : public Item_real_func {
   Item *key_item() const override { return against; }
   enum Functype functype() const override { return FT_FUNC; }
   const char *func_name() const override { return "match"; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool eq_specific(const Item *item) const override;
   /* The following should be safe, even if we compare doubles */
@@ -4048,7 +4048,7 @@ class Item_func_sp final : public Item_func {
   const sp_name *get_name() { return m_name; }
   enum Functype functype() const override { return FUNC_SP; }
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &thd) override;
 
   inline Field *get_sp_result_field() { return sp_result_field; }

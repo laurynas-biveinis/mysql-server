@@ -387,7 +387,7 @@ class Item_func_bool_const : public Item_bool_func {
     not_null_tables_cache = 0;
     fixed = true;
   }
-  bool fix_fields(THD *, Item **) override { return false; }
+  bool fix_fields(THD &, Item **) override { return false; }
   bool basic_const_item() const override { return true; }
   void cleanup() override { result_field = nullptr; }
 };
@@ -525,7 +525,7 @@ class Item_in_optimizer final : public Item_bool_func {
       : Item_bool_func(pointer_cast<Item *>(item)) {
     set_subquery();
   }
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   bool fix_left(THD *thd);
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
@@ -932,7 +932,7 @@ class Item_func_trig_cond final : public Item_bool_func {
   void get_table_range(Table_ref **first_table, Table_ref **last_table) const;
   /// Get table_map of inner tables spanned by associated outer join operation
   table_map get_inner_tables() const;
-  bool fix_fields(THD *thd, Item **ref) override {
+  bool fix_fields(THD &thd, Item **ref) override {
     if (Item_bool_func::fix_fields(thd, ref)) return true;
     add_trig_func_tables();
     return false;
@@ -1401,7 +1401,7 @@ class Item_func_between final : public Item_func_opt_neg {
   optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
   enum Functype functype() const override { return BETWEEN; }
   const char *func_name() const override { return "between"; }
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   bool resolve_type(THD &) override;
@@ -1592,7 +1592,7 @@ class Item_func_if final : public Item_func {
   bool val_time(Time_val *time) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   enum Item_result result_type() const override { return cached_result_type; }
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
@@ -2153,7 +2153,7 @@ class Item_func_case final : public Item_func {
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_time(Time_val *time) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
@@ -2223,7 +2223,7 @@ class Item_func_in final : public Item_func_opt_neg {
   }
   ~Item_func_in() override;
   longlong val_int() override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   bool resolve_type(THD &) override;
@@ -2418,7 +2418,7 @@ class Item_func_isnull : public Item_bool_func {
   const CHARSET_INFO *compare_collation() const override {
     return args[0]->collation.collation;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
 };
 
 /* Functions used by HAVING for rewriting IN subquery */
@@ -2512,7 +2512,7 @@ class Item_func_like final : public Item_bool_func2 {
   /// Result may be not equal with equal inputs if ESCAPE character is present
   cond_result eq_cmp_result() const override { return COND_OK; }
   const char *func_name() const override { return "like"; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &) override;
   void cleanup() override;
   Item *replace_scalar_subquery(uchar *) override;
@@ -2599,7 +2599,7 @@ class Item_cond : public Item_bool_func {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
 
-  bool fix_fields(THD *, Item **ref) override;
+  bool fix_fields(THD &, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
 
@@ -2824,7 +2824,7 @@ class Item_multi_eq final : public Item_bool_func {
   ConstFieldProxy get_fields() const { return ConstFieldProxy(this); }
 
   bool resolve_type(THD &) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   void print(const THD *thd, String *str,

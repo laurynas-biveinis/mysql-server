@@ -230,7 +230,7 @@ static bool subst_spvars(THD &thd, sp_instr *instr, LEX_CSTRING query_str) {
     res |= qbuf.append(cur + prev_pos, (*splocal)->pos_in_query - prev_pos);
     prev_pos = (*splocal)->pos_in_query + (*splocal)->len_in_query;
 
-    res |= (*splocal)->fix_fields(&thd, reinterpret_cast<Item **>(splocal));
+    res |= (*splocal)->fix_fields(thd, reinterpret_cast<Item **>(splocal));
     if (res) break;
 
     if ((*splocal)->limit_clause_param) {

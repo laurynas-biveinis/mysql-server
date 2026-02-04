@@ -65,9 +65,9 @@ bool Item_func_pfs_current_thread_id::resolve_type(THD &) {
   return false;
 }
 
-bool Item_func_pfs_current_thread_id::fix_fields(THD *thd, Item **ref) {
+bool Item_func_pfs_current_thread_id::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
-  thd->thread_specific_used = true; /* for binlog */
+  thd.thread_specific_used = true; /* for binlog */
   return false;
 }
 

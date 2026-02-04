@@ -9374,7 +9374,7 @@ bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
     Item *item = *it;
     assert(!item->hidden);
     Item **item_pos = &*it;
-    if ((!item->fixed && item->fix_fields(&thd, item_pos)) ||
+    if ((!item->fixed && item->fix_fields(thd, item_pos)) ||
         (item = *item_pos)->check_cols(1)) {
       DBUG_PRINT("info",
                  ("thd->mark_used_columns: %d", thd.mark_used_columns));

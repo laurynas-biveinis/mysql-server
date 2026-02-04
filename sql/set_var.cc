@@ -1704,7 +1704,7 @@ int set_var::resolve(THD &thd) {
       return 0;
     }
 
-    if (value->fix_fields(&thd, &value)) {
+    if (value->fix_fields(thd, &value)) {
       return -1;
     }
     /*
@@ -1823,7 +1823,7 @@ int set_var::light_check(THD &thd) {
 
   if (value == nullptr || value->fixed) return 0;
 
-  if (value->fix_fields(&thd, &value)) {
+  if (value->fix_fields(thd, &value)) {
     return -1;
   }
   /*
@@ -1953,7 +1953,7 @@ int set_var_user::resolve(THD &thd) {
     Item_func_set_user_var can't substitute something else on its place =>
     NULL can be passed as last argument (reference on item)
   */
-  return !user_var_item->fixed && user_var_item->fix_fields(&thd, nullptr) ? -1
+  return !user_var_item->fixed && user_var_item->fix_fields(thd, nullptr) ? -1
                                                                            : 0;
 }
 
@@ -1982,7 +1982,7 @@ int set_var_user::light_check(THD &thd) {
     Item_func_set_user_var can't substitute something else on its place =>
     0 can be passed as last argument (reference on item)
   */
-  return (user_var_item->fix_fields(&thd, (Item **)nullptr));
+  return (user_var_item->fix_fields(thd, (Item **)nullptr));
 }
 
 int set_var_user::update(THD &thd) {

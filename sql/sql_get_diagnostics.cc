@@ -234,7 +234,7 @@ bool Condition_information::aggregate(THD *thd, const Diagnostics_area *da) {
 
   /* Prepare the expression for evaluation. */
   if (!m_cond_number_expr->fixed &&
-      m_cond_number_expr->fix_fields(thd, &m_cond_number_expr))
+      m_cond_number_expr->fix_fields(*thd, &m_cond_number_expr))
     return true;
 
   cond_number = m_cond_number_expr->val_int();

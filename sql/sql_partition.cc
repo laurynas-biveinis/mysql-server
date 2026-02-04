@@ -227,7 +227,7 @@ Item *convert_charset_partition_constant(Item *item, const CHARSET_INFO *cs) {
     context->table_list = nullptr;
   }
   thd.where = "convert character set partition constant";
-  if (item->fix_fields(&thd, nullptr)) return nullptr;
+  if (item->fix_fields(thd, nullptr)) return nullptr;
   thd.where = save_where;
   if (qb != nullptr) {
     context->table_list = save_list;
@@ -974,7 +974,7 @@ static bool fix_fields_part_func(THD &thd, Item *func_expr, TABLE *table,
   }
   thd.where = "partition function";
 
-  if (unlikely(func_expr->fix_fields(&thd, &func_expr))) {
+  if (unlikely(func_expr->fix_fields(thd, &func_expr))) {
     DBUG_PRINT("info", ("Field in partition function not part of table"));
     clear_field_flag(table);
     goto end;

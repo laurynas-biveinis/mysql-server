@@ -63,7 +63,7 @@ TEST_F(ItemFuncCaseTest, CaseWhenElseNull) {
   list.push_back(int_n);
   Item_func_case *item_case =
       new Item_func_case(POS(), &list, nullptr, new Item_null());
-  EXPECT_FALSE(item_case->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_case->fix_fields(*thd(), nullptr));
 
   EXPECT_FALSE(int_one->unsigned_flag);
   EXPECT_TRUE(int_n->unsigned_flag);

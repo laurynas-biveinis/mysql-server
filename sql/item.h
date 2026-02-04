@@ -1280,7 +1280,7 @@ class Item : public Parse_tree_node {
   virtual void notify_removal() {}
   virtual void make_field(Send_field *field);
   virtual Field *make_string_field(TABLE *table) const;
-  virtual bool fix_fields(THD *, Item **);
+  virtual bool fix_fields(THD &, Item **);
   /**
     Fix after tables have been moved from one query_block level to the parent
     level, e.g by semijoin conversion.
@@ -3962,7 +3962,7 @@ class Item_sp_variable : public Item {
   Item_sp_variable(const Name_string sp_var_name);
 
   table_map used_tables() const override { return INNER_TABLE_BIT; }
-  bool fix_fields(THD *thd, Item **) override;
+  bool fix_fields(THD &thd, Item **) override;
 
   double val_real() override;
   longlong val_int() override;
@@ -4132,7 +4132,7 @@ class Item_name_const final : public Item {
   Item_name_const(const POS &pos, Item *name_arg, Item *val);
 
   bool do_itemize(Parse_context *pc, Item **res) override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   enum Type type() const override { return NAME_CONST_ITEM; }
   double val_real() override;
@@ -4444,7 +4444,7 @@ class Item_ident_for_show final : public Item {
       : field(par_field), db_name(db_arg), table_name(table_name_arg) {}
 
   enum Type type() const override { return FIELD_ITEM; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   double val_real() override { return field->val_real(); }
   longlong val_int() override { return field->val_int(); }
   String *val_str(String *str) override { return field->val_str(str); }
@@ -4598,7 +4598,7 @@ class Item_field : public Item_ident {
   bool val_json(Json_wrapper *result) override;
   bool send(Protocol *protocol, String *str_arg) override;
   void reset_field(Field *f);
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void make_field(Send_field *tmp_field) override;
   void save_org_in_field(Field *field) override;
   table_map used_tables() const override;
@@ -4800,7 +4800,7 @@ class Item_asterisk : public Item_field {
       : super(pos, opt_schema_name, opt_table_name, "*") {}
 
   bool do_itemize(Parse_context *pc, Item **res) override;
-  bool fix_fields(THD *, Item **) override {
+  bool fix_fields(THD &, Item **) override {
     assert(false);  // should never happen: see setup_wild()
     return true;
   }
@@ -5088,7 +5088,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
     assert(is_string_type(m_data_type_actual));
     return m_collation_actual;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
 
   bool propagate_type(THD *thd, const Type_properties &type) override;
 
@@ -6087,7 +6087,7 @@ class Item_ref : public Item_ident {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   bool send(Protocol *prot, String *tmp) override;
   void make_field(Send_field *field) override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
 
@@ -6277,7 +6277,7 @@ class Item_view_ref final : public Item_ref {
   */
   bool subst_argument_checker(uchar **) override { return false; }
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
 
   /**
     Takes into account whether an Item in a derived table / view is part of an
@@ -6433,7 +6433,7 @@ class Item_outer_ref final : public Item_ref {
         outer_ref(nullptr),
         in_sum_func(nullptr),
         found_in_select_list(true) {}
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   table_map used_tables() const override {
@@ -6666,7 +6666,7 @@ class Item_default_value final : public Item_field {
   bool do_itemize(Parse_context *pc, Item **res) override;
   enum Type type() const override { return DEFAULT_VALUE_ITEM; }
   bool eq(const Item *item) const override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   void cleanup() override { Item::cleanup(); }
   void print(const THD *thd, String *str,
@@ -6747,7 +6747,7 @@ class Item_insert_value final : public Item_field {
 
   enum Type type() const override { return INSERT_VALUE_ITEM; }
   bool eq(const Item *item) const override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   void cleanup() override;
   void print(const THD *thd, String *str,
@@ -6837,7 +6837,7 @@ class Item_trigger_field final : public Item_field,
                    GRANT_INFO *table_grant_info);
   enum Type type() const override { return TRIGGER_FIELD_ITEM; }
   bool eq(const Item *item) const override;
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   bool check_column_privileges(uchar *arg) override;
   void print(const THD *thd, String *str,

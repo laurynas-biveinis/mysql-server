@@ -6729,7 +6729,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
     crash the server, so if fix fields fails, we just return with an
     error.
   */
-  if (e->fix_fields(thd, nullptr)) return 1;
+  if (e->fix_fields(*thd, nullptr)) return 1;
 
   if (e->set_entry(*thd, true)) return 1;
 

@@ -48,7 +48,7 @@ class Item_func_pfs_current_thread_id final : public Item_int_func {
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return "ps_current_thread_id"; }
   bool resolve_type(THD &) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   longlong val_int() override;
 };
 

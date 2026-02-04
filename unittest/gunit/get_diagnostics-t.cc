@@ -123,12 +123,12 @@ TEST_F(GetDiagnosticsTest, Cmd) {
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(1, var->val_int());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(2, var->val_int());
 }
 
@@ -279,12 +279,12 @@ TEST_F(GetDiagnosticsTest, StatementInformation) {
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(1U, var->val_uint());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(5U, var->val_int());
 }
 
@@ -330,12 +330,12 @@ TEST_F(GetDiagnosticsTest, ConditionInformation) {
 
   // check var1 value
   var = new (mem_root) Item_func_get_user_var(var_name1);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(ulonglong(ER_UNKNOWN_ERROR), var->val_uint());
 
   // check var2 value
   var = new (mem_root) Item_func_get_user_var(var_name2);
-  EXPECT_FALSE(var->fix_fields(thd(), &var));
+  EXPECT_FALSE(var->fix_fields(*thd(), &var));
   EXPECT_EQ(&str, var->val_str(&str));
   EXPECT_STREQ("Unknown error", str.c_ptr_safe());
 }
@@ -371,7 +371,7 @@ static Item *get_cond_info_item(THD *thd, uint number,
 
   // make a user var item
   var = new (mem_root) Item_func_get_user_var(var_name);
-  EXPECT_FALSE(var->fix_fields(thd, &var));
+  EXPECT_FALSE(var->fix_fields(*thd, &var));
 
   return var;
 }

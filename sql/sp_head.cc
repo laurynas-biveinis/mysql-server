@@ -1841,7 +1841,7 @@ bool sp_head::setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
 
       const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-      if (f->fix_fields(&thd, nullptr)) return true;
+      if (f->fix_fields(thd, nullptr)) return true;
     }
   }
 

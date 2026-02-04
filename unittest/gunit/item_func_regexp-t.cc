@@ -62,7 +62,7 @@ class ItemFuncRegexpTest : public ::testing::Test {
     Item *item = new Item_type(POS(), items);
     Parse_context pc(thd(), thd()->lex->query_block);
     item->itemize(&pc, &item);
-    item->fix_fields(thd(), nullptr);
+    item->fix_fields(*thd(), nullptr);
     String buf;
     item->print(thd(), &buf, QT_ORDINARY);
     EXPECT_STREQ(expected, buf.c_ptr_safe());
@@ -187,11 +187,11 @@ class LikeVSRlikeTest : public ::testing::Test {
 TEST_F(LikeVSRlikeTest, SimpleLike) {
   Item_func_like *like_item =
       new Item_func_like(dummy_subject_item, like_pattern_item);
-  EXPECT_EQ(0, like_item->fix_fields(thd(), nullptr));
+  EXPECT_EQ(0, like_item->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, like_item->val_int());
 
   like_item = new Item_func_like(match_subject_item, like_pattern_item);
-  EXPECT_EQ(0, like_item->fix_fields(thd(), nullptr));
+  EXPECT_EQ(0, like_item->fix_fields(*thd(), nullptr));
   EXPECT_EQ(1, like_item->val_int());
 }
 
@@ -217,7 +217,7 @@ static void BM_LikeNoMatch(size_t num_iterations) {
   std::string like_pattern = make_like_pattern();
   Item_func_like *like_item = new Item_func_like(
       make_string_item(&dummy_string), make_string_item(&like_pattern));
-  like_item->fix_fields(initializer.thd(), nullptr);
+  like_item->fix_fields(*initializer.thd(), nullptr);
 
   StartBenchmarkTiming();
   longlong num_matches = 0;
@@ -242,7 +242,7 @@ static void BM_LikeWithMatch(size_t num_iterations) {
   std::string like_pattern = make_like_pattern();
   Item_func_like *like_item = new Item_func_like(
       make_string_item(&match_string), make_string_item(&like_pattern));
-  like_item->fix_fields(initializer.thd(), nullptr);
+  like_item->fix_fields(*initializer.thd(), nullptr);
 
   StartBenchmarkTiming();
   longlong num_matches = 0;

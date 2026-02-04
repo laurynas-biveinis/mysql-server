@@ -103,7 +103,7 @@ class Item_func_regexp : public Item_func {
   bool resolve_type(THD &) override;
 
   /// Decides on the mode for matching, case sensitivity etc.
-  bool fix_fields(THD *thd, Item **) override;
+  bool fix_fields(THD &thd, Item **) override;
 
   /// The expression for the subject string.
   Item *subject() const { return args[0]; }
@@ -235,7 +235,7 @@ class Item_func_regexp_instr : public Item_func_regexp {
 
   Item_result result_type() const override { return INT_RESULT; }
 
-  bool fix_fields(THD *thd, Item **arguments) override;
+  bool fix_fields(THD &thd, Item **arguments) override;
 
   String *val_str(String *str) override { return convert_int_to_str(str); }
 

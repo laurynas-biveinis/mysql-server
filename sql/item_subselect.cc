@@ -353,10 +353,10 @@ void Item_subselect::cleanup() {
   in_cond_of_tab = NO_PLAN_IDX;
 }
 
-bool Item_singlerow_subselect::fix_fields(THD *thd, Item **ref) {
+bool Item_singlerow_subselect::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
-  m_query_result = new (thd->mem_root) Query_result_scalar_subquery(this);
+  m_query_result = new (thd.mem_root) Query_result_scalar_subquery(this);
   if (m_query_result == nullptr) return true;
 
   if (Item_subselect::fix_fields(thd, ref)) return true;
@@ -387,16 +387,16 @@ bool Item_singlerow_subselect::fix_fields(THD *thd, Item **ref) {
 
   fixed = true;
 
-  if (thd->lex->is_view_context_analysis()) return false;
+  if (thd.lex->is_view_context_analysis()) return false;
 
   // A subquery containing a simple selected expression can be eliminated
   if (!query_expr()->is_set_operation() && guaranteed_one_row(inner) &&
       single_field != nullptr && !single_field->has_aggregation() &&
       !single_field->has_wf() && !is_maxmin()) {
-    if (thd->lex->is_explain()) {
+    if (thd.lex->is_explain()) {
       char warn_buff[MYSQL_ERRMSG_SIZE];
-      sprintf(warn_buff, ER_THD(thd, ER_SELECT_REDUCED), inner->select_number);
-      push_warning(thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
+      sprintf(warn_buff, ER_THD(&thd, ER_SELECT_REDUCED), inner->select_number);
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
     }
     // Allow field to be used for name lookup in this query block
     if (item_name.is_set()) {
@@ -404,7 +404,7 @@ bool Item_singlerow_subselect::fix_fields(THD *thd, Item **ref) {
     }
     if (single_field->type() == SUBQUERY_ITEM) {
       Item_subselect *subs = down_cast<Item_subselect *>(single_field);
-      subs->query_expr()->set_explain_marker_from(*thd, query_expr());
+      subs->query_expr()->set_explain_marker_from(thd, query_expr());
     }
     // Unlink the subquery's query expression:
     query_expr()->exclude_level();
@@ -615,8 +615,8 @@ AccessPath *Item_in_subselect::root_access_path() const {
   }
 }
 
-bool Item_subselect::fix_fields(THD *thd, Item **) {
-  char const *save_where = thd->where;
+bool Item_subselect::fix_fields(THD &thd, Item **) {
+  char const *save_where = thd.where;
   uint8 uncacheable;
   bool res;
 
@@ -625,10 +625,10 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
 #ifndef NDEBUG
   assert(contextualized);
 #endif
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, (uchar *)&res)) return true;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, (uchar *)&res)) return true;
 
   if (!query_expr()->is_prepared() &&
-      query_expr()->prepare(*thd, m_query_result, nullptr, SELECT_NO_UNLOCK, 0))
+      query_expr()->prepare(thd, m_query_result, nullptr, SELECT_NO_UNLOCK, 0))
     return true;
 
   // Accumulate properties referring to "inner tables"
@@ -639,7 +639,7 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
     my_error(ER_OPERAND_COLUMNS, MYF(0), 1);
     return true;
   }
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   if ((uncacheable = query_expr()->uncacheable)) {
     if (uncacheable & UNCACHEABLE_RAND) {
@@ -654,7 +654,7 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
   */
   assert(!has_wf());
 
-  thd->where = save_where;
+  thd.where = save_where;
 
   return false;
 }
@@ -2083,7 +2083,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
         reference, also Item_sum_(max|min) can't be fixed after creation, so
         we do not check item->fixed
       */
-      if (item->fix_fields(thd, nullptr)) return true;
+      if (item->fix_fields(*thd, nullptr)) return true;
       thd->lex->allow_sum_func = save_allow_sum_func;
 
       subquery = new Item_singlerow_subselect(select);
@@ -2293,7 +2293,7 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
     */
     const Opt_trace_array having_trace(&thd->opt_trace,
                                        "evaluating_constant_having_conditions");
-    if (select->having_cond()->fix_fields(thd, nullptr)) return true;
+    if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
     select->having_fix_field = false;
   } else {
     Item *orig_item = select->single_visible_field();
@@ -2333,7 +2333,7 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
         */
         const Opt_trace_array having_trace(
             &thd->opt_trace, "evaluating_constant_having_conditions");
-        if (select->having_cond()->fix_fields(thd, nullptr)) return true;
+        if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
         select->having_fix_field = false;
         item = new Item_cond_or(item, new Item_func_isnull(orig_item));
         if (item == nullptr) return true;
@@ -2368,7 +2368,7 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
       */
       const Opt_trace_array where_trace(&thd->opt_trace,
                                         "evaluating_constant_where_conditions");
-      if (select->where_cond()->fix_fields(thd, nullptr)) return true;
+      if (select->where_cond()->fix_fields(*thd, nullptr)) return true;
     } else {
       /*
         comparison functions can't be changed during fix_fields()
@@ -2399,7 +2399,7 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
       */
       Opt_trace_array having_trace(&thd->opt_trace,
                                    "evaluating_constant_having_conditions");
-      if (select->having_cond()->fix_fields(thd, nullptr)) return true;
+      if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
       select->having_fix_field = false;
     }
   }
@@ -2666,7 +2666,7 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
     m_in2exists_info->added_to_where = true;
     const Opt_trace_array where_trace(&thd->opt_trace,
                                       "evaluating_constant_where_conditions");
-    if (select->where_cond()->fix_fields(thd, nullptr)) return true;
+    if (select->where_cond()->fix_fields(*thd, nullptr)) return true;
   }
   if (having_item != nullptr) {
     select->set_having_cond(and_items(select->having_cond(), having_item));
@@ -2679,7 +2679,7 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
     select->having_fix_field = true;
     const Opt_trace_array having_trace(&thd->opt_trace,
                                        "evaluating_constant_having_conditions");
-    if (select->having_cond()->fix_fields(thd, nullptr)) return true;
+    if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
     select->having_fix_field = false;
   }
 
@@ -2830,19 +2830,19 @@ void Item_in_subselect::print(const THD *thd, String *str,
   Notice also that this process is partly managed by
   Item_subselect::fix_fields().
 */
-bool Item_exists_subselect::fix_fields(THD *thd, Item **ref) {
+bool Item_exists_subselect::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
-  m_query_result = new (thd->mem_root) Query_result_exists_subquery(this);
+  m_query_result = new (thd.mem_root) Query_result_exists_subquery(this);
   if (m_query_result == nullptr) return true;
 
-  Query_block *outer = thd->lex->current_query_block();
+  Query_block *outer = thd.lex->current_query_block();
   assert(outer == query_expr()->outer_query_block());
 
   if (left_expr == nullptr) {
-    thd->where = "EXISTS subquery";
+    thd.where = "EXISTS subquery";
   } else {
-    thd->where = "IN/ALL/ANY subquery";
+    thd.where = "IN/ALL/ANY subquery";
   }
   if (Item_subselect::fix_fields(thd, nullptr)) return true;
 
@@ -2870,18 +2870,18 @@ bool Item_exists_subselect::fix_fields(THD *thd, Item **ref) {
 
   fixed = true;
 
-  if (thd->lex->is_view_context_analysis()) return false;
+  if (thd.lex->is_view_context_analysis()) return false;
 
   assert(strategy == Subquery_strategy::UNSPECIFIED);
 
-  if (is_semijoin_candidate(thd)) {
+  if (is_semijoin_candidate(&thd)) {
     // Notify in the subquery predicate where it belongs in the query graph
     embedding_join_nest = outer->resolve_nest;
 
     // Register the subquery for further processing in flatten_subqueries()
     strategy = Subquery_strategy::CANDIDATE_FOR_SEMIJOIN;
     outer->add_subquery_transform_candidate(this);
-  } else if (is_derived_candidate(thd)) {
+  } else if (is_derived_candidate(&thd)) {
     assert(outer->resolve_nest == nullptr);
     // Register the subquery for further processing in flatten_subqueries()
     outer->add_subquery_transform_candidate(this);
@@ -2889,7 +2889,7 @@ bool Item_exists_subselect::fix_fields(THD *thd, Item **ref) {
     outer_condition_context = outer->condition_context;
   } else {
     // Transform the subquery predicate, if possible
-    if (transformer(thd, ref)) return true;
+    if (transformer(&thd, ref)) return true;
     if (*ref != this) {
       (*ref)->item_name = item_name;
       if (!(*ref)->fixed && (*ref)->fix_fields(thd, ref)) {
@@ -3130,7 +3130,7 @@ bool Item_allany_subselect::transformer(THD *thd, Item **transformed) {
   */
   if (ignore_unknown()) outer->apply_is_true();
 
-  if (outer->fix_fields(thd, nullptr)) return true;
+  if (outer->fix_fields(*thd, nullptr)) return true;
 
   outer->show = true;
 
@@ -3138,7 +3138,7 @@ bool Item_allany_subselect::transformer(THD *thd, Item **transformed) {
     return true;
   }
   if (!outer->arguments()[0]->fixed &&
-      outer->arguments()[0]->fix_fields(thd, outer->arguments())) {
+      outer->arguments()[0]->fix_fields(*thd, outer->arguments())) {
     return true;
   }
   *transformed = outer;
@@ -3293,7 +3293,7 @@ Item *Item_singlerow_subselect::replace_scalar_subquery(uchar *arg) {
     }
     Item *coa = new (mem_root) Item_func_coalesce(result, zero_or_if);
     if (coa == nullptr) return nullptr;
-    if (coa->fix_fields(current_thd, &coa)) return nullptr;
+    if (coa->fix_fields(*current_thd, &coa)) return nullptr;
     coa->hidden = result->hidden;
     result = coa;
   }
@@ -3759,7 +3759,7 @@ bool subselect_hash_sj_engine::setup(
   ref.key_parts = tmp_key_parts;
   table_ref = tmp_table_ref;
 
-  if (m_cond->fix_fields(thd, &m_cond)) return true;
+  if (m_cond->fix_fields(*thd, &m_cond)) return true;
 
   assert(m_query_expr->is_prepared());
 

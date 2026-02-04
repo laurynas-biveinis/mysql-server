@@ -933,12 +933,12 @@ void Item_sum::cleanup() {
   m_null_executed = false;
 }
 
-bool Item_sum::fix_fields(THD *thd, Item **ref [[maybe_unused]]) {
+bool Item_sum::fix_fields(THD &thd, Item **ref [[maybe_unused]]) {
   assert(!fixed);
   if (m_window != nullptr) {
     if (m_window_resolved) return false;
 
-    if (Window::resolve_reference(*thd, this, &m_window)) return true;
+    if (Window::resolve_reference(thd, this, &m_window)) return true;
 
     m_window_resolved = true;
   }
@@ -1488,12 +1488,12 @@ my_decimal *Item_sum_int::val_decimal(my_decimal *decimal_value) {
   return val_decimal_from_int(decimal_value);
 }
 
-bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_num::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   set_nullable(false);
 
@@ -1507,22 +1507,22 @@ bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
   // Set this value before calling resolve_type()
   null_value = true;
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   fixed = true;
   return false;
 }
 
-bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_bit::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
 
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -1530,11 +1530,11 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
       return true;
   }
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   fixed = true;
   return false;
@@ -1821,14 +1821,14 @@ bool Item_sum_bit::add() {
   return false;
 }
 
-bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_hybrid::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
   Item *item = args[0];
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   // 'item' can be changed during fix_fields
   if ((!item->fixed && item->fix_fields(thd, args)) ||
@@ -1842,11 +1842,11 @@ bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
   set_nullable(true);
   result_field = nullptr;
   null_value = true;
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   set_data_type_from_item(item->real_item());
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   fixed = true;
   return false;
@@ -4574,14 +4574,14 @@ bool Item_func_group_concat::add() {
   return false;
 }
 
-bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
+bool Item_func_group_concat::fix_fields(THD &thd, Item **ref) {
   if (super::fix_fields(thd, ref)) return true;
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
   set_nullable(true);
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   // Fix fields for select list and ORDER clause
 
@@ -4591,7 +4591,7 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
       return true;
   }
 
-  if (param_type_is_default(thd, 0, -1)) return true;
+  if (param_type_is_default(&thd, 0, -1)) return true;
 
   // Aggregate character set for expression columns (not order columns)
   if (agg_item_charsets_for_string_result(collation, func_name(), args,
@@ -4599,12 +4599,12 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     return true;
 
   result.set_charset(collation.collation);
-  group_concat_max_len = thd->variables.group_concat_max_len;
-  if (thd->variables.group_concat_max_len > UINT_MAX32)
+  group_concat_max_len = thd.variables.group_concat_max_len;
+  if (thd.variables.group_concat_max_len > UINT_MAX32)
     group_concat_max_len = UINT_MAX32;
   else
     group_concat_max_len =
-        static_cast<uint>(thd->variables.group_concat_max_len);
+        static_cast<uint>(thd.variables.group_concat_max_len);
   const uint32 max_chars = group_concat_max_len / collation.collation->mbminlen;
   // Avoid arithmetic overflow
   uint32 max_byte_length = min<uint64>(
@@ -4619,11 +4619,11 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
                                   collation.collation, &offset)) {
     size_t buflen = collation.collation->mbmaxlen * separator->length();
 
-    char *buf = pointer_cast<char *>(thd->alloc(buflen));
+    char *buf = pointer_cast<char *>(thd.alloc(buflen));
     if (buf == nullptr) return true;
 
     String *new_separator =
-        new (thd->mem_root) String(buf, buflen, collation.collation);
+        new (thd.mem_root) String(buf, buflen, collation.collation);
     if (new_separator == nullptr) return true;
 
     uint errors;
@@ -4634,17 +4634,17 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     separator = new_separator;
   }
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   // Create a list with all the non-NULL fields:
-  mem_root_deque<Item *> fields(thd->mem_root);
+  mem_root_deque<Item *> fields(thd.mem_root);
   for (uint i = 0; i < m_field_arg_count; i++) {
     Item *item = args[i];
     fields.push_back(item);
-    if (item->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (item->const_item() && !thd.lex->is_view_context_analysis() &&
         item->is_null()) {
       // "is_null()" may cause error:
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       m_null_resolved = true;
     }
   }
@@ -4656,7 +4656,7 @@ bool Item_func_group_concat::fix_fields(THD *thd, Item **ref) {
     must be recreated during optimization to create tmp table columns.
   */
   if (m_order_arg_count > 0 && !m_null_resolved &&
-      setup_order(*thd, Ref_item_array(args, arg_count), context->table_list,
+      setup_order(thd, Ref_item_array(args, arg_count), context->table_list,
                   &fields, order_array.begin()))
     return true;
 
@@ -4879,10 +4879,10 @@ uint64_t Item_func_group_concat::hash() {
   return hash;
 }
 
-bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
+bool Item_non_framing_wf::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
   /*
     Although group aggregate functions must use Disable_semijoin_flattening
@@ -4896,9 +4896,9 @@ bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
       return true;
   }
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
-  if (check_sum_func(*thd, items)) return true;
+  if (check_sum_func(thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5171,7 +5171,7 @@ bool Item_nth_value::check_wf_semantics2(Window_evaluation_requirements *r) {
   return false;
 }
 
-bool Item_ntile::fix_fields(THD *thd, Item **items) {
+bool Item_ntile::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   return false;
@@ -5288,20 +5288,20 @@ bool Item_first_last_value::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
+bool Item_first_last_value::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
   if ((!args[0]->fixed && args[0]->fix_fields(thd, args)) ||
       args[0]->check_cols(1))
     return true;
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   if (setup_first_last()) return true;
 
-  if (check_sum_func(*thd, items)) return true;
+  if (check_sum_func(thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5457,10 +5457,10 @@ bool Item_nth_value::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_nth_value::fix_fields(THD *thd, Item **items) {
+bool Item_nth_value::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -5487,11 +5487,11 @@ bool Item_nth_value::fix_fields(THD *thd, Item **items) {
 
   result_field = nullptr;
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
   if (setup_nth()) return true;
 
-  if (check_sum_func(*thd, items)) return true;
+  if (check_sum_func(thd, items)) return true;
 
   fixed = true;
   return false;
@@ -5716,7 +5716,7 @@ bool Item_lead_lag::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_lead_lag::fix_fields(THD *thd, Item **items) {
+bool Item_lead_lag::fix_fields(THD &thd, Item **items) {
   if (super::fix_fields(thd, items)) return true;
 
   if (setup_lead_lag()) return true;
@@ -5980,15 +5980,15 @@ bool Item_sum_json::check_wf_semantics1(THD *thd, Query_block *select,
   return Item_sum::check_wf_semantics1(thd, select, reqs);
 }
 
-bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_json::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   result_field = nullptr;
 
   if (super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
-  const Condition_context CCT(thd->lex->current_query_block());
+  const Condition_context CCT(thd.lex->current_query_block());
 
   for (uint i = 0; i < arg_count; i++) {
     if ((!args[i]->fixed && args[i]->fix_fields(thd, args + i)) ||
@@ -5996,9 +5996,9 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
       return true;
   }
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   set_nullable(true);
   null_value = true;
@@ -6464,7 +6464,7 @@ Item *Item_sum_json_object::copy_or_same(THD *thd) {
     false on success
 
 */
-bool Item_func_grouping::fix_fields(THD *thd, Item **ref) {
+bool Item_func_grouping::fix_fields(THD &thd, Item **ref) {
   // We do not allow GROUPING by position. However GROUP BY allows
   // it for now.
   Item **arg, **arg_end;
@@ -6477,7 +6477,7 @@ bool Item_func_grouping::fix_fields(THD *thd, Item **ref) {
 
   if (Item_func::fix_fields(thd, ref)) return true;
 
-  m_query_block = thd->lex->current_query_block();
+  m_query_block = thd.lex->current_query_block();
 
   // Make GROUPING function dependent upon all tables (prevents const-ness)
   used_tables_cache |= m_query_block->all_tables_map();
@@ -6741,22 +6741,22 @@ std::unique_ptr<gis::Geometrycollection> filtergeometries(
 }
 }  // namespace
 
-bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
+bool Item_sum_collect::fix_fields(THD &thd, Item **ref) {
   assert(!fixed);
   result_field = nullptr;
 
   if (Super::fix_fields(thd, ref)) return true; /* purecov: inspected */
 
-  if (init_sum_func_check(*thd)) return true;
+  if (init_sum_func_check(thd)) return true;
 
   assert(arg_count == 1);
   if ((!args[0]->fixed && args[0]->fix_fields(thd, args)) ||
       args[0]->check_cols(1))
     return true;
 
-  if (resolve_type(*thd)) return true;
+  if (resolve_type(thd)) return true;
 
-  if (check_sum_func(*thd, ref)) return true;
+  if (check_sum_func(thd, ref)) return true;
 
   set_nullable(true);
   null_value = true;

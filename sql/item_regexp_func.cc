@@ -123,15 +123,15 @@ bool Item_func_regexp::resolve_type(THD &thd) {
   return agg_arg_charsets_for_comparison(collation, args, 2);
 }
 
-bool Item_func_regexp::fix_fields(THD *thd, Item **arguments) {
+bool Item_func_regexp::fix_fields(THD &thd, Item **arguments) {
   if (Item_func::fix_fields(thd, arguments)) return true;
 
-  m_facade = make_unique_destroy_only<regexp::Regexp_facade>(thd->mem_root);
+  m_facade = make_unique_destroy_only<regexp::Regexp_facade>(thd.mem_root);
 
   fixed = true;
 
   // There may be errors evaluating arguments.
-  return thd->is_error();
+  return thd.is_error();
 }
 
 void Item_func_regexp::cleanup() {
@@ -156,7 +156,7 @@ bool Item_func_regexp::set_pattern() {
   return m_facade->SetPattern(pattern(), icu_flags);
 }
 
-bool Item_func_regexp_instr::fix_fields(THD *thd, Item **arguments) {
+bool Item_func_regexp_instr::fix_fields(THD &thd, Item **arguments) {
   if (Item_func_regexp::fix_fields(thd, arguments)) return true;
 
   const int the_index = retopt_arg_pos();

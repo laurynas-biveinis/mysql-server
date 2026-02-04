@@ -2110,7 +2110,7 @@ bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  if (item->fix_fields(thd, (Item **)nullptr) ||
+  if (item->fix_fields(*thd, (Item **)nullptr) ||
       ((context->table_list = save_list), false) || (!item->const_item())) {
     context->table_list = save_list;
     thd->where = save_where;

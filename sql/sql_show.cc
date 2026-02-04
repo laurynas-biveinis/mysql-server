@@ -1408,7 +1408,7 @@ void mysqld_list_fields(THD &thd, Table_ref *table_list, const char *wild) {
       if (table_list->is_view()) {
         item = new Item_ident_for_show(field, table_list->db,
                                        table_list->table_name);
-        (void)item->fix_fields(&thd, nullptr);
+        (void)item->fix_fields(thd, nullptr);
       } else {
         item = new Item_field(field);
       }
@@ -5345,7 +5345,7 @@ bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list) {
       Field_translator *end = table_list->field_translation_end;
       for (transl = table_list->field_translation; transl < end; transl++) {
         if (!transl->item->fixed &&
-            transl->item->fix_fields(&thd, &transl->item))
+            transl->item->fix_fields(thd, &transl->item))
           return true;
       }
 
@@ -5362,7 +5362,7 @@ bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list) {
     for (Item *item : sel->visible_fields()) {
       transl->item = item;
       transl->name = item->item_name.ptr();
-      if (!item->fixed && item->fix_fields(&thd, &transl->item)) {
+      if (!item->fixed && item->fix_fields(thd, &transl->item)) {
         return true;
       }
       ++transl;

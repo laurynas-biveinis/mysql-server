@@ -538,7 +538,7 @@ static int send_variant_2_list(MEM_ROOT *mem_root, Protocol *protocol,
 
 static unique_ptr_destroy_only<RowIterator> prepare_simple_query_block(
     THD &thd, Item *cond, TABLE *table) {
-  if (!cond->fixed) cond->fix_fields(&thd, &cond);  // can never fail
+  if (!cond->fixed) cond->fix_fields(thd, &cond);  // can never fail
 
   unique_ptr_destroy_only<RowIterator> table_scan_iterator =
       NewIterator<TableScanIterator>(thd, thd.mem_root, table,

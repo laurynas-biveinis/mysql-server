@@ -2066,7 +2066,7 @@ bool check_key_in_view(THD &thd, Table_ref *view, const Table_ref *table_ref) {
     Access_bitmask want_privilege_saved = thd.want_privilege;
     thd.want_privilege = 0;
     for (Field_translator *fld = trans; fld < end_of_trans; fld++) {
-      if (!fld->item->fixed && fld->item->fix_fields(&thd, &fld->item))
+      if (!fld->item->fixed && fld->item->fix_fields(thd, &fld->item))
         return true; /* purecov: inspected */
     }
     thd.mark_used_columns = save_mark_used_columns;

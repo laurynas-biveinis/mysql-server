@@ -126,7 +126,7 @@ class Item_str_func : public Item_func {
   }
   enum Item_result result_type() const override { return STRING_RESULT; }
   void left_right_max_length(THD &thd);
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &thd) override {
     if (param_type_is_default(&thd, 0, -1)) return true;
     return false;
@@ -784,7 +784,7 @@ class Item_func_make_set final : public Item_str_func {
       : Item_str_func(pos, opt_list) {}
 
   String *val_str(String *str) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &) override;
   const char *func_name() const override { return "make_set"; }
 

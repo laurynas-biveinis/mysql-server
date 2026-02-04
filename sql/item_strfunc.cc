@@ -171,13 +171,13 @@ String *Item_str_func::val_str_from_val_str_ascii(String *str, String *str2) {
   return str2;
 }
 
-bool Item_str_func::fix_fields(THD *thd, Item **ref) {
+bool Item_str_func::fix_fields(THD &thd, Item **ref) {
   bool res = Item_func::fix_fields(thd, ref);
   /*
     In Item_str_func::check_well_formed_result() we may set null_value
     flag on the same condition as in test() below.
   */
-  set_nullable(is_nullable() || thd->is_strict_mode());
+  set_nullable(is_nullable() || thd.is_strict_mode());
   return res;
 }
 
@@ -2472,7 +2472,7 @@ String *Item_func_elt::val_str(String *str) {
   return result;
 }
 
-bool Item_func_make_set::fix_fields(THD *thd, Item **ref) {
+bool Item_func_make_set::fix_fields(THD &thd, Item **ref) {
   return Item_func::fix_fields(thd, ref);
 }
 

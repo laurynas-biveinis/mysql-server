@@ -352,7 +352,7 @@ bool Window::setup_range_expressions(THD &thd) {
           auto **left_args = new (thd.mem_root) Item *(nr);
           auto **right_args = new (thd.mem_root) Item *(cmp_arg);
           if (!cmp_arg->fixed) {
-            if (cmp_arg->fix_fields(&thd, right_args)) {
+            if (cmp_arg->fix_fields(thd, right_args)) {
               return true;
             }
           }
@@ -717,7 +717,7 @@ bool Window::resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
       return true;
     }
 
-    if (!oi->fixed && oi->fix_fields(&thd, order->item)) return true;
+    if (!oi->fixed && oi->fix_fields(thd, order->item)) return true;
     oi = *order->item;  // fix_fields() may have changed *order->item
 
     /*
@@ -799,7 +799,7 @@ bool Window::check_constant_bound(THD &thd, PT_border *border) {
            ((!(*border_ptr)->fixed || (*border_ptr)->basic_const_item()) &&
             m_frame->m_query_expression == WFU_ROWS));
 
-    if (!(*border_ptr)->fixed && (*border_ptr)->fix_fields(&thd, border_ptr))
+    if (!(*border_ptr)->fixed && (*border_ptr)->fix_fields(thd, border_ptr))
       return true;
 
     if (!(*border_ptr)->const_for_execution() ||  // allow dyn. arg

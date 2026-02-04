@@ -655,7 +655,7 @@ class Item_sum : public Item_func {
   /// @todo delete this when we no longer support temporary transformations
   Item **get_arg_ptr(uint i) { return &args[i]; }
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
 
   /**
     Signal to the function that its arguments may have changed,
@@ -970,7 +970,7 @@ class Item_sum_num : public Item_sum {
 
   Item_sum_num(Item *item_par) : Item_sum(item_par), is_evaluated(false) {}
 
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   longlong val_int() override {
     assert(fixed);
     return llrint_with_overflow_check(val_real()); /* Real as default */
@@ -1267,7 +1267,7 @@ class Item_sum_json : public Item_sum {
 
  public:
   ~Item_sum_json() override;
-  bool fix_fields(THD *thd, Item **pItem) override;
+  bool fix_fields(THD &thd, Item **pItem) override;
   Item_result result_type() const override { return STRING_RESULT; }
 
   bool do_itemize(Parse_context *pc, Item **res) override;
@@ -1691,7 +1691,7 @@ class Item_sum_hybrid : public Item_sum {
         m_saved_last_value_at(0) {}
 
  public:
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   void clear() override;
   void update_after_wf_arguments_changed(THD *thd) override;
   bool split_sum_func(THD *thd, Ref_item_array ref_item_array,
@@ -1880,7 +1880,7 @@ class Item_sum_bit : public Item_sum {
   void reset_field() override;
   void update_field() override;
   bool resolve_type(THD &) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override {
     bits = reset_bits;
     // At end of one execution of statement, free buffer to reclaim memory:
@@ -1988,15 +1988,15 @@ class Item_udf_sum : public Item_sum {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return udf.name(); }
-  bool fix_fields(THD *thd, Item **ref) override {
+  bool fix_fields(THD &thd, Item **ref) override {
     assert(!fixed);
 
-    if (init_sum_func_check(*thd)) return true;
+    if (init_sum_func_check(thd)) return true;
 
     fixed = true;
-    if (udf.fix_fields(thd, this, this->arg_count, this->args)) return true;
+    if (udf.fix_fields(&thd, this, this->arg_count, this->args)) return true;
 
-    return check_sum_func(*thd, ref);
+    return check_sum_func(thd, ref);
   }
   enum Sumfunctype sum_func() const override { return UDF_SUM_FUNC; }
 
@@ -2215,7 +2215,7 @@ class Item_func_group_concat final : public Item_sum {
   bool add() override;
   void reset_field() override { assert(0); }   // not used
   void update_field() override { assert(0); }  // not used
-  bool fix_fields(THD *, Item **) override;
+  bool fix_fields(THD &, Item **) override;
   bool setup(THD *thd) override;
   void make_unique() override;
   double val_real() override;
@@ -2298,7 +2298,7 @@ class Item_non_framing_wf : public Item_sum {
     return false;
   }
 
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
 
   bool framing() const override { return false; }
 };
@@ -2483,7 +2483,7 @@ class Item_ntile : public Item_non_framing_wf {
     return false;
   }
 
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
 
   longlong val_int() override;
   double val_real() override;
@@ -2541,7 +2541,7 @@ class Item_lead_lag final : public Item_non_framing_wf {
   enum Sumfunctype sum_func() const override { return LEAD_LAG_FUNC; }
 
   bool resolve_type(THD &thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
   TYPELIB *get_typelib() const override;
   void update_after_wf_arguments_changed(THD *thd) override;
   void clear() override;
@@ -2620,7 +2620,7 @@ class Item_first_last_value : public Item_sum {
   enum Sumfunctype sum_func() const override { return FIRST_LAST_VALUE_FUNC; }
 
   bool resolve_type(THD &thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
   void update_after_wf_arguments_changed(THD *thd) override;
   void clear() override;
   bool check_wf_semantics1(THD *thd, Query_block *select,
@@ -2688,7 +2688,7 @@ class Item_nth_value : public Item_sum {
   enum Sumfunctype sum_func() const override { return NTH_VALUE_FUNC; }
 
   bool resolve_type(THD &thd) override;
-  bool fix_fields(THD *thd, Item **items) override;
+  bool fix_fields(THD &thd, Item **items) override;
   void update_after_wf_arguments_changed(THD *thd) override;
   bool setup_nth();
   void clear() override;
@@ -2747,7 +2747,7 @@ class Item_func_grouping : public Item_int_func {
   enum Functype functype() const override { return GROUPING_FUNC; }
   longlong val_int() override;
   bool aggregate_check_group(uchar *arg) override;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool aggregate_check_distinct(uchar *arg) override;
   bool check_args_found_in_group_by() const;
@@ -2905,7 +2905,7 @@ class Item_sum_collect : public Item_sum {
     return aggr ? false : true;
   }
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   /*
      We need to override check_wf_semantics1 because it reports an error when
      with_distinct is set.

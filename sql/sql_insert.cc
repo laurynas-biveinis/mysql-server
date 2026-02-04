@@ -894,7 +894,7 @@ static bool check_view_insertability(THD &thd, Table_ref *view,
       This fix_fields() call is necessary for execution of prepared statements.
       When repeated preparation is eliminated the call can be deleted.
     */
-    if (!trans->item->fixed && trans->item->fix_fields(&thd, &trans->item))
+    if (!trans->item->fixed && trans->item->fix_fields(thd, &trans->item))
       return true; /* purecov: inspected */
 
     // Extract the underlying base table column, if there is one
@@ -941,7 +941,7 @@ static bool fix_join_cond_for_insert(THD &thd, Table_ref *tr) {
   if (tr->join_cond() && !tr->join_cond()->fixed) {
     const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
 
-    if (tr->join_cond()->fix_fields(&thd, nullptr))
+    if (tr->join_cond()->fix_fields(thd, nullptr))
       return true; /* purecov: inspected */
   }
 
@@ -1654,7 +1654,7 @@ bool Sql_cmd_insert_base::resolve_values_table_columns(THD &thd) {
 
     // We are specifically fixing fields for references in update clauses.
     thd.lex->in_update_value_clause = true;
-    if (item->fix_fields(&thd, nullptr)) return true;
+    if (item->fix_fields(thd, nullptr)) return true;
     thd.lex->in_update_value_clause = false;
 
     ++field_translation;

@@ -157,7 +157,7 @@ class Item_subselect : public Item_result_field {
   void reset_value_assigned() { m_value_assigned = false; }
   enum Type type() const override;
   bool is_null() override { return update_null_value() || null_value; }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   virtual bool exec(THD *thd);
@@ -286,7 +286,7 @@ class Item_singlerow_subselect : public Item_subselect {
   Item_singlerow_subselect(const POS &pos, Query_block *query_block);
   Item_singlerow_subselect() : Item_subselect() {}
 
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   Subquery_type subquery_type() const override { return SCALAR_SUBQUERY; }
   bool create_row(const mem_root_deque<Item *> &item_list, Item_cache **row,
@@ -563,7 +563,7 @@ class Item_exists_subselect : public Item_subselect {
   }
   bool allow_table_subquery_transform() const;
   bool use_anti_join_transform() const;
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   longlong val_int() override;
   double val_real() override;
   String *val_str(String *) override;

@@ -132,7 +132,7 @@ class Item_row : public Item {
     illegal_method_call("val_datetime");
     return true;
   }
-  bool fix_fields(THD *thd, Item **ref) override;
+  bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   bool propagate_type(THD *thd, const Type_properties &type) override;

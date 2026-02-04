@@ -69,7 +69,7 @@ TEST_F(ItemLikeTest, TestOne) {
       new Item_string(STRING_WITH_LEN(needle), &my_charset_latin1);
   Item_func_like *item_BM =
       new Item_func_like(it_haystack, it_needle, it_escape);
-  EXPECT_FALSE(item_BM->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_BM->fix_fields(*thd(), nullptr));
   EXPECT_EQ(1, item_BM->val_int());
 }
 
@@ -187,7 +187,7 @@ TEST_P(ItemLikeTestP, MoreNeedlesTest) {
 
   Item_func_like *item_BM =
       new Item_func_like(it_haystack, it_needle, it_escape);
-  EXPECT_FALSE(item_BM->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_BM->fix_fields(*thd(), nullptr));
   EXPECT_EQ(1, item_BM->val_int());
 }
 
@@ -274,7 +274,7 @@ TEST_P(ItemFalseLikeTestP, FalseNeedlesTest) {
 
   Item_func_like *item_BM =
       new Item_func_like(it_haystack, it_needle, it_escape);
-  EXPECT_FALSE(item_BM->fix_fields(thd(), nullptr));
+  EXPECT_FALSE(item_BM->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, item_BM->val_int());
 }
 

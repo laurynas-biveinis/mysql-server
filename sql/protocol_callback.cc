@@ -526,7 +526,7 @@ bool Protocol_callback::set_variables_from_parameters(
       Item_func_set_user_var is not fixed after construction,
       call fix_fields().
     */
-    if (suv->fix_fields(&thd, nullptr)) return true;
+    if (suv->fix_fields(thd, nullptr)) return true;
 
     if (suv->check(false)) return true;
 

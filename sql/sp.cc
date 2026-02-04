@@ -2902,7 +2902,7 @@ Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr) {
   const Prepared_stmt_arena_holder ps_arena_holder(&thd);
   const Prepare_error_tracker tracker(&thd);
 
-  if ((*it_addr)->fix_fields(&thd, it_addr) || (*it_addr)->check_cols(1)) {
+  if ((*it_addr)->fix_fields(thd, it_addr) || (*it_addr)->check_cols(1)) {
     DBUG_PRINT("info", ("fix_fields() failed"));
     return nullptr;
   }

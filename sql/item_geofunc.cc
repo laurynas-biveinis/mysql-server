@@ -1866,13 +1866,13 @@ bool Item_func_geomfromgeojson::check_argument_valid_integer(Item *argument) {
 }
 
 /// Do type checking on all provided arguments.
-bool Item_func_geomfromgeojson::fix_fields(THD *thd, Item **ref) {
+bool Item_func_geomfromgeojson::fix_fields(THD &thd, Item **ref) {
   if (Item_geometry_func::fix_fields(thd, ref)) return true;
 
   switch (arg_count) {
     case 3: {
       // Validate SRID argument
-      if (args[2]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
+      if (args[2]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
       if (!check_argument_valid_integer(args[2])) {
         my_error(ER_INCORRECT_TYPE, MYF(0), "SRID", func_name());
         return true;
@@ -1881,7 +1881,7 @@ bool Item_func_geomfromgeojson::fix_fields(THD *thd, Item **ref) {
       [[fallthrough]];
     case 2: {
       // Validate options argument
-      if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
+      if (args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
       if (!check_argument_valid_integer(args[1])) {
         my_error(ER_INCORRECT_TYPE, MYF(0), "options", func_name());
         return true;
@@ -1893,7 +1893,7 @@ bool Item_func_geomfromgeojson::fix_fields(THD *thd, Item **ref) {
         Validate GeoJSON argument type. We do not allow binary data as GeoJSON
         argument.
       */
-      if (args[0]->propagate_type(thd, MYSQL_TYPE_JSON)) return true;
+      if (args[0]->propagate_type(&thd, MYSQL_TYPE_JSON)) return true;
       const bool is_binary_charset =
           (args[0]->collation.collation == &my_charset_bin);
       switch (args[0]->data_type()) {
@@ -2496,7 +2496,7 @@ bool Item_func_as_geojson::parse_maxdecimaldigits_argument() {
 
   Sets m_nullable to the correct value.
 */
-bool Item_func_as_geojson::fix_fields(THD *thd, Item **ref) {
+bool Item_func_as_geojson::fix_fields(THD &thd, Item **ref) {
   if (Item_json_func::fix_fields(thd, ref)) return true;
 
   /*
@@ -2506,7 +2506,7 @@ bool Item_func_as_geojson::fix_fields(THD *thd, Item **ref) {
   set_nullable(true);
 
   // Check if the geometry argument is considered as a geometry type.
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
 
   if (!is_item_geometry_type(args[0])) {
     my_error(ER_INCORRECT_TYPE, MYF(0), "geometry", func_name());
@@ -2514,7 +2514,7 @@ bool Item_func_as_geojson::fix_fields(THD *thd, Item **ref) {
   }
 
   if (arg_count > 1) {
-    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (!Item_func_geomfromgeojson::check_argument_valid_integer(args[1])) {
       my_error(ER_INCORRECT_TYPE, MYF(0), "max decimal digits", func_name());
       return true;
@@ -2522,7 +2522,7 @@ bool Item_func_as_geojson::fix_fields(THD *thd, Item **ref) {
   }
 
   if (arg_count > 2) {
-    if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(&thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
     if (!Item_func_geomfromgeojson::check_argument_valid_integer(args[2])) {
       my_error(ER_INCORRECT_TYPE, MYF(0), "options", func_name());
       return true;
@@ -2750,13 +2750,13 @@ bool Item_func_geohash::resolve_type(THD &) {
   Here we check for valid types. We have to accept geometry of any type,
   and determine if it's really a POINT in val_str().
 */
-bool Item_func_geohash::fix_fields(THD *thd, Item **ref) {
+bool Item_func_geohash::fix_fields(THD &thd, Item **ref) {
   if (Item_str_func::fix_fields(thd, ref)) return true;
 
   int geohash_length_arg_index;
   if (arg_count == 2) {
-    if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
-    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
+    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
 
     /*
       First argument expected to be a point and second argument is expected
@@ -2770,7 +2770,7 @@ bool Item_func_geohash::fix_fields(THD *thd, Item **ref) {
       return true;
     }
   } else if (arg_count == 3) {
-    if (param_type_is_default(thd, 0, 3, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(&thd, 0, 3, MYSQL_TYPE_LONGLONG)) return true;
     /*
       First argument is expected to be longitude, second argument is expected
       to be latitude and third argument is expected to be geohash
@@ -2898,7 +2898,7 @@ bool Item_func_latlongfromgeohash::resolve_type(THD &thd) {
   return Item_real_func::resolve_type(thd);
 }
 
-bool Item_func_latlongfromgeohash::fix_fields(THD *thd, Item **ref) {
+bool Item_func_latlongfromgeohash::fix_fields(THD &thd, Item **ref) {
   if (Item_real_func::fix_fields(thd, ref)) return true;
 
   set_nullable(args[0]->is_nullable());
@@ -4272,7 +4272,7 @@ String *Item_func_point::val_str(String *str) {
 }
 
 /// This will check if arguments passed (geohash and SRID) are of valid types.
-bool Item_func_pointfromgeohash::fix_fields(THD *thd, Item **ref) {
+bool Item_func_pointfromgeohash::fix_fields(THD &thd, Item **ref) {
   if (Item_geometry_func::fix_fields(thd, ref)) return true;
 
   set_nullable(args[0]->is_nullable() || args[1]->is_nullable());

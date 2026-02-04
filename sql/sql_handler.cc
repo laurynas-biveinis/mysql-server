@@ -556,7 +556,7 @@ retry:
     const Column_privilege_tracker column_privilege(&thd, 0);
 
     if (table->query_id != thd.query_id) cond->cleanup();  // File was reopened
-    if ((!cond->fixed && cond->fix_fields(&thd, &cond)) || cond->check_cols(1))
+    if ((!cond->fixed && cond->fix_fields(thd, &cond)) || cond->check_cols(1))
       goto err;
   }
 
@@ -690,7 +690,7 @@ retry:
           Item *item = *it_ke;
           my_bitmap_map *old_map;
           // 'item' can be changed by fix_fields() call
-          if ((!item->fixed && item->fix_fields(&thd, &*it_ke)) ||
+          if ((!item->fixed && item->fix_fields(thd, &*it_ke)) ||
               (item = *it_ke)->check_cols(1))
             goto err;
           if (item->used_tables() & ~RAND_TABLE_BIT) {

@@ -241,7 +241,7 @@ bool Table_function_json::do_init_args() {
   assert(!is_source_parsed);
 
   Item *dummy = source;
-  if (source->fix_fields(current_thd, &dummy)) return true;
+  if (source->fix_fields(*current_thd, &dummy)) return true;
 
   /*
     For the default type of '?', two choices make sense: VARCHAR and JSON. The

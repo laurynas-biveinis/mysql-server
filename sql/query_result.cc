@@ -1038,7 +1038,7 @@ bool Query_dumpvar::send_data(THD &thd, const mem_root_deque<Item *> &items) {
         return true;
     } else {
       Item_func_set_user_var *suv = new Item_func_set_user_var(mv->name, item);
-      if (suv->fix_fields(&thd, nullptr)) return true;
+      if (suv->fix_fields(thd, nullptr)) return true;
       suv->save_item_result(item);
       if (suv->update()) return true;
       /*

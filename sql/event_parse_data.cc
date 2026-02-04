@@ -152,7 +152,7 @@ bool Event_parse_data::check_dates(THD &thd,
 /// Resolves an item and checks that it returns a single column.
 static bool ResolveScalarItem(THD &thd, Item **item) {
   if (!(*item)->fixed) {
-    if ((*item)->fix_fields(&thd, item)) {
+    if ((*item)->fix_fields(thd, item)) {
       return true;
     }
   }

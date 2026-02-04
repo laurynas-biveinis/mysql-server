@@ -2656,7 +2656,7 @@ bool Query_result_explain_into_var::send_data(
   assert(items.size() == 1);
   Item_func_set_user_var *suv = new Item_func_set_user_var(
       Name_string(m_variable_name.data(), m_variable_name.length()), items[0]);
-  if (suv->fix_fields(&thd, nullptr)) return true;
+  if (suv->fix_fields(thd, nullptr)) return true;
   suv->save_item_result(items[0]);
   if (suv->update()) return true;
   return false;

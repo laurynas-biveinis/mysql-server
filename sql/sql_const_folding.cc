@@ -1121,7 +1121,7 @@ static bool fold_or_simplify(THD &thd, Item *ref_or_field,
     }
   }
 
-  if (i == nullptr || i->fix_fields(&thd, retcond)) return true;
+  if (i == nullptr || i->fix_fields(thd, retcond)) return true;
   thd.change_item_tree(retcond, i);
   *cond_value = Item::COND_OK;
   return false;
@@ -1230,7 +1230,7 @@ static bool adjust_cmp_op(THD &thd, Item_func *func, bool left_has_field,
   else
     return false;
 
-  if (new_cmp == nullptr || new_cmp->fix_fields(&thd, &new_cmp)) return true;
+  if (new_cmp == nullptr || new_cmp->fix_fields(thd, &new_cmp)) return true;
   thd.change_item_tree(retcond, new_cmp);
   return false;
 }
@@ -1253,7 +1253,7 @@ static bool simplify_to_equal(THD &thd, Item *ref_or_field, Item *c,
                               Item **retcond, Item::cond_result *cond_value) {
   Item *eq = new (thd.mem_root) Item_func_eq(ref_or_field, c);
   if (eq == nullptr) return true;
-  if (eq->fix_fields(&thd, &eq)) return true;
+  if (eq->fix_fields(thd, &eq)) return true;
   thd.change_item_tree(retcond, eq);
   *cond_value = Item::COND_OK;
   return false;
@@ -1409,7 +1409,7 @@ bool fold_condition(THD &thd, Item *cond, Item **retcond,
     }
     auto cond_alias = down_cast<Item_bool_func2 *>(cond);
     if (ignore_unknown) cond_alias->apply_is_true();
-    if (cond->fix_fields(&thd, &cond)) return true;
+    if (cond->fix_fields(thd, &cond)) return true;
     func_type = cond_alias->functype();
     thd.change_item_tree(retcond, cond);
     args = cond_alias->arguments();

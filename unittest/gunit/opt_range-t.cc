@@ -154,7 +154,7 @@ class OptRangeTest : public ::testing::Test {
   T *new_item(Field *field, int value) {
     T *item = new T(new Item_field(field), new Item_int(value));
     Item *item_base = item;
-    item->fix_fields(thd(), &item_base);
+    item->fix_fields(*thd(), &item_base);
     return item;
   }
 
@@ -338,14 +338,14 @@ Item_func *OptRangeTest::create_item(Item_func::Functype type, Field *fld,
       return result;
   }
   Item *itm = static_cast<Item *>(result);
-  result->fix_fields(thd(), &itm);
+  result->fix_fields(*thd(), &itm);
   return result;
 }
 
 Item_func_xor *OptRangeTest::create_xor_item(Item *item1, Item *item2) {
   Item_func_xor *xor_item = new Item_func_xor(item1, item2);
   Item *itm = static_cast<Item *>(xor_item);
-  xor_item->fix_fields(thd(), &itm);
+  xor_item->fix_fields(*thd(), &itm);
   return xor_item;
 }
 
@@ -1654,7 +1654,7 @@ TEST_F(OptRangeTest, RowConstructorIn2) {
 
   // ... and resolve it.
   Item *item = cond;
-  cond->fix_fields(thd(), &item);
+  cond->fix_fields(*thd(), &item);
 
   SEL_TREE *sel_tree = get_mm_tree(*thd(), m_opt_param, 0, 0, m_current_table,
                                    /*remove_jump_scans=*/true, cond);
@@ -1685,7 +1685,7 @@ TEST_F(OptRangeTest, RowConstructorIn3) {
 
   // ... and resolve it.
   Item *item = cond;
-  cond->fix_fields(thd(), &item);
+  cond->fix_fields(*thd(), &item);
 
   SEL_TREE *sel_tree = get_mm_tree(*thd(), m_opt_param, 0, 0, m_current_table,
                                    /*remove_jump_scans=*/true, cond);

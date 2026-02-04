@@ -1861,11 +1861,11 @@ bool Item::is_blob_field() const {
 Item_sp_variable::Item_sp_variable(const Name_string sp_var_name)
     : m_name(sp_var_name) {}
 
-bool Item_sp_variable::fix_fields(THD *thd, Item **) {
-  if (sp_inl::needs_stored_function_inlining(*thd)) {
+bool Item_sp_variable::fix_fields(THD &thd, Item **) {
+  if (sp_inl::needs_stored_function_inlining(thd)) {
     std::string err_reason{"Cannot inline stored function variable"};
     err_reason.append(" [").append(m_name.ptr()).append("].");
-    sp_inl::report_stored_function_inlining_error(*thd, nullptr, err_reason);
+    sp_inl::report_stored_function_inlining_error(thd, nullptr, err_reason);
     return true;
   }
 
@@ -2168,7 +2168,7 @@ bool Item_name_const::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_name_const::fix_fields(THD *thd, Item **) {
+bool Item_name_const::fix_fields(THD &thd, Item **) {
   char buf[128];
   String *tmp;
   String s(buf, sizeof(buf), &my_charset_bin);
@@ -2962,7 +2962,7 @@ void Item_ident_for_show::make_field(Send_field *tmp_field) {
   tmp_field->field = false;
 }
 
-bool Item_ident_for_show::fix_fields(THD *, Item **) {
+bool Item_ident_for_show::fix_fields(THD &, Item **) {
   set_nullable(field->is_nullable());
   decimals = field->decimals();
   unsigned_flag = field->is_flag_set(UNSIGNED_FLAG);
@@ -4017,7 +4017,7 @@ bool Item_param::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_param::fix_fields(THD *, Item **) {
+bool Item_param::fix_fields(THD &, Item **) {
   assert(!fixed);
   if (param_state() == NO_VALUE) {
     // Parameter has no value, set data type from context
@@ -5321,7 +5321,7 @@ void Item_param::make_field(Send_field *field) {
   Functions to convert item to field (for send_result_set_metadata)
 */
 
-bool Item::fix_fields(THD *, Item **) {
+bool Item::fix_fields(THD &, Item **) {
   assert(is_contextualized());
 
   // We do not check fields which are fixed during construction
@@ -5797,7 +5797,7 @@ bool Item_field::fix_outer_field(THD &thd, Field **base_field,
         if (rf == nullptr) return true;
         rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
-        if (rf->fix_fields(&thd, nullptr)) return true;
+        if (rf->fix_fields(thd, nullptr)) return true;
       }
       /*
         A column reference is resolved to a nest level that is outer or
@@ -5843,7 +5843,7 @@ bool Item_field::fix_outer_field(THD &thd, Field **base_field,
         if (rf == nullptr) return true;
         rf->in_sum_func = thd.lex->in_sum_func;
         *ref_field = rf;
-        if (rf->fix_fields(&thd, nullptr)) return true;
+        if (rf->fix_fields(thd, nullptr)) return true;
       }
 
       if (thd.lex->in_sum_func != nullptr &&
@@ -5935,7 +5935,7 @@ bool Item_field::fix_outer_field(THD &thd, Field **base_field,
       during fix_fields() => we can use rf after fix_fields()
     */
     assert(!rf->fixed);  // Assured by Item_ref()
-    if (rf->fix_fields(&thd, pointer_cast<Item **>(ref_field)) ||
+    if (rf->fix_fields(thd, pointer_cast<Item **>(ref_field)) ||
         rf->check_cols(1)) {
       return true;
     }
@@ -6091,15 +6091,15 @@ bool is_null_on_empty_table(THD &thd, Item_field *i) {
   @returns false on success, true on error
 */
 
-bool Item_field::fix_fields(THD *thd, Item **reference) {
+bool Item_field::fix_fields(THD &thd, Item **reference) {
   assert(!fixed);
   Field *base_field = nullptr;
   Item_ident *ref_field = nullptr;
 
-  Query_block *qb = thd->lex->current_query_block();
+  Query_block *qb = thd.lex->current_query_block();
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      &thd, context->view_error_handler, context->view_error_handler_arg);
 
   if (m_table_ref != nullptr) {
     // This is a cloned field (used during condition pushdown to derived
@@ -6130,7 +6130,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     // 't1.col1' must be resolved with respect to the outer SELECT's context,
     // and treated as an outer reference after inlining.
     bool complete;
-    if (fix_outer_field(*thd, &base_field, &ref_field, &complete)) {
+    if (fix_outer_field(thd, &base_field, &ref_field, &complete)) {
       return true;
     }
     if (complete && ref_field != nullptr) {
@@ -6141,10 +6141,10 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
 
   Find_field_result result;
   int report_error =
-      thd->lex->use_only_table_context ? REPORT_ALL_ERRORS : REPORT_NON_UNIQUE;
-  if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
+      thd.lex->use_only_table_context ? REPORT_ALL_ERRORS : REPORT_NON_UNIQUE;
+  if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                            context->last_name_resolution_table, report_error,
-                           any_privileges ? 0 : thd->want_privilege, &result,
+                           any_privileges ? 0 : thd.want_privilege, &result,
                            &base_field, &ref_field))
     return true;
   if (result == FIELD_NOT_FOUND) {
@@ -6153,7 +6153,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       uint counter;
       enum_resolution_type resolution;
       Item **res;
-      if (find_item_in_list(*thd, this, &qb->fields, &res, &counter,
+      if (find_item_in_list(thd, this, &qb->fields, &res, &counter,
                             &resolution)) {
         return true;
       }
@@ -6176,7 +6176,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
 
           // The found column may be an outer reference
           if (item_field->depended_from)
-            mark_as_dependent(*thd, item_field->depended_from,
+            mark_as_dependent(thd, item_field->depended_from,
                               context->query_block, this, this);
 
           return false;
@@ -6194,7 +6194,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
           if (resolution == RESOLVED_AGAINST_ALIAS) {
             res = &qb->base_ref_items[counter];
 
-            if ((*res)->has_wf() && thd->lex->deny_window_function(qb)) {
+            if ((*res)->has_wf() && thd.lex->deny_window_function(qb)) {
               // SELECT wf() AS x .. ORDER BY grouped-aggregate-function(..x..)
               my_error(ER_WINDOW_INVALID_WINDOW_FUNC_ALIAS_USE, MYF(0),
                        field_name);
@@ -6216,7 +6216,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       }
     }
     bool complete;
-    if (fix_outer_field(*thd, &base_field, &ref_field, &complete)) {
+    if (fix_outer_field(thd, &base_field, &ref_field, &complete)) {
       return true;
     }
     assert(!(base_field != nullptr && ref_field != nullptr));
@@ -6243,16 +6243,16 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     Even if a view reference is found, the level is still the query block
     associated with the context of the current item:
   */
-  if (thd->lex->in_sum_func &&
-      thd->lex->in_sum_func->base_query_block->nest_level ==
+  if (thd.lex->in_sum_func &&
+      thd.lex->in_sum_func->base_query_block->nest_level ==
           context->query_block->nest_level)
-    thd->lex->in_sum_func->max_aggr_level =
-        max(thd->lex->in_sum_func->max_aggr_level,
+    thd.lex->in_sum_func->max_aggr_level =
+        max(thd.lex->in_sum_func->max_aggr_level,
             int8(context->query_block->nest_level));
 
   // If this is a view column reference, returned item is completely resolved:
   if (ref_field != nullptr) {
-    if (is_null_on_empty_table(*thd, this)) {
+    if (is_null_on_empty_table(thd, this)) {
       ref_field->set_nullable(true);
       if (ref_field->real_item()->type() == Item::FIELD_ITEM) {
         // See below for explanation.
@@ -6271,7 +6271,7 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
       This field is either hidden by the storage engine or SQL layer. In
       either case, report column "not found" error.
     */
-    my_error(ER_BAD_FIELD_ERROR, MYF(0), base_field->field_name, thd->where);
+    my_error(ER_BAD_FIELD_ERROR, MYF(0), base_field->field_name, thd.where);
     return true;
   }
 
@@ -6282,19 +6282,19 @@ bool Item_field::fix_fields(THD *thd, Item **reference) {
     const char *db_name = m_table_ref->get_db_name();
     const char *table_name = m_table_ref->get_table_name();
     assert(field->table == m_table_ref->table);
-    have_privileges = get_column_grant(*thd, &m_table_ref->grant, db_name,
+    have_privileges = get_column_grant(thd, &m_table_ref->grant, db_name,
                                        table_name, field_name) &
                       VIEW_ANY_ACL;
     if (!have_privileges) {
       my_error(ER_COLUMNACCESS_DENIED_ERROR, MYF(0), "ANY",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, field_name,
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, field_name,
                table_name);
       return true;
     }
   }
   fixed = true;
-  if (is_null_on_empty_table(*thd, this)) {
+  if (is_null_on_empty_table(thd, this)) {
     set_nullable(true);
 
     // The Item is now nullable, but the underlying field still isn't,
@@ -8559,17 +8559,17 @@ bool Item_ref::clean_up_after_removal(uchar *arg) {
   @returns false on success, true on error
 */
 
-bool Item_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_ref::fix_fields(THD &thd, Item **reference) {
   DBUG_TRACE;
   assert(!fixed);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      &thd, context->view_error_handler, context->view_error_handler_arg);
 
   if (m_ref_item == nullptr) {
     Query_block *qb = context->query_block;
-    assert(qb == thd->lex->current_query_block());
-    if (resolve_ref_in_select_and_group(*thd, this, qb, &m_ref_item)) {
+    assert(qb == thd.lex->current_query_block());
+    if (resolve_ref_in_select_and_group(thd, this, qb, &m_ref_item)) {
       return true;  // Some error occurred (e.g. ambiguous names).
     }
     if (m_ref_item == nullptr &&
@@ -8577,13 +8577,13 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       Field *base_field = nullptr;
       Item_ident *ref_field = nullptr;
       Find_field_result result;
-      const int report_error = thd->lex->use_only_table_context
+      const int report_error = thd.lex->use_only_table_context
                                    ? REPORT_ALL_ERRORS
                                    : REPORT_NON_UNIQUE;
 
-      if (find_field_in_tables(*thd, this, context->first_name_resolution_table,
+      if (find_field_in_tables(thd, this, context->first_name_resolution_table,
                                context->last_name_resolution_table,
-                               report_error, thd->want_privilege, &result,
+                               report_error, thd.want_privilege, &result,
                                &base_field, &ref_field)) {
         return true;
       }
@@ -8603,7 +8603,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
         // later will account for the reference from this Item_ref object.
         ref_field->increment_ref_count();
       } else if (result == BASE_FIELD_FOUND) {
-        Item_field *fld = new Item_field(thd, context, base_field);
+        Item_field *fld = new Item_field(&thd, context, base_field);
         if (fld == nullptr) return true;
         m_ref_item = qb->add_hidden_item(fld);
         fld->increment_ref_count();
@@ -8615,7 +8615,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       Name_resolution_context *outer_context = context->outer_context;
       if (outer_context == nullptr) {
         /* The current reference cannot be resolved in this query. */
-        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd->where);
+        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd.where);
         return true;
       }
 
@@ -8655,7 +8655,7 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
         // Search in the SELECT and GROUP lists of this outer query block
         if (select_alias_referencable(place) && table_name == nullptr &&
             outer_context->resolve_in_select_list) {
-          if (resolve_ref_in_select_and_group(*thd, this, select, &m_ref_item)) {
+          if (resolve_ref_in_select_and_group(thd, this, select, &m_ref_item)) {
             return true;  // Some error occurred (e.g. ambiguous names).
           }
           if (m_ref_item != nullptr) {
@@ -8691,15 +8691,15 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
           Find_field_result result;
           Item_ident *ref_field = nullptr;
           if (find_field_in_tables(
-                  *thd, this, outer_context->first_name_resolution_table,
+                  thd, this, outer_context->first_name_resolution_table,
                   outer_context->last_name_resolution_table, REPORT_NON_UNIQUE,
-                  thd->want_privilege, &result, &base_field, &ref_field))
+                  thd.want_privilege, &result, &base_field, &ref_field))
             return true;
           if (result == VIEW_FIELD_FOUND) {
             assert(ref_field != nullptr);
             cur_query_expression->accumulate_used_tables(
                 ref_field->used_tables());
-            mark_as_dependent(*thd, last_checked_context->query_block,
+            mark_as_dependent(thd, last_checked_context->query_block,
                               context->query_block, this, ref_field);
 
             // View reference found, substitute it for "this" Item and quit:
@@ -8723,44 +8723,44 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
       } while (outer_context != nullptr);
 
       if (base_field != nullptr) {
-        Item_field *fld = new Item_field(thd, context, base_field);
+        Item_field *fld = new Item_field(&thd, context, base_field);
         if (fld == nullptr) return true;
 
         *reference = fld;
-        mark_as_dependent(*thd, last_checked_context->query_block,
+        mark_as_dependent(thd, last_checked_context->query_block,
                           context->query_block, this, fld);
         /*
           A reference is resolved to a nest level that's outer or the same as
           the nest level of the enclosing set function : adjust the value of
           max_aggr_level for the function if it's needed.
         */
-        if (thd->lex->in_sum_func &&
-            thd->lex->in_sum_func->base_query_block->nest_level >=
+        if (thd.lex->in_sum_func &&
+            thd.lex->in_sum_func->base_query_block->nest_level >=
                 last_checked_context->query_block->nest_level)
-          thd->lex->in_sum_func->max_aggr_level =
-              max(thd->lex->in_sum_func->max_aggr_level,
+          thd.lex->in_sum_func->max_aggr_level =
+              max(thd.lex->in_sum_func->max_aggr_level,
                   int8(last_checked_context->query_block->nest_level));
         return false;
       }
       if (m_ref_item == nullptr) {
         /* The item was not a table field and not a reference */
-        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd->where);
+        my_error(ER_BAD_FIELD_ERROR, MYF(0), this->full_name(), thd.where);
         return true;
       }
       /* Should be checked in resolve_ref_in_select_and_group(). */
       assert(ref_item()->fixed);
-      mark_as_dependent(*thd, last_checked_context->query_block,
+      mark_as_dependent(thd, last_checked_context->query_block,
                         context->query_block, this, this);
       /*
         A reference is resolved to a nest level that's outer or the same as
         the nest level of the enclosing set function : adjust the value of
         max_aggr_level for the function if it's needed.
       */
-      if (thd->lex->in_sum_func &&
-          thd->lex->in_sum_func->base_query_block->nest_level >=
+      if (thd.lex->in_sum_func &&
+          thd.lex->in_sum_func->base_query_block->nest_level >=
               last_checked_context->query_block->nest_level)
-        thd->lex->in_sum_func->max_aggr_level =
-            max(thd->lex->in_sum_func->max_aggr_level,
+        thd.lex->in_sum_func->max_aggr_level =
+            max(thd.lex->in_sum_func->max_aggr_level,
                 int8(last_checked_context->query_block->nest_level));
     }
   }
@@ -8784,8 +8784,8 @@ bool Item_ref::fix_fields(THD *thd, Item **reference) {
     happens before aggregation.
   */
   bool is_having_or_qualify =
-      (thd->lex->current_query_block()->having_fix_field ||
-       thd->lex->current_query_block()->resolve_place ==
+      (thd.lex->current_query_block()->having_fix_field ||
+       thd.lex->current_query_block()->resolve_place ==
            Query_block::RESOLVE_QUALIFY);
   if ((ref_item()->has_aggregation() && !is_having_or_qualify) ||  // 1
       walk(&Item::has_aggregate_ref_in_group_by,                   // 2
@@ -9066,7 +9066,7 @@ bool Item_ref::collect_item_field_or_ref_processor(uchar *arg) {
     true    Error
 */
 
-bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_view_ref::fix_fields(THD &thd, Item **reference) {
   assert(ref_item() != nullptr);  // view field reference must be defined
 
   // ref_item()->check_cols() will be made in Item_ref::fix_fields
@@ -9075,7 +9075,7 @@ bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
       Underlying Item_field objects may be shared. Make sure that the use
       is marked regardless of how many ref items that point to this field.
     */
-    Mark_field mf(thd->mark_used_columns);
+    Mark_field mf(thd.mark_used_columns);
     ref_item()->walk(&Item::mark_field_in_map, enum_walk::POSTFIX,
                      pointer_cast<uchar *>(&mf));
   } else {
@@ -9114,7 +9114,7 @@ bool Item_view_ref::fix_fields(THD *thd, Item **reference) {
   @returns true if error
 */
 
-bool Item_outer_ref::fix_fields(THD *thd, Item **reference) {
+bool Item_outer_ref::fix_fields(THD &thd, Item **reference) {
   /* outer_ref->check_cols() will be made in Item_ref::fix_fields */
   if (ref_item() != nullptr && !ref_item()->fixed &&
       ref_item()->fix_fields(thd, reference)) {
@@ -9376,11 +9376,11 @@ bool Item_default_value::eq(const Item *item) const {
          down_cast<const Item_default_value *>(item)->arg->eq(arg);
 }
 
-bool Item_default_value::fix_fields(THD *thd, Item **) {
+bool Item_default_value::fix_fields(THD &thd, Item **) {
   assert(!fixed);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      &thd, context->view_error_handler, context->view_error_handler_arg);
   if (arg == nullptr) {
     fixed = true;
     return false;
@@ -9407,7 +9407,7 @@ bool Item_default_value::fix_fields(THD *thd, Item **) {
     return true;
   }
 
-  Field *const def_field = field_arg->field->clone(thd->mem_root);
+  Field *const def_field = field_arg->field->clone(thd.mem_root);
   if (def_field == nullptr) return true;
 
   def_field->move_field_offset(def_field->table->default_values_offset());
@@ -9514,7 +9514,7 @@ bool Item_insert_value::eq(const Item *item) const {
          (down_cast<const Item_insert_value *>(item))->arg->eq(arg);
 }
 
-bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
+bool Item_insert_value::fix_fields(THD &thd, Item **reference) {
   assert(!fixed);
   // Argument must be resolved from first table
   if (!arg->fixed) {
@@ -9533,9 +9533,9 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
 
   Item_field *field_arg = down_cast<Item_field *>(arg);
 
-  if (thd->lex->in_update_value_clause &&
+  if (thd.lex->in_update_value_clause &&
       field_arg->field->table->insert_values) {
-    Field *def_field = field_arg->field->clone(thd->mem_root);
+    Field *def_field = field_arg->field->clone(thd.mem_root);
     if (def_field == nullptr) return true;
 
     def_field->move_field_offset((ptrdiff_t)(def_field->table->insert_values -
@@ -9554,7 +9554,7 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
          def_field->type() == MYSQL_TYPE_VECTOR ||
          def_field->type() == MYSQL_TYPE_GEOMETRY)) {
       try {
-        thd->lex->insert_values_map(field_arg, def_field);
+        thd.lex->insert_values_map(field_arg, def_field);
       } catch (std::bad_alloc const &) {
         my_error(ER_STD_BAD_ALLOC_ERROR, MYF(0), "", "fix_fields");
         return true;
@@ -9570,7 +9570,7 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
     // The VALUES function is deprecated.
     if (m_is_values_function)
       push_deprecated_warn(
-          thd, "VALUES function",
+          &thd, "VALUES function",
           "an alias (INSERT INTO ... VALUES (...) AS alias) and replace "
           "VALUES(col) in the ON DUPLICATE KEY UPDATE clause with alias.col");
   } else {
@@ -9587,11 +9587,11 @@ bool Item_insert_value::fix_fields(THD *thd, Item **reference) {
     // probably meant something else. In that case, suggest an alternative
     // syntax which doesn't always return NULL.
     assert(m_is_values_function);
-    if (thd->lex->in_update_value_clause) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-                   ER_THD(thd, ER_WARN_DEPRECATED_VALUES_FUNCTION_ALWAYS_NULL));
+    if (thd.lex->in_update_value_clause) {
+      push_warning(&thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+                   ER_THD(&thd, ER_WARN_DEPRECATED_VALUES_FUNCTION_ALWAYS_NULL));
     } else {
-      push_deprecated_warn_no_replacement(thd, "VALUES function");
+      push_deprecated_warn_no_replacement(&thd, "VALUES function");
     }
   }
   return false;
@@ -9687,7 +9687,7 @@ bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
   if (!fixed) {
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
-    if (fix_fields(thd, nullptr)) return true;
+    if (fix_fields(*thd, nullptr)) return true;
   } else {
     if (walk(&Item::check_column_privileges, enum_walk::PREFIX,
              pointer_cast<uchar *>(thd)))
@@ -9707,7 +9707,7 @@ bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
   return err_code < 0;
 }
 
-bool Item_trigger_field::fix_fields(THD *thd, Item **) {
+bool Item_trigger_field::fix_fields(THD &thd, Item **) {
   /*
     Since trigger is object tightly associated with TABLE object most
     of its set up can be performed during trigger loading i.e. trigger
@@ -9726,9 +9726,9 @@ bool Item_trigger_field::fix_fields(THD *thd, Item **) {
 
     if (table_grants) {
       if (check_grant_column(
-              *thd, table_grants, triggers->get_subject_table()->s->db.str,
+              thd, table_grants, triggers->get_subject_table()->s->db.str,
               triggers->get_subject_table()->s->table_name.str, field_name,
-              strlen(field_name), thd->security_context(), want_privilege))
+              strlen(field_name), thd.security_context(), want_privilege))
         return true;
     }
 

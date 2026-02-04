@@ -149,7 +149,7 @@ bool Sql_cmd_call::prepare_inner(THD &thd) {
           : spvar->mode == sp_variable::MODE_OUT ? UPDATE_ACL
                                                  : SELECT_ACL | UPDATE_ACL);
     }
-    if ((!arg->fixed && arg->fix_fields(&thd, &arg)) || arg->check_cols(1))
+    if ((!arg->fixed && arg->fix_fields(thd, &arg)) || arg->check_cols(1))
       return true; /* purecov: inspected */
     if (arg->data_type() == MYSQL_TYPE_INVALID) {
       switch (Item::type_to_result(spvar->type)) {

@@ -1927,7 +1927,7 @@ bool Query_result_update::prepare(THD &thd, const mem_root_deque<Item *> &,
     if (tr->check_option) {
       // Resolving may be needed for subsequent executions
       if (!tr->check_option->fixed &&
-          tr->check_option->fix_fields(&thd, nullptr))
+          tr->check_option->fix_fields(thd, nullptr))
         return true; /* purecov: inspected */
       /*
         Do not do cross-predicate column substitution in CHECK OPTION. Imagine

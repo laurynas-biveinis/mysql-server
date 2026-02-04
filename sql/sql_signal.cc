@@ -268,7 +268,7 @@ int Sql_cmd_common_signal::eval_signal_informations(THD &thd,
     set = m_set_signal_information->m_item[i];
     if (set) {
       if (!set->fixed) {
-        if (set->fix_fields(&thd, &set)) goto end;
+        if (set->fix_fields(thd, &set)) goto end;
         if (set->propagate_type(&thd)) return true;
         m_set_signal_information->m_item[i] = set;
       }

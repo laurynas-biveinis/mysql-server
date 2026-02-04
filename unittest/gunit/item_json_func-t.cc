@@ -103,7 +103,7 @@ static void do_partial_update(Item_json_func *func, Field_json *field,
   const auto table = field->table;
 
   if (!func->fixed) {
-    EXPECT_FALSE(func->fix_fields(table->in_use, nullptr));
+    EXPECT_FALSE(func->fix_fields(*table->in_use, nullptr));
     EXPECT_TRUE(func->supports_partial_update(field));
     func->mark_for_partial_update(field);
   }
@@ -723,7 +723,7 @@ static void BM_JsonSearch(size_t num_iterations) {
   Item *itf = new Item_field(&field);
   auto search = new Item_func_json_search(
       table.in_use, itf, new_item_string("all"), new_item_string("Apple"));
-  EXPECT_FALSE(search->fix_fields(table.in_use, nullptr));
+  EXPECT_FALSE(search->fix_fields(*table.in_use, nullptr));
 
   StartBenchmarkTiming();
 
@@ -772,7 +772,7 @@ static void BM_JsonSearch_Wildcard(size_t num_iterations) {
   args.push_back(new_item_string("$**.key4"));
 
   auto search = new Item_func_json_search(table.in_use, &args);
-  EXPECT_FALSE(search->fix_fields(table.in_use, nullptr));
+  EXPECT_FALSE(search->fix_fields(*table.in_use, nullptr));
 
   StartBenchmarkTiming();
 
