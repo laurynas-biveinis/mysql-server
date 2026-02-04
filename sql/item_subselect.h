@@ -165,7 +165,7 @@ class Item_subselect : public Item_result_field {
   table_map not_null_tables() const override { return 0; }
   /// @returns used tables for subquery (excluding any left-hand expression)
   table_map subquery_used_tables() const { return m_subquery_used_tables; }
-  Item *get_tmp_table_item(THD *thd) override;
+  Item *get_tmp_table_item(THD &thd) override;
   void update_used_tables() override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;

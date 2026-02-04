@@ -926,7 +926,7 @@ void Item_func::signal_invalid_argument_for_log() {
   null_value = true;
 }
 
-Item *Item_func::get_tmp_table_item(THD *thd) {
+Item *Item_func::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -940,11 +940,11 @@ Item *Item_func::get_tmp_table_item(THD *thd) {
   */
   if (!has_aggregation() && !has_wf() &&
       !(const_for_execution() &&
-        evaluate_during_optimization(this, thd->lex->current_query_block()))) {
+        evaluate_during_optimization(this, thd.lex->current_query_block()))) {
     Item *result = new Item_field(result_field);
     return result;
   }
-  Item *result = copy_or_same(*thd);
+  Item *result = copy_or_same(thd);
   return result;
 }
 

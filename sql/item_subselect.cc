@@ -864,15 +864,15 @@ bool Item_in_subselect::exec(THD *thd) {
 
 Item::Type Item_subselect::type() const { return SUBQUERY_ITEM; }
 
-Item *Item_subselect::get_tmp_table_item(THD *thd_arg) {
+Item *Item_subselect::get_tmp_table_item(THD &thd_arg) {
   DBUG_TRACE;
   if (!has_aggregation() && !(const_for_execution() &&
                               evaluate_during_optimization(
-                                  this, thd_arg->lex->current_query_block()))) {
+                                  this, thd_arg.lex->current_query_block()))) {
     Item *result = new Item_field(result_field);
     return result;
   }
-  Item *result = copy_or_same(*thd_arg);
+  Item *result = copy_or_same(thd_arg);
   return result;
 }
 

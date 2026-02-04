@@ -4477,7 +4477,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
     if (item->has_aggregation() && item->type() != Item::SUM_FUNC_ITEM)
       new_item = item;
     else if (item->type() == Item::FIELD_ITEM)
-      new_item = item->get_tmp_table_item(&thd);
+      new_item = item->get_tmp_table_item(thd);
     else if (item->type() == Item::FUNC_ITEM &&
              down_cast<Item_func *>(item)->functype() ==
                  Item_func::SUSERVAR_FUNC &&
@@ -4571,7 +4571,7 @@ bool replace_contents_of_rollup_wrappers_with_tmp_fields(THD &thd,
         assert(group_rollup_item != nullptr);
         auto *const new_item = new Item_rollup_group_item(
             rollup_item->min_rollup_level(),
-            group_rollup_item->inner_item()->get_tmp_table_item(&thd));
+            group_rollup_item->inner_item()->get_tmp_table_item(thd));
         if (new_item == nullptr ||
             select->join->rollup_group_items.push_back(new_item)) {
           return {ReplaceResult::ERROR, nullptr};
@@ -4697,7 +4697,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
           down_cast<Item_rollup_group_item *>(item);
 
       rollup_item->inner_item()->set_result_field(item->get_result_field());
-      new_item = rollup_item->inner_item()->get_tmp_table_item(&thd);
+      new_item = rollup_item->inner_item()->get_tmp_table_item(thd);
 
       Item_rollup_group_item *group_rollup_item =
           find_rollup_item_in_group_list(rollup_item, select);
@@ -4736,7 +4736,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
       new_item = item->copy_or_same(thd);
       if (new_item == nullptr) return true;
     } else {
-      new_item = item->get_tmp_table_item(&thd);
+      new_item = item->get_tmp_table_item(thd);
       if (new_item == nullptr) return true;
     }
 

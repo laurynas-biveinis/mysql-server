@@ -3503,9 +3503,9 @@ void Item_ident::fix_after_pullout(Query_block *parent_query_block,
   }
 }
 
-Item *Item_field::get_tmp_table_item(THD *thd) {
+Item *Item_field::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
-  Item_field *new_item = new Item_field(thd, this);
+  Item_field *new_item = new Item_field(&thd, this);
   if (new_item == nullptr) return nullptr; /* purecov: inspected */
 
   new_item->field = new_item->result_field;
@@ -9015,7 +9015,7 @@ void Item_ref::make_field(Send_field *field) {
   if (real_item()->type() != Item::FIELD_ITEM) field->db_name = "";
 }
 
-Item *Item_ref::get_tmp_table_item(THD *thd) {
+Item *Item_ref::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
   if (!result_field) {
     Item *result = ref_item()->get_tmp_table_item(thd);
