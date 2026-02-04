@@ -3544,7 +3544,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
                  "SUPER or REPLICATION_SLAVE_ADMIN");
         goto error;
       }
-      res = change_master_cmd(&thd);
+      res = change_master_cmd(thd);
       break;
     }
     case SQLCOM_START_GROUP_REPLICATION: {
@@ -3707,7 +3707,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
     }
 
     case SQLCOM_REPLICA_START: {
-      res = start_slave_cmd(&thd);
+      res = start_slave_cmd(thd);
       break;
     }
     case SQLCOM_REPLICA_STOP: {
@@ -3730,7 +3730,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         goto error;
       }
 
-      res = stop_slave_cmd(&thd);
+      res = stop_slave_cmd(thd);
       break;
     }
     case SQLCOM_RENAME_TABLE: {

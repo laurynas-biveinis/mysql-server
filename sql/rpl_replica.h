@@ -430,9 +430,9 @@ class ReplicaInitializer {
 #define SLAVE_FORCE_ALL 4
 
 /* @todo: see if you can change to int */
-bool start_slave_cmd(THD *thd);
-bool stop_slave_cmd(THD *thd);
-bool change_master_cmd(THD *thd);
+bool start_slave_cmd(THD &thd);
+bool stop_slave_cmd(THD &thd);
+bool change_master_cmd(THD &thd);
 int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs = false);
 bool reset_slave_cmd(THD *thd);

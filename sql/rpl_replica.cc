@@ -731,18 +731,18 @@ int stop_slave(THD *thd) {
   @retval      false      ok
   @retval      true       not ok.
 */
-bool start_slave_cmd(THD *thd) {
+bool start_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = true; /* default, an error */
 
-  DEBUG_SYNC(thd, "begin_start_replica");
+  DEBUG_SYNC(&thd, "begin_start_replica");
 
   channel_map.wrlock();
 
-  DEBUG_SYNC(thd, "after_locking_channel_map_in_start_replica");
+  DEBUG_SYNC(&thd, "after_locking_channel_map_in_start_replica");
 
   if (!is_slave_configured()) {
     my_error(ER_REPLICA_CONFIGURATION, MYF(0));
@@ -759,7 +759,7 @@ bool start_slave_cmd(THD *thd) {
       goto err;
     }
 
-    res = start_slave(thd);
+    res = start_slave(&thd);
   } else {
     mi = channel_map.get_mi(lex->mi.channel);
 
@@ -776,15 +776,15 @@ bool start_slave_cmd(THD *thd) {
     */
     if (mi &&
         channel_map.is_group_replication_channel_name(mi->get_channel()) &&
-        ((!thd->lex->replica_thd_opt ||
-          (thd->lex->replica_thd_opt & REPLICA_IO)) ||
+        ((!thd.lex->replica_thd_opt ||
+          (thd.lex->replica_thd_opt & REPLICA_IO)) ||
          (!(channel_map.is_group_replication_applier_channel_name(
               mi->get_channel())) &&
-          (thd->lex->replica_thd_opt & REPLICA_SQL)))) {
+          (thd.lex->replica_thd_opt & REPLICA_SQL)))) {
       const char *command = "START REPLICA FOR CHANNEL";
-      if (thd->lex->replica_thd_opt & REPLICA_IO)
+      if (thd.lex->replica_thd_opt & REPLICA_IO)
         command = "START REPLICA IO_THREAD FOR CHANNEL";
-      else if (thd->lex->replica_thd_opt & REPLICA_SQL)
+      else if (thd.lex->replica_thd_opt & REPLICA_SQL)
         command = "START REPLICA SQL_THREAD FOR CHANNEL";
 
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0), command,
@@ -808,12 +808,12 @@ bool start_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                        thd->lex->replica_thd_opt, mi, true);
+      res = start_slave(&thd, &thd.lex->replica_connection, &thd.lex->mi,
+                        thd.lex->replica_thd_opt, mi, true);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
 
-    if (!res) my_ok(*thd);
+    if (!res) my_ok(thd);
   }
 err:
   channel_map.unlock();
@@ -830,12 +830,12 @@ err:
   @retval        false       ok
   @retval        true        not ok.
 */
-bool stop_slave_cmd(THD *thd) {
+bool stop_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
   bool push_temp_table_warning = true;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = true; /*default, an error */
 
   channel_map.rdlock();
@@ -846,11 +846,11 @@ bool stop_slave_cmd(THD *thd) {
     return true;
   }
 
-  MDL_lock_guard backup_sentry{thd};
+  MDL_lock_guard backup_sentry{&thd};
   /* During provisioning we stop replica after acquiring backup lock. */
   if (!Clone_handler::is_provisioning() &&
-      (!thd->lex->replica_thd_opt ||
-       (thd->lex->replica_thd_opt & REPLICA_SQL))) {
+      (!thd.lex->replica_thd_opt ||
+       (thd.lex->replica_thd_opt & REPLICA_SQL))) {
     if (backup_sentry.lock(MDL_key::BACKUP_LOCK, MDL_INTENTION_EXCLUSIVE)) {
       my_error(ER_RPL_CANT_STOP_REPLICA_WHILE_LOCKED_BACKUP, MYF(0));
       channel_map.unlock();
@@ -859,7 +859,7 @@ bool stop_slave_cmd(THD *thd) {
   }
 
   if (!lex->mi.for_channel)
-    res = stop_slave(thd);
+    res = stop_slave(&thd);
   else {
     mi = channel_map.get_mi(lex->mi.channel);
 
@@ -876,15 +876,15 @@ bool stop_slave_cmd(THD *thd) {
     */
     if (mi &&
         channel_map.is_group_replication_channel_name(mi->get_channel()) &&
-        ((!thd->lex->replica_thd_opt ||
-          (thd->lex->replica_thd_opt & REPLICA_IO)) ||
+        ((!thd.lex->replica_thd_opt ||
+          (thd.lex->replica_thd_opt & REPLICA_IO)) ||
          (!(channel_map.is_group_replication_applier_channel_name(
               mi->get_channel())) &&
-          (thd->lex->replica_thd_opt & REPLICA_SQL)))) {
+          (thd.lex->replica_thd_opt & REPLICA_SQL)))) {
       const char *command = "STOP REPLICA FOR CHANNEL";
-      if (thd->lex->replica_thd_opt & REPLICA_IO)
+      if (thd.lex->replica_thd_opt & REPLICA_IO)
         command = "STOP REPLICA IO_THREAD FOR CHANNEL";
-      else if (thd->lex->replica_thd_opt & REPLICA_SQL)
+      else if (thd.lex->replica_thd_opt & REPLICA_SQL)
         command = "STOP REPLICA SQL_THREAD FOR CHANNEL";
 
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0), command,
@@ -910,7 +910,7 @@ bool stop_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = stop_slave(thd, mi, true /*net report */, true /*for_one_channel*/,
+      res = stop_slave(&thd, mi, true /*net report */, true /*for_one_channel*/,
                        &push_temp_table_warning);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
@@ -919,7 +919,7 @@ bool stop_slave_cmd(THD *thd) {
   channel_map.unlock();
 
   DBUG_EXECUTE_IF("stop_replica_dont_release_backup_lock", {
-    rpl_replica_debug_point(DBUG_RPL_S_STOP_SLAVE_BACKUP_LOCK, thd);
+    rpl_replica_debug_point(DBUG_RPL_S_STOP_SLAVE_BACKUP_LOCK, &thd);
   });
 
   return res;
@@ -10956,11 +10956,11 @@ static bool is_invalid_change_master_for_group_replication_applier(
   @retval           true       fail
   @retval           false      success.
 */
-bool change_master_cmd(THD *thd) {
+bool change_master_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   bool res = false;
   bool replication_replica_enabled{false};
 
@@ -10979,7 +10979,7 @@ bool change_master_cmd(THD *thd) {
       If the chosen name is for group_replication_applier channel we allow the
       channel creation based on the check as to which field is being updated.
     */
-    LEX_SOURCE_INFO *lex_mi = &thd->lex->mi;
+    auto *lex_mi = &thd.lex->mi;
     if (is_invalid_change_master_for_group_replication_applier(lex_mi)) {
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0),
                "CHANGE REPLICATION SOURCE with the given parameters",
@@ -11005,7 +11005,7 @@ bool change_master_cmd(THD *thd) {
   // If the channel being used is group_replication_recovery we allow the
   // channel creation based on the check as to which field is being updated.
   if (channel_map.is_group_replication_recovery_channel_name(lex->mi.channel)) {
-    LEX_SOURCE_INFO *lex_mi = &thd->lex->mi;
+    auto *lex_mi = &thd.lex->mi;
     if (is_invalid_change_master_for_group_replication_recovery(lex_mi)) {
       my_error(ER_REPLICA_CHANNEL_OPERATION_NOT_ALLOWED, MYF(0),
                "CHANGE REPLICATION SOURCE with the given parameters",
@@ -11037,7 +11037,7 @@ bool change_master_cmd(THD *thd) {
   if (mi) {
     bool configure_filters = !Master_info::is_configured(mi);
 
-    if (!(res = change_master(thd, mi, &thd->lex->mi))) {
+    if (!(res = change_master(&thd, mi, &thd.lex->mi))) {
       /*
         If the channel was just created or not configured before this
         "CHANGE REPLICATION SOURCE", we need to configure rpl_filter for it.
@@ -11048,7 +11048,7 @@ bool change_master_cmd(THD *thd) {
           goto err;
       }
 
-      my_ok(*thd);
+      my_ok(thd);
     }
   } else {
     /*
