@@ -651,7 +651,7 @@ class Item_sum : public Item_func {
   bool init_sum_func_check(THD &thd);
   bool check_sum_func(THD &thd, Item **ref);
 
-  Item *set_arg(THD *thd, uint i, Item *new_val) override;
+  Item *set_arg(THD &thd, uint i, Item *new_val) override;
   /// @todo delete this when we no longer support temporary transformations
   Item **get_arg_ptr(uint i) { return &args[i]; }
 
@@ -2837,7 +2837,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
   // functions to a later stage in the query processing.
   Item *get_arg(uint i) override { return master()->get_arg(i); }
   const Item *get_arg(uint i) const override { return master()->get_arg(i); }
-  Item *set_arg(THD *thd, uint i, Item *new_val) override {
+  Item *set_arg(THD &thd, uint i, Item *new_val) override {
     Item *ret = nullptr;
     for (int j = 0; j < m_num_levels; ++j) {
       ret = child(j)->set_arg(thd, i, new_val);

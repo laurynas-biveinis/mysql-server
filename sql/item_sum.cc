@@ -886,8 +886,8 @@ void Item_sum::add_used_tables_for_aggr_func() {
   if (const_for_execution()) used_tables_cache |= RAND_TABLE_BIT;
 }
 
-Item *Item_sum::set_arg(THD *thd, uint i, Item *new_val) {
-  thd->change_item_tree(args + i, new_val);
+Item *Item_sum::set_arg(THD &thd, uint i, Item *new_val) {
+  thd.change_item_tree(args + i, new_val);
   return new_val;
 }
 

@@ -503,7 +503,7 @@ class Item_func : public Item_result_field {
 
   /// Get the i'th argument of the function that this object represents.
   virtual const Item *get_arg(uint i) const { return args[i]; }
-  virtual Item *set_arg(THD *, uint, Item *) {
+  virtual Item *set_arg(THD &, uint, Item *) {
     assert(0);
     return nullptr;
   }

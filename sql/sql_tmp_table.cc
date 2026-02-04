@@ -1126,7 +1126,7 @@ TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
             string_total_length += new_field->pack_length();
           }
 
-          arg = sum_item->set_arg(&thd, i,
+          arg = sum_item->set_arg(thd, i,
                                   new (thd.mem_root) Item_field(new_field));
 
           if (!new_field->is_flag_set(NOT_NULL_FLAG)) {
