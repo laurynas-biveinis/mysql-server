@@ -303,7 +303,7 @@ void Item_subselect::accumulate_condition(Item *item) {
     m_subquery_used_tables |= INNER_TABLE_BIT;
 }
 
-void Item_subselect::create_iterators(THD *thd) {
+void Item_subselect::create_iterators(THD &thd) {
   if (indexsubquery_engine != nullptr) {
     indexsubquery_engine->create_iterators(thd);
   }
@@ -3782,12 +3782,12 @@ bool subselect_hash_sj_engine::setup(
   return false;
 }
 
-void subselect_hash_sj_engine::create_iterators(THD *thd) {
+void subselect_hash_sj_engine::create_iterators(THD &thd) {
   if (m_query_expr->root_access_path() == nullptr) {
     m_root_access_path =
-        NewZeroRowsAccessPath(*thd, "Not optimized, outer query is empty");
+        NewZeroRowsAccessPath(thd, "Not optimized, outer query is empty");
     m_iterator =
-        CreateIteratorFromAccessPath(*thd, m_root_access_path, /*join=*/nullptr,
+        CreateIteratorFromAccessPath(thd, m_root_access_path, /*join=*/nullptr,
                                      /*eligible_for_batch_mode=*/true);
     return;
   }
@@ -3803,21 +3803,21 @@ void subselect_hash_sj_engine::create_iterators(THD *thd) {
   // JT_REF_OR_NULL are always transformed with IN-to-EXISTS, and thus,
   // their artificial HAVING rejects NULL values.
   assert(type != JT_REF_OR_NULL);
-  AccessPath *path = NewRefAccessPath(*thd, table, &ref,
-                                      /*use_order=*/false, /*reverse=*/false,
-                                      /*count_examined_rows=*/false);
+  auto *path = NewRefAccessPath(thd, table, &ref,
+                                /*use_order=*/false, /*reverse=*/false,
+                                /*count_examined_rows=*/false);
 
   if (type == JT_EQ_REF && (m_cond != nullptr || m_having != nullptr)) {
-    path = NewLimitOffsetAccessPath(*thd, path, /*limit=*/1, /*offset=*/0,
+    path = NewLimitOffsetAccessPath(thd, path, /*limit=*/1, /*offset=*/0,
                                     /*count_all_rows=*/false,
                                     /* reject_multiple_rows=*/false,
                                     /*send_records_override=*/nullptr);
   }
   if (m_cond != nullptr) {
-    path = NewFilterAccessPath(*thd, path, m_cond);
+    path = NewFilterAccessPath(thd, path, m_cond);
   }
   if (m_having != nullptr) {
-    path = NewFilterAccessPath(*thd, path, m_having);
+    path = NewFilterAccessPath(thd, path, m_having);
   }
 
   /*
@@ -3830,19 +3830,19 @@ void subselect_hash_sj_engine::create_iterators(THD *thd) {
   table_ref->set_derived_query_expression(m_query_expr);
   if (table_ref->is_table_function()) {
     path = NewMaterializedTableFunctionAccessPath(
-        *thd, table, table_ref->table_function, path);
+        thd, table, table_ref->table_function, path);
   } else {
     path = GetAccessPathForDerivedTable(
-        thd, table_ref, table, /*rematerialize=*/false,
+        &thd, table_ref, table, /*rematerialize=*/false,
         /*invalidators=*/nullptr, /*need_rowid=*/false, path);
   }
 
   m_root_access_path = path;
-  JOIN *join = m_query_expr->is_set_operation()
+  auto *join = m_query_expr->is_set_operation()
                    ? nullptr
                    : m_query_expr->first_query_block()->join;
-  m_query_expr->finalize(*thd);
-  m_iterator = CreateIteratorFromAccessPath(*thd, path, join,
+  m_query_expr->finalize(thd);
+  m_iterator = CreateIteratorFromAccessPath(thd, path, join,
                                             /*eligible_for_batch_mode=*/true);
 
   // The query expression is not supposed to be executed by itself now.

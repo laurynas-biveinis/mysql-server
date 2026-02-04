@@ -615,7 +615,7 @@ bool Query_expression::optimize(THD &thd, TABLE *materialize_destination,
     // TODO(sgunders): See if we can do away with the engine concept
     // altogether, now that there's much less execution logic in them.
     assert(!unfinished_materialization());
-    item->create_iterators(&thd);
+    item->create_iterators(thd);
     if (m_root_access_path == nullptr) {
       return false;
     }

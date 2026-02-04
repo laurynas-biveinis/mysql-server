@@ -108,7 +108,7 @@ class Item_subselect : public Item_result_field {
   const Index_lookup &index_lookup() const;
   join_type get_join_type() const;
 
-  void create_iterators(THD *thd);
+  void create_iterators(THD &thd);
   virtual AccessPath *root_access_path() const { return nullptr; }
 
   enum Subquery_type {
@@ -883,7 +883,7 @@ class subselect_indexsubquery_engine {
   virtual void print(const THD *thd, String *str, enum_query_type query_type);
   virtual enum_engine_type engine_type() const { return INDEXSUBQUERY_ENGINE; }
   virtual void cleanup() {}
-  virtual void create_iterators(THD *) {}
+  virtual void create_iterators(THD &) {}
 };
 
 /*
@@ -947,7 +947,7 @@ class subselect_hash_sj_engine final : public subselect_indexsubquery_engine {
   const Index_lookup &index_lookup() const { return ref; }
   enum join_type get_join_type() const { return type; }
   AccessPath *root_access_path() const { return m_root_access_path; }
-  void create_iterators(THD *thd) override;
+  void create_iterators(THD &thd) override;
 };
 
 /**

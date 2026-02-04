@@ -628,7 +628,7 @@ static bool FinalizeMaterializedSubqueries(THD &thd, JOIN *join,
         if (item_subs->finalize_materialization_transform(thd, qb->join)) {
           return true;
         }
-        item_subs->create_iterators(&thd);
+        item_subs->create_iterators(thd);
         return false;
       });
 }
