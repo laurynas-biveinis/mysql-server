@@ -2875,10 +2875,10 @@ class Item_cond_and final : public Item_cond {
   longlong val_int() override;
   uint64_t hash() override { return Item_func::hash(true); }
   const char *func_name() const override { return "and"; }
-  Item *copy_andor_structure(THD *thd) override {
+  Item *copy_andor_structure(THD &thd) override {
     Item_cond_and *item;
-    if ((item = new Item_cond_and(thd, this)))
-      item->copy_andor_arguments(*thd, this);
+    if ((item = new Item_cond_and(&thd, this)))
+      item->copy_andor_arguments(thd, this);
     return item;
   }
   Item *truth_transformer(THD &, Bool_test) override;
@@ -2906,10 +2906,10 @@ class Item_cond_or final : public Item_cond {
   enum Functype functype() const override { return COND_OR_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "or"; }
-  Item *copy_andor_structure(THD *thd) override {
+  Item *copy_andor_structure(THD &thd) override {
     Item_cond_or *item;
-    if ((item = new Item_cond_or(thd, this)))
-      item->copy_andor_arguments(*thd, this);
+    if ((item = new Item_cond_or(&thd, this)))
+      item->copy_andor_arguments(thd, this);
     return item;
   }
   Item *truth_transformer(THD &, Bool_test) override;

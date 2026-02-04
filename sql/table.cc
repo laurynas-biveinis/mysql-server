@@ -4692,7 +4692,7 @@ static bool merge_join_conditions(THD &thd, Table_ref *table, Item **pcond) {
   *pcond = nullptr;
   DBUG_PRINT("info", ("alias: %s", table->alias));
   if (table->join_cond()) {
-    if (!(*pcond = table->join_cond()->copy_andor_structure(&thd)))
+    if (!(*pcond = table->join_cond()->copy_andor_structure(thd)))
       return true; /* purecov: inspected */
   }
   if (!table->nested_join) return false;

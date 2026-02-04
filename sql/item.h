@@ -2631,7 +2631,7 @@ class Item : public Parse_tree_node {
   */
   virtual void no_rows_in_result() {}
   virtual Item *copy_or_same(THD &) { return this; }
-  virtual Item *copy_andor_structure(THD *) { return this; }
+  virtual Item *copy_andor_structure(THD &) { return this; }
   /**
     @returns the "real item" underlying the owner object. Used to strip away
              Item_ref objects.

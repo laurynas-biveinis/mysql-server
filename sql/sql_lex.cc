@@ -4641,7 +4641,7 @@ static bool get_optimizable_join_conditions(
       return true;
     auto *const jc = table->join_cond();
     if (jc && !thd.stmt_arena->is_regular()) {
-      table->set_join_cond_optim(jc->copy_andor_structure(&thd));
+      table->set_join_cond_optim(jc->copy_andor_structure(thd));
       if (!table->join_cond_optim()) return true;
     } else
       table->set_join_cond_optim(jc);
@@ -4675,13 +4675,13 @@ bool Query_block::get_optimizable_conditions(THD &thd, Item **new_where,
   */
   assert(!(join && join->is_optimized()));
   if (m_where_cond && !thd.stmt_arena->is_regular()) {
-    *new_where = m_where_cond->copy_andor_structure(&thd);
+    *new_where = m_where_cond->copy_andor_structure(thd);
     if (!*new_where) return true;
   } else
     *new_where = m_where_cond;
   if (new_having) {
     if (m_having_cond && !thd.stmt_arena->is_regular()) {
-      *new_having = m_having_cond->copy_andor_structure(&thd);
+      *new_having = m_having_cond->copy_andor_structure(thd);
       if (!*new_having) return true;
     } else
       *new_having = m_having_cond;
