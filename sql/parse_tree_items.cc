@@ -86,7 +86,7 @@ static Item *change_truth_value_of_condition(Parse_context *pc, Item *expr,
     expr = make_condition(pc, expr);
     if (expr == nullptr) return nullptr;
   }
-  Item *changed = expr->truth_transformer(pc->thd, truth_test);
+  Item *changed = expr->truth_transformer(*pc->thd, truth_test);
   if (changed != nullptr) return changed;
   if (truth_test == Item::BOOL_NEGATED)
     return new (pc->mem_root) Item_func_not(expr);

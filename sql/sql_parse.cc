@@ -6806,7 +6806,7 @@ Item *all_any_subquery_creator(THD &thd, const POS &pos, Item *left_expr,
     down_cast<Item_subselect *>(item)->set_contextualized();
     thd.add_item(item);
 
-    Item *negated = item->truth_transformer(nullptr, Item::BOOL_NEGATED);
+    Item *negated = item->truth_transformer(thd, Item::BOOL_NEGATED);
     if (negated != nullptr) return negated;
     item = new (thd.mem_root) Item_func_not(item);
   } else {

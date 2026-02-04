@@ -903,7 +903,7 @@ TEST_F(ItemTest, ItemFuncXor) {
   item_xor->print(thd(), &print_buffer, QT_ORDINARY);
   EXPECT_STREQ("(0 xor 1)", print_buffer.c_ptr_safe());
 
-  Item *neg_xor = item_xor->truth_transformer(thd(), Item::BOOL_NEGATED);
+  Item *neg_xor = item_xor->truth_transformer(*thd(), Item::BOOL_NEGATED);
   EXPECT_FALSE(neg_xor->fix_fields(*thd(), nullptr));
   EXPECT_EQ(0, neg_xor->val_int());
   EXPECT_DOUBLE_EQ(0.0, neg_xor->val_real());

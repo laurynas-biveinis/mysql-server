@@ -436,7 +436,7 @@ class Item_func_truth final : public Item_bool_func {
   bool resolve_type(THD &) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
-  Item *truth_transformer(THD *, Bool_test test) override {
+  Item *truth_transformer(THD &, Bool_test test) override {
     truth_test = super::bool_transform[truth_test][test];
     return this;
   }
@@ -742,7 +742,7 @@ class Item_func_comparison : public Item_bool_func2 {
     allowed_arg_cols = 0;  // Fetch this value from first argument
   }
 
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   /**
     @returns a negated (inverted) version of the comparison predicate,
              as if the predicate was prefixed with NOT.
@@ -778,7 +778,7 @@ class Item_func_xor final : public Item_bool_func2 {
   bool do_itemize(Parse_context *pc, Item **res) override;
   longlong val_int() override;
   void apply_is_true() override {}
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   uint64_t hash() override { return Item_func::hash(true); }
   float get_filtering_effect(THD *thd, table_map filter_for_table,
                              table_map read_tables,
@@ -794,7 +794,7 @@ class Item_func_not : public Item_bool_func {
   longlong val_int() override;
   enum Functype functype() const override { return NOT_FUNC; }
   const char *func_name() const override { return "not"; }
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
@@ -1020,7 +1020,7 @@ class Item_func_not_all : public Item_func_not {
   }
   bool empty_underlying_subquery();
 
-  Item *truth_transformer(THD *, Bool_test) override {
+  Item *truth_transformer(THD &, Bool_test) override {
     // Only used after transformations, so will never need truth value change.
     assert(false);
     return nullptr;
@@ -1190,7 +1190,7 @@ class Item_func_equal final : public Item_eq_base {
   enum Functype rev_functype() const override { return EQUAL_FUNC; }
   cond_result eq_cmp_result() const override { return COND_TRUE; }
   const char *func_name() const override { return "<=>"; }
-  Item *truth_transformer(THD *, Bool_test) override { return nullptr; }
+  Item *truth_transformer(THD &, Bool_test) override { return nullptr; }
   bool is_null() override { return false; }
 
   // Negation is not implemented for <=>
@@ -1356,7 +1356,7 @@ class Item_func_opt_neg : public Item_int_func {
   inline void negate() { negated = !negated; }
   inline void apply_is_true() override { pred_level = true; }
   bool ignore_unknown() const { return pred_level; }
-  Item *truth_transformer(THD *, Bool_test test) override {
+  Item *truth_transformer(THD &, Bool_test test) override {
     if (test != BOOL_NEGATED) return nullptr;
     negated = !negated;
     return this;
@@ -2411,7 +2411,7 @@ class Item_func_isnull : public Item_bool_func {
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
   optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
-  Item *truth_transformer(THD *, Bool_test test) override;
+  Item *truth_transformer(THD &, Bool_test test) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
@@ -2468,7 +2468,7 @@ class Item_func_isnotnull final : public Item_bool_func {
   }
   const char *func_name() const override { return "isnotnull"; }
   optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
-  Item *truth_transformer(THD *, Bool_test test) override;
+  Item *truth_transformer(THD &, Bool_test test) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
@@ -2618,7 +2618,7 @@ class Item_cond : public Item_bool_func {
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   Item *transform(Item_transformer transformer, uchar *arg) override;
   void traverse_cond(Cond_traverser, void *arg, traverse_order order) override;
-  bool truth_transform_arguments(THD *thd, Bool_test test);
+  bool truth_transform_arguments(THD &thd, Bool_test test);
   bool subst_argument_checker(uchar **) override { return true; }
   Item *compile(Item_analyzer analyzer, uchar **arg_p,
                 Item_transformer transformer, uchar *arg_t) override;
@@ -2881,7 +2881,7 @@ class Item_cond_and final : public Item_cond {
       item->copy_andor_arguments(*thd, this);
     return item;
   }
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
   float get_filtering_effect(THD *thd, table_map filter_for_table,
@@ -2912,7 +2912,7 @@ class Item_cond_or final : public Item_cond {
       item->copy_andor_arguments(*thd, this);
     return item;
   }
-  Item *truth_transformer(THD *, Bool_test) override;
+  Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
   float get_filtering_effect(THD *thd, table_map filter_for_table,

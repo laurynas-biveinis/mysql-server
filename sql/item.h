@@ -3249,7 +3249,7 @@ class Item : public Parse_tree_node {
     @param thd   Thread handle
     @param test  Truth test
   */
-  virtual Item *truth_transformer(THD *thd [[maybe_unused]],
+  virtual Item *truth_transformer(THD &thd [[maybe_unused]],
                                   Bool_test test [[maybe_unused]]) {
     return nullptr;
   }

@@ -543,7 +543,7 @@ class Item_exists_subselect : public Item_subselect {
   }
   /// True if the IS TRUE/FALSE wasn't explicit in the query
   bool implicit_is_op = false;
-  Item *truth_transformer(THD *, enum Bool_test test) override;
+  Item *truth_transformer(THD &, enum Bool_test test) override;
   /**
     Convert result according to value_transform, null value and supplied value
 
@@ -555,12 +555,7 @@ class Item_exists_subselect : public Item_subselect {
           value of the Item.
   */
   virtual bool return_value(bool v);
-  void apply_is_true() override {
-    const bool had_is = with_is_op();
-    truth_transformer(nullptr, BOOL_IS_TRUE);
-    if (!had_is && value_transform == BOOL_IS_TRUE)
-      implicit_is_op = true;  // needn't be written by EXPLAIN
-  }
+  void apply_is_true() override;
   bool allow_table_subquery_transform() const;
   bool use_anti_join_transform() const;
   bool fix_fields(THD &thd, Item **ref) override;
@@ -798,7 +793,7 @@ class Item_allany_subselect final : public Item_in_subselect {
   }
   Comp_creator *compare_func() const { return m_compare_func; }
 
-  Item *truth_transformer(THD *, enum Bool_test test) override;
+  Item *truth_transformer(THD &, enum Bool_test test) override;
   void apply_is_true() override {
     implicit_is_op = true;
     if (value_transform == BOOL_IDENTITY) {

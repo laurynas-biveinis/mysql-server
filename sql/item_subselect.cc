@@ -1457,7 +1457,7 @@ bool Item_allany_subselect::return_value(bool v) {
   }
 }
 
-Item *Item_exists_subselect::truth_transformer(THD *, enum Bool_test test) {
+Item *Item_exists_subselect::truth_transformer(THD &, enum Bool_test test) {
   assert(subquery_type() == EXISTS_SUBQUERY || subquery_type() == IN_SUBQUERY);
   switch (test) {
     case BOOL_NEGATED:
@@ -1483,6 +1483,22 @@ Item *Item_exists_subselect::truth_transformer(THD *, enum Bool_test test) {
   // Combine requested test with already present test, if any.
   value_transform = Item_bool_func::bool_transform[value_transform][test];
   return this;
+}
+
+void Item_exists_subselect::apply_is_true() {
+  // Replicate the early-return check from truth_transformer: if the subquery
+  // can be replaced with a simple equality, don't store the value transform.
+  if (!query_expr()->is_set_operation() &&
+      !query_expr()->first_query_block()->has_tables() &&
+      query_expr()->first_query_block()->where_cond() == nullptr &&
+      subquery_type() == IN_SUBQUERY &&
+      query_expr()->first_query_block()->single_visible_field() != nullptr)
+    return;
+
+  const bool had_is = with_is_op();
+  value_transform = Item_bool_func::bool_transform[value_transform][BOOL_IS_TRUE];
+  if (!had_is && value_transform == BOOL_IS_TRUE)
+    implicit_is_op = true;  // needn't be written by EXPLAIN
 }
 
 bool Item_in_subselect::test_limit() {
@@ -3092,7 +3108,7 @@ bool Item_subselect::collect_subqueries(uchar *arg) {
   return false;
 }
 
-Item *Item_allany_subselect::truth_transformer(THD *, enum Bool_test test) {
+Item *Item_allany_subselect::truth_transformer(THD &, enum Bool_test test) {
   switch (test) {
     case BOOL_NEGATED:
     case BOOL_IS_TRUE:

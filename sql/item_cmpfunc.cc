@@ -6429,7 +6429,7 @@ uint64_t Item_cond::hash() {
   return CombineNonCommutativeSigs(HashCString(func_name()), hash_val);
 }
 
-bool Item_cond::truth_transform_arguments(THD *thd, Bool_test test) {
+bool Item_cond::truth_transform_arguments(THD &thd, Bool_test test) {
   assert(test == BOOL_NEGATED);
   List_iterator<Item> li(list);
   Item *item;
@@ -7118,13 +7118,13 @@ longlong Item_func_xor::val_int() {
     NULL if we cannot apply NOT transformation (see Item::truth_transformer()).
 */
 
-Item *Item_func_not::truth_transformer(THD *,
+Item *Item_func_not::truth_transformer(THD &,
                                        Bool_test test)  // NOT(x)  ->  x
 {
   return (test == BOOL_NEGATED) ? args[0] : nullptr;
 }
 
-Item *Item_func_comparison::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_comparison::truth_transformer(THD &, Bool_test test) {
   if (test != BOOL_NEGATED) return nullptr;
   Item *item = negate_item();
   return item;
@@ -7136,19 +7136,19 @@ Item *Item_func_comparison::truth_transformer(THD *, Bool_test test) {
   NOT (a XOR b)  => (NOT a) XOR b
                  => a       XOR (NOT b)
 */
-Item *Item_func_xor::truth_transformer(THD *thd, Bool_test test) {
+Item *Item_func_xor::truth_transformer(THD &thd, Bool_test test) {
   if (test != BOOL_NEGATED) return nullptr;
   Item *neg_operand;
   Item_func_xor *new_item;
   if ((neg_operand = args[0]->truth_transformer(thd, test)))
     // args[0] has truth_tranformer
-    new_item = new (thd->mem_root) Item_func_xor(neg_operand, args[1]);
+    new_item = new (thd.mem_root) Item_func_xor(neg_operand, args[1]);
   else if ((neg_operand = args[1]->truth_transformer(thd, test)))
     // args[1] has truth_tranformer
-    new_item = new (thd->mem_root) Item_func_xor(args[0], neg_operand);
+    new_item = new (thd.mem_root) Item_func_xor(args[0], neg_operand);
   else {
-    neg_operand = new (thd->mem_root) Item_func_not(args[0]);
-    new_item = new (thd->mem_root) Item_func_xor(neg_operand, args[1]);
+    neg_operand = new (thd.mem_root) Item_func_not(args[0]);
+    new_item = new (thd.mem_root) Item_func_xor(neg_operand, args[1]);
   }
   return new_item;
 }
@@ -7156,18 +7156,18 @@ Item *Item_func_xor::truth_transformer(THD *thd, Bool_test test) {
 /**
   a IS NULL  ->  a IS NOT NULL.
 */
-Item *Item_func_isnull::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_isnull::truth_transformer(THD &, Bool_test test) {
   return (test == BOOL_NEGATED) ? new Item_func_isnotnull(args[0]) : nullptr;
 }
 
 /**
   a IS NOT NULL  ->  a IS NULL.
 */
-Item *Item_func_isnotnull::truth_transformer(THD *, Bool_test test) {
+Item *Item_func_isnotnull::truth_transformer(THD &, Bool_test test) {
   return (test == BOOL_NEGATED) ? new Item_func_isnull(args[0]) : nullptr;
 }
 
-Item *Item_cond_and::truth_transformer(THD *thd, Bool_test test)
+Item *Item_cond_and::truth_transformer(THD &thd, Bool_test test)
 // NOT(a AND b AND ...)  ->  NOT a OR NOT b OR ...
 {
   if (test != BOOL_NEGATED) return nullptr;
@@ -7176,7 +7176,7 @@ Item *Item_cond_and::truth_transformer(THD *thd, Bool_test test)
   return item;
 }
 
-Item *Item_cond_or::truth_transformer(THD *thd, Bool_test test)
+Item *Item_cond_or::truth_transformer(THD &thd, Bool_test test)
 // NOT(a OR b OR ...)  ->  NOT a AND NOT b AND ...
 {
   if (test != BOOL_NEGATED) return nullptr;
