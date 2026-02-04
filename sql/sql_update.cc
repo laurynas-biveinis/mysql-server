@@ -127,11 +127,11 @@ static bool prepare_partial_update(Opt_trace_context *trace,
                                    const mem_root_deque<Item *> &fields,
                                    const mem_root_deque<Item *> &values);
 
-bool Sql_cmd_update::precheck(THD *thd) {
+bool Sql_cmd_update::precheck(THD &thd) {
   DBUG_TRACE;
 
   if (!multitable) {
-    if (check_one_table_access(*thd, UPDATE_ACL, lex->query_tables)) return true;
+    if (check_one_table_access(thd, UPDATE_ACL, lex->query_tables)) return true;
   } else {
     /*
       Ensure that we have UPDATE or SELECT privilege for each table
@@ -149,9 +149,9 @@ bool Sql_cmd_update::precheck(THD *thd) {
       else {
         auto chk = [&](Access_bitmask want_access) {
           const bool ignore_errors = (want_access == UPDATE_ACL);
-          return check_access(*thd, want_access, tr->db, &tr->grant.privilege,
+          return check_access(thd, want_access, tr->db, &tr->grant.privilege,
                               &tr->grant.m_internal, false, ignore_errors) ||
-                 check_grant(*thd, want_access, tr, false, 1, ignore_errors);
+                 check_grant(thd, want_access, tr, false, 1, ignore_errors);
         };
         if (chk(UPDATE_ACL)) {
           // Verify that lock has not yet been acquired for request.
@@ -193,41 +193,41 @@ bool Sql_cmd_update::precheck(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_update::check_privileges(THD *thd) {
+bool Sql_cmd_update::check_privileges(THD &thd) {
   DBUG_TRACE;
 
   Query_block *const select = lex->query_block;
 
-  if (check_all_table_privileges(*thd)) return true;
+  if (check_all_table_privileges(thd)) return true;
 
   // @todo: replace individual calls for privilege checking with
   // Query_block::check_column_privileges(), but only when fields_list
   // is no longer reused for an UPDATE statement.
 
   if (select->m_current_table_nest &&
-      check_privileges_for_join(*thd, select->m_current_table_nest))
+      check_privileges_for_join(thd, select->m_current_table_nest))
     return true;
 
-  thd->want_privilege = SELECT_ACL;
+  thd.want_privilege = SELECT_ACL;
   if (select->where_cond() != nullptr &&
       select->where_cond()->walk(&Item::check_column_privileges,
-                                 enum_walk::PREFIX, pointer_cast<uchar *>(thd)))
+                                 enum_walk::PREFIX, pointer_cast<uchar *>(&thd)))
     return true;
 
-  if (check_privileges_for_list(*thd, original_fields, UPDATE_ACL)) return true;
+  if (check_privileges_for_list(thd, original_fields, UPDATE_ACL)) return true;
 
-  if (check_privileges_for_list(*thd, *update_value_list, SELECT_ACL))
+  if (check_privileges_for_list(thd, *update_value_list, SELECT_ACL))
     return true;
 
   for (ORDER *order = select->order_list.first; order; order = order->next) {
     if ((*order->item)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
-                   pointer_cast<uchar *>(thd)))
+                   pointer_cast<uchar *>(&thd)))
       return true;
   }
 
-  thd->want_privilege = SELECT_ACL;
-  if (select->check_privileges_for_subqueries(*thd)) return true;
+  thd.want_privilege = SELECT_ACL;
+  if (select->check_privileges_for_subqueries(thd)) return true;
 
   return false;
 }
@@ -1527,7 +1527,7 @@ bool should_switch_to_multi_table_if_subqueries(const THD &thd,
   return false;
 }
 
-bool Sql_cmd_update::prepare_inner(THD *thd) {
+bool Sql_cmd_update::prepare_inner(THD &thd) {
   DBUG_TRACE;
 
   Query_block *const select = lex->query_block;
@@ -1535,16 +1535,16 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   Table_ref *single_table_updated = nullptr;
 
-  const bool using_lock_tables = thd->locked_tables_mode != LTM_NONE;
+  const bool using_lock_tables = thd.locked_tables_mode != LTM_NONE;
   const bool is_single_table_syntax = !multitable;
 
   bool is_jdv = table_list->is_json_duality_view();
   assert(select->fields.size() == select->num_visible_fields());
   assert(select->num_visible_fields() == update_value_list->size());
 
-  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);
+  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd.mem_root);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_prepare(trace, "update_preparation");
   trace_prepare.add_select_number(select->select_number);
@@ -1552,12 +1552,12 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   if (!select->m_table_nest.empty())
     propagate_nullability(&select->m_table_nest, false);
 
-  if (select->setup_tables(*thd, table_list, false))
+  if (select->setup_tables(thd, table_list, false))
     return true; /* purecov: inspected */
 
-  thd->want_privilege = SELECT_ACL;
-  enum enum_mark_columns mark_used_columns_saved = thd->mark_used_columns;
-  thd->mark_used_columns = MARK_COLUMNS_READ;
+  thd.want_privilege = SELECT_ACL;
+  enum enum_mark_columns mark_used_columns_saved = thd.mark_used_columns;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
   if (select->derived_table_count || select->table_func_count) {
     /*
       A view's CHECK OPTION is incompatible with semi-join.
@@ -1570,7 +1570,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
             to be evaluated as part of the UPDATE, and those two uses are
             incompatible.
     */
-    if (select->resolve_placeholder_tables(*thd, /*apply_semijoin=*/false))
+    if (select->resolve_placeholder_tables(thd, /*apply_semijoin=*/false))
       return true;
     /*
       @todo - This check is a bit primitive and ad-hoc. We have not yet analyzed
@@ -1580,7 +1580,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
       that are selected from. However, check_view_privileges() lacks
       functionality for detailed privilege checking.
     */
-    if (select->check_view_privileges(*thd, UPDATE_ACL, SELECT_ACL)) return true;
+    if (select->check_view_privileges(thd, UPDATE_ACL, SELECT_ACL)) return true;
   }
 
   /*
@@ -1594,7 +1594,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
                                           (checked in unique_table)
   */
   if (is_jdv) {
-    if (jdv::jdv_prepare_update(thd, table_list, is_single_table_plan())) {
+    if (jdv::jdv_prepare_update(&thd, table_list, is_single_table_plan())) {
       return true;
     }
   }
@@ -1622,14 +1622,14 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     }
 
     if (!multitable && select->first_inner_query_expression() != nullptr &&
-        should_switch_to_multi_table_if_subqueries(*thd, select, table_list))
+        should_switch_to_multi_table_if_subqueries(thd, select, table_list))
       multitable = true;
 
     if (multitable) select->set_sj_candidates(&sj_candidates_local);
   }  // if (!is_jdv)
 
   if (select->leaf_table_count >= 2 &&
-      setup_natural_join_row_types(*thd, select->m_current_table_nest,
+      setup_natural_join_row_types(thd, select->m_current_table_nest,
                                    &select->context))
     return true;
 
@@ -1645,8 +1645,8 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     select->make_active_options(SELECT_NO_JOIN_CACHE | SELECT_NO_UNLOCK,
                                 OPTION_BUFFER_RESULT);
 
-    Prepared_stmt_arena_holder ps_holder(thd);
-    result = new (thd->mem_root)
+    Prepared_stmt_arena_holder ps_holder(&thd);
+    result = new (thd.mem_root)
         Query_result_update(&select->fields, update_value_list);
     if (result == nullptr) return true; /* purecov: inspected */
 
@@ -1659,12 +1659,12 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
 
   lex->allow_sum_func = 0;  // Query block cannot be aggregated
 
-  if (select->setup_conds(*thd)) return true;
+  if (select->setup_conds(thd)) return true;
 
-  if (select->setup_base_ref_items(*thd)) return true; /* purecov: inspected */
+  if (select->setup_base_ref_items(thd)) return true; /* purecov: inspected */
 
   // FIXME.dtjeldvo: Need this for the select of previous values for JDV to work
-  if (setup_fields(*thd, /*want_privilege=*/UPDATE_ACL,
+  if (setup_fields(thd, /*want_privilege=*/UPDATE_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/(!is_jdv), /*typed_items=*/nullptr,
                    &select->fields, Ref_item_array()))
@@ -1675,7 +1675,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   // as the new json value work.
   if (is_jdv) {
     bool ret_val =
-        setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
+        setup_fields(thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, &select->fields,
                      update_value_list, Ref_item_array());
@@ -1685,14 +1685,14 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     return ret_val;
   }
 
-  if (make_base_table_fields(*thd, &select->fields))
+  if (make_base_table_fields(thd, &select->fields))
     return true; /* purecov: inspected */
 
   /*
     Calculate map of tables that are updated based on resolved columns
     in the update field list.
   */
-  thd->table_map_for_update = tables_for_update = get_table_map(select->fields);
+  thd.table_map_for_update = tables_for_update = get_table_map(select->fields);
 
   const int update_table_count_local = std::popcount(tables_for_update);
 
@@ -1707,15 +1707,15 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     tr->updating = tr->is_updated();
   }
   // FIXME.dtjeldvo: Don't we need this also for JDVs?
-  if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
+  if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
                    /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                    /*column_update=*/false, &select->fields, update_value_list,
                    Ref_item_array()))
     return true; /* purecov: inspected */
 
-  thd->mark_used_columns = mark_used_columns_saved;
+  thd.mark_used_columns = mark_used_columns_saved;
 
-  if (select->resolve_limits(*thd)) return true;
+  if (select->resolve_limits(thd)) return true;
 
   if (!multitable) {
     // Add default values provided by a function, required for part. pruning
@@ -1767,7 +1767,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
         ref->updating = true;
 
       // Check that table is unique, updatability has already been checked.
-      if (select->first_execution && check_key_in_view(*thd, tl, tl)) {
+      if (select->first_execution && check_key_in_view(thd, tl, tl)) {
         my_error(ER_NON_UPDATABLE_TABLE, MYF(0), tl->top_table()->alias,
                  "UPDATE");
         return true;
@@ -1789,7 +1789,7 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
         is ignored, as prelocking placeholder will never be set here.
       */
       assert(tl->prelocking_placeholder == false);
-      tl->set_lock({read_lock_type_for_table(*thd, lex, tl, true), THR_DEFAULT});
+      tl->set_lock({read_lock_type_for_table(thd, lex, tl, true), THR_DEFAULT});
       /* Update TABLE::lock_type accordingly. */
       if (!tl->is_placeholder() && !using_lock_tables)
         tl->table->reginfo.lock_type = tl->lock_descriptor().type;
@@ -1852,31 +1852,31 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
     }
   }
   if (select->order_list.first) {
-    mem_root_deque<Item *> fields(thd->mem_root);
-    if (setup_order(*thd, select->base_ref_items, table_list, &fields,
+    mem_root_deque<Item *> fields(thd.mem_root);
+    if (setup_order(thd, select->base_ref_items, table_list, &fields,
                     select->order_list.first))
       return true;
   }
 
   assert(select->having_cond() == nullptr && select->group_list.elements == 0);
 
-  if (select->has_ft_funcs() && setup_ftfuncs(*thd, select))
+  if (select->has_ft_funcs() && setup_ftfuncs(thd, select))
     return true; /* purecov: inspected */
 
   if (select->query_result() &&
-      select->query_result()->prepare(*thd, select->fields, lex->unit))
+      select->query_result()->prepare(thd, select->fields, lex->unit))
     return true; /* purecov: inspected */
 
   Opt_trace_array trace_steps(trace, "steps");
-  opt_trace_print_expanded_query(thd, select, &trace_wrapper);
+  opt_trace_print_expanded_query(&thd, select, &trace_wrapper);
 
   select->original_tables_map = select->all_tables_map();
-  if (select->has_sj_candidates() && select->flatten_subqueries(*thd))
+  if (select->has_sj_candidates() && select->flatten_subqueries(thd))
     return true; /* purecov: inspected */
 
   select->set_sj_candidates(nullptr);
 
-  if (select->apply_local_transforms(*thd, true))
+  if (select->apply_local_transforms(thd, true))
     return true; /* purecov: inspected */
 
   if (select->is_empty_query()) set_empty_query();
@@ -1888,23 +1888,23 @@ bool Sql_cmd_update::prepare_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_update::execute_inner(THD *thd) {
+bool Sql_cmd_update::execute_inner(THD &thd) {
   // Binary logging happens at execution, and needs this information:
-  thd->table_map_for_update = tables_for_update;
+  thd.table_map_for_update = tables_for_update;
 
   if (is_empty_query()) {
     if (lex->is_explain()) {
-      Modification_plan plan(thd, MT_UPDATE, /*table_arg=*/nullptr,
+      Modification_plan plan(&thd, MT_UPDATE, /*table_arg=*/nullptr,
                              "No matching rows after partition pruning", true,
                              0);
-      return explain_single_table_modification(thd, thd, &plan,
+      return explain_single_table_modification(&thd, &thd, &plan,
                                                lex->query_block);
     }
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
   return multitable ? Sql_cmd_dml::execute_inner(thd)
-                    : update_single_table(*thd);
+                    : update_single_table(thd);
 }
 
 /*

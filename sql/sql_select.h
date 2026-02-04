@@ -90,9 +90,9 @@ class Sql_cmd_select : public Sql_cmd_dml {
 
  protected:
   bool may_use_cursor() const override { return true; }
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
-  bool prepare_inner(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
+  bool prepare_inner(THD &thd) override;
 };
 
 /**

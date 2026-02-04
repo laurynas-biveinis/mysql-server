@@ -49,12 +49,12 @@ class Sql_cmd_delete final : public Sql_cmd_dml {
   bool accept(THD *thd, Select_lex_visitor *visitor) override;
 
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
 
-  bool prepare_inner(THD *thd) override;
+  bool prepare_inner(THD &thd) override;
 
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   bool delete_from_single_table(THD &thd);

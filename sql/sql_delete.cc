@@ -157,18 +157,18 @@ bool DeleteCurrentRowAndProcessTriggers(THD &thd, TABLE *table,
 
 }  // namespace
 
-bool Sql_cmd_delete::precheck(THD *thd) {
+bool Sql_cmd_delete::precheck(THD &thd) {
   DBUG_TRACE;
 
   Table_ref *tables = lex->query_tables;
 
   if (!multitable) {
-    if (check_one_table_access(*thd, DELETE_ACL, tables)) return true;
+    if (check_one_table_access(thd, DELETE_ACL, tables)) return true;
   } else {
     Table_ref *aux_tables = delete_tables->first;
     Table_ref **save_query_tables_own_last = lex->query_tables_own_last;
 
-    if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
+    if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
       return true;
 
     /*
@@ -177,7 +177,7 @@ bool Sql_cmd_delete::precheck(THD *thd) {
       call check_table_access() safely.
     */
     lex->query_tables_own_last = nullptr;
-    if (check_table_access(*thd, DELETE_ACL, aux_tables, false, UINT_MAX,
+    if (check_table_access(thd, DELETE_ACL, aux_tables, false, UINT_MAX,
                            false)) {
       lex->query_tables_own_last = save_query_tables_own_last;
       return true;
@@ -187,12 +187,12 @@ bool Sql_cmd_delete::precheck(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_delete::check_privileges(THD *thd) {
+bool Sql_cmd_delete::check_privileges(THD &thd) {
   DBUG_TRACE;
 
-  if (check_all_table_privileges(*thd)) return true;
+  if (check_all_table_privileges(thd)) return true;
 
-  if (lex->query_block->check_column_privileges(*thd)) return true;
+  if (lex->query_block->check_column_privileges(thd)) return true;
 
   return false;
 }
@@ -728,7 +728,7 @@ cleanup:
   Prepare a DELETE statement
 */
 
-bool Sql_cmd_delete::prepare_inner(THD *thd) {
+bool Sql_cmd_delete::prepare_inner(THD &thd) {
   DBUG_TRACE;
 
   Query_block *const select = lex->query_block;
@@ -736,9 +736,9 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   bool apply_semijoin;
 
-  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);
+  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd.mem_root);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_prepare(trace, "delete_preparation");
   trace_prepare.add_select_number(select->select_number);
@@ -746,22 +746,22 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   apply_semijoin = multitable;
 
-  if (select->setup_tables(*thd, table_list, false))
+  if (select->setup_tables(thd, table_list, false))
     return true; /* purecov: inspected */
 
-  const Access_bitmask want_privilege_saved = thd->want_privilege;
-  thd->want_privilege = SELECT_ACL;
-  const enum enum_mark_columns mark_used_columns_saved = thd->mark_used_columns;
-  thd->mark_used_columns = MARK_COLUMNS_READ;
+  const Access_bitmask want_privilege_saved = thd.want_privilege;
+  thd.want_privilege = SELECT_ACL;
+  const enum enum_mark_columns mark_used_columns_saved = thd.mark_used_columns;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
 
   if (select->derived_table_count || select->table_func_count) {
-    if (select->resolve_placeholder_tables(*thd, apply_semijoin)) return true;
+    if (select->resolve_placeholder_tables(thd, apply_semijoin)) return true;
 
-    if (select->check_view_privileges(*thd, DELETE_ACL, SELECT_ACL)) return true;
+    if (select->check_view_privileges(thd, DELETE_ACL, SELECT_ACL)) return true;
   }
 
   if (table_list->is_json_duality_view() &&
-      jdv::jdv_prepare_delete(thd, table_list, is_single_table_plan())) {
+      jdv::jdv_prepare_delete(&thd, table_list, is_single_table_plan())) {
     return true;
   }
 
@@ -793,7 +793,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
       return true;
     }
 
-    if (check_key_in_view(*thd, table_ref, table_ref->updatable_base_table())) {
+    if (check_key_in_view(thd, table_ref, table_ref->updatable_base_table())) {
       my_error(ER_NON_UPDATABLE_TABLE, MYF(0), table_ref->alias, "DELETE");
       return true;
     }
@@ -832,15 +832,15 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   }
 
   if (!multitable && select->first_inner_query_expression() != nullptr &&
-      should_switch_to_multi_table_if_subqueries(*thd, select, table_list))
+      should_switch_to_multi_table_if_subqueries(thd, select, table_list))
     multitable = true;
 
   if (multitable) {
     if (!select->m_table_nest.empty())
       propagate_nullability(&select->m_table_nest, false);
 
-    const Prepared_stmt_arena_holder ps_holder(thd);
-    result = new (thd->mem_root) Query_result_delete;
+    const Prepared_stmt_arena_holder ps_holder(&thd);
+    result = new (thd.mem_root) Query_result_delete;
     if (result == nullptr) return true; /* purecov: inspected */
 
     // The former is for the pre-iterator executor; the latter is for the
@@ -858,7 +858,7 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   // Precompute and store the row types of NATURAL/USING joins.
   if (select->leaf_table_count >= 2 &&
-      setup_natural_join_row_types(*thd, select->m_current_table_nest,
+      setup_natural_join_row_types(thd, select->m_current_table_nest,
                                    &select->context))
     return true;
 
@@ -867,12 +867,12 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 
   lex->allow_sum_func = 0;
 
-  if (select->setup_conds(*thd)) return true;
+  if (select->setup_conds(thd)) return true;
 
   assert(select->having_cond() == nullptr && select->group_list.elements == 0 &&
          select->offset_limit == nullptr);
 
-  if (select->resolve_limits(*thd)) return true; /* purecov: inspected */
+  if (select->resolve_limits(thd)) return true; /* purecov: inspected */
 
   // check ORDER BY even if it can be ignored
   if (select->order_list.first) {
@@ -882,16 +882,16 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
     tables.alias = table_list->alias;
 
     assert(!select->group_list.elements);
-    if (select->setup_base_ref_items(*thd)) return true; /* purecov: inspected */
-    if (setup_order(*thd, select->base_ref_items, &tables, &select->fields,
+    if (select->setup_base_ref_items(thd)) return true; /* purecov: inspected */
+    if (setup_order(thd, select->base_ref_items, &tables, &select->fields,
                     select->order_list.first))
       return true;
   }
 
-  thd->want_privilege = want_privilege_saved;
-  thd->mark_used_columns = mark_used_columns_saved;
+  thd.want_privilege = want_privilege_saved;
+  thd.mark_used_columns = mark_used_columns_saved;
 
-  if (select->has_ft_funcs() && setup_ftfuncs(*thd, select))
+  if (select->has_ft_funcs() && setup_ftfuncs(thd, select))
     return true; /* purecov: inspected */
 
   /*
@@ -918,18 +918,18 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
   select->exclude_from_table_unique_test = false;
 
   if (select->query_result() &&
-      select->query_result()->prepare(*thd, select->fields, lex->unit))
+      select->query_result()->prepare(thd, select->fields, lex->unit))
     return true; /* purecov: inspected */
 
-  opt_trace_print_expanded_query(thd, select, &trace_wrapper);
+  opt_trace_print_expanded_query(&thd, select, &trace_wrapper);
 
   select->original_tables_map = select->all_tables_map();
-  if (select->has_sj_candidates() && select->flatten_subqueries(*thd))
+  if (select->has_sj_candidates() && select->flatten_subqueries(thd))
     return true;
 
   select->set_sj_candidates(nullptr);
 
-  if (select->apply_local_transforms(*thd, true))
+  if (select->apply_local_transforms(thd, true))
     return true; /* purecov: inspected */
 
   if (select->is_empty_query()) set_empty_query();
@@ -942,22 +942,22 @@ bool Sql_cmd_delete::prepare_inner(THD *thd) {
 /**
   Execute a DELETE statement.
 */
-bool Sql_cmd_delete::execute_inner(THD *thd) {
+bool Sql_cmd_delete::execute_inner(THD &thd) {
   if (is_empty_query()) {
     if (lex->is_explain()) {
-      const Modification_plan plan(thd, MT_DELETE, /*table_arg=*/nullptr,
+      const Modification_plan plan(&thd, MT_DELETE, /*table_arg=*/nullptr,
                                    "No matching rows after partition pruning",
                                    true, 0);
-      return explain_single_table_modification(thd, thd, &plan,
+      return explain_single_table_modification(&thd, &thd, &plan,
                                                lex->query_block);
     }
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
   return (multitable &&
           !lex->query_block->get_table_list()->is_json_duality_view())
              ? Sql_cmd_dml::execute_inner(thd)
-             : delete_from_single_table(*thd);
+             : delete_from_single_table(thd);
 }
 
 /***************************************************************************

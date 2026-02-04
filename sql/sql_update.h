@@ -137,12 +137,12 @@ class Sql_cmd_update final : public Sql_cmd_dml {
   bool is_single_table_plan() const override { return !multitable; }
 
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
 
-  bool prepare_inner(THD *thd) override;
+  bool prepare_inner(THD &thd) override;
 
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   bool update_single_table(THD &thd);

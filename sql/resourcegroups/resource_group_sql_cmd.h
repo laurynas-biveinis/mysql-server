@@ -143,7 +143,7 @@ class Sql_cmd_set_resource_group final : public Sql_cmd {
   }
 
   bool execute(THD &thd) override;
-  bool prepare(THD *thd) override;
+  bool prepare(THD &thd) override;
 
  private:
   const LEX_CSTRING m_name;

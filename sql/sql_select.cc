@@ -507,7 +507,7 @@ bool validate_use_secondary_engine(const LEX *lex) {
   return false;
 }
 
-bool Sql_cmd_dml::prepare(THD *thd) {
+bool Sql_cmd_dml::prepare(THD &thd) {
   DBUG_TRACE;
 
   bool error_handler_active = false;
@@ -516,7 +516,7 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   Strict_error_handler strict_handler;
 
   // @todo: Move this to constructor?
-  lex = thd->lex;
+  lex = thd.lex;
 
   // Parser may have assigned a specific query result handler
   result = lex->result;
@@ -532,10 +532,10 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   if (is_data_change_stmt() && needs_explicit_preparation()) {
     // Push ignore / strict error handler
     if (lex->is_ignore()) {
-      thd->push_internal_handler(&ignore_handler);
+      thd.push_internal_handler(&ignore_handler);
       error_handler_active = true;
-    } else if (thd->is_strict_mode()) {
-      thd->push_internal_handler(&strict_handler);
+    } else if (thd.is_strict_mode()) {
+      thd.push_internal_handler(&strict_handler);
       error_handler_active = true;
     }
   }
@@ -553,34 +553,34 @@ bool Sql_cmd_dml::prepare(THD *thd) {
     LOCK TABLES WRITE and global read lock.
   */
   if (open_tables_for_query(
-          *thd, lex->query_tables,
+          thd, lex->query_tables,
           needs_explicit_preparation() ? MYSQL_OPEN_FORCE_SHARED_MDL : 0)) {
-    if (thd->is_error())  // @todo - dictionary code should be fixed
+    if (thd.is_error())  // @todo - dictionary code should be fixed
       goto err;
-    if (error_handler_active) thd->pop_internal_handler();
+    if (error_handler_active) thd.pop_internal_handler();
     lex->cleanup(false);
     return true;
   }
-  DEBUG_SYNC(thd, "after_open_tables");
+  DEBUG_SYNC(&thd, "after_open_tables");
 #ifndef NDEBUG
-  if (sql_command_code() == SQLCOM_SELECT) DEBUG_SYNC(thd, "after_table_open");
+  if (sql_command_code() == SQLCOM_SELECT) DEBUG_SYNC(&thd, "after_table_open");
 #endif
 
   lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-  if (thd->lex->validate_use_in_old_optimizer()) {
+  if (thd.lex->validate_use_in_old_optimizer()) {
     return true;
   }
 
-  if (lex->set_var_list.elements && resolve_var_assignments(*thd, lex))
+  if (lex->set_var_list.elements && resolve_var_assignments(thd, lex))
     goto err; /* purecov: inspected */
 
   {
-    const Prepare_error_tracker tracker(thd);
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepare_error_tracker tracker(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     const Enable_derived_merge_guard derived_merge_guard(
-        thd, is_show_cmd_using_system_view(*thd));
+        &thd, is_show_cmd_using_system_view(thd));
 
     if (prepare_inner(thd)) goto err;
     if (needs_explicit_preparation() && result != nullptr) {
@@ -596,20 +596,20 @@ bool Sql_cmd_dml::prepare(THD *thd) {
   }
 
   // Pop ignore / strict error handler
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
   // Revertable changes are not supported during preparation
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   return false;
 
 err:
-  assert(thd->is_error());
-  DBUG_PRINT("info", ("report_error: %d", thd->is_error()));
+  assert(thd.is_error());
+  DBUG_PRINT("info", ("report_error: %d", thd.is_error()));
 
   lex->set_secondary_engine_execution_context(nullptr);
 
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
   if (result != nullptr) result->cleanup();
 
@@ -624,14 +624,14 @@ bool Sql_cmd_select::accept(THD *thd, Select_lex_visitor *visitor) {
 
 const MYSQL_LEX_CSTRING *Sql_cmd_select::eligible_secondary_storage_engine(
     THD *thd) const {
-  return get_eligible_secondary_engine(thd);
+  return get_eligible_secondary_engine(*thd);
 }
 
 /**
   Prepare a SELECT statement.
 */
 
-bool Sql_cmd_select::prepare_inner(THD *thd) {
+bool Sql_cmd_select::prepare_inner(THD &thd) {
   if (lex->is_explain()) {
     /*
       Always use Query_result_send for EXPLAIN, even if it's an EXPLAIN for
@@ -639,16 +639,16 @@ bool Sql_cmd_select::prepare_inner(THD *thd) {
       EXPLAIN to any query and receive output for it, even if the query itself
       redirects the output.
     */
-    result = new (thd->mem_root) Query_result_send();
+    result = new (thd.mem_root) Query_result_send();
     if (result == nullptr) return true; /* purecov: inspected */
   } else {
     if (result == nullptr) {
       if (sql_command_code() == SQLCOM_SELECT)
-        result = new (thd->mem_root) Query_result_send();
+        result = new (thd.mem_root) Query_result_send();
       else if (sql_command_code() == SQLCOM_DO)
-        result = new (thd->mem_root) Query_result_do();
+        result = new (thd.mem_root) Query_result_do();
       else  // Currently assumed to be a SHOW command
-        result = new (thd->mem_root) Query_result_send();
+        result = new (thd.mem_root) Query_result_send();
 
       if (result == nullptr) return true; /* purecov: inspected */
     }
@@ -668,14 +668,14 @@ bool Sql_cmd_select::prepare_inner(THD *thd) {
     // Unlock the table as soon as possible, so don't set SELECT_NO_UNLOCK.
     select->make_active_options(0, 0);
 
-    if (select->prepare(thd, nullptr)) {
+    if (select->prepare(&thd, nullptr)) {
       return true;
     }
     unit->set_prepared();
   } else {
     // If we have multiple query blocks, don't unlock and re-lock
     // tables between each each of them.
-    if (unit->prepare(thd, result, nullptr, SELECT_NO_UNLOCK, 0)) return true;
+    if (unit->prepare(&thd, result, nullptr, SELECT_NO_UNLOCK, 0)) return true;
   }
 
   return false;
@@ -724,7 +724,7 @@ bool Sql_cmd_dml::execute(THD &thd) {
   }
 
   if (!is_prepared()) {
-    if (prepare(&thd)) goto err;
+    if (prepare(thd)) goto err;
   } else {
     /*
       Prepared statement, open tables referenced in statement and check
@@ -753,8 +753,8 @@ bool Sql_cmd_dml::execute(THD &thd) {
     assert(prepared_for_secondary_engine == lex->using_secondary_engine());
 
     // Bind table and field information
-    if (restore_cmd_properties(&thd)) goto err;
-    if (check_privileges(&thd)) goto err;
+    if (restore_cmd_properties(thd)) goto err;
+    if (check_privileges(thd)) goto err;
 
     if (m_lazy_result) {
       const Prepared_stmt_arena_holder ps_arena_holder(&thd);
@@ -794,7 +794,7 @@ bool Sql_cmd_dml::execute(THD &thd) {
   }
 
   // Perform statement-specific execution
-  if (execute_inner(&thd)) goto err;
+  if (execute_inner(thd)) goto err;
 
   // Count the number of statements offloaded to a secondary storage engine.
   if (using_secondary_storage_engine() && lex->unit->is_executed()) {
@@ -1118,20 +1118,20 @@ void notify_plugins_after_select(THD &thd, const Sql_cmd *cmd) {
   query blocks combined with UNION.
 */
 
-bool Sql_cmd_dml::execute_inner(THD *thd) {
+bool Sql_cmd_dml::execute_inner(THD &thd) {
   Query_expression *unit = lex->unit;
 
-  if (unit->optimize(thd, /*materialize_destination=*/nullptr,
+  if (unit->optimize(&thd, /*materialize_destination=*/nullptr,
                      /*finalize_access_paths=*/true))
     return true;
 
-  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(thd, "ast"); });
+  DBUG_EXECUTE_IF("ast", { unit->DebugPrintQueryPlan(&thd, "ast"); });
 
   // Perform secondary engine optimizations, if needed.
-  if (optimize_secondary_engine(*thd)) return true;
+  if (optimize_secondary_engine(thd)) return true;
 
   // Create iterators for the chosen query plan before execution.
-  if (unit->create_iterators(*thd)) return true;
+  if (unit->create_iterators(thd)) return true;
 
   // We know by now that execution will complete (successful or with error)
   lex->set_exec_completed();
@@ -1141,30 +1141,30 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
       if (ref->table != nullptr && ref->table->file != nullptr) {
         handlerton *hton = ref->table->file->ht;
         if (hton->external_engine_explain_check != nullptr) {
-          if (hton->external_engine_explain_check(thd)) return true;
+          if (hton->external_engine_explain_check(&thd)) return true;
         }
       }
     }
 
-    if (explain_query(thd, thd, unit)) return true; /* purecov: inspected */
+    if (explain_query(&thd, &thd, unit)) return true; /* purecov: inspected */
   } else {
-    if (unit->execute(*thd)) return true;
+    if (unit->execute(thd)) return true;
 
-    notify_plugins_after_select(*thd, lex->m_sql_cmd);
+    notify_plugins_after_select(thd, lex->m_sql_cmd);
   }
 
   return false;
 }
 
-bool Sql_cmd_dml::restore_cmd_properties(THD *thd) {
+bool Sql_cmd_dml::restore_cmd_properties(THD &thd) {
   lex->restore_cmd_properties();
-  bind_fields(thd->stmt_arena->item_list());
+  bind_fields(thd.stmt_arena->item_list());
 
   return false;
 }
 
-bool Sql_cmd_dml::save_cmd_properties(THD *thd) {
-  return lex->save_cmd_properties(thd);
+bool Sql_cmd_dml::save_cmd_properties(THD &thd) {
+  return lex->save_cmd_properties(&thd);
 }
 
 Query_result *Sql_cmd_dml::query_result() const {
@@ -1234,7 +1234,7 @@ static bool check_locking_clause_access(THD &thd, Global_tables_list tables) {
   of the query (and possibly to other entities).
 */
 
-bool Sql_cmd_select::precheck(THD *thd) {
+bool Sql_cmd_select::precheck(THD &thd) {
   /*
     lex->exchange != NULL implies SELECT .. INTO OUTFILE and this
     requires FILE_ACL access.
@@ -1260,39 +1260,39 @@ bool Sql_cmd_select::precheck(THD *thd) {
   */
   Table_ref *tables = lex->query_tables;
 
-  if (check_file_acl && check_global_access(*thd, FILE_ACL)) return true;
+  if (check_file_acl && check_global_access(thd, FILE_ACL)) return true;
 
   bool res;
   if (tables)
-    res = check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false);
+    res = check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false);
   else
-    res = check_access(*thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
+    res = check_access(thd, SELECT_ACL, any_db, nullptr, nullptr, false, false);
 
-  return res || check_locking_clause_access(*thd, Global_tables_list(tables));
+  return res || check_locking_clause_access(thd, Global_tables_list(tables));
 }
 
 /**
   Perform an authorization check for a prepared SELECT statement.
 */
 
-bool Sql_cmd_select::check_privileges(THD *thd) {
+bool Sql_cmd_select::check_privileges(THD &thd) {
   /*
     lex->exchange != nullptr implies SELECT .. INTO OUTFILE and this
     requires FILE_ACL access.
   */
   if (result->needs_file_privilege() &&
-      check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
+      check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
     return true;
 
-  if (check_all_table_privileges(*thd)) return true;
+  if (check_all_table_privileges(thd)) return true;
 
-  if (check_locking_clause_access(*thd, Global_tables_list(lex->query_tables)))
+  if (check_locking_clause_access(thd, Global_tables_list(lex->query_tables)))
     return true;
 
   Query_expression *const unit = lex->unit;
 
   for (auto qt : unit->query_terms<>())
-    if (qt->query_block()->check_column_privileges(*thd)) return true;
+    if (qt->query_block()->check_column_privileges(thd)) return true;
 
   return false;
 }
@@ -1336,8 +1336,8 @@ bool Sql_cmd_dml::check_all_table_privileges(THD &thd) {
 }
 
 const MYSQL_LEX_CSTRING *Sql_cmd_dml::get_eligible_secondary_engine(
-    THD *thd) const {
-  return get_eligible_secondary_engine_from(thd->lex);
+    THD &thd) const {
+  return get_eligible_secondary_engine_from(thd.lex);
 }
 
 /*****************************************************************************

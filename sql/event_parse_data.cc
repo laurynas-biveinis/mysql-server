@@ -646,27 +646,27 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
     return false;
   }
 
-  bool prepare(THD *thd) override {
+  bool prepare(THD &thd) override {
     if constexpr (SQLCOM != SQLCOM_DROP_EVENT) {
       if (event_parse_data.body_changed) {
         // When body_changed is true the parser has completed parsing an event
         // body and updated thd->lex->sphead to refer to it.
-        event_parse_data.event_body = thd->lex->sphead;
+        event_parse_data.event_body = thd.lex->sphead;
 
         // Prevents lex_end() from destroying event body sp_head
         // so that it can be destroyed by ~Prepared_statement()
         // instead.
-        thd->lex->sphead = nullptr;
+        thd.lex->sphead = nullptr;
       }
-      Prepared_stmt_arena_holder ps_arena_holder{thd};
+      Prepared_stmt_arena_holder ps_arena_holder{&thd};
 
       // Event schedule expression cannot contain subqueries or stored function
       // calls.
-      if (check_event_schedule_expression(*thd)) {
+      if (check_event_schedule_expression(thd)) {
         return true;
       }
 
-      if (event_parse_data.resolve(*thd)) {
+      if (event_parse_data.resolve(thd)) {
         return true;
       }
     }

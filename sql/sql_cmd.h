@@ -117,7 +117,7 @@ class Sql_cmd {
 
     @returns false if success, true if error
   */
-  virtual bool prepare(THD *) {
+  virtual bool prepare(THD &) {
     // Default behavior for a statement is to have no preparation code.
     /* purecov: begin inspected */
     assert(!is_prepared());

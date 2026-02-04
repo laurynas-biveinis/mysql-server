@@ -77,7 +77,7 @@ class Sql_cmd_create_table final : public Sql_cmd_ddl_table {
       THD *thd) const override;
 
   bool execute(THD &thd) override;
-  bool prepare(THD *thd) override;
+  bool prepare(THD &thd) override;
   bool reprepare_on_execute_required() const override;
 
  private:

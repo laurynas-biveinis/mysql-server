@@ -429,7 +429,7 @@ static bool mysql_prepare_blob_values(THD &thd,
   return false;
 }
 
-bool Sql_cmd_insert_base::precheck(THD *thd) {
+bool Sql_cmd_insert_base::precheck(THD &thd) {
   DBUG_TRACE;
   /*
     Check that we have modify privileges for the first table and
@@ -439,34 +439,34 @@ bool Sql_cmd_insert_base::precheck(THD *thd) {
                              (duplicates == DUP_REPLACE ? DELETE_ACL : 0) |
                              (update_value_list.empty() ? 0 : UPDATE_ACL);
 
-  if (check_one_table_access(*thd, privilege, lex->query_tables)) return true;
+  if (check_one_table_access(thd, privilege, lex->query_tables)) return true;
 
   return false;
 }
 
-bool Sql_cmd_insert_base::check_privileges(THD *thd) {
+bool Sql_cmd_insert_base::check_privileges(THD &thd) {
   DBUG_TRACE;
 
-  if (check_all_table_privileges(*thd)) return (true);
+  if (check_all_table_privileges(thd)) return (true);
 
-  if (check_privileges_for_list(*thd, insert_field_list, INSERT_ACL))
+  if (check_privileges_for_list(thd, insert_field_list, INSERT_ACL))
     return true;
 
   if (values_need_privilege_check) {
     for (List_item *values : insert_many_values) {
-      if (check_privileges_for_list(*thd, *values, SELECT_ACL)) return true;
+      if (check_privileges_for_list(thd, *values, SELECT_ACL)) return true;
     }
   }
   if (duplicates == DUP_UPDATE) {
-    if (check_privileges_for_list(*thd, update_field_list, UPDATE_ACL))
+    if (check_privileges_for_list(thd, update_field_list, UPDATE_ACL))
       return true;
-    if (check_privileges_for_list(*thd, update_value_list, SELECT_ACL))
+    if (check_privileges_for_list(thd, update_value_list, SELECT_ACL))
       return true;
   }
 
   for (Query_block *sl = lex->unit->first_query_block(); sl;
        sl = sl->next_query_block()) {
-    if (sl->check_column_privileges(*thd)) return true;
+    if (sl->check_column_privileges(thd)) return true;
   }
   return false;
 }
@@ -479,11 +479,11 @@ bool Sql_cmd_insert_base::check_privileges(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Sql_cmd_insert_values::execute_inner(THD *thd) {
+bool Sql_cmd_insert_values::execute_inner(THD &thd) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_REPLACE ||
-         thd->lex->sql_command == SQLCOM_INSERT);
+  assert(thd.lex->sql_command == SQLCOM_REPLACE ||
+         thd.lex->sql_command == SQLCOM_INSERT);
 
   /*
     We have three alternative syntax rules for the INSERT statement:
@@ -508,13 +508,13 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
 
   if (table_list->is_json_duality_view()) {
     if (lex->is_explain()) {
-      auto plan = Modification_plan(thd, MT_INSERT,
+      auto plan = Modification_plan(&thd, MT_INSERT,
                                     jdv_root_base_table(table_list)->table,
                                     nullptr, false, 0);
-      return explain_single_table_modification(thd, thd, &plan, query_block);
+      return explain_single_table_modification(&thd, &thd, &plan, query_block);
     }
 
-    return jdv::jdv_insert(thd, table_list, insert_many_values);
+    return jdv::jdv_insert(&thd, table_list, insert_many_values);
   }
 
   TABLE *const insert_table = lex->insert_table_leaf->table;
@@ -542,13 +542,13 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         partition_info::PRUNE_NO;
 
     if (insert_table->part_info->can_prune_insert(
-            thd, duplicates, update, update_field_list, insert_field_list,
+            &thd, duplicates, update, update_field_list, insert_field_list,
             value_count == 0, &can_prune_partitions,
             &prune_needs_default_values, &used_partitions)) {
       return true; /* purecov: inspected */
     }
     if (can_prune_partitions != partition_info::PRUNE_NO) {
-      if (prune_partitions(thd, prune_needs_default_values, insert_field_list,
+      if (prune_partitions(&thd, prune_needs_default_values, insert_field_list,
                            &used_partitions, insert_table, info,
                            &can_prune_partitions,
                            /*tables_locked*/ true)) {
@@ -559,19 +559,19 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
 
   {  // Statement plan is available within these braces
     const Modification_plan plan(
-        thd, (lex->sql_command == SQLCOM_INSERT) ? MT_INSERT : MT_REPLACE,
+        &thd, (lex->sql_command == SQLCOM_INSERT) ? MT_INSERT : MT_REPLACE,
         insert_table, nullptr, false, 0);
-    DEBUG_SYNC(thd, "planned_single_insert");
+    DEBUG_SYNC(&thd, "planned_single_insert");
 
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(thd, thd, &plan, query_block);
+          explain_single_table_modification(&thd, &thd, &plan, query_block);
       return err;
     }
 
     insert_table->next_number_field = insert_table->found_next_number_field;
 
-    THD_STAGE_INFO(thd, stage_update);
+    THD_STAGE_INFO(&thd, stage_update);
     if (duplicates == DUP_REPLACE &&
         (!insert_table->triggers ||
          !insert_table->triggers->has_delete_triggers()))
@@ -599,21 +599,21 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
        Engines can't handle a bulk insert in parallel with a read form the
        same table in the same connection.
     */
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
       insert_table->file->ha_start_bulk_insert(insert_many_values.size());
 
-    prepare_triggers_for_insert_stmt(*thd, insert_table);
+    prepare_triggers_for_insert_stmt(thd, insert_table);
 
     /*
       Count warnings for all inserts. For single row insert, generate an error
       if trying to set a NOT NULL field to NULL.
       Notice that policy must be reset before leaving this function.
     */
-    thd->check_for_truncated_fields =
+    thd.check_for_truncated_fields =
         ((insert_many_values.size() == 1 && !lex->is_ignore())
              ? CHECK_FIELD_ERROR_FOR_NULL
              : CHECK_FIELD_WARN);
-    thd->num_truncated_fields = 0L;
+    thd.num_truncated_fields = 0L;
 
     for (Field **next_field = insert_table->field; *next_field; ++next_field) {
       (*next_field)->reset_warnings();
@@ -628,14 +628,14 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         Check whether default values of the insert_field_list not specified in
         column list are correct or not.
       */
-      if (validate_default_values_of_unset_fields(*thd, insert_table)) {
+      if (validate_default_values_of_unset_fields(thd, insert_table)) {
         has_error = true;
         break;
       }
       if (fill_record_n_invoke_before_triggers(
-              *thd, &info, insert_field_list, *values, insert_table,
+              thd, &info, insert_field_list, *values, insert_table,
               TRG_EVENT_INSERT, insert_table->s->fields, true, nullptr)) {
-        assert(thd->is_error());
+        assert(thd.is_error());
         /*
           TODO: Convert warnings to errors if values_list.elements == 1
           and check that all items return warning in case of problem with
@@ -645,14 +645,14 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         break;
       }
 
-      if (check_that_all_fields_are_given_values(*thd, insert_table,
+      if (check_that_all_fields_are_given_values(thd, insert_table,
                                                  table_list)) {
-        assert(thd->is_error());
+        assert(thd.is_error());
         has_error = true;
         break;
       }
 
-      const int check_result = table_list->view_check_option(thd);
+      const int check_result = table_list->view_check_option(&thd);
       if (check_result == VIEW_CHECK_SKIP)
         continue;
       else if (check_result == VIEW_CHECK_ERROR) {
@@ -660,8 +660,8 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         break;
       }
 
-      if (invoke_table_check_constraints(*thd, insert_table)) {
-        if (thd->is_error()) {
+      if (invoke_table_check_constraints(thd, insert_table)) {
+        if (thd.is_error()) {
           has_error = true;
           break;
         }
@@ -669,10 +669,10 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         continue;
       }
 
-      if (use_sql_fk_checks_for_table(*thd, insert_table)) {
-        if (check_all_parent_fk_ref(*thd, insert_table,
+      if (use_sql_fk_checks_for_table(thd, insert_table)) {
+        if (check_all_parent_fk_ref(thd, insert_table,
                                     enum_fk_dml_type::FK_INSERT)) {
-          if (thd->is_error()) {
+          if (thd.is_error()) {
             has_error = true;
             break;
           }
@@ -681,15 +681,15 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         }
       }
 
-      if (write_record(*thd, insert_table, &info, &update)) {
+      if (write_record(thd, insert_table, &info, &update)) {
         has_error = true;
         break;
       }
-      thd->get_stmt_da()->inc_current_row_for_condition();
+      thd.get_stmt_da()->inc_current_row_for_condition();
     }
   }  // Statement plan is available within these braces
 
-  assert(has_error == thd->get_stmt_da()->is_error());
+  assert(has_error == thd.get_stmt_da()->is_error());
 
   /*
     Now all rows are inserted.  Time to update logs and sends response to
@@ -702,7 +702,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
       Make sure 'end_bulk_insert()' is called regardless of current error
     */
     int loc_error = 0;
-    if (thd->locked_tables_mode <= LTM_LOCK_TABLES)
+    if (thd.locked_tables_mode <= LTM_LOCK_TABLES)
       loc_error = insert_table->file->ha_end_bulk_insert();
     /*
       Report error if 'end_bulk_insert()' failed, and set 'has_error'
@@ -724,7 +724,7 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         info.stats.copied || info.stats.deleted || info.stats.updated;
 
     if (!has_error ||
-        thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
+        thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT)) {
       if (mysql_bin_log.is_open()) {
         int errcode = 0;
         if (!has_error) {
@@ -738,9 +738,9 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
             write_row() was entirely successful
           */
           /* todo: consider removing */
-          thd->clear_error();
+          thd.clear_error();
         } else
-          errcode = query_error_code(*thd, thd->killed == THD::NOT_KILLED);
+          errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
 
         /* bug#22725:
 
@@ -754,15 +754,15 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
         routines did not result in any error due to the KILLED.  In
         such case the flag is ignored for constructing binlog event.
         */
-        if (thd->binlog_query(THD::ROW_QUERY_TYPE, thd->query().str,
-                              thd->query().length, transactional_table, false,
+        if (thd.binlog_query(THD::ROW_QUERY_TYPE, thd.query().str,
+                              thd.query().length, transactional_table, false,
                               false, errcode))
           has_error = true;
       }
     }
     assert(
         transactional_table || !changed ||
-        thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
+        thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::STMT));
   }
   /*
     We'll report to the client this id:
@@ -775,46 +775,46 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     have been really inserted but ignored).
   */
   const ulonglong id =
-      (thd->first_successful_insert_id_in_cur_stmt > 0)
-          ? thd->first_successful_insert_id_in_cur_stmt
-          : (thd->arg_of_last_insert_id_function
-                 ? thd->first_successful_insert_id_in_prev_stmt
+      (thd.first_successful_insert_id_in_cur_stmt > 0)
+          ? thd.first_successful_insert_id_in_cur_stmt
+          : (thd.arg_of_last_insert_id_function
+                 ? thd.first_successful_insert_id_in_prev_stmt
                  : ((insert_table->next_number_field && info.stats.copied)
                         ? insert_table->next_number_field->val_int()
                         : 0));
   insert_table->next_number_field = nullptr;
 
   // Remember to restore warning handling before leaving
-  thd->check_for_truncated_fields = CHECK_FIELD_IGNORE;
+  thd.check_for_truncated_fields = CHECK_FIELD_IGNORE;
 
-  assert(has_error == thd->get_stmt_da()->is_error());
+  assert(has_error == thd.get_stmt_da()->is_error());
   if (has_error) return true;
 
   if (insert_many_values.size() == 1 &&
-      (!(thd->variables.option_bits & OPTION_WARNINGS) ||
-       !thd->num_truncated_fields)) {
-    my_ok(*thd,
+      (!(thd.variables.option_bits & OPTION_WARNINGS) ||
+       !thd.num_truncated_fields)) {
+    my_ok(thd,
           info.stats.copied + info.stats.deleted +
-              (thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+              (thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
                    ? info.stats.touched
                    : info.stats.updated),
           id);
   } else {
     char buff[160];
     const ha_rows updated =
-        thd->get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
+        thd.get_protocol()->has_client_capability(CLIENT_FOUND_ROWS)
             ? info.stats.touched
             : info.stats.updated;
     if (lex->is_ignore())
-      snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
                (long)info.stats.records,
                (long)(info.stats.records - info.stats.copied),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
+               (long)thd.get_stmt_da()->current_statement_cond_count());
     else
-      snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
                (long)info.stats.records, (long)(info.stats.deleted + updated),
-               (long)thd->get_stmt_da()->current_statement_cond_count());
-    my_ok(*thd, info.stats.copied + info.stats.deleted + updated, id, buff);
+               (long)thd.get_stmt_da()->current_statement_cond_count());
+    my_ok(thd, info.stats.copied + info.stats.deleted + updated, id, buff);
   }
 
   /*
@@ -824,15 +824,15 @@ bool Sql_cmd_insert_values::execute_inner(THD *thd) {
     had before the statement.
   */
   if (table_list->is_view() && !table_list->contain_auto_increment)
-    thd->first_successful_insert_id_in_cur_stmt =
-        thd->first_successful_insert_id_in_prev_stmt;
+    thd.first_successful_insert_id_in_cur_stmt =
+        thd.first_successful_insert_id_in_prev_stmt;
 
   DBUG_EXECUTE_IF("after_mysql_insert", {
     const char act[] =
         "now "
         "wait_for signal.continue";
     assert(opt_debug_sync_timeout > 0);
-    assert(!debug_sync_set_action(*thd, STRING_WITH_LEN(act)));
+    assert(!debug_sync_set_action(thd, STRING_WITH_LEN(act)));
   };);
 
   return false;
@@ -1045,7 +1045,7 @@ bool Sql_cmd_insert_base::get_default_columns(
   @return false if success, true if error
 */
 
-bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
+bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
   DBUG_TRACE;
 
   // Save original number of columns in insert list
@@ -1092,14 +1092,14 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
       table_list->next_name_resolution_table;
   table_list->next_name_resolution_table = nullptr;
 
-  if (select->setup_tables(*thd, table_list, select_insert))
+  if (select->setup_tables(thd, table_list, select_insert))
     return true; /* purecov: inspected */
 
   if (insert_into_view) {
     // Allowing semi-join would transform this table into a "join view"
-    if (table_list->resolve_derived(thd, false)) return true;
+    if (table_list->resolve_derived(&thd, false)) return true;
 
-    if (select->merge_derived(*thd, table_list))
+    if (select->merge_derived(thd, table_list))
       return true; /* purecov: inspected */
 
     /*
@@ -1110,18 +1110,18 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
                                (duplicates == DUP_REPLACE ? DELETE_ACL : 0) |
                                (update_value_list.empty() ? 0 : UPDATE_ACL);
 
-    if (select->check_view_privileges(*thd, privilege, privilege)) return true;
+    if (select->check_view_privileges(thd, privilege, privilege)) return true;
     /*
       On second preparation, we may need to resolve view condition generated
       when merging the view.
     */
     if (!select->first_execution && table_list->is_merged() &&
-        fix_join_cond_for_insert(*thd, table_list))
+        fix_join_cond_for_insert(thd, table_list))
       return true; /* purecov: inspected */
 
     if (table_list->is_json_duality_view()) {
       // Skipping other checks for JSON duality view top level INSERT operation.
-      if (jdv::jdv_prepare_insert(thd, table_list, this)) {
+      if (jdv::jdv_prepare_insert(&thd, table_list, this)) {
         return true;
       }
     }
@@ -1163,7 +1163,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
 
   if (duplicates == DUP_UPDATE) {
     // Must be allocated before Item::fix_fields()
-    if (table_list->set_insert_values(thd->mem_root))
+    if (table_list->set_insert_values(thd.mem_root))
       return true; /* purecov: inspected */
   }
 
@@ -1183,7 +1183,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   table_map map = 0;
   uint field_count = 1;
   if (!table_list->is_json_duality_view()) {
-    if (check_insert_fields(*thd, table_list, &insert_field_list)) return true;
+    if (check_insert_fields(thd, table_list, &insert_field_list)) return true;
 
     lex->insert_table_leaf->set_inserted();
     if (duplicates == DUP_REPLACE) lex->insert_table_leaf->set_deleted();
@@ -1224,7 +1224,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (value_count == 0) insert_field_list.clear();
 
     // The const_cast is fine, since we're sending split_sum_funcs = false.
-    if (setup_fields(*thd, /*want_privilege=*/SELECT_ACL,
+    if (setup_fields(thd, /*want_privilege=*/SELECT_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/false, &insert_field_list,
                      const_cast<mem_root_deque<Item *> *>(values),
@@ -1268,7 +1268,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     bitmap_set_all(insert_table->write_set);
 
   MY_BITMAP *function_default_columns = nullptr;
-  if (get_default_columns(*thd, insert_table, &function_default_columns))
+  if (get_default_columns(thd, insert_table, &function_default_columns))
     return true;
 
   // If an alias for VALUES is specified, prepare the derived values table. This
@@ -1276,12 +1276,12 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   // fields. If values_field_list is not empty, the table is already set up
   // (e.g. as part of a PREPARE statement).
   if (values_column_list != nullptr && values_field_list.empty() &&
-      prepare_values_table(*thd))
+      prepare_values_table(thd))
     return true;
 
   if (duplicates == DUP_UPDATE) {
     // Setup the columns to be updated
-    if (setup_fields(*thd, /*want_privilege=*/UPDATE_ACL,
+    if (setup_fields(thd, /*want_privilege=*/UPDATE_ACL,
                      /*allow_sum_func=*/false, /*split_sum_funcs=*/false,
                      /*column_update=*/true, /*typed_items=*/nullptr,
                      &update_field_list, Ref_item_array()))
@@ -1291,12 +1291,12 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
   }
 
   if (table_list->is_merged()) {
-    const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
+    const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
 
-    if (table_list->prepare_check_option(thd))
+    if (table_list->prepare_check_option(&thd))
       return true; /* purecov: inspected */
 
-    if (duplicates == DUP_REPLACE && table_list->prepare_replace_filter(thd))
+    if (duplicates == DUP_REPLACE && table_list->prepare_replace_filter(&thd))
       return true; /* purecov: inspected */
   }
 
@@ -1360,7 +1360,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     // be in the secondary engine, so they are always different for this
     // particular case.
     if (unique_table(lex->insert_table_leaf, table_list->next_global, false) &&
-        thd->secondary_engine_optimization() !=
+        thd.secondary_engine_optimization() !=
             Secondary_engine_optimization::SECONDARY) {
       added_options |= OPTION_BUFFER_RESULT;
     }
@@ -1381,7 +1381,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (lex->sql_command == SQLCOM_REPLACE_SELECT)
       lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_REPLACE_SELECT);
 
-    result = new (thd->mem_root)
+    result = new (thd.mem_root)
         Query_result_insert(table_list, &insert_field_list, &insert_field_list,
                             &update_field_list, &update_value_list, duplicates);
     if (result == nullptr) return true; /* purecov: inspected */
@@ -1391,7 +1391,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
         Update values may not have references to SELECT tables, so it is
         safe to resolve them before the query expression.
       */
-      if (duplicates == DUP_UPDATE && resolve_update_expressions(*thd))
+      if (duplicates == DUP_UPDATE && resolve_update_expressions(thd))
         return true;
     } else {
       /*
@@ -1406,7 +1406,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     context->table_list = first_query_block_table;
     context->first_name_resolution_table = first_query_block_table;
 
-    if (unit->prepare(thd, result, &insert_field_list, added_options, 0))
+    if (unit->prepare(&thd, result, &insert_field_list, added_options, 0))
       return true;
 
     /* Restore the insert table but not the name resolution context */
@@ -1452,13 +1452,13 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     } else {
       // Resolve Item_insert_values _after_ their corresponding fields have been
       // fixed, as their field arguments should be resolved as normal.
-      if (values_table != nullptr) resolve_values_table_columns(*thd);
+      if (values_table != nullptr) resolve_values_table_columns(thd);
 
       // Restore the derived reference table that points to VALUES.
       table_list->next_name_resolution_table = next_name_resolution_table;
     }
 
-    if (!unit->is_set_operation() && resolve_update_expressions(*thd))
+    if (!unit->is_set_operation() && resolve_update_expressions(thd))
       return true;
   }
 
@@ -1473,7 +1473,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     if (insert_table->triggers->mark_fields(TRG_EVENT_INSERT)) return true;
   }
 
-  if (!unit->is_set_operation() && select->apply_local_transforms(*thd, false))
+  if (!unit->is_set_operation() && select->apply_local_transforms(thd, false))
     return true; /* purecov: inspected */
 
   if (select_insert) {
@@ -1514,14 +1514,14 @@ bool Sql_cmd_insert_base::prepare_inner(THD *thd) {
     bool prune_needs_default_values = false;
 
     if (insert_table->part_info->can_prune_insert(
-            thd, duplicates, update, update_field_list, insert_field_list,
+            &thd, duplicates, update, update_field_list, insert_field_list,
             value_count == 0, &can_prune_partitions,
             &prune_needs_default_values, &used_partitions)) {
       return true; /* purecov: inspected */
     }
 
     if (can_prune_partitions != partition_info::PRUNE_NO) {
-      if (prune_partitions(thd, prune_needs_default_values, insert_field_list,
+      if (prune_partitions(&thd, prune_needs_default_values, insert_field_list,
                            &used_partitions, insert_table, info,
                            &can_prune_partitions,
                            /*tables_locked*/ false)) {
@@ -1729,9 +1729,9 @@ bool Sql_cmd_insert_base::resolve_update_expressions(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_insert_base::restore_cmd_properties(THD *thd) {
+bool Sql_cmd_insert_base::restore_cmd_properties(THD &thd) {
   if (duplicates == DUP_UPDATE &&
-      thd->lex->insert_table->set_insert_values(thd->mem_root))
+      thd.lex->insert_table->set_insert_values(thd.mem_root))
     return true;
   if (insert_many_values.empty()) lex->restore_properties_for_insert();
 
@@ -3417,7 +3417,7 @@ Sql_cmd_insert_select::eligible_secondary_storage_engine(THD *thd) const {
   // Don't use secondary storage engines for REPLACE INTO SELECT statements
   if (is_replace) return nullptr;
 
-  return get_eligible_secondary_engine(thd);
+  return get_eligible_secondary_engine(*thd);
 }
 
 /**

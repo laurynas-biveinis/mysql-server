@@ -165,8 +165,8 @@ class Sql_cmd_show : public Sql_cmd_select {
   enum_sql_command sql_command_code() const override { return m_sql_command; }
   virtual bool check_parameters(THD *) { return false; }
   /// Generally, the SHOW commands do not distinguish precheck and regular check
-  bool precheck(THD *thd) override { return check_privileges(thd); }
-  bool check_privileges(THD *) override;
+  bool precheck(THD &thd) override { return check_privileges(thd); }
+  bool check_privileges(THD &) override;
   bool execute(THD &thd) override;
 
  protected:
@@ -186,8 +186,8 @@ class Sql_cmd_show_noplan : public Sql_cmd_show {
       : Sql_cmd_show(sql_command) {}
   bool execute(THD &thd) override {
     lex = thd.lex;
-    if (check_privileges(&thd)) return true;
-    if (execute_inner(&thd)) return true;
+    if (check_privileges(thd)) return true;
+    if (execute_inner(thd)) return true;
     return false;
   }
 };
@@ -197,7 +197,7 @@ class Sql_cmd_show_noplan : public Sql_cmd_show {
 class Sql_cmd_show_schema_base : public Sql_cmd_show {
  public:
   Sql_cmd_show_schema_base(enum_sql_command command) : Sql_cmd_show(command) {}
-  bool check_privileges(THD *thd) override;
+  bool check_privileges(THD &thd) override;
   bool check_parameters(THD *thd) override;
   bool set_metadata_lock(THD *thd);
 };
@@ -207,7 +207,7 @@ class Sql_cmd_show_schema_base : public Sql_cmd_show {
 class Sql_cmd_show_table_base : public Sql_cmd_show {
  public:
   Sql_cmd_show_table_base(enum_sql_command command) : Sql_cmd_show(command) {}
-  bool check_privileges(THD *thd) override;
+  bool check_privileges(THD &thd) override;
   bool check_parameters(THD *thd) override;
 
   bool m_temporary;  ///< True if table to be analyzed is temporary
@@ -220,8 +220,8 @@ class Sql_cmd_show_routine_code final : public Sql_cmd_show_noplan {
   Sql_cmd_show_routine_code(enum_sql_command sql_command,
                             const sp_name *routine_name)
       : Sql_cmd_show_noplan(sql_command), m_routine_name(routine_name) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   const sp_name *m_routine_name;
@@ -235,8 +235,8 @@ class Sql_cmd_show_binlog_events : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_binlog_events()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_BINLOG_EVENTS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   // binlog_in
@@ -249,8 +249,8 @@ class Sql_cmd_show_binlog_events : public Sql_cmd_show_noplan {
 class Sql_cmd_show_binlogs : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_binlogs() : Sql_cmd_show_noplan(SQLCOM_SHOW_BINLOGS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CHARACTER SET statement.
@@ -279,8 +279,8 @@ class Sql_cmd_show_columns : public Sql_cmd_show_table_base {
 class Sql_cmd_show_create_database : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_database() : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_DB) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE EVENT statement.
@@ -288,8 +288,8 @@ class Sql_cmd_show_create_database : public Sql_cmd_show_noplan {
 class Sql_cmd_show_create_event : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_event() : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_EVENT) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE FUNCTION statement.
@@ -298,8 +298,8 @@ class Sql_cmd_show_create_function : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_function()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_FUNC) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE LIBRARY statement.
@@ -308,8 +308,8 @@ class Sql_cmd_show_create_library : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_library()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_LIBRARY) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE PROCEDURE statement.
@@ -318,8 +318,8 @@ class Sql_cmd_show_create_procedure : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_procedure()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_PROC) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE TABLE/VIEW statement.
@@ -330,8 +330,8 @@ class Sql_cmd_show_create_table : public Sql_cmd_show_noplan {
       : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE),
         m_is_view(is_view),
         m_table_ident(table_ident) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   const bool m_is_view;
@@ -344,8 +344,8 @@ class Sql_cmd_show_create_trigger : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_create_trigger()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_CREATE_TRIGGER) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW CREATE USER statement.
@@ -353,8 +353,8 @@ class Sql_cmd_show_create_trigger : public Sql_cmd_show_noplan {
 class Sql_cmd_show_create_user : public Sql_cmd_show {
  public:
   Sql_cmd_show_create_user() : Sql_cmd_show(SQLCOM_SHOW_CREATE_USER) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW DATABASES statement.
@@ -362,7 +362,7 @@ class Sql_cmd_show_create_user : public Sql_cmd_show {
 class Sql_cmd_show_databases : public Sql_cmd_show {
  public:
   Sql_cmd_show_databases() : Sql_cmd_show(SQLCOM_SHOW_DATABASES) {}
-  bool check_privileges(THD *thd) override;
+  bool check_privileges(THD &thd) override;
 };
 
 /// Represents SHOW ENGINE LOGS statement.
@@ -370,8 +370,8 @@ class Sql_cmd_show_databases : public Sql_cmd_show {
 class Sql_cmd_show_engine_logs : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_engine_logs() : Sql_cmd_show_noplan(SQLCOM_SHOW_ENGINE_LOGS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW ENGINE MUTEX statement.
@@ -379,8 +379,8 @@ class Sql_cmd_show_engine_logs : public Sql_cmd_show_noplan {
 class Sql_cmd_show_engine_mutex : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_engine_mutex() : Sql_cmd_show_noplan(SQLCOM_SHOW_ENGINE_MUTEX) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW ENGINE STATUS statement.
@@ -389,8 +389,8 @@ class Sql_cmd_show_engine_status : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_engine_status()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_ENGINE_STATUS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW STORAGE ENGINES statement.
@@ -405,8 +405,8 @@ class Sql_cmd_show_engines : public Sql_cmd_show {
 class Sql_cmd_show_errors : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_errors() : Sql_cmd_show_noplan(SQLCOM_SHOW_ERRORS) {}
-  bool execute_inner(THD *thd) override {
-    return mysqld_show_warnings(*thd, 1UL << (uint)Sql_condition::SL_ERROR);
+  bool execute_inner(THD &thd) override {
+    return mysqld_show_warnings(thd, 1UL << (uint)Sql_condition::SL_ERROR);
   }
 };
 
@@ -415,7 +415,7 @@ class Sql_cmd_show_errors : public Sql_cmd_show_noplan {
 class Sql_cmd_show_events : public Sql_cmd_show_schema_base {
  public:
   Sql_cmd_show_events() : Sql_cmd_show_schema_base(SQLCOM_SHOW_EVENTS) {}
-  bool check_privileges(THD *thd) override;
+  bool check_privileges(THD &thd) override;
   // To enable error message for unknown database, delete the below function.
   bool check_parameters(THD *) override { return false; }
 };
@@ -430,8 +430,8 @@ class Sql_cmd_show_grants : public Sql_cmd_show_noplan {
         for_user(for_user_arg),
         using_users(using_users_arg) {}
 
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   const LEX_USER *for_user;
@@ -451,8 +451,8 @@ class Sql_cmd_show_binary_log_status : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_binary_log_status()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_BINLOG_STATUS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW OPEN TABLES statement.
@@ -474,7 +474,7 @@ class Sql_cmd_show_plugins : public Sql_cmd_show {
 class Sql_cmd_show_privileges : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_privileges() : Sql_cmd_show_noplan(SQLCOM_SHOW_PRIVILEGES) {}
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW PROCESSLIST statement.
@@ -484,8 +484,8 @@ class Sql_cmd_show_processlist : public Sql_cmd_show {
   Sql_cmd_show_processlist() : Sql_cmd_show(SQLCOM_SHOW_PROCESSLIST) {}
   explicit Sql_cmd_show_processlist(bool verbose)
       : Sql_cmd_show(SQLCOM_SHOW_PROCESSLIST), m_verbose(verbose) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
   void set_use_pfs(bool use_pfs) { m_use_pfs = use_pfs; }
   bool verbose() const { return m_verbose; }
@@ -516,7 +516,7 @@ class Sql_cmd_show_profile : public Sql_cmd_show {
 class Sql_cmd_show_profiles : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_profiles() : Sql_cmd_show_noplan(SQLCOM_SHOW_PROFILES) {}
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW RELAYLOG EVENTS statement.
@@ -525,8 +525,8 @@ class Sql_cmd_show_relaylog_events : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_relaylog_events()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_RELAYLOG_EVENTS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 
  private:
   // binlog_in
@@ -539,8 +539,8 @@ class Sql_cmd_show_relaylog_events : public Sql_cmd_show_noplan {
 class Sql_cmd_show_replicas : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_replicas() : Sql_cmd_show_noplan(SQLCOM_SHOW_REPLICAS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW REPLICA STATUS statement.
@@ -549,8 +549,8 @@ class Sql_cmd_show_replica_status : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_replica_status()
       : Sql_cmd_show_noplan(SQLCOM_SHOW_REPLICA_STATUS) {}
-  bool check_privileges(THD *thd) override;
-  bool execute_inner(THD *thd) override;
+  bool check_privileges(THD &thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /// Represents SHOW STATUS statement.
@@ -616,8 +616,8 @@ class Sql_cmd_show_variables : public Sql_cmd_show {
 class Sql_cmd_show_warnings : public Sql_cmd_show_noplan {
  public:
   Sql_cmd_show_warnings() : Sql_cmd_show_noplan(SQLCOM_SHOW_WARNS) {}
-  bool execute_inner(THD *thd) override {
-    return mysqld_show_warnings(*thd,
+  bool execute_inner(THD &thd) override {
+    return mysqld_show_warnings(thd,
                                 (1UL << (uint)Sql_condition::SL_NOTE) |
                                     (1UL << (uint)Sql_condition::SL_WARNING) |
                                     (1UL << (uint)Sql_condition::SL_ERROR));

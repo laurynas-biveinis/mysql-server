@@ -225,10 +225,10 @@ class Query_result_create final : public Query_result_insert {
 
 class Sql_cmd_insert_base : public Sql_cmd_dml {
  protected:
-  bool precheck(THD *thd) override;
-  bool check_privileges(THD *thd) override;
-  bool prepare_inner(THD *thd) override;
-  bool restore_cmd_properties(THD *thd) override;
+  bool precheck(THD &thd) override;
+  bool check_privileges(THD &thd) override;
+  bool prepare_inner(THD &thd) override;
+  bool restore_cmd_properties(THD &thd) override;
   bool prune_partitions(THD *thd, bool prune_needs_default_values,
                         const mem_root_deque<Item *> &insert_field_list,
                         MY_BITMAP *used_partitions, TABLE *const insert_table,
@@ -333,7 +333,7 @@ class Sql_cmd_insert_values : public Sql_cmd_insert_base {
   bool is_single_table_plan() const override { return true; }
 
  protected:
-  bool execute_inner(THD *thd) override;
+  bool execute_inner(THD &thd) override;
 };
 
 /**

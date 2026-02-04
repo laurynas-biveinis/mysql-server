@@ -708,12 +708,12 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD &thd) {
   return false;
 }
 
-bool resourcegroups::Sql_cmd_set_resource_group::prepare(THD *thd) {
+bool resourcegroups::Sql_cmd_set_resource_group::prepare(THD &thd) {
   DBUG_TRACE;
 
   if (Sql_cmd::prepare(thd)) return true;
 
-  bool rc = check_resource_group_set_privilege(thd->security_context());
+  bool rc = check_resource_group_set_privilege(thd.security_context());
 
   return rc;
 }

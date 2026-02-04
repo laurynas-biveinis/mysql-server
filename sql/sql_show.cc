@@ -210,10 +210,10 @@ static void append_algorithm(Table_ref *table, String *buff);
 static void view_store_create_info(const THD &thd, Table_ref *table,
                                    String *buff);
 
-bool Sql_cmd_show::check_privileges(THD *thd) {
+bool Sql_cmd_show::check_privileges(THD &thd) {
   // If SHOW command is represented by a plan, ensure user has privileges:
   if (lex->query_tables == nullptr) return false;
-  return check_table_access(*thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
+  return check_table_access(thd, SELECT_ACL, lex->query_tables, false, UINT_MAX,
                             false);
 }
 
@@ -242,30 +242,30 @@ bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_schema_base::check_privileges(THD *thd) {
-  Table_ref *const tables = thd->lex->query_tables;
+bool Sql_cmd_show_schema_base::check_privileges(THD &thd) {
+  Table_ref *const tables = thd.lex->query_tables;
 
-  if (check_table_access(*thd, SELECT_ACL, tables, false, UINT_MAX, false))
+  if (check_table_access(thd, SELECT_ACL, tables, false, UINT_MAX, false))
     return true;
 
-  const char *dst_db_name = thd->lex->query_block->db;
+  const char *dst_db_name = thd.lex->query_block->db;
   assert(dst_db_name != nullptr);
 
   // Get user's global and db-level privileges.
   Access_bitmask global_db_privs;
-  if (check_access(*thd, SELECT_ACL, dst_db_name, &global_db_privs, nullptr,
+  if (check_access(thd, SELECT_ACL, dst_db_name, &global_db_privs, nullptr,
                    false, false))
     return true;
 
   // Now check, if user has access on global level or to any of database/
   // table/column/routine.
-  if (!(global_db_privs & DB_OP_ACLS) && check_grant_db(*thd, dst_db_name)) {
+  if (!(global_db_privs & DB_OP_ACLS) && check_grant_db(thd, dst_db_name)) {
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0),
-             thd->security_context()->priv_user().str,
-             thd->security_context()->priv_host().str, dst_db_name);
+             thd.security_context()->priv_user().str,
+             thd.security_context()->priv_host().str, dst_db_name);
     return true;
   }
-  if (set_metadata_lock(thd)) {
+  if (set_metadata_lock(&thd)) {
     return true;
   }
   return false;
@@ -288,10 +288,10 @@ bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
-  Table_ref *const table = thd->lex->query_tables;
+bool Sql_cmd_show_table_base::check_privileges(THD &thd) {
+  Table_ref *const table = thd.lex->query_tables;
 
-  if (check_table_access(*thd, SELECT_ACL, table, false, UINT_MAX, false))
+  if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
 
   Table_ref *dst_table = table->schema_query_block->get_table_list();
@@ -299,7 +299,7 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
 
   if (m_temporary) return false;
 
-  if (check_access(*thd, SELECT_ACL, dst_table->db, &dst_table->grant.privilege,
+  if (check_access(thd, SELECT_ACL, dst_table->db, &dst_table->grant.privilege,
                    &dst_table->grant.m_internal, false, false))
     return true; /* Access denied */
 
@@ -307,74 +307,74 @@ bool Sql_cmd_show_table_base::check_privileges(THD *thd) {
     Check_grant will grant access if there is any column privileges on
     all of the tables thanks to the fourth parameter (bool show_table).
   */
-  if (check_grant(*thd, SELECT_ACL, dst_table, true, UINT_MAX, false))
+  if (check_grant(thd, SELECT_ACL, dst_table, true, UINT_MAX, false))
     return true; /* Access denied */
 
   return false;
 }
 
-bool Sql_cmd_show_binlog_events::check_privileges(THD *thd) {
-  return check_global_access(*thd, REPL_SLAVE_ACL);
+bool Sql_cmd_show_binlog_events::check_privileges(THD &thd) {
+  return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_binlog_events::execute_inner(THD *thd) {
-  return mysql_show_binlog_events(*thd);
+bool Sql_cmd_show_binlog_events::execute_inner(THD &thd) {
+  return mysql_show_binlog_events(thd);
 }
 
-bool Sql_cmd_show_binlogs::check_privileges(THD *thd) {
-  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
+bool Sql_cmd_show_binlogs::check_privileges(THD &thd) {
+  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_binlogs::execute_inner(THD *thd) { return show_binlogs(*thd); }
+bool Sql_cmd_show_binlogs::execute_inner(THD &thd) { return show_binlogs(thd); }
 
-bool Sql_cmd_show_create_database::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_database::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_database::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_database::execute_inner(THD &thd) {
   DBUG_EXECUTE_IF("4x_server_emul", my_error(ER_UNKNOWN_ERROR, MYF(0));
                   return true;);
   if (check_and_convert_db_name(&lex->name, true) != Ident_name_check::OK)
     return true;
-  return mysqld_show_create_db(*thd, lex->name.str, lex->create_info);
+  return mysqld_show_create_db(thd, lex->name.str, lex->create_info);
 }
 
-bool Sql_cmd_show_create_event::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_event::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_event::execute_inner(THD *thd) {
-  return Events::show_create_event(*thd, lex->spname->m_db,
+bool Sql_cmd_show_create_event::execute_inner(THD &thd) {
+  return Events::show_create_event(thd, lex->spname->m_db,
                                    to_lex_cstring(lex->spname->m_name));
 }
 
-bool Sql_cmd_show_create_function::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_function::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_function::execute_inner(THD *thd) {
-  return sp_show_create_routine(*thd, enum_sp_type::FUNCTION, lex->spname);
+bool Sql_cmd_show_create_function::execute_inner(THD &thd) {
+  return sp_show_create_routine(thd, enum_sp_type::FUNCTION, lex->spname);
 }
 
-bool Sql_cmd_show_create_library::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_library::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_library::execute_inner(THD *thd) {
-  return sp_show_create_routine(*thd, enum_sp_type::LIBRARY, lex->spname);
+bool Sql_cmd_show_create_library::execute_inner(THD &thd) {
+  return sp_show_create_routine(thd, enum_sp_type::LIBRARY, lex->spname);
 }
 
-bool Sql_cmd_show_create_procedure::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_procedure::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_procedure::execute_inner(THD *thd) {
-  return sp_show_create_routine(*thd, enum_sp_type::PROCEDURE, lex->spname);
+bool Sql_cmd_show_create_procedure::execute_inner(THD &thd) {
+  return sp_show_create_routine(thd, enum_sp_type::PROCEDURE, lex->spname);
 }
 
-bool Sql_cmd_show_create_table::check_privileges(THD *) {
+bool Sql_cmd_show_create_table::check_privileges(THD &) {
   // Privilege check for this command is placed in execute_inner() function
   return false;
 }
 
-bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_table::execute_inner(THD &thd) {
   // Prepare a local LEX object for expansion of table/view
-  LEX *old_lex = thd->lex;
+  LEX *old_lex = thd.lex;
   LEX local_lex;
 
-  const Pushed_lex_guard lex_guard(thd, &local_lex);
+  const Pushed_lex_guard lex_guard(&thd, &local_lex);
 
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
 
   lex->only_view = m_is_view;
   lex->sql_command = old_lex->sql_command;
@@ -382,7 +382,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
   // Disable constant subquery evaluation as we won't be locking tables.
   lex->context_analysis_only = CONTEXT_ANALYSIS_ONLY_VIEW;
 
-  if (lex->query_block->add_table_to_list(thd, m_table_ident, nullptr, 0) ==
+  if (lex->query_block->add_table_to_list(&thd, m_table_ident, nullptr, 0) ==
       nullptr)
     return true;
   Table_ref *tbl = lex->query_tables;
@@ -397,11 +397,11 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
   DBUG_PRINT("debug", ("lex->only_view: %d, table: %s.%s", lex->only_view,
                        tbl->db, tbl->table_name));
   if (lex->only_view) {
-    if (check_table_access(*thd, SELECT_ACL, tbl, false, 1, false)) {
+    if (check_table_access(thd, SELECT_ACL, tbl, false, 1, false)) {
       DBUG_PRINT("debug", ("check_table_access failed"));
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, tbl->alias);
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, tbl->alias);
       return true;
     }
     DBUG_PRINT("debug", ("check_table_access succeeded"));
@@ -413,7 +413,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
       Temporary tables should be opened for SHOW CREATE TABLE, but not
       for SHOW CREATE VIEW.
     */
-    if (open_temporary_tables(*thd, tbl)) return true;
+    if (open_temporary_tables(thd, tbl)) return true;
 
     /*
       The fact that check_some_access() returned false does not mean that
@@ -422,82 +422,82 @@ bool Sql_cmd_show_create_table::execute_inner(THD *thd) {
     */
     DBUG_PRINT("debug",
                ("tbl->grant.privilege: %" PRIx32, tbl->grant.privilege));
-    if (check_some_access(*thd, TABLE_OP_ACLS, tbl) ||
+    if (check_some_access(thd, TABLE_OP_ACLS, tbl) ||
         (tbl->grant.privilege & TABLE_OP_ACLS) == 0) {
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), "SHOW",
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, tbl->alias);
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, tbl->alias);
       return true;
     }
   }
 
-  if (mysqld_show_create(*thd, tbl)) return true;
+  if (mysqld_show_create(thd, tbl)) return true;
 
   return false;
 }
 
-bool Sql_cmd_show_create_trigger::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_trigger::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_trigger::execute_inner(THD *thd) {
+bool Sql_cmd_show_create_trigger::execute_inner(THD &thd) {
   if (lex->spname->m_name.length > NAME_LEN) {
     my_error(ER_TOO_LONG_IDENT, MYF(0), lex->spname->m_name.str);
     return true;
   }
 
-  return show_create_trigger(*thd, lex->spname);
+  return show_create_trigger(thd, lex->spname);
 }
 
-bool Sql_cmd_show_create_user::check_privileges(THD *) { return false; }
+bool Sql_cmd_show_create_user::check_privileges(THD &) { return false; }
 
-bool Sql_cmd_show_create_user::execute_inner(THD *thd) {
-  LEX_USER *show_user = get_current_user(*thd, lex->grant_user);
-  Security_context *sctx = thd->security_context();
+bool Sql_cmd_show_create_user::execute_inner(THD &thd) {
+  LEX_USER *show_user = get_current_user(thd, lex->grant_user);
+  Security_context *sctx = thd.security_context();
   const bool are_both_users_same =
       !strcmp(sctx->priv_user().str, show_user->user.str) &&
       !my_strcasecmp(system_charset_info, show_user->host.str,
                      sctx->priv_host().str);
   if (are_both_users_same ||
-      !check_access(*thd, SELECT_ACL, "mysql", nullptr, nullptr, true, false))
-    return mysql_show_create_user(*thd, show_user, are_both_users_same);
+      !check_access(thd, SELECT_ACL, "mysql", nullptr, nullptr, true, false))
+    return mysql_show_create_user(thd, show_user, are_both_users_same);
   return false;
 }
 
-bool Sql_cmd_show_databases::check_privileges(THD *thd) {
-  Table_ref *const table = thd->lex->query_tables;
+bool Sql_cmd_show_databases::check_privileges(THD &thd) {
+  Table_ref *const table = thd.lex->query_tables;
 
-  if (check_table_access(*thd, SELECT_ACL, table, false, UINT_MAX, false))
+  if (check_table_access(thd, SELECT_ACL, table, false, UINT_MAX, false))
     return true;
 
   return (specialflag & SPECIAL_SKIP_SHOW_DB) &&
-         check_global_access(*thd, SHOW_DB_ACL);
+         check_global_access(thd, SHOW_DB_ACL);
 }
 
-bool Sql_cmd_show_engine_logs::check_privileges(THD *thd) {
-  return check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false);
+bool Sql_cmd_show_engine_logs::check_privileges(THD &thd) {
+  return check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false);
 }
 
-bool Sql_cmd_show_engine_logs::execute_inner(THD *thd) {
-  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_LOGS);
+bool Sql_cmd_show_engine_logs::execute_inner(THD &thd) {
+  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_LOGS);
 }
 
-bool Sql_cmd_show_engine_mutex::check_privileges(THD *thd) {
-  return check_global_access(*thd, PROCESS_ACL);
+bool Sql_cmd_show_engine_mutex::check_privileges(THD &thd) {
+  return check_global_access(thd, PROCESS_ACL);
 }
 
-bool Sql_cmd_show_engine_mutex::execute_inner(THD *thd) {
-  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_MUTEX);
+bool Sql_cmd_show_engine_mutex::execute_inner(THD &thd) {
+  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_MUTEX);
 }
 
-bool Sql_cmd_show_engine_status::check_privileges(THD *thd) {
-  return check_global_access(*thd, PROCESS_ACL);
+bool Sql_cmd_show_engine_status::check_privileges(THD &thd) {
+  return check_global_access(thd, PROCESS_ACL);
 }
 
-bool Sql_cmd_show_engine_status::execute_inner(THD *thd) {
-  return ha_show_status(*thd, lex->create_info->db_type, HA_ENGINE_STATUS);
+bool Sql_cmd_show_engine_status::execute_inner(THD &thd) {
+  return ha_show_status(thd, lex->create_info->db_type, HA_ENGINE_STATUS);
 }
 
-bool Sql_cmd_show_events::check_privileges(THD *thd) {
-  const char *db = thd->lex->query_block->db;
+bool Sql_cmd_show_events::check_privileges(THD &thd) {
+  const char *db = thd.lex->query_block->db;
   assert(db != nullptr);
   /*
     Nobody has EVENT_ACL for I_S and P_S,
@@ -517,18 +517,18 @@ bool Sql_cmd_show_events::check_privileges(THD *thd) {
     - viewing existing events
   */
   if (!is_infoschema_db(db) && !is_perfschema_db(db) &&
-      check_access(*thd, EVENT_ACL, db, nullptr, nullptr, false, false))
+      check_access(thd, EVENT_ACL, db, nullptr, nullptr, false, false))
     return true;
 
   return Sql_cmd_show_schema_base::check_privileges(thd);
 }
 
-bool Sql_cmd_show_grants::check_privileges(THD *) {
+bool Sql_cmd_show_grants::check_privileges(THD &) {
   // Checked inside Sql_cmd_show_grants::execute_inner()
   return false;
 }
 
-bool Sql_cmd_show_grants::execute_inner(THD *thd) {
+bool Sql_cmd_show_grants::execute_inner(THD &thd) {
   DBUG_TRACE;
   const bool show_mandatory_roles = (for_user == nullptr);
   bool have_using_clause =
@@ -537,22 +537,22 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
   if (for_user == nullptr || for_user->user.str == nullptr) {
     // SHOW PRIVILEGE FOR CURRENT_USER
     LEX_USER current_user;
-    get_default_definer(*thd, &current_user);
+    get_default_definer(thd, &current_user);
     if (!have_using_clause) {
       const List_of_auth_id_refs *active_list =
-          thd->security_context()->get_active_roles();
-      return mysql_show_grants(*thd, &current_user, *active_list,
+          thd.security_context()->get_active_roles();
+      return mysql_show_grants(thd, &current_user, *active_list,
                                show_mandatory_roles, have_using_clause);
     }
-  } else if (strcmp(thd->security_context()->priv_user().str,
+  } else if (strcmp(thd.security_context()->priv_user().str,
                     for_user->user.str) != 0) {
     Table_ref table("mysql", "user", nullptr, TL_READ);
-    if (!is_granted_table_access(*thd, SELECT_ACL, &table)) {
+    if (!is_granted_table_access(thd, SELECT_ACL, &table)) {
       char command[128];
       get_privilege_desc(command, sizeof(command), SELECT_ACL);
       my_error(ER_TABLEACCESS_DENIED_ERROR, MYF(0), command,
-               thd->security_context()->priv_user().str,
-               thd->security_context()->host_or_ip().str, "user");
+               thd.security_context()->priv_user().str,
+               thd.security_context()->host_or_ip().str, "user");
       return false;
     }
   }
@@ -564,82 +564,82 @@ bool Sql_cmd_show_grants::execute_inner(THD *thd) {
   }
 
   LEX_USER *tmp_user = const_cast<LEX_USER *>(for_user);
-  tmp_user = get_current_user(*thd, tmp_user);
-  return mysql_show_grants(*thd, tmp_user, authid_list, show_mandatory_roles,
+  tmp_user = get_current_user(thd, tmp_user);
+  return mysql_show_grants(thd, tmp_user, authid_list, show_mandatory_roles,
                            have_using_clause);
 }
 
-bool Sql_cmd_show_binary_log_status::check_privileges(THD *thd) {
-  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
+bool Sql_cmd_show_binary_log_status::check_privileges(THD &thd) {
+  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_binary_log_status::execute_inner(THD *thd) {
-  return show_binary_log_status(*thd);
+bool Sql_cmd_show_binary_log_status::execute_inner(THD &thd) {
+  return show_binary_log_status(thd);
 }
 
-bool Sql_cmd_show_profiles::execute_inner(THD *thd [[maybe_unused]]) {
+bool Sql_cmd_show_profiles::execute_inner(THD &thd [[maybe_unused]]) {
 #if defined(ENABLED_PROFILING)
-  thd->profiling->discard_current_query();
-  return thd->profiling->show_profiles();
+  thd.profiling->discard_current_query();
+  return thd.profiling->show_profiles();
 #else
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROFILES", "enable-profiling");
   return true;
 #endif
 }
 
-bool Sql_cmd_show_privileges::execute_inner(THD *thd) {
-  return mysqld_show_privileges(*thd);
+bool Sql_cmd_show_privileges::execute_inner(THD &thd) {
+  return mysqld_show_privileges(thd);
 }
 
-bool Sql_cmd_show_processlist::check_privileges(THD *thd) {
-  if (!thd->security_context()->priv_user().str[0] &&
-      check_global_access(*thd, PROCESS_ACL))
+bool Sql_cmd_show_processlist::check_privileges(THD &thd) {
+  if (!thd.security_context()->priv_user().str[0] &&
+      check_global_access(thd, PROCESS_ACL))
     return true;
   return Sql_cmd_show::check_privileges(thd);
 }
 
-bool Sql_cmd_show_processlist::execute_inner(THD *thd) {
+bool Sql_cmd_show_processlist::execute_inner(THD &thd) {
   /*
     If the Performance Schema is configured to support SHOW PROCESSLIST,
     then execute a query on performance_schema.processlist. Otherwise,
     fall back to the legacy method.
   */
   if (use_pfs()) {
-    DEBUG_SYNC(thd, "pfs_show_processlist_performance_schema");
+    DEBUG_SYNC(&thd, "pfs_show_processlist_performance_schema");
     return Sql_cmd_show::execute_inner(thd);
   } else {
-    DEBUG_SYNC(thd, "pfs_show_processlist_legacy");
-    mysqld_list_processes(*thd,
-                          thd->security_context()->check_access(PROCESS_ACL)
+    DEBUG_SYNC(&thd, "pfs_show_processlist_legacy");
+    mysqld_list_processes(thd,
+                          thd.security_context()->check_access(PROCESS_ACL)
                               ? NullS
-                              : thd->security_context()->priv_user().str,
+                              : thd.security_context()->priv_user().str,
                           m_verbose, true);
     return false;
   }
 }
 
-bool Sql_cmd_show_relaylog_events::check_privileges(THD *thd) {
-  return check_global_access(*thd, REPL_SLAVE_ACL);
+bool Sql_cmd_show_relaylog_events::check_privileges(THD &thd) {
+  return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_relaylog_events::execute_inner(THD *thd) {
-  return mysql_show_relaylog_events(*thd);
+bool Sql_cmd_show_relaylog_events::execute_inner(THD &thd) {
+  return mysql_show_relaylog_events(thd);
 }
-bool Sql_cmd_show_routine_code::check_privileges(THD *) {
+bool Sql_cmd_show_routine_code::check_privileges(THD &) {
   // Actual privilege check is within sp_head::show_routine_code
   return false;
 }
 
-bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
+bool Sql_cmd_show_routine_code::execute_inner(THD &thd) {
 #ifndef NDEBUG
   const auto sp_type = m_sql_command == SQLCOM_SHOW_PROC_CODE
                            ? enum_sp_type::PROCEDURE
                            : enum_sp_type::FUNCTION;
   sp_head *sp;
-  if (sp_cache_routine(*thd, sp_type, m_routine_name, false, &sp)) {
+  if (sp_cache_routine(thd, sp_type, m_routine_name, false, &sp)) {
     return true;
   }
-  if (sp == nullptr || sp->show_routine_code(*thd)) {
+  if (sp == nullptr || sp->show_routine_code(thd)) {
     // Don't distinguish between errors for now */
     my_error(ER_SP_DOES_NOT_EXIST, MYF(0),
              sp_type == enum_sp_type::PROCEDURE ? "PROCEDURE" : "FUNCTION",
@@ -648,27 +648,27 @@ bool Sql_cmd_show_routine_code::execute_inner(THD *thd) {
   }
   return false;
 #else
-  if (thd == nullptr) return false;  // To guide an overly eager compiler
+  (void)thd;  // To guide an overly eager compiler
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROCEDURE|FUNCTION CODE",
            "--with-debug");
   return true;
 #endif  // ifndef NDEBUG
 }
 
-bool Sql_cmd_show_replicas::check_privileges(THD *thd) {
-  return check_global_access(*thd, REPL_SLAVE_ACL);
+bool Sql_cmd_show_replicas::check_privileges(THD &thd) {
+  return check_global_access(thd, REPL_SLAVE_ACL);
 }
 
-bool Sql_cmd_show_replicas::execute_inner(THD *thd) {
-  return show_replicas(*thd);
+bool Sql_cmd_show_replicas::execute_inner(THD &thd) {
+  return show_replicas(thd);
 }
 
-bool Sql_cmd_show_replica_status::check_privileges(THD *thd) {
-  return check_global_access(*thd, SUPER_ACL | REPL_CLIENT_ACL);
+bool Sql_cmd_show_replica_status::check_privileges(THD &thd) {
+  return check_global_access(thd, SUPER_ACL | REPL_CLIENT_ACL);
 }
 
-bool Sql_cmd_show_replica_status::execute_inner(THD *thd) {
-  return show_slave_status_cmd(*thd);
+bool Sql_cmd_show_replica_status::execute_inner(THD &thd) {
+  return show_slave_status_cmd(thd);
 }
 
 /**

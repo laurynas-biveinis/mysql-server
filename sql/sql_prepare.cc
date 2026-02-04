@@ -1066,13 +1066,13 @@ static bool select_like_stmt_test(THD &thd, Query_result *result,
   @returns false if success, true if error
 */
 
-bool Sql_cmd_create_table::prepare(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Sql_cmd_create_table::prepare(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *query_block = lex->query_block;
   Table_ref *create_table = lex->query_tables;
   DBUG_TRACE;
 
-  if (create_table_precheck(*thd, query_expression_tables, create_table))
+  if (create_table_precheck(thd, query_expression_tables, create_table))
     return true;
 
   auto cleanup_se_guard = create_scope_guard(
@@ -1083,25 +1083,25 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
     if (!(lex->create_info->options & HA_LEX_CREATE_TMP_TABLE))
       create_table->open_type = OT_BASE_ONLY;
 
-    if (open_tables_for_query(*thd, lex->query_tables,
+    if (open_tables_for_query(thd, lex->query_tables,
                               MYSQL_OPEN_FORCE_SHARED_MDL))
       return true;
 
     query_block->context.resolve_in_select_list = true;
 
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    Query_result *result = new (thd->mem_root)
+    Query_result *result = new (thd.mem_root)
         Query_result_create(create_table, &query_block->fields, lex->duplicates,
                             query_expression_tables);
     if (result == nullptr) return true;
 
     bool link_to_local;
     lex->unlink_first_table(&link_to_local);
-    const bool res = select_like_stmt_test(*thd, result, SELECT_NO_UNLOCK);
+    const bool res = select_like_stmt_test(thd, result, SELECT_NO_UNLOCK);
     lex->link_first_table_back(create_table, link_to_local);
     if (res) return true;
   } else {
@@ -1111,12 +1111,12 @@ bool Sql_cmd_create_table::prepare(THD *thd) {
       we validate metadata of all CREATE TABLE statements,
       which keeps metadata validation code simple.
     */
-    if (open_tables_for_query(*thd, lex->query_tables,
+    if (open_tables_for_query(thd, lex->query_tables,
                               MYSQL_OPEN_FORCE_SHARED_MDL))
       return true;
 
     lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
   }
 
   set_prepared();
@@ -1395,7 +1395,7 @@ bool Prepared_statement::prepare_query(THD &thd) {
     case SQLCOM_SHOW_VARIABLES:
     case SQLCOM_SET_RESOURCE_GROUP:
     case SQLCOM_SHOW_WARNS:
-      res = m_lex->m_sql_cmd->prepare(&thd);
+      res = m_lex->m_sql_cmd->prepare(thd);
       break;
 
     case SQLCOM_PREPARE:
