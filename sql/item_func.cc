@@ -944,7 +944,7 @@ Item *Item_func::get_tmp_table_item(THD *thd) {
     Item *result = new Item_field(result_field);
     return result;
   }
-  Item *result = copy_or_same(thd);
+  Item *result = copy_or_same(*thd);
   return result;
 }
 

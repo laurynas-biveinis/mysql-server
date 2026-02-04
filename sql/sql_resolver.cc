@@ -5040,7 +5040,7 @@ Item *create_rollup_switcher(THD &thd, Query_block *query_block, Item_sum *item,
   List<Item> alternatives;
   alternatives.push_back(item);
   for (int level = 0; level < send_group_parts; ++level) {
-    auto *new_item = down_cast<Item_sum *>(item->copy_or_same(&thd));
+    auto *new_item = down_cast<Item_sum *>(item->copy_or_same(thd));
     if (new_item == nullptr) {
       return nullptr;
     }

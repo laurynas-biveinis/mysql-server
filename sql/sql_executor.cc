@@ -4733,7 +4733,7 @@ bool change_to_use_tmp_fields_except_sums(mem_root_deque<Item *> *fields,
         (2) 'item' has a group by modifier. Then we delay processing
             until below; see comment further down.
       */
-      new_item = item->copy_or_same(&thd);
+      new_item = item->copy_or_same(thd);
       if (new_item == nullptr) return true;
     } else {
       new_item = item->get_tmp_table_item(&thd);

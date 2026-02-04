@@ -2630,7 +2630,7 @@ class Item : public Parse_tree_node {
     Also used for subqueries with outer references in SELECT list.
   */
   virtual void no_rows_in_result() {}
-  virtual Item *copy_or_same(THD *) { return this; }
+  virtual Item *copy_or_same(THD &) { return this; }
   virtual Item *copy_andor_structure(THD *) { return this; }
   /**
     @returns the "real item" underlying the owner object. Used to strip away
@@ -2650,7 +2650,7 @@ class Item : public Parse_tree_node {
 
     TODO: Document how aggregate functions (Item_sum) are handled.
    */
-  virtual Item *get_tmp_table_item(THD *thd) { return copy_or_same(thd); }
+  virtual Item *get_tmp_table_item(THD *thd) { return copy_or_same(*thd); }
 
   static const CHARSET_INFO *default_charset();
   virtual const CHARSET_INFO *compare_collation() const { return nullptr; }
@@ -6673,7 +6673,7 @@ class Item_default_value final : public Item_field {
              enum_query_type query_type) const override;
   uint64_t hash() override;
   table_map used_tables() const override { return 0; }
-  Item *get_tmp_table_item(THD *thd) override { return copy_or_same(thd); }
+  Item *get_tmp_table_item(THD *thd) override { return copy_or_same(*thd); }
   bool collect_item_field_or_view_ref_processor(uchar *arg) override;
   Item *replace_item_field(uchar *) override;
 
@@ -6844,8 +6844,8 @@ class Item_trigger_field final : public Item_field,
              enum_query_type query_type) const override;
   table_map used_tables() const override { return INNER_TABLE_BIT; }
   Field *get_tmp_table_field() override { return nullptr; }
-  Item *copy_or_same(THD *) override { return this; }
-  Item *get_tmp_table_item(THD *thd) override { return copy_or_same(thd); }
+  Item *copy_or_same(THD &) override { return this; }
+  Item *get_tmp_table_item(THD *thd) override { return copy_or_same(*thd); }
   void cleanup() override;
   void set_required_privilege(Access_bitmask privilege) override {
     want_privilege = privilege;

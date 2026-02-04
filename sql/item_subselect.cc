@@ -872,7 +872,7 @@ Item *Item_subselect::get_tmp_table_item(THD *thd_arg) {
     Item *result = new Item_field(result_field);
     return result;
   }
-  Item *result = copy_or_same(thd_arg);
+  Item *result = copy_or_same(*thd_arg);
   return result;
 }
 
