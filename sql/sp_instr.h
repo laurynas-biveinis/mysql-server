@@ -66,7 +66,7 @@ class Table_ref;
 */
 class sp_printable {
  public:
-  virtual void print(const THD *thd, String *str) = 0;
+  virtual void print(const THD &thd, String *str) = 0;
 
   virtual ~sp_printable() = default;
 };
@@ -524,7 +524,7 @@ class sp_instr_stmt : public sp_lex_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_lex_instr implementation.
@@ -578,7 +578,7 @@ class sp_instr_set : public sp_lex_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -656,7 +656,7 @@ class sp_instr_set_trigger_field : public sp_lex_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -721,7 +721,7 @@ class sp_instr_freturn : public sp_lex_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -808,7 +808,7 @@ class sp_instr_jump : public sp_instr, public sp_branch_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -972,7 +972,7 @@ class sp_instr_jump_if_not : public sp_lex_branch_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1022,7 +1022,7 @@ class sp_instr_set_case_expr : public sp_lex_branch_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1104,7 +1104,7 @@ class sp_instr_jump_case_when : public sp_lex_branch_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1189,7 +1189,7 @@ class sp_instr_hpush_jump : public sp_instr_jump {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1247,7 +1247,7 @@ class sp_instr_hpop : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *, String *str) override {
+  void print(const THD &, String *str) override {
     str->append(STRING_WITH_LEN("hpop"));
   }
 
@@ -1277,7 +1277,7 @@ class sp_instr_hreturn : public sp_instr_jump {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1347,7 +1347,7 @@ class sp_instr_cpush : public sp_lex_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1410,7 +1410,7 @@ class sp_instr_cpop : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1446,7 +1446,7 @@ class sp_instr_copen : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1484,7 +1484,7 @@ class sp_instr_cclose : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1522,7 +1522,7 @@ class sp_instr_cfetch : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
@@ -1566,7 +1566,7 @@ class sp_instr_error : public sp_instr {
   // sp_printable implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  void print(const THD *thd, String *str) override;
+  void print(const THD &thd, String *str) override;
 
   /////////////////////////////////////////////////////////////////////////
   // sp_instr implementation.
