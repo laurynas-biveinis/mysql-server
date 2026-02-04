@@ -1521,7 +1521,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
         Use READ UNCOMMITTED isolation, so this method works correctly when
         called from the middle of atomic ALTER TABLE statement.
       */
-      if (Storage_adapter::get(m_thd, *key, ISO_READ_UNCOMMITTED, false,
+      if (Storage_adapter::get(*m_thd, *key, ISO_READ_UNCOMMITTED, false,
                                &idx_stat)) {
         assert(m_thd->is_error() || m_thd->killed);
         return true;
@@ -1529,7 +1529,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
 
       // Drop the entry.
       if (idx_stat &&
-          Storage_adapter::drop(m_thd, const_cast<Index_stat *>(idx_stat))) {
+          Storage_adapter::drop(*m_thd, const_cast<Index_stat *>(idx_stat))) {
         assert(m_thd->is_error() || m_thd->killed);
         return true;
       }
@@ -1555,7 +1555,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
     called from the middle of atomic ALTER TABLE statement.
   */
   const Table_stat *tab_stat = nullptr;
-  if (Storage_adapter::get(m_thd, *key, ISO_READ_UNCOMMITTED, false,
+  if (Storage_adapter::get(*m_thd, *key, ISO_READ_UNCOMMITTED, false,
                            &tab_stat)) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
@@ -1563,7 +1563,7 @@ bool Dictionary_client::remove_table_dynamic_statistics(
 
   // Drop the entry.
   if (tab_stat &&
-      Storage_adapter::drop(m_thd, const_cast<Table_stat *>(tab_stat))) {
+      Storage_adapter::drop(*m_thd, const_cast<Table_stat *>(tab_stat))) {
     assert(m_thd->is_error() || m_thd->killed);
     return true;
   }
@@ -2342,7 +2342,7 @@ bool Dictionary_client::drop(const T *object) {
 
   assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
-  if (Storage_adapter::drop(m_thd, object)) {
+  if (Storage_adapter::drop(*m_thd, object)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -2397,7 +2397,7 @@ bool Dictionary_client::store(T *object) {
 
   // Check proper MDL lock.
   assert(MDL_checker::is_write_locked(m_thd, object));
-  if (Storage_adapter::store(m_thd, object)) return true;
+  if (Storage_adapter::store(*m_thd, object)) return true;
 
   assert(object->id() != INVALID_OBJECT_ID);
   register_uncommitted_object(object->clone());
@@ -2409,14 +2409,14 @@ template <>
 bool Dictionary_client::store(Table_stat *object) {
   // Store dictionary objects with UTC time
   Timestamp_timezone_guard ts(m_thd);
-  return Storage_adapter::store<Table_stat>(m_thd, object);
+  return Storage_adapter::store<Table_stat>(*m_thd, object);
 }
 
 template <>
 bool Dictionary_client::store(Index_stat *object) {
   // Store dictionary objects with UTC time
   Timestamp_timezone_guard ts(m_thd);
-  return Storage_adapter::store<Index_stat>(m_thd, object);
+  return Storage_adapter::store<Index_stat>(*m_thd, object);
 }
 
 // Update a persisted dictionary object, but keep the shared cache unchanged.
@@ -2474,7 +2474,7 @@ bool Dictionary_client::update(T *new_object) {
     We first store the new object. If store() fails, there is not a
     lot to do except returning true.
   */
-  if (Storage_adapter::store(m_thd, new_object)) return true;
+  if (Storage_adapter::store(*m_thd, new_object)) return true;
 
   /*
     Remove the old sdi after store() has successfully written the

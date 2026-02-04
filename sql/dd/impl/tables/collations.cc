@@ -152,7 +152,7 @@ bool Collations::populate(THD &thd) const {
           // If the collation exists, it will be updated; otherwise,
           // it will be inserted.
           error = cache::Storage_adapter::instance()->store(
-              &thd, static_cast<Collation *>(new_collation));
+              thd, static_cast<Collation *>(new_collation));
         }
       }
     }

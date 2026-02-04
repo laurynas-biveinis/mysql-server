@@ -140,7 +140,7 @@ bool Character_sets::populate(THD &thd) const {
       // If the charset exists, it will be updated; otherwise,
       // it will be inserted.
       error = cache::Storage_adapter::instance()->store(
-          &thd, static_cast<Charset *>(new_charset));
+          thd, static_cast<Charset *>(new_charset));
     }
   }
   delete new_charset;

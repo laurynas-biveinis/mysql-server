@@ -148,7 +148,7 @@ void Storage_adapter::core_update(const dd::Tablespace *new_tsp) {
 
 // Get a dictionary object from persistent storage.
 template <typename K, typename T>
-bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
+bool Storage_adapter::get(THD &thd, const K &key, enum_tx_isolation isolation,
                           bool bypass_core_registry, const T **object) {
   assert(object);
   *object = nullptr;
@@ -165,11 +165,11 @@ bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
     return false;
 
   // Start a DD transaction to get the object.
-  Transaction_ro trx(*thd, isolation);
+  Transaction_ro trx(thd, isolation);
   trx.otx.register_tables<T>();
 
   if (trx.otx.open_tables()) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
@@ -180,7 +180,7 @@ bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
   // Find record by the object-id.
   std::unique_ptr<Raw_record> r;
   if (t->find_record(key, r)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
@@ -188,7 +188,7 @@ bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
   Entity_object *new_object = nullptr;
   if (r.get() &&
       table.restore_object_from_record(&trx.otx, *r.get(), &new_object)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
@@ -212,8 +212,8 @@ bool Storage_adapter::get(THD *thd, const K &key, enum_tx_isolation isolation,
 
 // Drop a dictionary object from core storage.
 template <typename T>
-void Storage_adapter::core_drop(THD *thd [[maybe_unused]], const T *object) {
-  assert(s_use_fake_storage || thd->is_dd_system_thread());
+void Storage_adapter::core_drop(THD &thd [[maybe_unused]], const T *object) {
+  assert(s_use_fake_storage || thd.is_dd_system_thread());
   assert(bootstrap::DD_bootstrap_ctx::instance().get_stage() <=
          bootstrap::Stage::CREATED_TABLES);
   Cache_element<typename T::Cache_partition> *element = nullptr;
@@ -240,7 +240,7 @@ void Storage_adapter::core_drop(THD *thd [[maybe_unused]], const T *object) {
 
 // Drop a dictionary object from persistent storage.
 template <typename T>
-bool Storage_adapter::drop(THD *thd, const T *object) {
+bool Storage_adapter::drop(THD &thd, const T *object) {
   if (s_use_fake_storage ||
       bootstrap::DD_bootstrap_ctx::instance().get_stage() <
           bootstrap::Stage::CREATED_TABLES) {
@@ -249,21 +249,21 @@ bool Storage_adapter::drop(THD *thd, const T *object) {
   }
 
   if (object->impl()->validate()) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
-  if (sdi::drop(*thd, object)) {
+  if (sdi::drop(thd, object)) {
     return true;
   }
 
   // Drop the object from the dd tables. We need to switch transaction ctx to do
   // this.
-  Update_dictionary_tables_ctx ctx(*thd);
+  Update_dictionary_tables_ctx ctx(thd);
   ctx.otx.register_tables<T>();
 
   if (ctx.otx.open_tables() || object->impl()->drop(&ctx.otx)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
@@ -272,8 +272,8 @@ bool Storage_adapter::drop(THD *thd, const T *object) {
 
 // Store a dictionary object to core storage.
 template <typename T>
-void Storage_adapter::core_store(THD *thd, T *object) {
-  assert(s_use_fake_storage || thd->is_dd_system_thread());
+void Storage_adapter::core_store(THD &thd, T *object) {
+  assert(s_use_fake_storage || thd.is_dd_system_thread());
   assert(bootstrap::DD_bootstrap_ctx::instance().get_stage() <=
          bootstrap::Stage::CREATED_TABLES);
   Cache_element<typename T::Cache_partition> *element =
@@ -311,7 +311,7 @@ class Open_dictionary_tables_error_handler : public Internal_error_handler {
 
 // Store a dictionary object to persistent storage.
 template <typename T>
-bool Storage_adapter::store(THD *thd, T *object) {
+bool Storage_adapter::store(THD &thd, T *object) {
   if (s_use_fake_storage ||
       bootstrap::DD_bootstrap_ctx::instance().get_stage() <
           bootstrap::Stage::CREATED_TABLES) {
@@ -320,30 +320,30 @@ bool Storage_adapter::store(THD *thd, T *object) {
   }
 
   if (object->impl()->validate()) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
     return true;
   }
 
   // Store the object into the dd tables. We need to switch transaction
   // ctx to do this.
-  Update_dictionary_tables_ctx ctx(*thd);
+  Update_dictionary_tables_ctx ctx(thd);
   ctx.otx.register_tables<T>();
-  DEBUG_SYNC(thd, "before_storing_dd_object");
+  DEBUG_SYNC(&thd, "before_storing_dd_object");
 
   Open_dictionary_tables_error_handler error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   if (ctx.otx.open_tables() || object->impl()->store(&ctx.otx)) {
-    assert(thd->is_system_thread() || thd->killed || thd->is_error());
-    thd->pop_internal_handler();
+    assert(thd.is_system_thread() || thd.killed || thd.is_error());
+    thd.pop_internal_handler();
     return true;
   }
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   // Do not create SDIs for tablespaces and tables while creating
   // dictionary entry during upgrade.
   if (bootstrap::DD_bootstrap_ctx::instance().get_stage() >
           bootstrap::Stage::CREATED_TABLES &&
-      sdi::store(*thd, object))
+      sdi::store(thd, object))
     return true;
 
   return false;
@@ -351,9 +351,9 @@ bool Storage_adapter::store(THD *thd, T *object) {
 
 // Sync a dictionary object from persistent to core storage.
 template <typename T>
-bool Storage_adapter::core_sync(THD *thd, const typename T::Name_key &key,
+bool Storage_adapter::core_sync(THD &thd, const typename T::Name_key &key,
                                 const T *object) {
-  assert(thd->is_dd_system_thread());
+  assert(thd.is_dd_system_thread());
   assert(bootstrap::DD_bootstrap_ctx::instance().get_stage() <=
          bootstrap::Stage::CREATED_TABLES);
 
@@ -432,11 +432,11 @@ void Storage_adapter::dump() {
 }
 
 // Explicitly instantiate the type for the various usages.
-template bool Storage_adapter::core_sync(THD *, const Table::Name_key &,
+template bool Storage_adapter::core_sync(THD &, const Table::Name_key &,
                                          const Table *);
-template bool Storage_adapter::core_sync(THD *, const Tablespace::Name_key &,
+template bool Storage_adapter::core_sync(THD &, const Tablespace::Name_key &,
                                          const Tablespace *);
-template bool Storage_adapter::core_sync(THD *, const Schema::Name_key &,
+template bool Storage_adapter::core_sync(THD &, const Schema::Name_key &,
                                          const Schema *);
 
 template Object_id Storage_adapter::core_get_id<Table>(const Table::Name_key &);
@@ -473,132 +473,132 @@ template size_t Storage_adapter::core_size<Schema>();
 template size_t Storage_adapter::core_size<Tablespace>();
 
 template bool Storage_adapter::get<Abstract_table::Id_key, Abstract_table>(
-    THD *, const Abstract_table::Id_key &, enum_tx_isolation, bool,
+    THD &, const Abstract_table::Id_key &, enum_tx_isolation, bool,
     const Abstract_table **);
 template bool Storage_adapter::get<Abstract_table::Name_key, Abstract_table>(
-    THD *, const Abstract_table::Name_key &, enum_tx_isolation, bool,
+    THD &, const Abstract_table::Name_key &, enum_tx_isolation, bool,
     const Abstract_table **);
 template bool Storage_adapter::get<Abstract_table::Aux_key, Abstract_table>(
-    THD *, const Abstract_table::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Abstract_table::Aux_key &, enum_tx_isolation, bool,
     const Abstract_table **);
-template bool Storage_adapter::drop(THD *, const Abstract_table *);
-template bool Storage_adapter::store(THD *, Abstract_table *);
-template bool Storage_adapter::drop(THD *, const Table *);
-template bool Storage_adapter::store(THD *, Table *);
-template bool Storage_adapter::drop(THD *, const View *);
-template bool Storage_adapter::store(THD *, View *);
+template bool Storage_adapter::drop(THD &, const Abstract_table *);
+template bool Storage_adapter::store(THD &, Abstract_table *);
+template bool Storage_adapter::drop(THD &, const Table *);
+template bool Storage_adapter::store(THD &, Table *);
+template bool Storage_adapter::drop(THD &, const View *);
+template bool Storage_adapter::store(THD &, View *);
 
 template bool Storage_adapter::get<Charset::Id_key, Charset>(
-    THD *, const Charset::Id_key &, enum_tx_isolation, bool, const Charset **);
+    THD &, const Charset::Id_key &, enum_tx_isolation, bool, const Charset **);
 template bool Storage_adapter::get<Charset::Name_key, Charset>(
-    THD *, const Charset::Name_key &, enum_tx_isolation, bool,
+    THD &, const Charset::Name_key &, enum_tx_isolation, bool,
     const Charset **);
 template bool Storage_adapter::get<Charset::Aux_key, Charset>(
-    THD *, const Charset::Aux_key &, enum_tx_isolation, bool, const Charset **);
-template bool Storage_adapter::drop(THD *, const Charset *);
-template bool Storage_adapter::store(THD *, Charset *);
+    THD &, const Charset::Aux_key &, enum_tx_isolation, bool, const Charset **);
+template bool Storage_adapter::drop(THD &, const Charset *);
+template bool Storage_adapter::store(THD &, Charset *);
 
 template bool Storage_adapter::get<Collation::Id_key, Collation>(
-    THD *, const Collation::Id_key &, enum_tx_isolation, bool,
+    THD &, const Collation::Id_key &, enum_tx_isolation, bool,
     const Collation **);
 template bool Storage_adapter::get<Collation::Name_key, Collation>(
-    THD *, const Collation::Name_key &, enum_tx_isolation, bool,
+    THD &, const Collation::Name_key &, enum_tx_isolation, bool,
     const Collation **);
 template bool Storage_adapter::get<Collation::Aux_key, Collation>(
-    THD *, const Collation::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Collation::Aux_key &, enum_tx_isolation, bool,
     const Collation **);
-template bool Storage_adapter::drop(THD *, const Collation *);
-template bool Storage_adapter::store(THD *, Collation *);
+template bool Storage_adapter::drop(THD &, const Collation *);
+template bool Storage_adapter::store(THD &, Collation *);
 
 template bool
 Storage_adapter::get<Column_statistics::Id_key, Column_statistics>(
-    THD *, const Column_statistics::Id_key &, enum_tx_isolation, bool,
+    THD &, const Column_statistics::Id_key &, enum_tx_isolation, bool,
     const Column_statistics **);
 template bool
 Storage_adapter::get<Column_statistics::Name_key, Column_statistics>(
-    THD *, const Column_statistics::Name_key &, enum_tx_isolation, bool,
+    THD &, const Column_statistics::Name_key &, enum_tx_isolation, bool,
     const Column_statistics **);
 template bool
 Storage_adapter::get<Column_statistics::Aux_key, Column_statistics>(
-    THD *, const Column_statistics::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Column_statistics::Aux_key &, enum_tx_isolation, bool,
     const Column_statistics **);
-template bool Storage_adapter::drop(THD *, const Column_statistics *);
-template bool Storage_adapter::store(THD *, Column_statistics *);
+template bool Storage_adapter::drop(THD &, const Column_statistics *);
+template bool Storage_adapter::store(THD &, Column_statistics *);
 
-template bool Storage_adapter::get<Event::Id_key, Event>(THD *,
+template bool Storage_adapter::get<Event::Id_key, Event>(THD &,
                                                          const Event::Id_key &,
                                                          enum_tx_isolation,
                                                          bool, const Event **);
 template bool Storage_adapter::get<Event::Name_key, Event>(
-    THD *, const Event::Name_key &, enum_tx_isolation, bool, const Event **);
+    THD &, const Event::Name_key &, enum_tx_isolation, bool, const Event **);
 template bool Storage_adapter::get<Event::Aux_key, Event>(
-    THD *, const Event::Aux_key &, enum_tx_isolation, bool, const Event **);
-template bool Storage_adapter::drop(THD *, const Event *);
-template bool Storage_adapter::store(THD *, Event *);
+    THD &, const Event::Aux_key &, enum_tx_isolation, bool, const Event **);
+template bool Storage_adapter::drop(THD &, const Event *);
+template bool Storage_adapter::store(THD &, Event *);
 
 template bool Storage_adapter::get<Resource_group::Id_key, Resource_group>(
-    THD *, const Resource_group::Id_key &, enum_tx_isolation, bool,
+    THD &, const Resource_group::Id_key &, enum_tx_isolation, bool,
     const Resource_group **);
 template bool Storage_adapter::get<Resource_group::Name_key, Resource_group>(
-    THD *, const Resource_group::Name_key &, enum_tx_isolation, bool,
+    THD &, const Resource_group::Name_key &, enum_tx_isolation, bool,
     const Resource_group **);
 template bool Storage_adapter::get<Resource_group::Aux_key, Resource_group>(
-    THD *, const Resource_group::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Resource_group::Aux_key &, enum_tx_isolation, bool,
     const Resource_group **);
-template bool Storage_adapter::drop(THD *, const Resource_group *);
-template bool Storage_adapter::store(THD *, Resource_group *);
+template bool Storage_adapter::drop(THD &, const Resource_group *);
+template bool Storage_adapter::store(THD &, Resource_group *);
 
 template bool Storage_adapter::get<Routine::Id_key, Routine>(
-    THD *, const Routine::Id_key &, enum_tx_isolation, bool, const Routine **);
+    THD &, const Routine::Id_key &, enum_tx_isolation, bool, const Routine **);
 template bool Storage_adapter::get<Routine::Name_key, Routine>(
-    THD *, const Routine::Name_key &, enum_tx_isolation, bool,
+    THD &, const Routine::Name_key &, enum_tx_isolation, bool,
     const Routine **);
 template bool Storage_adapter::get<Routine::Aux_key, Routine>(
-    THD *, const Routine::Aux_key &, enum_tx_isolation, bool, const Routine **);
-template bool Storage_adapter::drop(THD *, const Routine *);
-template bool Storage_adapter::store(THD *, Routine *);
-template bool Storage_adapter::drop(THD *, const Function *);
-template bool Storage_adapter::store(THD *, Function *);
-template bool Storage_adapter::drop(THD *, const Procedure *);
-template bool Storage_adapter::store(THD *, Procedure *);
-template bool Storage_adapter::drop(THD *, const Library *);
-template bool Storage_adapter::store(THD *, Library *);
+    THD &, const Routine::Aux_key &, enum_tx_isolation, bool, const Routine **);
+template bool Storage_adapter::drop(THD &, const Routine *);
+template bool Storage_adapter::store(THD &, Routine *);
+template bool Storage_adapter::drop(THD &, const Function *);
+template bool Storage_adapter::store(THD &, Function *);
+template bool Storage_adapter::drop(THD &, const Procedure *);
+template bool Storage_adapter::store(THD &, Procedure *);
+template bool Storage_adapter::drop(THD &, const Library *);
+template bool Storage_adapter::store(THD &, Library *);
 
 template bool Storage_adapter::get<Schema::Id_key, Schema>(
-    THD *, const Schema::Id_key &, enum_tx_isolation, bool, const Schema **);
+    THD &, const Schema::Id_key &, enum_tx_isolation, bool, const Schema **);
 template bool Storage_adapter::get<Schema::Name_key, Schema>(
-    THD *, const Schema::Name_key &, enum_tx_isolation, bool, const Schema **);
+    THD &, const Schema::Name_key &, enum_tx_isolation, bool, const Schema **);
 template bool Storage_adapter::get<Schema::Aux_key, Schema>(
-    THD *, const Schema::Aux_key &, enum_tx_isolation, bool, const Schema **);
-template bool Storage_adapter::drop(THD *, const Schema *);
-template bool Storage_adapter::store(THD *, Schema *);
+    THD &, const Schema::Aux_key &, enum_tx_isolation, bool, const Schema **);
+template bool Storage_adapter::drop(THD &, const Schema *);
+template bool Storage_adapter::store(THD &, Schema *);
 
 template bool Storage_adapter::get<Spatial_reference_system::Id_key,
                                    Spatial_reference_system>(
-    THD *, const Spatial_reference_system::Id_key &, enum_tx_isolation, bool,
+    THD &, const Spatial_reference_system::Id_key &, enum_tx_isolation, bool,
     const Spatial_reference_system **);
 template bool Storage_adapter::get<Spatial_reference_system::Name_key,
                                    Spatial_reference_system>(
-    THD *, const Spatial_reference_system::Name_key &, enum_tx_isolation, bool,
+    THD &, const Spatial_reference_system::Name_key &, enum_tx_isolation, bool,
     const Spatial_reference_system **);
 template bool Storage_adapter::get<Spatial_reference_system::Aux_key,
                                    Spatial_reference_system>(
-    THD *, const Spatial_reference_system::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Spatial_reference_system::Aux_key &, enum_tx_isolation, bool,
     const Spatial_reference_system **);
-template bool Storage_adapter::drop(THD *, const Spatial_reference_system *);
-template bool Storage_adapter::store(THD *, Spatial_reference_system *);
+template bool Storage_adapter::drop(THD &, const Spatial_reference_system *);
+template bool Storage_adapter::store(THD &, Spatial_reference_system *);
 
 template bool Storage_adapter::get<Tablespace::Id_key, Tablespace>(
-    THD *, const Tablespace::Id_key &, enum_tx_isolation, bool,
+    THD &, const Tablespace::Id_key &, enum_tx_isolation, bool,
     const Tablespace **);
 template bool Storage_adapter::get<Tablespace::Name_key, Tablespace>(
-    THD *, const Tablespace::Name_key &, enum_tx_isolation, bool,
+    THD &, const Tablespace::Name_key &, enum_tx_isolation, bool,
     const Tablespace **);
 template bool Storage_adapter::get<Tablespace::Aux_key, Tablespace>(
-    THD *, const Tablespace::Aux_key &, enum_tx_isolation, bool,
+    THD &, const Tablespace::Aux_key &, enum_tx_isolation, bool,
     const Tablespace **);
-template bool Storage_adapter::drop(THD *, const Tablespace *);
-template bool Storage_adapter::store(THD *, Tablespace *);
+template bool Storage_adapter::drop(THD &, const Tablespace *);
+template bool Storage_adapter::store(THD &, Tablespace *);
 
 /*
   DD objects dd::Table_stat and dd::Index_stat are not cached,
@@ -617,37 +617,37 @@ void Storage_adapter::core_get(const Index_stat::Name_key &,
                                const Index_stat **) {}
 
 template <>
-void Storage_adapter::core_drop(THD *, const Table_stat *) {}
+void Storage_adapter::core_drop(THD &, const Table_stat *) {}
 
 template <>
-void Storage_adapter::core_drop(THD *, const Index_stat *) {}
+void Storage_adapter::core_drop(THD &, const Index_stat *) {}
 
 template <>
-void Storage_adapter::core_store(THD *, Table_stat *) {}
+void Storage_adapter::core_store(THD &, Table_stat *) {}
 
 template <>
-void Storage_adapter::core_store(THD *, Index_stat *) {}
+void Storage_adapter::core_store(THD &, Index_stat *) {}
 
 template bool Storage_adapter::get<Table_stat::Name_key, Table_stat>(
-    THD *, const Table_stat::Name_key &, enum_tx_isolation, bool,
+    THD &, const Table_stat::Name_key &, enum_tx_isolation, bool,
     const Table_stat **);
-template bool Storage_adapter::store(THD *, Table_stat *);
-template bool Storage_adapter::drop(THD *, const Table_stat *);
+template bool Storage_adapter::store(THD &, Table_stat *);
+template bool Storage_adapter::drop(THD &, const Table_stat *);
 template bool Storage_adapter::get<Index_stat::Name_key, Index_stat>(
-    THD *, const Index_stat::Name_key &, enum_tx_isolation, bool,
+    THD &, const Index_stat::Name_key &, enum_tx_isolation, bool,
     const Index_stat **);
-template bool Storage_adapter::store(THD *, Index_stat *);
-template bool Storage_adapter::drop(THD *, const Index_stat *);
+template bool Storage_adapter::store(THD &, Index_stat *);
+template bool Storage_adapter::drop(THD &, const Index_stat *);
 
 // Doxygen doesn't understand this explicit template instantiation.
 #ifndef IN_DOXYGEN
-template void Storage_adapter::core_drop<Schema>(THD *, const Schema *);
-template void Storage_adapter::core_drop<Table>(THD *, const Table *);
-template void Storage_adapter::core_drop<Tablespace>(THD *, const Tablespace *);
+template void Storage_adapter::core_drop<Schema>(THD &, const Schema *);
+template void Storage_adapter::core_drop<Table>(THD &, const Table *);
+template void Storage_adapter::core_drop<Tablespace>(THD &, const Tablespace *);
 
-template void Storage_adapter::core_store<Schema>(THD *, Schema *);
-template void Storage_adapter::core_store<Table>(THD *, Table *);
-template void Storage_adapter::core_store<Tablespace>(THD *, Tablespace *);
+template void Storage_adapter::core_store<Schema>(THD &, Schema *);
+template void Storage_adapter::core_store<Table>(THD &, Table *);
+template void Storage_adapter::core_store<Tablespace>(THD &, Tablespace *);
 #endif
 
 }  // namespace cache

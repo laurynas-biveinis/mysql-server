@@ -371,9 +371,9 @@ bool flush_meta_data(THD &thd) {
     dd_schema_clone->set_id(INVALID_OBJECT_ID);
     dd_tspace_clone->set_id(INVALID_OBJECT_ID);
     if (dd::cache::Storage_adapter::instance()->store(
-            &thd, static_cast<Schema *>(dd_schema_clone.get())) ||
+            thd, static_cast<Schema *>(dd_schema_clone.get())) ||
         dd::cache::Storage_adapter::instance()->store(
-            &thd, static_cast<Tablespace *>(dd_tspace_clone.get())))
+            thd, static_cast<Tablespace *>(dd_tspace_clone.get())))
       return dd::end_transaction(thd, true);
 
     /*
@@ -407,7 +407,7 @@ bool flush_meta_data(THD &thd) {
       (*clone_it)->set_schema_id(dd_schema_clone->id());
       (*clone_it)->set_tablespace_id(dd_tspace_clone->id());
       if (dd::cache::Storage_adapter::instance()->store(
-              &thd, static_cast<Table *>((*clone_it).get())))
+              thd, static_cast<Table *>((*clone_it).get())))
         return dd::end_transaction(thd, true);
     }
 
@@ -431,7 +431,7 @@ bool flush_meta_data(THD &thd) {
       // We must set the ID to INVALID to enable storing the object.
       tspace_clone->set_id(INVALID_OBJECT_ID);
       if (dd::cache::Storage_adapter::instance()->store(
-              &thd, static_cast<Tablespace *>(tspace_clone.get())))
+              thd, static_cast<Tablespace *>(tspace_clone.get())))
         return dd::end_transaction(thd, true);
 
       /*
@@ -439,7 +439,7 @@ bool flush_meta_data(THD &thd) {
         just drop the predefined tablespaces from the core registry now that
         it has been persisted.
       */
-      dd::cache::Storage_adapter::instance()->core_drop(&thd, tspace);
+      dd::cache::Storage_adapter::instance()->core_drop(thd, tspace);
     }
 
     /*
@@ -449,13 +449,13 @@ bool flush_meta_data(THD &thd) {
       objects. First, we update the core registry with the persisted DD
       schema and tablespace.
      */
-    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_schema);
+    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_schema);
     dd::cache::Storage_adapter::instance()->core_store(
-        &thd, static_cast<Schema *>(dd_schema_clone.get()));
+        thd, static_cast<Schema *>(dd_schema_clone.get()));
 
-    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_tspace);
+    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_tspace);
     dd::cache::Storage_adapter::instance()->core_store(
-        &thd, static_cast<Tablespace *>(dd_tspace_clone.get()));
+        thd, static_cast<Tablespace *>(dd_tspace_clone.get()));
 
     // Make sure the IDs after storing are as expected.
     assert(dd_schema_clone->id() == 1);
@@ -476,7 +476,7 @@ bool flush_meta_data(THD &thd) {
 
       assert((*it)->entity()->name() == (*table_it)->name());
       dd::cache::Storage_adapter::instance()->core_drop(
-          &thd, static_cast<const Table *>(*table_it));
+          thd, static_cast<const Table *>(*table_it));
     }
 
     clone_it = dd_table_clones.begin();
@@ -492,7 +492,7 @@ bool flush_meta_data(THD &thd) {
       if ((*it)->property() == System_tables::Types::CORE) {
         assert((*it)->entity()->name() == (*clone_it)->name());
         dd::cache::Storage_adapter::instance()->core_store(
-            &thd, static_cast<Table *>((*clone_it).get()));
+            thd, static_cast<Table *>((*clone_it).get()));
       }
     }
   }
@@ -558,7 +558,7 @@ bool flush_meta_data(THD &thd) {
                                     dd_table->name());
     const dd::Abstract_table *persisted_dd_table = nullptr;
     if (dd::cache::Storage_adapter::instance()->get(
-            &thd, table_key, ISO_READ_COMMITTED, true, &persisted_dd_table) ||
+            thd, table_key, ISO_READ_COMMITTED, true, &persisted_dd_table) ||
         persisted_dd_table == nullptr ||
         dd::sdi::store(thd, dynamic_cast<const Table *>(persisted_dd_table))) {
       if (persisted_dd_table != nullptr) delete persisted_dd_table;
@@ -566,10 +566,10 @@ bool flush_meta_data(THD &thd) {
     }
 
     if ((*it)->property() == System_tables::Types::CORE) {
-      dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_table);
+      dd::cache::Storage_adapter::instance()->core_drop(thd, dd_table);
       dd::cache::Storage_adapter::instance()->core_store(
-          &thd, dynamic_cast<Table *>(
-                    const_cast<Abstract_table *>(persisted_dd_table)));
+          thd, dynamic_cast<Table *>(
+                   const_cast<Abstract_table *>(persisted_dd_table)));
     }
 
     if (persisted_dd_table != nullptr) delete persisted_dd_table;
@@ -1037,7 +1037,7 @@ void store_predefined_tablespace_metadata(THD &thd) {
       DD cache usage during bootstrap. Thus, we call the storage adapter
       directly instead of going through the dictionary client.
     */
-    dd::cache::Storage_adapter::instance()->store(&thd, tablespace.get());
+    dd::cache::Storage_adapter::instance()->store(thd, tablespace.get());
   }
   bootstrap::DD_bootstrap_ctx::instance().set_stage(
       bootstrap::Stage::CREATED_TABLESPACES);
@@ -1455,9 +1455,9 @@ bool sync_meta_data(THD &thd) {
     const Tablespace *tmp_tspace = nullptr;
 
     if (dd::cache::Storage_adapter::instance()->get(
-            &thd, schema_key, ISO_READ_COMMITTED, true, &tmp_schema) ||
+            thd, schema_key, ISO_READ_COMMITTED, true, &tmp_schema) ||
         dd::cache::Storage_adapter::instance()->get(
-            &thd, tspace_key, ISO_READ_COMMITTED, true, &tmp_tspace))
+            thd, tspace_key, ISO_READ_COMMITTED, true, &tmp_tspace))
       return dd::end_transaction(thd, true);
 
     assert(tmp_schema != nullptr && tmp_tspace != nullptr);
@@ -1489,7 +1489,7 @@ bool sync_meta_data(THD &thd) {
                                       (*it)->entity()->name());
 
       if (dd::cache::Storage_adapter::instance()->get(
-              &thd, table_key, ISO_READ_COMMITTED, true, &dd_table))
+              thd, table_key, ISO_READ_COMMITTED, true, &dd_table))
         return dd::end_transaction(thd, true);
 
       std::unique_ptr<Table_impl> persisted_dd_table(
@@ -1522,7 +1522,7 @@ bool sync_meta_data(THD &thd) {
       const Tablespace *predef_tspace = nullptr;
 
       if (dd::cache::Storage_adapter::instance()->get(
-              &thd, predef_tspace_key, ISO_READ_COMMITTED, true,
+              thd, predef_tspace_key, ISO_READ_COMMITTED, true,
               &predef_tspace))
         return dd::end_transaction(thd, true);
 
@@ -1553,12 +1553,12 @@ bool sync_meta_data(THD &thd) {
           }
         }
         dd::cache::Storage_adapter::instance()->store(
-            &thd, predef_tspace_persist.get());
+            thd, predef_tspace_persist.get());
         DBUG_PRINT("info", ("Persisted metadata for additional datafile(s) "
                             "added to the predefined tablespace %s",
                             predef_tspace_persist->name().c_str()));
       }
-      dd::cache::Storage_adapter::instance()->core_drop(&thd, tspace);
+      dd::cache::Storage_adapter::instance()->core_drop(thd, tspace);
     }
     /*
       We have now populated the shared cache with the core objects. The
@@ -1577,13 +1577,13 @@ bool sync_meta_data(THD &thd) {
       match the persisted objects. First, we update the core registry with
       the persisted DD schema and tablespace.
     */
-    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_schema);
+    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_schema);
     dd::cache::Storage_adapter::instance()->core_store(
-        &thd, persisted_dd_schema.get());
+        thd, persisted_dd_schema.get());
 
-    dd::cache::Storage_adapter::instance()->core_drop(&thd, dd_tspace);
+    dd::cache::Storage_adapter::instance()->core_drop(thd, dd_tspace);
     dd::cache::Storage_adapter::instance()->core_store(
-        &thd, persisted_dd_tspace.get());
+        thd, persisted_dd_tspace.get());
 
     // Make sure the IDs after storing are as expected.
     assert(persisted_dd_schema->id() == 1);
@@ -1604,7 +1604,7 @@ bool sync_meta_data(THD &thd) {
       */
       if ((*table_it) != nullptr) {
         assert((*it)->entity()->name() == (*table_it)->name());
-        dd::cache::Storage_adapter::instance()->core_drop(&thd, *table_it);
+        dd::cache::Storage_adapter::instance()->core_drop(thd, *table_it);
       }
     }
 
@@ -1622,7 +1622,7 @@ bool sync_meta_data(THD &thd) {
 
       if ((*it)->property() == System_tables::Types::CORE) {
         dd::cache::Storage_adapter::instance()->core_store(
-            &thd, static_cast<Table *>((*persisted_it).get()));
+            thd, static_cast<Table *>((*persisted_it).get()));
       }
     }
   }
