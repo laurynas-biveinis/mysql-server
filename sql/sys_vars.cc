@@ -4071,7 +4071,7 @@ static Sys_var_bool Sys_replica_preserve_commit_order(
 static Sys_var_deprecated_alias Sys_slave_preserve_commit_order(
     "slave_preserve_commit_order", Sys_replica_preserve_commit_order);
 
-bool Sys_var_charptr::global_update(THD *, set_var *var) {
+bool Sys_var_charptr::global_update(THD &, set_var *var) {
   char *new_val, *ptr = var->save_result.string_value.str;
   const size_t len = var->save_result.string_value.length;
   if (ptr) {
@@ -4087,7 +4087,7 @@ bool Sys_var_charptr::global_update(THD *, set_var *var) {
   return false;
 }
 
-bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
+bool Sys_var_enum_binlog_checksum::global_update(THD &thd, set_var *var) {
   bool check_purge = false;
 
   /*
@@ -4095,7 +4095,7 @@ bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
     'super_read_only' options so that it can update 'mysql.gtid_executed'
     replication repository table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mysql_mutex_lock(mysql_bin_log.get_log_lock());
   if (mysql_bin_log.is_open()) {
     const bool alg_changed =
@@ -4121,7 +4121,7 @@ bool Sys_var_enum_binlog_checksum::global_update(THD *thd, set_var *var) {
   return false;
 }
 
-bool Sys_var_gtid_next::session_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_next::session_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   char buf[Gtid::MAX_TEXT_LENGTH + 1];
   // Get the value
@@ -4145,13 +4145,13 @@ bool Sys_var_gtid_next::session_update(THD *thd, set_var *var) {
     return true;
   }
 
-  bool ret = set_gtid_next(*thd, spec);
+  bool ret = set_gtid_next(thd, spec);
   // set_gtid_next releases global_tsid_lock
   return ret;
 }
 
 #ifdef HAVE_GTID_NEXT_LIST
-bool Sys_var_gtid_set::session_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_set::session_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   Gtid_set_or_null *gsn = (Gtid_set_or_null *)session_var_ptr(thd);
   char *value = var->save_result.string_value.str;
@@ -4227,7 +4227,7 @@ static bool is_error_gtid_mode_with_ignore_server_ids(
   Deprecation warnings are emitted after error conditions
   have been checked and only if there is no error raised.
 */
-bool Sys_var_gtid_mode::global_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_mode::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool ret = true;
 
@@ -4236,7 +4236,7 @@ bool Sys_var_gtid_mode::global_update(THD *thd, set_var *var) {
     'super_read_only' options so that it can update 'mysql.gtid_executed'
     replication repository table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   /*
     Hold lock_log so that:
     - other transactions are not flushed while gtid_mode is changed;
@@ -4296,9 +4296,9 @@ bool Sys_var_gtid_mode::global_update(THD *thd, set_var *var) {
   DBUG_PRINT("info", ("sql_replica_skip_counter=%d", sql_replica_skip_counter));
   if (new_gtid_mode == Gtid_mode::ON && sql_replica_skip_counter > 0) {
     push_warning(
-        thd, Sql_condition::SL_WARNING,
+        &thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
-        ER_THD(thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
+        ER_THD(&thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   }
 
   if (new_gtid_mode != Gtid_mode::ON && replicate_same_server_id &&
@@ -4539,7 +4539,7 @@ err:
   return ret;
 }
 
-bool Sys_var_enforce_gtid_consistency::global_update(THD *thd, set_var *var) {
+bool Sys_var_enforce_gtid_consistency::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool ret = true;
 
@@ -4590,10 +4590,10 @@ bool Sys_var_enforce_gtid_consistency::global_update(THD *thd, set_var *var) {
         goto err;
       } else {
         push_warning(
-            thd, Sql_condition::SL_WARNING,
+            &thd, Sql_condition::SL_WARNING,
             ER_ENFORCE_GTID_CONSISTENCY_WARN_WITH_ONGOING_GTID_VIOLATING_TX,
             ER_THD(
-                thd,
+                &thd,
                 ER_ENFORCE_GTID_CONSISTENCY_WARN_WITH_ONGOING_GTID_VIOLATING_TX));
       }
     }
@@ -4996,11 +4996,11 @@ static bool check_transaction_isolation(sys_var *, THD *thd, set_var *var) {
   @retval   false   Success.
   @retval   true    Error.
 */
-bool Sys_var_transaction_isolation::session_update(THD *thd, set_var *var) {
+bool Sys_var_transaction_isolation::session_update(THD &thd, set_var *var) {
   if (var->type == OPT_SESSION && Sys_var_enum::session_update(thd, var))
     return true;
   if (var->type == OPT_DEFAULT ||
-      !(thd->in_active_multi_stmt_transaction() || thd->in_sub_stmt)) {
+      !(thd.in_active_multi_stmt_transaction() || thd.in_sub_stmt)) {
     /*
       Update the isolation level of the next transaction.
       I.e. if one did:
@@ -5023,7 +5023,7 @@ bool Sys_var_transaction_isolation::session_update(THD *thd, set_var *var) {
     enum_tx_isolation tx_isol;
     tx_isol = (enum_tx_isolation)var->save_result.ulonglong_value;
     const bool one_shot = (var->type == OPT_DEFAULT);
-    return set_tx_isolation(*thd, tx_isol, one_shot);
+    return set_tx_isolation(thd, tx_isol, one_shot);
   }
   return false;
 }
@@ -5065,23 +5065,23 @@ static bool check_transaction_read_only(sys_var *, THD *thd, set_var *var) {
 
   @retval   false   Success.
 */
-bool Sys_var_transaction_read_only::session_update(THD *thd, set_var *var) {
+bool Sys_var_transaction_read_only::session_update(THD &thd, set_var *var) {
   if (var->type == OPT_SESSION && Sys_var_bool::session_update(thd, var))
     return true;
   if (var->type == OPT_DEFAULT ||
-      !(thd->in_active_multi_stmt_transaction() || thd->in_sub_stmt)) {
+      !(thd.in_active_multi_stmt_transaction() || thd.in_sub_stmt)) {
     // @see Sys_var_transaction_isolation::session_update() above for the
     // rules.
-    thd->tx_read_only = var->save_result.ulonglong_value;
+    thd.tx_read_only = var->save_result.ulonglong_value;
 
-    if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-      TX_TRACKER_GET(*thd, tst);
+    if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+      TX_TRACKER_GET(thd, tst);
 
       if (var->type == OPT_DEFAULT)
-        tst->set_read_flags(*thd,
-                            thd->tx_read_only ? TX_READ_ONLY : TX_READ_WRITE);
+        tst->set_read_flags(thd,
+                            thd.tx_read_only ? TX_READ_ONLY : TX_READ_WRITE);
       else
-        tst->set_read_flags(*thd, TX_READ_INHERIT);
+        tst->set_read_flags(thd, TX_READ_INHERIT);
     }
   }
   return false;
@@ -6556,7 +6556,7 @@ static bool check_gtid_purged(sys_var *self, THD *thd, set_var *var) {
   return false;
 }
 
-bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
+bool Sys_var_gtid_purged::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
   bool error = false;
   bool gtid_threshold_breach = false;
@@ -6567,14 +6567,14 @@ bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
     ensures the commit of the transaction started when saving the
     purged gtid set in the table
   */
-  thd->lex->autocommit = true;
+  thd.lex->autocommit = true;
 
   /*
     SET GITD_PURGED command should ignore 'read-only' and 'super_read_only'
     options so that it can update 'mysql.gtid_executed' replication repository
     table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   char *previous_gtid_executed = nullptr, *previous_gtid_purged = nullptr,
        *current_gtid_executed = nullptr, *current_gtid_purged = nullptr;
   gtid_state->get_executed_gtids()->to_string(&previous_gtid_executed);
@@ -6590,7 +6590,7 @@ bool Sys_var_gtid_purged::global_update(THD *thd, set_var *var) {
 
   if (gtid_set.contains_tags()) {
     // check tagged GTID privs
-    Security_context *sctx = thd->security_context();
+    Security_context *sctx = thd.security_context();
     if (!sctx->has_global_grant(STRING_WITH_LEN("TRANSACTION_GTID_TAG"))
              .first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
@@ -7217,14 +7217,14 @@ static bool check_binlog_encryption_admin(sys_var *, THD *thd, set_var *) {
   return false;
 }
 
-bool Sys_var_binlog_encryption::global_update(THD *thd, set_var *var) {
+bool Sys_var_binlog_encryption::global_update(THD &thd, set_var *var) {
   DBUG_TRACE;
 
   /* No-op if trying to set to current value */
   const bool new_value = var->save_result.ulonglong_value;
   if (new_value == rpl_encryption.is_enabled()) return false;
 
-  DEBUG_SYNC(thd, "after_locking_global_sys_var_set_binlog_enc");
+  DEBUG_SYNC(&thd, "after_locking_global_sys_var_set_binlog_enc");
   /* We unlock in following statement to avoid deadlock involving following
    * conditions.
    * ------------------------------------------------------------------------
@@ -7241,9 +7241,9 @@ bool Sys_var_binlog_encryption::global_update(THD *thd, set_var *var) {
   /* Set the option new value */
   bool res = false;
   if (new_value)
-    res = rpl_encryption.enable(thd);
+    res = rpl_encryption.enable(&thd);
   else
-    rpl_encryption.disable(thd);
+    rpl_encryption.disable(&thd);
   mysql_mutex_lock(&LOCK_global_system_variables);
   return res;
 }

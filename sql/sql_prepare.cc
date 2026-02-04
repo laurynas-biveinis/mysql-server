@@ -1024,7 +1024,7 @@ static bool mysql_test_set_fields(THD &thd,
   const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
   while ((var = it++)) {
-    if (var->light_check(&thd)) return true; /* purecov: inspected */
+    if (var->light_check(thd)) return true; /* purecov: inspected */
     var->cleanup();
   }
 

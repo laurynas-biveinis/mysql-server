@@ -361,7 +361,7 @@ uchar *sys_var_pluginvar::do_value_ptr(THD *running_thd, THD *target_thd,
   return result;
 }
 
-bool sys_var_pluginvar::do_check(THD *thd, set_var *var) {
+bool sys_var_pluginvar::do_check(THD &thd, set_var *var) {
   st_item_value_holder value;
   assert(plugin_var->check);
 
@@ -372,50 +372,50 @@ bool sys_var_pluginvar::do_check(THD *thd, set_var *var) {
   value.is_unsigned = item_is_unsigned;
   value.item = var->value;
 
-  return plugin_var->check(thd, plugin_var, &var->save_result, &value);
+  return plugin_var->check(&thd, plugin_var, &var->save_result, &value);
 }
 
-bool sys_var_pluginvar::session_update(THD *thd, set_var *var) {
+bool sys_var_pluginvar::session_update(THD &thd, set_var *var) {
   bool rc = false;
   assert(!is_readonly());
   assert(plugin_var->flags & PLUGIN_VAR_THDLOCAL);
-  assert(thd == current_thd);
+  assert(&thd == current_thd);
 
   mysql_mutex_lock(&LOCK_global_system_variables);
-  void *tgt = real_value_ptr(thd, var->type);
+  void *tgt = real_value_ptr(&thd, var->type);
   const void *src = var->value ? (void *)&var->save_result
-                               : (void *)real_value_ptr(thd, OPT_GLOBAL);
+                               : (void *)real_value_ptr(&thd, OPT_GLOBAL);
   mysql_mutex_unlock(&LOCK_global_system_variables);
 
   if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_STR &&
       plugin_var->flags & PLUGIN_VAR_MEMALLOC)
-    rc = plugin_var_memalloc_session_update(thd, plugin_var,
+    rc = plugin_var_memalloc_session_update(&thd, plugin_var,
                                             static_cast<char **>(tgt),
                                             *static_cast<char *const *>(src));
   else
-    plugin_var->update(thd, plugin_var, tgt, src);
+    plugin_var->update(&thd, plugin_var, tgt, src);
 
   return rc;
 }
 
-bool sys_var_pluginvar::global_update(THD *thd, set_var *var) {
+bool sys_var_pluginvar::global_update(THD &thd, set_var *var) {
   bool rc = false;
   assert(!is_readonly());
   mysql_mutex_assert_owner(&LOCK_global_system_variables);
 
-  void *tgt = real_value_ptr(thd, var->type);
+  void *tgt = real_value_ptr(&thd, var->type);
   const void *src = &var->save_result;
 
   if (!var->value) src = pluginvar_default_value(plugin_var);
 
   if ((plugin_var->flags & PLUGIN_VAR_TYPEMASK) == PLUGIN_VAR_STR &&
       plugin_var->flags & PLUGIN_VAR_MEMALLOC) {
-    rc = plugin_var_memalloc_global_update(thd, plugin_var,
+    rc = plugin_var_memalloc_global_update(&thd, plugin_var,
                                            static_cast<char **>(tgt),
                                            *static_cast<char *const *>(src));
   } else {
-    plugin_var->update(thd, plugin_var, tgt, src);
-    return (thd->is_error() ? 1 : 0);
+    plugin_var->update(&thd, plugin_var, tgt, src);
+    return (thd.is_error() ? 1 : 0);
   }
 
   return rc;
@@ -497,7 +497,7 @@ bool sys_var_pluginvar::on_check_pluginvar(sys_var *self [[maybe_unused]],
   return (!var->value);
 }
 
-void sys_var_pluginvar::saved_value_to_string(THD *, set_var *var,
+void sys_var_pluginvar::saved_value_to_string(THD &, set_var *var,
                                               char *def_val) {
   if (!var->value) {
     switch (plugin_var->flags & (PLUGIN_VAR_TYPEMASK | PLUGIN_VAR_THDLOCAL)) {

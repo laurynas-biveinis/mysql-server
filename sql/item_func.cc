@@ -7367,7 +7367,7 @@ longlong Item_func_get_system_var::get_sys_var_safe(THD *thd, sys_var *var) {
     MUTEX_LOCK(lock, &LOCK_global_system_variables);
     std::string_view keycache_name = var_tracker.get_keycache_name();
     value =
-        *pointer_cast<const T *>(var->value_ptr(thd, var_scope, keycache_name));
+        *pointer_cast<const T *>(var->value_ptr(*thd, var_scope, keycache_name));
   }
   cache_present |= GET_SYS_VAR_CACHE_LONG;
   used_query_id = thd->query_id;
@@ -7498,14 +7498,14 @@ String *Item_func_get_system_var::val_str(String *str) {
         const auto *const cptr =
             var->show_type() == SHOW_CHAR
                 ? pointer_cast<const char *>(var->value_ptr(
-                      &thd, var_scope, var_tracker.get_keycache_name()))
+                      thd, var_scope, var_tracker.get_keycache_name()))
                 : *pointer_cast<const char *const *>(var->value_ptr(
-                      &thd, var_scope, var_tracker.get_keycache_name()));
+                      thd, var_scope, var_tracker.get_keycache_name()));
         if (cptr) {
           const auto len =
               var->show_type() == SHOW_LEX_STRING
                   ? (pointer_cast<const LEX_STRING *>(var->value_ptr(
-                         &thd, var_scope, var_tracker.get_keycache_name())))
+                         thd, var_scope, var_tracker.get_keycache_name())))
                         ->length
                   : strlen(cptr);
           if (str->copy(cptr, len, collation.collation)) {
@@ -7588,7 +7588,7 @@ double Item_func_get_system_var::val_real() {
       case SHOW_DOUBLE:
         mysql_mutex_lock(&LOCK_global_system_variables);
         cached_dval = *pointer_cast<const double *>(
-            var->value_ptr(&thd, var_scope, var_tracker.get_keycache_name()));
+            var->value_ptr(thd, var_scope, var_tracker.get_keycache_name()));
         mysql_mutex_unlock(&LOCK_global_system_variables);
         used_query_id = thd.query_id;
         cached_null_value = null_value;
@@ -7602,9 +7602,9 @@ double Item_func_get_system_var::val_real() {
         const auto *const cptr =
             var->show_type() == SHOW_CHAR
                 ? pointer_cast<const char *>(var->value_ptr(
-                      &thd, var_scope, var_tracker.get_keycache_name()))
+                      thd, var_scope, var_tracker.get_keycache_name()))
                 : *pointer_cast<const char *const *>(var->value_ptr(
-                      &thd, var_scope, var_tracker.get_keycache_name()));
+                      thd, var_scope, var_tracker.get_keycache_name()));
         // Treat empty strings as NULL, like val_int() does.
         if (cptr && *cptr)
           cached_dval = double_from_string_with_check(system_charset_info, cptr,
@@ -8216,7 +8216,7 @@ Item *get_system_variable(Parse_context *pc, enum_var_type scope,
     }
 
     written_to_binlog_flag = v->is_written_to_binlog(resolved_scope);
-    v->do_deprecated_warning(&thd);
+    v->do_deprecated_warning(thd);
     return false;
   };
   const System_variable_tracker var_tracker =

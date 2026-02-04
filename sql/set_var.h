@@ -216,10 +216,10 @@ class sys_var {
   */
   virtual sys_var_pluginvar *cast_pluginvar() { return nullptr; }
 
-  bool check(THD *thd, set_var *var);
-  const uchar *value_ptr(THD *running_thd, THD *target_thd, enum_var_type type,
+  bool check(THD &thd, set_var *var);
+  const uchar *value_ptr(THD &running_thd, THD &target_thd, enum_var_type type,
                          std::string_view keycache_name);
-  const uchar *value_ptr(THD *thd, enum_var_type type,
+  const uchar *value_ptr(THD &thd, enum_var_type type,
                          std::string_view keycache_name);
   virtual void update_default(longlong new_def_value) {
     option.def_value = new_def_value;
@@ -253,7 +253,7 @@ class sys_var {
     return set_and_truncate(host, hst, sizeof(host));
   }
   virtual ulonglong get_timestamp() const { return timestamp; }
-  virtual void set_user_host(THD *thd);
+  virtual void set_user_host(THD &thd);
   my_option *get_option() { return &option; }
   virtual void set_timestamp() { timestamp = my_micro_time(); }
   virtual void set_timestamp(ulonglong ts) { timestamp = ts; }
@@ -264,19 +264,19 @@ class sys_var {
      session or global scope.  The default value is stored in the
      'var' argument. Return false when successful.
   */
-  bool set_default(THD *thd, set_var *var);
-  bool update(THD *thd, set_var *var);
+  bool set_default(THD &thd, set_var *var);
+  bool update(THD &thd, set_var *var);
 
   /**
     This function converts value stored in save_result to string. This
     function must be called after calling save_default() as save_default() will
     store default value to save_result.
   */
-  virtual void saved_value_to_string(THD *thd, set_var *var, char *def_val) = 0;
+  virtual void saved_value_to_string(THD &thd, set_var *var, char *def_val) = 0;
 
   SHOW_TYPE show_type() { return show_val_type; }
   int scope() const { return flags & SCOPE_MASK; }
-  const CHARSET_INFO *charset(THD *thd);
+  const CHARSET_INFO *charset(THD &thd);
   bool is_readonly() const { return flags & READONLY; }
   bool not_visible() const { return flags & INVISIBLE; }
   bool is_trilevel() const { return flags & TRI_LEVEL; }
@@ -341,7 +341,7 @@ class sys_var {
     return is_settable_at_command_line() && (m_parse_flag & parse_flags) &&
            (array->push_back(option), false);
   }
-  void do_deprecated_warning(THD *thd);
+  void do_deprecated_warning(THD &thd);
   /**
     Create item from system variable value.
 
@@ -350,9 +350,9 @@ class sys_var {
     @return pointer to Item object or NULL if it's
             impossible to obtain the value.
   */
-  Item *copy_value(THD *thd);
+  Item *copy_value(THD &thd);
 
-  void save_default(THD *thd, set_var *var) { global_save_default(thd, var); }
+  void save_default(THD &thd, set_var *var) { global_save_default(thd, var); }
 
   bool check_if_sensitive_in_context(THD *, bool suppress_errors = true) const;
 
@@ -380,17 +380,17 @@ class sys_var {
   }
 
  private:
-  virtual bool do_check(THD *thd, set_var *var) = 0;
+  virtual bool do_check(THD &thd, set_var *var) = 0;
   /**
     save the session default value of the variable in var
   */
-  virtual void session_save_default(THD *thd, set_var *var) = 0;
+  virtual void session_save_default(THD &thd, set_var *var) = 0;
   /**
     save the global default value of the variable in var
   */
-  virtual void global_save_default(THD *thd, set_var *var) = 0;
-  virtual bool session_update(THD *thd, set_var *var) = 0;
-  virtual bool global_update(THD *thd, set_var *var) = 0;
+  virtual void global_save_default(THD &thd, set_var *var) = 0;
+  virtual bool session_update(THD &thd, set_var *var) = 0;
+  virtual bool global_update(THD &thd, set_var *var) = 0;
 
  protected:
   /**
@@ -398,9 +398,9 @@ class sys_var {
     It must be of show_val_type type (bool for SHOW_BOOL, int for SHOW_INT,
     longlong for SHOW_LONGLONG, etc).
   */
-  virtual const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  virtual const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                          std::string_view keycache_name);
-  virtual const uchar *global_value_ptr(THD *thd,
+  virtual const uchar *global_value_ptr(THD &thd,
                                         std::string_view keycache_name);
 
   /**
@@ -408,7 +408,7 @@ class sys_var {
     Typically it's the same as session_value_ptr(), but it's different,
     for example, for ENUM, that is printed as a string, but stored as a number.
   */
-  uchar *session_var_ptr(THD *thd);
+  uchar *session_var_ptr(THD &thd);
 
   uchar *global_var_ptr();
 
@@ -897,7 +897,7 @@ class System_variable_tracker final {
                                 Suppress_not_found_error, Is_already_locked,
                                 Is_single_thread) const;
 
-  void cache_metadata(THD *thd, sys_var *v) const;
+  void cache_metadata(THD &thd, sys_var *v) const;
 
  private:
   Lifetime m_tag;
@@ -956,9 +956,9 @@ class set_var_base {
  public:
   set_var_base() = default;
   virtual ~set_var_base() = default;
-  virtual int resolve(THD *thd) = 0;  ///< Check privileges & fix_fields
-  virtual int check(THD *thd) = 0;    ///< Evaluate the expression
-  virtual int update(THD *thd) = 0;   ///< Set the value
+  virtual int resolve(THD &thd) = 0;  ///< Check privileges & fix_fields
+  virtual int check(THD &thd) = 0;    ///< Evaluate the expression
+  virtual int update(THD &thd) = 0;   ///< Set the value
   virtual bool print(const THD *thd, String *str) = 0;  ///< To self-print
 
   /**
@@ -971,7 +971,7 @@ class set_var_base {
     Used only by prepared statements to resolve and check. No locking of tables
     between the two phases.
   */
-  virtual int light_check(THD *thd) { return (resolve(thd) || check(thd)); }
+  virtual int light_check(THD &thd) { return (resolve(thd) || check(thd)); }
 
   /** Used to identify if variable is sensitive or not */
   virtual bool is_sensitive() const { return false; }
@@ -1002,10 +1002,10 @@ class set_var : public set_var_base {
           Item *value_arg)
       : value{value_arg}, type{type_arg}, m_var_tracker(var_arg) {}
 
-  int resolve(THD *thd) override;
-  int check(THD *thd) override;
-  int update(THD *thd) override;
-  int light_check(THD *thd) override;
+  int resolve(THD &thd) override;
+  int check(THD &thd) override;
+  int update(THD &thd) override;
+  int light_check(THD &thd) override;
   /**
     Print variable in short form.
 
@@ -1025,7 +1025,7 @@ class set_var : public set_var_base {
 
   bool is_sensitive() const override;
 
-  void update_source_user_host_timestamp(THD *thd, sys_var *var);
+  void update_source_user_host_timestamp(THD &thd, sys_var *var);
 };
 
 /* User variables like @my_own_variable */
@@ -1034,10 +1034,10 @@ class set_var_user : public set_var_base {
 
  public:
   set_var_user(Item_func_set_user_var *item) : user_var_item(item) {}
-  int resolve(THD *thd) override;
-  int check(THD *thd) override;
-  int update(THD *thd) override;
-  int light_check(THD *thd) override;
+  int resolve(THD &thd) override;
+  int check(THD &thd) override;
+  int update(THD &thd) override;
+  int light_check(THD &thd) override;
   bool print(const THD *thd, String *str) override; /* To self-print */
 };
 
@@ -1057,9 +1057,9 @@ class set_var_password : public set_var_base {
   const LEX_USER *get_user(void) { return user; }
   bool has_generated_password(void) { return generate_password; }
   const char *get_generated_password(void) { return str_generated_password; }
-  int resolve(THD *) override { return 0; }
-  int check(THD *thd) override;
-  int update(THD *thd) override;
+  int resolve(THD &) override { return 0; }
+  int check(THD &thd) override;
+  int update(THD &thd) override;
   bool print(const THD *thd, String *str) override; /* To self-print */
   ~set_var_password() override;
 };
@@ -1086,9 +1086,9 @@ class set_var_collation_client : public set_var_base {
         character_set_client(client_coll_arg),
         character_set_results(result_coll_arg),
         collation_connection(connection_coll_arg) {}
-  int resolve(THD *) override { return 0; }
-  int check(THD *thd) override;
-  int update(THD *thd) override;
+  int resolve(THD &) override { return 0; }
+  int check(THD &thd) override;
+  int update(THD &thd) override;
   bool print(const THD *thd, String *str) override; /* To self-print */
 };
 

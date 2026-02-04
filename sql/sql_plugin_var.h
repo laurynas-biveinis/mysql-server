@@ -286,20 +286,20 @@ class sys_var_pluginvar : public sys_var {
                       std::string_view keycache_name) {
     return do_value_ptr(thd, thd, type, keycache_name);
   }
-  const uchar *session_value_ptr(THD *running_thd, THD *target_thd,
+  const uchar *session_value_ptr(THD &running_thd, THD &target_thd,
                                  std::string_view keycache_name) override {
-    return do_value_ptr(running_thd, target_thd, OPT_SESSION, keycache_name);
+    return do_value_ptr(&running_thd, &target_thd, OPT_SESSION, keycache_name);
   }
-  const uchar *global_value_ptr(THD *thd,
+  const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {
-    return do_value_ptr(thd, OPT_GLOBAL, keycache_name);
+    return do_value_ptr(&thd, OPT_GLOBAL, keycache_name);
   }
-  bool do_check(THD *thd, set_var *var) override;
-  void session_save_default(THD *, set_var *) override {}
-  void saved_value_to_string(THD *thd, set_var *var, char *def_val) override;
-  void global_save_default(THD *, set_var *) override {}
-  bool session_update(THD *thd, set_var *var) override;
-  bool global_update(THD *thd, set_var *var) override;
+  bool do_check(THD &thd, set_var *var) override;
+  void session_save_default(THD &, set_var *) override {}
+  void saved_value_to_string(THD &thd, set_var *var, char *def_val) override;
+  void global_save_default(THD &, set_var *) override {}
+  bool session_update(THD &thd, set_var *var) override;
+  bool global_update(THD &thd, set_var *var) override;
   longlong get_min_value() override;
   ulonglong get_max_value() override;
   void set_arg_source(get_opt_arg_source *src) override {

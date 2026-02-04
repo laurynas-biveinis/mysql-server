@@ -4125,8 +4125,8 @@ const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
     sys_var *var = ((sys_var *)variable->value);
     show_type = var->show_type();
     value = pointer_cast<const char *>(
-        var->value_ptr(running_thd, target_thd, value_type, {}));
-    value_charset = var->charset(target_thd);
+        var->value_ptr(*running_thd, *target_thd, value_type, {}));
+    value_charset = var->charset(*target_thd);
   } else {
     value = variable->value;
     value_charset = system_charset_info;

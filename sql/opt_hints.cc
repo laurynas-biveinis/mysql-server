@@ -1339,14 +1339,14 @@ void Sys_var_hint::update_vars(THD &thd) {
     thd.push_internal_handler(&error_handler);
     auto *hint_var = var_list[i];
     auto *var = hint_var->var;
-    if (!var->resolve(&thd) && !var->check(&thd)) {
+    if (!var->resolve(thd) && !var->check(thd)) {
       auto f = [&thd](const System_variable_tracker &, sys_var *v) -> Item * {
-        return v->copy_value(&thd);
+        return v->copy_value(thd);
       };
       auto *save_value =
           var->m_var_tracker.access_system_variable<Item *>(&thd, f).value_or(
               nullptr);
-      if (!var->update(&thd)) hint_var->save_value = save_value;
+      if (!var->update(thd)) hint_var->save_value = save_value;
     }
     thd.pop_internal_handler();
     error_handler.reset_state();
@@ -1366,11 +1366,11 @@ void Sys_var_hint::restore_vars(THD &thd) {
         There should be no error since original value is restored.
       */
 #ifndef NDEBUG
-      assert(!var->check(&thd));
-      assert(!var->update(&thd));
+      assert(!var->check(thd));
+      assert(!var->update(thd));
 #else
-      (void)var->check(&thd);
-      (void)var->update(&thd);
+      (void)var->check(thd);
+      (void)var->update(thd);
 #endif
       /* Restore hint value for further executions */
       std::swap(var->value, hint_var->save_value);

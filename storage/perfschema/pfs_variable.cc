@@ -708,7 +708,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
 
   auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
-  m_charset = system_var->charset(target_thd);
+  m_charset = system_var->charset(*target_thd);
   m_type = system_var->show_type();
   m_scope = system_var->scope();
 
@@ -757,7 +757,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var) {
 
   auto *const system_var = reinterpret_cast<sys_var *>(show_var->value);
   assert(system_var != nullptr);
-  m_charset = system_var->charset(target_thd);
+  m_charset = system_var->charset(*target_thd);
   m_type = system_var->show_type();
   m_scope = system_var->scope();
 

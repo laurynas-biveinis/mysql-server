@@ -470,8 +470,8 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
         }
       } else {
         /* persist default value */
-        system_var->save_default(thd, setvar);
-        system_var->saved_value_to_string(thd, setvar, str.ptr());
+        system_var->save_default(*thd, setvar);
+        system_var->saved_value_to_string(*thd, setvar, str.ptr());
         res = &str;
         if (system_var->get_var_type() == GET_BOOL) {
           check_boolean_value(res->c_ptr_quick(), bool_str);
@@ -558,7 +558,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
       }
 
       if (setvar->type != OPT_PERSIST_ONLY) {
-        setvar->update_source_user_host_timestamp(thd, system_var);
+        setvar->update_source_user_host_timestamp(*thd, system_var);
       }
       unlock();
       return false;
