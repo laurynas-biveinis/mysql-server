@@ -3168,17 +3168,17 @@ void Item_sum_hybrid::no_rows_in_result() {
 
 Item *Item_sum_hybrid::copy_or_same(THD &thd) {
   if (m_is_window_function) return this;
-  Item_sum_hybrid *item = clone_hybrid(&thd);
+  auto *item = clone_hybrid(thd);
   if (item == nullptr || item->setup_hybrid(args[0], value)) return nullptr;
   return item;
 }
 
-Item_sum_min *Item_sum_min::clone_hybrid(THD *thd) const {
-  return new (thd->mem_root) Item_sum_min(thd, this);
+Item_sum_min *Item_sum_min::clone_hybrid(THD &thd) const {
+  return new (thd.mem_root) Item_sum_min(&thd, this);
 }
 
-Item_sum_max *Item_sum_max::clone_hybrid(THD *thd) const {
-  return new (thd->mem_root) Item_sum_max(thd, this);
+Item_sum_max *Item_sum_max::clone_hybrid(THD &thd) const {
+  return new (thd.mem_root) Item_sum_max(&thd, this);
 }
 
 /**

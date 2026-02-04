@@ -1642,7 +1642,7 @@ class Item_sum_hybrid : public Item_sum {
   bool setup_hybrid(Item *item, Item *value_arg);
 
   /** Create a clone of this object. */
-  virtual Item_sum_hybrid *clone_hybrid(THD *thd) const = 0;
+  virtual Item_sum_hybrid *clone_hybrid(THD &thd) const = 0;
 
  protected:
   Item_sum_hybrid(Item *item_par, bool is_min)
@@ -1749,7 +1749,7 @@ class Item_sum_min final : public Item_sum_hybrid {
   const char *func_name() const override { return "min"; }
 
  private:
-  Item_sum_min *clone_hybrid(THD *thd) const override;
+  Item_sum_min *clone_hybrid(THD &thd) const override;
 };
 
 class Item_sum_max final : public Item_sum_hybrid {
@@ -1763,7 +1763,7 @@ class Item_sum_max final : public Item_sum_hybrid {
   const char *func_name() const override { return "max"; }
 
  private:
-  Item_sum_max *clone_hybrid(THD *thd) const override;
+  Item_sum_max *clone_hybrid(THD &thd) const override;
 };
 
 /**
