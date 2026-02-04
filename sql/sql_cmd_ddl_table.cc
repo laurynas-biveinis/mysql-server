@@ -122,15 +122,15 @@ static bool populate_table(THD &thd, LEX *lex) {
   // Create iterators for the chosen query plan before execution.
   if (unit->create_iterators(thd)) return true;
 
-  if (unit->execute(&thd)) return true;
+  if (unit->execute(thd)) return true;
 
   notify_plugins_after_select(thd, lex->m_sql_cmd);
 
   return false;
 }
 
-bool Sql_cmd_create_table::execute(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Sql_cmd_create_table::execute(THD &thd) {
+  LEX *const lex = thd.lex;
   Query_block *const query_block = lex->query_block;
   Query_expression *const query_expression = lex->unit;
   Table_ref *const create_table = lex->query_tables;
@@ -149,22 +149,22 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     safety, only in case of Alter_info we have to do (almost) a deep
     copy.
   */
-  Alter_info alter_info(*m_alter_info, thd->mem_root);
+  Alter_info alter_info(*m_alter_info, thd.mem_root);
 
-  if (thd->is_error()) {
+  if (thd.is_error()) {
     /* If out of memory when creating a copy of alter_info. */
     return true;
   }
 
   if (((lex->create_info->used_fields & HA_CREATE_USED_DATADIR) != 0 ||
        (lex->create_info->used_fields & HA_CREATE_USED_INDEXDIR) != 0) &&
-      check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false)) {
+      check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "FILE");
     return true;
   }
 
-  if (!thd->is_plugin_fake_ddl()) {
-    if (create_table_precheck(*thd, query_expression_tables, create_table))
+  if (!thd.is_plugin_fake_ddl()) {
+    if (create_table_precheck(thd, query_expression_tables, create_table))
       return true;
   }
 
@@ -176,7 +176,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     rather than at parse-time.
   */
   if ((create_info.used_fields & HA_CREATE_USED_ENGINE) == 0U) {
-    if (create_info.set_db_type(*thd)) {
+    if (create_info.set_db_type(thd)) {
       return true;
     }
   }
@@ -190,7 +190,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     return true;
   }
 
-  if (validate_secondary_engine_temporary_table(*thd, &create_info)) {
+  if (validate_secondary_engine_temporary_table(thd, &create_info)) {
     return true;
   }
 
@@ -204,7 +204,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
                                  create_info.db_type))
       return true;
 
-    if (lex_string_strmake(thd->mem_root, &create_table->target_tablespace_name,
+    if (lex_string_strmake(thd.mem_root, &create_table->target_tablespace_name,
                            create_info.tablespace,
                            strlen(create_info.tablespace)))
       return true;
@@ -216,20 +216,20 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     return true;
 
   /* Fix names if symlinked or relocated tables */
-  if (prepare_index_and_data_dir_path(*thd, &create_info.data_file_name,
+  if (prepare_index_and_data_dir_path(thd, &create_info.data_file_name,
                                       &create_info.index_file_name,
                                       create_table->table_name))
     return true;
 
   {
-    partition_info *part = thd->lex->part_info;
+    partition_info *part = thd.lex->part_info;
     if (part != nullptr && has_external_data_or_index_dir(*part) &&
-        check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false)) {
+        check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false)) {
       return true;
     }
-    if (part && !(part = thd->lex->part_info->get_clone(thd, true)))
+    if (part && !(part = thd.lex->part_info->get_clone(&thd, true)))
       return true;
-    thd->work_part_info = part;
+    thd.work_part_info = part;
   }
 
   if (part_info != nullptr && part_info->part_expr &&
@@ -267,8 +267,8 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     if ((alter_info.flags & Alter_info::ADD_FOREIGN_KEY) &&
         (create_info.db_type->flags & HTON_SUPPORTS_ATOMIC_DDL) &&
         mysql_bin_log.is_open() &&
-        (thd->variables.option_bits & OPTION_BIN_LOG) &&
-        thd->variables.binlog_format == BINLOG_FORMAT_ROW) {
+        (thd.variables.option_bits & OPTION_BIN_LOG) &&
+        thd.variables.binlog_format == BINLOG_FORMAT_ROW) {
       my_error(ER_FOREIGN_KEY_WITH_ATOMIC_CREATE_SELECT, MYF(0));
       return true;
     }
@@ -288,9 +288,9 @@ bool Sql_cmd_create_table::execute(THD *thd) {
       raise a warning, as it may cause problems
       (see 'NAME_CONST issues' in 'Binary Logging of Stored Programs')
      */
-    if (thd->query_name_consts && mysql_bin_log.is_open() &&
-        thd->variables.binlog_format == BINLOG_FORMAT_STMT &&
-        !mysql_bin_log.is_query_in_union(*thd, thd->query_id)) {
+    if (thd.query_name_consts && mysql_bin_log.is_open() &&
+        thd.variables.binlog_format == BINLOG_FORMAT_STMT &&
+        !mysql_bin_log.is_query_in_union(thd, thd.query_id)) {
       uint splocal_refs = 0;
       /* Count SP local vars in the top-level SELECT list */
       for (Item *item : query_block->visible_fields()) {
@@ -302,9 +302,9 @@ bool Sql_cmd_create_table::execute(THD *thd) {
         that may cause a problem with binary log (see BUG#35383),
         raise a warning.
       */
-      if (splocal_refs != thd->query_name_consts)
+      if (splocal_refs != thd.query_name_consts)
         push_warning(
-            thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+            &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
             "Invoked routine ran a statement that may cause problems with "
             "binary log, see 'NAME_CONST issues' in 'Binary Logging of Stored "
             "Programs' "
@@ -323,7 +323,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     }
 
     if (query_expression->is_prepared()) {
-      cleanup(thd);
+      cleanup(&thd);
     }
 
     const bool prepared_for_secondary_engine =
@@ -331,13 +331,13 @@ bool Sql_cmd_create_table::execute(THD *thd) {
 
     auto cleanup_se_guard = create_scope_guard(
         [lex] { lex->set_secondary_engine_execution_context(nullptr); });
-    if (open_tables_for_query(*thd, lex->query_tables, false)) return true;
+    if (open_tables_for_query(thd, lex->query_tables, false)) return true;
 
     // If the query was prepared for execution on a different engine than the
     // engine chosen at execution, it must be reprepared.
     if (is_prepared() &&
         (prepared_for_secondary_engine != lex->using_secondary_engine()) &&
-        ask_to_reprepare(*thd)) {
+        ask_to_reprepare(thd)) {
       return true;
     }
     assert(!is_prepared() ||
@@ -345,14 +345,14 @@ bool Sql_cmd_create_table::execute(THD *thd) {
 
     // Use the hypergraph optimizer for the SELECT statement, if enabled.
     const bool need_hypergraph_optimizer =
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
 
     if (!query_expression->is_prepared()) {
       // Use the desired optimizer during following preparation
       lex->set_using_hypergraph_optimizer(need_hypergraph_optimizer);
     }
     if (need_hypergraph_optimizer != lex->using_hypergraph_optimizer() &&
-        ask_to_reprepare(*thd)) {
+        ask_to_reprepare(thd)) {
       return true;
     }
     assert(need_hypergraph_optimizer == lex->using_hypergraph_optimizer());
@@ -360,10 +360,10 @@ bool Sql_cmd_create_table::execute(THD *thd) {
     /* The table already exists */
     if (create_table->table || create_table->is_view()) {
       if (create_info.options & HA_LEX_CREATE_IF_NOT_EXISTS) {
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                            ER_THD(thd, ER_TABLE_EXISTS_ERROR),
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
+                            ER_THD(&thd, ER_TABLE_EXISTS_ERROR),
                             create_info.alias);
-        my_ok(*thd);
+        my_ok(thd);
         return false;
       } else {
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), create_info.alias);
@@ -393,9 +393,9 @@ bool Sql_cmd_create_table::execute(THD *thd) {
 
     Query_result_create *result;
     if (!query_expression->is_prepared()) {
-      const Prepare_error_tracker tracker(thd);
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
-      result = new (thd->mem_root)
+      const Prepare_error_tracker tracker(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      result = new (thd.mem_root)
           Query_result_create(create_table, &query_block->fields,
                               lex->duplicates, query_expression_tables);
       if (result == nullptr) {
@@ -403,12 +403,12 @@ bool Sql_cmd_create_table::execute(THD *thd) {
         return true;
       }
 
-      if (query_expression->prepare(thd, result, nullptr, SELECT_NO_UNLOCK,
+      if (query_expression->prepare(&thd, result, nullptr, SELECT_NO_UNLOCK,
                                     0)) {
         lex->link_first_table_back(create_table, link_to_local);
         return true;
       }
-      if (!thd->stmt_arena->is_regular() && lex->save_cmd_properties(thd)) {
+      if (!thd.stmt_arena->is_regular() && lex->save_cmd_properties(&thd)) {
         lex->link_first_table_back(create_table, link_to_local);
         return true;
       }
@@ -419,7 +419,7 @@ bool Sql_cmd_create_table::execute(THD *thd) {
               : query_block->query_result());
       // Restore prepared statement properties, bind table and field information
       lex->restore_cmd_properties();
-      bind_fields(thd->stmt_arena->item_list());
+      bind_fields(thd.stmt_arena->item_list());
     }
     if (validate_use_secondary_engine(lex)) return true;
 
@@ -427,61 +427,61 @@ bool Sql_cmd_create_table::execute(THD *thd) {
 
     // For objects acquired during table creation.
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     Ignore_error_handler ignore_handler;
     Strict_error_handler strict_handler;
     if (lex->is_ignore())
-      thd->push_internal_handler(&ignore_handler);
-    else if (thd->is_strict_mode())
-      thd->push_internal_handler(&strict_handler);
+      thd.push_internal_handler(&ignore_handler);
+    else if (thd.is_strict_mode())
+      thd.push_internal_handler(&strict_handler);
 
-    res = populate_table(*thd, lex);
+    res = populate_table(thd, lex);
 
     // Count the number of statements offloaded to a secondary storage engine.
     if (using_secondary_storage_engine() && lex->unit->is_executed()) {
-      ++thd->status_var.secondary_engine_execution_count;
-      global_aggregated_stats.get_shard(thd->thread_id())
+      ++thd.status_var.secondary_engine_execution_count;
+      global_aggregated_stats.get_shard(thd.thread_id())
           .secondary_engine_execution_count++;
     }
 
-    if (lex->is_ignore() || thd->is_strict_mode()) thd->pop_internal_handler();
+    if (lex->is_ignore() || thd.is_strict_mode()) thd.pop_internal_handler();
     lex->cleanup(false);
-    thd->clear_current_query_costs();
+    thd.clear_current_query_costs();
     lex->clear_values_map();
 
     // Abort the result set if execution ended in error
-    if (res) result->abort_result_set(thd);
+    if (res) result->abort_result_set(&thd);
 
     result->cleanup();
 
     lex->link_first_table_back(create_table, link_to_local);
-    THD_STAGE_INFO(thd, stage_end);
+    THD_STAGE_INFO(&thd, stage_end);
   } else {
     Strict_error_handler strict_handler;
     /* Push Strict_error_handler */
-    if (!lex->is_ignore() && thd->is_strict_mode())
-      thd->push_internal_handler(&strict_handler);
+    if (!lex->is_ignore() && thd.is_strict_mode())
+      thd.push_internal_handler(&strict_handler);
     /* regular create */
     if (create_info.options & HA_LEX_CREATE_TABLE_LIKE) {
       /* CREATE TABLE ... LIKE ... */
-      res = mysql_create_like_table(*thd, create_table, query_expression_tables,
+      res = mysql_create_like_table(thd, create_table, query_expression_tables,
                                     &create_info);
     } else {
       /* Regular CREATE TABLE */
-      res = mysql_create_table(*thd, create_table, &create_info, &alter_info);
+      res = mysql_create_table(thd, create_table, &create_info, &alter_info);
     }
     /* Pop Strict_error_handler */
-    if (!lex->is_ignore() && thd->is_strict_mode()) thd->pop_internal_handler();
+    if (!lex->is_ignore() && thd.is_strict_mode()) thd.pop_internal_handler();
     if (!res) {
       /* in case of create temp tables if @@session_track_state_change is
          ON then send session state notification in OK packet */
       if (create_info.options & HA_LEX_CREATE_TMP_TABLE &&
-          thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+          thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
               ->is_enabled())
-        thd->session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
-            ->mark_as_changed(*thd, {});
-      my_ok(*thd);
+        thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
+            ->mark_as_changed(thd, {});
+      my_ok(thd);
     }
   }
   // The following code is required to make CREATE TABLE re-execution safe.
@@ -549,7 +549,7 @@ Sql_cmd_create_table::eligible_secondary_storage_engine(THD *) const {
   return secondary_engine;
 }
 
-bool Sql_cmd_create_or_drop_index_base::execute(THD *thd) {
+bool Sql_cmd_create_or_drop_index_base::execute(THD &thd) {
   /*
     CREATE INDEX and DROP INDEX are implemented by calling ALTER
     TABLE with proper arguments.
@@ -559,39 +559,39 @@ bool Sql_cmd_create_or_drop_index_base::execute(THD *thd) {
     table without having to do a full rebuild.
   */
 
-  LEX *const lex = thd->lex;
+  LEX *const lex = thd.lex;
   Query_block *const query_block = lex->query_block;
   Table_ref *const first_table = query_block->get_table_list();
   Table_ref *const all_tables = first_table;
 
   /* Prepare stack copies to be re-execution safe */
   HA_CREATE_INFO create_info;
-  Alter_info alter_info(*m_alter_info, thd->mem_root);
+  Alter_info alter_info(*m_alter_info, thd.mem_root);
 
-  if (thd->is_fatal_error()) /* out of memory creating a copy of alter_info */
+  if (thd.is_fatal_error()) /* out of memory creating a copy of alter_info */
     return true;             // OOM
 
-  if (check_one_table_access(*thd, INDEX_ACL, all_tables)) return true;
+  if (check_one_table_access(thd, INDEX_ACL, all_tables)) return true;
   /*
     Currently CREATE INDEX or DROP INDEX cause a full table rebuild
     and thus classify as slow administrative statements just like
     ALTER TABLE.
   */
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   create_info.db_type = nullptr;
   create_info.row_type = ROW_TYPE_NOT_USED;
-  create_info.default_table_charset = thd->variables.collation_database;
+  create_info.default_table_charset = thd.variables.collation_database;
 
   /* Push Strict_error_handler */
   Strict_error_handler strict_handler;
-  if (thd->is_strict_mode()) thd->push_internal_handler(&strict_handler);
+  if (thd.is_strict_mode()) thd.push_internal_handler(&strict_handler);
   assert(!query_block->order_list.elements);
   const bool res =
-      mysql_alter_table(*thd, first_table->db, first_table->table_name,
+      mysql_alter_table(thd, first_table->db, first_table->table_name,
                         &create_info, first_table, &alter_info);
   /* Pop Strict_error_handler */
-  if (thd->is_strict_mode()) thd->pop_internal_handler();
+  if (thd.is_strict_mode()) thd.pop_internal_handler();
   return res;
 }
 
@@ -607,17 +607,17 @@ bool Sql_cmd_create_index::reprepare_on_execute_required() const {
   return true;
 }
 
-bool Sql_cmd_cache_index::execute(THD *thd) {
-  Table_ref *const first_table = thd->lex->query_block->get_table_list();
-  if (check_table_access(*thd, INDEX_ACL, first_table, true, UINT_MAX, false))
+bool Sql_cmd_cache_index::execute(THD &thd) {
+  Table_ref *const first_table = thd.lex->query_block->get_table_list();
+  if (check_table_access(thd, INDEX_ACL, first_table, true, UINT_MAX, false))
     return true;
 
-  return assign_to_keycache(thd, first_table);
+  return assign_to_keycache(&thd, first_table);
 }
 
-bool Sql_cmd_load_index::execute(THD *thd) {
-  Table_ref *const first_table = thd->lex->query_block->get_table_list();
-  if (check_table_access(*thd, INDEX_ACL, first_table, true, UINT_MAX, false))
+bool Sql_cmd_load_index::execute(THD &thd) {
+  Table_ref *const first_table = thd.lex->query_block->get_table_list();
+  if (check_table_access(thd, INDEX_ACL, first_table, true, UINT_MAX, false))
     return true;
-  return preload_keys(thd, first_table);
+  return preload_keys(&thd, first_table);
 }

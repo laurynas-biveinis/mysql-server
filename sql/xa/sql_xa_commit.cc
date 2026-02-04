@@ -61,18 +61,18 @@ enum_sql_command Sql_cmd_xa_commit::sql_command_code() const {
 
 enum xa_option_words Sql_cmd_xa_commit::get_xa_opt() const { return m_xa_opt; }
 
-bool Sql_cmd_xa_commit::execute(THD *thd) {
-  bool st = trans_xa_commit(*thd);
+bool Sql_cmd_xa_commit::execute(THD &thd) {
+  bool st = trans_xa_commit(thd);
 
   if (!st) {
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     /*
         We've just done a commit, reset transaction
         isolation level and access mode to the session default.
     */
-    trans_reset_one_shot_chistics(*thd);
+    trans_reset_one_shot_chistics(thd);
 
-    my_ok(*thd);
+    my_ok(thd);
   }
   return st;
 }

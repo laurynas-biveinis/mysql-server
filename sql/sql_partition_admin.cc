@@ -72,9 +72,9 @@ namespace dd {
 class Table;
 }  // namespace dd
 
-bool Sql_cmd_alter_table_exchange_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_exchange_partition::execute(THD &thd) {
   /* Moved from mysql_execute_command */
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
   Query_block *query_block = lex->query_block;
   /* first table of first Query_block */
@@ -87,34 +87,34 @@ bool Sql_cmd_alter_table_exchange_partition::execute(THD *thd) {
     @todo move these into constructor...
   */
   const HA_CREATE_INFO create_info(*lex->create_info);
-  Alter_info alter_info(*m_alter_info, thd->mem_root);
+  Alter_info alter_info(*m_alter_info, thd.mem_root);
   const Access_bitmask priv_needed =
       ALTER_ACL | DROP_ACL | INSERT_ACL | CREATE_ACL;
 
   DBUG_TRACE;
 
-  if (thd->is_fatal_error()) /* out of memory creating a copy of alter_info */
+  if (thd.is_fatal_error()) /* out of memory creating a copy of alter_info */
     return true;
 
   /* also check the table to be exchanged with the partition */
   assert(alter_info.flags & Alter_info::ALTER_EXCHANGE_PARTITION);
 
-  if (check_access(*thd, priv_needed, first_table->db,
+  if (check_access(thd, priv_needed, first_table->db,
                    &first_table->grant.privilege,
                    &first_table->grant.m_internal, false, false) ||
-      check_access(*thd, priv_needed, first_table->next_local->db,
+      check_access(thd, priv_needed, first_table->next_local->db,
                    &first_table->next_local->grant.privilege,
                    &first_table->next_local->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(*thd, priv_needed, first_table, false, UINT_MAX, false))
+  if (check_grant(thd, priv_needed, first_table, false, UINT_MAX, false))
     return true;
 
   /* Not allowed with EXCHANGE PARTITION */
   assert(!create_info.data_file_name && !create_info.index_file_name);
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
-  return exchange_partition(*thd, first_table, &alter_info);
+  thd.enable_slow_log = opt_log_slow_admin_statements;
+  return exchange_partition(thd, first_table, &alter_info);
 }
 
 /**
@@ -543,7 +543,7 @@ bool Sql_cmd_alter_table_exchange_partition::exchange_partition(
   return false;
 }
 
-bool Sql_cmd_alter_table_analyze_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_analyze_partition::execute(THD &thd) {
   bool res;
   DBUG_TRACE;
   assert(m_alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION);
@@ -553,7 +553,7 @@ bool Sql_cmd_alter_table_analyze_partition::execute(THD *thd) {
   return res;
 }
 
-bool Sql_cmd_alter_table_check_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_check_partition::execute(THD &thd) {
   bool res;
   DBUG_TRACE;
   assert(m_alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION);
@@ -563,7 +563,7 @@ bool Sql_cmd_alter_table_check_partition::execute(THD *thd) {
   return res;
 }
 
-bool Sql_cmd_alter_table_optimize_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_optimize_partition::execute(THD &thd) {
   bool res;
   DBUG_TRACE;
   assert(m_alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION);
@@ -573,7 +573,7 @@ bool Sql_cmd_alter_table_optimize_partition::execute(THD *thd) {
   return res;
 }
 
-bool Sql_cmd_alter_table_repair_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_repair_partition::execute(THD &thd) {
   bool res;
   DBUG_TRACE;
   assert(m_alter_info->flags & Alter_info::ALTER_ADMIN_PARTITION);
@@ -583,10 +583,10 @@ bool Sql_cmd_alter_table_repair_partition::execute(THD *thd) {
   return res;
 }
 
-bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
+bool Sql_cmd_alter_table_truncate_partition::execute(THD &thd) {
   int error;
-  ulong timeout = thd->variables.lock_wait_timeout;
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+  ulong timeout = thd.variables.lock_wait_timeout;
+  Table_ref *first_table = thd.lex->query_block->get_table_list();
   uint table_counter;
   Partition_handler *part_handler = nullptr;
   handlerton *hton;
@@ -607,9 +607,9 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     write the statement to the binary log if necessary.
   */
 
-  if (check_one_table_access(*thd, DROP_ACL, first_table)) return true;
+  if (check_one_table_access(thd, DROP_ACL, first_table)) return true;
 
-  if (open_tables(*thd, &first_table, &table_counter, 0)) return true;
+  if (open_tables(thd, &first_table, &table_counter, 0)) return true;
 
   if (!first_table->table || first_table->is_view() ||
       !first_table->table->file->ht->partition_flags ||
@@ -641,17 +641,17 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
   std::unique_ptr<MDL_ticket, decltype(downgrade_mdl_lambda)>
       downgrade_mdl_guard(nullptr, downgrade_mdl_lambda);
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     MDL_ticket *ticket = first_table->table->mdl_ticket;
-    if (thd->mdl_context.upgrade_shared_lock(ticket, MDL_EXCLUSIVE, timeout))
+    if (thd.mdl_context.upgrade_shared_lock(ticket, MDL_EXCLUSIVE, timeout))
       return true;
     downgrade_mdl_guard.reset(ticket);
   }
 
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   dd::Table *table_def = nullptr;
 
-  if (thd->dd_client()->acquire_for_modification<dd::Table>(
+  if (thd.dd_client()->acquire_for_modification<dd::Table>(
           first_table->db, first_table->table_name, &table_def))
     return true;
 
@@ -659,16 +659,16 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
   assert(table_def != nullptr);
 
   Table_ddl_hton_notification_guard notification_guard{
-      thd, &first_table->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
+      &thd, &first_table->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
 
   if (notification_guard.notify()) return true;
 
   if (table_def->options().exists("secondary_engine")) {
     LEX_CSTRING secondary_engine;
     table_def->options().get("secondary_engine", &secondary_engine,
-                             thd->mem_root);
+                             thd.mem_root);
 
-    if (!ha_secondary_engine_supports_ddl(thd, secondary_engine)) {
+    if (!ha_secondary_engine_supports_ddl(&thd, secondary_engine)) {
       my_error(ER_SECONDARY_ENGINE_DDL, MYF(0));
       return true;
     }
@@ -690,12 +690,12 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     */
     MY_BITMAP saved_parts_map;
     if (first_table->table->part_info->init_partition_bitmap(&saved_parts_map,
-                                                             thd->mem_root))
+                                                             thd.mem_root))
       return true;
     bitmap_copy(&saved_parts_map,
                 &first_table->table->part_info->read_partitions);
 
-    close_all_tables_for_name(*thd, first_table->table->s, false, nullptr);
+    close_all_tables_for_name(thd, first_table->table->s, false, nullptr);
 
     /*
       Construct artificial TABLE/TABLE_SHARE and handler instances for
@@ -704,7 +704,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     build_table_filename(path, sizeof(path) - 1, first_table->db,
                          first_table->table_name, "", 0);
 
-    init_tmp_table_share(*thd, &share, first_table->db, 0,
+    init_tmp_table_share(thd, &share, first_table->db, 0,
                          first_table->table_name, path, nullptr);
 
     auto free_share_lambda = [](TABLE_SHARE *share_arg) {
@@ -713,7 +713,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     std::unique_ptr<TABLE_SHARE, decltype(free_share_lambda)> free_share_guard(
         &share, free_share_lambda);
 
-    error = open_table_def(*thd, &share, *table_def);
+    error = open_table_def(thd, &share, *table_def);
 
     if (!error) {
       /*
@@ -721,7 +721,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
         won't be used.
       */
       ::destroy_at(&table);
-      error = open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0,
+      error = open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0,
                                     &table, true, nullptr);
 
       if (!error) {
@@ -741,9 +741,9 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
       }
     }
   } else {
-    if (lock_tables(*thd, first_table, table_counter, 0)) return true;
+    if (lock_tables(thd, first_table, table_counter, 0)) return true;
 
-    tdc_remove_table(*thd, TDC_RT_REMOVE_NOT_OWN, first_table->db,
+    tdc_remove_table(thd, TDC_RT_REMOVE_NOT_OWN, first_table->db,
                      first_table->table_name, false);
 
     /* Invoke the handler method responsible for truncating the partition. */
@@ -755,7 +755,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
       Since we about to update table definition in the data-dictionary below
       we need to remove its TABLE/TABLE_SHARE from TDC now.
     */
-    close_all_tables_for_name(*thd, first_table->table->s, false, nullptr);
+    close_all_tables_for_name(thd, first_table->table->s, false, nullptr);
   }
 
   if (hton->flags & HTON_SUPPORTS_ATOMIC_DDL) {
@@ -770,8 +770,8 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
       Note that Table Definition and Table Caches were invalidated above.
     */
     if (!error) {
-      if (thd->dd_client()->update<dd::Table>(table_def) ||
-          write_bin_log(*thd, true, thd->query().str, thd->query().length, true))
+      if (thd.dd_client()->update<dd::Table>(table_def) ||
+          write_bin_log(thd, true, thd.query().str, thd.query().length, true))
         error = 1;
     }
   } else {
@@ -785,28 +785,28 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD *thd) {
     */
     if (error != HA_ERR_WRONG_COMMAND) {
       error |=
-          write_bin_log(*thd, !error, thd->query().str, thd->query().length);
+          write_bin_log(thd, !error, thd.query().str, thd.query().length);
     }
   }
 
-  if (!error) error = (trans_commit_stmt(*thd) || trans_commit_implicit(*thd));
+  if (!error) error = (trans_commit_stmt(thd) || trans_commit_implicit(thd));
 
   if (error) {
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     /*
       Full rollback in case we have THD::transaction_rollback_request
       and to synchronize DD state in cache and on disk (as statement
       rollback doesn't clear DD cache of modified uncommitted objects).
     */
-    trans_rollback(*thd);
+    trans_rollback(thd);
   }
 
   if ((hton->flags & HTON_SUPPORTS_ATOMIC_DDL) && hton->post_ddl)
-    hton->post_ddl(thd);
+    hton->post_ddl(&thd);
 
-  (void)thd->locked_tables_list.reopen_tables(*thd);
+  (void)thd.locked_tables_list.reopen_tables(thd);
 
-  if (!error) my_ok(*thd);
+  if (!error) my_ok(thd);
 
   return error;
 }

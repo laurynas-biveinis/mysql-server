@@ -65,7 +65,7 @@ class Sql_cmd_xa_commit : public Sql_cmd_xa_second_phase {
 
     @return false if the execution is successful, true otherwise.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   /**
     Retrieves this `XA COMMIT` extra options.
 

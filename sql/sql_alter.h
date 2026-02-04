@@ -632,7 +632,7 @@ class Sql_cmd_alter_table : public Sql_cmd_common_alter_table {
  public:
   using Sql_cmd_common_alter_table::Sql_cmd_common_alter_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   bool reprepare_on_execute_required() const override;
 };
 
@@ -643,7 +643,7 @@ class Sql_cmd_discard_import_tablespace : public Sql_cmd_common_alter_table {
  public:
   using Sql_cmd_common_alter_table::Sql_cmd_common_alter_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   bool mysql_discard_or_import_tablespace(THD &thd, Table_ref *table_list);
@@ -657,7 +657,7 @@ class Sql_cmd_secondary_load_unload final : public Sql_cmd_common_alter_table {
   // Inherit the constructors from the parent class.
   using Sql_cmd_common_alter_table::Sql_cmd_common_alter_table;
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   bool mysql_secondary_load_or_unload(THD &thd, Table_ref *table_list);

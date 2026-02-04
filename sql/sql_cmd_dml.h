@@ -77,7 +77,7 @@ class Sql_cmd_dml : public Sql_cmd {
 
     @todo make this function also handle SET.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum enum_sql_cmd_type sql_cmd_type() const override {
     /*

@@ -6353,12 +6353,12 @@ bool XA_prepare_log_event::do_commit(THD *thd_arg) {
     */
     thd_arg->lex->sql_command = SQLCOM_XA_PREPARE;
     thd_arg->lex->m_sql_cmd = new (thd_arg->mem_root) Sql_cmd_xa_prepare(&xid);
-    error = thd_arg->lex->m_sql_cmd->execute(thd_arg);
+    error = thd_arg->lex->m_sql_cmd->execute(*thd_arg);
   } else {
     thd_arg->lex->sql_command = SQLCOM_XA_COMMIT;
     thd_arg->lex->m_sql_cmd =
         new (thd_arg->mem_root) Sql_cmd_xa_commit(&xid, XA_ONE_PHASE);
-    error = thd_arg->lex->m_sql_cmd->execute(thd_arg);
+    error = thd_arg->lex->m_sql_cmd->execute(*thd_arg);
   }
 
   if (!error) error = mysql_bin_log.gtid_end_transaction(*thd_arg);

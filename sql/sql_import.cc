@@ -62,18 +62,18 @@ Sql_cmd_import_table::Sql_cmd_import_table(
     const Sdi_patterns_type &sdi_patterns)
     : m_sdi_patterns(sdi_patterns) {}
 
-bool Sql_cmd_import_table::execute(THD *thd) {
+bool Sql_cmd_import_table::execute(THD &thd) {
   assert(!m_sdi_patterns.empty());
 
-  auto rbgrd = dd::sdi_utils::make_guard(thd, [&](THD *) {
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+  auto rbgrd = dd::sdi_utils::make_guard(&thd, [&](THD *) {
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
   });
 
   // Need to keep this alive until after commit/rollback has been done
-  const dd::cache::Dictionary_client::Auto_releaser ar{thd->dd_client()};
+  const dd::cache::Dictionary_client::Auto_releaser ar{thd.dd_client()};
 
-  if (check_access(*thd, FILE_ACL, nullptr, nullptr, nullptr, false, false)) {
+  if (check_access(thd, FILE_ACL, nullptr, nullptr, nullptr, false, false)) {
     return true;
   }
 
@@ -81,27 +81,27 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   dd::sdi_file::Paths_type paths{key_memory_DD_import};
   paths.reserve(m_sdi_patterns.size());
   for (auto &pattern : m_sdi_patterns) {
-    if (thd->charset() == files_charset_info) {
-      if (dd::sdi_file::expand_pattern(*thd, pattern, &paths)) {
+    if (thd.charset() == files_charset_info) {
+      if (dd::sdi_file::expand_pattern(thd, pattern, &paths)) {
         return true;
       }
       continue;
     }
 
     LEX_STRING converted;
-    if (thd->convert_string(&converted, files_charset_info, pattern.str,
-                            pattern.length, thd->charset())) {
+    if (thd.convert_string(&converted, files_charset_info, pattern.str,
+                            pattern.length, thd.charset())) {
       return true;
     }
 
-    if (dd::sdi_file::expand_pattern(*thd, converted, &paths)) {
+    if (dd::sdi_file::expand_pattern(thd, converted, &paths)) {
       return true;
     }
   }
 
   Targets_type targets{key_memory_DD_import};
 
-  auto tgtgrd = dd::sdi_utils::make_guard(thd, [&](THD *) {
+  auto tgtgrd = dd::sdi_utils::make_guard(&thd, [&](THD *) {
     for (auto &tgt : targets) {
       tgt.rollback();
     }
@@ -117,15 +117,15 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   dd::String_type shared_buffer;
   MDL_request_list mdl_requests;
   for (auto &t : targets) {
-    if (t.load(*thd, &shared_buffer)) {
+    if (t.load(thd, &shared_buffer)) {
       return true;
     }
 
-    if (dd::sdi::check_privileges(*thd, t)) {
+    if (dd::sdi::check_privileges(thd, t)) {
       return true;
     }
 
-    mdl_requests.push_front(dd::sdi::mdl_request(t, thd->mem_root));
+    mdl_requests.push_front(dd::sdi::mdl_request(t, thd.mem_root));
   }
   // Table objects and their schema names have been loaded, privileges
   // checked and EXCLUSIVE MDL requests for the tables been added to
@@ -141,43 +141,43 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   schema_names.erase(uniq_end, schema_names.end());
 
   for (auto &sn : schema_names) {
-    MDL_request *r = new (thd->mem_root) MDL_request;
+    MDL_request *r = new (thd.mem_root) MDL_request;
     MDL_REQUEST_INIT(r, MDL_key::SCHEMA, sn.c_str(), "",
                      MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
     mdl_requests.push_front(r);
   }
 
-  MDL_request *mdl_request_for_backup_lock = new (thd->mem_root) MDL_request;
+  MDL_request *mdl_request_for_backup_lock = new (thd.mem_root) MDL_request;
   MDL_REQUEST_INIT(mdl_request_for_backup_lock, MDL_key::BACKUP_LOCK, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
   mdl_requests.push_front(mdl_request_for_backup_lock);
 
   // If we cannot acquire protection against GRL, err out.
-  if (thd->global_read_lock.can_acquire_protection()) return true;
+  if (thd.global_read_lock.can_acquire_protection()) return true;
 
-  MDL_request *mdl_request_for_grl = new (thd->mem_root) MDL_request;
+  MDL_request *mdl_request_for_grl = new (thd.mem_root) MDL_request;
   MDL_REQUEST_INIT(mdl_request_for_grl, MDL_key::GLOBAL, "", "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
   mdl_requests.push_front(mdl_request_for_grl);
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                     thd.variables.lock_wait_timeout)) {
     return true;
   }
 
   // Now when we have protection against concurrent change of read_only
   // option we can safely re-check its value.
-  if (check_readonly(*thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   // Loop over schema names and check schema read only.
   for (auto &sn : schema_names) {
-    if (check_schema_readonly(*thd, sn.c_str())) return true;
+    if (check_schema_readonly(thd, sn.c_str())) return true;
   }
 
   // Now we have MDL on all schemas and tables involved
 
   for (auto &t : targets) {
-    if (t.store_in_dd(*thd)) {
+    if (t.store_in_dd(thd)) {
       return true;
     }
   }
@@ -188,7 +188,7 @@ bool Sql_cmd_import_table::execute(THD *thd) {
   // Downgrade failing delete_file errors to warning, and
   // allow the transaction to commit.
   dd::sdi_utils::handle_errors(
-      *thd,
+      thd,
       [](uint, const char *, Sql_condition::enum_severity_level *level,
          const char *) {
         (*level) = Sql_condition::SL_WARNING;
@@ -201,8 +201,8 @@ bool Sql_cmd_import_table::execute(THD *thd) {
         return false;
       });
 
-  my_ok(*thd);
-  return trans_commit_stmt(*thd) || trans_commit(*thd);
+  my_ok(thd);
+  return trans_commit_stmt(thd) || trans_commit(thd);
 }
 
 enum_sql_command Sql_cmd_import_table::sql_command_code() const {

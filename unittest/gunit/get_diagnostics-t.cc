@@ -118,7 +118,7 @@ TEST_F(GetDiagnosticsTest, Cmd) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
@@ -157,7 +157,7 @@ TEST_F(GetDiagnosticsTestDeathTest, DieWhenUnsettableItem) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_DEATH(cmd->execute(thd()), ".*Assertion.*srp.*");
+  EXPECT_DEATH(cmd->execute(*thd()), ".*Assertion.*srp.*");
 }
 #endif  // GTEST_HAS_DEATH_TEST && !defined(NDEBUG)
 
@@ -198,7 +198,7 @@ TEST_F(GetDiagnosticsTest, Error) {
   initializer.set_expected_error(ER_UNKNOWN_ERROR);
 
   // Should succeed, not a fatal error
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // New condition for the error
@@ -233,7 +233,7 @@ TEST_F(GetDiagnosticsTest, FatalError) {
   initializer.set_expected_error(ER_UNKNOWN_ERROR);
 
   // Should not succeed due to a fatal error
-  EXPECT_TRUE(cmd->execute(thd()));
+  EXPECT_TRUE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_error());
 
   // No new condition for the error
@@ -274,7 +274,7 @@ TEST_F(GetDiagnosticsTest, StatementInformation) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
@@ -325,7 +325,7 @@ TEST_F(GetDiagnosticsTest, ConditionInformation) {
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd()));
+  EXPECT_FALSE(cmd->execute(*thd()));
   EXPECT_TRUE(thd()->get_stmt_da()->is_ok());
 
   // check var1 value
@@ -366,7 +366,7 @@ static Item *get_cond_info_item(THD *thd, uint number,
   info->set_which_da(Diagnostics_information::CURRENT_AREA);
   cmd = new (mem_root) Sql_cmd_get_diagnostics(info);
 
-  EXPECT_FALSE(cmd->execute(thd));
+  EXPECT_FALSE(cmd->execute(*thd));
   EXPECT_TRUE(thd->get_stmt_da()->is_ok());
 
   // make a user var item

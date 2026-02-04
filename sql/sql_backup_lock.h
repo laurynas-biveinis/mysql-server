@@ -45,7 +45,7 @@ class Sql_cmd_lock_instance : public Sql_cmd {
     @returns false on success, true on error
   */
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override {
     return SQLCOM_LOCK_INSTANCE;
@@ -66,7 +66,7 @@ class Sql_cmd_unlock_instance : public Sql_cmd {
     @returns false on success, true on error
   */
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   enum_sql_command sql_command_code() const override {
     return SQLCOM_UNLOCK_INSTANCE;

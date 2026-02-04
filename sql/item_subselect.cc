@@ -753,7 +753,7 @@ bool Item_subselect::exec(THD *thd) {
     return indexsubquery_engine->exec(thd);
   } else {
     char const *save_where = thd->where;
-    const bool res = query_expr()->execute(thd);
+    const bool res = query_expr()->execute(*thd);
     thd->where = save_where;
     return res;
   }

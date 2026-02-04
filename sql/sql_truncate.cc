@@ -744,18 +744,18 @@ void Sql_cmd_truncate_table::truncate_temporary(THD &thd,
 
   @return false on success.
 */
-bool Sql_cmd_truncate_table::execute(THD *thd) {
+bool Sql_cmd_truncate_table::execute(THD &thd) {
   DBUG_TRACE;
 
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
-  if (check_one_table_access(*thd, DROP_ACL, first_table)) return true;
+  Table_ref *first_table = thd.lex->query_block->get_table_list();
+  if (check_one_table_access(thd, DROP_ACL, first_table)) return true;
 
   if (is_temporary_table(first_table))
-    truncate_temporary(*thd, first_table);
+    truncate_temporary(thd, first_table);
   else
-    truncate_base(*thd, first_table);
+    truncate_base(thd, first_table);
 
-  if (!m_error) my_ok(*thd);
+  if (!m_error) my_ok(thd);
 
   return m_error;
 }

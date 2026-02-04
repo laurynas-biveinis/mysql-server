@@ -58,7 +58,7 @@ class Sql_cmd_get_diagnostics : public Sql_cmd {
     return SQLCOM_GET_DIAGNOSTICS;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** The information to be obtained. */

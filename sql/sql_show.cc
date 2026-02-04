@@ -217,9 +217,9 @@ bool Sql_cmd_show::check_privileges(THD *thd) {
                             false);
 }
 
-bool Sql_cmd_show::execute(THD *thd) {
-  lex = thd->lex;
-  if (check_parameters(thd)) {
+bool Sql_cmd_show::execute(THD &thd) {
+  lex = thd.lex;
+  if (check_parameters(&thd)) {
     return true;
   }
   return Sql_cmd_select::execute(thd);
@@ -768,20 +768,20 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_show_status::execute(THD *thd) {
-  System_status_var old_status_var = thd->status_var;
-  thd->initial_status_var = &old_status_var;
+bool Sql_cmd_show_status::execute(THD &thd) {
+  System_status_var old_status_var = thd.status_var;
+  thd.initial_status_var = &old_status_var;
 
   const bool status = Sql_cmd_show::execute(thd);
 
   // Don't log SHOW STATUS commands to slow query log
-  thd->server_status &=
+  thd.server_status &=
       ~(SERVER_QUERY_NO_INDEX_USED | SERVER_QUERY_NO_GOOD_INDEX_USED);
   // Restore status variables, as we don't want 'show status' to cause changes
   mysql_mutex_lock(&LOCK_status);
-  add_diff_to_status(&global_status_var, &thd->status_var, &old_status_var);
-  thd->status_var = old_status_var;
-  thd->initial_status_var = nullptr;
+  add_diff_to_status(&global_status_var, &thd.status_var, &old_status_var);
+  thd.status_var = old_status_var;
+  thd.initial_status_var = nullptr;
   mysql_mutex_unlock(&LOCK_status);
 
   return status;

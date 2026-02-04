@@ -1779,7 +1779,7 @@ bool Table_ref::materialize_derived(THD *thd) {
   if (unit->force_create_iterators(*thd)) {
     return true;
   }
-  bool res = unit->execute(thd);
+  bool res = unit->execute(*thd);
 
   if (table->hash_field) {
     table->file->ha_index_or_rnd_end();

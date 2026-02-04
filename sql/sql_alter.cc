@@ -217,16 +217,16 @@ Alter_table_ctx::Alter_table_ctx(THD &thd, Table_ref *table_list,
 
 Alter_table_ctx::~Alter_table_ctx() = default;
 
-bool Sql_cmd_alter_table::execute(THD *thd) {
+bool Sql_cmd_alter_table::execute(THD &thd) {
   /* Verify that none one of the DISCARD and IMPORT flags are set. */
-  assert(!thd_tablespace_op(thd));
+  assert(!thd_tablespace_op(&thd));
   DBUG_EXECUTE_IF("delay_alter_table_by_one_second", { my_sleep(1000000); });
 
-  LEX *lex = thd->lex;
+  auto *lex = thd.lex;
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
-  Query_block *query_block = lex->query_block;
+  auto *query_block = lex->query_block;
   /* first table of first Query_block */
-  Table_ref *first_table = query_block->get_table_list();
+  auto *first_table = query_block->get_table_list();
   /*
     Code in mysql_alter_table() may modify its HA_CREATE_INFO argument,
     so we have to use a copy of this structure to make execution
@@ -235,20 +235,20 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
     @todo move these into constructor...
   */
   HA_CREATE_INFO create_info(*lex->create_info);
-  Alter_info alter_info(*m_alter_info, thd->mem_root);
+  Alter_info alter_info(*m_alter_info, thd.mem_root);
   Access_bitmask priv = 0;
   Access_bitmask priv_needed = ALTER_ACL;
   bool result;
 
   DBUG_TRACE;
 
-  if (thd->is_fatal_error()) /* out of memory creating a copy of alter_info */
+  if (thd.is_fatal_error()) /* out of memory creating a copy of alter_info */
     return true;
 
   {
-    partition_info *part_info = thd->lex->part_info;
+    auto *part_info = thd.lex->part_info;
     if (part_info != nullptr && has_external_data_or_index_dir(*part_info) &&
-        check_access(*thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
+        check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false))
 
       return true;
   }
@@ -264,10 +264,10 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
   assert(alter_info.new_db_name.str);
   assert(!(alter_info.flags & Alter_info::ALTER_EXCHANGE_PARTITION));
   assert(!(alter_info.flags & Alter_info::ALTER_ADMIN_PARTITION));
-  if (check_access(*thd, priv_needed, first_table->db,
+  if (check_access(thd, priv_needed, first_table->db,
                    &first_table->grant.privilege,
                    &first_table->grant.m_internal, false, false) ||
-      check_access(*thd, INSERT_ACL | CREATE_ACL, alter_info.new_db_name.str,
+      check_access(thd, INSERT_ACL | CREATE_ACL, alter_info.new_db_name.str,
                    &priv,
                    nullptr, /* Don't use first_tab->grant with sel_lex->db */
                    false, false))
@@ -310,13 +310,13 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
       Bug#12771903.
     */
 
-    if (check_table_access(*thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
+    if (check_table_access(thd, SELECT_ACL | UPDATE_ACL | DELETE_ACL,
                            create_info.merge_list.first, false, UINT_MAX,
                            false))
       return true;
   }
 
-  if (check_grant(*thd, priv_needed, first_table, false, UINT_MAX, false))
+  if (check_grant(thd, priv_needed, first_table, false, UINT_MAX, false))
     return true; /* purecov: inspected */
 
   if (alter_info.new_table_name.str &&
@@ -327,33 +327,33 @@ bool Sql_cmd_alter_table::execute(THD *thd) {
     tmp_table.table_name = alter_info.new_table_name.str;
     tmp_table.db = alter_info.new_db_name.str;
     tmp_table.grant.privilege = priv;
-    if (check_grant(*thd, INSERT_ACL | CREATE_ACL, &tmp_table, false, UINT_MAX,
+    if (check_grant(thd, INSERT_ACL | CREATE_ACL, &tmp_table, false, UINT_MAX,
                     false))
       return true; /* purecov: inspected */
   }
 
   /* Don't yet allow changing of symlinks with ALTER TABLE */
   if (create_info.data_file_name)
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                        ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                        ER_THD(&thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
   if (create_info.index_file_name)
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                        ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+    push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+                        ER_THD(&thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
   create_info.data_file_name = create_info.index_file_name = nullptr;
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   /* Push Strict_error_handler for alter table*/
   Strict_error_handler strict_handler;
-  if (!thd->lex->is_ignore() && thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (!thd.lex->is_ignore() && thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
-  result = mysql_alter_table(*thd, alter_info.new_db_name.str,
+  result = mysql_alter_table(thd, alter_info.new_db_name.str,
                              alter_info.new_table_name.str, &create_info,
                              first_table, &alter_info);
 
-  if (!thd->lex->is_ignore() && thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (!thd.lex->is_ignore() && thd.is_strict_mode())
+    thd.pop_internal_handler();
   return result;
 }
 
@@ -369,7 +369,7 @@ bool Sql_cmd_alter_table::reprepare_on_execute_required() const {
   return true;
 }
 
-bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
+bool Sql_cmd_discard_import_tablespace::execute(THD &thd) {
   /* Verify that exactly one of the DISCARD and IMPORT flags are set. */
   assert((m_alter_info->flags & Alter_info::ALTER_DISCARD_TABLESPACE) ^
          (m_alter_info->flags & Alter_info::ALTER_IMPORT_TABLESPACE));
@@ -384,18 +384,18 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
                                    Alter_info::ALTER_ALL_PARTITION)));
 
   /* first Query_block (have special meaning for many of non-SELECTcommands) */
-  Query_block *query_block = thd->lex->query_block;
+  auto *query_block = thd.lex->query_block;
   /* first table of first Query_block */
-  Table_ref *table_list = query_block->get_table_list();
+  auto *table_list = query_block->get_table_list();
 
-  if (check_access(*thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
+  if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(*thd, ALTER_ACL, table_list, false, UINT_MAX, false))
+  if (check_grant(thd, ALTER_ACL, table_list, false, UINT_MAX, false))
     return true;
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   /*
     Check if we attempt to alter mysql.slow_log or
@@ -418,12 +418,12 @@ bool Sql_cmd_discard_import_tablespace::execute(THD *thd) {
     Add current database to the list of accessed databases
     for this statement. Needed for MTS.
   */
-  thd->add_to_binlog_accessed_dbs(table_list->db);
+  thd.add_to_binlog_accessed_dbs(table_list->db);
 
-  return mysql_discard_or_import_tablespace(*thd, table_list);
+  return mysql_discard_or_import_tablespace(thd, table_list);
 }
 
-bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
+bool Sql_cmd_secondary_load_unload::execute(THD &thd) {
   // One of the SECONDARY_LOAD/SECONDARY_UNLOAD flags must have been set.
   assert(((m_alter_info->flags & Alter_info::ALTER_SECONDARY_LOAD) == 0) !=
          ((m_alter_info->flags & Alter_info::ALTER_SECONDARY_UNLOAD) == 0));
@@ -432,25 +432,25 @@ bool Sql_cmd_secondary_load_unload::execute(THD *thd) {
   assert(!(m_alter_info->flags & ~(Alter_info::ALTER_SECONDARY_LOAD |
                                    Alter_info::ALTER_SECONDARY_UNLOAD)));
 
-  Table_ref *table_list = thd->lex->query_block->get_table_list();
+  auto *table_list = thd.lex->query_block->get_table_list();
 
-  if (check_access(*thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
+  if (check_access(thd, ALTER_ACL, table_list->db, &table_list->grant.privilege,
                    &table_list->grant.m_internal, false, false))
     return true;
 
-  if (check_grant(*thd, ALTER_ACL, table_list, false, UINT_MAX, false))
+  if (check_grant(thd, ALTER_ACL, table_list, false, UINT_MAX, false))
     return true;
 
   Table_ddl_hton_notification_guard notification_guard{
-      thd, &table_list->mdl_request.key, HA_ALTER_DDL};
+      &thd, &table_list->mdl_request.key, HA_ALTER_DDL};
 
   if (notification_guard.notify()) return true;
 
   if (m_alter_info->validation_only && m_alter_info->validate_num_rows == 0) {
     // There is nothing to do
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
 
-  return mysql_secondary_load_or_unload(*thd, table_list);
+  return mysql_secondary_load_or_unload(thd, table_list);
 }

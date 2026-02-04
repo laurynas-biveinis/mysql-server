@@ -159,7 +159,7 @@ class Sql_cmd_signal : public Sql_cmd_common_signal {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_SIGNAL; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -179,7 +179,7 @@ class Sql_cmd_resignal : public Sql_cmd_common_signal {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_RESIGNAL; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 #endif

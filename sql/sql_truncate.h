@@ -56,7 +56,7 @@ class Sql_cmd_truncate_table : public Sql_cmd_ddl {
 
   ~Sql_cmd_truncate_table() override = default;
 
-  bool execute(THD *) override;
+  bool execute(THD &) override;
 
   enum_sql_command sql_command_code() const override { return SQLCOM_TRUNCATE; }
 

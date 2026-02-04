@@ -993,7 +993,7 @@ class Query_expression {
   bool ClearForExecution();
 
   bool ExecuteIteratorQuery(THD *thd);
-  bool execute(THD *thd);
+  bool execute(THD &thd);
   bool explain(THD *explain_thd, const THD *query_thd);
   bool explain_query_term(THD *explain_thd, const THD *query_thd,
                           Query_term *qt);

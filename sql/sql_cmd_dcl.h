@@ -62,7 +62,7 @@ class Sql_cmd_dcl_dummy final : public Sql_cmd_dcl {
   }
 
   // Error: we should never get here! (see explanation above)
-  bool execute(THD *thd [[maybe_unused]]) override {
+  bool execute(THD &thd [[maybe_unused]]) override {
     assert(false);
     return false;
   }

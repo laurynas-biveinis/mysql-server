@@ -98,7 +98,7 @@ class Sql_cmd_load_table final : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_LOAD; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   bool is_bulk_load() const override { return m_is_bulk_operation; }
 

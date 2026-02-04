@@ -131,7 +131,7 @@ class Sql_cmd {
     @param thd the current thread.
     @returns false if success, true if error
   */
-  virtual bool execute(THD *thd) = 0;
+  virtual bool execute(THD &thd) = 0;
 
   /**
     Some SQL commands currently require re-preparation on re-execution of a

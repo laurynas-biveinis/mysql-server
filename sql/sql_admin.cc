@@ -1933,13 +1933,13 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
   return secondary_error;
 }
 
-bool Sql_cmd_analyze_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_analyze_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   const thr_lock_type lock_type = TL_READ_NO_INSERT;
   DBUG_TRACE;
 
-  if (check_table_access(*thd, SELECT_ACL | INSERT_ACL, first_table, false,
+  if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table, false,
                          UINT_MAX, false))
     goto error;
 
@@ -1948,46 +1948,46 @@ bool Sql_cmd_analyze_table::execute(THD *thd) {
     return true;
   });
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
   if (get_histogram_command() != Histogram_command::NONE) {
-    res = handle_histogram_command(thd, first_table);
+    res = handle_histogram_command(&thd, first_table);
   } else {
-    res = mysql_admin_table(thd, first_table, &thd->lex->check_opt, "analyze",
+    res = mysql_admin_table(&thd, first_table, &thd.lex->check_opt, "analyze",
                             lock_type, true, false, 0, nullptr,
                             &handler::ha_analyze, 0, m_alter_info, true);
   }
 
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, ANALYZE and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(*thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_check_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_check_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   const thr_lock_type lock_type = TL_READ_NO_INSERT;
   bool res = true;
   DBUG_TRACE;
 
-  if (check_table_access(*thd, SELECT_ACL, first_table, true, UINT_MAX, false))
+  if (check_table_access(thd, SELECT_ACL, first_table, true, UINT_MAX, false))
     goto error; /* purecov: inspected */
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
 
-  res = mysql_admin_table(thd, first_table, &thd->lex->check_opt, "check",
+  res = mysql_admin_table(&thd, first_table, &thd.lex->check_opt, "check",
                           lock_type, false, false, HA_OPEN_FOR_REPAIR, nullptr,
                           &handler::ha_check, 1, m_alter_info, true);
 
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
@@ -2026,65 +2026,65 @@ static bool check_optimize_table_access(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_optimize_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_optimize_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   DBUG_TRACE;
 
-  if (check_optimize_table_access(*thd)) goto error; /* purecov: inspected */
+  if (check_optimize_table_access(thd)) goto error; /* purecov: inspected */
 
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   res = (specialflag & SPECIAL_NO_NEW_FUNC)
-            ? mysql_recreate_table(*thd, first_table, true)
-            : mysql_admin_table(thd, first_table, &thd->lex->check_opt,
+            ? mysql_recreate_table(thd, first_table, true)
+            : mysql_admin_table(&thd, first_table, &thd.lex->check_opt,
                                 "optimize", TL_WRITE, true, false, 0, nullptr,
                                 &handler::ha_optimize, 0, m_alter_info, true);
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, OPTIMIZE and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(*thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_repair_table::execute(THD *thd) {
-  Table_ref *first_table = thd->lex->query_block->get_table_list();
+bool Sql_cmd_repair_table::execute(THD &thd) {
+  auto *first_table = thd.lex->query_block->get_table_list();
   bool res = true;
   DBUG_TRACE;
 
-  if (check_table_access(*thd, SELECT_ACL | INSERT_ACL, first_table, false,
+  if (check_table_access(thd, SELECT_ACL | INSERT_ACL, first_table, false,
                          UINT_MAX, false))
     goto error; /* purecov: inspected */
-  thd->enable_slow_log = opt_log_slow_admin_statements;
+  thd.enable_slow_log = opt_log_slow_admin_statements;
   res = mysql_admin_table(
-      thd, first_table, &thd->lex->check_opt, "repair", TL_WRITE, true,
-      thd->lex->check_opt.sql_flags & TT_USEFRM, HA_OPEN_FOR_REPAIR,
+      &thd, first_table, &thd.lex->check_opt, "repair", TL_WRITE, true,
+      thd.lex->check_opt.sql_flags & TT_USEFRM, HA_OPEN_FOR_REPAIR,
       &prepare_for_repair, &handler::ha_repair, 0, m_alter_info, true);
 
   /* ! we write after unlocking the table */
-  if (!res && !thd->lex->no_write_to_binlog) {
+  if (!res && !thd.lex->no_write_to_binlog) {
     /*
       Presumably, REPAIR and binlog writing doesn't require synchronization
     */
-    res = write_bin_log(*thd, true, thd->query().str, thd->query().length);
+    res = write_bin_log(thd, true, thd.query().str, thd.query().length);
   }
-  thd->lex->query_block->m_table_list.first = first_table;
-  thd->lex->query_tables = first_table;
+  thd.lex->query_block->m_table_list.first = first_table;
+  thd.lex->query_tables = first_table;
 
 error:
   return res;
 }
 
-bool Sql_cmd_shutdown::execute(THD *thd) {
+bool Sql_cmd_shutdown::execute(THD &thd) {
   DBUG_TRACE;
   bool res = true;
-  res = !shutdown(*thd, SHUTDOWN_DEFAULT);
+  res = !shutdown(thd, SHUTDOWN_DEFAULT);
 
   return res;
 }
@@ -2168,30 +2168,30 @@ class Alter_instance_reload_tls : public Alter_instance {
   Ssl_acceptor_context_type context_type_;
 };
 
-bool Sql_cmd_alter_instance::execute(THD *thd) {
+bool Sql_cmd_alter_instance::execute(THD &thd) {
   bool res = true;
   DBUG_TRACE;
   switch (alter_instance_action) {
     case ROTATE_INNODB_MASTER_KEY:
-      alter_instance = new Rotate_innodb_master_key(thd);
+      alter_instance = new Rotate_innodb_master_key(&thd);
       break;
     case ALTER_INSTANCE_RELOAD_TLS:
-      alter_instance = new Alter_instance_reload_tls(thd, channel_name_, true);
+      alter_instance = new Alter_instance_reload_tls(&thd, channel_name_, true);
       break;
     case ALTER_INSTANCE_RELOAD_TLS_ROLLBACK_ON_ERROR:
-      alter_instance = new Alter_instance_reload_tls(thd, channel_name_);
+      alter_instance = new Alter_instance_reload_tls(&thd, channel_name_);
       break;
     case ROTATE_BINLOG_MASTER_KEY:
-      alter_instance = new Rotate_binlog_master_key(thd);
+      alter_instance = new Rotate_binlog_master_key(&thd);
       break;
     case ALTER_INSTANCE_ENABLE_INNODB_REDO:
-      alter_instance = new Innodb_redo_log(thd, true);
+      alter_instance = new Innodb_redo_log(&thd, true);
       break;
     case ALTER_INSTANCE_DISABLE_INNODB_REDO:
-      alter_instance = new Innodb_redo_log(thd, false);
+      alter_instance = new Innodb_redo_log(&thd, false);
       break;
     case RELOAD_KEYRING:
-      alter_instance = new Reload_keyring(thd);
+      alter_instance = new Reload_keyring(&thd);
       break;
     default:
       assert(false);
@@ -2224,7 +2224,7 @@ Sql_cmd_clone::Sql_cmd_clone(LEX_USER *user_info, ulong port,
   m_passwd = user_info->first_factor_auth_info.auth;
 }
 
-bool Sql_cmd_clone::execute(THD *thd) {
+bool Sql_cmd_clone::execute(THD &thd) {
   DBUG_TRACE;
 
   const bool is_replace = (m_data_dir.str == nullptr);
@@ -2237,7 +2237,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
                          is_replace ? "" : m_data_dir.str));
   }
 
-  auto sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   /* For replacing current data directory, needs clone_admin privilege. */
   if (is_replace) {
@@ -2252,13 +2252,13 @@ bool Sql_cmd_clone::execute(THD *thd) {
 
   /* A user session cannot run clone that replaces data on a group member. */
   if (is_replace && is_group_replication_running() &&
-      strcmp(thd->security_context()->priv_user().str, "mysql.session")) {
+      strcmp(thd.security_context()->priv_user().str, "mysql.session")) {
     my_error(ER_CLONE_DISALLOWED, MYF(0), "Group Replication is running");
     return true;
   }
 
   assert(m_clone == nullptr);
-  m_clone = clone_plugin_lock(thd, &m_plugin);
+  m_clone = clone_plugin_lock(&thd, &m_plugin);
 
   if (m_clone == nullptr) {
     my_error(ER_PLUGIN_IS_NOT_LOADED, MYF(0), "clone");
@@ -2267,14 +2267,14 @@ bool Sql_cmd_clone::execute(THD *thd) {
 
   if (is_local()) {
     assert(!is_replace);
-    auto err = m_clone->clone_local(thd, m_data_dir.str);
-    clone_plugin_unlock(thd, m_plugin);
+    auto err = m_clone->clone_local(&thd, m_data_dir.str);
+    clone_plugin_unlock(&thd, m_plugin);
 
     if (err != 0) {
       return true;
     }
 
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
 
@@ -2282,25 +2282,25 @@ bool Sql_cmd_clone::execute(THD *thd) {
 
   enum mysql_ssl_mode ssl_mode = SSL_MODE_DISABLED;
 
-  if (thd->lex->ssl_type == SSL_TYPE_NONE) {
+  if (thd.lex->ssl_type == SSL_TYPE_NONE) {
     ssl_mode = SSL_MODE_DISABLED;
-  } else if (thd->lex->ssl_type == SSL_TYPE_SPECIFIED) {
+  } else if (thd.lex->ssl_type == SSL_TYPE_SPECIFIED) {
     ssl_mode = SSL_MODE_REQUIRED;
   } else {
-    assert(thd->lex->ssl_type == SSL_TYPE_NOT_SPECIFIED);
+    assert(thd.lex->ssl_type == SSL_TYPE_NOT_SPECIFIED);
     ssl_mode = SSL_MODE_PREFERRED;
   }
 
   auto err = m_clone->clone_remote_client(
-      thd, m_host.str, static_cast<uint>(m_port), m_user.str, m_passwd.str,
+      &thd, m_host.str, static_cast<uint>(m_port), m_user.str, m_passwd.str,
       m_data_dir.str, ssl_mode);
-  clone_plugin_unlock(thd, m_plugin);
+  clone_plugin_unlock(&thd, m_plugin);
   m_clone = nullptr;
 
   /* Set active VIO as clone plugin might have reset it */
-  if (thd->is_classic_protocol()) {
-    NET *net = thd->get_protocol_classic()->get_net();
-    thd->set_active_vio(net->vio);
+  if (thd.is_classic_protocol()) {
+    auto *net = thd.get_protocol_classic()->get_net();
+    thd.set_active_vio(net->vio);
   }
 
   if (err != 0) {
@@ -2321,7 +2321,7 @@ bool Sql_cmd_clone::execute(THD *thd) {
   }
 
   /* Check for KILL after setting active VIO */
-  if (!is_replace && thd->killed != THD::NOT_KILLED) {
+  if (!is_replace && thd.killed != THD::NOT_KILLED) {
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     return true;
   }
@@ -2331,14 +2331,14 @@ bool Sql_cmd_clone::execute(THD *thd) {
     /* Shutdown server if restart failed. */
     LogErr(ERROR_LEVEL, ER_CLONE_SHUTDOWN_TRACE);
     Diagnostics_area shutdown_da(false);
-    thd->push_diagnostics_area(&shutdown_da);
+    thd.push_diagnostics_area(&shutdown_da);
     /* CLONE_ADMIN privilege allows us to shutdown/restart at end. */
     kill_mysql();
-    thd->pop_diagnostics_area();
+    thd.pop_diagnostics_area();
     return true;
   }
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
@@ -2446,10 +2446,10 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
   return true;
 }
 
-bool Sql_cmd_create_role::execute(THD *thd) {
+bool Sql_cmd_create_role::execute(THD &thd) {
   DBUG_TRACE;
   // TODO: Execution-time processing of the CREATE ROLE statement
-  if (check_global_access(*thd, CREATE_ROLE_ACL | CREATE_USER_ACL)) return true;
+  if (check_global_access(thd, CREATE_ROLE_ACL | CREATE_USER_ACL)) return true;
   /* Conditionally writes to binlog */
   const HA_CREATE_INFO create_info;
   /*
@@ -2457,20 +2457,20 @@ bool Sql_cmd_create_role::execute(THD *thd) {
     The below is a hack to make mysql_create_user() behave
     correctly.
   */
-  thd->lex->ssl_cipher = nullptr;
-  thd->lex->x509_issuer = nullptr;
-  thd->lex->x509_subject = nullptr;
-  thd->lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
-  thd->lex->alter_password.account_locked = true;
-  thd->lex->alter_password.update_account_locked_column = true;
-  thd->lex->alter_password.expire_after_days = 0;
-  thd->lex->alter_password.update_password_expired_column = true;
-  thd->lex->alter_password.use_default_password_lifetime = true;
-  thd->lex->alter_password.update_password_expired_fields = true;
-  thd->lex->alter_password.update_password_require_current =
+  thd.lex->ssl_cipher = nullptr;
+  thd.lex->x509_issuer = nullptr;
+  thd.lex->x509_subject = nullptr;
+  thd.lex->ssl_type = SSL_TYPE_NOT_SPECIFIED;
+  thd.lex->alter_password.account_locked = true;
+  thd.lex->alter_password.update_account_locked_column = true;
+  thd.lex->alter_password.expire_after_days = 0;
+  thd.lex->alter_password.update_password_expired_column = true;
+  thd.lex->alter_password.use_default_password_lifetime = true;
+  thd.lex->alter_password.update_password_expired_fields = true;
+  thd.lex->alter_password.update_password_require_current =
       Lex_acl_attrib_udyn::UNCHANGED;
-  thd->lex->alter_password.failed_login_attempts = 0;
-  thd->lex->alter_password.password_lock_time = 0;
+  thd.lex->alter_password.failed_login_attempts = 0;
+  thd.lex->alter_password.password_lock_time = 0;
 
   List_iterator<LEX_USER> it(*const_cast<List<LEX_USER> *>(roles));
   LEX_USER *role;
@@ -2487,7 +2487,7 @@ bool Sql_cmd_create_role::execute(THD *thd) {
     role->first_factor_auth_info.auth = {};
     role->first_factor_auth_info.has_password_generator = false;
   }
-  if (!(mysql_create_user(*thd, *const_cast<List<LEX_USER> *>(roles),
+  if (!(mysql_create_user(thd, *const_cast<List<LEX_USER> *>(roles),
                           if_not_exists, true))) {
     // Either my_ok() or my_eof() was called in mysql_create_user()
     return false;
@@ -2496,7 +2496,7 @@ bool Sql_cmd_create_role::execute(THD *thd) {
   return true;
 }
 
-bool Sql_cmd_drop_role::execute(THD *thd) {
+bool Sql_cmd_drop_role::execute(THD &thd) {
   DBUG_TRACE;
   /*
     We want to do extra checks (if user login is disabled) when golding a
@@ -2509,30 +2509,30 @@ bool Sql_cmd_drop_role::execute(THD *thd) {
     Thus we raise the flag (drop_role) in this case.
   */
   const bool on_create_user_priv =
-      thd->security_context()->check_access(CREATE_USER_ACL, "", true);
-  if (check_global_access(*thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
-  if (mysql_drop_user(*thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
+      thd.security_context()->check_access(CREATE_USER_ACL, "", true);
+  if (check_global_access(thd, DROP_ROLE_ACL | CREATE_USER_ACL)) return true;
+  if (mysql_drop_user(thd, const_cast<List<LEX_USER> &>(*roles), ignore_errors,
                       !on_create_user_priv))
     return true;
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
-bool Sql_cmd_set_role::execute(THD *thd) {
+bool Sql_cmd_set_role::execute(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
   switch (role_type) {
     case role_enum::ROLE_NONE:
-      ret = mysql_set_active_role_none(*thd);
+      ret = mysql_set_active_role_none(thd);
       break;
     case role_enum::ROLE_DEFAULT:
-      ret = mysql_set_role_default(*thd);
+      ret = mysql_set_role_default(thd);
       break;
     case role_enum::ROLE_ALL:
-      ret = mysql_set_active_role_all(*thd, except_roles);
+      ret = mysql_set_active_role_all(thd, except_roles);
       break;
     case role_enum::ROLE_NAME:
-      ret = mysql_set_active_role(*thd, role_list);
+      ret = mysql_set_active_role(thd, role_list);
       break;
   }
 
@@ -2550,38 +2550,38 @@ bool Sql_cmd_set_role::execute(THD *thd) {
     Do the same for the CONNECTION_ADMIN user privilege flag.
   */
   if (!ret) {
-    set_system_user_flag(*thd, true);
-    set_connection_admin_flag(*thd, true);
+    set_system_user_flag(thd, true);
+    set_connection_admin_flag(thd, true);
   }
   return ret;
 }
 
-bool Sql_cmd_grant_roles::execute(THD *thd) {
+bool Sql_cmd_grant_roles::execute(THD &thd) {
   DBUG_TRACE;
-  if (!has_grant_role_privilege(*thd, roles)) {
+  if (!has_grant_role_privilege(thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
   }
-  return mysql_grant_role(*thd, users, roles, this->with_admin_option);
+  return mysql_grant_role(thd, users, roles, this->with_admin_option);
 }
 
-bool Sql_cmd_revoke_roles::execute(THD *thd) {
+bool Sql_cmd_revoke_roles::execute(THD &thd) {
   DBUG_TRACE;
-  if (!has_grant_role_privilege(*thd, roles)) {
+  if (!has_grant_role_privilege(thd, roles)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0),
              "WITH ADMIN, ROLE_ADMIN, SUPER");
     return true;
   }
-  return mysql_revoke_role(*thd, users, roles);
+  return mysql_revoke_role(thd, users, roles);
 }
 
-bool Sql_cmd_alter_user_default_role::execute(THD *thd) {
+bool Sql_cmd_alter_user_default_role::execute(THD &thd) {
   DBUG_TRACE;
 
   const bool ret =
-      mysql_alter_or_clear_default_roles(*thd, role_type, users, roles);
-  if (!ret) my_ok(*thd);
+      mysql_alter_or_clear_default_roles(thd, role_type, users, roles);
+  if (!ret) my_ok(thd);
 
   return ret;
 }

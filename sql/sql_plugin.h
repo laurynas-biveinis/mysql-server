@@ -112,7 +112,7 @@ class Sql_cmd_install_plugin : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   LEX_CSTRING m_comment;
@@ -141,7 +141,7 @@ class Sql_cmd_uninstall_plugin : public Sql_cmd {
 
     @returns false if success, true otherwise
   */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   LEX_CSTRING m_comment;

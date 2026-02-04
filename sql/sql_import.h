@@ -58,7 +58,7 @@ class Sql_cmd_import_table : public Sql_cmd {
     @retval true on error
     @retval false otherwise
  */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /**
     Provide access to the command code enum value.

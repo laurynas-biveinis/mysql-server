@@ -2281,7 +2281,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
       Query_result_null null_result;
       unit->set_query_result(&null_result);
       explain_thd->running_explain_analyze = true;
-      unit->execute(explain_thd);
+      unit->execute(*explain_thd);
       explain_thd->running_explain_analyze = false;
       unit->set_executed();
       if (query_thd->is_error()) return true;
@@ -2441,28 +2441,28 @@ class Find_thd_query_lock : public Find_THD_Impl {
    proper locks, explains its current statement, releases locks.
    @param  thd THD executing this function (== the explainer)
 */
-bool Sql_cmd_explain_other_thread::execute(THD *thd) {
+bool Sql_cmd_explain_other_thread::execute(THD &thd) {
   bool res = false;
   bool send_ok = false;
   const char *user;
-  const std::string &db_name = thd->db().str ? thd->db().str : "";
+  const std::string &db_name = thd.db().str ? thd.db().str : "";
   THD::Query_plan *qp;
-  DEBUG_SYNC(thd, "before_explain_other");
+  DEBUG_SYNC(&thd, "before_explain_other");
   /*
     Check for a super user, if:
     1) connected user don't have enough rights, or
     2) has switched to another user
     then it's not super user.
   */
-  if (!(thd->m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL,
-                                              db_name)) ||    // (1)
-      (0 != strcmp(thd->m_main_security_ctx.priv_user().str,  // (2)
-                   thd->security_context()->priv_user().str) ||
+  if (!(thd.m_main_security_ctx.check_access(GLOBAL_ACLS & ~GRANT_ACL,
+                                             db_name)) ||    // (1)
+      (0 != strcmp(thd.m_main_security_ctx.priv_user().str,  // (2)
+                   thd.security_context()->priv_user().str) ||
        0 != my_strcasecmp(system_charset_info,
-                          thd->m_main_security_ctx.priv_host().str,
-                          thd->security_context()->priv_host().str))) {
+                          thd.m_main_security_ctx.priv_host().str,
+                          thd.security_context()->priv_host().str))) {
     // Can see only connections of this user
-    user = thd->security_context()->priv_user().str;
+    user = thd.security_context()->priv_user().str;
   } else {
     // Can see all connections
     user = nullptr;
@@ -2471,7 +2471,7 @@ bool Sql_cmd_explain_other_thread::execute(THD *thd) {
   // Pick thread
   Find_thd_query_lock find_thd_query_lock(m_thread_id);
   THD_ptr query_thd_ptr;
-  if (!thd->killed) {
+  if (!thd.killed) {
     query_thd_ptr =
         Global_THD_manager::get_instance()->find_thd(&find_thd_query_lock);
   }
@@ -2514,9 +2514,9 @@ bool Sql_cmd_explain_other_thread::execute(THD *thd) {
       assert(tmp_sctx->user().str);
       if (user && strcmp(tmp_sctx->user().str, user)) {
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0),
-                 thd->security_context()->priv_user().str,
-                 thd->security_context()->priv_host().str,
-                 (thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
+                 thd.security_context()->priv_user().str,
+                 thd.security_context()->priv_host().str,
+                 (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
         goto err;
       }
     } else {
@@ -2532,18 +2532,18 @@ bool Sql_cmd_explain_other_thread::execute(THD *thd) {
     send_ok = true;
     goto err;
   }
-  DEBUG_SYNC(thd, "explain_other_got_thd");
+  DEBUG_SYNC(&thd, "explain_other_got_thd");
 
   if (qp->is_single_table_plan())
     res = explain_single_table_modification(
-        thd, query_thd_ptr.get(), qp->get_modification_plan(),
+        &thd, query_thd_ptr.get(), qp->get_modification_plan(),
         qp->get_lex()->unit->first_query_block());
   else
-    res = explain_query(thd, query_thd_ptr.get(), qp->get_lex()->unit);
+    res = explain_query(&thd, query_thd_ptr.get(), qp->get_lex()->unit);
 
 err:
-  DEBUG_SYNC(thd, "after_explain_other");
-  if (!res && send_ok) my_ok(*thd, 0);
+  DEBUG_SYNC(&thd, "after_explain_other");
+  if (!res && send_ok) my_ok(thd, 0);
 
   return false;  // Always return "success".
 }

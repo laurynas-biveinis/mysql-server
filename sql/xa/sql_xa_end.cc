@@ -35,10 +35,10 @@ enum_sql_command Sql_cmd_xa_end::sql_command_code() const {
   return SQLCOM_XA_END;
 }
 
-bool Sql_cmd_xa_end::execute(THD *thd) {
-  bool st = trans_xa_end(*thd);
+bool Sql_cmd_xa_end::execute(THD &thd) {
+  bool st = trans_xa_end(thd);
 
-  if (!st) my_ok(*thd);
+  if (!st) my_ok(thd);
 
   return st;
 }

@@ -681,12 +681,12 @@ bool Sql_cmd_select::prepare_inner(THD *thd) {
   return false;
 }
 
-bool Sql_cmd_dml::execute(THD *thd) {
+bool Sql_cmd_dml::execute(THD &thd) {
   DBUG_TRACE;
 
-  lex = thd->lex;
+  lex = thd.lex;
 
-  Query_expression *const unit = lex->unit;
+  auto *const unit = lex->unit;
 
   bool statement_timer_armed = false;
   bool error_handler_active = false;
@@ -701,13 +701,13 @@ bool Sql_cmd_dml::execute(THD *thd) {
   // If statement is part of SP, it can be both prepared and unprepared.
 
   // If a timer is applicable to statement, then set it.
-  if (is_timer_applicable_to_statement(*thd))
-    statement_timer_armed = set_statement_timer(*thd);
+  if (is_timer_applicable_to_statement(thd))
+    statement_timer_armed = set_statement_timer(thd);
 
   if (is_data_change_stmt()) {
     // Push ignore / strict error handler
     if (lex->is_ignore()) {
-      thd->push_internal_handler(&ignore_handler);
+      thd.push_internal_handler(&ignore_handler);
       error_handler_active = true;
       /*
         UPDATE IGNORE can be unsafe. We therefore use row based
@@ -717,49 +717,49 @@ bool Sql_cmd_dml::execute(THD *thd) {
       */
       if (lex->sql_command == SQLCOM_UPDATE)
         lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_UPDATE_IGNORE);
-    } else if (thd->is_strict_mode()) {
-      thd->push_internal_handler(&strict_handler);
+    } else if (thd.is_strict_mode()) {
+      thd.push_internal_handler(&strict_handler);
       error_handler_active = true;
     }
   }
 
   if (!is_prepared()) {
-    if (prepare(thd)) goto err;
+    if (prepare(&thd)) goto err;
   } else {
     /*
       Prepared statement, open tables referenced in statement and check
       privileges for it.
     */
-    cleanup(thd);
+    cleanup(&thd);
     const bool prepared_for_secondary_engine = lex->using_secondary_engine();
-    if (open_tables_for_query(*thd, lex->query_tables, 0)) goto err;
+    if (open_tables_for_query(thd, lex->query_tables, 0)) goto err;
 #ifndef NDEBUG
     if (sql_command_code() == SQLCOM_SELECT)
-      DEBUG_SYNC(thd, "after_table_open");
+      DEBUG_SYNC(&thd, "after_table_open");
 #endif
     // Use the hypergraph optimizer for the SELECT statement, if enabled.
     const bool need_hypergraph_optimizer =
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER);
 
     // If the query was prepared for execution on a different engine than the
     // engine chosen at execution, or the query was prepared for a different
     // optimizer, it must be reprepared.
     if ((prepared_for_secondary_engine != lex->using_secondary_engine() ||
          need_hypergraph_optimizer != lex->using_hypergraph_optimizer()) &&
-        ask_to_reprepare(*thd)) {
+        ask_to_reprepare(thd)) {
       goto err;
     }
     assert(need_hypergraph_optimizer == lex->using_hypergraph_optimizer());
     assert(prepared_for_secondary_engine == lex->using_secondary_engine());
 
     // Bind table and field information
-    if (restore_cmd_properties(thd)) goto err;
-    if (check_privileges(thd)) goto err;
+    if (restore_cmd_properties(&thd)) goto err;
+    if (check_privileges(&thd)) goto err;
 
     if (m_lazy_result) {
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-      if (result->prepare(thd, *unit->get_unit_column_types(), unit)) goto err;
+      if (result->prepare(&thd, *unit->get_unit_column_types(), unit)) goto err;
       m_lazy_result = false;
     }
   }
@@ -770,17 +770,17 @@ bool Sql_cmd_dml::execute(THD *thd) {
   lex->reset_crossed_memory_status_limit();
 
   DBUG_EXECUTE_IF("use_attachable_trx",
-                  thd->begin_attachable_ro_transaction(););
+                  thd.begin_attachable_ro_transaction(););
 
-  THD_STAGE_INFO(thd, stage_init);
+  THD_STAGE_INFO(&thd, stage_init);
 
-  thd->clear_current_query_costs();
+  thd.clear_current_query_costs();
 
   // Replication may require extra check of data change statements
-  if (is_data_change_stmt() && run_before_dml_hook(*thd)) goto err;
+  if (is_data_change_stmt() && run_before_dml_hook(thd)) goto err;
 
   // Revertable changes are not supported during preparation
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   assert(!lex->is_query_tables_locked());
   /*
@@ -790,16 +790,16 @@ bool Sql_cmd_dml::execute(THD *thd) {
     on metadata about tables used and not data from them.
   */
   if (!is_empty_query()) {
-    if (lock_tables(*thd, lex->query_tables, lex->table_count, 0)) goto err;
+    if (lock_tables(thd, lex->query_tables, lex->table_count, 0)) goto err;
   }
 
   // Perform statement-specific execution
-  if (execute_inner(thd)) goto err;
+  if (execute_inner(&thd)) goto err;
 
   // Count the number of statements offloaded to a secondary storage engine.
   if (using_secondary_storage_engine() && lex->unit->is_executed()) {
-    ++thd->status_var.secondary_engine_execution_count;
-    global_aggregated_stats.get_shard(thd->thread_id())
+    ++thd.status_var.secondary_engine_execution_count;
+    global_aggregated_stats.get_shard(thd.thread_id())
         .secondary_engine_execution_count++;
   }
 
@@ -816,12 +816,12 @@ bool Sql_cmd_dml::execute(THD *thd) {
     }
   }
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // Pop ignore / strict error handler
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   // Do partial cleanup (preserve plans for EXPLAIN).
   lex->cleanup(false);
@@ -831,13 +831,13 @@ bool Sql_cmd_dml::execute(THD *thd) {
   // Perform statement-specific cleanup for Query_result
   if (result != nullptr) result->cleanup();
 
-  thd->save_current_query_costs();
+  thd.save_current_query_costs();
 
-  thd->update_previous_found_rows();
+  thd.update_previous_found_rows();
 
-  DBUG_EXECUTE_IF("use_attachable_trx", thd->end_attachable_transaction(););
+  DBUG_EXECUTE_IF("use_attachable_trx", thd.end_attachable_transaction(););
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(*thd);
+  if (statement_timer_armed && thd.timer) reset_statement_timer(thd);
 
   /*
     This sync point is normally right before thd->query_plan is reset, so
@@ -845,26 +845,26 @@ bool Sql_cmd_dml::execute(THD *thd) {
     after unprepare() EXPLAIN considers the query as "not ready".
     @todo remove in WL#6570 when unprepare() is gone.
   */
-  DEBUG_SYNC(thd, "before_reset_query_plan");
+  DEBUG_SYNC(&thd, "before_reset_query_plan");
 
   return false;
 
 err:
-  assert(thd->is_error() || thd->killed);
-  DBUG_PRINT("info", ("report_error: %d", thd->is_error()));
+  assert(thd.is_error() || thd.killed);
+  DBUG_PRINT("info", ("report_error: %d", thd.is_error()));
 
-  if (thd->variables.use_secondary_engine == SECONDARY_ENGINE_FORCED &&
-      thd->secondary_engine_optimization() ==
+  if (thd.variables.use_secondary_engine == SECONDARY_ENGINE_FORCED &&
+      thd.secondary_engine_optimization() ==
           Secondary_engine_optimization::SECONDARY &&
-      thd->is_secondary_engine_forced()) {
+      thd.is_secondary_engine_forced()) {
     std::string_view offloadfail_reason = get_secondary_engine_fail_reason(lex);
     if (!offloadfail_reason.empty()) {
-      thd->clear_error();
+      thd.clear_error();
       my_error(ER_SECONDARY_ENGINE, MYF(0), std::data(offloadfail_reason));
     }
   }
 
-  THD_STAGE_INFO(thd, stage_end);
+  THD_STAGE_INFO(&thd, stage_end);
 
   lex->cleanup(false);
   lex->clear_values_map();
@@ -872,22 +872,22 @@ err:
 
   // Abort and cleanup the result set (if it has been prepared).
   if (result != nullptr) {
-    result->abort_result_set(thd);
+    result->abort_result_set(&thd);
     result->cleanup();
   }
-  if (error_handler_active) thd->pop_internal_handler();
+  if (error_handler_active) thd.pop_internal_handler();
 
-  if (statement_timer_armed && thd->timer) reset_statement_timer(*thd);
+  if (statement_timer_armed && thd.timer) reset_statement_timer(thd);
 
   /*
     There are situations where we want to know the cost of a query that
     has failed during execution, e.g because of a timeout.
   */
-  thd->save_current_query_costs();
+  thd.save_current_query_costs();
 
-  DBUG_EXECUTE_IF("use_attachable_trx", thd->end_attachable_transaction(););
+  DBUG_EXECUTE_IF("use_attachable_trx", thd.end_attachable_transaction(););
 
-  return thd->is_error();
+  return thd.is_error();
 }
 
 namespace {
@@ -1148,7 +1148,7 @@ bool Sql_cmd_dml::execute_inner(THD *thd) {
 
     if (explain_query(thd, thd, unit)) return true; /* purecov: inspected */
   } else {
-    if (unit->execute(thd)) return true;
+    if (unit->execute(*thd)) return true;
 
     notify_plugins_after_select(*thd, lex->m_sql_cmd);
   }

@@ -1312,9 +1312,9 @@ uint Rpl_global_filter::get_filter_count() {
 
 #endif /*WITH_PERFSCHEMA_STORAGE_ENGINE */
 
-bool Sql_cmd_change_repl_filter::execute(THD *thd) {
+bool Sql_cmd_change_repl_filter::execute(THD &thd) {
   DBUG_TRACE;
-  bool rc = change_rpl_filter(*thd);
+  bool rc = change_rpl_filter(thd);
   return rc;
 }
 

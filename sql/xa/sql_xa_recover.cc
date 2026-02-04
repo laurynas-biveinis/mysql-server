@@ -37,8 +37,8 @@ enum_sql_command Sql_cmd_xa_recover::sql_command_code() const {
   return SQLCOM_XA_RECOVER;
 }
 
-bool Sql_cmd_xa_recover::execute(THD *thd) {
-  bool st = check_xa_recover_privilege(*thd) || trans_xa_recover(*thd);
+bool Sql_cmd_xa_recover::execute(THD &thd) {
+  bool st = check_xa_recover_privilege(thd) || trans_xa_recover(thd);
 
   DBUG_EXECUTE_IF("crash_after_xa_recover", { DBUG_SUICIDE(); });
 

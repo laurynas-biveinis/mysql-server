@@ -41,17 +41,17 @@ enum_sql_command Sql_cmd_xa_rollback::sql_command_code() const {
   return SQLCOM_XA_ROLLBACK;
 }
 
-bool Sql_cmd_xa_rollback::execute(THD *thd) {
-  bool st = trans_xa_rollback(*thd);
+bool Sql_cmd_xa_rollback::execute(THD &thd) {
+  bool st = trans_xa_rollback(thd);
 
   if (!st) {
-    thd->mdl_context.release_transactional_locks();
+    thd.mdl_context.release_transactional_locks();
     /*
       We've just done a rollback, reset transaction
       isolation level and access mode to the session default.
     */
-    trans_reset_one_shot_chistics(*thd);
-    my_ok(*thd);
+    trans_reset_one_shot_chistics(thd);
+    my_ok(thd);
   }
 
   DBUG_EXECUTE_IF("crash_after_xa_rollback", DBUG_SUICIDE(););

@@ -363,8 +363,8 @@ end:
   return result;
 }
 
-bool Sql_cmd_signal::execute(THD *thd) {
-  Sql_condition cond(thd->mem_root);
+bool Sql_cmd_signal::execute(THD &thd) {
+  Sql_condition cond(thd.mem_root);
 
   DBUG_TRACE;
 
@@ -380,28 +380,28 @@ bool Sql_cmd_signal::execute(THD *thd) {
     This has roots in the SQL standard specification for SIGNAL.
   */
 
-  thd->get_stmt_da()->reset_diagnostics_area();
-  thd->set_row_count_func(0);
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd.get_stmt_da()->reset_diagnostics_area();
+  thd.set_row_count_func(0);
+  thd.get_stmt_da()->reset_condition_info(&thd);
 
-  assert(thd->lex->query_tables == nullptr);
+  assert(thd.lex->query_tables == nullptr);
 
-  eval_defaults(*thd, &cond);
-  if (eval_signal_informations(*thd, &cond)) return true;
+  eval_defaults(thd, &cond);
+  if (eval_signal_informations(thd, &cond)) return true;
 
   /* SIGNAL should not signal SL_NOTE */
   assert((cond.severity() == Sql_condition::SL_WARNING) ||
          (cond.severity() == Sql_condition::SL_ERROR));
 
   Sql_condition *raised =
-      thd->raise_condition(cond.mysql_errno(), cond.returned_sqlstate(),
+      thd.raise_condition(cond.mysql_errno(), cond.returned_sqlstate(),
                            cond.severity(), cond.message_text());
   if (raised) {
     raised->copy_opt_attributes(&cond);
   }
 
   if (cond.severity() == Sql_condition::SL_WARNING) {
-    my_ok(*thd);
+    my_ok(thd);
     return false;
   }
 
@@ -418,20 +418,20 @@ bool Sql_cmd_signal::execute(THD *thd) {
   @retval false on success
 */
 
-bool Sql_cmd_resignal::execute(THD *thd) {
+bool Sql_cmd_resignal::execute(THD &thd) {
   sp_rcontext::Handler_call_frame *frame = nullptr;
 
   DBUG_TRACE;
 
-  if (!thd->sp_runtime_ctx ||
-      !(frame = thd->sp_runtime_ctx->current_handler_frame())) {
-    thd->raise_error(ER_RESIGNAL_WITHOUT_ACTIVE_HANDLER);
+  if (!thd.sp_runtime_ctx ||
+      !(frame = thd.sp_runtime_ctx->current_handler_frame())) {
+    thd.raise_error(ER_RESIGNAL_WITHOUT_ACTIVE_HANDLER);
     return true;
   }
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
-  Diagnostics_area *da = thd->get_stmt_da();
+  Diagnostics_area *da = thd.get_stmt_da();
 
   // allow set_error_status(), in raise_condition() or here.
   da->reset_diagnostics_area();
@@ -442,16 +442,16 @@ bool Sql_cmd_resignal::execute(THD *thd) {
   if (m_cond) {
     // Make a temporary Sql_condition for modification
     Sql_condition signaled_err(
-        thd->mem_root, frame->sql_condition->mysql_errno(),
+        thd.mem_root, frame->sql_condition->mysql_errno(),
         frame->sql_condition->returned_sqlstate(),
         frame->sql_condition->severity(), frame->sql_condition->message_text());
 
-    eval_defaults(*thd, &signaled_err);
-    if (!eval_signal_informations(*thd, &signaled_err)) {
+    eval_defaults(thd, &signaled_err);
+    if (!eval_signal_informations(thd, &signaled_err)) {
       // Make room for the new RESIGNAL condition.
-      da->reserve_number_of_conditions(thd, 1);
+      da->reserve_number_of_conditions(&thd, 1);
 
-      raised = thd->raise_condition(
+      raised = thd.raise_condition(
           signaled_err.mysql_errno(), signaled_err.returned_sqlstate(),
           signaled_err.severity(), signaled_err.message_text());
       if (raised) {
@@ -468,8 +468,8 @@ bool Sql_cmd_resignal::execute(THD *thd) {
       Diagnostics_area::set_error_status() was used directly.
     */
     raised = frame->sql_condition;
-    eval_defaults(*thd, raised);
-    if (!eval_signal_informations(*thd, raised)) {
+    eval_defaults(thd, raised);
+    if (!eval_signal_informations(thd, raised)) {
       if (raised->severity() == Sql_condition::SL_ERROR)
         da->set_error_status(raised->mysql_errno(), raised->message_text(),
                              raised->returned_sqlstate());
@@ -502,9 +502,9 @@ bool Sql_cmd_resignal::execute(THD *thd) {
     just add the DA back. It will in any case be popped by the SP
     exit code.
   */
-  frame->handler_da.reset_condition_info(thd);
+  frame->handler_da.reset_condition_info(&thd);
   frame->handler_da.reset_diagnostics_area();
-  thd->push_diagnostics_area(&frame->handler_da);
+  thd.push_diagnostics_area(&frame->handler_da);
 
   // Transfer any exception condition information.
   if (da->is_error())
@@ -518,5 +518,5 @@ bool Sql_cmd_resignal::execute(THD *thd) {
   */
   da->reset_diagnostics_area();
 
-  return thd->is_error();
+  return thd.is_error();
 }

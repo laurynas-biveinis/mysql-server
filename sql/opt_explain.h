@@ -210,7 +210,7 @@ class Sql_cmd_explain_other_thread final : public Sql_cmd {
     return SQLCOM_EXPLAIN_OTHER;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /// connection_id in EXPLAIN FOR CONNECTION \<connection_id\>

@@ -3792,7 +3792,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
     case SQLCOM_LOAD: {
       assert(first_table == all_tables && first_table != nullptr);
       assert(lex->m_sql_cmd != nullptr);
-      res = lex->m_sql_cmd->execute(&thd);
+      res = lex->m_sql_cmd->execute(thd);
       break;
     }
     case SQLCOM_DROP_TABLE: {
@@ -3960,7 +3960,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       break;
 
     case SQLCOM_IMPORT:
-      res = lex->m_sql_cmd->execute(&thd);
+      res = lex->m_sql_cmd->execute(thd);
       break;
     case SQLCOM_CREATE_DB: {
       const char *alias;
@@ -4009,7 +4009,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
     case SQLCOM_CREATE_EVENT:
     case SQLCOM_ALTER_EVENT:
     case SQLCOM_DROP_EVENT:
-      res = lex->m_sql_cmd->execute(&thd) ? 1 : 0;
+      res = lex->m_sql_cmd->execute(thd) ? 1 : 0;
       break;
 
     case SQLCOM_CREATE_FUNCTION:  // UDF function
@@ -4644,7 +4644,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       static_cast<Sql_cmd_ddl_trigger_common *>(lex->m_sql_cmd)
           ->set_table(all_tables);
 
-      res = lex->m_sql_cmd->execute(&thd);
+      res = lex->m_sql_cmd->execute(thd);
       break;
     }
     case SQLCOM_BINLOG_BASE64_EVENT: {
@@ -4751,7 +4751,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
     case SQLCOM_ALTER_LIBRARY: {
       assert(lex->m_sql_cmd != nullptr);
 
-      res = lex->m_sql_cmd->execute(&thd);
+      res = lex->m_sql_cmd->execute(thd);
 
       break;
     }

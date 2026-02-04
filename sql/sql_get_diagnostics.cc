@@ -60,19 +60,19 @@
   @retval true on error
 */
 
-bool Sql_cmd_get_diagnostics::execute(THD *thd) {
+bool Sql_cmd_get_diagnostics::execute(THD &thd) {
   bool rc;
   Diagnostics_area new_stmt_da(false);
-  Diagnostics_area *first_da = thd->get_stmt_da();
-  const Diagnostics_area *second_da = thd->get_stacked_da();
+  Diagnostics_area *first_da = thd.get_stmt_da();
+  const Diagnostics_area *second_da = thd.get_stacked_da();
   DBUG_TRACE;
 
   // Set preparation and execution state for current statement:
-  if (!thd->lex->unit->is_prepared()) thd->lex->unit->set_prepared();
-  thd->lex->set_exec_started();
+  if (!thd.lex->unit->is_prepared()) thd.lex->unit->set_prepared();
+  thd.lex->set_exec_started();
 
   /* Push new Diagnostics Area, execute statement and pop. */
-  thd->push_diagnostics_area(&new_stmt_da);
+  thd.push_diagnostics_area(&new_stmt_da);
   /*
     Reset the condition counter.
     This statement has just started and has not generated any conditions
@@ -85,18 +85,18 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
 
   if (m_info->get_which_da() == Diagnostics_information::STACKED_AREA) {
     // STACKED_AREA only allowed inside handlers
-    if (!thd->sp_runtime_ctx || !thd->sp_runtime_ctx->current_handler_frame()) {
+    if (!thd.sp_runtime_ctx || !thd.sp_runtime_ctx->current_handler_frame()) {
       my_error(ER_GET_STACKED_DA_WITHOUT_ACTIVE_HANDLER, MYF(ME_FATALERROR));
       rc = true;
     } else
-      rc = m_info->aggregate(thd, second_da);
+      rc = m_info->aggregate(&thd, second_da);
   } else
-    rc = m_info->aggregate(thd, first_da);
-  thd->pop_diagnostics_area();
+    rc = m_info->aggregate(&thd, first_da);
+  thd.pop_diagnostics_area();
 
   /* Bail out early if statement succeeded. */
   if (!rc) {
-    thd->get_stmt_da()->set_ok_status(0, 0, nullptr);
+    thd.get_stmt_da()->set_ok_status(0, 0, nullptr);
     return false;
   }
 
@@ -106,17 +106,17 @@ bool Sql_cmd_get_diagnostics::execute(THD *thd) {
   const char *sqlstate = new_stmt_da.returned_sqlstate();
 
   /* In case of a fatal error, set it into the original DA.*/
-  if (thd->is_fatal_error()) {
+  if (thd.is_fatal_error()) {
     first_da->set_error_status(sql_errno, message, sqlstate);
     return true;
   }
 
   /* Otherwise, just append the new error as a exception condition. */
-  first_da->push_warning(thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
+  first_da->push_warning(&thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
                          message);
 
   /* Appending might have failed. */
-  if (!(rc = thd->is_error())) thd->get_stmt_da()->set_ok_status(0, 0, nullptr);
+  if (!(rc = thd.is_error())) thd.get_stmt_da()->set_ok_status(0, 0, nullptr);
 
   return rc;
 }

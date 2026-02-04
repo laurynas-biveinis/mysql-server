@@ -1176,7 +1176,7 @@ bool Query_expression::ExecuteIteratorQuery(THD *thd) {
   @returns false if success, true if error
 */
 
-bool Query_expression::execute(THD *thd) {
+bool Query_expression::execute(THD &thd) {
   DBUG_TRACE;
   assert(is_optimized());
 
@@ -1186,7 +1186,7 @@ bool Query_expression::execute(THD *thd) {
 
   // Collect information about the chosen query plan.
   if (!is_executed()) {
-    CollectStatusVariables(*thd, query_term()->query_block()->join,
+    CollectStatusVariables(thd, query_term()->query_block()->join,
                            *root_access_path());
   }
 
@@ -1195,9 +1195,9 @@ bool Query_expression::execute(THD *thd) {
     (e.g. ER_SUBQUERY_1_ROW in stmt with IGNORE), so we want to restore
     current_query_block():
   */
-  Change_current_query_block save_query_block(thd);
+  Change_current_query_block save_query_block(&thd);
 
-  return ExecuteIteratorQuery(thd);
+  return ExecuteIteratorQuery(&thd);
 }
 
 /**

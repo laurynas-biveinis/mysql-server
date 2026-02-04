@@ -63,7 +63,7 @@ class Sql_cmd_ddl_dummy final : public Sql_cmd_ddl {
   }
 
   // Error: we should never get here! (see explanation above)
-  bool execute(THD *thd [[maybe_unused]]) override {
+  bool execute(THD &thd [[maybe_unused]]) override {
     assert(false);
     return false;
   }
@@ -81,7 +81,7 @@ class Sql_cmd_create_library final : public Sql_cmd_ddl {
     return SQLCOM_CREATE_LIBRARY;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   bool m_if_not_exists;
@@ -102,7 +102,7 @@ class Sql_cmd_alter_library final : public Sql_cmd_ddl {
     return SQLCOM_ALTER_LIBRARY;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   sp_name *m_name;
@@ -120,7 +120,7 @@ class Sql_cmd_drop_library final : public Sql_cmd_ddl {
     return SQLCOM_DROP_LIBRARY;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   bool m_if_exists;

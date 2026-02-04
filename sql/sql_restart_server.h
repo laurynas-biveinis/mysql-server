@@ -40,7 +40,7 @@ bool is_mysqld_managed();
 
 class Sql_cmd_restart_server : public Sql_cmd {
  public:
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   enum_sql_command sql_command_code() const override {
     return SQLCOM_RESTART_SERVER;
   }

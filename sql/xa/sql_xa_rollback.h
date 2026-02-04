@@ -64,7 +64,7 @@ class Sql_cmd_xa_rollback : public Sql_cmd_xa_second_phase {
 
     @return false if the execution is successful, true otherwise.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /**

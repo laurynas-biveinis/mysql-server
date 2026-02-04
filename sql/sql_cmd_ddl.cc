@@ -69,19 +69,19 @@ Sql_cmd_create_library::Sql_cmd_create_library(
       m_comment{thd.strmake(comment.str, comment.length), comment.length},
       m_is_binary{is_binary} {}
 
-bool Sql_cmd_create_library::execute(THD *thd) {
+bool Sql_cmd_create_library::execute(THD &thd) {
   // check DB access
-  if (check_access(*thd, CREATE_PROC_ACL, m_name->m_db.str, nullptr, nullptr,
+  if (check_access(thd, CREATE_PROC_ACL, m_name->m_db.str, nullptr, nullptr,
                    false, false)) {
     return true;
   }
 
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   // Unconditionally creates default definer, since CREATE LIBRARY does not
   // specify an explicit definer and lex->definer may be uninitialized (unlike
   // for SPs).
   {
-    lex->definer = create_default_definer(*thd);
+    lex->definer = create_default_definer(thd);
     /* Error has been already reported. */
     if (lex->definer == nullptr) return true;
   }
@@ -96,7 +96,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   my_service<SERVICE_TYPE(external_library_ext)> library_service_ext(
       "external_library_ext", srv_registry);
   if (!library_service.is_valid() || !library_service_ext.is_valid()) {
-    push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+    push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
   } else if (::check_supported_languages(&library_service, m_language)) {
     return true;
   }
@@ -109,7 +109,7 @@ bool Sql_cmd_create_library::execute(THD *thd) {
   // A new MEM_ROOT is needed and consumed by the sp_head constructor.
   MEM_ROOT own_root(key_memory_sp_head_main_root, MEM_ROOT_BLOCK_SIZE);
   sp_head sp(std::move(own_root), enum_sp_type::LIBRARY);
-  sp.init_sp_name(*thd, m_name);
+  sp.init_sp_name(thd, m_name);
   sp.m_chistics = &sp_chistics;
 
   mysql_cstring_with_length src_to_parse;
@@ -121,11 +121,11 @@ bool Sql_cmd_create_library::execute(THD *thd) {
     src_to_parse = mysql_cstring_with_length{sp.m_body.str, sp.m_body.length};
   } else {
     LEX_STRING body;
-    thd->convert_string(&body, &my_charset_utf8mb4_general_ci, m_source.str,
-                        m_source.length, thd->charset());
+    thd.convert_string(&body, &my_charset_utf8mb4_general_ci, m_source.str,
+                        m_source.length, thd.charset());
     sp.m_body = to_lex_cstring(body);
     LEX_STRING body_utf8;
-    thd->convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
+    thd.convert_string(&body_utf8, &my_charset_utf8mb3_general_ci, body.str,
                         body.length, &my_charset_utf8mb4_general_ci);
     sp.m_body_utf8 = to_lex_cstring(body_utf8);
 
@@ -152,20 +152,20 @@ bool Sql_cmd_create_library::execute(THD *thd) {
     Record the CURRENT_USER in binlog. The CURRENT_USER is used on slave to
     grant default privileges when sp_automatic_privileges variable is set.
   */
-  thd->binlog_invoker();
+  thd.binlog_invoker();
 
   bool sp_already_exists = false;
-  if (sp_create_routine(*thd, &sp, thd->lex->definer, m_if_not_exists,
+  if (sp_create_routine(thd, &sp, thd.lex->definer, m_if_not_exists,
                         sp_already_exists)) {
     return true;
   }
 
   if (!sp_already_exists) {
-    add_automatic_sp_privileges(*thd, enum_sp_type::LIBRARY, m_name->m_db.str,
+    add_automatic_sp_privileges(thd, enum_sp_type::LIBRARY, m_name->m_db.str,
                                 m_name->m_name.str);
   }
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
@@ -174,8 +174,8 @@ Sql_cmd_alter_library::Sql_cmd_alter_library(THD &thd, sp_name *name,
     : m_name{name},
       m_comment{thd.strmake(comment.str, comment.length), comment.length} {}
 
-bool Sql_cmd_alter_library::execute(THD *thd) {
-  if (check_routine_access(*thd, ALTER_PROC_ACL, m_name->m_db.str,
+bool Sql_cmd_alter_library::execute(THD &thd) {
+  if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false))
     return true;
 
@@ -183,22 +183,22 @@ bool Sql_cmd_alter_library::execute(THD *thd) {
   chistics.comment = to_lex_cstring(m_comment);
 
   /* Conditionally writes to binlog */
-  if (sp_update_routine(*thd, enum_sp_type::LIBRARY, m_name, &chistics))
+  if (sp_update_routine(thd, enum_sp_type::LIBRARY, m_name, &chistics))
     return true;
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
-bool Sql_cmd_drop_library::execute(THD *thd) {
-  if (check_routine_access(*thd, ALTER_PROC_ACL, m_name->m_db.str,
+bool Sql_cmd_drop_library::execute(THD &thd) {
+  if (check_routine_access(thd, ALTER_PROC_ACL, m_name->m_db.str,
                            m_name->m_name.str, Acl_type::LIBRARY, false)) {
     return true;
   }
 
-  const auto sp_result = sp_drop_routine(*thd, enum_sp_type::LIBRARY, m_name);
+  const auto sp_result = sp_drop_routine(thd, enum_sp_type::LIBRARY, m_name);
 
-  if (remove_automatic_sp_privileges(*thd, enum_sp_type::LIBRARY,
+  if (remove_automatic_sp_privileges(thd, enum_sp_type::LIBRARY,
                                      sp_result == SP_DOES_NOT_EXISTS,
                                      m_name->m_db.str, m_name->m_name.str)) {
     return true;
@@ -206,7 +206,7 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
 
   switch (sp_result) {
     case SP_OK:
-      my_ok(*thd);
+      my_ok(thd);
       return false;
     case SP_DOES_NOT_EXISTS:
       if (m_if_exists) {
@@ -214,13 +214,13 @@ bool Sql_cmd_drop_library::execute(THD *thd) {
         // binlog even if object does not exists. sp_drop_routine() does not
         // write to binlog in this case, so the statement is written to binlog
         // here.
-        if (write_bin_log(*thd, true, thd->query().str, thd->query().length)) {
+        if (write_bin_log(thd, true, thd.query().str, thd.query().length)) {
           return true;
         }
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
-                            ER_THD(thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
+                            ER_THD(&thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
                             m_name->m_qname.str);
-        my_ok(*thd);
+        my_ok(thd);
         return false;
       }
       my_error(ER_SP_DOES_NOT_EXIST, MYF(0), "LIBRARY", m_name->m_qname.str);

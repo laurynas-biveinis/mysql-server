@@ -50,7 +50,7 @@
 
 using manifest::Manifest_reader;
 
-bool Sql_cmd_install_component::execute(THD *thd) {
+bool Sql_cmd_install_component::execute(THD &thd) {
   bool ret = true;
   my_service<SERVICE_TYPE(persistent_dynamic_loader)> persisted_loader(
       "persistent_dynamic_loader", srv_registry);
@@ -60,15 +60,15 @@ bool Sql_cmd_install_component::execute(THD *thd) {
     return ret;
   }
 
-  if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return ret;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   auto txn_end_guard = create_scope_guard([&] {
-    ret = end_transaction(*thd, ret);  // Release locks taken before drop_event()
-    thd->mdl_context.release_transactional_locks();
+    ret = end_transaction(thd, ret);  // Release locks taken before drop_event()
+    thd.mdl_context.release_transactional_locks();
   });
 
   DBUG_EXECUTE_IF("disable_rg_pfs_notifications", {
@@ -79,14 +79,14 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   });
 
   m_arg_list_size = m_set_exprs->size() * 2 + 1;
-  m_arg_list = thd->mem_root->ArrayAlloc<char *>(m_arg_list_size + 1);
+  m_arg_list = thd.mem_root->ArrayAlloc<char *>(m_arg_list_size + 1);
   m_arg_list[m_arg_list_size] = nullptr;
   char **arg = m_arg_list;
 
   *arg++ = nullptr;  // no program name
 
   for (auto &set : *m_set_exprs) {
-    if (!set.expr->fixed && set.expr->fix_fields(thd, &set.expr)) return ret;
+    if (!set.expr->fixed && set.expr->fix_fields(&thd, &set.expr)) return ret;
 
     char buff[STRING_BUFFER_USUAL_SIZE];
     String value(buff, sizeof(buff), system_charset_info), *val;
@@ -109,18 +109,18 @@ bool Sql_cmd_install_component::execute(THD *thd) {
       argument.append('.');
     }
     argument.append(set.name.name);
-    char *arg_name = thd->strmake(argument.c_ptr(), argument.length());
+    char *arg_name = thd.strmake(argument.c_ptr(), argument.length());
     convert_underscore_to_dash(arg_name, argument.length());
 
     *arg++ = arg_name;
-    *arg++ = thd->strmake(val->c_ptr_safe(), val->length());
+    *arg++ = thd.strmake(val->c_ptr_safe(), val->length());
   }
 
   std::vector<const char *> urns(m_urns.size());
   for (size_t i = 0; i < m_urns.size(); ++i) {
     urns[i] = m_urns[i].str;
   }
-  if (persisted_loader->load(thd, urns.data(), m_urns.size())) {
+  if (persisted_loader->load(&thd, urns.data(), m_urns.size())) {
     return ret;
   }
 
@@ -137,7 +137,7 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   }
   /* persist the values that need persisting */
   if (!set_var_failed && m_set_exprs->elements > 0) {
-    Set_variables_helper hlp(thd);
+    Set_variables_helper hlp(&thd);
     for (auto &set_var : *m_set_exprs) {
       enum_var_type type = set_var.type;
       /* we already did the SET GLOBAL part, convert to PERSIST */
@@ -165,8 +165,8 @@ bool Sql_cmd_install_component::execute(THD *thd) {
     }
   }
   if (set_var_failed) {
-    if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
-        acquire_shared_global_read_lock(*thd, thd->variables.lock_wait_timeout))
+    if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout) ||
+        acquire_shared_global_read_lock(thd, thd.variables.lock_wait_timeout))
       return ret;
     if (dynamic_loader_srv->unload(urns.data(), m_urns.size()) ||
         mysql_persistent_dynamic_loader_imp::remove_from_cache(
@@ -177,11 +177,11 @@ bool Sql_cmd_install_component::execute(THD *thd) {
   }
 
   ret = false;
-  my_ok(*thd);
+  my_ok(thd);
   return ret;
 }
 
-bool Sql_cmd_uninstall_component::execute(THD *thd) {
+bool Sql_cmd_uninstall_component::execute(THD &thd) {
   bool ret = true;
   my_service<SERVICE_TYPE(persistent_dynamic_loader)> service_dynamic_loader(
       "persistent_dynamic_loader", srv_registry);
@@ -191,26 +191,26 @@ bool Sql_cmd_uninstall_component::execute(THD *thd) {
     return ret;
   }
 
-  if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout))
+  if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout))
     return ret;
 
-  const Disable_autocommit_guard autocommit_guard(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  const Disable_autocommit_guard autocommit_guard(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   auto txn_end_guard = create_scope_guard([&] {
-    ret = end_transaction(*thd, ret);  // Release locks taken before drop_event()
-    thd->mdl_context.release_transactional_locks();
+    ret = end_transaction(thd, ret);  // Release locks taken before drop_event()
+    thd.mdl_context.release_transactional_locks();
   });
 
   std::vector<const char *> urns(m_urns.size());
   for (size_t i = 0; i < m_urns.size(); ++i) {
     urns[i] = m_urns[i].str;
   }
-  if (service_dynamic_loader->unload(thd, urns.data(), m_urns.size())) {
+  if (service_dynamic_loader->unload(&thd, urns.data(), m_urns.size())) {
     return ret;
   }
   ret = false;
-  my_ok(*thd);
+  my_ok(thd);
   return ret;
 }
 

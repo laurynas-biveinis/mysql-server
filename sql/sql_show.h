@@ -167,7 +167,7 @@ class Sql_cmd_show : public Sql_cmd_select {
   /// Generally, the SHOW commands do not distinguish precheck and regular check
   bool precheck(THD *thd) override { return check_privileges(thd); }
   bool check_privileges(THD *) override;
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  protected:
   enum_sql_command m_sql_command;
@@ -184,10 +184,10 @@ class Sql_cmd_show_noplan : public Sql_cmd_show {
  protected:
   Sql_cmd_show_noplan(enum_sql_command sql_command)
       : Sql_cmd_show(sql_command) {}
-  bool execute(THD *thd) override {
-    lex = thd->lex;
-    if (check_privileges(thd)) return true;
-    if (execute_inner(thd)) return true;
+  bool execute(THD &thd) override {
+    lex = thd.lex;
+    if (check_privileges(&thd)) return true;
+    if (execute_inner(&thd)) return true;
     return false;
   }
 };
@@ -558,7 +558,7 @@ class Sql_cmd_show_replica_status : public Sql_cmd_show_noplan {
 class Sql_cmd_show_status : public Sql_cmd_show {
  public:
   Sql_cmd_show_status() : Sql_cmd_show(SQLCOM_SHOW_STATUS) {}
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /// Represents SHOW STATUS LIBRARY statement.

@@ -56,25 +56,25 @@ static bool check_backup_admin_privilege(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_lock_instance::execute(THD *thd) {
-  if (check_backup_admin_privilege(*thd) ||
+bool Sql_cmd_lock_instance::execute(THD &thd) {
+  if (check_backup_admin_privilege(thd) ||
       acquire_exclusive_backup_lock(
-          *thd,
+          thd,
           DBUG_EVALUATE_IF("stop_replica_dont_release_backup_lock", 5,
-                           thd->variables.lock_wait_timeout),
+                           thd.variables.lock_wait_timeout),
           false))
     return true;
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
-bool Sql_cmd_unlock_instance::execute(THD *thd) {
-  if (check_backup_admin_privilege(*thd)) return true;
+bool Sql_cmd_unlock_instance::execute(THD &thd) {
+  if (check_backup_admin_privilege(thd)) return true;
 
-  release_backup_lock(*thd);
+  release_backup_lock(thd);
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 

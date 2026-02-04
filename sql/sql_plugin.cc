@@ -3520,15 +3520,15 @@ st_plugin_int *plugin_find_by_type(const LEX_CSTRING &plugin, int type) {
   return ret && ret->state == PLUGIN_IS_READY ? ret : nullptr;
 }
 
-bool Sql_cmd_install_plugin::execute(THD *thd) {
-  const auto st = mysql_install_plugin(*thd, m_comment, &m_ident);
-  if (!st) my_ok(*thd);
-  mysql_audit_release(thd);
+bool Sql_cmd_install_plugin::execute(THD &thd) {
+  const auto st = mysql_install_plugin(thd, m_comment, &m_ident);
+  if (!st) my_ok(thd);
+  mysql_audit_release(&thd);
   return st;
 }
 
-bool Sql_cmd_uninstall_plugin::execute(THD *thd) {
-  const auto st = mysql_uninstall_plugin(*thd, m_comment);
-  if (!st) my_ok(*thd);
+bool Sql_cmd_uninstall_plugin::execute(THD &thd) {
+  const auto st = mysql_uninstall_plugin(thd, m_comment);
+  if (!st) my_ok(thd);
   return st;
 }

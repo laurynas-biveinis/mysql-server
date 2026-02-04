@@ -457,15 +457,15 @@ Sql_cmd_create_tablespace::Sql_cmd_create_tablespace(
       m_logfile_group_name(lfgname),
       m_auto_generate_datafile_name(dfname.str == nullptr) {}
 
-bool Sql_cmd_create_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_create_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(*thd, m_options->engine_name, m_tablespace_name.str,
+  if (get_stmt_hton(thd, m_options->engine_name, m_tablespace_name.str,
                     "CREATE TABLESPACE", &hton)) {
     return true;
   }
@@ -474,7 +474,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(CREATE_TABLESPACE, m_tablespace_name.str,
                                hton) ||
-      lock_tablespace_names(*thd, m_tablespace_name)) {
+      lock_tablespace_names(thd, m_tablespace_name)) {
     return true;
   }
 
@@ -490,18 +490,18 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
     encrypt_tablespace = dd::is_encrypted(m_options->encryption);
     encrypt_type = dd::make_string_type(m_options->encryption);
   } else {
-    encrypt_tablespace = thd->variables.default_table_encryption;
+    encrypt_tablespace = thd.variables.default_table_encryption;
     encrypt_type = encrypt_tablespace ? "Y" : "N";
   }
 
   if (opt_table_encryption_privilege_check &&
-      encrypt_tablespace != thd->variables.default_table_encryption &&
-      check_table_encryption_admin_access(*thd)) {
+      encrypt_tablespace != thd.variables.default_table_encryption &&
+      check_table_encryption_admin_access(thd)) {
     my_error(ER_CANNOT_SET_TABLESPACE_ENCRYPTION, MYF(0));
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   // Check if same tablespace already exists.
@@ -549,7 +549,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
 
   size_t cl = m_options->ts_comment.length;
   if (validate_comment_length(
-          *thd, m_options->ts_comment.str, &cl, TABLESPACE_COMMENT_MAXLEN,
+          thd, m_options->ts_comment.str, &cl, TABLESPACE_COMMENT_MAXLEN,
           ER_TOO_LONG_TABLESPACE_COMMENT, m_tablespace_name.str)) {
     return true;
   }
@@ -569,7 +569,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
       uuid->append(hton->get_tablespace_filename_ext());
 
     tblspc_datafile_name.str =
-        thd->strmake(uuid->c_ptr_quick(), uuid->length());
+        thd.strmake(uuid->c_ptr_quick(), uuid->length());
     tblspc_datafile_name.length = uuid->length();
   }
 
@@ -601,7 +601,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
     present in the data-dictionary and not present in SE. But this can be
     easily fixed by doing DROP TABLESPACE.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true; /* purecov: inspected */
   }
 
@@ -619,7 +619,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
                               *m_options};
 
   if (map_errors(
-          hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second),
+          hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second),
           "CREATE TABLESPACE", &ts_info)) {
     if (!atomic_ddl) {
       /*
@@ -631,9 +631,9 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
         return true;
       }
 
-      const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(*thd);
-      (void)trans_commit(*thd);
+      const Implicit_substatement_state_guard substatement_guard{&thd};
+      (void)trans_commit_stmt(thd);
+      (void)trans_commit(thd);
       /* purecov: end */
     }
     return true;
@@ -648,7 +648,7 @@ bool Sql_cmd_create_tablespace::execute(THD *thd) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -658,18 +658,18 @@ Sql_cmd_drop_tablespace::Sql_cmd_drop_tablespace(
     const LEX_STRING &tsname, const Tablespace_options *options)
     : Sql_cmd_tablespace{tsname, options} {}
 
-bool Sql_cmd_drop_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_drop_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
-  if (lock_tablespace_names(*thd, m_tablespace_name)) {
+  if (lock_tablespace_names(thd, m_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   const dd::Tablespace *old_ts_def = nullptr;
@@ -682,7 +682,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(*thd, old_ts_def->engine(), m_options->engine_name,
+  if (get_dd_hton(thd, old_ts_def->engine(), m_options->engine_name,
                   m_tablespace_name.str, "DROP TABLESPACE", &hton,
                   Tablespace_engine_clause::invalid)) {
     return true;
@@ -699,7 +699,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
   }
 
   bool is_empty;
-  if (old_ts_def->is_empty(*thd, &is_empty)) {
+  if (old_ts_def->is_empty(thd, &is_empty)) {
     return true;
   }
   if (!is_empty) {
@@ -716,7 +716,7 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
                               *m_options};
 
   const int ha_error =
-      hton->alter_tablespace(hton, thd, &ts_info, old_ts_def, nullptr);
+      hton->alter_tablespace(hton, &thd, &ts_info, old_ts_def, nullptr);
   if (map_errors(ha_error, "DROP TABLEPSPACE", &ts_info)) {
     if (ha_error == HA_ERR_TABLESPACE_MISSING && !ddl_is_atomic(hton)) {
       /*
@@ -731,9 +731,9 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
         return true;
       }
 
-      const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(*thd);
-      (void)trans_commit(*thd);
+      const Implicit_substatement_state_guard substatement_guard{&thd};
+      (void)trans_commit_stmt(thd);
+      (void)trans_commit(thd);
       /* purecov: end */
     }
     return true;
@@ -747,11 +747,11 @@ bool Sql_cmd_drop_tablespace::execute(THD *thd) {
     DROP for engines which don't support atomic DDL still needs to be
     handled by doing commit right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
 
@@ -912,10 +912,10 @@ Sql_cmd_alter_tablespace::Sql_cmd_alter_tablespace(
     const LEX_STRING &ts_name, const Tablespace_options *options)
     : Sql_cmd_tablespace{ts_name, options} {}
 
-bool Sql_cmd_alter_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_alter_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
@@ -925,17 +925,17 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   */
   if (m_options->encryption.str && opt_table_encryption_privilege_check &&
       dd::is_encrypted(m_options->encryption) !=
-          thd->variables.default_table_encryption &&
-      check_table_encryption_admin_access(*thd)) {
+          thd.variables.default_table_encryption &&
+      check_table_encryption_admin_access(thd)) {
     my_error(ER_CANNOT_SET_TABLESPACE_ENCRYPTION, MYF(0));
     return true;
   }
 
-  if (lock_tablespace_names(*thd, m_tablespace_name)) {
+  if (lock_tablespace_names(thd, m_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(&dc);
 
   auto tsmp = get_mod_pair<dd::Tablespace>(&dc, m_tablespace_name.str);
@@ -945,7 +945,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str,
                   "ALTER TABLESPACE ... <tablespace_options>", &hton,
                   Tablespace_engine_clause::invalid)) {
@@ -976,7 +976,7 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     if (hton->flags & HTON_SUPPORTS_TABLE_ENCRYPTION) {
       tsmp.second->options().set("encryption",
                                  dd::make_string_type(m_options->encryption));
-      if (set_table_encryption_type(*thd, *tsmp.first, &trefs,
+      if (set_table_encryption_type(thd, *tsmp.first, &trefs,
                                     &table_object_pairs, m_options->encryption,
                                     &table_mdl_reqs))
         return true;
@@ -1012,19 +1012,19 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
                               *m_options};
 
   if (map_errors(
-          hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second),
+          hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second),
           "ALTER TABLESPACE ... <tablespace_options>", &ts_info)) {
     return true;
   }
 
   // Upgrade SU to X on table names.
-  if (upgrade_lock_for_tables_in_tablespace(*thd, &table_mdl_reqs)) return true;
+  if (upgrade_lock_for_tables_in_tablespace(thd, &table_mdl_reqs)) return true;
 
   // Wait and remove TABLE object from TDC.
   for (auto &tref : trefs) {
     // Lock and release the mutex each time to allow others to access the tdc.
     // Alter tablespace can afford to wait for mutex repeatedly.
-    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
                      tref.m_name.c_str(), false /*has_lock*/);
   }
 
@@ -1048,11 +1048,11 @@ bool Sql_cmd_alter_tablespace::execute(THD *thd) {
     don't support atomic DDL still needs to be handled by doing commit
     right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true;
   }
 
-  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
 
@@ -1064,18 +1064,18 @@ Sql_cmd_alter_tablespace_add_datafile::Sql_cmd_alter_tablespace_add_datafile(
     const Tablespace_options *options)
     : Sql_cmd_tablespace{tsname, options}, m_datafile_name(dfname) {}
 
-bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_alter_tablespace_add_datafile::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
-  if (lock_tablespace_names(*thd, m_tablespace_name)) {
+  if (lock_tablespace_names(thd, m_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   auto tsmp = get_mod_pair<dd::Tablespace>(&dc, m_tablespace_name.str);
@@ -1094,7 +1094,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
       dd::String_type{m_datafile_name.str, m_datafile_name.length});
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str, "ALTER TABLESPACE ... ADD DATAFILE",
                   &hton, Tablespace_engine_clause::allowed)) {
     return true;
@@ -1126,7 +1126,7 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
                               *m_options};
 
   if (map_errors(
-          hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second),
+          hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second),
           "ALTER TABLESPACE ... ADD DATAFILE", &ts_info)) {
     return true;
   }
@@ -1140,11 +1140,11 @@ bool Sql_cmd_alter_tablespace_add_datafile::execute(THD *thd) {
     needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true;
   }
 
-  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -1155,18 +1155,18 @@ Sql_cmd_alter_tablespace_drop_datafile::Sql_cmd_alter_tablespace_drop_datafile(
     const Tablespace_options *options)
     : Sql_cmd_tablespace{tsname, options}, m_datafile_name(dfname) {}
 
-bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
-  if (lock_tablespace_names(*thd, m_tablespace_name)) {
+  if (lock_tablespace_names(thd, m_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   auto tsmp = get_mod_pair<dd::Tablespace>(&dc, m_tablespace_name.str);
@@ -1182,7 +1182,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     return true;
   }
   handlerton *hton = nullptr;
-  if (get_dd_hton(*thd, tsmp.first->engine(), m_options->engine_name,
+  if (get_dd_hton(thd, tsmp.first->engine(), m_options->engine_name,
                   m_tablespace_name.str, "ALTER TABLESPACE ... DROP DATAFILE",
                   &hton, Tablespace_engine_clause::invalid)) {
     return true;
@@ -1210,7 +1210,7 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
                               nullptr,
                               *m_options};
   if (map_errors(
-          hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second),
+          hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second),
           "ALTER TABLESPACE ... DROP DATAFILE", &ts_info)) {
     return true;
   }
@@ -1224,11 +1224,11 @@ bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD *thd) {
     DDL still needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true; /* purecov: inspected */
   }
 
-  if (complete_stmt(*thd, hton, [&]() { rollback_on_return.disable(); })) {
+  if (complete_stmt(thd, hton, [&]() { rollback_on_return.disable(); })) {
     return true;
   }
   return false;
@@ -1238,10 +1238,10 @@ Sql_cmd_alter_tablespace_rename::Sql_cmd_alter_tablespace_rename(
     const LEX_STRING &old_name, const LEX_STRING &new_name)
     : Sql_cmd_tablespace{old_name, nullptr}, m_new_name(new_name) {}
 
-bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_alter_tablespace_rename::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
@@ -1249,10 +1249,10 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   // object first, so that we can get the engine name.
 
   // Lock both tablespace names in one go
-  if (lock_tablespace_names(*thd, m_tablespace_name, m_new_name)) {
+  if (lock_tablespace_names(thd, m_tablespace_name, m_new_name)) {
     return true;
   }
-  dd::cache::Dictionary_client *dc = thd->dd_client();
+  dd::cache::Dictionary_client *dc = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dc);
 
   dd::String_type old_name = dd::make_string_type(m_tablespace_name);
@@ -1275,7 +1275,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   }
 
   handlerton *hton = nullptr;
-  if (get_dd_hton(*thd, tsmp.first->engine(), {nullptr, 0},
+  if (get_dd_hton(thd, tsmp.first->engine(), {nullptr, 0},
                   m_tablespace_name.str, "ALTER TABLESPACE ... RENAME TO",
                   &hton, Tablespace_engine_clause::invalid)) {
     return true;
@@ -1302,23 +1302,23 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   }
 
   dd::Tablespace_table_ref_vec trefs;
-  if (dd::fetch_tablespace_table_refs(*thd, *tsmp.first, &trefs)) {
+  if (dd::fetch_tablespace_table_refs(thd, *tsmp.first, &trefs)) {
     return true;
   }
   MDL_request_list table_reqs;
   for (auto &tref : trefs) {
-    table_reqs.push_front(dd::mdl_req(*thd, tref, MDL_EXCLUSIVE));
+    table_reqs.push_front(dd::mdl_req(thd, tref, MDL_EXCLUSIVE));
   }
 
-  if (thd->mdl_context.acquire_locks(&table_reqs,
-                                     thd->variables.lock_wait_timeout)) {
+  if (thd.mdl_context.acquire_locks(&table_reqs,
+                                     thd.variables.lock_wait_timeout)) {
     return true;
   }
 
   for (auto &tref : trefs) {
     // Lock and release the mutex each time to allow others to access the tdc.
     // Rename tablespace can afford to wait for mutex repeatedly.
-    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, tref.m_schema_name.c_str(),
                      tref.m_name.c_str(), false /*has_lock*/);
   }
   st_alter_tablespace ts_info{
@@ -1326,7 +1326,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
       ALTER_TABLESPACE_RENAME, nullptr, nullptr,
       Tablespace_options{}};
   if (map_errors(
-          hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second),
+          hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second),
           "ALTER TABLESPACE ... RENAME TO", &ts_info)) {
     return true;
   }
@@ -1335,7 +1335,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
   // manual compensation in case of rollback
   auto compensate_grd = dd::sdi_utils::make_guard(hton, [&](handlerton *ht) {
     std::unique_ptr<dd::Tablespace> comp{tsmp.first->clone()};
-    (void)ht->alter_tablespace(ht, thd, &ts_info, tsmp.second, comp.get());
+    (void)ht->alter_tablespace(ht, &thd, &ts_info, tsmp.second, comp.get());
   });
 
   DBUG_EXECUTE_IF("tspr_post_se", {
@@ -1357,7 +1357,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
     DDL still needs to be handled by doing commit right after updating
     data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true;
   }
 
@@ -1370,7 +1370,7 @@ bool Sql_cmd_alter_tablespace_rename::execute(THD *thd) {
     return true;
   });
 
-  if (complete_stmt(*thd, hton, [&]() {
+  if (complete_stmt(thd, hton, [&]() {
         rollback_on_return.disable();
         compensate_grd.release();
       })) {
@@ -1387,15 +1387,15 @@ Sql_cmd_create_undo_tablespace::Sql_cmd_create_undo_tablespace(
       m_datafile_name(dfname),
       m_options(options) {}
 
-bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_create_undo_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "CREATE UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1405,11 +1405,11 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(CREATE_UNDO_TABLESPACE,
                                m_undo_tablespace_name.str, hton) ||
-      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(thd, m_undo_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   // Check if same tablespace already exists.
@@ -1461,7 +1461,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
     present in the data-dictionary and not present in SE. But this can be
     easily fixed by doing DROP TABLESPACE.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true;
   }
 
@@ -1480,7 +1480,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
                               *m_options};
 
   int ha_error =
-      hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second);
+      hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second);
   if (map_errors(ha_error, "CREATE UNDO TABLEPSPACE", &ts_info)) {
     if (!ddl_is_atomic(hton)) {
       /*
@@ -1491,9 +1491,9 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
         return true;
       }
 
-      const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(*thd);
-      (void)trans_commit(*thd);
+      const Implicit_substatement_state_guard substatement_guard{&thd};
+      (void)trans_commit_stmt(thd);
+      (void)trans_commit(thd);
     }
     return true;
   }  // if (map_errors
@@ -1508,7 +1508,7 @@ bool Sql_cmd_create_undo_tablespace::execute(THD *thd) {
   }
 
   if (complete_stmt(
-          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1534,15 +1534,15 @@ Sql_cmd_alter_undo_tablespace::Sql_cmd_alter_undo_tablespace(
          at_type == ALTER_UNDO_TABLESPACE_SET_INACTIVE);
 }
 
-bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_alter_undo_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "ALTER UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1550,11 +1550,11 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   // Check the tablespace name and acquire an MDL X lock.
   if (validate_tablespace_name(ALTER_UNDO_TABLESPACE,
                                m_undo_tablespace_name.str, hton) ||
-      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(thd, m_undo_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   // Get the existing dd::Tablespace for this tablespace name.
@@ -1586,12 +1586,12 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
                               *m_options};
 
   int ha_error =
-      hton->alter_tablespace(hton, thd, &ts_info, tsmp.first, tsmp.second);
+      hton->alter_tablespace(hton, &thd, &ts_info, tsmp.first, tsmp.second);
   if (map_errors(ha_error, "ALTER UNDO TABLEPSPACE", &ts_info)) {
     if (!ddl_is_atomic(hton)) {
-      const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(*thd);
-      (void)trans_commit(*thd);
+      const Implicit_substatement_state_guard substatement_guard{&thd};
+      (void)trans_commit_stmt(thd);
+      (void)trans_commit(thd);
     }
     return true;
   }  // if (map_errors
@@ -1606,7 +1606,7 @@ bool Sql_cmd_alter_undo_tablespace::execute(THD *thd) {
   }
 
   if (complete_stmt(
-          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1625,15 +1625,15 @@ Sql_cmd_drop_undo_tablespace::Sql_cmd_drop_undo_tablespace(
       m_datafile_name(dfname),
       m_options(options) {}
 
-bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_drop_undo_tablespace::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(*thd, m_options->engine_name, m_undo_tablespace_name.str,
+  if (get_stmt_hton(thd, m_options->engine_name, m_undo_tablespace_name.str,
                     "DROP UNDO TABLESPACE", &hton)) {
     return true;
   }
@@ -1647,11 +1647,11 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
   */
   if (validate_tablespace_name(DROP_UNDO_TABLESPACE, m_undo_tablespace_name.str,
                                hton) ||
-      lock_tablespace_names(*thd, m_undo_tablespace_name)) {
+      lock_tablespace_names(thd, m_undo_tablespace_name)) {
     return true;
   }
 
-  auto &dc = *thd->dd_client();
+  auto &dc = *thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser{&dc};
 
   // Get the existing dd::Tablespace for this tablespace name.
@@ -1675,7 +1675,7 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
                               nullptr,
                               *m_options};
 
-  const int ha_error = hton->alter_tablespace(hton, thd, &ts_info, ts, nullptr);
+  const int ha_error = hton->alter_tablespace(hton, &thd, &ts_info, ts, nullptr);
   if (map_errors(ha_error, "DROP UNDO TABLEPSPACE", &ts_info)) {
     if (!ddl_is_atomic(hton)) {
       /*
@@ -1689,9 +1689,9 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
         return true;
       }
 
-      const Implicit_substatement_state_guard substatement_guard{thd};
-      (void)trans_commit_stmt(*thd);
-      (void)trans_commit(*thd);
+      const Implicit_substatement_state_guard substatement_guard{&thd};
+      (void)trans_commit_stmt(thd);
+      (void)trans_commit(thd);
     }
     return true;
   }  // if (map_errors
@@ -1704,12 +1704,12 @@ bool Sql_cmd_drop_undo_tablespace::execute(THD *thd) {
     DROP for engines which don't support atomic DDL still needs to be
     handled by doing commit right after updating data-dictionary.
   */
-  if (intermediate_commit_unless_atomic_ddl(*thd, hton)) {
+  if (intermediate_commit_unless_atomic_ddl(thd, hton)) {
     return true; /* purecov: inspected */
   }
 
   if (complete_stmt(
-          *thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
+          thd, hton, [&]() { rollback_on_return.disable(); }, true, true)) {
     return true;
   }
 
@@ -1728,21 +1728,21 @@ Sql_cmd_logfile_group::Sql_cmd_logfile_group(
       m_undofile_name(undofile_name),
       m_options(options) {}
 
-bool Sql_cmd_logfile_group::execute(THD *thd) {
-  Rollback_guard rollback_on_return{thd};
+bool Sql_cmd_logfile_group::execute(THD &thd) {
+  Rollback_guard rollback_on_return{&thd};
 
-  if (check_global_access(*thd, CREATE_TABLESPACE_ACL)) {
+  if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
   }
 
   handlerton *hton = nullptr;
-  if (get_stmt_hton(*thd, m_options->engine_name, m_logfile_group_name.str,
+  if (get_stmt_hton(thd, m_options->engine_name, m_logfile_group_name.str,
                     "CREATE/ALTER/DROP LOGFILE GROUP", &hton)) {
     return true;
   }
 
   // Lock tablespace(since the logfile group is stored as such)
-  if (lock_tablespace_names(*thd, m_logfile_group_name)) {
+  if (lock_tablespace_names(thd, m_logfile_group_name)) {
     return true;
   }
 
@@ -1751,7 +1751,7 @@ bool Sql_cmd_logfile_group::execute(THD *thd) {
                               nullptr,   m_undofile_name.str,
                               *m_options};
 
-  if (map_errors(hton->alter_tablespace(hton, thd, &ts_info, nullptr, nullptr),
+  if (map_errors(hton->alter_tablespace(hton, &thd, &ts_info, nullptr, nullptr),
                  "CREATE/ALTER/DROP LOGFILE GROUP", &ts_info)) {
     return true;
   }
@@ -1761,7 +1761,7 @@ bool Sql_cmd_logfile_group::execute(THD *thd) {
   // -> turn off "using_trans"
   const bool using_trans = false;
   if (complete_stmt(
-          *thd, hton, [&]() { rollback_on_return.disable(); }, using_trans)) {
+          thd, hton, [&]() { rollback_on_return.disable(); }, using_trans)) {
     return true;
   }
   return false;

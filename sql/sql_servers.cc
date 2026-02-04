@@ -675,10 +675,10 @@ bool Sql_cmd_common_server::check_and_open_table(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_create_server::execute(THD *thd) {
+bool Sql_cmd_create_server::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
 
   // Check for existing cache entries with same name
   mysql_rwlock_wrlock(&THR_LOCK_servers);
@@ -688,14 +688,14 @@ bool Sql_cmd_create_server::execute(THD *thd) {
     mysql_rwlock_unlock(&THR_LOCK_servers);
     my_error(ER_FOREIGN_SERVER_EXISTS, MYF(0),
              m_server_options->m_server_name.str);
-    trans_rollback_stmt(*thd);
-    close_mysql_tables(*thd);
+    trans_rollback_stmt(thd);
+    close_mysql_tables(thd);
     return true;
   }
 
   int error;
   {
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(&thd);
     table->use_all_columns();
     empty_record(table);
 
@@ -734,19 +734,19 @@ bool Sql_cmd_create_server::execute(THD *thd) {
   mysql_rwlock_unlock(&THR_LOCK_servers);
 
   if (error)
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
   else
-    trans_commit_stmt(*thd);
-  close_mysql_tables(*thd);
+    trans_commit_stmt(thd);
+  close_mysql_tables(thd);
 
-  if (error == 0 && !thd->killed) my_ok(*thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
-bool Sql_cmd_alter_server::execute(THD *thd) {
+bool Sql_cmd_alter_server::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
 
   // Find existing cache entry to update
   mysql_rwlock_wrlock(&THR_LOCK_servers);
@@ -756,8 +756,8 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
     my_error(ER_FOREIGN_SERVER_DOESNT_EXIST, MYF(0),
              m_server_options->m_server_name.str);
     mysql_rwlock_unlock(&THR_LOCK_servers);
-    trans_rollback_stmt(*thd);
-    close_mysql_tables(*thd);
+    trans_rollback_stmt(thd);
+    close_mysql_tables(thd);
     return true;
   }
 
@@ -765,7 +765,7 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
 
   int error;
   {
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(&thd);
     table->use_all_columns();
 
     /* set the field that's the PK to the value we're looking for */
@@ -799,36 +799,36 @@ bool Sql_cmd_alter_server::execute(THD *thd) {
   }
 
   /* Perform a reload so we don't have a 'hole' in our mem_root */
-  servers_load(*thd, table);
+  servers_load(thd, table);
 
   // NOTE: servers_load() must be called under acquired THR_LOCK_servers.
   mysql_rwlock_unlock(&THR_LOCK_servers);
 
   if (error)
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
   else
-    trans_commit_stmt(*thd);
-  close_mysql_tables(*thd);
+    trans_commit_stmt(thd);
+  close_mysql_tables(thd);
 
-  if (close_cached_connection_tables(*thd, m_server_options->m_server_name.str,
+  if (close_cached_connection_tables(thd, m_server_options->m_server_name.str,
                                      m_server_options->m_server_name.length)) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
   }
 
-  if (error == 0 && !thd->killed) my_ok(*thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
-bool Sql_cmd_drop_server::execute(THD *thd) {
+bool Sql_cmd_drop_server::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (Sql_cmd_common_server::check_and_open_table(*thd)) return true;
+  if (Sql_cmd_common_server::check_and_open_table(thd)) return true;
 
   int error;
   mysql_rwlock_wrlock(&THR_LOCK_servers);
   {
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(&thd);
     table->use_all_columns();
 
     /* set the field that's the PK to the value we're looking for */
@@ -863,19 +863,19 @@ bool Sql_cmd_drop_server::execute(THD *thd) {
   mysql_rwlock_unlock(&THR_LOCK_servers);
 
   if (error)
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
   else
-    trans_commit_stmt(*thd);
-  close_mysql_tables(*thd);
+    trans_commit_stmt(thd);
+  close_mysql_tables(thd);
 
-  if (close_cached_connection_tables(*thd, m_server_name.str,
+  if (close_cached_connection_tables(thd, m_server_name.str,
                                      m_server_name.length)) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
   }
 
-  if (error == 0 && !thd->killed) my_ok(*thd, 1);
-  return error != 0 || thd->killed;
+  if (error == 0 && !thd.killed) my_ok(thd, 1);
+  return error != 0 || thd.killed;
 }
 
 void servers_free(bool end) {

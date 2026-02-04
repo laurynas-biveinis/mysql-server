@@ -208,7 +208,7 @@ class Sql_cmd_create_trigger : public Sql_cmd_ddl_trigger_common {
     return SQLCOM_CREATE_TRIGGER;
   }
 
-  bool execute(THD *thd) final;
+  bool execute(THD &thd) final;
 };
 
 /**
@@ -225,7 +225,7 @@ class Sql_cmd_drop_trigger : public Sql_cmd_ddl_trigger_common {
     return SQLCOM_DROP_TRIGGER;
   }
 
-  bool execute(THD *thd) final;
+  bool execute(THD &thd) final;
 };
 
 #endif /* SQL_TRIGGER_INCLUDED */

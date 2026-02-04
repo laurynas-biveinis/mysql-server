@@ -98,13 +98,13 @@ enum_sql_command Sql_cmd_xa_prepare::sql_command_code() const {
   return SQLCOM_XA_PREPARE;
 }
 
-bool Sql_cmd_xa_prepare::execute(THD *thd) {
-  bool st = trans_xa_prepare(*thd);
+bool Sql_cmd_xa_prepare::execute(THD &thd) {
+  bool st = trans_xa_prepare(thd);
 
   if (!st) {
-    if (!thd->is_engine_ha_data_detached() ||
-        !(st = applier_reset_xa_trans(*thd)))
-      my_ok(*thd);
+    if (!thd.is_engine_ha_data_detached() ||
+        !(st = applier_reset_xa_trans(thd)))
+      my_ok(thd);
   }
 
   return st;

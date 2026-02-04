@@ -571,15 +571,15 @@ template <enum_sql_command SQLCOM>
 struct Sql_cmd_event : public Sql_cmd_event_base {
   enum_sql_command sql_command_code() const override { return SQLCOM; }
 
-  bool execute(THD *thd) override {
+  bool execute(THD &thd) override {
     if constexpr (SQLCOM == SQLCOM_DROP_EVENT) {
       auto &id = event_parse_data.identifier;
-      if (Events::drop_event(*thd, id->m_db, to_lex_cstring(id->m_name),
-                             thd->lex->drop_if_exists)) {
+      if (Events::drop_event(thd, id->m_db, to_lex_cstring(id->m_name),
+                             thd.lex->drop_if_exists)) {
         return true;
       }
       // Don't bother checking killed flag here...
-      my_ok(*thd);
+      my_ok(thd);
       return false;
     }
 
@@ -599,50 +599,50 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
       if (event_parse_data.body_changed) {
         // When body_changed is true the parser has completed parsing an event
         // body and updated thd->lex->sphead to refer to it.
-        event_parse_data.event_body = thd->lex->sphead;
+        event_parse_data.event_body = thd.lex->sphead;
       }
     } else {
-      assert(thd->lex->sphead == nullptr);
+      assert(thd.lex->sphead == nullptr);
     }
 
     // Event schedule expression cannot contain subqueries or stored function
     // calls.
-    if (check_event_schedule_expression(*thd)) {
+    if (check_event_schedule_expression(thd)) {
       return true;
     }
 
     // Use the hypergraph optimizer if it's enabled.
-    thd->lex->set_using_hypergraph_optimizer(
-        thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+    thd.lex->set_using_hypergraph_optimizer(
+        thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-    if (sp_process_definer(*thd)) {
+    if (sp_process_definer(thd)) {
       return true;
     }
 
     if constexpr (SQLCOM == SQLCOM_CREATE_EVENT) {
       const auto if_not_exists =
-          (thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) != 0U;
+          (thd.lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS) != 0U;
 
-      if (Events::create_event(*thd, &event_parse_data, if_not_exists)) {
+      if (Events::create_event(thd, &event_parse_data, if_not_exists)) {
         return true;
       }
     }
     if constexpr (SQLCOM == SQLCOM_ALTER_EVENT) {
       LEX_CSTRING name_lex_str = NULL_CSTR;
-      if (thd->lex->spname != nullptr) {
-        name_lex_str.str = thd->lex->spname->m_name.str;
-        name_lex_str.length = thd->lex->spname->m_name.length;
+      if (thd.lex->spname != nullptr) {
+        name_lex_str.str = thd.lex->spname->m_name.str;
+        name_lex_str.length = thd.lex->spname->m_name.length;
       }
 
       if (Events::update_event(
-              *thd, &event_parse_data,
-              thd->lex->spname != nullptr ? &thd->lex->spname->m_db : nullptr,
-              thd->lex->spname != nullptr ? &name_lex_str : nullptr)) {
+              thd, &event_parse_data,
+              thd.lex->spname != nullptr ? &thd.lex->spname->m_db : nullptr,
+              thd.lex->spname != nullptr ? &name_lex_str : nullptr)) {
         return true;
       }
     }
 
-    if (thd->killed == THD::NOT_KILLED) my_ok(*thd);
+    if (thd.killed == THD::NOT_KILLED) my_ok(thd);
     return false;
   }
 

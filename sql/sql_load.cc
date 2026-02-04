@@ -2800,8 +2800,8 @@ static inline bool is_whitespace(const std::string &s) {
                       }) == s.end();
 }
 
-bool Sql_cmd_load_table::execute(THD *thd) {
-  LEX *const lex = thd->lex;
+bool Sql_cmd_load_table::execute(THD &thd) {
+  LEX *const lex = thd.lex;
   bool need_file_acl = false;
 
   if (m_is_bulk_operation) {
@@ -2835,7 +2835,7 @@ bool Sql_cmd_load_table::execute(THD *thd) {
       return true;
     }
 
-    if (thd->lex->is_ignore()) {
+    if (thd.lex->is_ignore()) {
       my_error(ER_WRONG_USAGE, MYF(0), "LOAD DATA with BULK Algorithm",
                "IGNORE clause");
       return true;
@@ -2882,37 +2882,37 @@ bool Sql_cmd_load_table::execute(THD *thd) {
       (need_file_acl ? FILE_ACL : 0);
 
   if (m_is_local_file) {
-    if (!thd->get_protocol()->has_client_capability(CLIENT_LOCAL_FILES) ||
+    if (!thd.get_protocol()->has_client_capability(CLIENT_LOCAL_FILES) ||
         !opt_local_infile) {
       my_error(ER_CLIENT_LOCAL_FILES_DISABLED, MYF(0));
       return true;
     }
   }
 
-  if (check_one_table_access(*thd, privilege, lex->query_tables)) return true;
+  if (check_one_table_access(thd, privilege, lex->query_tables)) return true;
 
   /* Push strict / ignore error handler */
   Ignore_error_handler ignore_handler;
   Strict_error_handler strict_handler;
-  if (thd->lex->is_ignore())
-    thd->push_internal_handler(&ignore_handler);
-  else if (thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.lex->is_ignore())
+    thd.push_internal_handler(&ignore_handler);
+  else if (thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
   lex->set_using_hypergraph_optimizer(
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
   bool res = true;
 
   if (m_is_bulk_operation) {
-    res = execute_bulk(*thd);
+    res = execute_bulk(thd);
   } else {
-    res = execute_inner(*thd, lex->duplicates);
+    res = execute_inner(thd, lex->duplicates);
   }
 
   /* Pop ignore / strict error handler */
-  if (thd->lex->is_ignore() || thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (thd.lex->is_ignore() || thd.is_strict_mode())
+    thd.pop_internal_handler();
 
   return res;
 }

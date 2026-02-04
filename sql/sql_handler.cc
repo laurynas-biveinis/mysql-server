@@ -144,15 +144,15 @@ static void mysql_ha_close_table(THD &thd, Table_ref *tables) {
   @retval true on failure.
 */
 
-bool Sql_cmd_handler_open::execute(THD *thd) {
+bool Sql_cmd_handler_open::execute(THD &thd) {
   Table_ref *hash_tables = nullptr;
   char *db, *name, *alias;
-  Table_ref *tables = thd->lex->query_block->get_table_list();
+  Table_ref *tables = thd.lex->query_block->get_table_list();
   DBUG_TRACE;
   DBUG_PRINT("enter", ("'%s'.'%s' as '%s'", tables->db, tables->table_name,
                        tables->alias));
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
@@ -170,7 +170,7 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
     check. Current user can always find out that handler is open by using
     HANDLER ... READ command, which doesn't requires any privileges.
   */
-  if (thd->handler_tables_hash.count(tables->alias) != 0) {
+  if (thd.handler_tables_hash.count(tables->alias) != 0) {
     DBUG_PRINT("info", ("duplicate '%s'", tables->alias));
     DBUG_PRINT("exit", ("ERROR"));
     my_error(ER_NONUNIQ_TABLE, MYF(0), tables->alias);
@@ -204,21 +204,21 @@ bool Sql_cmd_handler_open::execute(THD *thd) {
   /* for now HANDLER can be used only for real TABLES */
   hash_tables->required_type = dd::enum_table_type::BASE_TABLE;
   /* add to hash */
-  thd->handler_tables_hash.emplace(alias,
-                                   unique_ptr_my_free<Table_ref>(hash_tables));
+  thd.handler_tables_hash.emplace(alias,
+                                  unique_ptr_my_free<Table_ref>(hash_tables));
 
-  if (open_temporary_tables(*thd, hash_tables) ||
-      check_table_access(*thd, SELECT_ACL, hash_tables, false, UINT_MAX,
+  if (open_temporary_tables(thd, hash_tables) ||
+      check_table_access(thd, SELECT_ACL, hash_tables, false, UINT_MAX,
                          false) ||
-      mysql_ha_open_table(*thd, hash_tables))
+      mysql_ha_open_table(thd, hash_tables))
 
   {
-    thd->handler_tables_hash.erase(alias);
+    thd.handler_tables_hash.erase(alias);
     DBUG_PRINT("exit", ("ERROR"));
     return true;
   }
 
-  my_ok(*thd);
+  my_ok(thd);
 
   DBUG_PRINT("exit", ("OK"));
   return false;
@@ -335,20 +335,20 @@ static bool mysql_ha_open_table(THD &thd, Table_ref *hash_tables) {
   @retval true on failure.
 */
 
-bool Sql_cmd_handler_close::execute(THD *thd) {
-  Table_ref *tables = thd->lex->query_block->get_table_list();
+bool Sql_cmd_handler_close::execute(THD &thd) {
+  Table_ref *tables = thd.lex->query_block->get_table_list();
   DBUG_TRACE;
   DBUG_PRINT("enter", ("'%s'.'%s' as '%s'", tables->db, tables->table_name,
                        tables->alias));
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
-  auto it = thd->handler_tables_hash.find(tables->alias);
-  if (it != thd->handler_tables_hash.end()) {
-    mysql_ha_close_table(*thd, it->second.get());
-    thd->handler_tables_hash.erase(it);
+  auto it = thd.handler_tables_hash.find(tables->alias);
+  if (it != thd.handler_tables_hash.end()) {
+    mysql_ha_close_table(thd, it->second.get());
+    thd.handler_tables_hash.erase(it);
   } else {
     my_error(ER_UNKNOWN_TABLE, MYF(0), tables->alias, "HANDLER");
     DBUG_PRINT("exit", ("ERROR"));
@@ -359,10 +359,10 @@ bool Sql_cmd_handler_close::execute(THD *thd) {
     Mark MDL_context as no longer breaking protocol if we have
     closed last HANDLER.
   */
-  if (thd->handler_tables_hash.empty())
-    thd->mdl_context.set_needs_thr_lock_abort(false);
+  if (thd.handler_tables_hash.empty())
+    thd.mdl_context.set_needs_thr_lock_abort(false);
 
-  my_ok(*thd);
+  my_ok(thd);
   DBUG_PRINT("exit", ("OK"));
   return false;
 }
@@ -379,17 +379,17 @@ bool Sql_cmd_handler_close::execute(THD *thd) {
   @retval true on failure.
 */
 
-bool Sql_cmd_handler_read::execute(THD *thd) {
+bool Sql_cmd_handler_read::execute(THD &thd) {
   Table_ref *hash_tables = nullptr;
   TABLE *table, *backup_open_tables;
   MYSQL_LOCK *lock;
-  Protocol *protocol = thd->get_protocol();
+  Protocol *protocol = thd.get_protocol();
   int error, keyno = -1;
   uint num_rows;
   uchar *key = nullptr;
   uint key_len = 0;
   MDL_deadlock_and_lock_abort_error_handler sql_handler_lock_error;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   Query_block *query_block = lex->query_block;
   Query_expression *unit = lex->unit;
   Table_ref *tables = query_block->get_table_list();
@@ -402,13 +402,13 @@ bool Sql_cmd_handler_read::execute(THD *thd) {
   DBUG_PRINT("enter", ("'%s'.'%s' as '%s'", tables->db, tables->table_name,
                        tables->alias));
 
-  if (thd->locked_tables_mode) {
+  if (thd.locked_tables_mode) {
     my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
     return true;
   }
 
   /* Accessing data in XA_IDLE or XA_PREPARED is not allowed. */
-  if (thd->get_transaction()->xid_state()->check_xa_idle_or_prepared(true))
+  if (thd.get_transaction()->xid_state()->check_xa_idle_or_prepared(true))
     return true;
 
   /*
@@ -418,18 +418,18 @@ bool Sql_cmd_handler_read::execute(THD *thd) {
   */
 
   /* Get limit counters from Query_block. */
-  query_block->resolve_limits(*thd);
-  unit->set_limit(*thd, query_block);
+  query_block->resolve_limits(thd);
+  unit->set_limit(thd, query_block);
   select_limit_cnt = unit->select_limit_cnt;
   offset_limit_cnt = unit->offset_limit_cnt;
 
   query_block->context.resolve_in_table_list_only(tables);
-  mem_root_deque<Item *> list(thd->mem_root);
+  mem_root_deque<Item *> list(thd.mem_root);
   list.push_back(new Item_field(&query_block->context, nullptr, nullptr, "*"));
 
 retry:
-  const auto hash_it = thd->handler_tables_hash.find(tables->alias);
-  if (hash_it != thd->handler_tables_hash.end()) {
+  const auto hash_it = thd.handler_tables_hash.find(tables->alias);
+  if (hash_it != thd.handler_tables_hash.end()) {
     hash_tables = hash_it->second.get();
     /*
       Handler interface sometimes uses "tables", sometimes it uses "hash_tables"
@@ -445,7 +445,7 @@ retry:
       /*
         The handler table has been closed. Re-open it.
       */
-      if (mysql_ha_open_table(*thd, hash_tables)) {
+      if (mysql_ha_open_table(thd, hash_tables)) {
         DBUG_PRINT("exit", ("reopen failed"));
         goto err0;
       }
@@ -471,7 +471,7 @@ retry:
 
     To simplify clean-up code we take MDL_savepoint even for temporary tables.
   */
-  mdl_savepoint = thd->mdl_context.mdl_savepoint();
+  mdl_savepoint = thd.mdl_context.mdl_savepoint();
 
   if (hash_tables->table->s->tmp_table == NO_TMP_TABLE) {
     MDL_request read_request;
@@ -479,11 +479,11 @@ retry:
     MDL_REQUEST_INIT_BY_KEY(&read_request, &hash_tables->mdl_request.key,
                             MDL_SHARED_READ, MDL_TRANSACTION);
 
-    thd->push_internal_handler(&sql_handler_lock_error);
+    thd.push_internal_handler(&sql_handler_lock_error);
 
-    error = thd->mdl_context.acquire_lock(&read_request,
-                                          thd->variables.lock_wait_timeout);
-    thd->pop_internal_handler();
+    error = thd.mdl_context.acquire_lock(&read_request,
+                                         thd.variables.lock_wait_timeout);
+    thd.pop_internal_handler();
 
     if (sql_handler_lock_error.need_reopen()) {
       /*
@@ -493,8 +493,8 @@ retry:
         This is implicit and obscure, since HANDLER position is lost in the
         process, but it's the legacy server behaviour we should preserve.
       */
-      assert(error && !thd->is_error());
-      mysql_ha_close_table(*thd, hash_tables);
+      assert(error && !thd.is_error());
+      mysql_ha_close_table(thd, hash_tables);
       goto retry;
     }
 
@@ -502,44 +502,44 @@ retry:
   }
 
   /* save open_tables state */
-  backup_open_tables = thd->open_tables;
+  backup_open_tables = thd.open_tables;
   /* Always a one-element list, see mysql_ha_open(). */
   assert(hash_tables->table->next == nullptr ||
          hash_tables->table->s->tmp_table);
   /*
-    mysql_lock_tables() needs thd->open_tables to be set correctly to
+    mysql_lock_tables() needs thd.open_tables to be set correctly to
     be able to handle aborts properly.
   */
-  thd->set_open_tables(hash_tables->table);
+  thd.set_open_tables(hash_tables->table);
 
   /* Re-use Sql_handler_lock_error instance which was initialized earlier. */
   assert(!sql_handler_lock_error.need_reopen());
-  thd->push_internal_handler(&sql_handler_lock_error);
+  thd.push_internal_handler(&sql_handler_lock_error);
 
-  lock = mysql_lock_tables(*thd, &thd->open_tables, 1, 0);
+  lock = mysql_lock_tables(thd, &thd.open_tables, 1, 0);
 
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
   /*
     In 5.1 and earlier, mysql_lock_tables() could replace the TABLE
     object with another one (reopen it). This is no longer the case
     with new MDL.
   */
-  assert(hash_tables->table == thd->open_tables);
+  assert(hash_tables->table == thd.open_tables);
   /* Restore previous context. */
-  thd->set_open_tables(backup_open_tables);
+  thd.set_open_tables(backup_open_tables);
 
   if (sql_handler_lock_error.need_reopen()) {
-    assert(!lock && !thd->is_error());
+    assert(!lock && !thd.is_error());
     /*
       Always close statement transaction explicitly,
       so that the engine doesn't have to count locks.
       There should be no need to perform transaction
       rollback due to deadlock.
     */
-    assert(!thd->transaction_rollback_request);
-    trans_rollback_stmt(*thd);
-    thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
-    mysql_ha_close_table(*thd, hash_tables);
+    assert(!thd.transaction_rollback_request);
+    trans_rollback_stmt(thd);
+    thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
+    mysql_ha_close_table(thd, hash_tables);
     goto retry;
   }
 
@@ -553,10 +553,10 @@ retry:
       Privilege check not needed since all columns are selected and checked
       by insert_fields().
     */
-    const Column_privilege_tracker column_privilege(thd, 0);
+    const Column_privilege_tracker column_privilege(&thd, 0);
 
-    if (table->query_id != thd->query_id) cond->cleanup();  // File was reopened
-    if ((!cond->fixed && cond->fix_fields(thd, &cond)) || cond->check_cols(1))
+    if (table->query_id != thd.query_id) cond->cleanup();  // File was reopened
+    if ((!cond->fixed && cond->fix_fields(&thd, &cond)) || cond->check_cols(1))
       goto err;
   }
 
@@ -577,24 +577,24 @@ retry:
 
   {
     // Mark all visible columns for read.
-    const enum_mark_columns save_mark_columns = thd->mark_used_columns;
-    thd->mark_used_columns = MARK_COLUMNS_READ;
+    const enum_mark_columns save_mark_columns = thd.mark_used_columns;
+    thd.mark_used_columns = MARK_COLUMNS_READ;
     auto list_it = list.begin();
-    if (insert_fields(*thd, query_block, tables->db, tables->alias, &list,
+    if (insert_fields(thd, query_block, tables->db, tables->alias, &list,
                       &list_it, false))
       goto err;
-    thd->mark_used_columns = save_mark_columns;
+    thd.mark_used_columns = save_mark_columns;
   }
 
   DBUG_EXECUTE_IF("simulate_handler_read_failure",
                   DBUG_SET("+d,simulate_net_write_failure"););
-  res = thd->send_result_metadata(list,
-                                  Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
+  res = thd.send_result_metadata(list,
+                                 Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF);
   DBUG_EXECUTE_IF("simulate_handler_read_failure",
                   DBUG_SET("-d,simulate_net_write_failure"););
   if (res) goto err;
 
-  if (mysql_event_tracking_table_access_notify(thd, hash_tables)) goto err;
+  if (mysql_event_tracking_table_access_notify(&thd, hash_tables)) goto err;
 
   /*
     In ::external_lock InnoDB resets the fields which tell it that
@@ -681,7 +681,7 @@ retry:
           Privilege check not needed since all columns are selected and checked
           by insert_fields().
         */
-        const Column_privilege_tracker column_privilege(thd, 0);
+        const Column_privilege_tracker column_privilege(&thd, 0);
 
         auto it_ke = m_key_expr->begin();
         key_part_map keypart_map;
@@ -690,7 +690,7 @@ retry:
           Item *item = *it_ke;
           my_bitmap_map *old_map;
           // 'item' can be changed by fix_fields() call
-          if ((!item->fixed && item->fix_fields(thd, &*it_ke)) ||
+          if ((!item->fixed && item->fix_fields(&thd, &*it_ke)) ||
               (item = *it_ke)->check_cols(1))
             goto err;
           if (item->used_tables() & ~RAND_TABLE_BIT) {
@@ -720,7 +720,7 @@ retry:
           keypart_map = (keypart_map << 1) | 1;
         }
 
-        if (!(key = (uchar *)thd->mem_calloc(ALIGN_SIZE(key_len)))) goto err;
+        if (!(key = (uchar *)thd.mem_calloc(ALIGN_SIZE(key_len)))) goto err;
         if ((error = table->file->ha_index_or_rnd_end())) break;
         key_copy(key, table->record[0], table->key_info + keyno, key_len);
         if (!(error = table->file->ha_index_init(keyno, true)))
@@ -743,41 +743,41 @@ retry:
       }
       goto ok;
     }
-    thd->inc_examined_row_count(1);
+    thd.inc_examined_row_count(1);
     if (cond != nullptr) {
       const bool result = cond->val_int();
-      if (thd->is_error()) goto err;
+      if (thd.is_error()) goto err;
       if (!result) continue;
     }
     if (num_rows >= offset_limit_cnt) {
       protocol->start_row();
-      if (thd->send_result_set_row(list)) goto err;
+      if (thd.send_result_set_row(list)) goto err;
 
       if (protocol->end_row()) goto err;
     }
     num_rows++;
-    thd->inc_sent_row_count(1);
+    thd.inc_sent_row_count(1);
   }
 ok:
   /*
     Always close statement transaction explicitly,
     so that the engine doesn't have to count locks.
   */
-  trans_commit_stmt(*thd);
+  trans_commit_stmt(thd);
   hash_tables->table->pos_in_table_list = hash_tables;
-  mysql_unlock_tables(*thd, lock);
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  mysql_unlock_tables(thd, lock);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
   table->cleanup_value_generator_items();
-  my_eof(*thd);
+  my_eof(thd);
   DBUG_PRINT("exit", ("OK"));
   return false;
 
 err:
-  trans_rollback_stmt(*thd);
-  mysql_unlock_tables(*thd, lock);
+  trans_rollback_stmt(thd);
+  mysql_unlock_tables(thd, lock);
   table->cleanup_value_generator_items();
 err1:
-  thd->mdl_context.rollback_to_savepoint(mdl_savepoint);
+  thd.mdl_context.rollback_to_savepoint(mdl_savepoint);
 err0:
   if (hash_tables != nullptr && hash_tables->table != nullptr)
     hash_tables->table->pos_in_table_list = hash_tables;

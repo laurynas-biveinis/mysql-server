@@ -66,15 +66,15 @@ bool is_mysqld_managed() {
 #endif  // _WIN32
 }
 
-bool Sql_cmd_restart_server::execute(THD *thd) {
+bool Sql_cmd_restart_server::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (check_restart_server_admin_privilege(*thd)) return true;
+  if (check_restart_server_admin_privilege(thd)) return true;
 
   // RESTART shall not be binlogged.
-  thd->lex->no_write_to_binlog = true;
+  thd.lex->no_write_to_binlog = true;
 
-  query_logger.general_log_print(thd, COM_QUERY, NullS);
+  query_logger.general_log_print(&thd, COM_QUERY, NullS);
 
   if (signal_restart_server()) {
     my_error(ER_RESTART_SERVER_FAILED, MYF(0), "Restart server failed");
@@ -82,8 +82,8 @@ bool Sql_cmd_restart_server::execute(THD *thd) {
   }
 
   LogErr(SYSTEM_LEVEL, ER_RESTART_RECEIVED_INFO,
-         thd->security_context()->user().str, server_version);
-  my_ok(*thd);
+         thd.security_context()->user().str, server_version);
+  my_ok(thd);
 
   return false;
 }

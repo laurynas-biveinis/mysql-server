@@ -51,7 +51,7 @@ class Sql_cmd_handler_open : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_OPEN; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 /**
@@ -76,7 +76,7 @@ class Sql_cmd_handler_read : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_READ; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** Read mode for HANDLER READ: FIRST, NEXT, LAST, ... */
@@ -110,7 +110,7 @@ class Sql_cmd_handler_close : public Sql_cmd {
 
   enum_sql_command sql_command_code() const override { return SQLCOM_HA_CLOSE; }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 };
 
 void mysql_ha_flush(THD &thd);

@@ -364,25 +364,25 @@ void Sql_cmd_ddl_trigger_common::restore_original_mdl_state(
   @retval true on error
 */
 
-bool Sql_cmd_create_trigger::execute(THD *thd) {
+bool Sql_cmd_create_trigger::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (!thd->lex->spname->m_db.length || !m_trigger_table->db_length) {
+  if (!thd.lex->spname->m_db.length || !m_trigger_table->db_length) {
     my_error(ER_NO_DB_ERROR, MYF(0));
     return true;
   }
 
   // Normally, the schema is locked in open_and_lock...() below,
   // but not when in LOCK TABLE mode.
-  dd::Schema_MDL_locker schema_mdl_locker(thd);
+  dd::Schema_MDL_locker schema_mdl_locker(&thd);
 
-  if (thd->locked_tables_mode &&
+  if (thd.locked_tables_mode &&
       schema_mdl_locker.ensure_locked(m_trigger_table->db))
     return true;
 
   // This auto releaser will own the DD objects that we commit
   // at the bottom of this function.
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   /*
     We don't allow creating triggers on tables in the 'mysql' schema
@@ -402,23 +402,23 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     binlogged, so they share the same danger, so trust_function_creators
     applies to them too.
   */
-  Security_context *sctx = thd->security_context();
+  Security_context *sctx = thd.security_context();
   if (!trust_function_creators && mysql_bin_log.is_open() &&
       !(sctx->check_access(SUPER_ACL))) {
     my_error(ER_BINLOG_CREATE_ROUTINE_NEED_SUPER, MYF(0));
     return true;
   }
 
-  if (check_trg_priv_on_subj_table(*thd, m_trigger_table)) return true;
+  if (check_trg_priv_on_subj_table(thd, m_trigger_table)) return true;
 
   /* We do not allow creation of triggers on temporary tables. */
-  if (find_temporary_table(*thd, m_trigger_table) != nullptr) {
+  if (find_temporary_table(thd, m_trigger_table) != nullptr) {
     my_error(ER_TRG_ON_VIEW_OR_TEMP_TABLE, MYF(0), m_trigger_table->alias);
     return true;
   }
 
   MDL_ticket *mdl_ticket = nullptr;
-  auto *table = open_and_lock_subj_table(*thd, m_trigger_table, &mdl_ticket);
+  auto *table = open_and_lock_subj_table(thd, m_trigger_table, &mdl_ticket);
   if (table == nullptr) return true;
 
   /* We don't allow creating triggers on external tables */
@@ -426,21 +426,21 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     std::string errorMsg =
         "by " + std::string(ha_resolve_storage_engine_name(table->file->ht));
     my_error(ER_FEATURE_UNSUPPORTED, MYF(0), "TRIGGER", errorMsg.c_str());
-    restore_original_mdl_state(*thd, mdl_ticket);
+    restore_original_mdl_state(thd, mdl_ticket);
     return true;
   }
 
-  if (acquire_exclusive_mdl_for_trigger(*thd, thd->lex->spname->m_db.str,
-                                        thd->lex->spname->m_name.str)) {
-    restore_original_mdl_state(*thd, mdl_ticket);
+  if (acquire_exclusive_mdl_for_trigger(thd, thd.lex->spname->m_db.str,
+                                        thd.lex->spname->m_name.str)) {
+    restore_original_mdl_state(thd, mdl_ticket);
     return true;
   }
 
-  DEBUG_SYNC(thd, "create_trigger_has_acquired_mdl");
+  DEBUG_SYNC(&thd, "create_trigger_has_acquired_mdl");
 
   if (table->triggers == nullptr &&
       (table->triggers = Table_trigger_dispatcher::create(table)) == nullptr) {
-    restore_original_mdl_state(*thd, mdl_ticket);
+    restore_original_mdl_state(thd, mdl_ticket);
     return true;
   }
 
@@ -450,11 +450,11 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
 
   bool trigger_already_exists = false;
   bool result = table->triggers->create_trigger(
-      thd, &stmt_query,
-      thd->lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
+      &thd, &stmt_query,
+      thd.lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
       trigger_already_exists);
 
-  result |= finalize_trigger_ddl(*thd, m_trigger_table->db, table, stmt_query,
+  result |= finalize_trigger_ddl(thd, m_trigger_table->db, table, stmt_query,
                                  !result, !(result || trigger_already_exists));
 
   DBUG_EXECUTE_IF("simulate_create_trigger_failure", {
@@ -463,16 +463,16 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
   });
 
   if (result) {
-    trans_rollback_stmt(*thd);
+    trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(*thd);
+    trans_rollback(thd);
   } else {
-    if (!(result = trans_commit_stmt(*thd)) && !(result = trans_commit(*thd))) {
-      my_ok(*thd);
+    if (!(result = trans_commit_stmt(thd)) && !(result = trans_commit(thd))) {
+      my_ok(thd);
     }
   }
 
-  restore_original_mdl_state(*thd, mdl_ticket);
+  restore_original_mdl_state(thd, mdl_ticket);
 
   return result;
 }
@@ -493,27 +493,27 @@ bool Sql_cmd_create_trigger::execute(THD *thd) {
     true  error
 */
 
-bool Sql_cmd_drop_trigger::execute(THD *thd) {
+bool Sql_cmd_drop_trigger::execute(THD &thd) {
   DBUG_TRACE;
 
-  if (!thd->lex->spname->m_db.length) {
+  if (!thd.lex->spname->m_db.length) {
     my_error(ER_NO_DB_ERROR, MYF(0));
     return true;
   }
 
-  if (check_readonly(*thd, true)) return true;
+  if (check_readonly(thd, true)) return true;
 
   // This auto releaser will own the DD objects that we commit
   // at the bottom of this function.
-  dd::Schema_MDL_locker schema_mdl_locker(thd);
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker schema_mdl_locker(&thd);
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  if (schema_mdl_locker.ensure_locked(thd->lex->spname->m_db.str)) return true;
+  if (schema_mdl_locker.ensure_locked(thd.lex->spname->m_db.str)) return true;
 
-  if (check_schema_readonly(*thd, thd->lex->spname->m_db.str)) return true;
+  if (check_schema_readonly(thd, thd.lex->spname->m_db.str)) return true;
 
-  if (acquire_exclusive_mdl_for_trigger(*thd, thd->lex->spname->m_db.str,
-                                        thd->lex->spname->m_name.str))
+  if (acquire_exclusive_mdl_for_trigger(thd, thd.lex->spname->m_db.str,
+                                        thd.lex->spname->m_name.str))
     return true;
 
   /* Charset of the buffer for statement must be system one. */
@@ -521,13 +521,13 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   stmt_query.set_charset(system_charset_info);
 
   Table_ref *tables = nullptr;
-  if (get_table_for_trigger(*thd, thd->lex->spname->m_db,
-                            thd->lex->spname->m_name, thd->lex->drop_if_exists,
+  if (get_table_for_trigger(thd, thd.lex->spname->m_db,
+                            thd.lex->spname->m_name, thd.lex->drop_if_exists,
                             &tables))
     return true;
 
   if (tables == nullptr) {
-    assert(thd->lex->drop_if_exists == true);
+    assert(thd.lex->drop_if_exists == true);
     /*
       Since the trigger does not exist, there is no associated table,
       and therefore :
@@ -538,46 +538,46 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
     */
 
     /* Still, we need to log the query ... */
-    stmt_query.append(thd->query().str, thd->query().length);
+    stmt_query.append(thd.query().str, thd.query().length);
     bool result =
-        write_bin_log(*thd, true, stmt_query.ptr(), stmt_query.length(), false);
+        write_bin_log(thd, true, stmt_query.ptr(), stmt_query.length(), false);
 
-    if (!result) my_ok(*thd);
+    if (!result) my_ok(thd);
     return result;
   }
 
-  if (check_trg_priv_on_subj_table(*thd, tables)) return true;
+  if (check_trg_priv_on_subj_table(thd, tables)) return true;
 
   MDL_ticket *mdl_ticket = nullptr;
-  auto *table = open_and_lock_subj_table(*thd, tables, &mdl_ticket);
+  auto *table = open_and_lock_subj_table(thd, tables, &mdl_ticket);
   if (table == nullptr) return true;
 
-  DEBUG_SYNC(thd, "drop_trigger_has_acquired_mdl");
+  DEBUG_SYNC(&thd, "drop_trigger_has_acquired_mdl");
 
   dd::Table *dd_table = nullptr;
-  if (thd->dd_client()->acquire_for_modification(tables->db, tables->table_name,
+  if (thd.dd_client()->acquire_for_modification(tables->db, tables->table_name,
                                                  &dd_table)) {
     // Error is reported by the dictionary subsystem.
-    restore_original_mdl_state(*thd, mdl_ticket);
+    restore_original_mdl_state(thd, mdl_ticket);
     return true;
   }
   assert(dd_table != nullptr);
 
   const auto *dd_trig_obj =
-      dd_table->get_trigger(thd->lex->spname->m_name.str);
+      dd_table->get_trigger(thd.lex->spname->m_name.str);
   if (dd_trig_obj == nullptr) {
     my_error(ER_TRG_DOES_NOT_EXIST, MYF(0));
-    restore_original_mdl_state(*thd, mdl_ticket);
+    restore_original_mdl_state(thd, mdl_ticket);
     return true;
   }
 
   dd_table->drop_trigger(dd_trig_obj);
-  bool result = thd->dd_client()->update(dd_table);
+  bool result = thd.dd_client()->update(dd_table);
 
   if (!result)
-    result = stmt_query.append(thd->query().str, thd->query().length);
+    result = stmt_query.append(thd.query().str, thd.query().length);
 
-  result |= finalize_trigger_ddl(*thd, tables->db, table, stmt_query, !result,
+  result |= finalize_trigger_ddl(thd, tables->db, table, stmt_query, !result,
                                  !result);
 
   DBUG_EXECUTE_IF("simulate_drop_trigger_failure", {
@@ -586,21 +586,21 @@ bool Sql_cmd_drop_trigger::execute(THD *thd) {
   });
 
   if (result) {
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
   } else {
-    if (!(result = trans_commit_stmt(*thd)) && !(result = trans_commit(*thd))) {
+    if (!(result = trans_commit_stmt(thd)) && !(result = trans_commit(thd))) {
 #ifdef HAVE_PSI_SP_INTERFACE
       /* Drop statistics for this stored program from performance schema. */
-      MYSQL_DROP_SP(to_uint(enum_sp_type::TRIGGER), thd->lex->spname->m_db.str,
-                    thd->lex->spname->m_db.length, thd->lex->spname->m_name.str,
-                    thd->lex->spname->m_name.length);
+      MYSQL_DROP_SP(to_uint(enum_sp_type::TRIGGER), thd.lex->spname->m_db.str,
+                    thd.lex->spname->m_db.length, thd.lex->spname->m_name.str,
+                    thd.lex->spname->m_name.length);
 #endif
-      my_ok(*thd);
+      my_ok(thd);
     }
   }
 
-  restore_original_mdl_state(*thd, mdl_ticket);
+  restore_original_mdl_state(thd, mdl_ticket);
 
   return result;
 }

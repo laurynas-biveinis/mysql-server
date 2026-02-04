@@ -38,12 +38,12 @@ enum_sql_command Sql_cmd_xa_start::sql_command_code() const {
   return SQLCOM_XA_START;
 }
 
-bool Sql_cmd_xa_start::execute(THD *thd) {
-  bool st = trans_xa_start(*thd);
+bool Sql_cmd_xa_start::execute(THD &thd) {
+  bool st = trans_xa_start(thd);
 
   if (!st) {
-    thd->rpl_detach_engine_ha_data();
-    my_ok(*thd);
+    thd.rpl_detach_engine_ha_data();
+    my_ok(thd);
   }
 
   return st;

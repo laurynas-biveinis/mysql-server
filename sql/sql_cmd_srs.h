@@ -72,7 +72,7 @@ class Sql_cmd_create_srs final : public Sql_cmd {
   enum_sql_command sql_command_code() const override {
     return SQLCOM_CREATE_SRS;
   }
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
   /// Fill an SRS with information from this CREATE statement (except the ID).
   ///
@@ -112,7 +112,7 @@ class Sql_cmd_drop_srs final : public Sql_cmd {
   Sql_cmd_drop_srs(gis::srid_t srid, bool if_exists)
       : m_srid(srid), m_if_exists(if_exists) {}
   enum_sql_command sql_command_code() const override { return SQLCOM_DROP_SRS; }
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /// SRID of the SRS to drop.

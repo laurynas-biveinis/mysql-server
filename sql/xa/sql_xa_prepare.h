@@ -63,7 +63,7 @@ class Sql_cmd_xa_prepare : public Sql_cmd {
 
     @return false if the execution is successful, true otherwise.
    */
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   /** The XID associated with the underlying XA transaction. */

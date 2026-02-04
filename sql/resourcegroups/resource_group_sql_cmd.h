@@ -60,7 +60,7 @@ class Sql_cmd_create_resource_group : public Sql_cmd {
     return SQLCOM_CREATE_RESOURCE_GROUP;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   const LEX_CSTRING m_name;
@@ -93,7 +93,7 @@ class Sql_cmd_alter_resource_group : public Sql_cmd {
     return SQLCOM_ALTER_RESOURCE_GROUP;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   const LEX_CSTRING m_name;
@@ -119,7 +119,7 @@ class Sql_cmd_drop_resource_group : public Sql_cmd {
     return SQLCOM_DROP_RESOURCE_GROUP;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
 
  private:
   const LEX_CSTRING m_name;
@@ -142,7 +142,7 @@ class Sql_cmd_set_resource_group final : public Sql_cmd {
     return SQLCOM_SET_RESOURCE_GROUP;
   }
 
-  bool execute(THD *thd) override;
+  bool execute(THD &thd) override;
   bool prepare(THD *thd) override;
 
  private:
