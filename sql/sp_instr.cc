@@ -1178,7 +1178,7 @@ bool sp_instr_set_trigger_field::exec_core(THD &thd, uint *nextp) {
   */
   if (thd.is_strict_mode() && !thd.lex->is_ignore())
     thd.push_internal_handler(&strict_handler);
-  const bool error = m_trigger_field->set_value(&thd, &m_value_item);
+  const bool error = m_trigger_field->set_value(thd, &m_value_item);
   if (thd.is_strict_mode() && !thd.lex->is_ignore())
     thd.pop_internal_handler();
   return error;

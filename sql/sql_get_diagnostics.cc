@@ -142,7 +142,7 @@ bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
   assert(srp);
 
   /* Set variable/parameter value. */
-  rc = srp->set_value(thd, thd->sp_runtime_ctx, value);
+  rc = srp->set_value(*thd, thd->sp_runtime_ctx, value);
 
   return rc;
 }

@@ -2026,8 +2026,8 @@ uint64_t Item_splocal::hash() {
                                    HashNumber(m_var_idx));
 }
 
-bool Item_splocal::set_value(THD *thd, sp_rcontext *ctx, Item **it) {
-  return ctx->set_variable(*thd, false, get_var_idx(), it);
+bool Item_splocal::set_value(THD &thd, sp_rcontext *ctx, Item **it) {
+  return ctx->set_variable(thd, false, get_var_idx(), it);
 }
 
 /*****************************************************************************
@@ -5199,7 +5199,7 @@ void Item_param::set_param_type_and_swap_value(Item_param *src) {
     @retval false on success
 */
 
-bool Item_param::set_value(THD *, sp_rcontext *, Item **it) {
+bool Item_param::set_value(THD &, sp_rcontext *, Item **it) {
   Item *arg = *it;
 
   if (arg->is_null()) {
@@ -9680,17 +9680,17 @@ bool Item_trigger_field::eq(const Item *item) const {
              down_cast<const Item_trigger_field *>(item)->field_name);
 }
 
-bool Item_trigger_field::set_value(THD *thd, sp_rcontext *, Item **it) {
-  auto *const item = sp_prepare_func_item(*thd, true, it);
+bool Item_trigger_field::set_value(THD &thd, sp_rcontext *, Item **it) {
+  auto *const item = sp_prepare_func_item(thd, true, it);
   if (item == nullptr) return true;
 
   if (!fixed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    if (fix_fields(*thd, nullptr)) return true;
+    if (fix_fields(thd, nullptr)) return true;
   } else {
     if (walk(&Item::check_column_privileges, enum_walk::PREFIX,
-             pointer_cast<uchar *>(thd)))
+             pointer_cast<uchar *>(&thd)))
       return true;
   }
 

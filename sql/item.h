@@ -689,7 +689,7 @@ class Settable_routine_parameter {
       false if parameter value has been set,
       true if error has occurred.
   */
-  virtual bool set_value(THD *thd, sp_rcontext *ctx, Item **it) = 0;
+  virtual bool set_value(THD &thd, sp_rcontext *ctx, Item **it) = 0;
 
   virtual void set_out_param_info(Send_field *info [[maybe_unused]]) {}
 
@@ -4068,7 +4068,7 @@ class Item_splocal final : public Item_sp_variable,
   bool val_json(Json_wrapper *result) override;
 
  private:
-  bool set_value(THD *thd, sp_rcontext *ctx, Item **it) override;
+  bool set_value(THD &thd, sp_rcontext *ctx, Item **it) override;
 
  public:
   Settable_routine_parameter *get_settable_routine_parameter() override {
@@ -5172,7 +5172,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
     return this;
   }
 
-  bool set_value(THD *, sp_rcontext *, Item **it) override;
+  bool set_value(THD &, sp_rcontext *, Item **it) override;
 
   void set_out_param_info(Send_field *info) override;
 
@@ -6863,14 +6863,14 @@ class Item_trigger_field final : public Item_field,
   }
 
  private:
-  bool set_value(THD *thd, sp_rcontext *ctx, Item **it) override;
+  bool set_value(THD &thd, sp_rcontext *ctx, Item **it) override;
 
  public:
   Settable_routine_parameter *get_settable_routine_parameter() override {
     return (read_only ? nullptr : this);
   }
 
-  bool set_value(THD *thd, Item **it) {
+  bool set_value(THD &thd, Item **it) {
     const bool ret = set_value(thd, nullptr, it);
     if (!ret)
       bitmap_set_bit(triggers->get_subject_table()->fields_set_during_insert,

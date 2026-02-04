@@ -3159,7 +3159,7 @@ bool sp_head::execute_procedure(THD &thd, mem_root_deque<Item *> *args) {
 
       assert(srp);
 
-      if (srp->set_value(&thd, parent_sp_runtime_ctx,
+      if (srp->set_value(thd, parent_sp_runtime_ctx,
                          proc_runtime_ctx->get_item_addr(i))) {
         err_status = true;
         break;

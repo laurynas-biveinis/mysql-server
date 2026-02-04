@@ -7178,14 +7178,14 @@ bool Item_func_get_user_var::eq_specific(const Item *item) const {
   return name.eq_bin(other->name);
 }
 
-bool Item_func_get_user_var::set_value(THD *thd, sp_rcontext * /*ctx*/,
+bool Item_func_get_user_var::set_value(THD &thd, sp_rcontext * /*ctx*/,
                                        Item **it) {
   Item_func_set_user_var *suv = new Item_func_set_user_var(name, *it);
   /*
     Item_func_set_user_var is not fixed after construction, call
     fix_fields().
   */
-  return (!suv || suv->fix_fields(*thd, it) || suv->check(false) ||
+  return (!suv || suv->fix_fields(thd, it) || suv->check(false) ||
           suv->update());
 }
 

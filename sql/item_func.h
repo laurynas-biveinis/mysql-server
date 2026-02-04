@@ -3456,7 +3456,7 @@ class Item_func_get_user_var : public Item_var_func,
   bool eq_specific(const Item *item) const override;
 
  private:
-  bool set_value(THD *thd, sp_rcontext *ctx, Item **it) override;
+  bool set_value(THD &thd, sp_rcontext *ctx, Item **it) override;
 
  public:
   Settable_routine_parameter *get_settable_routine_parameter() override {
