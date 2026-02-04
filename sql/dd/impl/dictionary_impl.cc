@@ -685,7 +685,7 @@ bool reset_tables_and_tablespaces() {
   handlerton *ddse = ha_resolve_by_legacy_type(thd.thd, DB_TYPE_INNODB);
 
   // Acquire transactional metadata locks and evict all cached objects.
-  if (dd::cache::Shared_dictionary_cache::reset_tables_and_tablespaces(thd.thd))
+  if (dd::cache::Shared_dictionary_cache::reset_tables_and_tablespaces(*thd.thd))
     return true;
 
   // Evict all cached objects in the DD cache in the DDSE.

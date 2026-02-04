@@ -687,7 +687,7 @@ bool Dictionary_client::acquire(const K &key, const T **object,
   *local_committed = false;
 
   // Get the object from the shared cache.
-  if (Shared_dictionary_cache::instance()->get(m_thd, key, &element)) {
+  if (Shared_dictionary_cache::instance()->get(*m_thd, key, &element)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -935,7 +935,7 @@ bool Dictionary_client::acquire_uncached_impl(Object_id id, T **object) {
 
   // Read the uncached dictionary object.
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_COMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_COMMITTED, &stored_object);
   if (!error) {
     // We do not verify proper MDL locking here since the
     // returned object is owned by the caller.
@@ -1007,7 +1007,7 @@ bool Dictionary_client::acquire_uncached_uncommitted_impl(Object_id id,
   // isolation level.
   const typename T::Cache_partition *stored_object = nullptr;
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_UNCOMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_UNCOMMITTED, &stored_object);
   if (!error) {
     // Here, stored_object is a newly created instance, so we do not need to
     // clone() it, but we must delete it if dynamic cast fails.
@@ -1365,7 +1365,7 @@ bool Dictionary_client::acquire_uncached_table_by_se_private_id(
 
   // Read the uncached dictionary object.
   if (Shared_dictionary_cache::instance()->get_uncached(
-          m_thd, key, ISO_READ_COMMITTED, &stored_object)) {
+          *m_thd, key, ISO_READ_COMMITTED, &stored_object)) {
     assert(m_thd->is_system_thread() || m_thd->killed || m_thd->is_error());
     return true;
   }
@@ -1681,7 +1681,7 @@ bool Dictionary_client::get_table_name_by_trigger_name(
   const Table::Cache_partition *stored_object = nullptr;
 
   bool error = Shared_dictionary_cache::instance()->get_uncached(
-      m_thd, key, ISO_READ_COMMITTED, &stored_object);
+      *m_thd, key, ISO_READ_COMMITTED, &stored_object);
 
   if (!error) {
     // Dynamic cast may legitimately return nullptr if the stored
@@ -2634,7 +2634,7 @@ void Dictionary_client::remove_uncommitted_objects(
         DBUG_EVALUATE_IF("skip_dd_table_access_check", false, true)) {
       const typename T::Cache_partition *stored_object = nullptr;
       if (!Shared_dictionary_cache::instance()->get_uncached(
-              m_thd, id_key, ISO_READ_UNCOMMITTED, &stored_object))
+              *m_thd, id_key, ISO_READ_UNCOMMITTED, &stored_object))
         assert(stored_object == nullptr);
     }
 
