@@ -137,7 +137,7 @@ class user_var_entry;
   the first name, return that. Otherwise, if the second one exists,
   return that. Otherwise, return NULL.
 */
-const user_var_entry *get_user_var_from_alternatives(const THD *thd,
+const user_var_entry *get_user_var_from_alternatives(const THD &thd,
                                                      const std::string alt1,
                                                      const std::string alt2);
 

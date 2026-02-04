@@ -852,7 +852,7 @@ void Binlog_sender::init_heartbeat_period() {
 
   // Get user_var.
   const auto &uv = get_user_var_from_alternatives(
-      m_thd, "source_heartbeat_period", "master_heartbeat_period");
+      *m_thd, "source_heartbeat_period", "master_heartbeat_period");
   // Get value of user_var.
   bool null_value;
   m_heartbeat_period =
@@ -1006,7 +1006,7 @@ void Binlog_sender::init_checksum_alg() {
 
   // Get user_var.
   const auto &uv = get_user_var_from_alternatives(
-      m_thd, "source_binlog_checksum", "master_binlog_checksum");
+      *m_thd, "source_binlog_checksum", "master_binlog_checksum");
   // Get value of user_var.
   if (uv && uv->ptr()) {
     m_slave_checksum_alg = static_cast<enum_binlog_checksum_alg>(
