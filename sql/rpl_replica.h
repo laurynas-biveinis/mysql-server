@@ -676,7 +676,7 @@ bool sql_slave_killed(THD &thd, Relay_log_info *rli);
 */
 bool is_network_error(uint errorno);
 
-int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type);
+int init_replica_thread(THD &thd, SLAVE_THD_TYPE thd_type);
 
 /// @brief Enables metric collection for replication structures
 /// It affects new and already created and running channels

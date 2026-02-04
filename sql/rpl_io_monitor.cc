@@ -240,7 +240,7 @@ void Source_IO_monitor::source_monitor_handler() {
 #endif
   thd->thread_stack = (char *)&thd;  // remember where our stack is
 
-  if (init_replica_thread(thd, SLAVE_THD_IO)) {
+  if (init_replica_thread(*thd, SLAVE_THD_IO)) {
     my_error(ER_REPLICA_FATAL_ERROR, MYF(0),
              "Failed during Replica IO Monitor thread initialization ");
     goto err;

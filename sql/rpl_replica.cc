@@ -4028,19 +4028,19 @@ void set_slave_thread_default_charset(THD &thd, Relay_log_info const *rli) {
   init_replica_thread()
 */
 
-int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
+int init_replica_thread(THD &thd, SLAVE_THD_TYPE thd_type) {
   DBUG_TRACE;
 #if !defined(NDEBUG)
   int simulate_error = 0;
 #endif
-  thd->system_thread = (thd_type == SLAVE_THD_WORKER)
-                           ? SYSTEM_THREAD_SLAVE_WORKER
-                       : (thd_type == SLAVE_THD_SQL) ? SYSTEM_THREAD_SLAVE_SQL
-                                                     : SYSTEM_THREAD_SLAVE_IO;
-  thd->get_protocol_classic()->init_net(nullptr);
-  thd->slave_thread = true;
-  thd->enable_slow_log = opt_log_slow_replica_statements;
-  set_slave_thread_options(*thd);
+  thd.system_thread = (thd_type == SLAVE_THD_WORKER)
+                          ? SYSTEM_THREAD_SLAVE_WORKER
+                      : (thd_type == SLAVE_THD_SQL) ? SYSTEM_THREAD_SLAVE_SQL
+                                                    : SYSTEM_THREAD_SLAVE_IO;
+  thd.get_protocol_classic()->init_net(nullptr);
+  thd.slave_thread = true;
+  thd.enable_slow_log = opt_log_slow_replica_statements;
+  set_slave_thread_options(thd);
 
   /*
     Replication threads are:
@@ -4048,21 +4048,21 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
     - yet still assigned a PROCESSLIST_ID,
       for historical reasons (displayed in SHOW PROCESSLIST).
   */
-  thd->set_new_thread_id();
+  thd.set_new_thread_id();
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   /*
     Populate the PROCESSLIST_ID in the instrumentation.
   */
   struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  PSI_THREAD_CALL(set_thread_id)(psi, thd->thread_id());
+  PSI_THREAD_CALL(set_thread_id)(psi, thd.thread_id());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
   DBUG_EXECUTE_IF("simulate_io_replica_error_on_init",
                   simulate_error |= (1 << SLAVE_THD_IO););
   DBUG_EXECUTE_IF("simulate_sql_replica_error_on_init",
                   simulate_error |= (1 << SLAVE_THD_SQL););
-  thd->store_globals();
+  thd.store_globals();
 #if !defined(NDEBUG)
   if (simulate_error & (1 << thd_type)) {
     return -1;
@@ -4070,15 +4070,15 @@ int init_replica_thread(THD *thd, SLAVE_THD_TYPE thd_type) {
 #endif
 
   if (thd_type == SLAVE_THD_SQL) {
-    THD_STAGE_INFO(thd, stage_waiting_for_the_next_event_in_relay_log);
-    thd->set_command(
+    THD_STAGE_INFO(&thd, stage_waiting_for_the_next_event_in_relay_log);
+    thd.set_command(
         COM_QUERY);  // the SQL thread does not use the server protocol
   } else {
-    THD_STAGE_INFO(thd, stage_waiting_for_source_update);
+    THD_STAGE_INFO(&thd, stage_waiting_for_source_update);
   }
-  thd->set_time();
+  thd.set_time();
   /* Do not use user-supplied timeout value for system threads. */
-  thd->variables.lock_wait_timeout = LONG_TIMEOUT;
+  thd.variables.lock_wait_timeout = LONG_TIMEOUT;
   return 0;
 }
 
@@ -5317,7 +5317,7 @@ extern "C" void *handle_slave_io(void *arg) {
     thd->thread_stack = (char *)&thd;  // remember where our stack is
     mi->clear_error();
     mi->slave_running = 1;
-    if (init_replica_thread(thd, SLAVE_THD_IO)) {
+    if (init_replica_thread(*thd, SLAVE_THD_IO)) {
       mysql_cond_broadcast(&mi->start_cond);
       mysql_mutex_unlock(&mi->run_lock);
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
@@ -5975,7 +5975,7 @@ static void *handle_slave_worker(void *arg) {
 #endif
   mysql_thread_set_psi_THD(thd);
 
-  if (init_replica_thread(thd, SLAVE_THD_WORKER)) {
+  if (init_replica_thread(*thd, SLAVE_THD_WORKER)) {
     // todo make SQL thread killed
     LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_INITIALIZE_REPLICA_WORKER,
            rli->get_for_channel_str());
@@ -6980,7 +6980,7 @@ extern "C" void *handle_slave_sql(void *arg) {
       rli->sql_thread_kill_accepted = false;
       rli->last_event_start_time = 0;
 
-      if (init_replica_thread(thd, SLAVE_THD_SQL)) {
+      if (init_replica_thread(*thd, SLAVE_THD_SQL)) {
         /*
           TODO: this is currently broken - slave start and change replication
           source will be stuck if we fail here
