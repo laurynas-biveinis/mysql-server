@@ -687,16 +687,16 @@ bool Item_subselect::explain_subquery_checker(uchar **arg) {
   return false;
 }
 
-bool Item_subselect::exec(THD *thd) {
+bool Item_subselect::exec(THD &thd) {
   DBUG_TRACE;
   /*
     Do not execute subselect in case of a fatal error
     or if the query has been killed.
   */
-  if (thd->is_error() || thd->killed) return true;
+  if (thd.is_error() || thd.killed) return true;
 
   // No subqueries should be evaluated when analysing a view
-  assert(!thd->lex->is_view_context_analysis());
+  assert(!thd.lex->is_view_context_analysis());
   /*
     Simulate a failure in sub-query execution. Used to test e.g.
     out of memory or query being killed conditions.
@@ -708,7 +708,7 @@ bool Item_subselect::exec(THD *thd) {
     1) this is not the first time the subselect is executed, and
     2) REPEATED_SUBSELECT is disabled
   */
-  Opt_trace_context *const trace = &thd->opt_trace;
+  auto *const trace = &thd.opt_trace;
   const bool disable_trace =
       m_traced_before &&
       !trace->feature_enabled(Opt_trace_context::REPEATED_SUBSELECT);
@@ -732,7 +732,7 @@ bool Item_subselect::exec(THD *thd) {
   // like DO and SET may still rely on lazy optimization. Also, we might not
   // have iterators, so make sure to create them if they're missing.
   if (!query_expr()->is_optimized()) {
-    if (query_expr()->optimize(*thd, /*materialize_destination=*/nullptr,
+    if (query_expr()->optimize(thd, /*materialize_destination=*/nullptr,
                                /*finalize_access_paths=*/false))
       return true;
 
@@ -744,17 +744,17 @@ bool Item_subselect::exec(THD *thd) {
     // (DO/SET).
   }
   if (should_create_iterators && query_expr()->root_access_path() != nullptr) {
-    if (query_expr()->finalize(*thd)) {
+    if (query_expr()->finalize(thd)) {
       return true;
     }
-    if (query_expr()->force_create_iterators(*thd)) return true;
+    if (query_expr()->force_create_iterators(thd)) return true;
   }
   if (indexsubquery_engine != nullptr) {
     return indexsubquery_engine->exec(thd);
   } else {
-    char const *save_where = thd->where;
-    const bool res = query_expr()->execute(*thd);
-    thd->where = save_where;
+    auto *save_where = thd.where;
+    const bool res = query_expr()->execute(thd);
+    thd.where = save_where;
     return res;
   }
 }
@@ -809,7 +809,7 @@ Item *Item_in_subselect::compile(Item_analyzer analyzer, uchar **arg_p,
   Compute the IN predicate if the left operand's cache changed.
 */
 
-bool Item_in_subselect::exec(THD *thd) {
+bool Item_in_subselect::exec(THD &thd) {
   DBUG_TRACE;
   assert(strategy != Subquery_strategy::SUBQ_MATERIALIZATION ||
          indexsubquery_engine->engine_type() ==
@@ -829,7 +829,7 @@ bool Item_in_subselect::exec(THD *thd) {
   */
   if (need_expr_cache && m_left_expr_cache == nullptr &&
       strategy == Subquery_strategy::SUBQ_MATERIALIZATION &&
-      init_left_expr_cache(*thd))
+      init_left_expr_cache(thd))
     return true;
 
   if (m_left_expr_cache != nullptr) {
@@ -1223,7 +1223,7 @@ bool Item_singlerow_subselect::null_inside() {
 }
 
 void Item_singlerow_subselect::bring_value() {
-  if (!exec(current_thd) && is_value_assigned())
+  if (!exec(*current_thd) && is_value_assigned())
     null_value = false;
   else
     reset();
@@ -1231,7 +1231,7 @@ void Item_singlerow_subselect::bring_value() {
 
 double Item_singlerow_subselect::val_real() {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_real();
   } else {
@@ -1242,7 +1242,7 @@ double Item_singlerow_subselect::val_real() {
 
 longlong Item_singlerow_subselect::val_int() {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_int();
   } else {
@@ -1253,7 +1253,7 @@ longlong Item_singlerow_subselect::val_int() {
 
 String *Item_singlerow_subselect::val_str(String *str) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_str(str);
   } else {
@@ -1264,7 +1264,7 @@ String *Item_singlerow_subselect::val_str(String *str) {
 
 my_decimal *Item_singlerow_subselect::val_decimal(my_decimal *decimal_value) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     my_decimal *retval = m_value->val_decimal(decimal_value);
     null_value = m_value->null_value;
     return retval;
@@ -1276,7 +1276,7 @@ my_decimal *Item_singlerow_subselect::val_decimal(my_decimal *decimal_value) {
 
 bool Item_singlerow_subselect::val_json(Json_wrapper *result) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_json(result);
   } else {
@@ -1287,7 +1287,7 @@ bool Item_singlerow_subselect::val_json(Json_wrapper *result) {
 
 bool Item_singlerow_subselect::val_date(Date_val *date, my_time_flags_t flags) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_date(date, flags);
   } else {
@@ -1298,7 +1298,7 @@ bool Item_singlerow_subselect::val_date(Date_val *date, my_time_flags_t flags) {
 
 bool Item_singlerow_subselect::val_time(Time_val *time) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_time(time);
   } else {
@@ -1310,7 +1310,7 @@ bool Item_singlerow_subselect::val_time(Time_val *time) {
 bool Item_singlerow_subselect::val_datetime(Datetime_val *dt,
                                             my_time_flags_t flags) {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_datetime(dt, flags);
   } else {
@@ -1321,7 +1321,7 @@ bool Item_singlerow_subselect::val_datetime(Datetime_val *dt,
 
 bool Item_singlerow_subselect::val_bool() {
   assert(fixed);
-  if (!m_no_rows && !exec(current_thd) && !m_value->null_value) {
+  if (!m_no_rows && !exec(*current_thd) && !m_value->null_value) {
     null_value = false;
     return m_value->val_bool();
   } else {
@@ -1916,7 +1916,7 @@ my_decimal *Item_exists_subselect::val_decimal(my_decimal *decimal_value) {
 
 bool Item_exists_subselect::val_bool() {
   assert(fixed);
-  if (exec(current_thd)) {
+  if (exec(*current_thd)) {
     reset();
     return false;
   }
@@ -1954,7 +1954,7 @@ bool Item_in_subselect::val_bool() {
 bool Item_in_subselect::val_bool_naked() {
   assert(fixed);
   null_value = false;
-  if (exec(current_thd)) {
+  if (exec(*current_thd)) {
     reset();
     return false;
   }
@@ -3528,10 +3528,10 @@ bool ExecuteExistsQuery(THD &thd, Query_expression *qe, RowIterator *iterator,
     but could in theory be anything.
 */
 
-bool subselect_indexsubquery_engine::exec(THD *thd) {
-  Query_expression *qe = item->query_expr();
+bool subselect_indexsubquery_engine::exec(THD &thd) {
+  auto *qe = item->query_expr();
   bool found;
-  if (ExecuteExistsQuery(*thd, qe, qe->root_iterator(), &found)) {
+  if (ExecuteExistsQuery(thd, qe, qe->root_iterator(), &found)) {
     return true;
   }
   item->m_value = found;
@@ -3895,7 +3895,7 @@ static int safe_index_read(TABLE *table, const Index_lookup &ref) {
   @returns false if success, true if error
 */
 
-bool subselect_hash_sj_engine::exec(THD *thd) {
+bool subselect_hash_sj_engine::exec(THD &thd) {
   DBUG_TRACE;
 
   /*
@@ -3903,7 +3903,7 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
     the subquery predicate.
   */
   if (!is_materialized) {
-    thd->lex->set_current_query_block(m_query_expr->first_query_block());
+    thd.lex->set_current_query_block(m_query_expr->first_query_block());
     assert(m_query_expr->first_query_block()
                ->master_query_expression()
                ->is_optimized());
@@ -3912,7 +3912,7 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
     // (It also triggers some unneeded setup of the RefIterator, but it is
     // cheap.)
     bool error = m_iterator->Init();
-    if (error || thd->is_fatal_error()) return true;
+    if (error || thd.is_fatal_error()) return true;
 
     /*
       TODO:
@@ -3933,10 +3933,10 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
       // Index must be closed before starting to scan.
       if (table->file->inited) table->file->ha_index_or_rnd_end();
 
-      TableScanIterator scan(*thd, table, /*expected_rows=*/-1.0,
+      TableScanIterator scan(thd, table, /*expected_rows=*/-1.0,
                              /*examined_rows=*/nullptr);
       const int ret = scan.Read();
-      if (ret == 1 || thd->is_error()) {
+      if (ret == 1 || thd.is_error()) {
         return true;
       }
       has_zero_rows = (ret == -1);
@@ -3972,7 +3972,7 @@ bool subselect_hash_sj_engine::exec(THD *thd) {
 
   m_hash = 0;
   bool found;
-  if (ExecuteExistsQuery(*thd, item->query_expr(), m_iterator.get(), &found)) {
+  if (ExecuteExistsQuery(thd, item->query_expr(), m_iterator.get(), &found)) {
     return true;
   }
   item->m_value = found;

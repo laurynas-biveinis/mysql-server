@@ -160,7 +160,7 @@ class Item_subselect : public Item_result_field {
   bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  virtual bool exec(THD *thd);
+  virtual bool exec(THD &thd);
   table_map used_tables() const override { return m_used_tables_cache; }
   table_map not_null_tables() const override { return 0; }
   /// @returns used tables for subquery (excluding any left-hand expression)
@@ -651,7 +651,7 @@ class Item_in_subselect : public Item_exists_subselect {
   Item *compile(Item_analyzer analyzer, uchar **arg_p,
                 Item_transformer transformer, uchar *arg_t) override;
 
-  bool exec(THD *thd) override;
+  bool exec(THD &thd) override;
   longlong val_int() override;
   double val_real() override;
   String *val_str(String *) override;
@@ -879,7 +879,7 @@ class subselect_indexsubquery_engine {
         m_having(having),
         item(subs) {}
   virtual ~subselect_indexsubquery_engine() = default;
-  virtual bool exec(THD *thd);
+  virtual bool exec(THD &thd);
   virtual void print(const THD *thd, String *str, enum_query_type query_type);
   virtual enum_engine_type engine_type() const { return INDEXSUBQUERY_ENGINE; }
   virtual void cleanup() {}
@@ -939,7 +939,7 @@ class subselect_hash_sj_engine final : public subselect_indexsubquery_engine {
 
   bool setup(THD *thd, const mem_root_deque<Item *> &tmp_columns);
   void cleanup() override;
-  bool exec(THD *thd) override;
+  bool exec(THD &thd) override;
   void print(const THD *thd, String *str, enum_query_type query_type) override;
   enum_engine_type engine_type() const override { return HASH_SJ_ENGINE; }
 

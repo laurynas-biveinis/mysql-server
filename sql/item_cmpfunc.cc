@@ -543,7 +543,7 @@ bool Item_func_not_all::empty_underlying_subquery() {
       subselect->subquery_type() != Item_subselect::ANY_SUBQUERY &&
       subselect->query_expr()->item != nullptr &&
       !subselect->query_expr()->item->is_evaluated())
-    subselect->query_expr()->item->exec(current_thd);
+    subselect->query_expr()->item->exec(*current_thd);
   return (test_sum_item != nullptr && !test_sum_item->has_values()) ||
          (test_sub_item != nullptr && !test_sub_item->has_values());
 }
