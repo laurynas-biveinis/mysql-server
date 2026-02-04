@@ -753,7 +753,7 @@ class Item_func_comparison : public Item_bool_func2 {
   bool is_null() override;
 
   bool cast_incompatible_args(uchar *) override;
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -780,7 +780,7 @@ class Item_func_xor final : public Item_bool_func2 {
   void apply_is_true() override {}
   Item *truth_transformer(THD &, Bool_test) override;
   uint64_t hash() override { return Item_func::hash(true); }
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -798,7 +798,7 @@ class Item_func_not : public Item_bool_func {
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -828,7 +828,7 @@ class Item_func_match_predicate final : public Item_bool_func {
     args[0]->print(thd, str, query_type);
   }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override {
@@ -1122,7 +1122,7 @@ class Item_func_eq final : public Item_eq_base {
   Item *equality_substitution_transformer(uchar *arg) override;
   bool clean_up_after_removal(uchar *arg) override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1199,7 +1199,7 @@ class Item_func_equal final : public Item_eq_base {
     return this;
   }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1269,7 +1269,7 @@ class Item_func_reject_if : public Item_bool_func {
   bool is_valid_for_pushdown(uchar *arg [[maybe_unused]]) override {
     return true;
   }
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1322,7 +1322,7 @@ class Item_func_ne final : public Item_func_comparison {
   const char *func_name() const override { return "<>"; }
   Item_func_comparison *negate_item() override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -1415,7 +1415,7 @@ class Item_func_between final : public Item_func_opt_neg {
   uint decimal_precision() const override { return 1; }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2252,7 +2252,7 @@ class Item_func_in final : public Item_func_opt_neg {
   }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2406,7 +2406,7 @@ class Item_func_isnull : public Item_bool_func {
   /* Optimize case of not_null_column IS NULL */
   void update_used_tables() override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2478,7 +2478,7 @@ class Item_func_isnotnull final : public Item_bool_func {
   void apply_is_true() override {
     null_on_null = true;
   }  // Same logic as for Item_func_truth's function
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2541,7 +2541,7 @@ class Item_func_like final : public Item_bool_func2 {
   */
   bool escape_is_evaluated() const { return escape_evaluated; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2839,7 +2839,7 @@ class Item_multi_eq final : public Item_bool_func {
 
   Item *equality_substitution_transformer(uchar *arg) override;
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2884,7 +2884,7 @@ class Item_cond_and final : public Item_cond {
   Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
@@ -2915,7 +2915,7 @@ class Item_cond_or final : public Item_cond {
   Item *truth_transformer(THD &, Bool_test) override;
   bool gc_subst_analyzer(uchar **) override { return true; }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;

@@ -806,7 +806,7 @@ class Item_func : public Item_result_field {
     placed in Item_func.
   */
   const Item_field *contributes_to_filter(
-      THD *thd, table_map read_tables, table_map filter_for_table,
+      THD &thd, table_map read_tables, table_map filter_for_table,
       const MY_BITMAP *fields_to_ignore) const;
   /**
     Named parameters are allowed in a parameter list
@@ -3737,7 +3737,7 @@ class Item_func_match final : public Item_real_func {
            FTS_DOCID_IN_RESULT;
   }
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;

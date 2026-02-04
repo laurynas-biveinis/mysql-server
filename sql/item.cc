@@ -8413,7 +8413,7 @@ void Item_field::print(const THD *thd, String *str,
   implicitly means "WHERE field <> 0". The filtering effect is
   therefore identical to that of Item_func_ne.
 */
-float Item_field::get_filtering_effect(THD *, table_map filter_for_table,
+float Item_field::get_filtering_effect(THD &, table_map filter_for_table,
                                        table_map,
                                        const MY_BITMAP *fields_to_ignore,
                                        double rows_in_table) {

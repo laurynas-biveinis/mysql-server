@@ -1469,7 +1469,7 @@ float calculate_condition_filter(const JOIN_TAB *const tab,
       based on index statistics and guesstimates.
     */
     filter *= tab->join()->where_cond->get_filtering_effect(
-        tab->join()->thd, tab->table_ref->map(), used_tables, &table->tmp_set,
+        *tab->join()->thd, tab->table_ref->map(), used_tables, &table->tmp_set,
         static_cast<double>(tab->records()));
   }
 

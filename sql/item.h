@@ -2108,7 +2108,7 @@ class Item : public Parse_tree_node {
     @return                  the filtering effect (between 0 and 1) this
                              Item contributes with.
   */
-  virtual float get_filtering_effect(THD *thd [[maybe_unused]],
+  virtual float get_filtering_effect(THD &thd [[maybe_unused]],
                                      table_map filter_for_table
                                      [[maybe_unused]],
                                      table_map read_tables [[maybe_unused]],
@@ -4714,7 +4714,7 @@ class Item_field : public Item_ident {
   }
 #endif
 
-  float get_filtering_effect(THD *thd, table_map filter_for_table,
+  float get_filtering_effect(THD &thd, table_map filter_for_table,
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;

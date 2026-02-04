@@ -949,12 +949,12 @@ Item *Item_func::get_tmp_table_item(THD &thd) {
 }
 
 const Item_field *Item_func::contributes_to_filter(
-    THD *thd, table_map read_tables, table_map filter_for_table,
+    THD &thd, table_map read_tables, table_map filter_for_table,
     const MY_BITMAP *fields_to_ignore) const {
   // We are loth to change existing plans. Therefore we keep the existing
   // behavior for the original optimizer, which is to return nullptr if
   // any of PSEUDO_TABLE_BITS are set in used_tables().
-  const table_map remaining_tables = thd->lex->using_hypergraph_optimizer()
+  const table_map remaining_tables = thd.lex->using_hypergraph_optimizer()
                                          ? (~read_tables & ~PSEUDO_TABLE_BITS)
                                          : ~read_tables;
 
@@ -7757,7 +7757,7 @@ bool Item_func_match::init_search(THD &thd) {
   return false;
 }
 
-float Item_func_match::get_filtering_effect(THD *thd,
+float Item_func_match::get_filtering_effect(THD &thd,
                                             table_map filter_for_table,
                                             table_map read_tables,
                                             const MY_BITMAP *fields_to_ignore,

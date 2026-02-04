@@ -737,7 +737,7 @@ void IndexSkipScanCost::CalcCardinality() {
     double max_distinct_values = max(
         1.0, static_cast<double>(uint(keys_per_group) / uint(keys_per_range)));
     float filtering_effect = m_where_cond->get_filtering_effect(
-        current_thd, m_table->pos_in_table_list->map(), used_tables,
+        *current_thd, m_table->pos_in_table_list->map(), used_tables,
         &ignored_fields, max_distinct_values);
     m_cardinality.records =
         max(ha_rows(1), ha_rows(skip_scan_records * filtering_effect));

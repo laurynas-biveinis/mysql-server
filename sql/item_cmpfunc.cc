@@ -451,7 +451,7 @@ Item_bool_func *Le_creator::create(const POS &pos, Item *a, Item *b) const {
   return new Item_func_le(pos, a, b);
 }
 
-float Item_func_not::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_not::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -2741,7 +2741,7 @@ longlong Item_func_equal::val_int() {
   return longlong(cmp.compare_null_values());
 }
 
-float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_ne::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -2770,16 +2770,16 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
       }
     };
 
-    if (!thd->lex->using_hypergraph_optimizer()) {
+    if (!thd.lex->using_hypergraph_optimizer()) {
       return get_histogram_selectivity(
-          *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+          thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
     }
     if (args[0]->const_item() || args[1]->const_item()) {
       // We prefer histograms over indexes if we are comparing a field
       // to a constant value, since histograms will give the frequency of
       // that particular value.
       const double histogram_selectivity = get_histogram_selectivity(
-          *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+          thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
       if (histogram_selectivity != kUndefinedSelectivity)
         return histogram_selectivity;
     }
@@ -2798,13 +2798,13 @@ float Item_func_ne::get_filtering_effect(THD *thd, table_map filter_for_table,
     // 2. Histogram (based on estimate for number of distinct values)
     // 3. Other indexes that contain this field
     const double ndv =
-        secondary_statistics::NumDistinctValues(*thd, *fld->field);
+        secondary_statistics::NumDistinctValues(thd, *fld->field);
     if (ndv > 0.0) {
       return 1.0 - (1.0 / std::ceil(ndv));
     }
 
     const double histogram_selectivity = get_histogram_selectivity(
-        *thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
+        thd, *fld->field, histograms::enum_operator::NOT_EQUALS_TO, *this);
 
     return histogram_selectivity == kUndefinedSelectivity
                ? index_selectivity()
@@ -2903,7 +2903,7 @@ static double GetEqualSelectivity(THD &thd, Item_eq_base *equal,
              : selectivity;
 }
 
-float Item_func_equal::get_filtering_effect(THD *thd,
+float Item_func_equal::get_filtering_effect(THD &thd,
                                             table_map filter_for_table,
                                             table_map read_tables,
                                             const MY_BITMAP *fields_to_ignore,
@@ -2919,13 +2919,13 @@ float Item_func_equal::get_filtering_effect(THD *thd,
       }
 
       // "field <=> NULL" and "field IS NULL" should behave the same way.
-      Item *is_null{new (thd->mem_root) Item_func_isnull(arguments()[1 - i])};
+      Item *is_null{new (thd.mem_root) Item_func_isnull(arguments()[1 - i])};
 
       if (is_null == nullptr) {
         return COND_FILTER_ALLPASS;
       }
 
-      if (is_null->fix_fields(*thd, &is_null)) {
+      if (is_null->fix_fields(thd, &is_null)) {
         return COND_FILTER_ALLPASS;
       }
 
@@ -2934,11 +2934,11 @@ float Item_func_equal::get_filtering_effect(THD *thd,
     }
   }
 
-  return GetEqualSelectivity(*thd, this, *fld, rows_in_table);
+  return GetEqualSelectivity(thd, this, *fld, rows_in_table);
 }
 
 float Item_func_comparison::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   // For comparing MATCH(...), generally reuse the same selectivity as for
   // MATCH(...), which is generally COND_FILTER_BETWEEN. This is wrong
@@ -2985,7 +2985,7 @@ float Item_func_comparison::get_filtering_effect(
   }();
 
   const double selectivity =
-      get_histogram_selectivity(*thd, *fld->field, comp_op, *this);
+      get_histogram_selectivity(thd, *fld->field, comp_op, *this);
 
   return selectivity == kUndefinedSelectivity
              ? fld->get_cond_filter_default_probability(rows_in_table,
@@ -3019,7 +3019,7 @@ longlong Item_func_reject_if::val_int() {
   return !result;
 }
 float Item_func_reject_if::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   return args[0]->get_filtering_effect(thd, filter_for_table, read_tables,
                                        fields_to_ignore, rows_in_table);
@@ -3431,7 +3431,7 @@ void Item_func_between::update_used_tables() {
   update_not_null_tables();
 }
 
-float Item_func_between::get_filtering_effect(THD *thd,
+float Item_func_between::get_filtering_effect(THD &thd,
                                               table_map filter_for_table,
                                               table_map read_tables,
                                               const MY_BITMAP *fields_to_ignore,
@@ -3445,7 +3445,7 @@ float Item_func_between::get_filtering_effect(THD *thd,
                : histograms::enum_operator::BETWEEN);
 
   const double selectivity =
-      get_histogram_selectivity(*thd, *fld->field, op, *this);
+      get_histogram_selectivity(thd, *fld->field, op, *this);
 
   if (selectivity == kUndefinedSelectivity) {
     const float filter = fld->get_cond_filter_default_probability(
@@ -5327,7 +5327,7 @@ float Item_func_in::get_single_col_filtering_effect(
                                                   COND_FILTER_EQUALITY);
 }
 
-float Item_func_in::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_in::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -5418,7 +5418,7 @@ float Item_func_in::get_filtering_effect(THD *thd, table_map filter_for_table,
                    : histograms::enum_operator::IN_LIST);
 
       const double selectivity =
-          get_histogram_selectivity(*thd, *item_field->field, op, *this);
+          get_histogram_selectivity(thd, *item_field->field, op, *this);
 
       if (selectivity != kUndefinedSelectivity) {
         return selectivity;
@@ -6444,7 +6444,7 @@ bool Item_cond::truth_transform_arguments(THD &thd, Bool_test test) {
   return false;
 }
 
-float Item_cond_and::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_cond_and::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -6499,7 +6499,7 @@ longlong Item_cond_and::val_int() {
   return null_value ? 0 : 1;
 }
 
-float Item_cond_or::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_cond_or::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -6559,7 +6559,7 @@ void Item_func_isnull::update_used_tables() {
     not_null_tables_cache |= args[0]->not_null_tables();
 }
 
-float Item_func_isnull::get_filtering_effect(THD *thd,
+float Item_func_isnull::get_filtering_effect(THD &thd,
                                              table_map filter_for_table,
                                              table_map read_tables,
                                              const MY_BITMAP *fields_to_ignore,
@@ -6573,13 +6573,13 @@ float Item_func_isnull::get_filtering_effect(THD *thd,
   if (!fld) return COND_FILTER_ALLPASS;
 
   const double histogram_selectivity = get_histogram_selectivity(
-      *thd, *fld->field, histograms::enum_operator::IS_NULL, *this);
+      thd, *fld->field, histograms::enum_operator::IS_NULL, *this);
 
   if (histogram_selectivity != kUndefinedSelectivity) {
     return histogram_selectivity;
   }
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     const double index_selectivity{IndexSelectivityOfUnknownValue(*fld->field)};
 
     if (index_selectivity != kUndefinedSelectivity) {
@@ -6752,14 +6752,14 @@ void Item_is_not_null_test::update_used_tables() {
 }
 
 float Item_func_isnotnull::get_filtering_effect(
-    THD *thd, table_map filter_for_table, table_map read_tables,
+    THD &thd, table_map filter_for_table, table_map read_tables,
     const MY_BITMAP *fields_to_ignore, double rows_in_table) {
   const Item_field *fld = contributes_to_filter(
       thd, read_tables, filter_for_table, fields_to_ignore);
   if (!fld) return COND_FILTER_ALLPASS;
 
   const double selectivity = get_histogram_selectivity(
-      *thd, *fld->field, histograms::enum_operator::IS_NOT_NULL, *this);
+      thd, *fld->field, histograms::enum_operator::IS_NOT_NULL, *this);
 
   return selectivity == kUndefinedSelectivity
              ? 1.0f - fld->get_cond_filter_default_probability(
@@ -6783,7 +6783,7 @@ uint64_t Item_func_isnotnull::hash() {
                                    args[0]->hash());
 }
 
-float Item_func_like::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_like::get_filtering_effect(THD &thd, table_map filter_for_table,
                                            table_map read_tables,
                                            const MY_BITMAP *fields_to_ignore,
                                            double rows_in_table) {
@@ -7039,7 +7039,7 @@ bool Item_func_xor::do_itemize(Parse_context *pc, Item **res) {
 
   return false;
 }
-float Item_func_xor::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_xor::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -7425,7 +7425,7 @@ bool Item_multi_eq::fix_fields(THD &thd, Item **) {
   'filter_for_table', the predicates on all these fields will
   contribute to the filtering effect.
 */
-float Item_multi_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_multi_eq::get_filtering_effect(THD &thd, table_map filter_for_table,
                                           table_map read_tables,
                                           const MY_BITMAP *fields_to_ignore,
                                           double rows_in_table) {
@@ -7506,10 +7506,10 @@ float Item_multi_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
             if (!histogram->get_selectivity(
                     items.data(), items.size(),
                     histograms::enum_operator::EQUALS_TO, &selectivity)) {
-              if (unlikely(thd->opt_trace.is_started())) {
+              if (unlikely(thd.opt_trace.is_started())) {
                 Item_func_eq *eq_func =
-                    new (thd->mem_root) Item_func_eq(cur_field, m_const_arg);
-                write_histogram_to_trace(*thd, eq_func, selectivity);
+                    new (thd.mem_root) Item_func_eq(cur_field, m_const_arg);
+                write_histogram_to_trace(thd, eq_func, selectivity);
               }
               cur_filter = static_cast<float>(selectivity);
             }
@@ -7939,7 +7939,7 @@ Item *Item_func_eq::equality_substitution_transformer(uchar *arg) {
   return this;
 }
 
-float Item_func_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
+float Item_func_eq::get_filtering_effect(THD &thd, table_map filter_for_table,
                                          table_map read_tables,
                                          const MY_BITMAP *fields_to_ignore,
                                          double rows_in_table) {
@@ -7953,7 +7953,7 @@ float Item_func_eq::get_filtering_effect(THD *thd, table_map filter_for_table,
 
   if (!fld) return COND_FILTER_ALLPASS;
 
-  return GetEqualSelectivity(*thd, this, *fld, rows_in_table);
+  return GetEqualSelectivity(thd, this, *fld, rows_in_table);
 }
 
 bool Item_func_any_value::aggregate_check_group(uchar *arg) {

@@ -518,7 +518,7 @@ double EstimateSelectivity(THD &thd, Item *condition,
   my_bitmap_map bitbuf[bitmap_buffer_size(MAX_FIELDS) / sizeof(my_bitmap_map)];
   bitmap_init(&empty, bitbuf, MAX_FIELDS);
   double selectivity = condition->get_filtering_effect(
-      &thd, this_table, used_tables & ~this_table,
+      thd, this_table, used_tables & ~this_table,
       /*fields_to_ignore=*/&empty,
       /*rows_in_table=*/1000.0);
 
