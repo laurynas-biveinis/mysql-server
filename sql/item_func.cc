@@ -431,7 +431,7 @@ bool Item_func::fix_fields(THD *thd, Item **) {
     }
   }
 
-  if (resolve_type(thd) || thd->is_error())  // Some impls still not error-safe
+  if (resolve_type(*thd) || thd->is_error())  // Some impls still not error-safe
     return true;
   fixed = true;
   return false;
@@ -1251,7 +1251,7 @@ static bool substitute_gc_expression(Item **expr, Item **value,
   thd.change_item_tree(expr, item_field);
 
   // Adjust the predicate.
-  return predicate->resolve_type(&thd);
+  return predicate->resolve_type(thd);
 }
 
 /**
@@ -1519,7 +1519,7 @@ bool Item_func_connection_id::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_connection_id::resolve_type(THD *thd) {
+bool Item_func_connection_id::resolve_type(THD &thd) {
   if (Item_int_func::resolve_type(thd)) return true;
   unsigned_flag = true;
   return false;
@@ -1690,7 +1690,7 @@ void unsupported_json_comparison(size_t arg_count, Item **args,
   }
 }
 
-bool Item_func_numhybrid::resolve_type(THD *thd) {
+bool Item_func_numhybrid::resolve_type(THD &thd) {
   assert(arg_count == 1 || arg_count == 2);
   /*
     If no arguments have type information, return and trust
@@ -1706,12 +1706,12 @@ bool Item_func_numhybrid::resolve_type(THD *thd) {
       return false;
 
     if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
-      if (args[0]->propagate_type(thd, Type_properties(*args[1]))) return true;
+      if (args[0]->propagate_type(&thd, Type_properties(*args[1]))) return true;
     } else if (args[1]->data_type() == MYSQL_TYPE_INVALID) {
-      if (args[1]->propagate_type(thd, Type_properties(*args[0]))) return true;
+      if (args[1]->propagate_type(&thd, Type_properties(*args[0]))) return true;
     }
   }
-  if (resolve_type_inner(thd)) return true;
+  if (resolve_type_inner(&thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
 
@@ -1941,10 +1941,10 @@ void Item_typecast_signed::print(const THD *thd, String *str,
   str->append(STRING_WITH_LEN(" as signed)"));
 }
 
-bool Item_typecast_signed::resolve_type(THD *thd) {
+bool Item_typecast_signed::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
-  return args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, false, true);
+  return args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, false, true);
 }
 
 static bool val_int_from_str(Item *item, bool unsigned_flag, longlong *value) {
@@ -1998,10 +1998,10 @@ void Item_typecast_unsigned::print(const THD *thd, String *str,
   str->append(STRING_WITH_LEN(" as unsigned)"));
 }
 
-bool Item_typecast_unsigned::resolve_type(THD *thd) {
+bool Item_typecast_unsigned::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
-  return args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, false, true);
+  return args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, false, true);
 }
 
 longlong Item_typecast_unsigned::val_int() {
@@ -2284,9 +2284,9 @@ void Item_func_additive_op::result_precision() {
   subtraction of UNSIGNED BIGINT/DECIMAL to return negative values.
 */
 
-bool Item_func_minus::resolve_type(THD *thd) {
+bool Item_func_minus::resolve_type(THD &thd) {
   if (Item_num_op::resolve_type(thd)) return true;
-  if (unsigned_flag && (thd->variables.sql_mode & MODE_NO_UNSIGNED_SUBTRACTION))
+  if (unsigned_flag && (thd.variables.sql_mode & MODE_NO_UNSIGNED_SUBTRACTION))
     unsigned_flag = false;
   return false;
 }
@@ -2576,9 +2576,9 @@ void Item_func_div_int::result_precision() {
       my_decimal_precision_to_length_no_truncation(precision, 0, unsigned_flag);
 }
 
-bool Item_func_div::resolve_type(THD *thd) {
+bool Item_func_div::resolve_type(THD &thd) {
   DBUG_TRACE;
-  m_prec_increment = thd->variables.div_precincrement;
+  m_prec_increment = thd.variables.div_precincrement;
   if (Item_num_op::resolve_type(thd)) return true;
 
   switch (hybrid_type) {
@@ -2672,10 +2672,10 @@ longlong Item_func_div_base::int_op() {
   return check_integer_overflow(res, !res_negative);
 }
 
-bool Item_func_div_int::resolve_type(THD *thd) {
+bool Item_func_div_int::resolve_type(THD &thd) {
   // Integer division forces result to be integer, so force arguments
   // that are parameters to be integer as well.
-  if (param_type_uses_non_param(*thd, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_uses_non_param(thd, MYSQL_TYPE_LONGLONG)) return true;
 
   if (Item_func_div_base::resolve_type(thd)) return true;
   set_nullable(true);  // division by zero
@@ -2777,7 +2777,7 @@ void Item_func_mod::result_precision() {
   }
 }
 
-bool Item_func_mod::resolve_type(THD *thd) {
+bool Item_func_mod::resolve_type(THD &thd) {
   if (Item_num_op::resolve_type(thd)) return true;
   set_nullable(true);
   unsigned_flag = args[0]->unsigned_flag;
@@ -2822,7 +2822,7 @@ void Item_func_neg::fix_num_length_and_dec() {
   if (max_length == 1) max_length++;
 }
 
-bool Item_func_neg::resolve_type(THD *thd) {
+bool Item_func_neg::resolve_type(THD &thd) {
   DBUG_TRACE;
   if (Item_func_num1::resolve_type(thd)) return true;
   /*
@@ -2832,7 +2832,7 @@ bool Item_func_neg::resolve_type(THD *thd) {
     Item_int or Item_real due to existence of Item_param.
   */
   if (hybrid_type == INT_RESULT && args[0]->const_item() &&
-      args[0]->may_eval_const_item(thd)) {
+      args[0]->may_eval_const_item(&thd)) {
     const longlong val = args[0]->val_int();
     if ((ulonglong)val >= (ulonglong)LLONG_MIN &&
         ((ulonglong)val != (ulonglong)LLONG_MIN ||
@@ -2877,14 +2877,14 @@ my_decimal *Item_func_abs::decimal_op(my_decimal *decimal_value) {
   return nullptr;
 }
 
-bool Item_func_abs::resolve_type(THD *thd) {
+bool Item_func_abs::resolve_type(THD &thd) {
   if (Item_func_num1::resolve_type(thd)) return true;
   unsigned_flag = args[0]->unsigned_flag;
   return false;
 }
 
-bool Item_dec_func::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
+bool Item_dec_func::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
   decimals = DECIMAL_NOT_SPECIFIED;
   max_length = float_length(decimals);
   set_nullable(true);
@@ -3045,21 +3045,21 @@ double Item_func_cot::val_real() {
 
 // Bitwise functions
 
-bool Item_func_bit::resolve_type(THD *thd) {
+bool Item_func_bit::resolve_type(THD &thd) {
   const bool second_arg = binary_result_requires_binary_second_arg();
   /*
     In ?&?, we assume varbinary; if integer is provided we'll re-prepare.
     To force var*binary*, we temporarily change the charset:
   */
-  const CHARSET_INFO *save_cs = thd->variables.collation_connection;
-  thd->variables.collation_connection = &my_charset_bin;
+  const CHARSET_INFO *save_cs = thd.variables.collation_connection;
+  thd.variables.collation_connection = &my_charset_bin;
   if (second_arg) {
-    if (param_type_uses_non_param(*thd)) return true;
+    if (param_type_uses_non_param(thd)) return true;
   } else {
-    if (param_type_is_default(thd, 0, 1)) return true;
-    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   }
-  thd->variables.collation_connection = save_cs;
+  thd.variables.collation_connection = save_cs;
   if (bit_func_returns_binary(args[0], second_arg ? args[1] : nullptr)) {
     hybrid_type = STRING_RESULT;
     set_data_type_string(
@@ -3511,9 +3511,9 @@ my_decimal *Item_func_floor::decimal_op(my_decimal *decimal_value) {
   return nullptr;
 }
 
-bool Item_func_round::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_round::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
 
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3538,7 +3538,7 @@ bool Item_func_round::resolve_type(THD *thd) {
         Also make sure that precision is greater than zero.
       */
       longlong val1;
-      if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+      if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
         val1 = args[1]->val_int();
         if ((null_value = args[1]->is_null())) {
           val1 = 0;
@@ -3743,8 +3743,8 @@ void Item_func_rand::seed_random(Item *arg) {
              (uint32)(tmp * 0x10000001L));
 }
 
-bool Item_func_rand::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
+bool Item_func_rand::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
   if (Item_real_func::resolve_type(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3814,8 +3814,8 @@ double Item_func_rand::val_real() {
   return my_rnd(rand);
 }
 
-bool Item_func_sign::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+bool Item_func_sign::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   if (Item_int_func::resolve_type(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3829,8 +3829,8 @@ longlong Item_func_sign::val_int() {
   return value < 0.0 ? -1 : (value > 0 ? 1 : 0);
 }
 
-bool Item_func_units::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+bool Item_func_units::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   decimals = DECIMAL_NOT_SPECIFIED;
   max_length = float_length(decimals);
   if (reject_geometry_args()) return true;
@@ -3845,7 +3845,7 @@ double Item_func_units::val_real() {
   return check_float_overflow(value * mul + add);
 }
 
-bool Item_func_min_max::resolve_type(THD *thd) {
+bool Item_func_min_max::resolve_type(THD &thd) {
   // If no arguments have type, type of this operator cannot be determined yet
   uint i;
   for (i = 0; i < arg_count; i++) {
@@ -3853,7 +3853,7 @@ bool Item_func_min_max::resolve_type(THD *thd) {
   }
   if (i == arg_count) return false;
 
-  if (resolve_type_inner(thd)) return true;
+  if (resolve_type_inner(&thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
   return false;
@@ -4338,12 +4338,12 @@ longlong Item_func_coercibility::val_int() {
   return (longlong)args[0]->collation.derivation;
 }
 
-bool Item_func_locate::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 2)) return true;
-  if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_locate::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 2)) return true;
+  if (param_type_is_default(&thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
   max_length = MY_INT32_NUM_DECIMAL_DIGITS;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(*thd, collation, args + 1, 1)) return true;
+  if (simplify_string_args(thd, collation, args + 1, 1)) return true;
   return false;
 }
 
@@ -4454,7 +4454,7 @@ longlong Item_func_field::val_int() {
   return 0;
 }
 
-bool Item_func_field::resolve_type(THD *thd) {
+bool Item_func_field::resolve_type(THD &thd) {
   if (Item_int_func::resolve_type(thd)) return true;
   set_nullable(false);
   max_length = 3;
@@ -4463,7 +4463,7 @@ bool Item_func_field::resolve_type(THD *thd) {
     cmp_type = item_cmp_type(cmp_type, args[i]->result_type());
   if (cmp_type == STRING_RESULT) {
     if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-    if (simplify_string_args(*thd, collation, args + 1, arg_count - 1))
+    if (simplify_string_args(thd, collation, args + 1, arg_count - 1))
       return true;
   }
   return false;
@@ -4503,21 +4503,21 @@ longlong Item_func_ord::val_int() {
 /* Returns number of found type >= 1 or 0 if not found */
 /* This optimizes searching in enums to bit testing! */
 
-bool Item_func_find_in_set::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_find_in_set::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   max_length = 3;  // 1-999
 
   if (agg_arg_charsets_for_comparison(cmp_collation, args, 2)) {
     return true;
   }
   if (args[0]->const_item() && args[1]->type() == FIELD_ITEM &&
-      args[0]->may_eval_const_item(thd)) {
+      args[0]->may_eval_const_item(&thd)) {
     Field *field = down_cast<Item_field *>(args[1])->field;
     // Bail during CREATE TABLE/INDEX so we don't look for absent typelib.
     if (field->is_wrapper_field()) return false;
     if (field->real_type() == MYSQL_TYPE_SET) {
       String *find = args[0]->val_str(&value);
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       if (find != nullptr) {
         // find is not NULL pointer so args[0] is not a null-value
         assert(!args[0]->null_value);
@@ -4805,7 +4805,7 @@ bool udf_handler::fix_fields(THD *thd, Item_result_field *func, uint arg_count,
     }
   }
 
-  if (func->resolve_type(thd)) return true;
+  if (func->resolve_type(*thd)) return true;
 
   /*
     Calculation of constness and non-deterministic property of a UDF is done
@@ -5255,7 +5255,7 @@ String *Item_func_udf_decimal::val_str(String *str) {
   return str;
 }
 
-bool Item_func_udf_decimal::resolve_type(THD *) {
+bool Item_func_udf_decimal::resolve_type(THD &) {
   set_data_type(MYSQL_TYPE_NEWDECIMAL);
   fix_num_length_and_dec();
   return false;
@@ -5263,7 +5263,7 @@ bool Item_func_udf_decimal::resolve_type(THD *) {
 
 /* Default max_length is max argument length */
 
-bool Item_func_udf_str::resolve_type(THD *) {
+bool Item_func_udf_str::resolve_type(THD &) {
   uint result_length = 0;
   for (uint i = 0; i < arg_count; i++)
     result_length = max(result_length, args[i]->max_length);
@@ -6179,7 +6179,7 @@ bool Item_func_set_user_var::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_func_set_user_var::resolve_type(THD *thd) {
+bool Item_func_set_user_var::resolve_type(THD &thd) {
   if (Item_var_func::resolve_type(thd)) return true;
   set_nullable(args[0]->is_nullable());
   collation.set(DERIVATION_IMPLICIT);
@@ -7004,7 +7004,7 @@ static int get_var_with_binlog(THD &thd, enum_sql_command sql_command,
   return 0;
 }
 
-bool Item_func_get_user_var::resolve_type(THD *thd) {
+bool Item_func_get_user_var::resolve_type(THD &thd) {
   set_nullable(true);
 
   /*
@@ -7019,11 +7019,11 @@ bool Item_func_get_user_var::resolve_type(THD *thd) {
     tests.
   */
   used_tables_cache =
-      thd->lex->locate_var_assignment(name) ? RAND_TABLE_BIT : INNER_TABLE_BIT;
+      thd.lex->locate_var_assignment(name) ? RAND_TABLE_BIT : INNER_TABLE_BIT;
 
-  mysql_mutex_lock(&thd->LOCK_thd_data);
-  var_entry = get_variable(*thd, name, nullptr);
-  mysql_mutex_unlock(&thd->LOCK_thd_data);
+  mysql_mutex_lock(&thd.LOCK_thd_data);
+  var_entry = get_variable(thd, name, nullptr);
+  mysql_mutex_unlock(&thd.LOCK_thd_data);
 
   if (var_entry != nullptr) {
     // Variable exists - assign type information from the entry.
@@ -7264,7 +7264,7 @@ Item_func_get_system_var::Item_func_get_system_var(
   assert(scope != OPT_DEFAULT);
 }
 
-bool Item_func_get_system_var::resolve_type(THD *) {
+bool Item_func_get_system_var::resolve_type(THD &) {
   set_nullable(true);
 
   switch (var_tracker.cached_show_type()) {
@@ -8408,7 +8408,7 @@ bool Item_func_sp::init_result_field(THD &thd) {
   @note called from Item::fix_fields.
 */
 
-bool Item_func_sp::resolve_type(THD *) {
+bool Item_func_sp::resolve_type(THD &) {
   DBUG_TRACE;
 
   assert(sp_result_field);

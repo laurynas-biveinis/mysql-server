@@ -507,8 +507,8 @@ uint64_t Item_sum::hash() {
   return hash;
 }
 
-bool Item_sum::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_sum::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
 
   set_nullable(true);
   null_value = true;
@@ -1507,7 +1507,7 @@ bool Item_sum_num::fix_fields(THD *thd, Item **ref) {
   // Set this value before calling resolve_type()
   null_value = true;
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (check_sum_func(*thd, ref)) return true;
 
@@ -1530,7 +1530,7 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
       return true;
   }
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   assert(!thd->is_error());
 
@@ -1540,13 +1540,13 @@ bool Item_sum_bit::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_sum_bit::resolve_type(THD *thd) {
+bool Item_sum_bit::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
 
   // Assume varbinary; if integer is provided then re-prepare.
   if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
     if (args[0]->propagate_type(
-            thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
+            &thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
       return true;
     // avoid length-too-big error further down
     args[0]->max_length = (CONVERT_IF_BIGGER_TO_BLOB - 1);
@@ -1584,7 +1584,7 @@ bool Item_sum_bit::resolve_type(THD *thd) {
   }
 
   if (m_window != nullptr && !m_is_xor) {
-    m_digit_cnt = new (thd->mem_root) ulonglong[m_digit_cnt_card];
+    m_digit_cnt = new (thd.mem_root) ulonglong[m_digit_cnt_card];
     if (m_digit_cnt == nullptr) return true;
     std::memset(m_digit_cnt, 0, m_digit_cnt_card * sizeof(ulonglong));
   }
@@ -1842,7 +1842,7 @@ bool Item_sum_hybrid::fix_fields(THD *thd, Item **ref) {
   set_nullable(true);
   result_field = nullptr;
   null_value = true;
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   set_data_type_from_item(item->real_item());
 
@@ -1954,9 +1954,9 @@ void Item_sum_sum::clear() {
 
 void Item_sum_sum::no_rows_in_result() { clear(); }
 
-bool Item_sum_sum::resolve_type(THD *thd) {
+bool Item_sum_sum::resolve_type(THD &thd) {
   DBUG_TRACE;
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   if (reject_vector_args()) return true;
   if (reject_geometry_args()) return true;
 
@@ -2303,12 +2303,12 @@ void Item_sum_count::cleanup() {
   Item_sum_int::cleanup();
 }
 
-bool Item_sum_avg::resolve_type(THD *thd) {
+bool Item_sum_avg::resolve_type(THD &thd) {
   if (Item_sum_sum::resolve_type(thd)) return true;
 
   set_nullable(true);
   null_value = true;
-  prec_increment = thd->variables.div_precincrement;
+  prec_increment = thd.variables.div_precincrement;
   if (hybrid_type == DECIMAL_RESULT) {
     const int precision = min<uint>(
         args[0]->decimal_precision() + prec_increment, DECIMAL_MAX_PRECISION);
@@ -2692,9 +2692,9 @@ bool Item_sum_variance::check_wf_semantics1(THD *thd, Query_block *select,
   return result;
 }
 
-bool Item_sum_variance::resolve_type(THD *thd) {
+bool Item_sum_variance::resolve_type(THD &thd) {
   DBUG_TRACE;
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
   set_nullable(true);
   null_value = true;
 
@@ -4126,7 +4126,7 @@ my_decimal *Item_sum_udf_int::val_decimal(my_decimal *dec) {
 
 /** Default max_length is max argument length. */
 
-bool Item_sum_udf_str::resolve_type(THD *) {
+bool Item_sum_udf_str::resolve_type(THD &) {
   set_data_type(MYSQL_TYPE_VARCHAR);
   max_length = 0;
   for (uint i = 0; i < arg_count; i++)
@@ -4896,7 +4896,7 @@ bool Item_non_framing_wf::fix_fields(THD *thd, Item **items) {
       return true;
   }
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (check_sum_func(*thd, items)) return true;
 
@@ -5277,10 +5277,10 @@ bool Item_first_last_value::check_wf_semantics1(
   return false;
 }
 
-bool Item_first_last_value::resolve_type(THD *thd) {
+bool Item_first_last_value::resolve_type(THD &thd) {
   set_nullable(true);  // if empty frame, notwithstanding nullability of arg
   null_value = true;
-  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_from_item(args[0]);
   m_hybrid_type = args[0]->result_type();
@@ -5297,7 +5297,7 @@ bool Item_first_last_value::fix_fields(THD *thd, Item **items) {
       args[0]->check_cols(1))
     return true;
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (setup_first_last()) return true;
 
@@ -5443,10 +5443,10 @@ String *Item_first_last_value::val_str(String *str) {
   return retval;
 }
 
-bool Item_nth_value::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
+bool Item_nth_value::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
-  if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
+  if (args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true)) return true;
 
   set_nullable(true);
 
@@ -5487,7 +5487,7 @@ bool Item_nth_value::fix_fields(THD *thd, Item **items) {
 
   result_field = nullptr;
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (setup_nth()) return true;
 
@@ -5666,7 +5666,7 @@ bool Item_nth_value::val_json(Json_wrapper *jw) {
   return retval;
 }
 
-bool Item_lead_lag::resolve_type(THD *thd) {
+bool Item_lead_lag::resolve_type(THD &thd) {
   /*
     If we have default, check type compatibility of default_value to the main
     expression. Modeled on IFNULL, i.e. what's done for
@@ -5689,7 +5689,7 @@ bool Item_lead_lag::resolve_type(THD *thd) {
   }
 
   if (reject_vector_args()) return true;
-  if (param_type_uses_non_param(*thd)) return true;
+  if (param_type_uses_non_param(thd)) return true;
 
   if (aggregate_type(func_name(), args, arg_count)) return true;
 
@@ -5711,7 +5711,7 @@ bool Item_lead_lag::resolve_type(THD *thd) {
     In SQL2015, offset has to be a numeric literal.
     We allow a dynamic parameter too.
   */
-  if (arg_count > 1 && args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true))
+  if (arg_count > 1 && args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true))
     return true;
   return false;
 }
@@ -5996,7 +5996,7 @@ bool Item_sum_json::fix_fields(THD *thd, Item **ref) {
       return true;
   }
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (check_sum_func(*thd, ref)) return true;
 
@@ -6754,7 +6754,7 @@ bool Item_sum_collect::fix_fields(THD *thd, Item **ref) {
       args[0]->check_cols(1))
     return true;
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if (check_sum_func(*thd, ref)) return true;
 

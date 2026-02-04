@@ -1044,8 +1044,8 @@ bool get_json_wrapper(Item **args, uint arg_idx, String *str,
   return false;
 }
 
-bool Item_func_json_type::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
+bool Item_func_json_type::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_JSON)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
   m_value.set_charset(&my_charset_utf8mb4_bin);
@@ -1756,12 +1756,12 @@ bool Item_func_json_extract::eq(const Item *item) const {
   return true;
 }
 
-bool Item_func_modify_json_in_path::resolve_type(THD *thd) {
+bool Item_func_modify_json_in_path::resolve_type(THD &thd) {
   if (Item_json_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_JSON)) return true;
-  if (param_type_is_default(thd, 1, -1, 2, MYSQL_TYPE_VARCHAR)) return true;
-  if (param_type_is_default(thd, 2, -1, 2, MYSQL_TYPE_JSON)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_JSON)) return true;
+  if (param_type_is_default(&thd, 1, -1, 2, MYSQL_TYPE_VARCHAR)) return true;
+  if (param_type_is_default(&thd, 2, -1, 2, MYSQL_TYPE_JSON)) return true;
   for (uint i = 2; i < arg_count; i += 2) {
     args[i]->mark_json_as_scalar();
   }
@@ -2488,17 +2488,17 @@ Item_func_json_duality_object::Item_func_json_duality_object(
   m_table_tags = static_cast<jdv::Duality_view_tags>(table_tags);
 }
 
-bool Item_func_json_duality_object::resolve_type(THD *thd) {
+bool Item_func_json_duality_object::resolve_type(THD &thd) {
   if (super::resolve_type(thd)) return true;
 
   // Set m_inject_object_hash only in the first JDO instance of JSON duality
   // view.
   Query_expression *master_query_expression =
-      thd->lex->current_query_block()->master_query_expression();
+      thd.lex->current_query_block()->master_query_expression();
   Table_ref *tr = master_query_expression->derived_table;
   if (tr != nullptr && tr->is_view() && tr->is_json_duality_view()) {
     m_inject_object_hash = true;
-    set_json_arrayagg_keys(thd);
+    set_json_arrayagg_keys(&thd);
   }
   return false;
 }
@@ -3760,7 +3760,7 @@ void Item_func_array_cast::add_json_info(Json_object *obj) {
                                   cast_type_str.ptr(), cast_type_str.length()));
 }
 
-bool Item_func_array_cast::resolve_type(THD *) {
+bool Item_func_array_cast::resolve_type(THD &) {
   if (reject_vector_args()) return true;
   set_nullable(true);
   return false;
@@ -4233,7 +4233,7 @@ Json_on_response_type Item_func_json_value::on_error_response_type() const {
   return m_on_error;
 }
 
-bool Item_func_json_value::resolve_type(THD *) {
+bool Item_func_json_value::resolve_type(THD &) {
   // The path must be a character literal, so it's never NULL.
   assert(!args[1]->is_nullable());
   // The DEFAULT values are character literals, so they are never NULL if they

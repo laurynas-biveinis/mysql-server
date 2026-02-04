@@ -335,7 +335,7 @@ class Item_bool_func : public Item_int_func {
 
  public:
   bool is_bool_func() const override { return true; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     max_length = 1;
     return Item_int_func::resolve_type(thd);
   }
@@ -433,7 +433,7 @@ class Item_func_truth final : public Item_bool_func {
 
  public:
   longlong val_int() override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   Item *truth_transformer(THD *, Bool_test test) override {
@@ -682,7 +682,7 @@ class Item_bool_func2 : public Item_bool_func {
   }
 
  public:
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   /// Sets up a comparator of the correct type based on the type of the
   /// function's arguments. Also sets up caches to hold constant values
   /// converted to the type expected by the comparator. See
@@ -1185,7 +1185,7 @@ class Item_func_equal final : public Item_eq_base {
   }
   longlong val_int() override;
   uint64_t hash() override { return Item_func::hash(true); }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum Functype functype() const override { return EQUAL_FUNC; }
   enum Functype rev_functype() const override { return EQUAL_FUNC; }
   cond_result eq_cmp_result() const override { return COND_TRUE; }
@@ -1404,7 +1404,7 @@ class Item_func_between final : public Item_func_opt_neg {
   bool fix_fields(THD *, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
@@ -1447,7 +1447,7 @@ class Item_func_strcmp final : public Item_bool_func2 {
   }
   // We derive (indirectly) from Item_bool_func, but this is not a true boolean.
   // Override length and unsigned_flag set by set_data_type_bool().
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_bool_func2::resolve_type(thd)) return true;
     fix_char_length(2);  // returns "1" or "0" or "-1"
     unsigned_flag = false;
@@ -1479,7 +1479,7 @@ class Item_func_interval final : public Item_int_func {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
   longlong val_int() override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "interval"; }
   uint decimal_precision() const override { return 2; }
   void print(const THD *thd, String *str,
@@ -1527,7 +1527,7 @@ class Item_func_coalesce : public Item_func_numhybrid {
   bool time_op(Time_val *time) override;
   bool datetime_op(Datetime_val *dt, my_time_flags_t flags) override;
   my_decimal *decimal_op(my_decimal *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool resolve_type_inner(THD *thd) override;
   void set_numeric_type() override {}
   enum Item_result result_type() const override { return hybrid_type; }
@@ -1596,7 +1596,7 @@ class Item_func_if final : public Item_func {
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool resolve_type_inner(THD *thd) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
@@ -1628,7 +1628,7 @@ class Item_bool_if final : public Item_bool_func {
     null_value = result ? false : val->null_value;
     return result;
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     assert(args[1]->const_item() && args[2]->const_item());
     return false;
   }
@@ -1653,7 +1653,7 @@ class Item_func_nullif final : public Item_bool_func2 {
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool resolve_type_inner(THD *thd) override;
   TYPELIB *get_typelib() const override;
   const char *func_name() const override { return "nullif"; }
@@ -2157,7 +2157,7 @@ class Item_func_case final : public Item_func {
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_VARCHAR;
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool resolve_type_inner(THD *thd) override;
   TYPELIB *get_typelib() const override;
   enum Item_result result_type() const override { return cached_result_type; }
@@ -2226,7 +2226,7 @@ class Item_func_in final : public Item_func_opt_neg {
   bool fix_fields(THD *, Item **) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void update_used_tables() override;
   uint decimal_precision() const override { return 1; }
 
@@ -2401,7 +2401,7 @@ class Item_func_isnull : public Item_bool_func {
   }
   longlong val_int() override;
   enum Functype functype() const override { return ISNULL_FUNC; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "isnull"; }
   /* Optimize case of not_null_column IS NULL */
   void update_used_tables() override;
@@ -2437,7 +2437,7 @@ class Item_is_not_null_test final : public Item_func_isnull {
   enum Functype functype() const override { return ISNOTNULLTEST_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "<is_not_null_test>"; }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   void update_used_tables() override;
   /**
     We add RAND_TABLE_BIT to prevent moving this item from HAVING to WHERE.
@@ -2462,7 +2462,7 @@ class Item_func_isnotnull final : public Item_bool_func {
 
   longlong val_int() override;
   enum Functype functype() const override { return ISNOTNULL_FUNC; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     set_nullable(false);
     return Item_bool_func::resolve_type(thd);
   }
@@ -2513,7 +2513,7 @@ class Item_func_like final : public Item_bool_func2 {
   cond_result eq_cmp_result() const override { return COND_OK; }
   const char *func_name() const override { return "like"; }
   bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void cleanup() override;
   Item *replace_scalar_subquery(uchar *) override;
   // Overridden because Item_bool_func2::print() doesn't print the ESCAPE
@@ -2823,7 +2823,7 @@ class Item_multi_eq final : public Item_bool_func {
   FieldProxy get_fields() { return FieldProxy(this); }
   ConstFieldProxy get_fields() const { return ConstFieldProxy(this); }
 
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool fix_fields(THD *thd, Item **ref) override;
   void update_used_tables() override;
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;

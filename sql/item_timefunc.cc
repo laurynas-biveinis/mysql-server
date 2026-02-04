@@ -1097,7 +1097,7 @@ uint64_t Item_time_literal::hash() {
   return m_hash;
 }
 
-bool Item_func_at_time_zone::resolve_type(THD *thd) {
+bool Item_func_at_time_zone::resolve_type(THD &thd) {
   if (check_type()) return true;
 
   if (strcmp(specifier_string(), "+00:00") != 0 &&
@@ -1106,7 +1106,7 @@ bool Item_func_at_time_zone::resolve_type(THD *thd) {
     return true;
   }
 
-  return set_time_zone(*thd);
+  return set_time_zone(thd);
 }
 
 void Item_func_at_time_zone::print(const THD *thd, String *str,
@@ -1170,9 +1170,9 @@ bool Item_func_at_time_zone::check_type() const {
   return true;
 }
 
-bool Item_func_period_add::resolve_type(THD *thd) {
+bool Item_func_period_add::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  return param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG);
+  return param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG);
 }
 
 longlong Item_func_period_add::val_int() {
@@ -1189,9 +1189,9 @@ longlong Item_func_period_add::val_int() {
   return convert_month_to_period(convert_period_to_month(period) + months);
 }
 
-bool Item_func_period_diff::resolve_type(THD *thd) {
+bool Item_func_period_diff::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  return param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG);
+  return param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG);
 }
 
 longlong Item_func_period_diff::val_int() {
@@ -1209,8 +1209,8 @@ longlong Item_func_period_diff::val_int() {
          static_cast<longlong>(convert_period_to_month(period2));
 }
 
-bool Item_func_to_days::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_to_days::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // The maximum string length returned by TO_DAYS is 7, as its range is
   // [0000-01-01, 9999-12-31] -> [0, 3652424]. Set the maximum length to one
@@ -1253,8 +1253,8 @@ longlong Item_func_to_seconds::val_int_endpoint(bool, bool *) {
   return seconds;
 }
 
-bool Item_func_to_seconds::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_to_seconds::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
   return false;
@@ -1352,8 +1352,8 @@ longlong Item_func_to_days::val_int_endpoint(bool left_endp, bool *incl_endp) {
   return res;
 }
 
-bool Item_func_dayofyear::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_dayofyear::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [1, 366], so max three digits. Add one to the
   // character length for the sign.
@@ -1371,8 +1371,8 @@ longlong Item_func_dayofyear::val_int() {
          calc_daynr(dt.year, 1, 1) + 1;
 }
 
-bool Item_func_dayofmonth::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_dayofmonth::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [0, 31], so max two digits. Add one to the
   // character length for the sign.
@@ -1546,8 +1546,8 @@ static bool eval_temporal(Item *item, my_time_flags_t flags,
   return false;
 }
 
-bool Item_func_month::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_month::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Returns a value in the range [1, 12], so max two digits. Add one to the
   // character length for the sign.
@@ -1563,12 +1563,12 @@ longlong Item_func_month::val_int() {
   return val_arg0_datetime(&dt, TIME_FUZZY_DATE) ? 0 : (longlong)dt.month;
 }
 
-bool Item_func_monthname::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_monthname::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   const uint32 repertoire = my_charset_repertoire(cs);
-  locale = thd->variables.lc_time_names;
+  locale = thd.variables.lc_time_names;
   collation.set(cs, DERIVATION_COERCIBLE, repertoire);
   set_data_type_string(locale->max_month_name_length);
   set_nullable(true);
@@ -1590,8 +1590,8 @@ String *Item_func_monthname::val_str(String *str) {
   return str;
 }
 
-bool Item_func_quarter::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_quarter::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Always one digit [1, 4]. Add one character for the sign.
   fix_char_length(2);
@@ -1611,8 +1611,8 @@ longlong Item_func_quarter::val_int() {
   return (longlong)((dt.month + 2) / 3);
 }
 
-bool Item_func_hour::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_hour::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to three digits (TIME_MAX_HOUR == 838). Add one for the sign.
   fix_char_length(4);
@@ -1627,8 +1627,8 @@ longlong Item_func_hour::val_int() {
   return val_arg0_time(&time) ? 0 : time.hour();
 }
 
-bool Item_func_minute::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_minute::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to two digits [0, 59]. Add one for the sign.
   fix_char_length(3);
@@ -1643,8 +1643,8 @@ longlong Item_func_minute::val_int() {
   return val_arg0_time(&time) ? 0 : time.minute();
 }
 
-bool Item_func_second::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_second::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Can have up to two digits [0, 59]. Add one for the sign.
   fix_char_length(3);
@@ -1679,9 +1679,9 @@ bool Item_func_week::do_itemize(Parse_context *pc, Item **res) {
   return super::do_itemize(pc, res);
 }
 
-bool Item_func_week::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_week::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   // Can have up to two digits [0, 53] (0 when using WEEK_YEAR, otherwise [1,
   // 53]). Add one for the sign.
@@ -1730,9 +1730,9 @@ longlong Item_func_week::val_int() {
   return (longlong)calc_week(dt, week_mode((uint)args[1]->val_int()), &year);
 }
 
-bool Item_func_yearweek::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_yearweek::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   // Returns six digits (YYYYWW). Add one character for the sign.
   fix_char_length(7);
@@ -1751,8 +1751,8 @@ longlong Item_func_yearweek::val_int() {
   return week + year * 100;
 }
 
-bool Item_func_weekday::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_weekday::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   // Always one digit (either [0, 6] or [1, 7], depending on whether it's called
   // as WEEKDAY or DAYOFWEEK). Add one character for the sign.
@@ -1772,12 +1772,12 @@ longlong Item_func_weekday::val_int() {
          odbc_type;
 }
 
-bool Item_func_dayname::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_dayname::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   const uint32 repertoire = my_charset_repertoire(cs);
-  locale = thd->variables.lc_time_names;
+  locale = thd.variables.lc_time_names;
   collation.set(cs, DERIVATION_COERCIBLE, repertoire);
   set_data_type_string(locale->max_day_name_length);
   set_nullable(true);
@@ -1798,8 +1798,8 @@ String *Item_func_dayname::val_str(String *str) {
   return str;
 }
 
-bool Item_func_year::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_year::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_data_type_year();
   set_nullable(true);
@@ -1812,10 +1812,10 @@ longlong Item_func_year::val_int() {
   return val_arg0_datetime(&dt, TIME_FUZZY_DATE) ? 0 : (longlong)dt.year;
 }
 
-bool Item_typecast_year::resolve_type(THD *thd) {
+bool Item_typecast_year::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
-  if (args[0]->propagate_type(thd, MYSQL_TYPE_YEAR, false, true)) return true;
+  if (args[0]->propagate_type(&thd, MYSQL_TYPE_YEAR, false, true)) return true;
   assert(decimal_precision() == 4);
   set_nullable(true);
   return false;
@@ -2012,8 +2012,8 @@ longlong Item_func_unix_timestamp::val_int_endpoint(bool, bool *) {
   return val_timeval(&tm) ? 0 : tm.m_tv_sec;
 }
 
-bool Item_func_time_to_sec::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_TIME)) return true;
+bool Item_func_time_to_sec::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_TIME)) return true;
   if (reject_vector_args()) return true;
   fix_char_length(10);
   set_nullable(true);
@@ -2270,7 +2270,7 @@ bool Item_func_curdate::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_curdate::resolve_type(THD *thd) {
+bool Item_func_curdate::resolve_type(THD &thd) {
   if (Item_date_func::resolve_type(thd)) return true;
   return false;
 }
@@ -2320,7 +2320,7 @@ bool Item_func_curtime::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_curtime::resolve_type(THD *) {
+bool Item_func_curtime::resolve_type(THD &) {
   if (check_precision()) return true;
 
   set_data_type_time(decimals);
@@ -2352,7 +2352,7 @@ Time_zone *Item_func_curtime_utc::time_zone() { return my_tz_UTC; }
 
 /* NOW() and UTC_TIMESTAMP () */
 
-bool Item_func_now::resolve_type(THD *) {
+bool Item_func_now::resolve_type(THD &) {
   if (check_precision()) return true;
 
   set_data_type_datetime(decimals);
@@ -2439,7 +2439,7 @@ bool Item_func_sysdate_local::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return false;
 }
 
-bool Item_func_sysdate_local::resolve_type(THD *) {
+bool Item_func_sysdate_local::resolve_type(THD &) {
   if (check_precision()) return true;
   set_data_type_datetime(decimals);
   return false;
@@ -2466,9 +2466,9 @@ bool Item_func_sec_to_time::val_time(Time_val *time) {
   return false;
 }
 
-bool Item_func_date_format::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
-  if (param_type_is_default(thd, 1, 2)) return true;
+bool Item_func_date_format::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+  if (param_type_is_default(&thd, 1, 2)) return true;
   if (reject_vector_args()) return true;
   /*
     Must use this_item() in case it's a local SP variable
@@ -2476,9 +2476,9 @@ bool Item_func_date_format::resolve_type(THD *thd) {
   */
   Item *arg1 = args[1]->this_item();
   uint32 char_length;
-  const CHARSET_INFO *cs = thd->variables.collation_connection;
+  const CHARSET_INFO *cs = thd.variables.collation_connection;
   uint32 repertoire = arg1->collation.repertoire;
-  if (!thd->variables.lc_time_names->is_ascii)
+  if (!thd.variables.lc_time_names->is_ascii)
     repertoire |= MY_REPERTOIRE_EXTENDED;
   collation.set(cs, arg1->collation.derivation, repertoire);
   if (arg1->type() == STRING_ITEM) {  // Optimize the normal case
@@ -2644,12 +2644,12 @@ String *Item_func_date_format::val_str(String *str) {
   return str;
 }
 
-bool Item_func_from_unixtime::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+bool Item_func_from_unixtime::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
   if (reject_vector_args()) return true;
   set_data_type_datetime(min(args[0]->decimals, uint8{DATETIME_MAX_DECIMALS}));
   set_nullable(true);
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 
@@ -2708,9 +2708,9 @@ bool Item_func_from_unixtime::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return ret;
 }
 
-bool Item_func_convert_tz::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
-  if (param_type_is_default(thd, 1, -1)) return true;
+bool Item_func_convert_tz::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+  if (param_type_is_default(&thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_datetime(args[0]->datetime_precision());
   set_nullable(true);
@@ -2760,7 +2760,7 @@ void Item_func_convert_tz::cleanup() {
   Item_datetime_func::cleanup();
 }
 
-bool Item_date_add_interval::resolve_type(THD *thd) {
+bool Item_date_add_interval::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
@@ -2777,7 +2777,7 @@ bool Item_date_add_interval::resolve_type(THD *thd) {
           ? MYSQL_TYPE_DATE
           : MYSQL_TYPE_DATETIME;
 
-  if (param_type_is_default(thd, 0, 1, assumed_type)) return true;
+  if (param_type_is_default(&thd, 0, 1, assumed_type)) return true;
   /*
     Syntax may be:
     - either DATE_ADD(x, ?): then '?' is an integer number of days
@@ -2796,7 +2796,7 @@ bool Item_date_add_interval::resolve_type(THD *thd) {
     arg1_type = MYSQL_TYPE_LONGLONG;
   else
     arg1_type = MYSQL_TYPE_VARCHAR;  // composite, as in "HOUR:MINUTE"
-  if (param_type_is_default(thd, 1, 2, arg1_type)) return true;
+  if (param_type_is_default(&thd, 1, 2, arg1_type)) return true;
 
   /*
     The result type of an Item_date_add_interval function is defined as follows:
@@ -2966,8 +2966,8 @@ void Item_extract::print(const THD *thd, String *str,
   str->append(')');
 }
 
-bool Item_extract::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_extract::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);  // If wrong date
   switch (int_type) {
@@ -3306,11 +3306,11 @@ bool Item_func_makedate::val_datetime(Datetime_val *dt, my_time_flags_t) {
   return true;
 }
 
-bool Item_func_add_time::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1,
+bool Item_func_add_time::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1,
                             m_datetime ? MYSQL_TYPE_DATETIME : MYSQL_TYPE_TIME))
     return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_TIME)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_TIME)) return true;
   if (reject_vector_args()) return true;
 
   /*
@@ -3677,8 +3677,8 @@ longlong Item_func_microsecond::val_int() {
   return val_arg0_time(&time) ? 0 : time.microsecond();
 }
 
-bool Item_func_microsecond::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
+bool Item_func_microsecond::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DATETIME)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
   return false;
@@ -3938,15 +3938,15 @@ void Item_func_str_to_date::fix_from_format(const char *format, size_t length) {
   }
 }
 
-bool Item_func_str_to_date::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 2)) return true;
+bool Item_func_str_to_date::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 2)) return true;
   if (reject_vector_args()) return true;
   set_nullable(true);
   cached_timestamp_type = MYSQL_TIMESTAMP_DATETIME;
   set_data_type_datetime(DATETIME_MAX_DECIMALS);
-  sql_mode = thd->variables.sql_mode &
+  sql_mode = thd.variables.sql_mode &
              (MODE_NO_ZERO_DATE | MODE_NO_ZERO_IN_DATE | MODE_INVALID_DATES);
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     char format_buff[64];
     String format_str(format_buff, sizeof(format_buff), &my_charset_bin);
     String *format = args[1]->val_str(&format_str);
@@ -4050,11 +4050,11 @@ bool Item_func_last_day::val_datetime(Datetime_val *dt, my_time_flags_t flags) {
   return false;
 }
 
-bool Item_func_internal_update_time::resolve_type(THD *thd) {
+bool Item_func_internal_update_time::resolve_type(THD &thd) {
   set_data_type_datetime(0);
   set_nullable(true);
   null_on_null = false;
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 
@@ -4134,11 +4134,11 @@ bool Item_func_internal_update_time::val_datetime(Datetime_val *dt,
   return true;
 }
 
-bool Item_func_internal_check_time::resolve_type(THD *thd) {
+bool Item_func_internal_check_time::resolve_type(THD &thd) {
   set_data_type_datetime(0);
   set_nullable(true);
   null_on_null = false;
-  thd->time_zone_used = true;
+  thd.time_zone_used = true;
   return false;
 }
 

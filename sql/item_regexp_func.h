@@ -100,7 +100,7 @@ class Item_func_regexp : public Item_func {
 
     @see fix_fields()
   */
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
   /// Decides on the mode for matching, case sensitivity etc.
   bool fix_fields(THD *thd, Item **) override;
@@ -282,7 +282,7 @@ class Item_func_regexp_instr : public Item_func_regexp {
   int match_arg_pos() const override { return 5; }
 
  private:
-  bool resolve_type(THD *) final;
+  bool resolve_type(THD &) final;
 };
 
 class Item_func_regexp_like : public Item_func_regexp {
@@ -326,7 +326,7 @@ class Item_func_regexp_like : public Item_func_regexp {
   int match_arg_pos() const override { return 2; }
 
  private:
-  bool resolve_type(THD *) final;
+  bool resolve_type(THD &) final;
 };
 
 class Item_func_regexp_replace : public Item_func_regexp {
@@ -336,7 +336,7 @@ class Item_func_regexp_replace : public Item_func_regexp {
 
   Item_result result_type() const override { return STRING_RESULT; }
 
-  bool resolve_type(THD *) final;
+  bool resolve_type(THD &) final;
 
   Item *replacement() { return args[2]; }
 
@@ -377,7 +377,7 @@ class Item_func_regexp_substr : public Item_func_regexp {
 
   Item_result result_type() const override { return STRING_RESULT; }
 
-  bool resolve_type(THD *) final;
+  bool resolve_type(THD &) final;
 
   longlong val_int() override { return convert_str_to_int(); }
 

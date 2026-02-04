@@ -68,7 +68,7 @@ TEST_F(ItemFuncNowLocalTest, saveInField) {
   Item_func_now_local *item = new Item_func_now_local(0);
   Mock_field_timestamp f(Field::NONE, 0);
 
-  EXPECT_FALSE(item->resolve_type(get_thd()));
+  EXPECT_FALSE(item->resolve_type(*get_thd()));
   f.make_writable();
   item->save_in_field(&f, true);
 

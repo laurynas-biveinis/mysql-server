@@ -127,8 +127,8 @@ class Item_str_func : public Item_func {
   enum Item_result result_type() const override { return STRING_RESULT; }
   void left_right_max_length(THD &thd);
   bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, -1)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, -1)) return true;
     return false;
   }
   String *val_str_from_val_str_ascii(String *str, String *str2);
@@ -190,7 +190,7 @@ class Item_func_sha2 : public Item_str_ascii_func {
   Item_func_sha2(const POS &pos, Item *a, Item *b)
       : Item_str_ascii_func(pos, a, b) {}
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "sha2"; }
 };
 
@@ -201,7 +201,7 @@ class Item_func_to_base64 final : public Item_str_ascii_func {
   Item_func_to_base64(const POS &pos, Item *a) : Item_str_ascii_func(pos, a) {}
   explicit Item_func_to_base64(Item *a) : Item_str_ascii_func(a) {}
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "to_base64"; }
 };
 
@@ -219,7 +219,7 @@ class Item_func_statement_digest final : public Item_str_ascii_func {
     return (func_arg->source == VGS_GENERATED_COLUMN);
   }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 
   String *val_str_ascii(String *) override;
 
@@ -238,7 +238,7 @@ class Item_func_statement_digest_text final : public Item_str_func {
     The type is always LONGTEXT, just like the digest_text columns in
     Performance Schema
   */
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -259,7 +259,7 @@ class Item_func_from_base64 : public Item_str_func {
  public:
   Item_func_from_base64(const POS &pos, Item *a) : Item_str_func(pos, a) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "from_base64"; }
 };
 
@@ -300,7 +300,7 @@ class Item_func_aes_encrypt final : public Item_str_func {
   void destroy_op_context();
   bool do_itemize(Parse_context *pc, Item **res) override;
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "aes_encrypt"; }
 };
 
@@ -340,7 +340,7 @@ class Item_func_aes_decrypt : public Item_str_func {
   void destroy_op_context();
   bool do_itemize(Parse_context *pc, Item **res) override;
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "aes_decrypt"; }
 };
 
@@ -354,7 +354,7 @@ class Item_func_random_bytes : public Item_str_func {
   Item_func_random_bytes(const POS &pos, Item *a) : Item_str_func(pos, a) {}
 
   bool do_itemize(Parse_context *pc, Item **res) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   String *val_str(String *a) override;
 
   const char *func_name() const override { return "random_bytes"; }
@@ -373,7 +373,7 @@ class Item_func_concat : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "concat"; }
 };
 
@@ -389,7 +389,7 @@ class Item_func_concat_ws : public Item_str_func {
     null_on_null = false;
   }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "concat_ws"; }
 };
 
@@ -406,7 +406,7 @@ class Item_func_etag : public Item_str_func {
   Item_func_etag(Item *a, Item *b) : Item_str_func(a, b) {}
 
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "etag"; }
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -426,7 +426,7 @@ class Item_func_reverse : public Item_str_func {
   Item_func_reverse(const POS &pos, Item *a) : Item_str_func(pos, a) {}
 
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "reverse"; }
 };
 
@@ -439,7 +439,7 @@ class Item_func_replace : public Item_str_func {
   Item_func_replace(const POS &pos, Item *org, Item *find, Item *replace)
       : Item_str_func(pos, org, find, replace) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "replace"; }
 };
 
@@ -453,7 +453,7 @@ class Item_func_insert : public Item_str_func {
                    Item *new_str)
       : Item_str_func(pos, org, start, length, new_str) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "insert"; }
 };
 
@@ -472,14 +472,14 @@ class Item_func_lower : public Item_str_conv {
  public:
   Item_func_lower(const POS &pos, Item *item) : Item_str_conv(pos, item) {}
   const char *func_name() const override { return "lower"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 };
 
 class Item_func_upper : public Item_str_conv {
  public:
   Item_func_upper(const POS &pos, Item *item) : Item_str_conv(pos, item) {}
   const char *func_name() const override { return "upper"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 };
 
 class Item_func_left : public Item_str_func {
@@ -488,7 +488,7 @@ class Item_func_left : public Item_str_func {
  public:
   Item_func_left(const POS &pos, Item *a, Item *b) : Item_str_func(pos, a, b) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "left"; }
 };
 
@@ -499,7 +499,7 @@ class Item_func_right : public Item_str_func {
   Item_func_right(const POS &pos, Item *a, Item *b)
       : Item_str_func(pos, a, b) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "right"; }
 };
 
@@ -517,7 +517,7 @@ class Item_func_substr : public Item_str_func {
       : super(pos, a, b, c) {}
 
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "substr"; }
 };
 
@@ -528,7 +528,7 @@ class Item_func_substr_index final : public Item_str_func {
   Item_func_substr_index(const POS &pos, Item *a, Item *b, Item *c)
       : Item_str_func(pos, a, b, c) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "substring_index"; }
 };
 
@@ -591,7 +591,7 @@ class Item_func_trim : public Item_str_func {
   }
 
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override {
     switch (m_trim_mode) {
       case TRIM_BOTH_DEFAULT:
@@ -660,7 +660,7 @@ class Item_func_database : public Item_func_sysconst {
   bool do_itemize(Parse_context *pc, Item **res) override;
 
   String *val_str(String *) override;
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32{NAME_CHAR_LEN});
     set_nullable(true);
     return false;
@@ -702,7 +702,7 @@ class Item_func_user : public Item_func_sysconst {
     return ((func_arg->source == VGS_GENERATED_COLUMN) ||
             (func_arg->source == VGS_CHECK_CONSTRAINT));
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32{USERNAME_CHAR_LENGTH + HOSTNAME_LENGTH + 1U});
     return false;
   }
@@ -738,7 +738,7 @@ class Item_func_current_user : public Item_func_user {
   type_conversion_status save_in_field_inner(Field *field, bool) override;
 
   /// Overridden to copy definer priv_user and priv_host
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
  public:
   explicit Item_func_current_user(const POS &pos) : super(pos) {}
@@ -759,7 +759,7 @@ class Item_func_soundex : public Item_str_func {
   Item_func_soundex(Item *a) : Item_str_func(a) {}
   Item_func_soundex(const POS &pos, Item *a) : Item_str_func(pos, a) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "soundex"; }
 };
 
@@ -770,7 +770,7 @@ class Item_func_elt final : public Item_str_func {
   double val_real() override;
   longlong val_int() override;
   String *val_str(String *str) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "elt"; }
 };
 
@@ -785,7 +785,7 @@ class Item_func_make_set final : public Item_str_func {
 
   String *val_str(String *str) override;
   bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "make_set"; }
 
   void print(const THD *thd, String *str,
@@ -804,7 +804,7 @@ class Item_func_format final : public Item_str_ascii_func {
 
   MY_LOCALE *get_locale(Item *item);
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "format"; }
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
@@ -823,8 +823,8 @@ class Item_func_char final : public Item_str_func {
     null_on_null = false;
   }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
     if (reject_vector_args()) return true;
     set_data_type_string(arg_count * 4U);
     return false;
@@ -844,7 +844,7 @@ class Item_func_repeat final : public Item_str_func {
   Item_func_repeat(const POS &pos, Item *arg1, Item *arg2)
       : Item_str_func(pos, arg1, arg2) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "repeat"; }
 };
 
@@ -852,7 +852,7 @@ class Item_func_space final : public Item_str_func {
  public:
   Item_func_space(const POS &pos, Item *arg1) : Item_str_func(pos, arg1) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "space"; }
 };
 
@@ -863,7 +863,7 @@ class Item_func_rpad final : public Item_str_func {
   Item_func_rpad(const POS &pos, Item *arg1, Item *arg2, Item *arg3)
       : Item_str_func(pos, arg1, arg2, arg3) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "rpad"; }
 };
 
@@ -874,7 +874,7 @@ class Item_func_lpad final : public Item_str_func {
   Item_func_lpad(const POS &pos, Item *arg1, Item *arg2, Item *arg3)
       : Item_str_func(pos, arg1, arg2, arg3) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "lpad"; }
 };
 
@@ -888,7 +888,7 @@ class Item_func_uuid_to_bin final : public Item_str_func {
   Item_func_uuid_to_bin(const POS &pos, Item *arg1, Item *arg2)
       : Item_str_func(pos, arg1, arg2) {}
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "uuid_to_bin"; }
 };
 
@@ -902,7 +902,7 @@ class Item_func_bin_to_uuid final : public Item_str_ascii_func {
   Item_func_bin_to_uuid(const POS &pos, Item *arg1, Item *arg2)
       : Item_str_ascii_func(pos, arg1, arg2) {}
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "bin_to_uuid"; }
 };
 
@@ -913,7 +913,7 @@ class Item_func_is_uuid final : public Item_bool_func {
   Item_func_is_uuid(const POS &pos, Item *a) : Item_bool_func(pos, a) {}
   longlong val_int() override;
   const char *func_name() const override { return "is_uuid"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     bool res = super::resolve_type(thd);
     set_nullable(true);
@@ -929,7 +929,7 @@ class Item_func_conv final : public Item_str_func {
       : Item_str_func(pos, a, b, c) {}
   const char *func_name() const override { return "conv"; }
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 };
 
 class Item_func_hex : public Item_str_ascii_func {
@@ -939,7 +939,7 @@ class Item_func_hex : public Item_str_ascii_func {
   Item_func_hex(const POS &pos, Item *a) : Item_str_ascii_func(pos, a) {}
   const char *func_name() const override { return "hex"; }
   String *val_str_ascii(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_unhex final : public Item_str_func {
@@ -952,7 +952,7 @@ class Item_func_unhex final : public Item_str_func {
   }
   const char *func_name() const override { return "unhex"; }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 #ifndef NDEBUG
@@ -968,9 +968,9 @@ class Item_func_like_range : public Item_str_func {
     set_nullable(true);
   }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, 1)) return true;
-    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (reject_vector_args()) return true;
     set_data_type_string(uint32{MAX_BLOB_WIDTH}, args[0]->collation);
     return false;
@@ -1024,7 +1024,7 @@ class Item_charset_conversion : public Item_str_func {
   */
   uint32 compute_max_char_length();
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 
   void add_json_info(Json_object *obj) override {
     Item_str_func::add_json_info(obj);
@@ -1093,8 +1093,8 @@ class Item_load_file final : public Item_str_func {
   table_map get_initial_pseudo_tables() const override {
     return INNER_TABLE_BIT;
   }
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, 1)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, 1)) return true;
     if (reject_vector_args()) return true;
     collation.set(&my_charset_bin, DERIVATION_COERCIBLE);
     set_data_type_blob(MYSQL_TYPE_LONG_BLOB, MAX_BLOB_WIDTH);
@@ -1120,7 +1120,7 @@ class Item_func_export_set final : public Item_str_func {
                        Item *e)
       : Item_str_func(pos, a, b, c, d, e) {}
   String *val_str(String *str) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "export_set"; }
 };
 
@@ -1131,7 +1131,7 @@ class Item_func_quote : public Item_str_func {
   Item_func_quote(const POS &pos, Item *a) : Item_str_func(pos, a) {}
   const char *func_name() const override { return "quote"; }
   String *val_str(String *) override;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
 };
 
 class Item_func_conv_charset final : public Item_charset_conversion {
@@ -1164,7 +1164,7 @@ class Item_func_set_collation final : public Item_str_func {
 
   bool do_itemize(Parse_context *pc, Item **res) override;
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool eq(const Item *item) const override;
   const char *func_name() const override { return "collate"; }
   enum Functype functype() const override { return COLLATE_FUNC; }
@@ -1190,7 +1190,7 @@ class Item_func_charset final : public Item_str_func {
   }
   String *val_str(String *) override;
   const char *func_name() const override { return "charset"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     set_data_type_string(64U, system_charset_info);
     set_nullable(false);
     return Item_str_func::resolve_type(thd);
@@ -1204,7 +1204,7 @@ class Item_func_collation : public Item_str_func {
   }
   String *val_str(String *) override;
   const char *func_name() const override { return "collation"; }
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (Item_str_func::resolve_type(thd)) return true;
     set_data_type_string(64U, system_charset_info);
     set_nullable(false);
@@ -1237,7 +1237,7 @@ class Item_func_weight_string final : public Item_str_func {
   const char *func_name() const override { return "weight_string"; }
   bool eq_specific(const Item *item) const override;
   String *val_str(String *) override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 };
@@ -1250,8 +1250,8 @@ class Item_func_crc32 final : public Item_int_func {
     unsigned_flag = true;
   }
   const char *func_name() const override { return "crc32"; }
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, 1)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, 1)) return true;
     max_length = 10;
     return false;
   }
@@ -1265,8 +1265,8 @@ class Item_func_uncompressed_length final : public Item_int_func {
   Item_func_uncompressed_length(const POS &pos, Item *a)
       : Item_int_func(pos, a) {}
   const char *func_name() const override { return "uncompressed_length"; }
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, 1)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, 1)) return true;
     if (reject_vector_args()) return true;
     max_length = 10;
     return false;
@@ -1279,7 +1279,7 @@ class Item_func_compress final : public Item_str_func {
 
  public:
   Item_func_compress(const POS &pos, Item *a) : Item_str_func(pos, a) {}
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "compress"; }
   String *val_str(String *str) override;
 };
@@ -1289,7 +1289,7 @@ class Item_func_to_vector final : public Item_str_func {
 
  public:
   Item_func_to_vector(const POS &pos, Item *a) : Item_str_func(pos, a) {}
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "to_vector"; }
   String *val_str(String *str) override;
 };
@@ -1304,7 +1304,7 @@ class Item_func_from_vector final : public Item_str_ascii_func {
   explicit Item_func_from_vector(Item *a) : Item_str_ascii_func(a) {}
   Item_func_from_vector(const POS &pos, Item *a)
       : Item_str_ascii_func(pos, a) {}
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "from_vector"; }
   String *val_str_ascii(String *str) override;
 };
@@ -1314,7 +1314,7 @@ class Item_func_uncompress final : public Item_str_func {
 
  public:
   Item_func_uncompress(const POS &pos, Item *a) : Item_str_func(pos, a) {}
-  bool resolve_type(THD *thd) override {
+  bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (Item_str_func::resolve_type(thd)) return true;
     set_nullable(true);
@@ -1336,7 +1336,7 @@ class Item_func_uuid final : public Item_str_func {
   table_map get_initial_pseudo_tables() const override {
     return RAND_TABLE_BIT;
   }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   const char *func_name() const override { return "uuid"; }
   String *val_str(String *) override;
   bool check_function_as_value_generator(uchar *checker_args) override {
@@ -1359,7 +1359,7 @@ class Item_func_current_role final : public Item_func_sysconst {
   const char *func_name() const override { return "current_role"; }
   void cleanup() override;
   String *val_str(String *) override;
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(MAX_BLOB_WIDTH, system_charset_info);
     return false;
   }
@@ -1391,7 +1391,7 @@ class Item_func_roles_graphml final : public Item_func_sysconst {
   String *val_str(String *) override;
   void cleanup() override;
 
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(MAX_BLOB_WIDTH, system_charset_info);
     return false;
   }
@@ -1423,7 +1423,7 @@ class Item_func_get_dd_column_privileges final : public Item_str_func {
       : Item_str_func(pos, a, b, c) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     /*
       There are 14 kinds of grants, with a max length
       per privileges is 11 chars.
@@ -1447,7 +1447,7 @@ class Item_func_get_dd_create_options final : public Item_str_func {
       : Item_str_func(pos, a, b, c) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1468,7 +1468,7 @@ class Item_func_get_dd_schema_options final : public Item_str_func {
       : Item_str_func(pos, a) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256, system_charset_info);
@@ -1489,7 +1489,7 @@ class Item_func_internal_get_comment_or_error final : public Item_str_func {
       : Item_str_func(pos, list) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     /*
       maximum expected string length to be less than 2048 characters,
       which is same as size of column holding comments in dictionary,
@@ -1515,7 +1515,7 @@ class Item_func_get_dd_tablespace_private_data final : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     /* maximum string length of the property value is expected
     to be less than 256 characters. */
     set_data_type_string(256U);
@@ -1538,7 +1538,7 @@ class Item_func_get_dd_index_private_data final : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     /* maximum string length of the property value is expected
     to be less than 256 characters. */
     set_data_type_string(256U);
@@ -1559,7 +1559,7 @@ class Item_func_get_partition_nodegroup final : public Item_str_func {
       : Item_str_func(pos, a) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1583,7 +1583,7 @@ class Item_func_internal_tablespace_type : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1605,7 +1605,7 @@ class Item_func_internal_tablespace_logfile_group_name : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1629,7 +1629,7 @@ class Item_func_internal_tablespace_status : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1652,7 +1652,7 @@ class Item_func_internal_tablespace_row_format : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1676,7 +1676,7 @@ class Item_func_internal_tablespace_extra : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1696,7 +1696,7 @@ class Item_func_convert_cpu_id_mask final : public Item_str_func {
   Item_func_convert_cpu_id_mask(const POS &pos, Item *list)
       : Item_str_func(pos, list) {}
 
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_nullable(false);
     set_data_type_string(1024U, &my_charset_bin);
     return false;
@@ -1713,7 +1713,7 @@ class Item_func_get_dd_property_key_value final : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(MAX_BLOB_WIDTH, system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1733,7 +1733,7 @@ class Item_func_get_jdv_property_key_value final : public Item_str_func {
       : Item_str_func(pos, a, b, c, d) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(MAX_BLOB_WIDTH, system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1754,7 +1754,7 @@ class Item_func_remove_dd_property_key final : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(MAX_BLOB_WIDTH, system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1773,7 +1773,7 @@ class Item_func_convert_interval_to_user_interval final : public Item_str_func {
       : Item_str_func(pos, a, b) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);
@@ -1796,7 +1796,7 @@ class Item_func_internal_get_username final : public Item_str_func {
       : Item_str_func(pos, list) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32(USERNAME_LENGTH + 1), system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1815,7 +1815,7 @@ class Item_func_internal_get_hostname final : public Item_str_func {
       : Item_str_func(pos, list) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32(HOSTNAME_LENGTH + 1), system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1834,7 +1834,7 @@ class Item_func_internal_get_enabled_role_json final : public Item_str_func {
       : Item_str_func(pos) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32(MAX_BLOB_WIDTH), system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1855,7 +1855,7 @@ class Item_func_internal_get_mandatory_roles_json final : public Item_str_func {
       : Item_str_func(pos) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_string(uint32(MAX_BLOB_WIDTH), system_charset_info);
     set_nullable(true);
     null_on_null = false;
@@ -1876,7 +1876,7 @@ class Item_func_internal_get_dd_column_extra final : public Item_str_func {
       : Item_str_func(pos, list) {}
 
   enum Functype functype() const override { return DD_INTERNAL_FUNC; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     // maximum string length of all options is expected
     // to be less than 256 characters.
     set_data_type_string(256U, system_charset_info);

@@ -4320,7 +4320,7 @@ static bool build_equal_items_for_cond(THD &thd, Item *cond, Item **retcond,
 
       List_iterator_fast<Item_multi_eq> it(cond_equal.current_level);
       while ((item_equal = it++)) {
-        if (item_equal->resolve_type(&thd)) return true;
+        if (item_equal->resolve_type(thd)) return true;
         item_equal->update_used_tables();
         thd.lex->current_query_block()->max_equal_elems =
             std::max(thd.lex->current_query_block()->max_equal_elems,
@@ -4377,7 +4377,7 @@ static bool build_equal_items_for_cond(THD &thd, Item *cond, Item **retcond,
         return *retcond == nullptr;
       } else if (n == 1) {
         if ((item_equal = cond_equal.current_level.pop())) {
-          if (item_equal->resolve_type(&thd)) return true;
+          if (item_equal->resolve_type(thd)) return true;
           item_equal->update_used_tables();
           thd.lex->current_query_block()->max_equal_elems =
               std::max(thd.lex->current_query_block()->max_equal_elems,
@@ -4400,7 +4400,7 @@ static bool build_equal_items_for_cond(THD &thd, Item *cond, Item **retcond,
         auto *const args = and_cond->argument_list();
         List_iterator_fast<Item_multi_eq> it(cond_equal.current_level);
         while ((item_equal = it++)) {
-          if (item_equal->resolve_type(&thd)) return true;
+          if (item_equal->resolve_type(thd)) return true;
           item_equal->update_used_tables();
           thd.lex->current_query_block()->max_equal_elems =
               std::max(thd.lex->current_query_block()->max_equal_elems,

@@ -639,7 +639,7 @@ bool Item_subselect::fix_fields(THD *thd, Item **) {
     my_error(ER_OPERAND_COLUMNS, MYF(0), 1);
     return true;
   }
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   if ((uncacheable = query_expr()->uncacheable)) {
     if (uncacheable & UNCACHEABLE_RAND) {
@@ -1166,12 +1166,12 @@ enum Item_result Item_singlerow_subselect::result_type() const {
   return type_to_result(data_type());
 }
 
-bool Item_singlerow_subselect::resolve_type(THD *thd) {
+bool Item_singlerow_subselect::resolve_type(THD &thd) {
   m_max_columns = query_expr()->num_visible_fields();
   if (m_max_columns == 1) {
     m_row = &m_value;
   } else {
-    m_row = thd->mem_root->ArrayAlloc<Item_cache *>(m_max_columns);
+    m_row = thd.mem_root->ArrayAlloc<Item_cache *>(m_max_columns);
     if (m_row == nullptr) {
       return true;
     }
@@ -1543,12 +1543,12 @@ Item_allany_subselect::Item_allany_subselect(const POS &pos, Item *left_exp,
   test_limit();
 }
 
-bool Item_exists_subselect::resolve_type(THD *thd) {
+bool Item_exists_subselect::resolve_type(THD &thd) {
   set_data_type_longlong();
   max_length = 1;
   m_max_columns = query_expr()->num_visible_fields();
   if (strategy == Subquery_strategy::SUBQ_EXISTS) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     /*
       We need only 1 row to determine existence if LIMIT is not 0.
       Note that if the subquery is "SELECT1 UNION SELECT2" then this is not

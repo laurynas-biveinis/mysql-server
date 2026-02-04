@@ -303,7 +303,7 @@ Field *Item_geometry_func::tmp_table_field(TABLE *t_arg) {
   return result;
 }
 
-bool Item_geometry_func::resolve_type(THD *) {
+bool Item_geometry_func::resolve_type(THD &) {
   set_data_type(MYSQL_TYPE_GEOMETRY);
   collation.set(&my_charset_bin);
   max_length = 0xFFFFFFFFU;
@@ -2740,7 +2740,7 @@ String *Item_func_geohash::val_str_ascii(String *str) {
   return str;
 }
 
-bool Item_func_geohash::resolve_type(THD *) {
+bool Item_func_geohash::resolve_type(THD &) {
   set_data_type_string(Item_func_geohash::upper_limit_output_length,
                        default_charset());
   return false;
@@ -2892,8 +2892,8 @@ char Item_func_geohash::char_to_base32(char char_input) {
     return char_input + ('b' - 10 + 3);
 }
 
-bool Item_func_latlongfromgeohash::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_latlongfromgeohash::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   unsigned_flag = false;
   return Item_real_func::resolve_type(thd);
 }
@@ -3260,9 +3260,9 @@ String *Item_func_as_wkt::val_str_ascii(String *str) {
   return str;
 }
 
-bool Item_func_as_wkt::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
-  if (param_type_is_default(thd, 1, 2)) return true;
+bool Item_func_as_wkt::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_GEOMETRY)) return true;
+  if (param_type_is_default(&thd, 1, 2)) return true;
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
   set_data_type_string(uint32(MAX_BLOB_WIDTH));
   set_nullable(true);
@@ -4318,9 +4318,9 @@ bool Item_func_pointfromgeohash::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_func_pointfromgeohash::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_pointfromgeohash::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   return Item_geometry_func::resolve_type(thd);
 }
 

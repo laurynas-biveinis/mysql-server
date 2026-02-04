@@ -1336,10 +1336,10 @@ class Item : public Parse_tree_node {
     if (data_type() != MYSQL_TYPE_INVALID && !(pin && type() == PARAM_ITEM))
       return false;
     if (propagate_type(thd, (def == MYSQL_TYPE_VARCHAR)
-                                ? Type_properties(def, Item::default_charset())
-                            : (def == MYSQL_TYPE_JSON)
-                                ? Type_properties(def, &my_charset_utf8mb4_bin)
-                                : Type_properties(def)))
+                               ? Type_properties(def, Item::default_charset())
+                           : (def == MYSQL_TYPE_JSON)
+                               ? Type_properties(def, &my_charset_utf8mb4_bin)
+                               : Type_properties(def)))
       return true;
     if (pin) pin_data_type();
     if (inherit) set_data_type_inherited();
@@ -5967,7 +5967,7 @@ class Item_result_field : public Item {
     @param thd    thread handler
     @returns      false if success, true if error
   */
-  virtual bool resolve_type(THD *thd) = 0;
+  virtual bool resolve_type(THD &thd) = 0;
 
   void set_result_field(Field *field) override { result_field = field; }
   bool is_result_field() const override { return true; }

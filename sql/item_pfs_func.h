@@ -47,7 +47,7 @@ class Item_func_pfs_current_thread_id final : public Item_int_func {
       : Item_int_func(pos), m_thread_id(0) {}
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return "ps_current_thread_id"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool fix_fields(THD *thd, Item **ref) override;
   longlong val_int() override;
 };
@@ -63,7 +63,7 @@ class Item_func_pfs_thread_id final : public Item_int_func {
       : Item_int_func(pos, a), m_thread_id(0) {}
   bool do_itemize(Parse_context *pc, Item **res) override;
   const char *func_name() const override { return "ps_thread_id"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   longlong val_int() override;
 };
 
@@ -77,7 +77,7 @@ class Item_func_pfs_format_bytes final : public Item_str_func {
  public:
   Item_func_pfs_format_bytes(const POS &pos, Item *a) : Item_str_func(pos, a) {}
   const char *func_name() const override { return "format_bytes"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   String *val_str(String *str) override;
 };
 
@@ -92,7 +92,7 @@ class Item_func_pfs_format_pico_time final : public Item_str_func {
   Item_func_pfs_format_pico_time(const POS &pos, Item *a)
       : Item_str_func(pos, a) {}
   const char *func_name() const override { return "format_pico_time"; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   String *val_str(String *str) override;
 };
 

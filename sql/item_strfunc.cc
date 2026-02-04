@@ -296,12 +296,12 @@ static CHARSET_INFO *get_checksum_charset(const char *csname) {
   return cs;
 }
 
-bool Item_func_sha2::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_sha2::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   set_nullable(true);
   longlong sha_variant;
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     sha_variant = args[1]->val_int();
     // Give error message in switch below.
     if (args[1]->null_value) sha_variant = -1;
@@ -330,8 +330,8 @@ bool Item_func_sha2::resolve_type(THD *thd) {
     default:
       set_data_type_string(SHA256_DIGEST_LENGTH * 2, default_charset());
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WRONG_PARAMETERS_TO_NATIVE_FCT,
-          ER_THD(thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
+          &thd, Sql_condition::SL_WARNING, ER_WRONG_PARAMETERS_TO_NATIVE_FCT,
+          ER_THD(&thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
   }
 
   CHARSET_INFO *cs = get_checksum_charset(args[0]->collation.collation->csname);
@@ -597,9 +597,9 @@ String *Item_func_aes_encrypt::val_str(String *str) {
   return error_str();
 }
 
-bool Item_func_aes_encrypt::resolve_type(THD *thd) {
+bool Item_func_aes_encrypt::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
-  const ulong aes_opmode = thd->variables.my_aes_mode;
+  const ulong aes_opmode = thd.variables.my_aes_mode;
   assert(aes_opmode <= MY_AES_END);
 
   set_data_type_string(static_cast<ulonglong>(
@@ -682,7 +682,7 @@ String *Item_func_aes_decrypt::val_str(String *str) {
   return error_str();
 }
 
-bool Item_func_aes_decrypt::resolve_type(THD *thd) {
+bool Item_func_aes_decrypt::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(args[0]->max_char_length());
@@ -707,8 +707,8 @@ bool Item_func_random_bytes::do_itemize(Parse_context *pc, Item **res) {
 */
 const ulonglong Item_func_random_bytes::MAX_RANDOM_BYTES_BUFFER = 1024ULL;
 
-bool Item_func_random_bytes::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_random_bytes::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(MAX_RANDOM_BYTES_BUFFER, &my_charset_bin);
   return false;
@@ -745,7 +745,7 @@ String *Item_func_random_bytes::val_str(String *) {
   return &str_value;
 }
 
-bool Item_func_to_base64::resolve_type(THD *thd) {
+bool Item_func_to_base64::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
   if (args[0]->max_length > (uint)base64_encode_max_arg_length()) {
@@ -757,7 +757,7 @@ bool Item_func_to_base64::resolve_type(THD *thd) {
     assert(length > 0);
     set_data_type_string((ulonglong)length - 1);
     set_nullable(args[0]->is_nullable() ||
-                 max_length > thd->variables.max_allowed_packet);
+                 max_length > thd.variables.max_allowed_packet);
   }
   return false;
 }
@@ -780,7 +780,7 @@ String *Item_func_to_base64::val_str_ascii(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_from_base64::resolve_type(THD *thd) {
+bool Item_func_from_base64::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   if (args[0]->max_length > (uint)base64_decode_max_arg_length()) {
@@ -986,11 +986,11 @@ bool parse(THD &thd, Item *statement_expr, String *statement_string) {
 
 }  // namespace
 
-bool Item_func_statement_digest::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
+bool Item_func_statement_digest::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(DIGEST_HASH_TO_STRING_LENGTH, default_charset());
-  m_token_buffer = static_cast<uchar *>(thd->alloc(get_max_digest_length()));
+  m_token_buffer = static_cast<uchar *>(thd.alloc(get_max_digest_length()));
   if (m_token_buffer == nullptr) return true;
   return false;
 }
@@ -1032,11 +1032,11 @@ String *Item_func_statement_digest::val_str_ascii(String *buf) {
   return buf;
 }
 
-bool Item_func_statement_digest_text::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
+bool Item_func_statement_digest_text::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(MAX_BLOB_WIDTH, args[0]->collation);
-  m_token_buffer = static_cast<uchar *>(thd->alloc(get_max_digest_length()));
+  m_token_buffer = static_cast<uchar *>(thd.alloc(get_max_digest_length()));
   if (m_token_buffer == nullptr) return true;
   return false;
 }
@@ -1097,8 +1097,8 @@ String *Item_func_concat::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_concat::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_concat::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   ulonglong char_length = 0;
@@ -1113,7 +1113,7 @@ bool Item_func_concat::resolve_type(THD *thd) {
   }
 
   set_data_type_string(char_length);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
@@ -1156,8 +1156,8 @@ String *Item_func_concat_ws::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_concat_ws::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_concat_ws::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   ulonglong char_length;
@@ -1174,7 +1174,7 @@ bool Item_func_concat_ws::resolve_type(THD *thd) {
     char_length += args[i]->max_char_length(collation.collation);
   }
   set_data_type_string(char_length);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
@@ -1244,8 +1244,8 @@ String *Item_func_etag::val_str(String *str) {
   return &m_tmp_value;
 }
 
-bool Item_func_etag::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) {
+bool Item_func_etag::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) {
     return true;
   }
 
@@ -1296,8 +1296,8 @@ String *Item_func_reverse::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_reverse::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
+bool Item_func_reverse::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   assert(collation.collation != nullptr);
@@ -1371,14 +1371,14 @@ String *Item_func_replace::val_str(String *str) {
   return result;
 }
 
-bool Item_func_replace::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 3)) return true;
+bool Item_func_replace::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 3)) return true;
   if (reject_vector_args()) return true;
 
   // We let the first argument (only) determine the character set of the result.
   // REPLACE(str, from_str, to_str)
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(*thd, collation, args + 1, 2)) return true;
+  if (simplify_string_args(thd, collation, args + 1, 2)) return true;
 
   ulonglong char_length = args[0]->max_char_length(collation.collation);
   const ulonglong replace_length =
@@ -1389,7 +1389,7 @@ bool Item_func_replace::resolve_type(THD *thd) {
   }
 
   set_data_type_string(char_length);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
@@ -1445,20 +1445,20 @@ String *Item_func_insert::val_str(String *str) {
   return res;
 }
 
-bool Item_func_insert::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 3, 4)) return true;
+bool Item_func_insert::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 3, 4)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(*thd, collation, args + 3, 1)) return true;
+  if (simplify_string_args(thd, collation, args + 3, 1)) return true;
   const ulonglong length =
       ulonglong{args[0]->max_char_length(collation.collation)} +
       ulonglong{args[3]->max_char_length(collation.collation)};
   set_data_type_string(length);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
@@ -1494,8 +1494,8 @@ String *Item_str_conv::val_str(String *str) {
   return res;
 }
 
-bool Item_func_lower::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_lower::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
@@ -1506,8 +1506,8 @@ bool Item_func_lower::resolve_type(THD *thd) {
   return false;
 }
 
-bool Item_func_upper::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_upper::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
@@ -1565,13 +1565,13 @@ String *Item_str_func::push_packet_overflow_warning(THD &thd,
   return error_str();
 }
 
-bool Item_func_left::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_left::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
   assert(collation.collation != nullptr);
-  left_right_max_length(*thd);
+  left_right_max_length(thd);
   return false;
 }
 
@@ -1597,14 +1597,14 @@ String *Item_func_right::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_right::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_right::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
   assert(collation.collation != nullptr);
-  left_right_max_length(*thd);
+  left_right_max_length(thd);
   return false;
 }
 
@@ -1655,9 +1655,9 @@ String *Item_func_substr::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_substr::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_substr::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   uint32 max_char_length = args[0]->max_char_length();
@@ -1666,7 +1666,7 @@ bool Item_func_substr::resolve_type(THD *thd) {
 
   set_data_type_string(0U);
   assert(collation.collation != nullptr);
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     const longlong start = args[1]->val_int();
     if (args[1]->null_value) goto end;
     const Integer_value start_val(start, args[1]->unsigned_flag);
@@ -1681,7 +1681,7 @@ bool Item_func_substr::resolve_type(THD *thd) {
     }
   }
   if (arg_count == 3 && args[2]->const_item() &&
-      args[2]->may_eval_const_item(thd)) {
+      args[2]->may_eval_const_item(&thd)) {
     const longlong length = args[2]->val_int();
     if (args[2]->null_value) goto end;
     const Integer_value length_val(length, args[2]->unsigned_flag);
@@ -1696,9 +1696,9 @@ end:
   return false;
 }
 
-bool Item_func_substr_index::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 2)) return true;
-  if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_substr_index::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 2)) return true;
+  if (param_type_is_default(&thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   // We let the first argument (only) determine the character set of the result.
   // SUBSTRING_INDEX(str, delim, count)
@@ -1917,8 +1917,8 @@ String *Item_func_trim::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_trim::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_trim::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
   // The parser swaps arguments, so args[0] is FROM str.
   // We let the first argument (only) determine the character set of the
@@ -2031,7 +2031,7 @@ type_conversion_status Item_func_current_user::save_in_field_inner(Field *field,
   return save_str_value_in_field(field, &str_value);
 }
 
-bool Item_func_current_user::resolve_type(THD *thd) {
+bool Item_func_current_user::resolve_type(THD &thd) {
   if (super::resolve_type(thd)) {
     return true;
   }
@@ -2045,12 +2045,12 @@ bool Item_func_current_user::resolve_type(THD *thd) {
   // called.
   LEX_CSTRING pu = m_name_resolution_ctx->security_ctx->priv_user();
   if (pu.str != nullptr) {
-    m_definer_priv_user = LexStringDupRoot(thd->mem_root, pu);
+    m_definer_priv_user = LexStringDupRoot(thd.mem_root, pu);
     if (m_definer_priv_user.str == nullptr) return true;
   }
   LEX_CSTRING ph = m_name_resolution_ctx->security_ctx->priv_host();
   if (ph.str != nullptr) {
-    m_definer_priv_host = LexStringDupRoot(thd->mem_root, ph);
+    m_definer_priv_host = LexStringDupRoot(thd.mem_root, ph);
     if (m_definer_priv_host.str == nullptr) return true;
   }
   return false;
@@ -2116,7 +2116,7 @@ bool Item_func_current_user::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-bool Item_func_soundex::resolve_type(THD *thd) {
+bool Item_func_soundex::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = args[0]->max_char_length();
@@ -2279,10 +2279,10 @@ MY_LOCALE *Item_func_format::get_locale(Item *) {
   return lc;
 }
 
-bool Item_func_format::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 2, 3)) return true;
+bool Item_func_format::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 2, 3)) return true;
   if (reject_vector_args()) return true;
 
   decimals = FORMAT_MAX_DECIMALS;
@@ -2408,9 +2408,9 @@ void Item_func_format::print(const THD *thd, String *str,
   str->append(')');
 }
 
-bool Item_func_elt::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 1, -1)) return true;
+bool Item_func_elt::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = 0;
   decimals = 0;
@@ -2476,9 +2476,9 @@ bool Item_func_make_set::fix_fields(THD *thd, Item **ref) {
   return Item_func::fix_fields(thd, ref);
 }
 
-bool Item_func_make_set::resolve_type(THD *thd) {
-  if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 1, -1)) return true;
+bool Item_func_make_set::resolve_type(THD &thd) {
+  if (args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = arg_count - 2; /* Separators */
 
@@ -2590,14 +2590,14 @@ inline String *alloc_buffer(String *res, String *str, String *tmp_value,
   return res;
 }
 
-bool Item_func_repeat::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_repeat::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   assert(collation.collation != nullptr);
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     ulonglong count = args[1]->val_uint();
     if (args[1]->null_value) goto end;
 
@@ -2609,7 +2609,7 @@ bool Item_func_repeat::resolve_type(THD *thd) {
         static_cast<ulonglong>(args[0]->max_char_length()) * count;
     set_data_type_string(char_length);
     set_nullable(is_nullable() ||
-                 max_length > thd->variables.max_allowed_packet);
+                 max_length > thd.variables.max_allowed_packet);
     return false;
   }
 
@@ -2668,15 +2668,15 @@ String *Item_func_repeat::val_str(String *str) {
   return res;
 }
 
-bool Item_func_space::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_space::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
-  if (args[0]->const_item() && args[0]->may_eval_const_item(thd)) {
+  if (args[0]->const_item() && args[0]->may_eval_const_item(&thd)) {
     /* must be longlong to avoid truncation */
     longlong count = args[0]->val_int();
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
 
     if (args[0]->null_value) count = 0;
     /*
@@ -2691,7 +2691,7 @@ bool Item_func_space::resolve_type(THD *thd) {
 
     set_data_type_string(ulonglong(count));
     set_nullable(is_nullable() ||
-                 max_length > thd->variables.max_allowed_packet);
+                 max_length > thd.variables.max_allowed_packet);
     return false;
   }
 
@@ -2728,15 +2728,15 @@ String *Item_func_space::val_str(String *str) {
   return str;
 }
 
-bool Item_func_rpad::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_rpad::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument.
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(*thd, collation, args + 2, 1)) return true;
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (simplify_string_args(thd, collation, args + 2, 1)) return true;
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     ulonglong char_length = args[1]->val_uint();
     if (args[1]->null_value) goto end;
     assert(collation.collation->mbmaxlen > 0);
@@ -2745,7 +2745,7 @@ bool Item_func_rpad::resolve_type(THD *thd) {
     if (char_length > INT_MAX32) char_length = INT_MAX32;
     set_data_type_string(char_length);
     set_nullable(is_nullable() ||
-                 max_length > thd->variables.max_allowed_packet);
+                 max_length > thd.variables.max_allowed_packet);
     return false;
   }
 
@@ -2827,16 +2827,16 @@ String *Item_func_rpad::val_str(String *str) {
   return res;
 }
 
-bool Item_func_lpad::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_lpad::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument.
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
-  if (simplify_string_args(*thd, collation, args + 2, 1)) return true;
+  if (simplify_string_args(thd, collation, args + 2, 1)) return true;
 
-  if (args[1]->const_item() && args[1]->may_eval_const_item(thd)) {
+  if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
     ulonglong char_length = args[1]->val_uint();
     if (args[1]->null_value) goto end;
     assert(collation.collation->mbmaxlen > 0);
@@ -2845,7 +2845,7 @@ bool Item_func_lpad::resolve_type(THD *thd) {
     if (char_length > INT_MAX32) char_length = INT_MAX32;
     set_data_type_string(char_length);
     set_nullable(is_nullable() ||
-                 max_length > thd->variables.max_allowed_packet);
+                 max_length > thd.variables.max_allowed_packet);
     return false;
   }
 
@@ -2855,8 +2855,8 @@ end:
   return false;
 }
 
-bool Item_func_uuid_to_bin::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_uuid_to_bin::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(uint32(mysql::gtid::Uuid::BYTE_LENGTH), &my_charset_bin);
@@ -2896,8 +2896,8 @@ String *Item_func_uuid_to_bin::val_str(String *str) {
   return str;
 }
 
-bool Item_func_bin_to_uuid::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_bin_to_uuid::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(uint32(mysql::gtid::Uuid::TEXT_LENGTH),
@@ -3033,8 +3033,8 @@ String *Item_func_lpad::val_str(String *str) {
   return str;
 }
 
-bool Item_func_conv::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
+bool Item_func_conv::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(CONV_MAX_LENGTH, default_charset());
   set_nullable(true);
@@ -3146,7 +3146,7 @@ String *Item_func_set_collation::val_str(String *str) {
   return str;
 }
 
-bool Item_func_set_collation::resolve_type(THD *thd) {
+bool Item_func_set_collation::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
   String tmp;
   assert(args[1]->basic_const_item());
@@ -3157,7 +3157,7 @@ bool Item_func_set_collation::resolve_type(THD *thd) {
 
   if (args[0]->data_type() == MYSQL_TYPE_INVALID &&
       args[0]->propagate_type(
-          thd, Type_properties(MYSQL_TYPE_VARCHAR, set_collation))) {
+          &thd, Type_properties(MYSQL_TYPE_VARCHAR, set_collation))) {
     return true;
   }
 
@@ -3248,8 +3248,8 @@ void Item_func_weight_string::print(const THD *thd, String *str,
   str->append(')');
 }
 
-bool Item_func_weight_string::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1)) return true;
+bool Item_func_weight_string::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   const CHARSET_INFO *cs = args[0]->collation.collation;
   collation.set(&my_charset_bin, args[0]->collation.derivation);
@@ -3380,8 +3380,8 @@ String *Item_func_weight_string::val_str(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_hex::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_hex::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   // See Item_func_hex::val_str_ascii()
   // A numeric argument is converted to an 8-byte integer,
   // and then the bytes of the integer are converted to hex characters.
@@ -3422,8 +3422,8 @@ String *Item_func_hex::val_str_ascii(String *str) {
   return &tmp_value;
 }
 
-bool Item_func_unhex::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, -1)) return true;
+bool Item_func_unhex::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
   // The length of the result is half the length of the input string, rounded
   // up. Perform the calculation with 64-bit precision to not overflow the
@@ -3633,7 +3633,7 @@ uint32 Item_charset_conversion::compute_max_char_length() {
   return new_max_chars;
 }
 
-bool Item_charset_conversion::resolve_type(THD *thd) {
+bool Item_charset_conversion::resolve_type(THD &thd) {
   if (m_cast_length >= 0 &&
       m_cast_length > MAX_FIELD_BLOBLENGTH / m_cast_cs->mbmaxlen) {
     my_error(ER_DATA_OUT_OF_RANGE, MYF(0), "char(n)", func_name());
@@ -3646,7 +3646,7 @@ bool Item_charset_conversion::resolve_type(THD *thd) {
   }
 
   if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
-    if (args[0]->propagate_type(thd,
+    if (args[0]->propagate_type(&thd,
                                 Type_properties(MYSQL_TYPE_VARCHAR, m_cast_cs)))
       return true;
     args[0]->set_data_type_inherited();
@@ -3669,7 +3669,7 @@ bool Item_charset_conversion::resolve_type(THD *thd) {
   set_data_type_string(
       (uint32)(m_cast_length >= 0 ? m_cast_length : compute_max_char_length()));
 
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
 
   /*
      We always force character set conversion if cast_cs
@@ -3828,11 +3828,11 @@ String *Item_func_export_set::val_str(String *str) {
   return str;
 }
 
-bool Item_func_export_set::resolve_type(THD *thd) {
+bool Item_func_export_set::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(thd, 1, 4)) return true;
-  if (param_type_is_default(thd, 4, 5, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 1, 4)) return true;
+  if (param_type_is_default(&thd, 4, 5, MYSQL_TYPE_LONGLONG)) return true;
 
   if (agg_arg_charsets_for_string_result(collation, args + 1,
                                          min(4U, arg_count) - 1))
@@ -3844,13 +3844,13 @@ bool Item_func_export_set::resolve_type(THD *thd) {
       (arg_count > 3 ? args[3]->max_char_length(collation.collation) : 1);
 
   set_data_type_string(length * 64U + sep_length * 63U);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
-bool Item_func_quote::resolve_type(THD *thd) {
+bool Item_func_quote::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  if (param_type_is_default(thd, 0, -1)) return true;
+  if (param_type_is_default(&thd, 0, -1)) return true;
   /*
     Since QUOTE may add escapes to potentially all the characters in its
     argument, we need to compute the maximum by multiplying the argument's
@@ -3862,9 +3862,9 @@ bool Item_func_quote::resolve_type(THD *thd) {
       4, static_cast<ulonglong>(args[0]->max_char_length()) * 2U + 2U);
   collation.set(args[0]->collation);
   if (collation.collation == &my_charset_bin)
-    collation.set(thd->variables.collation_connection);
+    collation.set(thd.variables.collation_connection);
   set_data_type_string(max_result_length);
-  set_nullable(is_nullable() || max_length > thd->variables.max_allowed_packet);
+  set_nullable(is_nullable() || max_length > thd.variables.max_allowed_packet);
   return false;
 }
 
@@ -4106,7 +4106,7 @@ longlong Item_func_crc32::val_int() {
                      res->length());
 }
 
-bool Item_func_compress::resolve_type(THD *thd) {
+bool Item_func_compress::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) return true;
   // Adding 5 for length and one possible extra byte. See val_str().
   set_data_type_string(
@@ -4163,7 +4163,7 @@ String *Item_func_compress::val_str(String *str) {
   return &buffer;
 }
 
-bool Item_func_to_vector::resolve_type(THD *thd) {
+bool Item_func_to_vector::resolve_type(THD &thd) {
   if (Item_str_func::resolve_type(thd)) {
     return true;
   }
@@ -4206,8 +4206,8 @@ String *Item_func_to_vector::val_str(String *str) {
   return &buffer;
 }
 
-bool Item_func_from_vector::resolve_type(THD *thd) {
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_VECTOR)) {
+bool Item_func_from_vector::resolve_type(THD &thd) {
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_VECTOR)) {
     return true;
   }
   bool valid_type = (args[0]->data_type() == MYSQL_TYPE_VECTOR) ||
@@ -4332,7 +4332,7 @@ static void set_clock_seq_str() {
   nanoseq = 0;
 }
 
-bool Item_func_uuid::resolve_type(THD *) {
+bool Item_func_uuid::resolve_type(THD &) {
   if (reject_vector_args()) return true;
   collation.set(system_charset_info, DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
   set_data_type_string(uint32(UUID_LENGTH));

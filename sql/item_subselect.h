@@ -306,7 +306,7 @@ class Item_singlerow_subselect : public Item_subselect {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   bool val_bool() override;
   enum Item_result result_type() const override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
   /*
     Mark the subquery as having no rows.
@@ -576,7 +576,7 @@ class Item_exists_subselect : public Item_subselect {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override {
     return get_datetime_from_int(dt, flags);
   }
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 

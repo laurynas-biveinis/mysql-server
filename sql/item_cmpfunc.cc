@@ -741,7 +741,7 @@ bool Item_bool_func2::convert_constant_arg(THD &thd, Item *field, Item **item,
   return false;
 }
 
-bool Item_bool_func2::resolve_type(THD *thd) {
+bool Item_bool_func2::resolve_type(THD &thd) {
   DBUG_TRACE;
 
   // Both arguments are needed for type resolving
@@ -757,7 +757,7 @@ bool Item_bool_func2::resolve_type(THD *thd) {
     statements since the join fields are not resolved
     during SHOW CREATE VIEW.
   */
-  if (thd->lex->sql_command != SQLCOM_SHOW_CREATE &&
+  if (thd.lex->sql_command != SQLCOM_SHOW_CREATE &&
       args[0]->result_type() == STRING_RESULT &&
       args[1]->result_type() == STRING_RESULT &&
       agg_arg_charsets_for_comparison(cmp.cmp_collation, args, 2))
@@ -787,10 +787,10 @@ bool Item_bool_func2::resolve_type(THD *thd) {
     return true;
 
   // Make a special case of compare with fields to get nicer DATE comparisons
-  if (!(thd->lex->is_view_context_analysis())) {
+  if (!(thd.lex->is_view_context_analysis())) {
     bool cvt1, cvt2;
-    if (convert_constant_arg(*thd, args[0], &args[1], &cvt1) ||
-        convert_constant_arg(*thd, args[1], &args[0], &cvt2))
+    if (convert_constant_arg(thd, args[0], &args[1], &cvt1) ||
+        convert_constant_arg(thd, args[1], &args[0], &cvt2))
       return true;
     if (cvt1 || cvt2) return false;
   }
@@ -798,15 +798,15 @@ bool Item_bool_func2::resolve_type(THD *thd) {
   if (marker == MARKER_IMPLICIT_NE_ZERO) {  // Results may surprise
     if (args[1]->result_type() == STRING_RESULT &&
         args[1]->data_type() == MYSQL_TYPE_JSON)
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(&thd, Sql_condition::SL_WARNING,
                    ER_IMPLICIT_COMPARISON_FOR_JSON,
-                   ER_THD(thd, ER_IMPLICIT_COMPARISON_FOR_JSON));
+                   ER_THD(&thd, ER_IMPLICIT_COMPARISON_FOR_JSON));
   }
 
-  return (thd->lex->sql_command != SQLCOM_SHOW_CREATE) ? set_cmp_func() : false;
+  return (thd.lex->sql_command != SQLCOM_SHOW_CREATE) ? set_cmp_func() : false;
 }
 
-bool Item_func_like::resolve_type(THD *thd) {
+bool Item_func_like::resolve_type(THD &thd) {
   // Function returns 0 or 1
   max_length = 1;
 
@@ -817,7 +817,7 @@ bool Item_func_like::resolve_type(THD *thd) {
   for (uint i = 0; i < arg_count; i++) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID &&
         args[i]->propagate_type(
-            thd,
+            &thd,
             Type_properties(MYSQL_TYPE_VARCHAR, cmp.cmp_collation.collation))) {
       return true;
     }
@@ -848,9 +848,9 @@ bool Item_func_like::resolve_type(THD *thd) {
   */
   if (!escape_was_used_in_parsing() || args[2]->const_item()) {
     escape_is_const = true;
-    if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
-      if (eval_escape_clause(*thd)) return true;
-      if (check_covering_prefix_keys(*thd)) return true;
+    if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW)) {
+      if (eval_escape_clause(thd)) return true;
+      if (check_covering_prefix_keys(thd)) return true;
     }
   }
 
@@ -2335,7 +2335,7 @@ const Item::Bool_test Item_bool_func::bool_simplify[10] = {
     BOOL_IS_TRUE,     BOOL_ALWAYS_TRUE, BOOL_IS_TRUE,      BOOL_IS_FALSE,
     BOOL_ALWAYS_TRUE, BOOL_ALWAYS_FALSE};
 
-bool Item_func_truth::resolve_type(THD *thd) {
+bool Item_func_truth::resolve_type(THD &thd) {
   set_nullable(false);
   null_value = false;
   return Item_bool_func::resolve_type(thd);
@@ -2713,7 +2713,7 @@ longlong Item_func_eq::val_int() {
 
 /** Same as Item_func_eq, but NULL = NULL. */
 
-bool Item_func_equal::resolve_type(THD *thd) {
+bool Item_func_equal::resolve_type(THD &thd) {
   if (Item_bool_func2::resolve_type(thd)) return true;
   uint nvector_args = num_vector_args();
   if (nvector_args != 0 && nvector_args != arg_count) {
@@ -3079,13 +3079,13 @@ Item_row *Item_func_interval::alloc_row(const POS &pos, MEM_ROOT *mem_root,
   return tmprow;
 }
 
-bool Item_func_interval::resolve_type(THD *thd) {
+bool Item_func_interval::resolve_type(THD &thd) {
   const uint rows = row->cols();
 
   // The number of columns in one argument is limited to one
   for (uint i = 0; i < rows; i++) {
     if (row->element_index(i)->check_cols(1)) return true;
-    if (row->element_index(i)->propagate_type(thd, MYSQL_TYPE_LONGLONG))
+    if (row->element_index(i)->propagate_type(&thd, MYSQL_TYPE_LONGLONG))
       return true;
   }
 
@@ -3308,7 +3308,7 @@ void Item_func_between::fix_after_pullout(Query_block *parent_query_block,
   update_not_null_tables();
 }
 
-bool Item_func_between::resolve_type(THD *thd) {
+bool Item_func_between::resolve_type(THD &thd) {
   max_length = 1;
   int datetime_items_found = 0;
   int time_items_found = 0;
@@ -3377,8 +3377,8 @@ bool Item_func_between::resolve_type(THD *thd) {
     ge_cmp.set_datetime_cmp_func(this, args, args + 1);
     le_cmp.set_datetime_cmp_func(this, args, args + 2);
   } else if (args[0]->real_item()->type() == FIELD_ITEM &&
-             thd->lex->sql_command != SQLCOM_CREATE_VIEW &&
-             thd->lex->sql_command != SQLCOM_SHOW_CREATE) {
+             thd.lex->sql_command != SQLCOM_CREATE_VIEW &&
+             thd.lex->sql_command != SQLCOM_SHOW_CREATE) {
     Item_field *field_item = (Item_field *)(args[0]->real_item());
     if (field_item->field->can_be_compared_as_longlong()) {
       /*
@@ -3386,9 +3386,9 @@ bool Item_func_between::resolve_type(THD *thd) {
         changes the argument
       */
       bool cvt_arg1, cvt_arg2;
-      if (convert_constant_item(*thd, field_item, &args[1], &cvt_arg1))
+      if (convert_constant_item(thd, field_item, &args[1], &cvt_arg1))
         return true;
-      if (convert_constant_item(*thd, field_item, &args[2], &cvt_arg2))
+      if (convert_constant_item(thd, field_item, &args[2], &cvt_arg2))
         return true;
 
       if (args[0]->is_temporal()) {  // special handling of date/time etc.
@@ -3823,9 +3823,9 @@ void Item_func_if::update_used_tables() {
   update_not_null_tables();
 }
 
-bool Item_func_if::resolve_type(THD *thd) {
+bool Item_func_if::resolve_type(THD &thd) {
   // Assign type to the condition argument, if necessary
-  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   /*
    If none of the return arguments have type, type of this operator cannot
    be determined yet
@@ -3834,7 +3834,7 @@ bool Item_func_if::resolve_type(THD *thd) {
       args[2]->data_type() == MYSQL_TYPE_INVALID)
     return false;
 
-  return resolve_type_inner(thd);
+  return resolve_type_inner(&thd);
 }
 
 bool Item_func_if::resolve_type_inner(THD *thd) {
@@ -3951,7 +3951,7 @@ bool Item_func_if::val_time(Time_val *time) {
   return false;
 }
 
-bool Item_func_nullif::resolve_type(THD *thd) {
+bool Item_func_nullif::resolve_type(THD &thd) {
   // If no arguments have a type, type of this operator cannot be determined yet
   if (args[0]->data_type() == MYSQL_TYPE_INVALID &&
       args[1]->data_type() == MYSQL_TYPE_INVALID) {
@@ -3962,11 +3962,11 @@ bool Item_func_nullif::resolve_type(THD *thd) {
     set_data_type(MYSQL_TYPE_INVALID);
     return false;
   }
-  return resolve_type_inner(thd);
+  return resolve_type_inner(&thd);
 }
 
 bool Item_func_nullif::resolve_type_inner(THD *thd) {
-  if (Item_bool_func2::resolve_type(thd)) return true;
+  if (Item_bool_func2::resolve_type(*thd)) return true;
 
   set_nullable(true);
   set_data_type_from_item(args[0]);
@@ -4307,8 +4307,8 @@ static void change_item_tree_if_needed(Item **place, Item *new_value) {
          !current_thd->lex->is_exec_started());
 }
 
-bool Item_func_case::resolve_type(THD *thd) {
-  Item **agg = (Item **)thd->mem_root->Alloc(sizeof(Item *) * (ncases + 1));
+bool Item_func_case::resolve_type(THD &thd) {
+  Item **agg = (Item **)thd.mem_root->Alloc(sizeof(Item *) * (ncases + 1));
   if (agg == nullptr) return true;
 
   /*
@@ -4330,7 +4330,7 @@ bool Item_func_case::resolve_type(THD *thd) {
   if (first_expr_num != -1) agg[nagg++] = args[first_expr_num];
   std::swap(args, agg);
   std::swap(arg_count, nagg);
-  if (param_type_uses_non_param(*thd)) return true;
+  if (param_type_uses_non_param(thd)) return true;
   std::swap(args, agg);
   std::swap(arg_count, nagg);
 
@@ -4352,11 +4352,11 @@ bool Item_func_case::resolve_type(THD *thd) {
   if (else_expr_num != -1) agg[nagg++] = args[else_expr_num];
   std::swap(args, agg);
   std::swap(arg_count, nagg);
-  if (param_type_uses_non_param(*thd)) return true;
+  if (param_type_uses_non_param(thd)) return true;
   std::swap(args, agg);
   std::swap(arg_count, nagg);
 
-  return resolve_type_inner(thd);
+  return resolve_type_inner(&thd);
 }
 
 bool Item_func_case::resolve_type_inner(THD *thd) {
@@ -4637,13 +4637,13 @@ bool Item_func_coalesce::datetime_op(Datetime_val *dt, my_time_flags_t flags) {
   return (null_value = true);
 }
 
-bool Item_func_coalesce::resolve_type(THD *thd) {
+bool Item_func_coalesce::resolve_type(THD &thd) {
   // If no arguments have type, type of this operator cannot be determined yet
   bool all_types_invalid = true;
   for (uint i = 0; i < arg_count; i++)
     if (args[i]->data_type() != MYSQL_TYPE_INVALID) all_types_invalid = false;
   if (all_types_invalid) return false;
-  return resolve_type_inner(thd);
+  return resolve_type_inner(&thd);
 }
 
 bool Item_func_coalesce::resolve_type_inner(THD *thd) {
@@ -5509,7 +5509,7 @@ void Item_func_in::fix_after_pullout(Query_block *parent_query_block,
   update_not_null_tables();
 }
 
-bool Item_func_in::resolve_type(THD *thd) {
+bool Item_func_in::resolve_type(THD &thd) {
   if (Item_func_opt_neg::resolve_type(thd)) return true;
   /* true <=> arguments values will be compared as DATETIMEs. */
   bool compare_as_datetime = false;
@@ -5622,14 +5622,14 @@ bool Item_func_in::resolve_type(THD *thd) {
     */
     if (cmp_type == ROW_RESULT) {
       assert(first_resolve_call);
-      cmp_item_row *cmp = new (thd->mem_root) cmp_item_row(thd, args[0]);
+      cmp_item_row *cmp = new (thd.mem_root) cmp_item_row(&thd, args[0]);
       if (cmp == nullptr) return true;
       if (bisection_possible) {
         m_const_array =
-            new (thd->mem_root) in_row(thd->mem_root, arg_count - 1, cmp);
+            new (thd.mem_root) in_row(thd.mem_root, arg_count - 1, cmp);
         if (m_const_array == nullptr) return true;
         if (down_cast<in_row *>(m_const_array)
-                ->allocate(thd->mem_root, args[0], arg_count - 1)) {
+                ->allocate(thd.mem_root, args[0], arg_count - 1)) {
           return true;
         }
       } else {
@@ -5689,8 +5689,8 @@ bool Item_func_in::resolve_type(THD *thd) {
 
   if (bisection_possible) {
     if (compare_as_datetime) {
-      m_const_array = new (thd->mem_root)
-          in_datetime(thd->mem_root, date_arg, arg_count - 1);
+      m_const_array = new (thd.mem_root)
+          in_datetime(thd.mem_root, date_arg, arg_count - 1);
       if (m_const_array == nullptr) return true;
     } else {
       /*
@@ -5702,15 +5702,15 @@ bool Item_func_in::resolve_type(THD *thd) {
       */
       bool datetime_as_longlong = false;
       if (args[0]->real_item()->type() == FIELD_ITEM &&
-          thd->lex->sql_command != SQLCOM_CREATE_VIEW &&
-          thd->lex->sql_command != SQLCOM_SHOW_CREATE &&
+          thd.lex->sql_command != SQLCOM_CREATE_VIEW &&
+          thd.lex->sql_command != SQLCOM_SHOW_CREATE &&
           cmp_type != INT_RESULT) {
         Item_field *field_item = (Item_field *)(args[0]->real_item());
         if (field_item->field->can_be_compared_as_longlong()) {
           bool all_converted = true;
           for (Item **arg = args + 1; arg != arg_end; arg++) {
             bool converted;
-            if (convert_constant_item(*thd, field_item, &arg[0], &converted))
+            if (convert_constant_item(thd, field_item, &arg[0], &converted))
               return true;
             all_converted &= converted;
           }
@@ -5723,24 +5723,24 @@ bool Item_func_in::resolve_type(THD *thd) {
       }
       switch (cmp_type) {
         case STRING_RESULT:
-          m_const_array = new (thd->mem_root) In_vector_string(
-              thd->mem_root, arg_count - 1, cmp_collation.collation);
+          m_const_array = new (thd.mem_root) In_vector_string(
+              thd.mem_root, arg_count - 1, cmp_collation.collation);
           break;
         case INT_RESULT:
           if (!datetime_as_longlong) {
             m_const_array =
-                new (thd->mem_root) In_vector_int(thd->mem_root, arg_count - 1);
+                new (thd.mem_root) In_vector_int(thd.mem_root, arg_count - 1);
           } else if (args[0]->data_type() == MYSQL_TYPE_TIME) {
-            m_const_array = new (thd->mem_root)
-                In_vector_time(thd->mem_root, arg_count - 1);
+            m_const_array = new (thd.mem_root)
+                In_vector_time(thd.mem_root, arg_count - 1);
           } else {
-            m_const_array = new (thd->mem_root)
-                in_datetime_as_longlong(thd->mem_root, arg_count - 1);
+            m_const_array = new (thd.mem_root)
+                in_datetime_as_longlong(thd.mem_root, arg_count - 1);
           }
           break;
         case REAL_RESULT:
-          m_const_array = new (thd->mem_root)
-              In_vector_double(thd->mem_root, arg_count - 1);
+          m_const_array = new (thd.mem_root)
+              In_vector_double(thd.mem_root, arg_count - 1);
           break;
         case ROW_RESULT:
           /*
@@ -5748,8 +5748,8 @@ bool Item_func_in::resolve_type(THD *thd) {
           */
           break;
         case DECIMAL_RESULT:
-          m_const_array = new (thd->mem_root)
-              In_vector_decimal(thd->mem_root, arg_count - 1);
+          m_const_array = new (thd.mem_root)
+              In_vector_decimal(thd.mem_root, arg_count - 1);
           break;
         default:
           assert(0);
@@ -5761,19 +5761,19 @@ bool Item_func_in::resolve_type(THD *thd) {
       without correct propagation of return value. Bail out if error.
       (Should be an assert).
     */
-    if (thd->is_error()) return true;
+    if (thd.is_error()) return true;
   } else {
     if (compare_as_json) {
       // Use JSON comparator for all comparison types
       for (uint i = 0; i <= (uint)DECIMAL_RESULT; i++) {
         if (/* (found_types & (1U << i) && */ !cmp_items[i]) {
-          cmp_items[i] = make_cmp_item_json(thd->mem_root);
+          cmp_items[i] = make_cmp_item_json(thd.mem_root);
           if (cmp_items[i] == nullptr) return true; /* purecov: inspected */
         }
       }
     } else if (compare_as_datetime) {
       if (!(cmp_items[STRING_RESULT] =
-                new (thd->mem_root) cmp_item_datetime(date_arg)))
+                new (thd.mem_root) cmp_item_datetime(date_arg)))
         return true;
     } else {
       for (uint i = 0; i <= (uint)DECIMAL_RESULT; i++) {
@@ -5783,19 +5783,19 @@ bool Item_func_in::resolve_type(THD *thd) {
             return true;
           if (!cmp_items[i] &&
               !(cmp_items[i] = cmp_item::new_comparator(
-                    thd, (Item_result)i, args[0], cmp_collation.collation)))
+                    &thd, (Item_result)i, args[0], cmp_collation.collation)))
             return true;
         }
       }
     }
   }
-  if (thd->lex->is_view_context_analysis()) return false;
+  if (thd.lex->is_view_context_analysis()) return false;
 
   if (m_const_array != nullptr && m_values_are_const && !m_need_populate) {
     have_null = m_const_array->fill(args + 1, arg_count - 1);
     m_populated = true;
   }
-  Opt_trace_object(&thd->opt_trace)
+  Opt_trace_object(&thd.opt_trace)
       .add("IN_uses_bisection", bisection_possible);
   return false;
 }
@@ -6162,7 +6162,7 @@ bool Item_cond::fix_fields(THD *thd, Item **ref) {
 
   select->cond_count += list.elements;
 
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   fixed = true;
   return false;
@@ -6676,7 +6676,7 @@ bool Item_func_isnull::fix_fields(THD *thd, Item **ref) {
   return false;
 }
 
-bool Item_func_isnull::resolve_type(THD *thd) {
+bool Item_func_isnull::resolve_type(THD &thd) {
   set_nullable(false);
   if (Item_bool_func::resolve_type(thd)) return true;
 
@@ -6689,9 +6689,9 @@ bool Item_func_isnull::resolve_type(THD *thd) {
     used_tables_cache = args[0]->used_tables();
 
     // If const, remember if value is always NULL or never NULL
-    if (const_item() && !thd->lex->is_view_context_analysis()) {
+    if (const_item() && !thd.lex->is_view_context_analysis()) {
       cached_value = args[0]->is_null();
-      if (thd->is_error()) return true;
+      if (thd.is_error()) return true;
       cache_used = true;
     }
   }
@@ -6732,7 +6732,7 @@ longlong Item_is_not_null_test::val_int() {
     return 1;
 }
 
-bool Item_is_not_null_test::resolve_type(THD *thd) {
+bool Item_is_not_null_test::resolve_type(THD &thd) {
   set_nullable(false);
   if (Item_bool_func::resolve_type(thd)) return true;
   not_null_tables_cache = 0;
@@ -7404,7 +7404,7 @@ bool Item_multi_eq::fix_fields(THD *thd, Item **) {
     nullable |= item->is_nullable();
   }
   set_nullable(nullable);
-  if (resolve_type(thd)) return true;
+  if (resolve_type(*thd)) return true;
 
   fixed = true;
   return false;
@@ -7563,7 +7563,7 @@ Item_multi_eq::~Item_multi_eq() {
   }
 }
 
-bool Item_multi_eq::resolve_type(THD *thd) {
+bool Item_multi_eq::resolve_type(THD &thd) {
   Item *item;
   // As such item is created during optimization, types of members are known:
 #ifndef NDEBUG
@@ -7574,7 +7574,7 @@ bool Item_multi_eq::resolve_type(THD *thd) {
 #endif
 
   item = get_first();
-  eval_item = cmp_item::new_comparator(thd, item->result_type(), item,
+  eval_item = cmp_item::new_comparator(&thd, item->result_type(), item,
                                        item->collation.collation);
   return eval_item == nullptr;
 }

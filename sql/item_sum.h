@@ -573,7 +573,7 @@ class Item_sum : public Item_func {
   */
   virtual void update_field() = 0;
   virtual bool keep_field_type() const { return false; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   virtual Item *result_item(Field *field) {
     Item_field *item = new Item_field(field);
     if (item == nullptr) return nullptr;
@@ -1031,7 +1031,7 @@ class Item_sum_sum : public Item_sum_num {
   double sum;
   my_decimal dec_buffs[2];
   uint curr_dec_buff;
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   /**
     Execution state: this is for counting rows entering and leaving the window
     frame, see #m_frame_null_count.
@@ -1114,8 +1114,8 @@ class Item_sum_count : public Item_sum_int {
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? COUNT_DISTINCT_FUNC : COUNT_FUNC;
   }
-  bool resolve_type(THD *thd) override {
-    if (param_type_is_default(thd, 0, -1)) return true;
+  bool resolve_type(THD &thd) override {
+    if (param_type_is_default(&thd, 0, -1)) return true;
     set_nullable(false);
     null_value = false;
     return false;
@@ -1160,7 +1160,7 @@ class Item_aggregate_field : public Item_result_field {
  public:
   enum Item_result result_type() const override { return m_result_type; }
   // resolve_type is not used for these classes, but is needed bc it is virtual
-  bool resolve_type(THD *) override { return false; }
+  bool resolve_type(THD &) override { return false; }
   bool mark_field_in_map(uchar *arg) override {
     /*
       Filesort (find_all_keys) over a temporary table collects the columns it
@@ -1365,7 +1365,7 @@ class Item_sum_avg final : public Item_sum_sum {
   Item_sum_avg(THD *thd, Item_sum_avg *item)
       : Item_sum_sum(thd, item), prec_increment(item->prec_increment) {}
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? AVG_DISTINCT_FUNC : AVG_FUNC;
   }
@@ -1469,7 +1469,7 @@ class Item_aggr_variance_field : public Item_aggr_numeric_field {
 */
 
 class Item_sum_variance : public Item_sum_num {
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
 
  public:
   Item_result hybrid_type;
@@ -1879,7 +1879,7 @@ class Item_sum_bit : public Item_sum {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   void reset_field() override;
   void update_field() override;
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   bool fix_fields(THD *thd, Item **ref) override;
   void cleanup() override {
     bits = reset_bits;
@@ -2030,7 +2030,7 @@ class Item_sum_udf_float final : public Item_udf_sum {
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override {
     return get_datetime_from_real(dt, flags);
   }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type(MYSQL_TYPE_DOUBLE);
     fix_num_length_and_dec();
     return false;
@@ -2059,7 +2059,7 @@ class Item_sum_udf_int final : public Item_udf_sum {
     return get_datetime_from_int(dt, flags);
   }
   enum Item_result result_type() const override { return INT_RESULT; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_longlong();
     return false;
   }
@@ -2101,7 +2101,7 @@ class Item_sum_udf_str final : public Item_udf_sum {
     return get_datetime_from_string(dt, flags);
   }
   enum Item_result result_type() const override { return STRING_RESULT; }
-  bool resolve_type(THD *) override;
+  bool resolve_type(THD &) override;
   Item *copy_or_same(THD *thd) override;
 };
 
@@ -2124,7 +2124,7 @@ class Item_sum_udf_decimal final : public Item_udf_sum {
     return get_datetime_from_decimal(dt, flags);
   }
   enum Item_result result_type() const override { return DECIMAL_RESULT; }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type(MYSQL_TYPE_NEWDECIMAL);
     fix_num_length_and_dec();
     return false;
@@ -2319,7 +2319,7 @@ class Item_row_number : public Item_non_framing_wf {
   const char *func_name() const override { return "row_number"; }
   enum Sumfunctype sum_func() const override { return ROW_NUMBER_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_longlong();
     return false;
   }
@@ -2371,7 +2371,7 @@ class Item_rank : public Item_non_framing_wf {
     return m_dense ? DENSE_RANK_FUNC : RANK_FUNC;
   }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_longlong();
     return false;
   }
@@ -2403,7 +2403,7 @@ class Item_cume_dist : public Item_non_framing_wf {
   const char *func_name() const override { return "cume_dist"; }
   enum Sumfunctype sum_func() const override { return CUME_DIST_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_double();
     return false;
   }
@@ -2444,7 +2444,7 @@ class Item_percent_rank : public Item_non_framing_wf {
   const char *func_name() const override { return "percent_rank"; }
   enum Sumfunctype sum_func() const override { return PERCENT_RANK_FUNC; }
 
-  bool resolve_type(THD *thd [[maybe_unused]]) override {
+  bool resolve_type(THD &thd [[maybe_unused]]) override {
     set_data_type_double();
     return false;
   }
@@ -2477,8 +2477,8 @@ class Item_ntile : public Item_non_framing_wf {
   const char *func_name() const override { return "ntile"; }
   enum Sumfunctype sum_func() const override { return NTILE_FUNC; }
 
-  bool resolve_type(THD *thd) override {
-    if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
+  bool resolve_type(THD &thd) override {
+    if (args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true)) return true;
     set_data_type_longlong();
     return false;
   }
@@ -2540,7 +2540,7 @@ class Item_lead_lag final : public Item_non_framing_wf {
   }
   enum Sumfunctype sum_func() const override { return LEAD_LAG_FUNC; }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool fix_fields(THD *thd, Item **items) override;
   TYPELIB *get_typelib() const override;
   void update_after_wf_arguments_changed(THD *thd) override;
@@ -2619,7 +2619,7 @@ class Item_first_last_value : public Item_sum {
 
   enum Sumfunctype sum_func() const override { return FIRST_LAST_VALUE_FUNC; }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool fix_fields(THD *thd, Item **items) override;
   void update_after_wf_arguments_changed(THD *thd) override;
   void clear() override;
@@ -2687,7 +2687,7 @@ class Item_nth_value : public Item_sum {
   const char *func_name() const override { return "nth_value"; }
   enum Sumfunctype sum_func() const override { return NTH_VALUE_FUNC; }
 
-  bool resolve_type(THD *thd) override;
+  bool resolve_type(THD &thd) override;
   bool fix_fields(THD *thd, Item **items) override;
   void update_after_wf_arguments_changed(THD *thd) override;
   bool setup_nth();
@@ -2794,7 +2794,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
   const char *func_name() const override { return "rollup_sum_switcher"; }
   table_map used_tables() const override { return master()->used_tables(); }
   Item_result result_type() const override { return master()->result_type(); }
-  bool resolve_type(THD *) override {
+  bool resolve_type(THD &) override {
     set_data_type_from_item(master());
     return false;
   }
