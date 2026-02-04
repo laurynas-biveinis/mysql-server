@@ -2892,7 +2892,7 @@ Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr) {
   assert(lex != nullptr ||
          (thd.lex->unit->is_prepared() && thd.lex->is_exec_started()));
 
-  it_addr = (*it_addr)->this_item_addr(&thd, it_addr);
+  it_addr = (*it_addr)->this_item_addr(thd, it_addr);
 
   if ((*it_addr)->fixed) {
     if (lex != nullptr) lex->set_exec_started();

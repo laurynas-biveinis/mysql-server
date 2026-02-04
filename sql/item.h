@@ -3229,7 +3229,7 @@ class Item : public Parse_tree_node {
     For SP local variable returns address of pointer to Item representing its
     current value and pointer passed via parameter otherwise.
   */
-  virtual Item **this_item_addr(THD *, Item **addr_arg) { return addr_arg; }
+  virtual Item **this_item_addr(THD &, Item **addr_arg) { return addr_arg; }
 
   // Row emulation
   virtual uint cols() const { return 1; }
@@ -4051,7 +4051,7 @@ class Item_splocal final : public Item_sp_variable,
 
   Item *this_item() override;
   const Item *this_item() const override;
-  Item **this_item_addr(THD *thd, Item **) override;
+  Item **this_item_addr(THD &thd, Item **) override;
 
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
@@ -4087,7 +4087,7 @@ class Item_case_expr final : public Item_sp_variable {
  public:
   Item *this_item() override;
   const Item *this_item() const override;
-  Item **this_item_addr(THD *thd, Item **) override;
+  Item **this_item_addr(THD &thd, Item **) override;
 
   Type type() const override { return this_item()->type(); }
   Item_result result_type() const override {

@@ -1996,10 +1996,10 @@ const Item *Item_splocal::this_item() const {
   return current_thd->sp_runtime_ctx->get_item(m_var_idx);
 }
 
-Item **Item_splocal::this_item_addr(THD *thd, Item **) {
-  assert(m_sp == thd->sp_runtime_ctx->sp);
+Item **Item_splocal::this_item_addr(THD &thd, Item **) {
+  assert(m_sp == thd.sp_runtime_ctx->sp);
 
-  return thd->sp_runtime_ctx->get_item_addr(m_var_idx);
+  return thd.sp_runtime_ctx->get_item_addr(m_var_idx);
 }
 
 bool Item_splocal::val_json(Json_wrapper *result) {
@@ -2050,10 +2050,10 @@ const Item *Item_case_expr::this_item() const {
   return current_thd->sp_runtime_ctx->get_case_expr(m_case_expr_id);
 }
 
-Item **Item_case_expr::this_item_addr(THD *thd, Item **) {
-  assert(m_sp == thd->sp_runtime_ctx->sp);
+Item **Item_case_expr::this_item_addr(THD &thd, Item **) {
+  assert(m_sp == thd.sp_runtime_ctx->sp);
 
-  return thd->sp_runtime_ctx->get_case_expr_addr(m_case_expr_id);
+  return thd.sp_runtime_ctx->get_case_expr_addr(m_case_expr_id);
 }
 
 void Item_case_expr::print(const THD *, String *str, enum_query_type) const {
