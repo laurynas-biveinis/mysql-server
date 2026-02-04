@@ -139,7 +139,7 @@ static bool check_and_report_dump_thread_blocked(
     1	Error.   Error message sent to client
 */
 
-int register_replica(THD *thd, uchar *packet, size_t packet_length) {
+int register_replica(THD &thd, uchar *packet, size_t packet_length) {
   int res;
   uchar *p = packet, *p_end = packet + packet_length;
   const char *errmsg = "Wrong parameters when registering replica";
@@ -147,14 +147,14 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
 
   CONDITIONAL_SYNC_POINT("begin_register_replica");
 
-  if (check_access(*thd, REPL_SLAVE_ACL, any_db, nullptr, nullptr, false, false))
+  if (check_access(thd, REPL_SLAVE_ACL, any_db, nullptr, nullptr, false, false))
     return 1;
 
-  thd->rpl_thd_ctx.dump_thread_user =
+  thd.rpl_thd_ctx.dump_thread_user =
       resource_blocker::User(get_dump_thread_resource());
   // failed to create a user, resource is blocked
   if (!check_and_report_dump_thread_blocked(
-          thd->rpl_thd_ctx.dump_thread_user)) {
+          thd.rpl_thd_ctx.dump_thread_user)) {
     return 1;
   }
 
@@ -168,7 +168,7 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
     return 1;
   }
 
-  thd->server_id = si->server_id = uint4korr(p);
+  thd.server_id = si->server_id = uint4korr(p);
   p += 4;
   get_object(p, si->host, "Failed to register replica: too long 'report-host'");
   get_object(p, si->user, "Failed to register replica: too long 'report-user'");
@@ -185,15 +185,15 @@ int register_replica(THD *thd, uchar *packet, size_t packet_length) {
   */
   p += 4;
   if (!(si->master_id = uint4korr(p))) si->master_id = server_id;
-  si->thd_id = thd->thread_id();
+  si->thd_id = thd.thread_id();
   si->valid_replica_uuid = false;
-  if (get_replica_uuid(*thd, &replica_uuid)) {
+  if (get_replica_uuid(thd, &replica_uuid)) {
     si->valid_replica_uuid =
         !si->replica_uuid.parse(replica_uuid.c_ptr(), replica_uuid.length());
   }
 
   mysql_mutex_lock(&LOCK_replica_list);
-  unregister_replica(*thd, false, false /*need_lock_slave_list=false*/);
+  unregister_replica(thd, false, false /*need_lock_slave_list=false*/);
   res = !slave_list.emplace(si->server_id, std::move(si)).second;
   mysql_mutex_unlock(&LOCK_replica_list);
   return res;
