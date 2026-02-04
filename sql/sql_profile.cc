@@ -448,7 +448,7 @@ bool PROFILING::show_profiles() {
   ha_rows idx = 0;
   Protocol *protocol = thd->get_protocol();
 
-  unit->set_limit(thd, sel);
+  unit->set_limit(*thd, sel);
 
   void *iterator;
   for (iterator = history.new_iterator(); iterator != nullptr;

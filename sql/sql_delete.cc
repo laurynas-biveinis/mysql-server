@@ -251,7 +251,7 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
   const bool has_after_triggers =
       has_delete_triggers &&
       table->triggers->has_triggers(TRG_EVENT_DELETE, TRG_ACTION_AFTER);
-  unit->set_limit(&thd, query_block);
+  unit->set_limit(thd, query_block);
 
   ulonglong jdv_affected_rows = 0;
 

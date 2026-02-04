@@ -3913,9 +3913,9 @@ bool LEX::copy_db_to(char const **p_db, size_t *p_db_length) const {
 
   @returns false if success, true if error
 */
-bool Query_expression::set_limit(THD *thd, Query_block *provider) {
-  offset_limit_cnt = provider->get_offset(thd);
-  select_limit_cnt = provider->get_limit(thd);
+bool Query_expression::set_limit(THD &thd, Query_block *provider) {
+  offset_limit_cnt = provider->get_offset(&thd);
+  select_limit_cnt = provider->get_limit(&thd);
 
   if (select_limit_cnt + offset_limit_cnt >= select_limit_cnt)
     select_limit_cnt += offset_limit_cnt;

@@ -419,7 +419,7 @@ bool Sql_cmd_handler_read::execute(THD *thd) {
 
   /* Get limit counters from Query_block. */
   query_block->resolve_limits(*thd);
-  unit->set_limit(thd, query_block);
+  unit->set_limit(*thd, query_block);
   select_limit_cnt = unit->select_limit_cnt;
   offset_limit_cnt = unit->offset_limit_cnt;
 

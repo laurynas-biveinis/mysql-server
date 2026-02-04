@@ -475,7 +475,7 @@ bool Item_in_subselect::finalize_exists_transform(THD &thd,
   }
   query_expr()->global_parameters()->m_internal_limit = true;
 
-  if (query_expr()->set_limit(&thd, query_expr()->global_parameters()))
+  if (query_expr()->set_limit(thd, query_expr()->global_parameters()))
     return true; /* purecov: inspected */
 
   if (query_expr()->finalize(thd)) {

@@ -720,7 +720,7 @@ bool Query_term_set_op::optimize_query_term(THD *thd, Query_expression *qe) {
   thd->lex->set_current_query_block(query_block());
 
   // LIMIT is required for optimization
-  if (qe->set_limit(thd, query_block())) return true; /* purecov: inspected */
+  if (qe->set_limit(*thd, query_block())) return true; /* purecov: inspected */
 
   if ((is_unary() || m_is_materialized) &&
       query_block()->optimize(thd,

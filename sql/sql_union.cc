@@ -518,7 +518,7 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
     thd->lex->set_current_query_block(query_block);
 
     // LIMIT is required for optimization
-    if (set_limit(thd, query_block)) return true; /* purecov: inspected */
+    if (set_limit(*thd, query_block)) return true; /* purecov: inspected */
 
     if (query_block->optimize(thd, finalize_access_paths)) return true;
 
@@ -566,7 +566,7 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
 
   if (!is_simple()) {
     if (query_term()->optimize_query_term(thd, this)) return true;
-    if (set_limit(thd, query_term()->query_block())) return true;
+    if (set_limit(*thd, query_term()->query_block())) return true;
     if (!is_union()) query_result()->set_limit(select_limit_cnt);
   }
 

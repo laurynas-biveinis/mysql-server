@@ -3380,7 +3380,7 @@ bool show_binlog_events(THD &thd, MYSQL_BIN_LOG *binary_log) {
     char search_file_name[FN_REFLEN], *name;
     const auto *log_file_name = lex_mi->log_file_name;
 
-    unit->set_limit(&thd, thd.lex->current_query_block());
+    unit->set_limit(thd, thd.lex->current_query_block());
     limit_start = unit->offset_limit_cnt;
     limit_end = unit->select_limit_cnt;
 

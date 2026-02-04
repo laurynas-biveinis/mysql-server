@@ -1058,7 +1058,7 @@ class Query_expression {
   bool is_executed() const { return executed; }
   bool change_query_result(THD *thd, Query_result_interceptor *result,
                            Query_result_interceptor *old_result);
-  bool set_limit(THD *thd, Query_block *provider);
+  bool set_limit(THD &thd, Query_block *provider);
   bool has_any_limit() const;
 
   inline bool is_union() const;

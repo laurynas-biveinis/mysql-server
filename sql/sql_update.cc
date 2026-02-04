@@ -405,7 +405,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
 
   auto *const trace = &thd.opt_trace;
 
-  if (unit->set_limit(&thd, unit->global_parameters()))
+  if (unit->set_limit(thd, unit->global_parameters()))
     return true; /* purecov: inspected */
 
   ha_rows limit = unit->select_limit_cnt;
