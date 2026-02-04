@@ -1184,7 +1184,7 @@ void kill_zombie_dump_threads(THD &thd) {
   @retval false success
   @retval true error
 */
-bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
+bool reset_binary_logs_and_gtids(THD &thd, bool unlock_global_read_lock) {
   bool ret = false;
 
   /*
@@ -1196,7 +1196,7 @@ bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
     is not enabled, as RESET BINARY LOGS AND GTIDS command will clear
     'gtid_executed' table.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
 
   /*
     No RESET BINARY LOGS AND GTIDS commands are allowed while Group Replication
@@ -1220,10 +1220,10 @@ bool reset_binary_logs_and_gtids(THD *thd, bool unlock_global_read_lock) {
       the point where the gtid_executed table is cleared. This would
       lead to an inconsistent state.
     */
-    ret = mysql_bin_log.reset_logs(*thd);
+    ret = mysql_bin_log.reset_logs(thd);
   } else {
     global_tsid_lock->wrlock();
-    ret = (gtid_state->clear(*thd) != 0);
+    ret = (gtid_state->clear(thd) != 0);
     global_tsid_lock->unlock();
   }
 
@@ -1234,8 +1234,8 @@ end:
     which informs plugins.
   */
   if (unlock_global_read_lock) {
-    assert(thd->global_read_lock.is_acquired());
-    thd->global_read_lock.unlock_global_read_lock(*thd);
+    assert(thd.global_read_lock.is_acquired());
+    thd.global_read_lock.unlock_global_read_lock(thd);
   }
 
   /*
@@ -1243,7 +1243,7 @@ end:
     have succeeded.
   */
   if (!ret)
-    (void)RUN_HOOK(binlog_transmit, after_reset_master, (thd, 0 /* flags */));
+    (void)RUN_HOOK(binlog_transmit, after_reset_master, (&thd, 0 /* flags */));
   return ret;
 }
 

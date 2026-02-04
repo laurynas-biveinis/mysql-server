@@ -121,7 +121,7 @@ bool com_binlog_dump(THD *thd, char *packet, size_t packet_length);
 void mysql_binlog_send(THD *thd, char *log_ident, my_off_t pos,
                        Gtid_set *gtid_set, uint32 flags);
 
-bool reset_binary_logs_and_gtids(THD *thd, bool unlock_read_lock);
+bool reset_binary_logs_and_gtids(THD &thd, bool unlock_read_lock);
 
 class user_var_entry;
 /**

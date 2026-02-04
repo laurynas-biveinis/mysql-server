@@ -357,7 +357,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       contain REFRESH_READ_LOCK flag in this case), unlock the global read lock
       in reset_binary_logs_and_gtids().
     */
-    if (reset_binary_logs_and_gtids(thd, options & REFRESH_READ_LOCK)) {
+    if (reset_binary_logs_and_gtids(*thd, options & REFRESH_READ_LOCK)) {
       /* NOTE: my_error() has been already called by
        * reset_binary_logs_and_gtids().
        */
