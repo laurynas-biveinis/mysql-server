@@ -131,7 +131,7 @@ void Item_row::cleanup() {
   Item::cleanup();
 }
 
-bool Item_row::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_row::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                               mem_root_deque<Item *> *fields) {
   Item **arg, **arg_end;
   for (arg = items, arg_end = items + arg_count; arg != arg_end; arg++) {

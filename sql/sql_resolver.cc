@@ -515,7 +515,7 @@ bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
   if (m_having_cond && (m_having_cond->has_aggregation() ||
                         m_having_cond->has_grouping_func())) {
     resolve_place = RESOLVE_HAVING;
-    if (m_having_cond->split_sum_func2(&thd, base_ref_items, &fields,
+    if (m_having_cond->split_sum_func2(thd, base_ref_items, &fields,
                                        &m_having_cond, true)) {
       return true;
     }
@@ -527,7 +527,7 @@ bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
   if (m_qualify_cond != nullptr &&
       (m_qualify_cond->has_aggregation() || m_qualify_cond->has_wf())) {
     LEX::Splitting_window_expression s(thd.lex, m_qualify_cond->has_wf());
-    if (m_qualify_cond->split_sum_func2(&thd, base_ref_items, &fields,
+    if (m_qualify_cond->split_sum_func2(thd, base_ref_items, &fields,
                                         &m_qualify_cond, true)) {
       return true;
     }
@@ -538,7 +538,7 @@ bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
     Item_sum *item_sum = end;
     do {
       item_sum = item_sum->next_sum;
-      if (item_sum->split_sum_func2(&thd, base_ref_items, &fields, nullptr,
+      if (item_sum->split_sum_func2(thd, base_ref_items, &fields, nullptr,
                                     false)) {
         return true;
       }
@@ -4609,7 +4609,7 @@ bool Query_block::setup_order_final(THD &thd) {
 
     if (item->has_aggregation() || item->has_wf()) {
       LEX::Splitting_window_expression s(thd.lex, item->has_wf());
-      if (item->split_sum_func(&thd, base_ref_items, &fields)) {
+      if (item->split_sum_func(thd, base_ref_items, &fields)) {
         return true; /* purecov: inspected */
       }
     }
@@ -7211,7 +7211,7 @@ bool Query_block::replace_subquery_in_expr(THD &thd, Item::Css_info *subquery,
          !new_item->m_is_window_function)) ||  // (1)
       new_item->has_wf()) {                    // (2)
     LEX::Splitting_window_expression s(thd.lex, new_item->has_wf());
-    if (new_item->split_sum_func(&thd, base_ref_items, &fields)) {
+    if (new_item->split_sum_func(thd, base_ref_items, &fields)) {
       return true;
     }
   }

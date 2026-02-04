@@ -737,7 +737,7 @@ bool Window::resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
       expression.
     */
     if (oi->has_aggregation() && oi->type() != Item::SUM_FUNC_ITEM) {
-      if (oi->split_sum_func(&thd, ref_item_array, fields)) {
+      if (oi->split_sum_func(thd, ref_item_array, fields)) {
         return true;
       }
     }

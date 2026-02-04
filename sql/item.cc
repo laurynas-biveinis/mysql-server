@@ -2392,7 +2392,7 @@ static bool subquery_split(THD &thd, Item *item, bool *outer_refs_wf) {
        FROM t1 AS upper;
 */
 
-bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
+bool Item::split_sum_func2(THD &thd, Ref_item_array ref_item_array,
                            mem_root_deque<Item *> *fields, Item **ref,
                            bool skip_registered) {
   DBUG_TRACE;
@@ -2433,14 +2433,14 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
       return true;
     }
     if (type() == SUBQUERY_ITEM) {
-      (void)subquery_split(*thd, this, &outer_refs_wf);  // (3)
+      (void)subquery_split(thd, this, &outer_refs_wf);  // (3)
     }
-  } else if (!const_for_execution() &&                       // (1)
-             (type() != REF_ITEM ||                          // (2)
-              down_cast<Item_ref *>(this)->ref_type() ==     //
-                  Item_ref::VIEW_REF) &&                     //
-             (type() != SUBQUERY_ITEM ||                     //
-              subquery_split(*thd, this, &outer_refs_wf))) {  // (3)
+  } else if (!const_for_execution() &&                      // (1)
+             (type() != REF_ITEM ||                         // (2)
+              down_cast<Item_ref *>(this)->ref_type() ==    //
+                  Item_ref::VIEW_REF) &&                    //
+             (type() != SUBQUERY_ITEM ||                    //
+              subquery_split(thd, this, &outer_refs_wf))) {  // (3)
     /*
       (1) Replace non-constant item with a reference so that we can easily
       calculate it (in case of aggregate functions, grouping functions or
@@ -2485,12 +2485,12 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
     Query_block *depended_from = nullptr;
     if (is_aggr_func) {
       Item_sum *const item = down_cast<Item_sum *>(this);
-      assert(thd->lex->current_query_block() == item->aggr_query_block);
+      assert(thd.lex->current_query_block() == item->aggr_query_block);
       base_query_block = item->base_query_block;
       if (item->aggr_query_block != base_query_block)
         depended_from = item->aggr_query_block;
     } else {
-      base_query_block = thd->lex->current_query_block();
+      base_query_block = thd.lex->current_query_block();
     }
 
     Item_aggregate_ref *const item_ref = new Item_aggregate_ref(
@@ -2524,7 +2524,7 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
     // See also possibly_outerize_replacement called (indirectly via
     // ReplaceMaterializedItems) from CreateFramebufferTable.
     auto *iis = down_cast<Item_subselect *>(this);
-    Mem_root_array<Item_field *> outer_flds(thd->mem_root);
+    Mem_root_array<Item_field *> outer_flds(thd.mem_root);
     if (iis->walk(&Item::collect_outer_field_processor,
                   enum_walk::SUBQUERY_PREFIX,
                   pointer_cast<uchar *>(&outer_flds)))
@@ -2536,7 +2536,7 @@ bool Item::split_sum_func2(THD *thd, Ref_item_array ref_item_array,
                          return f->type() == FIELD_ITEM &&
                                 down_cast<Item_field *>(f)->field == of->field;
                        }) == (*fields).end()) {
-        Item_field *new_field = new (thd->mem_root) Item_field(of->field);
+        Item_field *new_field = new (thd.mem_root) Item_field(of->field);
         if (new_field == nullptr) return true;
         new_field->hidden = true;
         ref_item_array[fields->size()] = new_field;

@@ -2469,7 +2469,7 @@ void Item_in_optimizer::fix_after_pullout(Query_block *parent_query_block,
   not_null_tables_cache |= args[0]->not_null_tables();
 }
 
-bool Item_in_optimizer::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_in_optimizer::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                        mem_root_deque<Item *> *fields) {
   if (args[0]->split_sum_func2(thd, ref_item_array, fields, args, true)) {
     return true;
@@ -6370,7 +6370,7 @@ void Item_cond::traverse_cond(Cond_traverser traverser, void *arg,
     that have or refer (HAVING) to a SUM expression.
 */
 
-bool Item_cond::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_cond::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                mem_root_deque<Item *> *fields) {
   List_iterator<Item> li(list);
   Item *item;

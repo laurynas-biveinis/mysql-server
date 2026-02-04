@@ -722,7 +722,7 @@ Item *Item_func::compile(Item_analyzer analyzer, uchar **arg_p,
   See comments in Item_cmp_func::split_sum_func()
 */
 
-bool Item_func::split_sum_func(THD *thd, Ref_item_array ref_item_array,
+bool Item_func::split_sum_func(THD &thd, Ref_item_array ref_item_array,
                                mem_root_deque<Item *> *fields) {
   Item **arg, **arg_end;
   for (arg = args, arg_end = args + arg_count; arg != arg_end; arg++) {
