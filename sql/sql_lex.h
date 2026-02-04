@@ -1901,8 +1901,8 @@ class Query_block : public Query_term {
   bool resolve_rollup_wfs(THD &thd);
 
   bool setup_conds(THD &thd);
-  bool prepare(THD *thd, mem_root_deque<Item *> *insert_field_list);
-  bool optimize(THD *thd, bool finalize_access_paths);
+  bool prepare(THD &thd, mem_root_deque<Item *> *insert_field_list);
+  bool optimize(THD &thd, bool finalize_access_paths);
   void reset_nj_counters(mem_root_deque<Table_ref *> *join_list = nullptr);
 
   // If the query block has exactly one single visible field, returns it.

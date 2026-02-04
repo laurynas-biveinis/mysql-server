@@ -615,7 +615,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
                        false);
 
     if (thd->is_error() ||
-        thd->lex->unit->first_query_block()->prepare(thd, nullptr)) {
+        thd->lex->unit->first_query_block()->prepare(*thd, nullptr)) {
       return true;
     }
 

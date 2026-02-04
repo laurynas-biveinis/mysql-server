@@ -520,7 +520,7 @@ bool Query_expression::optimize(THD *thd, TABLE *materialize_destination,
     // LIMIT is required for optimization
     if (set_limit(*thd, query_block)) return true; /* purecov: inspected */
 
-    if (query_block->optimize(thd, finalize_access_paths)) return true;
+    if (query_block->optimize(*thd, finalize_access_paths)) return true;
 
     /*
       Accumulate estimated number of rows.

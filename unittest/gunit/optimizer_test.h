@@ -253,7 +253,7 @@ inline void ResolveQueryBlock(
             query_block->get_table_list();
   }
 
-  query_block->prepare(thd, nullptr);
+  query_block->prepare(*thd, nullptr);
 
   // Mark deleted and updated tables.
   switch (thd->lex->sql_command) {

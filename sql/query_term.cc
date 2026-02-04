@@ -309,7 +309,7 @@ bool Query_term_unary::prepare_query_term(
 
   thd->lex->set_current_query_block(qb);
 
-  if (qb->prepare(thd, nullptr)) return true;
+  if (qb->prepare(*thd, nullptr)) return true;
 
   if (qb->base_ref_items.is_null()) qb->n_child_sum_items += qb->n_sum_items;
 
@@ -616,7 +616,7 @@ bool Query_term_set_op::prepare_query_term(
 
     thd->lex->set_current_query_block(qb);
 
-    if (qb->prepare(thd, nullptr)) return true;
+    if (qb->prepare(*thd, nullptr)) return true;
 
     if (qb->base_ref_items.is_null()) qb->n_child_sum_items += qb->n_sum_items;
   } else {
@@ -723,7 +723,7 @@ bool Query_term_set_op::optimize_query_term(THD *thd, Query_expression *qe) {
   if (qe->set_limit(*thd, query_block())) return true; /* purecov: inspected */
 
   if ((is_unary() || m_is_materialized) &&
-      query_block()->optimize(thd,
+      query_block()->optimize(*thd,
                               /*finalize_access_paths=*/true))
     return true;
   for (Query_term *child : m_children) {
@@ -839,7 +839,7 @@ bool Query_block::prepare_query_term(
         thd, this);
   }
 
-  if (prepare(thd, insert_field_list)) return true;
+  if (prepare(*thd, insert_field_list)) return true;
 
   if (recursive_reference != nullptr &&
       (is_grouped() || m_windows.elements > 0)) {

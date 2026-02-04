@@ -181,17 +181,17 @@ static bool fulltext_uses_rollup_column(const Query_block *query_block);
    - As far as INSERT, UPDATE and DELETE statements have the same expressions
      as a SELECT statement, this note applies to those statements as well.
 */
-bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
+bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
   DBUG_TRACE;
 
-  assert(this == thd->lex->current_query_block());
+  assert(this == thd.lex->current_query_block());
   assert(join == nullptr);
-  assert(!thd->is_error());
+  assert(!thd.is_error());
 
   // If this query block is a table value constructor, a lot of the preparation
   // done in Query_block::prepare becomes irrelevant. Thus we call our own
   // Query_block::prepare_values in this case.
-  if (is_table_value_constructor) return prepare_values(*thd);
+  if (is_table_value_constructor) return prepare_values(thd);
 
   Query_expression *const unit = master_query_expression();
 
@@ -215,7 +215,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
                                    parent_lex->sql_command == SQLCOM_SET_OPTION
                              : outer_query_block()->allow_merge_derived);
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   Opt_trace_object trace_wrapper_prepare(trace);
   Opt_trace_object trace_prepare(trace, "join_preparation");
   trace_prepare.add_select_number(select_number);
@@ -233,11 +233,11 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     Expressions must be resolved here, before tables are set up, otherwise table
     function's arguments are not resolved properly.
   */
-  const bool check_privs = !thd->derived_tables_processing ||
+  const bool check_privs = !thd.derived_tables_processing ||
                            master_query_expression()->item != nullptr;
-  thd->mark_used_columns = check_privs ? MARK_COLUMNS_READ : MARK_COLUMNS_NONE;
-  Access_bitmask want_privilege_saved = thd->want_privilege;
-  thd->want_privilege = check_privs ? SELECT_ACL : 0;
+  thd.mark_used_columns = check_privs ? MARK_COLUMNS_READ : MARK_COLUMNS_NONE;
+  Access_bitmask want_privilege_saved = thd.want_privilege;
+  thd.want_privilege = check_privs ? SELECT_ACL : 0;
 
   /*
     Expressions in lateral join can't refer to item list, thus item list lookup
@@ -247,25 +247,25 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   /* Check that all tables, fields, conds and order are ok */
 
-  if (setup_tables(*thd, get_table_list(), false)) return true;
+  if (setup_tables(thd, get_table_list(), false)) return true;
 
   if ((derived_table_count || table_func_count) &&
-      resolve_placeholder_tables(*thd, true))
+      resolve_placeholder_tables(thd, true))
     return true;
 
   // Wait with privilege checking until all derived tables are resolved.
-  if (derived_table_count && !thd->derived_tables_processing &&
-      check_view_privileges(*thd, SELECT_ACL, SELECT_ACL))
+  if (derived_table_count && !thd.derived_tables_processing &&
+      check_view_privileges(thd, SELECT_ACL, SELECT_ACL))
     return true;
 
   is_item_list_lookup = true;
 
   // Precompute and store the row types of NATURAL/USING joins.
   if (leaf_table_count >= 2 &&
-      setup_natural_join_row_types(*thd, m_current_table_nest, &context))
+      setup_natural_join_row_types(thd, m_current_table_nest, &context))
     return true;
 
-  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd->mem_root);
+  Mem_root_array<Item_exists_subselect *> sj_candidates_local(thd.mem_root);
   set_sj_candidates(&sj_candidates_local);
 
   /*
@@ -279,38 +279,38 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   resolve_place = RESOLVE_SELECT_LIST;
 
-  if (with_wild && setup_wild(*thd)) return true;
-  if (setup_base_ref_items(*thd)) return true; /* purecov: inspected */
+  if (with_wild && setup_wild(thd)) return true;
+  if (setup_base_ref_items(thd)) return true; /* purecov: inspected */
 
-  if (setup_fields(*thd, thd->want_privilege, /*allow_sum_func=*/true,
+  if (setup_fields(thd, thd.want_privilege, /*allow_sum_func=*/true,
                    /*split_sum_funcs=*/true, /*column_update=*/false,
                    insert_field_list, &fields, base_ref_items))
     return true;
 
   resolve_place = RESOLVE_NONE;
 
-  const nesting_map save_allow_sum_func = thd->lex->allow_sum_func;
-  const nesting_map save_deny_window_func = thd->lex->m_deny_window_func;
+  const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
+  const nesting_map save_deny_window_func = thd.lex->m_deny_window_func;
 
   // Do not allow local set functions for join conditions, WHERE and GROUP BY
-  thd->lex->allow_sum_func &= ~((nesting_map)1 << nest_level);
+  thd.lex->allow_sum_func &= ~((nesting_map)1 << nest_level);
 
-  thd->mark_used_columns = MARK_COLUMNS_READ;
-  thd->want_privilege = SELECT_ACL;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
+  thd.want_privilege = SELECT_ACL;
 
   // Set up join conditions and WHERE clause
-  if (setup_conds(*thd)) return true;
+  if (setup_conds(thd)) return true;
 
   // Set up the GROUP BY clause
   int all_fields_count = fields.size();
-  if (group_list.elements && setup_group(*thd)) return true;
+  if (group_list.elements && setup_group(thd)) return true;
   hidden_group_field_count = fields.size() - all_fields_count;
 
   // Allow local set functions in HAVING and ORDER BY
-  thd->lex->allow_sum_func |= (nesting_map)1 << nest_level;
+  thd.lex->allow_sum_func |= (nesting_map)1 << nest_level;
 
   // Windowing is not allowed with HAVING
-  thd->lex->m_deny_window_func |= (nesting_map)1 << nest_level;
+  thd.lex->m_deny_window_func |= (nesting_map)1 << nest_level;
 
   if (is_non_primitive_grouped()) {
     for (Item *item : fields) {
@@ -322,11 +322,11 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // Setup the HAVING clause
   if (m_having_cond) {
     assert(m_having_cond->is_bool_func());
-    thd->where = "having clause";
+    thd.where = "having clause";
     having_fix_field = true;
     resolve_place = RESOLVE_HAVING;
     if (!m_having_cond->fixed &&
-        (m_having_cond->fix_fields(thd, &m_having_cond) ||
+        (m_having_cond->fix_fields(&thd, &m_having_cond) ||
          m_having_cond->check_cols(1)))
       return true;
 
@@ -341,14 +341,14 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     resolve_place = RESOLVE_NONE;
   }
 
-  if (olap == ROLLUP_TYPE && resolve_rollup(*thd))
+  if (olap == ROLLUP_TYPE && resolve_rollup(thd))
     return true; /* purecov: inspected */
 
-  thd->lex->m_deny_window_func = save_deny_window_func;
+  thd.lex->m_deny_window_func = save_deny_window_func;
 
   if (m_having_cond != nullptr) {
     if (olap == ROLLUP_TYPE) {
-      m_having_cond = resolve_rollup_item(*thd, m_having_cond);
+      m_having_cond = resolve_rollup_item(thd, m_having_cond);
       if (m_having_cond == nullptr) {
         return true;
       }
@@ -358,19 +358,19 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       Leave a TRUE condition if HAVING is always true, so that query block
       is still marked as having a HAVING condition.
     */
-    if (m_having_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_having_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_having_cond->walk(&Item::is_non_const_over_literals,
                              enum_walk::POSTFIX, nullptr) &&
-        simplify_const_condition(*thd, &m_having_cond, false))
+        simplify_const_condition(thd, &m_having_cond, false))
       return true;
   }
 
   if (m_qualify_cond != nullptr) {
     assert(m_qualify_cond->is_bool_func());
-    thd->where = "qualify clause";
+    thd.where = "qualify clause";
     resolve_place = RESOLVE_QUALIFY;
     if (!m_qualify_cond->fixed &&
-        (m_qualify_cond->fix_fields(thd, &m_qualify_cond) ||
+        (m_qualify_cond->fix_fields(&thd, &m_qualify_cond) ||
          m_qualify_cond->check_cols(1)))
       return true;
 
@@ -382,10 +382,10 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       Leave a TRUE condition if QUALIFY is always true, so that query block
       is still marked as having a QUALIFY condition.
     */
-    if (m_qualify_cond->const_item() && !thd->lex->is_view_context_analysis() &&
+    if (m_qualify_cond->const_item() && !thd.lex->is_view_context_analysis() &&
         !m_qualify_cond->walk(&Item::is_non_const_over_literals,
                               enum_walk::POSTFIX, nullptr) &&
-        simplify_const_condition(*thd, &m_qualify_cond, false))
+        simplify_const_condition(thd, &m_qualify_cond, false))
       return true;
 
     /*
@@ -406,7 +406,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // Set up the ORDER BY clause
   all_fields_count = fields.size();
   if (order_list.elements) {
-    if (setup_order(*thd, base_ref_items, get_table_list(), &fields,
+    if (setup_order(thd, base_ref_items, get_table_list(), &fields,
                     order_list.first))
       return true;
   }
@@ -418,7 +418,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   }
 
   // Resolve OFFSET and LIMIT clauses
-  if (resolve_limits(*thd)) return true;
+  if (resolve_limits(thd)) return true;
 
   if (has_limit()) {
     m_limit_1 = (offset_limit == nullptr && select_limit->const_item() &&
@@ -429,7 +429,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     Query block is completely resolved, except for windows (see below) which
     handles its own, so restore set function allowance.
   */
-  thd->lex->allow_sum_func = save_allow_sum_func;
+  thd.lex->allow_sum_func = save_allow_sum_func;
 
   /*
     Permanently remove redundant parts from the query if
@@ -438,10 +438,10 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
          query involving a view is optimized, not when the view
          is created
   */
-  if (unit->item &&                           // 1)
-      !thd->lex->is_view_context_analysis())  // 2)
+  if (unit->item &&                          // 1)
+      !thd.lex->is_view_context_analysis())  // 2)
   {
-    if (remove_redundant_subquery_clauses(*thd)) return true;
+    if (remove_redundant_subquery_clauses(thd)) return true;
   }
 
   /*
@@ -452,18 +452,18 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   */
   const size_t fields_cnt = fields.size();
   if (m_windows.elements != 0 &&
-      Window::setup_windows1(*thd, this, base_ref_items, get_table_list(),
+      Window::setup_windows1(thd, this, base_ref_items, get_table_list(),
                              &fields, &m_windows))
     return true;
 
   bool added_new_sum_funcs = fields.size() > fields_cnt;
 
   if (order_list.elements) {
-    if (setup_order_final(*thd)) return true; /* purecov: inspected */
+    if (setup_order_final(thd)) return true; /* purecov: inspected */
     added_new_sum_funcs = true;
   }
 
-  thd->want_privilege = want_privilege_saved;
+  thd.want_privilege = want_privilege_saved;
 
   if (is_distinct() && can_skip_distinct())
     remove_base_options(SELECT_DISTINCT);
@@ -480,7 +480,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   */
   {
     Opt_trace_object trace_wrapper(trace);
-    opt_trace_print_expanded_query(thd, this, &trace_wrapper);
+    opt_trace_print_expanded_query(&thd, this, &trace_wrapper);
   }
 
   // Transform eligible scalar subqueries to derived tables.
@@ -494,12 +494,12 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // below since substitutions may be made in the HAVING clause which would not
   // otherwise get done.
 
-  if (!(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
-      (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
+  if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+      (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
        (parent_lex->m_sql_cmd != nullptr &&
-        thd->secondary_engine_optimization() ==
+        thd.secondary_engine_optimization() ==
             Secondary_engine_optimization::SECONDARY)) &&
-      transform_scalar_subqueries_to_join_with_derived(*thd))
+      transform_scalar_subqueries_to_join_with_derived(thd))
     return true; /* purecov: inspected */
 
   /* Preserve the original table map for later reference. */
@@ -515,7 +515,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   if (m_having_cond && (m_having_cond->has_aggregation() ||
                         m_having_cond->has_grouping_func())) {
     resolve_place = RESOLVE_HAVING;
-    if (m_having_cond->split_sum_func2(thd, base_ref_items, &fields,
+    if (m_having_cond->split_sum_func2(&thd, base_ref_items, &fields,
                                        &m_having_cond, true)) {
       return true;
     }
@@ -526,8 +526,8 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
   // QUALIFY clause to the field list and replace them with references.
   if (m_qualify_cond != nullptr &&
       (m_qualify_cond->has_aggregation() || m_qualify_cond->has_wf())) {
-    LEX::Splitting_window_expression s(thd->lex, m_qualify_cond->has_wf());
-    if (m_qualify_cond->split_sum_func2(thd, base_ref_items, &fields,
+    LEX::Splitting_window_expression s(thd.lex, m_qualify_cond->has_wf());
+    if (m_qualify_cond->split_sum_func2(&thd, base_ref_items, &fields,
                                         &m_qualify_cond, true)) {
       return true;
     }
@@ -538,7 +538,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     Item_sum *item_sum = end;
     do {
       item_sum = item_sum->next_sum;
-      if (item_sum->split_sum_func2(thd, base_ref_items, &fields, nullptr,
+      if (item_sum->split_sum_func2(&thd, base_ref_items, &fields, nullptr,
                                     false)) {
         return true;
       }
@@ -557,7 +557,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
           // split_sum_func2 created a new aggregate function item,
           // so we need to update it for rollup.
           Item *new_item =
-              create_rollup_switcher(*thd, this, item_sum, send_group_parts);
+              create_rollup_switcher(thd, this, item_sum, send_group_parts);
           if (new_item == nullptr) return true;
           *it = new_item;
         }
@@ -572,16 +572,16 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     // lift calls to the full-text search MATCH function to the SELECT list (as
     // hidden items), so the results can be materialized before or during
     // aggregation.
-    if (lift_fulltext_from_having_to_select_list(*thd)) {
+    if (lift_fulltext_from_having_to_select_list(thd)) {
       return true;
     }
 
-    if (setup_ftfuncs(*thd, this)) return true;
+    if (setup_ftfuncs(thd, this)) return true;
   }
 
-  if (query_result() && query_result()->prepare(*thd, fields, unit)) return true;
+  if (query_result() && query_result()->prepare(thd, fields, unit)) return true;
 
-  if (has_sj_candidates() && flatten_subqueries(*thd)) return true;
+  if (has_sj_candidates() && flatten_subqueries(thd)) return true;
 
   set_sj_candidates(nullptr);
 
@@ -591,7 +591,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
     apply local transformations to this query block and all underlying query
     blocks.
   */
-  if (!thd->lex->is_view_context_analysis() &&
+  if (!thd.lex->is_view_context_analysis() &&
       (outer_query_block() == nullptr ||
        ((parent_lex->sql_command == SQLCOM_SET_OPTION ||
          parent_lex->sql_command == SQLCOM_END ||
@@ -625,7 +625,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       apply_local_transforms() is initiated only by the top query, and then
       recurses into subqueries.
      */
-    if (apply_local_transforms(*thd, true)) return true;
+    if (apply_local_transforms(thd, true)) return true;
   }
 
   // Eliminate unused window definitions, redundant sorts etc.
@@ -651,7 +651,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
 
   // Replace group by field references inside window functions with references
   // in the presence of ROLLUP.
-  if (olap == ROLLUP_TYPE && resolve_rollup_wfs(*thd))
+  if (olap == ROLLUP_TYPE && resolve_rollup_wfs(thd))
     return true; /* purecov: inspected */
 
   // If CUBE is present in the query, all expressions that include
@@ -692,7 +692,7 @@ bool Query_block::prepare(THD *thd, mem_root_deque<Item *> *insert_field_list) {
       if (is_updated) item->update_used_tables();
     }
   }
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 

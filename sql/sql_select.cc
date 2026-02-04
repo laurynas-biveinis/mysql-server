@@ -668,7 +668,7 @@ bool Sql_cmd_select::prepare_inner(THD &thd) {
     // Unlock the table as soon as possible, so don't set SELECT_NO_UNLOCK.
     select->make_active_options(0, 0);
 
-    if (select->prepare(&thd, nullptr)) {
+    if (select->prepare(thd, nullptr)) {
       return true;
     }
     unit->set_prepared();
@@ -2120,20 +2120,20 @@ void JOIN::cleanup_item_list(const mem_root_deque<Item *> &items) const {
   @returns false if success, true if error
 */
 
-bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
+bool Query_block::optimize(THD &thd, bool finalize_access_paths) {
   DBUG_TRACE;
 
   assert(join == nullptr);
-  auto *const join_local = new (thd->mem_root) JOIN(*thd, this);
+  auto *const join_local = new (thd.mem_root) JOIN(thd, this);
   if (!join_local) return true; /* purecov: inspected */
 
   /*
     Updating Query_block::join requires acquiring THD::LOCK_query_plan
     to avoid races when EXPLAIN FOR CONNECTION is used.
   */
-  thd->lock_query_plan();
+  thd.lock_query_plan();
   join = join_local;
-  thd->unlock_query_plan();
+  thd.unlock_query_plan();
 
   if (join->optimize(finalize_access_paths)) return true;
 
@@ -2144,7 +2144,7 @@ bool Query_block::optimize(THD *thd, bool finalize_access_paths) {
        query_expression = query_expression->next_query_expression()) {
     // Derived tables and const subqueries are already optimized
     if (!query_expression->is_optimized() &&
-        query_expression->optimize(thd, /*materialize_destination=*/nullptr,
+        query_expression->optimize(&thd, /*materialize_destination=*/nullptr,
                                    /*finalize_access_paths=*/true))
       return true;
   }
