@@ -189,7 +189,7 @@ bool validate_and_generate_invisible_primary_key(THD &thd,
 }
 
 bool adjust_generated_invisible_primary_key_column_position(
-    THD *thd, handlerton *se_handlerton, TABLE *old_table,
+    THD &thd, handlerton *se_handlerton, TABLE *old_table,
     List<Create_field> *prepared_create_list) {
   if (!table_has_generated_invisible_primary_key(old_table)) return false;
 
@@ -199,7 +199,7 @@ bool adjust_generated_invisible_primary_key_column_position(
     table is moved to engine for which generating invisible primary key is not
     supported.
   */
-  if ((thd->lex->part_info != nullptr) ||
+  if ((thd.lex->part_info != nullptr) ||
       (!is_generating_invisible_pk_supported_for_se(se_handlerton)))
     return false;
 
@@ -395,7 +395,7 @@ bool check_primary_key_alter_restrictions(THD &thd, handlerton *se_handlerton,
 }
 
 bool table_def_has_generated_invisible_primary_key(
-    THD *thd, handlerton *se_handlerton,
+    THD &thd, handlerton *se_handlerton,
     const List<Create_field> &create_fields, uint keys, const KEY *keyinfo) {
   /*
     Generated invisible primary key is not supported for the partitioned
@@ -403,7 +403,7 @@ bool table_def_has_generated_invisible_primary_key(
     or table is moved to storage engine for which generating invisible primary
     key is not supported.
   */
-  if (thd->lex->part_info != nullptr ||
+  if (thd.lex->part_info != nullptr ||
       !is_generating_invisible_pk_supported_for_se(se_handlerton))
     return false;
 

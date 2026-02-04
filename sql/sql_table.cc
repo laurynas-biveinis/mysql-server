@@ -15907,7 +15907,7 @@ bool prepare_fields_and_keys(THD &thd, const dd::Table *src_table, TABLE *table,
 
   // Make sure generated invisible primary key column is at the first position.
   if (adjust_generated_invisible_primary_key_column_position(
-          &thd, create_info->db_type, table, &new_create_list))
+          thd, create_info->db_type, table, &new_create_list))
     return true;
 
   /*

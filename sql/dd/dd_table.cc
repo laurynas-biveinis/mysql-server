@@ -2402,7 +2402,7 @@ static bool fill_dd_table_from_create_info(
     show_gipk_in_create_table_and_information_schema=OFF mode.
   */
   if (table_def_has_generated_invisible_primary_key(
-          &thd, create_info->db_type, create_fields, keys, keyinfo)) {
+          thd, create_info->db_type, create_fields, keys, keyinfo)) {
     // Set "gipk" option for the table.
     table_options->set("gipk", true);
 
