@@ -621,7 +621,7 @@ int ReplicaInitializer::init_replica() {
            starting other channels if one channel fails clearly giving
            an error message by displaying failed channels.
 */
-bool start_slave(THD *thd) {
+bool start_slave(THD &thd) {
   DBUG_TRACE;
   Master_info *mi;
   bool channel_configured, error = false;
@@ -629,8 +629,8 @@ bool start_slave(THD *thd) {
   if (channel_map.get_num_instances() == 1) {
     mi = channel_map.get_default_channel_mi();
     assert(mi);
-    if (start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                    thd->lex->replica_thd_opt, mi, true))
+    if (start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
+                    thd.lex->replica_thd_opt, mi, true))
       return true;
   } else {
     /*
@@ -640,7 +640,7 @@ bool start_slave(THD *thd) {
     mysql_mutex_lock(&LOCK_sql_replica_skip_counter);
     /* sql_replica_skip_counter > 0 && !(START REPLICA IO_THREAD) */
     if (sql_replica_skip_counter > 0 &&
-        !(thd->lex->replica_thd_opt & REPLICA_IO)) {
+        !(thd.lex->replica_thd_opt & REPLICA_IO)) {
       my_error(ER_REPLICA_CHANNEL_SQL_SKIP_COUNTER, MYF(0));
       mysql_mutex_unlock(&LOCK_sql_replica_skip_counter);
       return true;
@@ -657,8 +657,8 @@ bool start_slave(THD *thd) {
           && mi->host[0];            // host is set
 
       if (channel_configured) {
-        if (start_slave(thd, &thd->lex->replica_connection, &thd->lex->mi,
-                        thd->lex->replica_thd_opt, mi, true)) {
+        if (start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
+                        thd.lex->replica_thd_opt, mi, true)) {
           LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_START_REPLICA_FOR_CHANNEL,
                  mi->get_channel());
           error = true;
@@ -668,7 +668,7 @@ bool start_slave(THD *thd) {
   }
   if (!error) {
     /* no error */
-    my_ok(*thd);
+    my_ok(thd);
   }
   return error;
 }
@@ -684,7 +684,7 @@ bool start_slave(THD *thd) {
     @todo  It is good to continue to stop other channels
            when a slave start failed for other channels.
 */
-int stop_slave(THD *thd) {
+int stop_slave(THD &thd) {
   DBUG_TRACE;
   bool push_temp_table_warning = true;
   Master_info *mi = nullptr;
@@ -695,7 +695,7 @@ int stop_slave(THD *thd) {
 
     assert(!strcmp(mi->get_channel(), channel_map.get_default_channel()));
 
-    error = stop_slave(thd, mi, true, false /*for_one_channel*/,
+    error = stop_slave(&thd, mi, true, false /*for_one_channel*/,
                        &push_temp_table_warning);
   } else {
     for (mi_map::iterator it = channel_map.begin(); it != channel_map.end();
@@ -703,7 +703,7 @@ int stop_slave(THD *thd) {
       mi = it->second;
 
       if (Master_info::is_configured(mi)) {
-        if (stop_slave(thd, mi, true, false /*for_one_channel*/,
+        if (stop_slave(&thd, mi, true, false /*for_one_channel*/,
                        &push_temp_table_warning)) {
           LogErr(ERROR_LEVEL, ER_RPL_REPLICA_CANT_STOP_REPLICA_FOR_CHANNEL,
                  mi->get_channel());
@@ -715,7 +715,7 @@ int stop_slave(THD *thd) {
 
   if (!error) {
     /* no error */
-    my_ok(*thd);
+    my_ok(thd);
   }
 
   return error;
@@ -759,7 +759,7 @@ bool start_slave_cmd(THD &thd) {
       goto err;
     }
 
-    res = start_slave(&thd);
+    res = start_slave(thd);
   } else {
     mi = channel_map.get_mi(lex->mi.channel);
 
@@ -808,7 +808,7 @@ bool start_slave_cmd(THD &thd) {
     }
 
     if (mi)
-      res = start_slave(&thd, &thd.lex->replica_connection, &thd.lex->mi,
+      res = start_slave(thd, &thd.lex->replica_connection, &thd.lex->mi,
                         thd.lex->replica_thd_opt, mi, true);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
@@ -859,7 +859,7 @@ bool stop_slave_cmd(THD &thd) {
   }
 
   if (!lex->mi.for_channel)
-    res = stop_slave(&thd);
+    res = stop_slave(thd);
   else {
     mi = channel_map.get_mi(lex->mi.channel);
 
@@ -8766,7 +8766,7 @@ uint sql_replica_skip_counter;
    @retval false success
    @retval true error
 */
-bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
+bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
                  LEX_SOURCE_INFO *master_param, int thread_mask_input,
                  Master_info *mi, bool set_mts_settings) {
   bool is_error = false;
@@ -8779,8 +8779,8 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
     options so that it can update 'mysql.slave_master_info' and
     'mysql.slave_relay_log_info' replication repository tables.
   */
-  thd->set_skip_readonly_check();
-  Security_context *sctx = thd->security_context();
+  thd.set_skip_readonly_check();
+  auto *sctx = thd.security_context();
   if (!sctx->check_access(SUPER_ACL) &&
       !sctx->has_global_grant(STRING_WITH_LEN("REPLICATION_SLAVE_ADMIN"))
            .first) {
@@ -8792,9 +8792,9 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
   mi->channel_wrlock();
 
   if (connection_param->user || connection_param->password) {
-    if (!thd->get_ssl()) {
-      push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
-                   ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
+    if (!thd.get_ssl()) {
+      push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
+                   ER_THD(&thd, ER_INSECURE_PLAIN_TEXT));
     }
   }
 
@@ -8888,7 +8888,7 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
             mi->rli->checkpoint_group = opt_mta_checkpoint_group;
         }
 
-        int slave_errno = mi->rli->init_until_option(*thd, master_param);
+        int slave_errno = mi->rli->init_until_option(thd, master_param);
         if (slave_errno) {
           my_error(slave_errno, MYF(0));
           is_error = true;
@@ -8897,8 +8897,8 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
         if (!is_error) is_error = check_slave_sql_config_conflict(mi->rli);
       } else if (master_param->pos || master_param->relay_log_pos ||
                  master_param->gtid)
-        push_warning(thd, Sql_condition::SL_NOTE, ER_UNTIL_COND_IGNORED,
-                     ER_THD(thd, ER_UNTIL_COND_IGNORED));
+        push_warning(&thd, Sql_condition::SL_NOTE, ER_UNTIL_COND_IGNORED,
+                     ER_THD(&thd, ER_UNTIL_COND_IGNORED));
 
       if (!is_error)
         is_error =
@@ -8911,8 +8911,8 @@ bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
   } else {
     /* no error if all threads are already started, only a warning */
     push_warning_printf(
-        thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_RUNNING,
-        ER_THD(thd, ER_REPLICA_CHANNEL_WAS_RUNNING), mi->get_channel());
+        &thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_RUNNING,
+        ER_THD(&thd, ER_REPLICA_CHANNEL_WAS_RUNNING), mi->get_channel());
   }
 
   /*

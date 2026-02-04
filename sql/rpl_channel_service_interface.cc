@@ -488,7 +488,7 @@ int channel_start(const char *channel, Channel_connection_info *connection_info,
     thd = create_surrogate_thread();
   }
 
-  error = start_slave(thd, &lex_connection, &lex_mi, thread_mask, mi,
+  error = start_slave(*thd, &lex_connection, &lex_mi, thread_mask, mi,
                       use_server_mta_configuration);
 
   if (wait_for_connection && (thread_mask & REPLICA_IO) && !error) {

@@ -559,9 +559,9 @@ int terminate_slave_threads(Master_info *mi, int thread_mask,
                             bool need_lock_term = true);
 bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
                          Master_info *mi, int thread_mask);
-bool start_slave(THD *thd);
-int stop_slave(THD *thd);
-bool start_slave(THD *thd, LEX_REPLICA_CONNECTION *connection_param,
+bool start_slave(THD &thd);
+int stop_slave(THD &thd);
+bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
                  LEX_SOURCE_INFO *master_param, int thread_mask_input,
                  Master_info *mi, bool set_mts_settings);
 int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
