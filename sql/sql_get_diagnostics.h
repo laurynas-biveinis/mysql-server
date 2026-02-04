@@ -98,7 +98,7 @@ class Diagnostics_information {
     @retval false on success.
     @retval true on error
   */
-  virtual bool aggregate(THD *thd, const Diagnostics_area *da) = 0;
+  virtual bool aggregate(THD &thd, const Diagnostics_area *da) = 0;
 
  protected:
   /**
@@ -118,14 +118,14 @@ class Diagnostics_information {
     @retval true on error.
   */
   template <typename Diag_item, typename Context>
-  bool evaluate(THD *thd, Diag_item *diag_item, Context ctx) {
+  bool evaluate(THD &thd, Diag_item *diag_item, Context ctx) {
     Item *value;
 
     /* Get this item's value. */
-    if (!(value = diag_item->get_value(thd, ctx))) return true;
+    if (!(value = diag_item->get_value(&thd, ctx))) return true;
 
     /* Set variable/parameter value. */
-    return diag_item->set_value(thd, &value);
+    return diag_item->set_value(&thd, &value);
   }
 
  private:
@@ -211,7 +211,7 @@ class Statement_information : public Diagnostics_information {
       : m_items(items) {}
 
   /** Obtain statement information in the context of a Diagnostics Area. */
-  bool aggregate(THD *thd, const Diagnostics_area *da) override;
+  bool aggregate(THD &thd, const Diagnostics_area *da) override;
 
  private:
   /* List of statement information items. */
@@ -282,7 +282,7 @@ class Condition_information : public Diagnostics_information {
       : m_cond_number_expr(cond_number_expr), m_items(items) {}
 
   /** Obtain condition information in the context of a Diagnostics Area. */
-  bool aggregate(THD *thd, const Diagnostics_area *da) override;
+  bool aggregate(THD &thd, const Diagnostics_area *da) override;
 
  private:
   /**

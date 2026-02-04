@@ -89,9 +89,9 @@ bool Sql_cmd_get_diagnostics::execute(THD &thd) {
       my_error(ER_GET_STACKED_DA_WITHOUT_ACTIVE_HANDLER, MYF(ME_FATALERROR));
       rc = true;
     } else
-      rc = m_info->aggregate(&thd, second_da);
+      rc = m_info->aggregate(thd, second_da);
   } else
-    rc = m_info->aggregate(&thd, first_da);
+    rc = m_info->aggregate(thd, first_da);
   thd.pop_diagnostics_area();
 
   /* Bail out early if statement succeeded. */
@@ -157,7 +157,7 @@ bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
   @retval true on error
 */
 
-bool Statement_information::aggregate(THD *thd, const Diagnostics_area *da) {
+bool Statement_information::aggregate(THD &thd, const Diagnostics_area *da) {
   bool rv = false;
   Statement_information_item *stmt_info_item;
   List_iterator<Statement_information_item> it(*m_items);
@@ -223,18 +223,18 @@ Item *Statement_information_item::get_value(THD *thd,
   @retval true on error
 */
 
-bool Condition_information::aggregate(THD *thd, const Diagnostics_area *da) {
+bool Condition_information::aggregate(THD &thd, const Diagnostics_area *da) {
   bool rv = false;
   longlong cond_number;
   const Sql_condition *cond = nullptr;
   Condition_information_item *cond_info_item;
-  Diagnostics_area::Sql_condition_iterator it_conds = da->sql_conditions();
+  auto it_conds = da->sql_conditions();
   List_iterator_fast<Condition_information_item> it_items(*m_items);
   DBUG_TRACE;
 
   /* Prepare the expression for evaluation. */
   if (!m_cond_number_expr->fixed &&
-      m_cond_number_expr->fix_fields(*thd, &m_cond_number_expr))
+      m_cond_number_expr->fix_fields(thd, &m_cond_number_expr))
     return true;
 
   cond_number = m_cond_number_expr->val_int();
