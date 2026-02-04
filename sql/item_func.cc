@@ -509,7 +509,7 @@ bool Item_func::propagate_type(THD &thd, const Type_properties &type) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID)
       if (args[i]->propagate_type(thd, type)) return true;
   }
-  if (resolve_type_inner(&thd)) return true;
+  if (resolve_type_inner(thd)) return true;
   assert(data_type() != MYSQL_TYPE_INVALID);
 
   return false;
@@ -1711,14 +1711,14 @@ bool Item_func_numhybrid::resolve_type(THD &thd) {
       if (args[1]->propagate_type(thd, Type_properties(*args[0]))) return true;
     }
   }
-  if (resolve_type_inner(&thd)) return true;
+  if (resolve_type_inner(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
 
   return false;
 }
 
-bool Item_func_numhybrid::resolve_type_inner(THD *) {
+bool Item_func_numhybrid::resolve_type_inner(THD &) {
   assert(args[0]->data_type() != MYSQL_TYPE_INVALID);
   assert(arg_count == 1 || args[1]->data_type() != MYSQL_TYPE_INVALID);
   fix_num_length_and_dec();
@@ -3377,7 +3377,7 @@ bool Item::bit_func_returns_binary(const Item *a, const Item *b) {
 
 // Conversion functions
 
-bool Item_func_int_val::resolve_type_inner(THD *) {
+bool Item_func_int_val::resolve_type_inner(THD &) {
   DBUG_TRACE;
   DBUG_PRINT("info", ("name %s", func_name()));
   assert(args[0]->data_type() != MYSQL_TYPE_INVALID);
@@ -3853,7 +3853,7 @@ bool Item_func_min_max::resolve_type(THD &thd) {
   }
   if (i == arg_count) return false;
 
-  if (resolve_type_inner(&thd)) return true;
+  if (resolve_type_inner(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
   return false;
@@ -3893,8 +3893,8 @@ static int temporal_rank(enum_field_types type) {
   }
 }
 
-bool Item_func_min_max::resolve_type_inner(THD *thd) {
-  if (param_type_uses_non_param(*thd)) return true;
+bool Item_func_min_max::resolve_type_inner(THD &thd) {
+  if (param_type_uses_non_param(thd)) return true;
   if (aggregate_type(func_name(), args, arg_count)) return true;
   hybrid_type = Field::result_merge_type(data_type());
   if (hybrid_type == STRING_RESULT) {

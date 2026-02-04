@@ -519,7 +519,7 @@ class Item_func : public Item_result_field {
     resolved. Called from resolve_type() when no dynamic parameters
     are used and from propagate_type() otherwise.
   */
-  virtual bool resolve_type_inner(THD *) {
+  virtual bool resolve_type_inner(THD &) {
     assert(false);
     return false;
   }
@@ -916,7 +916,7 @@ class Item_func_numhybrid : public Item_func {
     return MYSQL_TYPE_DOUBLE;
   }
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void fix_num_length_and_dec() override;
   virtual void set_numeric_type() = 0;  // To be called from resolve_type()
 
@@ -1499,7 +1499,7 @@ class Item_func_int_val : public Item_func_num1 {
  public:
   Item_func_int_val(Item *a) : Item_func_num1(a) {}
   Item_func_int_val(const POS &pos, Item *a) : Item_func_num1(pos, a) {}
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
 };
 
 class Item_func_ceiling final : public Item_func_int_val {
@@ -1652,7 +1652,7 @@ class Item_func_min_max : public Item_func_numhybrid {
     return MYSQL_TYPE_VARCHAR;
   }
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void set_numeric_type() override {}
   enum Item_result result_type() const override { return hybrid_type; }
   TYPELIB *get_typelib() const override;

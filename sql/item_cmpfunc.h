@@ -1528,7 +1528,7 @@ class Item_func_coalesce : public Item_func_numhybrid {
   bool datetime_op(Datetime_val *dt, my_time_flags_t flags) override;
   my_decimal *decimal_op(my_decimal *) override;
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void set_numeric_type() override {}
   enum Item_result result_type() const override { return hybrid_type; }
   const char *func_name() const override { return "coalesce"; }
@@ -1597,7 +1597,7 @@ class Item_func_if final : public Item_func {
     return MYSQL_TYPE_VARCHAR;
   }
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   TYPELIB *get_typelib() const override;
@@ -1654,7 +1654,7 @@ class Item_func_nullif final : public Item_bool_func2 {
     return MYSQL_TYPE_VARCHAR;
   }
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   TYPELIB *get_typelib() const override;
   const char *func_name() const override { return "nullif"; }
   enum Functype functype() const override { return NULLIF_FUNC; }
@@ -2158,7 +2158,7 @@ class Item_func_case final : public Item_func {
     return MYSQL_TYPE_VARCHAR;
   }
   bool resolve_type(THD &thd) override;
-  bool resolve_type_inner(THD *thd) override;
+  bool resolve_type_inner(THD &thd) override;
   TYPELIB *get_typelib() const override;
   enum Item_result result_type() const override { return cached_result_type; }
   const char *func_name() const override { return "case"; }

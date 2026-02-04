@@ -3834,13 +3834,13 @@ bool Item_func_if::resolve_type(THD &thd) {
       args[2]->data_type() == MYSQL_TYPE_INVALID)
     return false;
 
-  return resolve_type_inner(&thd);
+  return resolve_type_inner(thd);
 }
 
-bool Item_func_if::resolve_type_inner(THD *thd) {
+bool Item_func_if::resolve_type_inner(THD &thd) {
   args++;
   arg_count--;
-  if (param_type_uses_non_param(*thd)) return true;
+  if (param_type_uses_non_param(thd)) return true;
   args--;
   arg_count++;
 
@@ -3962,11 +3962,11 @@ bool Item_func_nullif::resolve_type(THD &thd) {
     set_data_type(MYSQL_TYPE_INVALID);
     return false;
   }
-  return resolve_type_inner(&thd);
+  return resolve_type_inner(thd);
 }
 
-bool Item_func_nullif::resolve_type_inner(THD *thd) {
-  if (Item_bool_func2::resolve_type(*thd)) return true;
+bool Item_func_nullif::resolve_type_inner(THD &thd) {
+  if (Item_bool_func2::resolve_type(thd)) return true;
 
   set_nullable(true);
   set_data_type_from_item(args[0]);
@@ -4356,17 +4356,17 @@ bool Item_func_case::resolve_type(THD &thd) {
   std::swap(args, agg);
   std::swap(arg_count, nagg);
 
-  return resolve_type_inner(&thd);
+  return resolve_type_inner(thd);
 }
 
-bool Item_func_case::resolve_type_inner(THD *thd) {
+bool Item_func_case::resolve_type_inner(THD &thd) {
   /*
     @todo notice that both resolve_type() and resolve_type_inner() allocate
     an "agg" vector. One of the allocations is redundant and should be
     eliminated. This might be done when refactoring all CASE-derived operators
     to have a common base class.
   */
-  Item **agg = (Item **)thd->mem_root->Alloc(sizeof(Item *) * (ncases + 1));
+  auto *agg = (Item **)thd.mem_root->Alloc(sizeof(Item *) * (ncases + 1));
   if (agg == nullptr) return true;
   // Determine nullability based on THEN and ELSE expressions:
 
@@ -4459,7 +4459,7 @@ bool Item_func_case::resolve_type_inner(THD *thd) {
       if (found_types & (1U << i) && !cmp_items[i]) {
         assert((Item_result)i != ROW_RESULT);
         cmp_items[i] = cmp_item::new_comparator(
-            thd, static_cast<Item_result>(i), args[first_expr_num],
+            &thd, static_cast<Item_result>(i), args[first_expr_num],
             cmp_collation.collation);
         if (cmp_items[i] == nullptr) return true;
       }
@@ -4643,11 +4643,11 @@ bool Item_func_coalesce::resolve_type(THD &thd) {
   for (uint i = 0; i < arg_count; i++)
     if (args[i]->data_type() != MYSQL_TYPE_INVALID) all_types_invalid = false;
   if (all_types_invalid) return false;
-  return resolve_type_inner(&thd);
+  return resolve_type_inner(thd);
 }
 
-bool Item_func_coalesce::resolve_type_inner(THD *thd) {
-  if (param_type_uses_non_param(*thd)) return true;
+bool Item_func_coalesce::resolve_type_inner(THD &thd) {
+  if (param_type_uses_non_param(thd)) return true;
   if (aggregate_type(func_name(), args, arg_count)) return true;
 
   hybrid_type = Field::result_merge_type(data_type());
