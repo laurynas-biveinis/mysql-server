@@ -114,7 +114,7 @@ static bool add_expression(const POS &pos, THD &thd,
   return false;
 }
 
-bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
+bool build_processlist_query(const POS &pos, THD &thd, bool verbose) {
   LEX_STRING info_len;
   /*
     Default Info field length is 100. Verbose field length is limited to the
@@ -122,40 +122,40 @@ bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
   */
   assert(PROCESS_LIST_WIDTH == 100);
   if (verbose) {
-    if (lex_string_strmake(thd->mem_root, &info_len, "1024", 4)) return true;
+    if (lex_string_strmake(thd.mem_root, &info_len, "1024", 4)) return true;
   } else {
-    if (lex_string_strmake(thd->mem_root, &info_len, "100", 3)) return true;
+    if (lex_string_strmake(thd.mem_root, &info_len, "100", 3)) return true;
   }
 
   /* Id, User, Host, db, Command, Time, State */
-  PT_select_item_list *item_list = new (thd->mem_root) PT_select_item_list(pos);
+  auto *item_list = new (thd.mem_root) PT_select_item_list(pos);
   if (item_list == nullptr) return true;
 
-  if (add_expression(pos, *thd, item_list, field_id, alias_id)) return true;
-  if (add_expression(pos, *thd, item_list, field_user, alias_user)) return true;
-  if (add_expression(pos, *thd, item_list, field_host, alias_host)) return true;
-  if (add_expression(pos, *thd, item_list, field_db, alias_db)) return true;
-  if (add_expression(pos, *thd, item_list, field_command, alias_command))
+  if (add_expression(pos, thd, item_list, field_id, alias_id)) return true;
+  if (add_expression(pos, thd, item_list, field_user, alias_user)) return true;
+  if (add_expression(pos, thd, item_list, field_host, alias_host)) return true;
+  if (add_expression(pos, thd, item_list, field_db, alias_db)) return true;
+  if (add_expression(pos, thd, item_list, field_command, alias_command))
     return true;
-  if (add_expression(pos, *thd, item_list, field_time, alias_time)) return true;
-  if (add_expression(pos, *thd, item_list, field_state, alias_state))
+  if (add_expression(pos, thd, item_list, field_time, alias_time)) return true;
+  if (add_expression(pos, thd, item_list, field_state, alias_state))
     return true;
 
   /* ... INFO ... */
-  PTI_simple_ident_ident *ident_info =
-      new (thd->mem_root) PTI_simple_ident_ident(pos, field_info);
+  auto *ident_info =
+      new (thd.mem_root) PTI_simple_ident_ident(pos, field_info);
   if (ident_info == nullptr) return true;
 
   /* Info length is either "100" or "1024" depending on verbose */
-  Item_int *item_info_len = new (thd->mem_root) Item_int(pos, info_len);
+  auto *item_info_len = new (thd.mem_root) Item_int(pos, info_len);
   if (item_info_len == nullptr) return true;
 
   /* ... LEFT(INFO, <info_len>) AS Info ...*/
-  Item_func_left *func_left =
-      new (thd->mem_root) Item_func_left(pos, ident_info, item_info_len);
+  auto *func_left =
+      new (thd.mem_root) Item_func_left(pos, ident_info, item_info_len);
   if (func_left == nullptr) return true;
 
-  PTI_expr_with_alias *expr_left = new (thd->mem_root)
+  auto *expr_left = new (thd.mem_root)
       PTI_expr_with_alias(pos, func_left, pos.cpp, alias_info);
   if (expr_left == nullptr) return true;
 
@@ -168,26 +168,26 @@ bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
 
   /* ... performance_schema ... */
   LEX_CSTRING tmp_db_name;
-  if (lex_string_strmake(thd->mem_root, &tmp_db_name, pfs.str, pfs.length))
+  if (lex_string_strmake(thd.mem_root, &tmp_db_name, pfs.str, pfs.length))
     return true;
 
   /* ... performance_schema.processlist ... */
   LEX_CSTRING tmp_table_processlist;
-  if (lex_string_strmake(thd->mem_root, &tmp_table_processlist,
+  if (lex_string_strmake(thd.mem_root, &tmp_table_processlist,
                          table_processlist.str, table_processlist.length))
     return true;
 
-  Table_ident *table_ident_processlist =
-      new (thd->mem_root) Table_ident(tmp_db_name, tmp_table_processlist);
+  auto *table_ident_processlist =
+      new (thd.mem_root) Table_ident(tmp_db_name, tmp_table_processlist);
   if (table_ident_processlist == nullptr) return true;
 
-  PT_table_factor_table_ident *table_factor_processlist =
-      new (thd->mem_root) PT_table_factor_table_ident(
+  auto *table_factor_processlist =
+      new (thd.mem_root) PT_table_factor_table_ident(
           pos, table_ident_processlist, nullptr, NULL_CSTR, nullptr, nullptr);
   if (table_factor_processlist == nullptr) return true;
 
   Mem_root_array_YY<PT_table_reference *> table_reference_list;
-  table_reference_list.init(thd->mem_root);
+  table_reference_list.init(thd.mem_root);
   if (table_reference_list.push_back(table_factor_processlist)) return true;
 
   Item *where_clause = nullptr;
@@ -197,38 +197,38 @@ bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
             TIME Time STATE state, LEFT(INFO, <info_len>) Info
      FROM performance_schema.processlist
   */
-  PT_query_primary *query_specification =
-      new (thd->mem_root) PT_query_specification(
+  auto *query_specification =
+      new (thd.mem_root) PT_query_specification(
           pos, options, item_list, table_reference_list, where_clause);
   if (query_specification == nullptr) return true;
 
-  PT_query_expression *query_expression =
-      new (thd->mem_root) PT_query_expression(pos, query_specification);
+  auto *query_expression =
+      new (thd.mem_root) PT_query_expression(pos, query_specification);
   if (query_expression == nullptr) return true;
 
-  PT_subquery *sub_query =
-      new (thd->mem_root) PT_subquery(pos, query_expression);
+  auto *sub_query =
+      new (thd.mem_root) PT_subquery(pos, query_expression);
   if (sub_query == nullptr) return true;
 
   Create_col_name_list column_names;
-  column_names.init(thd->mem_root);
+  column_names.init(thd.mem_root);
 
   /* ... AS show_processlist */
-  PT_derived_table *derived_table = new (thd->mem_root)
+  auto *derived_table = new (thd.mem_root)
       PT_derived_table(pos, false, sub_query, table_processlist, &column_names);
   if (derived_table == nullptr) return true;
 
   Mem_root_array_YY<PT_table_reference *> table_reference_list1;
-  table_reference_list1.init(thd->mem_root);
+  table_reference_list1.init(thd.mem_root);
   if (table_reference_list1.push_back(derived_table)) return true;
 
   /* SELECT <star> */
-  Item_asterisk *ident_star =
-      new (thd->mem_root) Item_asterisk(pos, nullptr, nullptr);
+  auto *ident_star =
+      new (thd.mem_root) Item_asterisk(pos, nullptr, nullptr);
   if (ident_star == nullptr) return true;
 
-  PT_select_item_list *item_list1 =
-      new (thd->mem_root) PT_select_item_list(pos);
+  auto *item_list1 =
+      new (thd.mem_root) PT_select_item_list(pos);
   if (item_list1 == nullptr) return true;
   item_list1->push_back(ident_star);
 
@@ -236,19 +236,19 @@ bool build_processlist_query(const POS &pos, THD *thd, bool verbose) {
       (SELECT ... FROM performance_schema.processlist)
      AS show_processlist
   */
-  PT_query_specification *query_specification2 =
-      new (thd->mem_root) PT_query_specification(
+  auto *query_specification2 =
+      new (thd.mem_root) PT_query_specification(
           pos, options, item_list1, table_reference_list1, nullptr);
   if (query_specification2 == nullptr) return true;
 
-  PT_query_expression *query_expression2 =
-      new (thd->mem_root) PT_query_expression(pos, query_specification2);
+  auto *query_expression2 =
+      new (thd.mem_root) PT_query_expression(pos, query_specification2);
   if (query_expression2 == nullptr) return true;
 
-  LEX *lex = thd->lex;
-  Query_block *current_query_block = lex->current_query_block();
-  Parse_context pc(thd, current_query_block);
-  assert(!thd->is_error());
+  auto *lex = thd.lex;
+  auto *current_query_block = lex->current_query_block();
+  Parse_context pc(&thd, current_query_block);
+  assert(!thd.is_error());
 
   if (query_expression2->contextualize(&pc)) return true;
   if (pc.finalize_query_expression()) return true;
