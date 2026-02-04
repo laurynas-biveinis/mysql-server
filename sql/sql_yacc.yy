@@ -5443,7 +5443,7 @@ simple_when_clause:
                                               $3, when_expr_query);
 
             if (i == nullptr ||
-                i->on_after_expr_parsing(thd) ||
+                i->on_after_expr_parsing(*thd) ||
                 sp->m_parser_data.add_backpatch_entry(
                   i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||

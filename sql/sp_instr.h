@@ -145,7 +145,7 @@ class sp_instr : public sp_printable {
 
     @return Error status.
   */
-  virtual bool execute(THD *thd, uint *nextp) = 0;
+  virtual bool execute(THD &thd, uint *nextp) = 0;
 
   /**
     Get the instruction type of this instruction.
@@ -173,9 +173,9 @@ class sp_instr : public sp_printable {
     Clear diagnostics area.
     @param thd         Thread context
   */
-  void clear_da(THD *thd) const {
-    thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->reset_condition_info(thd);
+  void clear_da(THD &thd) const {
+    thd.get_stmt_da()->reset_diagnostics_area();
+    thd.get_stmt_da()->reset_condition_info(&thd);
   }
 
   ///////////////////////////////////////////////////////////////////////////
@@ -290,7 +290,7 @@ class sp_lex_instr : public sp_instr {
 
     @return Error status.
   */
-  bool validate_lex_and_execute_core(THD *thd, uint *nextp, bool open_tables);
+  bool validate_lex_and_execute_core(THD &thd, uint *nextp, bool open_tables);
 
   SQL_I_List<Item_trigger_field> *get_instr_trig_field_list() override {
     return &m_trig_field_list;
@@ -315,9 +315,9 @@ class sp_lex_instr : public sp_instr {
 
     @return Error status.
   */
-  bool reset_lex_and_exec_core(THD *thd, uint *nextp, bool open_tables);
+  bool reset_lex_and_exec_core(THD &thd, uint *nextp, bool open_tables);
 
-  bool execute_expression(THD *thd, uint *nextp);
+  bool execute_expression(THD &thd, uint *nextp);
 
   /**
     Parse statement corresponding to this instruction and return a new LEX.
@@ -327,7 +327,7 @@ class sp_lex_instr : public sp_instr {
 
     @return new LEX-object or NULL in case of failure.
   */
-  LEX *parse_statement(THD *thd, sp_head *sp);
+  LEX *parse_statement(THD &thd, sp_head *sp);
 
   /**
      Set LEX-object.
@@ -351,7 +351,7 @@ class sp_lex_instr : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override {
+  bool execute(THD &thd, uint *nextp) override {
     /*
       SP instructions with expressions should clear DA before execution.
       Note that sp_instr_stmt will override execute(), but it clears DA
@@ -391,7 +391,7 @@ class sp_lex_instr : public sp_instr {
 
     @return Error flag.
   */
-  virtual bool exec_core(THD *thd, uint *nextp) = 0;
+  virtual bool exec_core(THD &thd, uint *nextp) = 0;
 
   /**
     @retval false if the object (i.e. LEX-object) is valid and exec_core() can
@@ -436,7 +436,7 @@ class sp_lex_instr : public sp_instr {
 
     @return Error flag.
   */
-  virtual bool on_after_expr_parsing(THD *thd [[maybe_unused]]) {
+  virtual bool on_after_expr_parsing(THD &thd [[maybe_unused]]) {
     return false;
   }
 
@@ -446,7 +446,7 @@ class sp_lex_instr : public sp_instr {
 
     @param thd  Thread context.
   */
-  virtual void cleanup_before_parsing(THD *thd);
+  virtual void cleanup_before_parsing(THD &thd);
 
   /// LEX-object.
   LEX *m_lex;
@@ -516,7 +516,7 @@ class sp_instr_stmt : public sp_lex_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_LEX_STMT; }
 
@@ -530,7 +530,7 @@ class sp_instr_stmt : public sp_lex_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   bool is_invalid() const override { return !m_valid; }
 
@@ -540,7 +540,7 @@ class sp_instr_stmt : public sp_lex_instr {
     sql_query->append(m_query.str, m_query.length);
   }
 
-  bool on_after_expr_parsing(THD *) override {
+  bool on_after_expr_parsing(THD &) override {
     m_valid = true;
     return false;
   }
@@ -590,14 +590,14 @@ class sp_instr_set : public sp_lex_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   bool is_invalid() const override { return m_value_item == nullptr; }
 
   void invalidate() override { m_value_item = nullptr; }
 
-  bool on_after_expr_parsing(THD *thd) override {
-    m_value_item = thd->lex->query_block->single_visible_field();
+  bool on_after_expr_parsing(THD &thd) override {
+    m_value_item = thd.lex->query_block->single_visible_field();
     assert(m_value_item != nullptr);
 
     return false;
@@ -670,15 +670,15 @@ class sp_instr_set_trigger_field : public sp_lex_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   bool is_invalid() const override { return m_value_item == nullptr; }
 
   void invalidate() override { m_value_item = nullptr; }
 
-  bool on_after_expr_parsing(THD *thd) override;
+  bool on_after_expr_parsing(THD &thd) override;
 
-  void cleanup_before_parsing(THD *thd) override;
+  void cleanup_before_parsing(THD &thd) override;
 
   LEX_CSTRING get_expr_query() const override { return m_value_query; }
 
@@ -738,7 +738,7 @@ class sp_instr_freturn : public sp_lex_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   bool is_invalid() const override { return m_expr_item == nullptr; }
 
@@ -747,8 +747,8 @@ class sp_instr_freturn : public sp_lex_instr {
     m_expr_item = nullptr;
   }
 
-  bool on_after_expr_parsing(THD *thd) override {
-    m_expr_item = thd->lex->query_block->single_visible_field();
+  bool on_after_expr_parsing(THD &thd) override {
+    m_expr_item = thd.lex->query_block->single_visible_field();
     assert(m_expr_item != nullptr);
     return false;
   }
@@ -814,7 +814,7 @@ class sp_instr_jump : public sp_instr, public sp_branch_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *, uint *nextp) override {
+  bool execute(THD &, uint *nextp) override {
     *nextp = m_dest;
     return false;
   }
@@ -986,10 +986,10 @@ class sp_instr_jump_if_not : public sp_lex_branch_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
-  bool on_after_expr_parsing(THD *thd) override {
-    m_expr_item = thd->lex->query_block->single_visible_field();
+  bool on_after_expr_parsing(THD &thd) override {
+    m_expr_item = thd.lex->query_block->single_visible_field();
     assert(m_expr_item != nullptr);
     return false;
   }
@@ -1063,10 +1063,10 @@ class sp_instr_set_case_expr : public sp_lex_branch_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
-  bool on_after_expr_parsing(THD *thd) override {
-    m_expr_item = thd->lex->query_block->single_visible_field();
+  bool on_after_expr_parsing(THD &thd) override {
+    m_expr_item = thd.lex->query_block->single_visible_field();
     assert(m_expr_item != nullptr);
     return false;
   }
@@ -1118,7 +1118,7 @@ class sp_instr_jump_case_when : public sp_lex_branch_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   void invalidate() override {
     // Items should be already deleted in lex-keeper.
@@ -1147,7 +1147,7 @@ class sp_instr_jump_case_when : public sp_lex_branch_instr {
 
     @return Error flag.
   */
-  bool on_after_expr_parsing(THD *thd) override;
+  bool on_after_expr_parsing(THD &thd) override;
 
  private:
   /// Identifier (index) of the CASE-expression in the runtime context.
@@ -1195,7 +1195,7 @@ class sp_instr_hpush_jump : public sp_instr_jump {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override {
     return Instr_type::INSTR_COND_HANDLER_PUSH_JUMP;
@@ -1255,7 +1255,7 @@ class sp_instr_hpop : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_HPOP; }
 
@@ -1283,7 +1283,7 @@ class sp_instr_hreturn : public sp_instr_jump {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override {
     return Instr_type::INSTR_COND_HANDLER_RETURN;
@@ -1353,7 +1353,7 @@ class sp_instr_cpush : public sp_lex_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_LEX_CPUSH; }
 
@@ -1361,7 +1361,7 @@ class sp_instr_cpush : public sp_lex_instr {
   // sp_lex_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool exec_core(THD *thd, uint *nextp) override;
+  bool exec_core(THD &thd, uint *nextp) override;
 
   bool is_invalid() const override { return !m_valid; }
 
@@ -1371,7 +1371,7 @@ class sp_instr_cpush : public sp_lex_instr {
     sql_query->append(m_cursor_query.str, m_cursor_query.length);
   }
 
-  bool on_after_expr_parsing(THD *) override {
+  bool on_after_expr_parsing(THD &) override {
     m_valid = true;
     return false;
   }
@@ -1416,7 +1416,7 @@ class sp_instr_cpop : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_CPOP; }
 
@@ -1452,7 +1452,7 @@ class sp_instr_copen : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_COPEN; }
 
@@ -1490,7 +1490,7 @@ class sp_instr_cclose : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_CCLOSE; }
 
@@ -1528,7 +1528,7 @@ class sp_instr_cfetch : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *thd, uint *nextp) override;
+  bool execute(THD &thd, uint *nextp) override;
 
   enum Instr_type type() override { return Instr_type::INSTR_CFETCH; }
 
@@ -1572,7 +1572,7 @@ class sp_instr_error : public sp_instr {
   // sp_instr implementation.
   /////////////////////////////////////////////////////////////////////////
 
-  bool execute(THD *, uint *nextp) override {
+  bool execute(THD &, uint *nextp) override {
     my_error(m_errcode, MYF(0));
     *nextp = get_ip() + 1;
     return true;

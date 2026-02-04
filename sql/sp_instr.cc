@@ -316,26 +316,26 @@ class SP_instr_error_handler : public Internal_error_handler {
 
   @returns false if success, true if error
 */
-bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
+bool sp_lex_instr::execute_expression(THD &thd, uint *nextp) {
   auto execute_guard = create_scope_guard([&]() {
     m_lex->cleanup(true);
-    if (thd->in_sub_stmt == 0) {
-      thd->get_stmt_da()->set_overwrite_status(true);
-      thd->is_error() ? trans_rollback_stmt(*thd) : trans_commit_stmt(*thd);
-      thd->get_stmt_da()->set_overwrite_status(false);
+    if (thd.in_sub_stmt == 0) {
+      thd.get_stmt_da()->set_overwrite_status(true);
+      thd.is_error() ? trans_rollback_stmt(thd) : trans_commit_stmt(thd);
+      thd.get_stmt_da()->set_overwrite_status(false);
     }
-    thd_proc_info(thd, "closing tables");
-    close_thread_tables(*thd);
-    thd_proc_info(thd, nullptr);
+    thd_proc_info(&thd, "closing tables");
+    close_thread_tables(thd);
+    thd_proc_info(&thd, nullptr);
 
-    if (thd->in_sub_stmt == 0) {
-      if (thd->transaction_rollback_request) {
-        trans_rollback_implicit(*thd);
-        thd->mdl_context.release_transactional_locks();
-      } else if (!thd->in_multi_stmt_transaction_mode()) {
-        thd->mdl_context.release_transactional_locks();
+    if (thd.in_sub_stmt == 0) {
+      if (thd.transaction_rollback_request) {
+        trans_rollback_implicit(thd);
+        thd.mdl_context.release_transactional_locks();
+      } else if (!thd.in_multi_stmt_transaction_mode()) {
+        thd.mdl_context.release_transactional_locks();
       } else {
-        thd->mdl_context.release_statement_locks();
+        thd.mdl_context.release_statement_locks();
       }
     }
   });
@@ -350,18 +350,18 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
     a temporary table.
   */
   if (m_lex->query_tables != nullptr) {
-    if (open_temporary_tables(*thd, m_lex->query_tables)) {
+    if (open_temporary_tables(thd, m_lex->query_tables)) {
       return true;
     }
-    if (check_table_access(*thd, SELECT_ACL, m_lex->query_tables, false,
+    if (check_table_access(thd, SELECT_ACL, m_lex->query_tables, false,
                            UINT_MAX, false)) {
       return true;
     }
   }
-  if (open_tables_for_query(*thd, m_lex->query_tables, 0)) {
+  if (open_tables_for_query(thd, m_lex->query_tables, 0)) {
     return true;
   }
-  if (lock_tables(*thd, m_lex->query_tables, m_lex->table_count, 0)) {
+  if (lock_tables(thd, m_lex->query_tables, m_lex->table_count, 0)) {
     return true;
   }
 
@@ -373,10 +373,10 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
     Trace the expression. This is not an SQL statement, but pretend it is
     a SELECT query expression.
   */
-  Opt_trace_start ots(thd, m_lex->query_tables, SQLCOM_SELECT, &m_lex->var_list,
-                      nullptr, 0, this, thd->variables.character_set_client);
-  const Opt_trace_object trace_command(&thd->opt_trace);
-  const Opt_trace_array trace_command_steps(&thd->opt_trace, "steps");
+  Opt_trace_start ots(&thd, m_lex->query_tables, SQLCOM_SELECT, &m_lex->var_list,
+                      nullptr, 0, this, thd.variables.character_set_client);
+  const Opt_trace_object trace_command(&thd.opt_trace);
+  const Opt_trace_array trace_command_steps(&thd.opt_trace, "steps");
 
   if (exec_core(thd, nextp)) {
     return true;
@@ -385,7 +385,7 @@ bool sp_lex_instr::execute_expression(THD *thd, uint *nextp) {
   return false;
 }
 
-bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
+bool sp_lex_instr::reset_lex_and_exec_core(THD &thd, uint *nextp,
                                            bool open_tables) {
   /*
     The flag is saved at the entry to the following substatement.
@@ -394,12 +394,12 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
   */
 
   const unsigned int parent_unsafe_rollback_flags =
-      thd->get_transaction()->get_unsafe_rollback_flags(Transaction_ctx::STMT);
-  thd->get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
+      thd.get_transaction()->get_unsafe_rollback_flags(Transaction_ctx::STMT);
+  thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
 
   /* Check pre-conditions. */
 
-  assert(thd->change_list.is_empty());
+  assert(thd.change_list.is_empty());
 
   /*
     Use our own lex.
@@ -410,15 +410,15 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
     (when ER_NEED_REPREPARE happened, and we failed to re-parse the query).
   */
 
-  LEX *lex_saved = thd->lex;
-  thd->lex = m_lex;
-  m_lex->thd = thd;
+  LEX *lex_saved = thd.lex;
+  thd.lex = m_lex;
+  m_lex->thd = &thd;
 
   /* Set new query id. */
 
-  thd->set_query_id(next_query_id());
+  thd.set_query_id(next_query_id());
 
-  if (thd->locked_tables_mode <= LTM_LOCK_TABLES) {
+  if (thd.locked_tables_mode <= LTM_LOCK_TABLES) {
     /*
       This statement will enter/leave prelocked mode on its own.
       Entering prelocked mode changes table list and related members
@@ -435,7 +435,7 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
     }
   }
 
-  bool error = m_lex->check_preparation_invalid(thd);
+  bool error = m_lex->check_preparation_invalid(&thd);
 
   m_lex->clear_execution();
 
@@ -449,12 +449,12 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
     state information.
   */
 
-  if (thd->get_protocol()->has_client_capability(CLIENT_SESSION_TRACK) &&
-      thd->session_tracker.enabled_any() && thd->session_tracker.changed_any())
-    thd->lex->safe_to_cache_query = false;
+  if (thd.get_protocol()->has_client_capability(CLIENT_SESSION_TRACK) &&
+      thd.session_tracker.enabled_any() && thd.session_tracker.changed_any())
+    thd.lex->safe_to_cache_query = false;
 
   SP_instr_error_handler sp_instr_error_handler;
-  thd->push_internal_handler(&sp_instr_error_handler);
+  thd.push_internal_handler(&sp_instr_error_handler);
 
   /* Open tables if needed. */
 
@@ -463,14 +463,14 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
       error = execute_expression(thd, nextp);
       DBUG_PRINT("info", ("exec_expression returned: %d", error));
     } else {
-      DEBUG_SYNC(thd, "sp_lex_instr_before_exec_core");
+      DEBUG_SYNC(&thd, "sp_lex_instr_before_exec_core");
       error = exec_core(thd, nextp);
       DBUG_PRINT("info", ("exec_core returned: %d", error));
     }
   }
 
   // Pop SP_instr_error_handler error handler.
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
   if (m_lex->query_tables_own_last) {
     /*
@@ -490,7 +490,7 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
 
   /* Rollback changes to the item tree during execution. */
 
-  thd->rollback_item_tree_changes();
+  thd.rollback_item_tree_changes();
 
   /*
     Change state of current arena according to outcome of execution.
@@ -527,35 +527,35 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
     but some error occurred during table open or execution).
   */
   const bool reprepare_error =
-      error && thd->is_error() &&
-      (thd->get_stmt_da()->mysql_errno() == ER_NEED_REPREPARE ||
-       thd->get_stmt_da()->mysql_errno() == ER_PREPARE_FOR_PRIMARY_ENGINE ||
-       thd->get_stmt_da()->mysql_errno() == ER_PREPARE_FOR_SECONDARY_ENGINE);
+      error && thd.is_error() &&
+      (thd.get_stmt_da()->mysql_errno() == ER_NEED_REPREPARE ||
+       thd.get_stmt_da()->mysql_errno() == ER_PREPARE_FOR_PRIMARY_ENGINE ||
+       thd.get_stmt_da()->mysql_errno() == ER_PREPARE_FOR_SECONDARY_ENGINE);
 
   // Unless there is an error, execution must have started (and completed)
   assert(error || m_lex->is_exec_started());
 
   if (reprepare_error || sp_instr_error_handler.cts_table_exists_error)
-    thd->stmt_arena->set_state(Query_arena::STMT_INITIALIZED_FOR_SP);
+    thd.stmt_arena->set_state(Query_arena::STMT_INITIALIZED_FOR_SP);
   else if (m_lex->is_exec_started())
-    thd->stmt_arena->set_state(Query_arena::STMT_EXECUTED);
+    thd.stmt_arena->set_state(Query_arena::STMT_EXECUTED);
 
   /*
     Merge here with the saved parent's values
     what is needed from the substatement gained
   */
 
-  thd->get_transaction()->add_unsafe_rollback_flags(
+  thd.get_transaction()->add_unsafe_rollback_flags(
       Transaction_ctx::STMT, parent_unsafe_rollback_flags);
 
-  if (thd->variables.session_track_transaction_info > TX_TRACK_NONE) {
-    TX_TRACKER_GET(*thd, tst);
-    tst->add_trx_state_from_thd(*thd);
+  if (thd.variables.session_track_transaction_info > TX_TRACK_NONE) {
+    TX_TRACKER_GET(thd, tst);
+    tst->add_trx_state_from_thd(thd);
   }
 
   /* Restore original lex. */
 
-  thd->lex = lex_saved;
+  thd.lex = lex_saved;
 
   /*
     Unlike for PS we should not call Item's destructors for newly created
@@ -567,13 +567,13 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD *thd, uint *nextp,
     cleanup_items() is called in sp_head::execute()
   */
 
-  return error || thd->is_error();
+  return error || thd.is_error();
 }
 
-LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
+LEX *sp_lex_instr::parse_statement(THD &thd, sp_head *sp) {
   String sql_query;
-  sql_digest_state *parent_digest = thd->m_digest;
-  PSI_statement_locker *parent_locker = thd->m_statement_psi;
+  sql_digest_state *parent_digest = thd.m_digest;
+  PSI_statement_locker *parent_locker = thd.m_statement_psi;
   SQL_I_List<Item_trigger_field> *next_trig_list_bkp = nullptr;
   sql_query.set_charset(system_charset_info);
 
@@ -581,7 +581,7 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
     This function must be entered with a clean execution context. Otherwise
     we may have dangling references into the statement's mem_root.
   */
-  assert(thd->item_list() == nullptr);
+  assert(thd.item_list() == nullptr);
 
   get_query(&sql_query);
 
@@ -608,48 +608,48 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
     invalidation. This avoids the memory leak in case re-parse is
     initiated. Also set the statement query arena to the lex mem_root.
   */
-  MEM_ROOT *execution_mem_root = thd->mem_root;
-  const Query_arena parse_arena(&m_lex_mem_root, thd->stmt_arena->get_state());
+  MEM_ROOT *execution_mem_root = thd.mem_root;
+  const Query_arena parse_arena(&m_lex_mem_root, thd.stmt_arena->get_state());
 
-  thd->mem_root = &m_lex_mem_root;
-  thd->stmt_arena->set_query_arena(parse_arena);
+  thd.mem_root = &m_lex_mem_root;
+  thd.stmt_arena->set_query_arena(parse_arena);
 
-  assert(thd->item_list() == nullptr);
+  assert(thd.item_list() == nullptr);
 
   // Prepare parser state. It can be done just before parse_sql(), do it here
   // only to simplify exit in case of failure (out-of-memory error).
 
   Parser_state parser_state;
 
-  if (parser_state.init(thd, sql_query.c_ptr(), sql_query.length()))
+  if (parser_state.init(&thd, sql_query.c_ptr(), sql_query.length()))
     return nullptr;
 
   // Create a new LEX and initialize it.
 
-  LEX *lex_saved = thd->lex;
+  LEX *lex_saved = thd.lex;
 
-  thd->lex = new (thd->mem_root) st_lex_local;
-  lex_start(*thd);
+  thd.lex = new (thd.mem_root) st_lex_local;
+  lex_start(thd);
 
-  thd->lex->sphead = sp;
-  thd->lex->set_sp_current_parsing_ctx(get_parsing_ctx());
+  thd.lex->sphead = sp;
+  thd.lex->set_sp_current_parsing_ctx(get_parsing_ctx());
   sp->m_parser_data.set_current_stmt_start_ptr(sql_query.c_ptr());
 
   // Parse the just constructed SQL statement.
 
-  thd->m_digest = nullptr;
-  thd->m_statement_psi = nullptr;
-  bool parsing_failed = parse_sql(*thd, &parser_state, nullptr);
-  thd->m_digest = parent_digest;
-  thd->m_statement_psi = parent_locker;
+  thd.m_digest = nullptr;
+  thd.m_statement_psi = nullptr;
+  bool parsing_failed = parse_sql(thd, &parser_state, nullptr);
+  thd.m_digest = parent_digest;
+  thd.m_statement_psi = parent_locker;
 
   if (!parsing_failed) {
-    adjust_sql_command(thd->lex);
-    thd->lex->set_trg_event_type_for_tables();
+    adjust_sql_command(thd.lex);
+    thd.lex->set_trg_event_type_for_tables();
 
     // Mark statement as belonging to a stored procedure:
-    if (thd->lex->m_sql_cmd != nullptr)
-      thd->lex->m_sql_cmd->set_as_part_of_sp();
+    if (thd.lex->m_sql_cmd != nullptr)
+      thd.lex->m_sql_cmd->set_as_part_of_sp();
 
     // Call after-parsing callback.
     parsing_failed = on_after_expr_parsing(thd);
@@ -664,7 +664,7 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
         execution.
       */
 
-      Trigger *t = sp->m_trg_list->find_trigger(thd->lex->sphead->m_name);
+      Trigger *t = sp->m_trg_list->find_trigger(thd.lex->sphead->m_name);
 
       assert(t);
 
@@ -687,28 +687,28 @@ LEX *sp_lex_instr::parse_statement(THD *thd, sp_head *sp) {
 
     // Append newly created Items to the list of Items, owned by this
     // instruction.
-    m_arena.set_item_list(thd->item_list());
+    m_arena.set_item_list(thd.item_list());
   }
 
   // Restore THD::lex.
 
-  thd->lex->sphead = nullptr;
-  thd->lex->set_sp_current_parsing_ctx(nullptr);
+  thd.lex->sphead = nullptr;
+  thd.lex->set_sp_current_parsing_ctx(nullptr);
 
-  LEX *expr_lex = thd->lex;
-  thd->lex = lex_saved;
+  LEX *expr_lex = thd.lex;
+  thd.lex = lex_saved;
 
   // Restore execution mem-root and item list.
 
-  thd->mem_root = execution_mem_root;
-  thd->reset_item_list();
+  thd.mem_root = execution_mem_root;
+  thd.reset_item_list();
 
   // That's it.
 
   return parsing_failed ? nullptr : expr_lex;
 }
 
-bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
+bool sp_lex_instr::validate_lex_and_execute_core(THD &thd, uint *nextp,
                                                  bool open_tables) {
   // Remember if the general log was temporarily disabled when repreparing the
   // statement for a secondary engine.
@@ -719,7 +719,7 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
   // Keep track of operation status
   bool error = false;
 
-  thd->set_secondary_engine_optimization(
+  thd.set_secondary_engine_optimization(
       Secondary_engine_optimization::PRIMARY_TENTATIVELY);
 
   // Track whether the statement needs to be reprepared:
@@ -748,7 +748,7 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
     }
     if (need_reprepare) {
       free_lex();
-      LEX *lex = parse_statement(thd, thd->sp_runtime_ctx->sp);
+      LEX *lex = parse_statement(thd, thd.sp_runtime_ctx->sp);
       if (lex == nullptr) {
         error = true;
         break;
@@ -783,20 +783,20 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
       stmt_reprepare_observer = &reprepare_observer;
     }
 
-    thd->push_reprepare_observer(stmt_reprepare_observer);
+    thd.push_reprepare_observer(stmt_reprepare_observer);
 
     error = reset_lex_and_exec_core(thd, nextp, open_tables);
 
-    assert(error == thd->is_error());
+    assert(error == thd.is_error());
 
-    thd->pop_reprepare_observer();
+    thd.pop_reprepare_observer();
 
     /*
       Re-enable the general log if it was temporarily disabled while repreparing
       and executing a statement for a secondary engine.
     */
     if (general_log_temporarily_disabled) {
-      thd->variables.option_bits &= ~OPTION_LOG_OFF;
+      thd.variables.option_bits &= ~OPTION_LOG_OFF;
       general_log_temporarily_disabled = false;
     }
 
@@ -807,10 +807,10 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
       break;
     }
     // Exit if a fatal error has occurred or statement execution was killed.
-    if (thd->is_fatal_error() || thd->is_killed()) {
+    if (thd.is_fatal_error() || thd.is_killed()) {
       break;
     }
-    const int my_errno = thd->get_stmt_da()->mysql_errno();
+    const int my_errno = thd.get_stmt_da()->mysql_errno();
 
     if (my_errno == ER_NEED_REPREPARE) {
       /*
@@ -833,28 +833,28 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
           added. Please check Reprepare_observer::report_error(). Pushing
           Sql_condition for ER_NEED_REPREPARE here.
         */
-        Diagnostics_area *da = thd->get_stmt_da();
-        da->push_warning(thd, da->mysql_errno(), da->returned_sqlstate(),
+        Diagnostics_area *da = thd.get_stmt_da();
+        da->push_warning(&thd, da->mysql_errno(), da->returned_sqlstate(),
                          Sql_condition::SL_ERROR, da->message_text());
-        assert(thd->is_error());
+        assert(thd.is_error());
         break;
       }
     } else if (my_errno == ER_PREPARE_FOR_PRIMARY_ENGINE ||
                my_errno == ER_PREPARE_FOR_SECONDARY_ENGINE) {
-      assert(thd->secondary_engine_optimization() ==
+      assert(thd.secondary_engine_optimization() ==
              Secondary_engine_optimization::PRIMARY_TENTATIVELY);
       if (my_errno == ER_PREPARE_FOR_SECONDARY_ENGINE) {
-        thd->set_secondary_engine_optimization(
+        thd.set_secondary_engine_optimization(
             Secondary_engine_optimization::SECONDARY);
       } else {
-        thd->set_secondary_engine_optimization(
+        thd.set_secondary_engine_optimization(
             Secondary_engine_optimization::PRIMARY_ONLY);
       }
     } else {
       if (m_lex->m_sql_cmd == nullptr ||
-          thd->secondary_engine_optimization() !=
+          thd.secondary_engine_optimization() !=
               Secondary_engine_optimization::SECONDARY ||
-          m_lex->unit->is_executed() || thd->is_secondary_engine_forced()) {
+          m_lex->unit->is_executed() || thd.is_secondary_engine_forced()) {
         break;
       }
       /*
@@ -862,15 +862,15 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
         the secondary engine, and secondary engine execution is not forced.
         Retry execution of the statement in the primary engine.
       */
-      thd->set_secondary_engine_optimization(
+      thd.set_secondary_engine_optimization(
           Secondary_engine_optimization::PRIMARY_ONLY);
     }
     /*
       Disable the general log. The query was written to the general log in
       the first attempt to execute it. No need to write it twice.
     */
-    if ((thd->variables.option_bits & OPTION_LOG_OFF) == 0) {
-      thd->variables.option_bits |= OPTION_LOG_OFF;
+    if ((thd.variables.option_bits & OPTION_LOG_OFF) == 0) {
+      thd.variables.option_bits |= OPTION_LOG_OFF;
       general_log_temporarily_disabled = true;
     }
     /*
@@ -880,22 +880,22 @@ bool sp_lex_instr::validate_lex_and_execute_core(THD *thd, uint *nextp,
       - Clean up the statement's LEX, including release of plugins.
       - Clean up and free items, both permanent in stmt. and transient in THD.
     */
-    thd->clear_error();
+    thd.clear_error();
     error = false;
     invalidate();
     m_lex->sphead = nullptr;
     lex_end(m_lex);
-    cleanup_items(thd->item_list());
-    thd->free_items();
+    cleanup_items(thd.item_list());
+    thd.free_items();
     cleanup_items(m_arena.item_list());
     need_reprepare = true;
   }
-  thd->cleanup_after_statement_execution();
+  thd.cleanup_after_statement_execution();
 
   // Re-enable the general log if it was temporarily disabled while repreparing
   // and executing a statement for a secondary engine.
   if (general_log_temporarily_disabled) {
-    thd->variables.option_bits &= ~OPTION_LOG_OFF;
+    thd.variables.option_bits &= ~OPTION_LOG_OFF;
     general_log_temporarily_disabled = false;
   }
 
@@ -928,7 +928,7 @@ void sp_lex_instr::free_lex() {
   m_lex_query_tables_own_last = nullptr;
 }
 
-void sp_lex_instr::cleanup_before_parsing(THD *thd) {
+void sp_lex_instr::cleanup_before_parsing(THD &thd) {
   /*
     Destroy items in the instruction's free list before re-parsing the
     statement query string (and thus, creating new items).
@@ -936,7 +936,7 @@ void sp_lex_instr::cleanup_before_parsing(THD *thd) {
   m_arena.free_items();
 
   // Remove previously stored trigger-field items.
-  sp_head *sp = thd->sp_runtime_ctx->sp;
+  sp_head *sp = thd.sp_runtime_ctx->sp;
 
   if (sp->m_type == enum_sp_type::TRIGGER) m_trig_field_list.clear();
 }
@@ -962,25 +962,25 @@ PSI_statement_info sp_instr_stmt::psi_info = {0, "stmt", 0,
                                               "Stored Program: SQL statement"};
 #endif
 
-bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
+bool sp_instr_stmt::execute(THD &thd, uint *nextp) {
   bool need_subst = false;
   bool rc = false;
 
   DBUG_PRINT("info", ("query: '%.*s'", (int)m_query.length, m_query.str));
 
-  thd->set_query_for_display(m_query.str, m_query.length);
+  thd.set_query_for_display(m_query.str, m_query.length);
 
-  const LEX_CSTRING query_backup = thd->query();
+  const LEX_CSTRING query_backup = thd.query();
 
 #if defined(ENABLED_PROFILING)
   /* This SP-instr is profilable and will be captured. */
-  thd->profiling->set_query_source(m_query.str, m_query.length);
+  thd.profiling->set_query_source(m_query.str, m_query.length);
 #endif
 
   /*
-    If we can't set thd->query_string at all, we give up on this statement.
+    If we can't set thd.query_string at all, we give up on this statement.
   */
-  if (alloc_query(*thd, m_query.str, m_query.length)) return true;
+  if (alloc_query(thd, m_query.str, m_query.length)) return true;
 
   /*
     Check whether we actually need a substitution of SP variables with
@@ -1009,45 +1009,45 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
     substitution immediately before writing to the log.
   */
 
-  need_subst = !((thd->variables.option_bits & OPTION_LOG_OFF) &&
-                 (!(thd->variables.option_bits & OPTION_BIN_LOG) ||
+  need_subst = !((thd.variables.option_bits & OPTION_LOG_OFF) &&
+                 (!(thd.variables.option_bits & OPTION_BIN_LOG) ||
                   !mysql_bin_log.is_open() ||
-                  (thd->is_current_stmt_binlog_format_row() &&
+                  (thd.is_current_stmt_binlog_format_row() &&
                    sqlcom_can_generate_row_events(m_lex->sql_command))));
 
   /*
     If we need to do a substitution but can't (OOM), give up.
   */
 
-  if (need_subst && subst_spvars(*thd, this, m_query)) return true;
+  if (need_subst && subst_spvars(thd, this, m_query)) return true;
 
-  if (unlikely((thd->variables.option_bits & OPTION_LOG_OFF) == 0))
-    query_logger.general_log_write(thd, COM_QUERY, thd->query().str,
-                                   thd->query().length);
+  if (unlikely((thd.variables.option_bits & OPTION_LOG_OFF) == 0))
+    query_logger.general_log_write(&thd, COM_QUERY, thd.query().str,
+                                   thd.query().length);
 
   rc = validate_lex_and_execute_core(thd, nextp, false);
 
-  if (thd->get_stmt_da()->is_eof()) {
+  if (thd.get_stmt_da()->is_eof()) {
     /* Finalize server status flags after executing a statement. */
-    thd->update_slow_query_status();
+    thd.update_slow_query_status();
 
-    thd->send_statement_status();
+    thd.send_statement_status();
   }
 
-  if (!rc && unlikely(log_slow_applicable(*thd))) {
+  if (!rc && unlikely(log_slow_applicable(thd))) {
     /*
       We actually need to write the slow log. Check whether we already
       called subst_spvars() above, otherwise, do it now.  In the highly
       unlikely event of subst_spvars() failing (OOM), we'll try to log
       the unmodified statement instead.
     */
-    if (!need_subst) rc = subst_spvars(*thd, this, m_query);
+    if (!need_subst) rc = subst_spvars(thd, this, m_query);
     /*
       We currently do not support --log-slow-extra for this case,
       and therefore pass in a null-pointer instead of a pointer to
       state at the beginning of execution.
     */
-    log_slow_do(*thd);
+    log_slow_do(thd);
   }
 
   /*
@@ -1057,13 +1057,13 @@ bool sp_instr_stmt::execute(THD *thd, uint *nextp) {
     double-check whether the potential conflict they created is a
     problem.
   */
-  assert((thd->query_name_consts == 0) ||
-         (thd->rewritten_query().length() == 0));
+  assert((thd.query_name_consts == 0) ||
+         (thd.rewritten_query().length() == 0));
 
-  thd->set_query(query_backup);
-  thd->query_name_consts = 0;
+  thd.set_query(query_backup);
+  thd.query_name_consts = 0;
 
-  return rc || thd->is_error();
+  return rc || thd.is_error();
 }
 
 void sp_instr_stmt::print(const THD *, String *str) {
@@ -1090,20 +1090,20 @@ void sp_instr_stmt::print(const THD *, String *str) {
   qs_append(STRING_WITH_LEN("\""), str);
 }
 
-bool sp_instr_stmt::exec_core(THD *thd, uint *nextp) {
-  LEX *const lex = thd->lex;
+bool sp_instr_stmt::exec_core(THD &thd, uint *nextp) {
+  LEX *const lex = thd.lex;
   lex->set_sp_current_parsing_ctx(get_parsing_ctx());
-  lex->sphead = thd->sp_runtime_ctx->sp;
+  lex->sphead = thd.sp_runtime_ctx->sp;
 
-  PSI_statement_locker *statement_psi_saved = thd->m_statement_psi;
+  PSI_statement_locker *statement_psi_saved = thd.m_statement_psi;
 
   assert(lex->m_sql_cmd == nullptr || lex->m_sql_cmd->is_part_of_sp());
 
-  const bool rc = mysql_execute_command(*thd);
+  const bool rc = mysql_execute_command(thd);
 
   lex->set_sp_current_parsing_ctx(nullptr);
   lex->sphead = nullptr;
-  thd->m_statement_psi = statement_psi_saved;
+  thd.m_statement_psi = statement_psi_saved;
 
   *nextp = get_ip() + 1;
 
@@ -1120,16 +1120,16 @@ PSI_statement_info sp_instr_set::psi_info = {
     "Stored Program: SET statement"};
 #endif
 
-bool sp_instr_set::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_set::exec_core(THD &thd, uint *nextp) {
   *nextp = get_ip() + 1;
 
   // LEX of instruction keeps execution state of the assignment operation
-  if (!thd->sp_runtime_ctx->set_variable(*thd, true, m_offset, &m_value_item))
+  if (!thd.sp_runtime_ctx->set_variable(thd, true, m_offset, &m_value_item))
     return false;
 
   /* Failed to evaluate the value. Reset the variable to NULL. */
 
-  if (thd->sp_runtime_ctx->set_variable(*thd, true, m_offset, nullptr)) {
+  if (thd.sp_runtime_ctx->set_variable(thd, true, m_offset, nullptr)) {
     /* If this also failed, let's abort. */
     my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
   }
@@ -1165,9 +1165,9 @@ PSI_statement_info sp_instr_set_trigger_field::psi_info = {
     "Stored Program: SET NEW.<field> in TRIGGER"};
 #endif
 
-bool sp_instr_set_trigger_field::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_set_trigger_field::exec_core(THD &thd, uint *nextp) {
   *nextp = get_ip() + 1;
-  thd->check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
+  thd.check_for_truncated_fields = CHECK_FIELD_ERROR_FOR_NULL;
   Strict_error_handler strict_handler(
       Strict_error_handler::ENABLE_SET_SELECT_STRICT_ERROR_HANDLER);
   /*
@@ -1176,11 +1176,11 @@ bool sp_instr_set_trigger_field::exec_core(THD *thd, uint *nextp) {
     to the Field objects (NEW.<variable_name>= <Invalid value>),
     it should not be allowed.
   */
-  if (thd->is_strict_mode() && !thd->lex->is_ignore())
-    thd->push_internal_handler(&strict_handler);
-  const bool error = m_trigger_field->set_value(thd, &m_value_item);
-  if (thd->is_strict_mode() && !thd->lex->is_ignore())
-    thd->pop_internal_handler();
+  if (thd.is_strict_mode() && !thd.lex->is_ignore())
+    thd.push_internal_handler(&strict_handler);
+  const bool error = m_trigger_field->set_value(&thd, &m_value_item);
+  if (thd.is_strict_mode() && !thd.lex->is_ignore())
+    thd.pop_internal_handler();
   return error;
 }
 
@@ -1191,19 +1191,19 @@ void sp_instr_set_trigger_field::print(const THD *thd, String *str) {
   m_value_item->print(thd, str, QT_TO_ARGUMENT_CHARSET);
 }
 
-bool sp_instr_set_trigger_field::on_after_expr_parsing(THD *thd) {
-  m_value_item = thd->lex->query_block->single_visible_field();
+bool sp_instr_set_trigger_field::on_after_expr_parsing(THD &thd) {
+  m_value_item = thd.lex->query_block->single_visible_field();
   assert(m_value_item != nullptr);
 
   assert(!m_trigger_field);
 
-  m_trigger_field = new (thd->mem_root)
-      Item_trigger_field(thd->lex->current_context(), TRG_NEW_ROW,
+  m_trigger_field = new (thd.mem_root)
+      Item_trigger_field(thd.lex->current_context(), TRG_NEW_ROW,
                          m_trigger_field_name.str, UPDATE_ACL, false);
 
   if (m_trigger_field) {
     /* Adding m_trigger_field to the list of all Item_trigger_field objects */
-    sp_head *sp = thd->sp_runtime_ctx->sp;
+    sp_head *sp = thd.sp_runtime_ctx->sp;
     sp->m_cur_instr_trig_field_items.link_in_list(
         m_trigger_field, &m_trigger_field->next_trg_field);
   }
@@ -1211,7 +1211,7 @@ bool sp_instr_set_trigger_field::on_after_expr_parsing(THD *thd) {
   return m_value_item == nullptr || m_trigger_field == nullptr;
 }
 
-void sp_instr_set_trigger_field::cleanup_before_parsing(THD *thd) {
+void sp_instr_set_trigger_field::cleanup_before_parsing(THD &thd) {
   sp_lex_instr::cleanup_before_parsing(thd);
 
   m_trigger_field = nullptr;
@@ -1275,11 +1275,11 @@ PSI_statement_info sp_instr_jump_if_not::psi_info = {
     "Stored Program: jump if false microcode instruction"};
 #endif
 
-bool sp_instr_jump_if_not::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_jump_if_not::exec_core(THD &thd, uint *nextp) {
   assert(m_expr_item != nullptr);
 
   // LEX of instruction keeps execution state of the expression evaluation
-  auto *const item = sp_prepare_func_item(*thd, true, &m_expr_item);
+  auto *const item = sp_prepare_func_item(thd, true, &m_expr_item);
   if (item == nullptr) return true;
 
   *nextp = item->val_bool() ? get_ip() + 1 : m_dest;
@@ -1358,11 +1358,11 @@ PSI_statement_info sp_instr_jump_case_when::psi_info = {
     "Stored Program: jump CASE WHEN microcode instruction"};
 #endif
 
-bool sp_instr_jump_case_when::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_jump_case_when::exec_core(THD &thd, uint *nextp) {
   assert(m_eq_item != nullptr);
 
   // LEX of instruction keeps execution state of the case expression
-  auto *const item = sp_prepare_func_item(*thd, true, &m_eq_item);
+  auto *const item = sp_prepare_func_item(thd, true, &m_eq_item);
   if (item == nullptr) return true;
 
   *nextp = item->val_bool() ? get_ip() + 1 : m_dest;
@@ -1383,7 +1383,7 @@ void sp_instr_jump_case_when::print(const THD *thd, String *str) {
   m_eq_item->print(thd, str, QT_ORDINARY);
 }
 
-bool sp_instr_jump_case_when::on_after_expr_parsing(THD *thd) {
+bool sp_instr_jump_case_when::on_after_expr_parsing(THD &thd) {
   // Setup CASE-expression item (m_case_expr_item).
 
   m_case_expr_item = new Item_case_expr(m_case_expr_id);
@@ -1391,7 +1391,7 @@ bool sp_instr_jump_case_when::on_after_expr_parsing(THD *thd) {
   if (!m_case_expr_item) return true;
 
 #ifndef NDEBUG
-  m_case_expr_item->m_sp = thd->lex->sphead;
+  m_case_expr_item->m_sp = thd.lex->sphead;
 #endif
 
   // Setup WHEN-expression item (m_expr_item) if it is not already set.
@@ -1407,7 +1407,7 @@ bool sp_instr_jump_case_when::on_after_expr_parsing(THD *thd) {
   //     item from its list.
 
   if (!m_expr_item) {
-    m_expr_item = thd->lex->query_block->single_visible_field();
+    m_expr_item = thd.lex->query_block->single_visible_field();
     assert(m_expr_item != nullptr);
   }
 
@@ -1430,7 +1430,7 @@ PSI_statement_info sp_instr_freturn::psi_info = {
     "Stored Program: RETURN from STORED FUNCTION"};
 #endif
 
-bool sp_instr_freturn::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_freturn::exec_core(THD &thd, uint *nextp) {
   /*
     Change <next instruction pointer>, so that this will be the last
     instruction in the stored function.
@@ -1446,7 +1446,7 @@ bool sp_instr_freturn::exec_core(THD *thd, uint *nextp) {
     do it in scope of execution the current context/block.
   */
 
-  return thd->sp_runtime_ctx->set_return_value(*thd, true, &m_expr_item);
+  return thd.sp_runtime_ctx->set_return_value(thd, true, &m_expr_item);
 }
 
 void sp_instr_freturn::print(const THD *thd, String *str) {
@@ -1487,10 +1487,10 @@ void sp_instr_hpush_jump::add_condition(sp_condition_value *condition_value) {
   m_handler->condition_values.push_back(condition_value);
 }
 
-bool sp_instr_hpush_jump::execute(THD *thd, uint *nextp) {
+bool sp_instr_hpush_jump::execute(THD &thd, uint *nextp) {
   *nextp = m_dest;
 
-  return thd->sp_runtime_ctx->push_handler(m_handler, get_ip() + 1);
+  return thd.sp_runtime_ctx->push_handler(m_handler, get_ip() + 1);
 }
 
 void sp_instr_hpush_jump::print(const THD *, String *str) {
@@ -1545,8 +1545,8 @@ PSI_statement_info sp_instr_hpop::psi_info = {
     "Stored Program: uninstall a DECLARE HANDLER microcode instruction"};
 #endif
 
-bool sp_instr_hpop::execute(THD *thd, uint *nextp) {
-  thd->sp_runtime_ctx->pop_handlers(m_parsing_ctx);
+bool sp_instr_hpop::execute(THD &thd, uint *nextp) {
+  thd.sp_runtime_ctx->pop_handlers(m_parsing_ctx);
   *nextp = get_ip() + 1;
   return false;
 }
@@ -1564,13 +1564,13 @@ PSI_statement_info sp_instr_hreturn::psi_info = {
 sp_instr_hreturn::sp_instr_hreturn(uint ip, sp_pcontext *ctx)
     : sp_instr_jump(ip, ctx), m_frame(ctx->current_var_count()) {}
 
-bool sp_instr_hreturn::execute(THD *thd, uint *nextp) {
+bool sp_instr_hreturn::execute(THD &thd, uint *nextp) {
   /*
     Obtain next instruction pointer (m_dest is set for EXIT handlers, retrieve
     the instruction pointer from runtime context for CONTINUE handlers).
   */
 
-  sp_rcontext *rctx = thd->sp_runtime_ctx;
+  sp_rcontext *rctx = thd.sp_runtime_ctx;
 
   *nextp = m_dest ? m_dest : rctx->get_last_handler_continue_ip();
 
@@ -1580,7 +1580,7 @@ bool sp_instr_hreturn::execute(THD *thd, uint *nextp) {
   */
 
   sp_instr *next_instr = rctx->sp->get_instr(*nextp);
-  rctx->exit_handler(*thd, next_instr->get_parsing_ctx());
+  rctx->exit_handler(thd, next_instr->get_parsing_ctx());
 
   return false;
 }
@@ -1626,21 +1626,21 @@ PSI_statement_info sp_instr_cpush::psi_info = {
     "Stored Program: install a DECLARE CURSOR microcode instruction"};
 #endif
 
-bool sp_instr_cpush::execute(THD *thd, uint *nextp) {
+bool sp_instr_cpush::execute(THD &thd, uint *nextp) {
   *nextp = get_ip() + 1;
 
   // sp_instr_cpush::execute() just registers the cursor in the runtime context.
 
-  return thd->sp_runtime_ctx->push_cursor(this);
+  return thd.sp_runtime_ctx->push_cursor(this);
 }
 
-bool sp_instr_cpush::exec_core(THD *thd, uint *) {
-  sp_cursor *c = thd->sp_runtime_ctx->get_cursor(m_cursor_idx);
+bool sp_instr_cpush::exec_core(THD &thd, uint *) {
+  sp_cursor *c = thd.sp_runtime_ctx->get_cursor(m_cursor_idx);
 
   // sp_instr_cpush::exec_core() opens the cursor (it's called from
   // sp_instr_copen::execute().
 
-  return c ? c->open(*thd) : true;
+  return c ? c->open(thd) : true;
 }
 
 void sp_instr_cpush::print(const THD *, String *str) {
@@ -1671,8 +1671,8 @@ PSI_statement_info sp_instr_cpop::psi_info = {
     "Stored Program: uninstall a DECLARE CURSOR microcode instruction"};
 #endif
 
-bool sp_instr_cpop::execute(THD *thd, uint *nextp) {
-  thd->sp_runtime_ctx->pop_cursors(m_count);
+bool sp_instr_cpop::execute(THD &thd, uint *nextp) {
+  thd.sp_runtime_ctx->pop_cursors(m_count);
   *nextp = get_ip() + 1;
 
   return false;
@@ -1695,7 +1695,7 @@ PSI_statement_info sp_instr_copen::psi_info = {
     "Stored Program: OPEN cursor"};
 #endif
 
-bool sp_instr_copen::execute(THD *thd, uint *nextp) {
+bool sp_instr_copen::execute(THD &thd, uint *nextp) {
   // Manipulating a CURSOR with an expression should clear DA.
   clear_da(thd);
 
@@ -1703,7 +1703,7 @@ bool sp_instr_copen::execute(THD *thd, uint *nextp) {
 
   // Get the cursor pointer.
 
-  sp_cursor *c = thd->sp_runtime_ctx->get_cursor(m_cursor_idx);
+  sp_cursor *c = thd.sp_runtime_ctx->get_cursor(m_cursor_idx);
 
   if (!c) return true;
 
@@ -1715,8 +1715,8 @@ bool sp_instr_copen::execute(THD *thd, uint *nextp) {
   // item list of the query, so new items (if any) are stored in the right
   // item list, and we can cleanup after each open.
 
-  Query_arena *stmt_arena_saved = thd->stmt_arena;
-  thd->stmt_arena = &push_instr->m_arena;
+  Query_arena *stmt_arena_saved = thd.stmt_arena;
+  thd.stmt_arena = &push_instr->m_arena;
 
   // Switch to the cursor's lex and execute sp_instr_cpush::exec_core().
   // sp_instr_cpush::exec_core() is *not* executed during
@@ -1731,7 +1731,7 @@ bool sp_instr_copen::execute(THD *thd, uint *nextp) {
 
   // Restore Statement Arena.
 
-  thd->stmt_arena = stmt_arena_saved;
+  thd.stmt_arena = stmt_arena_saved;
 
   return rc;
 }
@@ -1762,13 +1762,13 @@ PSI_statement_info sp_instr_cclose::psi_info = {
     "Stored Program: CLOSE cursor"};
 #endif
 
-bool sp_instr_cclose::execute(THD *thd, uint *nextp) {
+bool sp_instr_cclose::execute(THD &thd, uint *nextp) {
   // Manipulating a CURSOR with an expression should clear DA.
   clear_da(thd);
 
   *nextp = get_ip() + 1;
 
-  sp_cursor *c = thd->sp_runtime_ctx->get_cursor(m_cursor_idx);
+  sp_cursor *c = thd.sp_runtime_ctx->get_cursor(m_cursor_idx);
 
   return c ? c->close() : true;
 }
@@ -1799,13 +1799,13 @@ PSI_statement_info sp_instr_cfetch::psi_info = {
     "Stored Program: FETCH cursor"};
 #endif
 
-bool sp_instr_cfetch::execute(THD *thd, uint *nextp) {
+bool sp_instr_cfetch::execute(THD &thd, uint *nextp) {
   // Manipulating a CURSOR with an expression should clear DA.
   clear_da(thd);
 
   *nextp = get_ip() + 1;
 
-  sp_cursor *c = thd->sp_runtime_ctx->get_cursor(m_cursor_idx);
+  sp_cursor *c = thd.sp_runtime_ctx->get_cursor(m_cursor_idx);
 
   return c ? c->fetch(&m_varlist) : true;
 }
@@ -1862,20 +1862,20 @@ PSI_statement_info sp_instr_set_case_expr::psi_info = {
     "Stored Program: CASE microcode instruction"};
 #endif
 
-bool sp_instr_set_case_expr::exec_core(THD *thd, uint *nextp) {
+bool sp_instr_set_case_expr::exec_core(THD &thd, uint *nextp) {
   *nextp = get_ip() + 1;
 
-  sp_rcontext *rctx = thd->sp_runtime_ctx;
+  sp_rcontext *rctx = thd.sp_runtime_ctx;
 
   // LEX of instruction keeps execution state of the case expression
-  if (rctx->set_case_expr(*thd, true, m_case_expr_id, &m_expr_item)) {
+  if (rctx->set_case_expr(thd, true, m_case_expr_id, &m_expr_item)) {
     if (!rctx->get_case_expr(m_case_expr_id)) {
       // Failed to evaluate the value, the case expression is still not
       // initialized. Set to NULL so we can continue.
       Item *null_item = new Item_null();
 
       if (null_item == nullptr ||
-          rctx->set_case_expr(*thd, true, m_case_expr_id, &null_item)) {
+          rctx->set_case_expr(thd, true, m_case_expr_id, &null_item)) {
         // If this also failed, we have to abort.
         my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
       }

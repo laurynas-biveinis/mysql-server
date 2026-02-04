@@ -2247,7 +2247,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
     */
     if (thd.rewritten_query().length()) thd.reset_rewritten_query();
 
-    err_status = i->execute(&thd, &ip);
+    err_status = i->execute(thd, &ip);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
     MYSQL_END_STATEMENT(thd.m_statement_psi, thd.get_stmt_da());
