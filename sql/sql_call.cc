@@ -157,13 +157,13 @@ bool Sql_cmd_call::prepare_inner(THD &thd) {
         case REAL_RESULT:
         case DECIMAL_RESULT:
           if (arg->propagate_type(
-                  &thd,
+                  thd,
                   Type_properties(spvar->type, spvar->field_def.is_unsigned)))
             return true;
           break;
         case STRING_RESULT:
           if (arg->propagate_type(
-                  &thd, Type_properties(spvar->type, spvar->field_def.charset)))
+                  thd, Type_properties(spvar->type, spvar->field_def.charset)))
             return true;
           break;
         default:

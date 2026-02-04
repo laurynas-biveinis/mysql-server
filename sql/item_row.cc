@@ -166,7 +166,7 @@ void Item_row::fix_after_pullout(Query_block *parent_query_block,
   }
 }
 
-bool Item_row::propagate_type(THD *thd, const Type_properties &type) {
+bool Item_row::propagate_type(THD &thd, const Type_properties &type) {
   assert(data_type() == MYSQL_TYPE_INVALID);
   for (uint i = 0; i < arg_count; i++) {
     if (items[i]->data_type() == MYSQL_TYPE_INVALID &&

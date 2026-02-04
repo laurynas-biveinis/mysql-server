@@ -503,13 +503,13 @@ void Item_func::fix_after_pullout(Query_block *parent_query_block,
   to dynamic parameters of G and finishes the job of G::resolve_type() by
   calling G::resolve_type_inner().
 */
-bool Item_func::propagate_type(THD *thd, const Type_properties &type) {
+bool Item_func::propagate_type(THD &thd, const Type_properties &type) {
   assert(data_type() == MYSQL_TYPE_INVALID);
   for (uint i = 0; i < arg_count; i++) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID)
       if (args[i]->propagate_type(thd, type)) return true;
   }
-  if (resolve_type_inner(thd)) return true;
+  if (resolve_type_inner(&thd)) return true;
   assert(data_type() != MYSQL_TYPE_INVALID);
 
   return false;
@@ -531,7 +531,7 @@ bool Item_func::param_type_is_default(THD *thd, uint start, uint end, uint step,
                                       enum_field_types def) {
   for (uint i = start; i < end; i += step) {
     if (i >= arg_count) break;
-    if (args[i]->propagate_type(thd, def)) return true;
+    if (args[i]->propagate_type(*thd, def)) return true;
   }
   return false;
 }
@@ -606,12 +606,12 @@ inline bool param_type_uses_non_param_inner(THD &thd, uint arg_count,
     }
   }
   if (base_item == nullptr) {
-    if (args[0]->propagate_type(&thd, def)) return true;
+    if (args[0]->propagate_type(thd, def)) return true;
     base_item = args[0];
   }
   for (uint i = 0; i < arg_count; i++) {
     if (args[i]->data_type() != MYSQL_TYPE_INVALID) continue;
-    if (args[i]->propagate_type(&thd, Type_properties(*base_item))) return true;
+    if (args[i]->propagate_type(thd, Type_properties(*base_item))) return true;
   }
   return false;
 }
@@ -1706,9 +1706,9 @@ bool Item_func_numhybrid::resolve_type(THD &thd) {
       return false;
 
     if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
-      if (args[0]->propagate_type(&thd, Type_properties(*args[1]))) return true;
+      if (args[0]->propagate_type(thd, Type_properties(*args[1]))) return true;
     } else if (args[1]->data_type() == MYSQL_TYPE_INVALID) {
-      if (args[1]->propagate_type(&thd, Type_properties(*args[0]))) return true;
+      if (args[1]->propagate_type(thd, Type_properties(*args[0]))) return true;
     }
   }
   if (resolve_type_inner(&thd)) return true;
@@ -1944,7 +1944,7 @@ void Item_typecast_signed::print(const THD *thd, String *str,
 bool Item_typecast_signed::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
-  return args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, false, true);
+  return args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, false, true);
 }
 
 static bool val_int_from_str(Item *item, bool unsigned_flag, longlong *value) {
@@ -2001,7 +2001,7 @@ void Item_typecast_unsigned::print(const THD *thd, String *str,
 bool Item_typecast_unsigned::resolve_type(THD &thd) {
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
-  return args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, false, true);
+  return args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, false, true);
 }
 
 longlong Item_typecast_unsigned::val_int() {
@@ -4756,7 +4756,7 @@ bool udf_handler::fix_fields(THD *thd, Item_result_field *func, uint arg_count,
       }
 
       if ((*arg)->data_type() == MYSQL_TYPE_INVALID &&
-          (*arg)->propagate_type(thd, MYSQL_TYPE_VARCHAR)) {
+          (*arg)->propagate_type(*thd, MYSQL_TYPE_VARCHAR)) {
         return true;
       }
 
@@ -7063,7 +7063,7 @@ bool Item_func_get_user_var::resolve_type(THD &thd) {
   return false;
 }
 
-bool Item_func_get_user_var::propagate_type(THD *,
+bool Item_func_get_user_var::propagate_type(THD &,
                                             const Type_properties &type) {
   /*
     If the type is temporal: user variables don't support that type; so, we
@@ -7813,7 +7813,7 @@ bool Item_func_match::fix_fields(THD &thd, Item **ref) {
   }
   thd.mark_used_columns = save_mark_used_columns;
 
-  if (against->propagate_type(&thd)) return true;
+  if (against->propagate_type(thd)) return true;
 
   bool allows_multi_table_search = true;
   for (uint i = 0; i < arg_count; i++) {
@@ -8766,7 +8766,7 @@ bool Item_func_sp::fix_fields(THD &thd, Item **ref) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID) {
       sp_variable *var = sp_ctx->find_variable(i);
       if (args[i]->propagate_type(
-              &thd, is_numeric_type(var->type)
+              thd, is_numeric_type(var->type)
                        ? Type_properties(var->type, var->field_def.is_unsigned)
                    : is_string_type(var->type)
                        ? Type_properties(var->type, var->field_def.charset)

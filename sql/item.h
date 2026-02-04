@@ -1310,7 +1310,7 @@ class Item : public Parse_tree_node {
 
     @returns false if success, true if error
   */
-  virtual bool propagate_type(THD *thd [[maybe_unused]],
+  virtual bool propagate_type(THD &thd [[maybe_unused]],
                               const Type_properties &type [[maybe_unused]]) {
     return false;
   }
@@ -1324,7 +1324,7 @@ class Item : public Parse_tree_node {
 
     @returns false if success, true if error
   */
-  bool propagate_type(THD *thd, enum_field_types def = MYSQL_TYPE_VARCHAR,
+  bool propagate_type(THD &thd, enum_field_types def = MYSQL_TYPE_VARCHAR,
                       bool pin = false, bool inherit = false) {
     /*
       Propagate supplied type if types have not yet been assigned to expression,
@@ -5090,7 +5090,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
   }
   bool fix_fields(THD &thd, Item **ref) override;
 
-  bool propagate_type(THD *thd, const Type_properties &type) override;
+  bool propagate_type(THD &thd, const Type_properties &type) override;
 
   double val_real() override;
   longlong val_int() override;

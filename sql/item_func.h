@@ -523,7 +523,7 @@ class Item_func : public Item_result_field {
     assert(false);
     return false;
   }
-  bool propagate_type(THD *thd, const Type_properties &type) override;
+  bool propagate_type(THD &thd, const Type_properties &type) override;
   /**
      Returns the pseudo tables depended upon in order to evaluate this
      function expression. The default implementation returns the empty
@@ -1179,7 +1179,7 @@ class Item_typecast_decimal final : public Item_func {
   enum Item_result result_type() const override { return DECIMAL_RESULT; }
   bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
-    if (args[0]->propagate_type(&thd, MYSQL_TYPE_NEWDECIMAL, false, true))
+    if (args[0]->propagate_type(thd, MYSQL_TYPE_NEWDECIMAL, false, true))
       return true;
     return false;
   }
@@ -1219,7 +1219,7 @@ class Item_typecast_real final : public Item_func {
   enum Item_result result_type() const override { return REAL_RESULT; }
   bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
-    return args[0]->propagate_type(&thd, MYSQL_TYPE_DOUBLE, false, true);
+    return args[0]->propagate_type(thd, MYSQL_TYPE_DOUBLE, false, true);
   }
   const char *func_name() const override { return "cast_as_real"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
@@ -2125,7 +2125,7 @@ class Item_func_bit_count final : public Item_int_func {
     // Default: binary string; reprepare if integer
     if (args[0]->data_type() == MYSQL_TYPE_INVALID &&
         args[0]->propagate_type(
-            &thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
+            thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
       return true;
     max_length = MAX_BIGINT_WIDTH + 1;
     return false;
@@ -3440,7 +3440,7 @@ class Item_func_get_user_var : public Item_var_func,
   String *val_str(String *str) override;
   const CHARSET_INFO *charset_for_protocol() override;
   bool resolve_type(THD &) override;
-  bool propagate_type(THD *thd, const Type_properties &type) override;
+  bool propagate_type(THD &thd, const Type_properties &type) override;
   void cleanup() override;
   void update_used_tables() override {}  // Keep existing used tables
   void print(const THD *thd, String *str,

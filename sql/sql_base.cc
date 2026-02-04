@@ -9452,10 +9452,10 @@ bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
                  pointer_cast<uchar *>(&mf));
     } else if (item->data_type() == MYSQL_TYPE_INVALID) {
       if (typed_item != nullptr) {
-        if (item->propagate_type(&thd, Type_properties(*typed_item)))
+        if (item->propagate_type(thd, Type_properties(*typed_item)))
           return true;
       } else {
-        if (item->propagate_type(&thd, item->default_data_type())) return true;
+        if (item->propagate_type(thd, item->default_data_type())) return true;
       }
     }
 

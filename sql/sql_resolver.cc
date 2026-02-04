@@ -1007,7 +1007,7 @@ bool Query_block::resolve_limits(THD &thd) {
       return true; /* purecov: inspected */
     if (offset_limit->data_type() == MYSQL_TYPE_INVALID) {
       if (offset_limit->propagate_type(
-              &thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
+              thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
         return true;
       offset_limit->pin_data_type();
     }
@@ -1018,7 +1018,7 @@ bool Query_block::resolve_limits(THD &thd) {
       return true; /* purecov: inspected */
     if (select_limit->data_type() == MYSQL_TYPE_INVALID) {
       if (select_limit->propagate_type(
-              &thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
+              thd, Type_properties(MYSQL_TYPE_LONGLONG, true)))
         return true;
       select_limit->pin_data_type();
     }
@@ -4534,7 +4534,7 @@ bool setup_order(THD &thd, Ref_item_array ref_item_array, Table_ref *tables,
       return true;
     }
     if ((*order->item)->data_type() == MYSQL_TYPE_INVALID &&
-        (*order->item)->propagate_type(&thd, MYSQL_TYPE_VARCHAR))
+        (*order->item)->propagate_type(thd, MYSQL_TYPE_VARCHAR))
       return true;
   }
   return false;
@@ -4651,7 +4651,7 @@ bool Query_block::setup_group(THD &thd) {
       return true;
     }
     if (item->data_type() == MYSQL_TYPE_INVALID &&
-        item->propagate_type(&thd, MYSQL_TYPE_VARCHAR))
+        item->propagate_type(thd, MYSQL_TYPE_VARCHAR))
       return true;
   }
 
@@ -5425,7 +5425,7 @@ bool Query_block::resolve_table_value_constructor_values(THD &thd) {
         a VALUES clause is used directly with an INSERT statement).
       */
       if (item->data_type() == MYSQL_TYPE_INVALID) {
-        if (item->propagate_type(&thd, item->default_data_type())) return true;
+        if (item->propagate_type(thd, item->default_data_type())) return true;
       }
 
       if (row_index == 0) {

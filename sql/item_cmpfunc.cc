@@ -817,7 +817,7 @@ bool Item_func_like::resolve_type(THD &thd) {
   for (uint i = 0; i < arg_count; i++) {
     if (args[i]->data_type() == MYSQL_TYPE_INVALID &&
         args[i]->propagate_type(
-            &thd,
+            thd,
             Type_properties(MYSQL_TYPE_VARCHAR, cmp.cmp_collation.collation))) {
       return true;
     }
@@ -2392,7 +2392,7 @@ bool Item_in_optimizer::fix_left(THD *thd) {
     the subquery's SELECT list.
     @todo: This may actually be changed later, INSPECT.
   */
-  if (left->propagate_type(thd, MYSQL_TYPE_VARCHAR)) return true;
+  if (left->propagate_type(*thd, MYSQL_TYPE_VARCHAR)) return true;
 
   assert(cache == nullptr);
   cache = Item_cache::get_cache(left);
@@ -3085,7 +3085,7 @@ bool Item_func_interval::resolve_type(THD &thd) {
   // The number of columns in one argument is limited to one
   for (uint i = 0; i < rows; i++) {
     if (row->element_index(i)->check_cols(1)) return true;
-    if (row->element_index(i)->propagate_type(&thd, MYSQL_TYPE_LONGLONG))
+    if (row->element_index(i)->propagate_type(thd, MYSQL_TYPE_LONGLONG))
       return true;
   }
 
@@ -6128,7 +6128,7 @@ bool Item_cond::fix_fields(THD &thd, Item **ref) {
       continue;
     }
     // AND/OR take booleans
-    if (item->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
+    if (item->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
 
     used_tables_cache |= item->used_tables();
 

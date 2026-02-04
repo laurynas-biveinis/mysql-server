@@ -504,7 +504,7 @@ class Item_typecast_json final : public Item_json_func {
   bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
     if (Item_json_func::resolve_type(thd)) return true;
-    return args[0]->propagate_type(&thd, MYSQL_TYPE_JSON, false, true);
+    return args[0]->propagate_type(thd, MYSQL_TYPE_JSON, false, true);
   }
 
   void print(const THD *thd, String *str,

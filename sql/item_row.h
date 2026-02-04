@@ -135,7 +135,7 @@ class Item_row : public Item {
   bool fix_fields(THD &thd, Item **ref) override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
-  bool propagate_type(THD *thd, const Type_properties &type) override;
+  bool propagate_type(THD &thd, const Type_properties &type) override;
   void cleanup() override;
   bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;

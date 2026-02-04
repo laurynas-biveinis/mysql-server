@@ -7594,7 +7594,7 @@ bool Table_ref::validate_tablesample_clause(THD *thd) {
 
   if (sampling_percentage->data_type() == MYSQL_TYPE_INVALID) {
     if (sampling_percentage->propagate_type(
-            thd, Type_properties(MYSQL_TYPE_DOUBLE, true)))
+            *thd, Type_properties(MYSQL_TYPE_DOUBLE, true)))
       return true;
     sampling_percentage->pin_data_type();
     return false;

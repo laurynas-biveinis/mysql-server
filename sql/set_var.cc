@@ -1712,7 +1712,7 @@ int set_var::resolve(THD &thd) {
       assign type character string.
     */
     if (value->data_type() == MYSQL_TYPE_INVALID &&
-        value->propagate_type(&thd, MYSQL_TYPE_VARCHAR)) {
+        value->propagate_type(thd, MYSQL_TYPE_VARCHAR)) {
       return -1;
     }
 
@@ -1831,7 +1831,7 @@ int set_var::light_check(THD &thd) {
     assign type character string.
   */
   if (value->data_type() == MYSQL_TYPE_INVALID &&
-      value->propagate_type(&thd, MYSQL_TYPE_VARCHAR)) {
+      value->propagate_type(thd, MYSQL_TYPE_VARCHAR)) {
     return -1;
   }
 

@@ -1546,7 +1546,7 @@ bool Item_sum_bit::resolve_type(THD &thd) {
   // Assume varbinary; if integer is provided then re-prepare.
   if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
     if (args[0]->propagate_type(
-            &thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
+            thd, Type_properties(MYSQL_TYPE_VARCHAR, &my_charset_bin)))
       return true;
     // avoid length-too-big error further down
     args[0]->max_length = (CONVERT_IF_BIGGER_TO_BLOB - 1);
@@ -5446,7 +5446,7 @@ String *Item_first_last_value::val_str(String *str) {
 bool Item_nth_value::resolve_type(THD &thd) {
   if (param_type_is_default(&thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
-  if (args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true)) return true;
+  if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
 
   set_nullable(true);
 
@@ -5711,7 +5711,7 @@ bool Item_lead_lag::resolve_type(THD &thd) {
     In SQL2015, offset has to be a numeric literal.
     We allow a dynamic parameter too.
   */
-  if (arg_count > 1 && args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true))
+  if (arg_count > 1 && args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true))
     return true;
   return false;
 }

@@ -730,7 +730,7 @@ bool Window::resolve_window_ordering(THD &thd, Ref_item_array ref_item_array,
       return true;
     }
 
-    if (oi->propagate_type(&thd, MYSQL_TYPE_VARCHAR)) return true;
+    if (oi->propagate_type(thd, MYSQL_TYPE_VARCHAR)) return true;
 
     /*
       Call split_sum_func if an aggregate function is part of order by
@@ -873,7 +873,7 @@ bool Window::check_border_sanity1(THD &thd) {
             try integer, if wrong we will reprepare.
           */
           if (border->m_value->propagate_type(
-                  &thd, MYSQL_TYPE_LONGLONG, fr.m_query_expression == WFU_ROWS))
+                  thd, MYSQL_TYPE_LONGLONG, fr.m_query_expression == WFU_ROWS))
             return true;
         }
         break;

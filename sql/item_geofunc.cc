@@ -1872,7 +1872,7 @@ bool Item_func_geomfromgeojson::fix_fields(THD &thd, Item **ref) {
   switch (arg_count) {
     case 3: {
       // Validate SRID argument
-      if (args[2]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
+      if (args[2]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
       if (!check_argument_valid_integer(args[2])) {
         my_error(ER_INCORRECT_TYPE, MYF(0), "SRID", func_name());
         return true;
@@ -1881,7 +1881,7 @@ bool Item_func_geomfromgeojson::fix_fields(THD &thd, Item **ref) {
       [[fallthrough]];
     case 2: {
       // Validate options argument
-      if (args[1]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
+      if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
       if (!check_argument_valid_integer(args[1])) {
         my_error(ER_INCORRECT_TYPE, MYF(0), "options", func_name());
         return true;
@@ -1893,7 +1893,7 @@ bool Item_func_geomfromgeojson::fix_fields(THD &thd, Item **ref) {
         Validate GeoJSON argument type. We do not allow binary data as GeoJSON
         argument.
       */
-      if (args[0]->propagate_type(&thd, MYSQL_TYPE_JSON)) return true;
+      if (args[0]->propagate_type(thd, MYSQL_TYPE_JSON)) return true;
       const bool is_binary_charset =
           (args[0]->collation.collation == &my_charset_bin);
       switch (args[0]->data_type()) {

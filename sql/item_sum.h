@@ -2478,7 +2478,7 @@ class Item_ntile : public Item_non_framing_wf {
   enum Sumfunctype sum_func() const override { return NTILE_FUNC; }
 
   bool resolve_type(THD &thd) override {
-    if (args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG, true)) return true;
+    if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
     set_data_type_longlong();
     return false;
   }

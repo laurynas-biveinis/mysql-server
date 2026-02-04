@@ -1479,7 +1479,7 @@ class Item_typecast_date final : public Item_date_func {
   }
 
   bool resolve_type(THD &thd) override {
-    if (args[0]->propagate_type(&thd, MYSQL_TYPE_DATE, false, true)) return true;
+    if (args[0]->propagate_type(thd, MYSQL_TYPE_DATE, false, true)) return true;
     if (reject_vector_args()) return true;
     return Item_date_func::resolve_type(thd);
   }
@@ -1522,7 +1522,7 @@ class Item_typecast_time final : public Item_time_func {
   const char *cast_type() const { return "time"; }
   bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
-    if (args[0]->propagate_type(&thd, MYSQL_TYPE_DATETIME, false, true))
+    if (args[0]->propagate_type(thd, MYSQL_TYPE_DATETIME, false, true))
       return true;
     set_data_type_time(detect_precision_from_arg ? args[0]->time_precision()
                                                  : decimals);
@@ -1560,7 +1560,7 @@ class Item_typecast_datetime final : public Item_datetime_func {
   bool is_explicit_cast() const { return m_explicit_cast; }
   bool resolve_type(THD &thd) override {
     if (reject_vector_args()) return true;
-    if (args[0]->propagate_type(&thd, MYSQL_TYPE_DATETIME, false, true))
+    if (args[0]->propagate_type(thd, MYSQL_TYPE_DATETIME, false, true))
       return true;
     set_data_type_datetime(
         detect_precision_from_arg ? args[0]->datetime_precision() : decimals);

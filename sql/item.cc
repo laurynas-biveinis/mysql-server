@@ -4071,7 +4071,7 @@ bool Item_param::fix_fields(THD &, Item **) {
   return false;
 }
 
-bool Item_param::propagate_type(THD *, const Type_properties &type) {
+bool Item_param::propagate_type(THD &, const Type_properties &type) {
   assert(type.m_type != MYSQL_TYPE_INVALID);
   switch (type.m_type) {
     case MYSQL_TYPE_TINY:

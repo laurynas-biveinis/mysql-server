@@ -747,7 +747,7 @@ Item *resolve_expression(THD &thd, Item *item, Query_block *query_block) {
   }
   // For items with params, propagate the default data type.
   if (item->data_type() == MYSQL_TYPE_INVALID &&
-      item->propagate_type(&thd, item->default_data_type())) {
+      item->propagate_type(thd, item->default_data_type())) {
     return nullptr;
   }
   // Restore original state back

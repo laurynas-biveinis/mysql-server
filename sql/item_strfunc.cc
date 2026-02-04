@@ -2477,7 +2477,7 @@ bool Item_func_make_set::fix_fields(THD &thd, Item **ref) {
 }
 
 bool Item_func_make_set::resolve_type(THD &thd) {
-  if (args[0]->propagate_type(&thd, MYSQL_TYPE_LONGLONG)) return true;
+  if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
   if (param_type_is_default(&thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = arg_count - 2; /* Separators */
@@ -3157,7 +3157,7 @@ bool Item_func_set_collation::resolve_type(THD &thd) {
 
   if (args[0]->data_type() == MYSQL_TYPE_INVALID &&
       args[0]->propagate_type(
-          &thd, Type_properties(MYSQL_TYPE_VARCHAR, set_collation))) {
+          thd, Type_properties(MYSQL_TYPE_VARCHAR, set_collation))) {
     return true;
   }
 
@@ -3646,7 +3646,7 @@ bool Item_charset_conversion::resolve_type(THD &thd) {
   }
 
   if (args[0]->data_type() == MYSQL_TYPE_INVALID) {
-    if (args[0]->propagate_type(&thd,
+    if (args[0]->propagate_type(thd,
                                 Type_properties(MYSQL_TYPE_VARCHAR, m_cast_cs)))
       return true;
     args[0]->set_data_type_inherited();
