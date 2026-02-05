@@ -2293,7 +2293,7 @@ static bool clone_execute_query(THD *thd, const char *sql_stmt,
   thd->set_query_id(next_query_id());
 
   /* We use the code from dd::excute_query here to capture the error. */
-  Ed_connection con(thd);
+  Ed_connection con(*thd);
   std::string query(sql_stmt);
 
   LEX_STRING str;

@@ -95,7 +95,7 @@ static bool srs_is_used(gis::srid_t srid, THD &thd) {
   // selecting the list of columns using this SRS from the I_S views, we use a
   // DO statement that will fail with an error if the SRID is in use. Since it
   // is a DO statement, it will never return any result on success.
-  Ed_connection conn(&thd);
+  Ed_connection conn(thd);
   std::string query(
       "DO (SELECT ST_GEOMETRYTYPE('invalid') FROM "
       "INFORMATION_SCHEMA.ST_GEOMETRY_COLUMNS WHERE SRS_ID=");

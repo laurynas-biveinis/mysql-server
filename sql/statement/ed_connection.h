@@ -47,7 +47,7 @@ class Ed_connection final {
               preserved by Ed_connection. One thread may have many
               Ed_connections created for it.
   */
-  Ed_connection(THD *thd);
+  Ed_connection(THD &thd);
 
   /**
     Execute one SQL statement.

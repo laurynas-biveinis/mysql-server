@@ -42,7 +42,7 @@
 namespace dd {
 // Execute a single SQL query.
 bool execute_query(THD &thd, const dd::String_type &q_buf) {
-  Ed_connection con(&thd);
+  Ed_connection con(thd);
   LEX_STRING str;
   lex_string_strmake(thd.mem_root, &str, q_buf.c_str(), q_buf.length());
   if (con.execute_direct(str)) {

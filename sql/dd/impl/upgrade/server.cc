@@ -374,7 +374,7 @@ class MySQL_check {
     }
     check_statement.append(" FOR UPGRADE");
 
-    Ed_connection con(&thd);
+    Ed_connection con(thd);
     if (con.execute_direct(
             {check_statement.data(), check_statement.length()})) {
       return true;
@@ -435,7 +435,7 @@ class MySQL_check {
 
     comma_separated_join(repairs, repair_statement);
 
-    Ed_connection con(&thd);
+    Ed_connection con(thd);
     if (con.execute_direct(
             {repair_statement.data(), repair_statement.length()})) {
       return true;
@@ -449,7 +449,7 @@ class MySQL_check {
 
 bool ignore_error_and_execute(THD &thd, const char *query_ptr,
                               bool print_err = true) {
-  Ed_connection con(&thd);
+  Ed_connection con(thd);
   LEX_STRING str;
   lex_string_strmake(thd.mem_root, &str, query_ptr, strlen(query_ptr));
 
@@ -533,7 +533,7 @@ static bool upgrade_firewall_procedures(THD &thd) {
  */
 static bool switch_to_firewall_schema(THD &thd, std::string &fw_schema) {
   LEX_STRING firewall_schema_name = {nullptr, 0};
-  Ed_connection conn(&thd);
+  Ed_connection conn(thd);
 
   lex_string_strmake(thd.mem_root, &firewall_schema_name,
                      STRING_WITH_LEN("SELECT @@mysql_firewall_database"));

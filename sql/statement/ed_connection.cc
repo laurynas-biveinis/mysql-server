@@ -31,9 +31,9 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
   Create a new "execute direct" connection.
 */
 
-Ed_connection::Ed_connection(THD *thd)
+Ed_connection::Ed_connection(THD &thd)
     : m_diagnostics_area(false),
-      m_thd(thd),
+      m_thd(&thd),
       m_rsets(nullptr),
       m_current_rset(nullptr) {}
 
