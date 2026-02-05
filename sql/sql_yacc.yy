@@ -10960,7 +10960,7 @@ jdv_table_tags:
 jdv_name_value_list:
         jdv_name_value
         {
-          $$= NEW_PTN PT_jdv_name_value_list(@$, YYTHD);
+          $$= NEW_PTN PT_jdv_name_value_list(@$, *YYTHD);
           if ($$ == nullptr || $$->push_back($1))
             MYSQL_YYABORT;
         }

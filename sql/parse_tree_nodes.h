@@ -5901,11 +5901,11 @@ class PT_jdv_name_value_list : public Parse_tree_node {
   Mem_root_array<uint> m_jdv_col_tags_list;
 
  public:
-  explicit PT_jdv_name_value_list(const POS &pos, THD *thd)
+  explicit PT_jdv_name_value_list(const POS &pos, THD &thd)
       : super(pos),
-        m_thd(thd),
-        m_name_list(thd->mem_root),
-        m_jdv_col_tags_list(thd->mem_root) {}
+        m_thd(&thd),
+        m_name_list(thd.mem_root),
+        m_jdv_col_tags_list(thd.mem_root) {}
 
   bool push_back(PT_jdv_name_value *jdv_name_value) {
     if (m_name_value_list == nullptr) {

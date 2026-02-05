@@ -890,9 +890,7 @@ extern "C" void my_message_sql(uint error, const char *str, myf MyFlags);
 */
 class Transactional_ddl_context {
  public:
-  explicit Transactional_ddl_context(THD *thd) : m_thd(thd) {
-    assert(m_thd != nullptr);
-  }
+  explicit Transactional_ddl_context(THD &thd) : m_thd(&thd) {}
 
   ~Transactional_ddl_context() {
     assert(!m_hton);
@@ -1456,13 +1454,12 @@ class THD : public MDL_context_owner,
         ;
 #endif
 
-    explicit Query_plan(THD *thd_arg)
-        : thd(thd_arg),
+    explicit Query_plan(THD &thd_arg)
+        : thd(&thd_arg),
           sql_command(SQLCOM_END),
           lex(nullptr),
           modification_plan(nullptr),
-          is_ps(false) {
-    }
+          is_ps(false) {}
 
     /**
       Set query plan.
@@ -4819,7 +4816,7 @@ class THD : public MDL_context_owner,
   void set_connection_admin(bool connection_admin_flag);
 
  public:
-  Transactional_ddl_context m_transactional_ddl{this};
+  Transactional_ddl_context m_transactional_ddl{*this};
 
   /**
     Flag to indicate this thread is executing

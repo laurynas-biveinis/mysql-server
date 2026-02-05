@@ -694,7 +694,7 @@ THD::THD(bool enable_plugins)
       m_security_ctx(&m_main_security_ctx),
       protocol_text(new Protocol_text),
       protocol_binary(new Protocol_binary),
-      query_plan(this),
+      query_plan(*this),
       m_current_stage_key(0),
       current_mutex(nullptr),
       current_cond(nullptr),
