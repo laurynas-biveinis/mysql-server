@@ -2905,7 +2905,7 @@ bool create_key_part_field_with_prefix_length(TABLE *table, MEM_ROOT *root) {
   @retval 10   Error (see open_table_error)
 */
 
-int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
+int open_table_from_share(THD &thd, TABLE_SHARE *share, const char *alias,
                           uint db_stat, uint prgflag, uint ha_open_flags,
                           TABLE *outparam, bool is_create_table,
                           const dd::Table *table_def_param) {
@@ -2925,7 +2925,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
 
   error = 1;
   new (outparam) TABLE();
-  outparam->in_use = thd;
+  outparam->in_use = &thd;
   outparam->s = share;
   outparam->db_stat = db_stat;
   outparam->write_row_record = nullptr;
@@ -3076,7 +3076,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
   // Parse partition expression and create Items
   if (share->partition_info_str_len && outparam->file) {
     auto *old_map = dbug_tmp_use_all_columns(outparam, outparam->write_set);
-    bool failed = unpack_partition_info(*thd, outparam, share,
+    bool failed = unpack_partition_info(thd, outparam, share,
                                         share->m_part_info->default_engine_type,
                                         is_create_table);
     dbug_tmp_restore_column_map(outparam->write_set, old_map);
@@ -3116,12 +3116,12 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
     // Unpack stored/virtual generated columns and functional indexes
     for (field_ptr = outparam->field; *field_ptr; field_ptr++) {
       if ((*field_ptr)->gcol_info) {
-        if (unpack_value_generator(*thd, outparam, &(*field_ptr)->gcol_info,
+        if (unpack_value_generator(thd, outparam, &(*field_ptr)->gcol_info,
                                    VGS_GENERATED_COLUMN,
                                    (*field_ptr)->field_name, *field_ptr,
                                    is_create_table, &error_reported)) {
           *vfield_ptr = nullptr;
-          if (thd->is_error())
+          if (thd.is_error())
             error_reported = true;
           else
             error = 4;  // in case no error is reported
@@ -3159,7 +3159,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
     for (field_ptr = outparam->field; *field_ptr; field_ptr++) {
       if ((*field_ptr)->has_insert_default_general_value_expression()) {
         if (unpack_value_generator(
-                *thd, outparam, &(*field_ptr)->m_default_val_expr,
+                thd, outparam, &(*field_ptr)->m_default_val_expr,
                 VGS_DEFAULT_EXPRESSION, (*field_ptr)->field_name, *field_ptr,
                 is_create_table, &error_reported)) {
           (*field_ptr)->m_default_val_expr = nullptr;
@@ -3194,7 +3194,7 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
       Value_generator val_gen;
       val_gen.expr_str = to_lex_string(cc_share.expr_str());
       Value_generator *val_gen_ptr = &val_gen;
-      if (unpack_value_generator(*thd, outparam, &val_gen_ptr,
+      if (unpack_value_generator(thd, outparam, &val_gen_ptr,
                                  VGS_CHECK_CONSTRAINT, cc_share.name().str,
                                  nullptr, is_create_table, &error_reported))
         goto err;
@@ -3236,11 +3236,11 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
   if (db_stat) {
     const dd::Table *table_def = table_def_param;
     const dd::cache::Dictionary_client::Auto_releaser releaser(
-        thd->dd_client());
+        thd.dd_client());
 
     if (!table_def) {
-      if (thd->dd_client()->acquire(share->db.str, share->table_name.str,
-                                    &table_def)) {
+      if (thd.dd_client()->acquire(share->db.str, share->table_name.str,
+                                   &table_def)) {
         error_reported = true;
         goto err;
       }
@@ -3325,8 +3325,8 @@ int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
 
   /* Increment the opened_tables counter, only when open flags set. */
   if (db_stat) {
-    thd->status_var.opened_tables++;
-    global_aggregated_stats.get_shard(thd->thread_id()).opened_tables++;
+    thd.status_var.opened_tables++;
+    global_aggregated_stats.get_shard(thd.thread_id()).opened_tables++;
   }
 
   return 0;
@@ -3339,7 +3339,7 @@ err:
     mysql_mutex_unlock(&LOCK_open);
     outparam->histograms = nullptr;
   }
-  if (!error_reported) open_table_error(*thd, share, error, my_errno());
+  if (!error_reported) open_table_error(thd, share, error, my_errno());
   if (outparam->file != nullptr) {
     ::destroy_at(outparam->file);
   }

@@ -3440,7 +3440,7 @@ share_found:
       goto err_lock;
 
     error = open_table_from_share(
-        &thd, share, alias,
+        thd, share, alias,
         ((flags & MYSQL_OPEN_NO_NEW_TABLE_IN_SE)
              ? 0
              : ((uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE | HA_GET_INDEX |
@@ -3961,7 +3961,7 @@ static bool auto_repair_table(THD &thd, Table_ref *table_list) {
   }
   mysql_mutex_unlock(&LOCK_open);
 
-  if (open_table_from_share(&thd, share, table_list->alias,
+  if (open_table_from_share(thd, share, table_list->alias,
                             (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                    HA_GET_INDEX | HA_TRY_READ_ONLY),
                             EXTRA_RECORD, ha_open_options | HA_OPEN_FOR_REPAIR,
@@ -4085,7 +4085,7 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
 
   TABLE tmp_table;
   if (error == 0)
-    error = open_table_from_share(&thd, share, table_list->alias,
+    error = open_table_from_share(thd, share, table_list->alias,
                                   (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                          HA_GET_INDEX | HA_TRY_READ_ONLY),
                                   EXTRA_RECORD, ha_open_options, &tmp_table,
@@ -7677,7 +7677,7 @@ TABLE *open_table_uncached(THD &thd, const char *path, const char *db,
 #endif
 
   if (open_table_from_share(
-          &thd, share, table_name,
+          thd, share, table_name,
           open_in_engine
               ? (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE | HA_GET_INDEX)
               : 0,

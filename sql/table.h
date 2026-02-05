@@ -4464,7 +4464,7 @@ bool unpack_value_generator(THD &thd, TABLE *table,
 bool unpack_partition_info(THD &thd, TABLE *outparam, TABLE_SHARE *share,
                            handlerton *engine_type, bool is_create_table);
 
-int open_table_from_share(THD *thd, TABLE_SHARE *share, const char *alias,
+int open_table_from_share(THD &thd, TABLE_SHARE *share, const char *alias,
                           uint db_stat, uint prgflag, uint ha_open_flags,
                           TABLE *outparam, bool is_create_table,
                           const dd::Table *table_def_param);

@@ -721,7 +721,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD &thd) {
         won't be used.
       */
       ::destroy_at(&table);
-      error = open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0,
+      error = open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0,
                                     &table, true, nullptr);
 
       if (!error) {

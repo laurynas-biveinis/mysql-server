@@ -5386,7 +5386,7 @@ int ha_create_table(THD &thd, const char *path, const char *db,
 
   // When db_stat is 0, we can pass nullptr as dd::Table since it won't be used.
   ::destroy_at(&table);
-  if (open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0, &table, true,
+  if (open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0, &table, true,
                             nullptr)) {
 #ifdef HAVE_PSI_TABLE_INTERFACE
     PSI_TABLE_CALL(drop_table_share)
@@ -5487,7 +5487,7 @@ int ha_create_table_from_engine(THD &thd, const char *db, const char *name) {
 
   TABLE table;
   // When db_stat is 0, we can pass nullptr as dd::Table since it won't be used.
-  if (open_table_from_share(&thd, &share, "", 0, 0, 0, &table, false, nullptr)) {
+  if (open_table_from_share(thd, &share, "", 0, 0, 0, &table, false, nullptr)) {
     free_table_share(&share);
     return 3;
   }

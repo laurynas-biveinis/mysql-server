@@ -1166,7 +1166,7 @@ static bool rea_create_base_table(
 
       const bool result =
           open_table_def(thd, &share, *table_def) ||
-          open_table_from_share(&thd, &share, "", 0, (uint)READ_ALL, 0, &table,
+          open_table_from_share(thd, &share, "", 0, (uint)READ_ALL, 0, &table,
                                 true, nullptr);
 
       /*

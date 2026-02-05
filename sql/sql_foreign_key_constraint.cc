@@ -519,7 +519,7 @@ static TABLE *open_table_for_fk(THD &thd, const char *db_name,
 
   // Open table from share.
   auto *const tbl = new (thd.mem_root) TABLE;
-  if (open_table_from_share(&thd, share, "",
+  if (open_table_from_share(thd, share, "",
                             (uint)(HA_OPEN_KEYFILE | HA_OPEN_RNDFILE |
                                    HA_GET_INDEX | HA_TRY_READ_ONLY),
                             EXTRA_RECORD, 0, tbl, false, nullptr))

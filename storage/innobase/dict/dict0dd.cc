@@ -354,7 +354,7 @@ int acquire_uncached_table(THD *thd, dd::cache::Dictionary_client *client,
   error = open_table_def_suppress_invalid_meta_data(*thd, ts, dd_table->table());
 
   if (error == 0) {
-    error = open_table_from_share(thd, ts, (dd_table->table()).name().c_str(),
+    error = open_table_from_share(*thd, ts, (dd_table->table()).name().c_str(),
                                   0, SKIP_NEW_HANDLER, 0, td, false, dd_table);
   }
   if (error != 0) {
@@ -5345,7 +5345,7 @@ static void dd_open_table_one_on_name(const char *name, bool dict_locked,
 
     TABLE td;
 
-    error = open_table_from_share(thd, &ts, dd_table->name().c_str(), 0,
+    error = open_table_from_share(*thd, &ts, dd_table->name().c_str(), 0,
                                   SKIP_NEW_HANDLER, 0, &td, false, dd_table);
 
     if (error != 0) {

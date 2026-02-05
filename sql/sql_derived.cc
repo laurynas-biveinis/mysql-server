@@ -185,7 +185,7 @@ TABLE *Common_table_expr::clone_tmp_table(THD *thd, Table_ref *tl) {
   // Allocate clone on the memory root of the TABLE_SHARE.
   TABLE *t = static_cast<TABLE *>(first->s->mem_root.Alloc(sizeof(TABLE)));
   if (!t) return nullptr; /* purecov: inspected */
-  if (open_table_from_share(thd, first->s, tl->alias,
+  if (open_table_from_share(*thd, first->s, tl->alias,
                             /*
                               Pass db_stat == 0 to delay opening of table in SE,
                               as table is not instantiated in SE yet.
