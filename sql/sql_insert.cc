@@ -192,7 +192,7 @@ static bool check_insert_fields(THD &thd, Table_ref *table_list,
 
     for (it.set(table_list); !it.end_of_fields(); it.next()) {
       if (it.field()->is_hidden()) continue;
-      Item *item = it.create_item(&thd);
+      Item *item = it.create_item(thd);
       if (item == nullptr) return true;
       fields->push_back(item);
     }
@@ -1578,7 +1578,7 @@ bool Sql_cmd_insert_base::prepare_values_table(THD &thd) {
 
     for (it.set(insert_table); !it.end_of_fields(); it.next()) {
       if (it.field() != nullptr && it.field()->is_hidden_by_system()) continue;
-      Item *item = it.create_item(&thd);
+      Item *item = it.create_item(thd);
       if (item == nullptr) return true;
       values_field_list.push_back(down_cast<Item_field *>(item->real_item()));
     }

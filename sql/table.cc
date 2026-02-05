@@ -5102,11 +5102,11 @@ const char *Natural_join_column::name() {
   return table_field->field_name;
 }
 
-Item_ident *Natural_join_column::create_item(THD *thd) {
+Item_ident *Natural_join_column::create_item(THD &thd) {
   if (view_field) {
     assert(table_field == nullptr);
-    Query_block *select = thd->lex->current_query_block();
-    return create_view_field(thd, table_ref, &view_field->item,
+    auto *select = thd.lex->current_query_block();
+    return create_view_field(&thd, table_ref, &view_field->item,
                              view_field->name, &select->context);
   }
   return table_field;
@@ -5150,15 +5150,15 @@ void Field_iterator_view::set(Table_ref *table) {
 
 const char *Field_iterator_table::name() { return (*ptr)->field_name; }
 
-Item_ident *Field_iterator_table::create_item(THD *thd) {
-  Table_ref *tr = (*ptr)->table->pos_in_table_list;
-  Item_field *item = new Item_field(thd, &tr->query_block->context, *ptr);
+Item_ident *Field_iterator_table::create_item(THD &thd) {
+  auto *tr = (*ptr)->table->pos_in_table_list;
+  auto *item = new Item_field(&thd, &tr->query_block->context, *ptr);
   if (item == nullptr) return nullptr;
   /*
     This function creates Item-s which don't go through fix_fields(); see same
     code in Item_field::fix_fields().
     */
-  if (is_null_on_empty_table(*thd, item)) {
+  if (is_null_on_empty_table(thd, item)) {
     item->set_nullable(true);
     (*ptr)->table->set_nullable();
   }
@@ -5168,9 +5168,9 @@ Item_ident *Field_iterator_table::create_item(THD *thd) {
 
 const char *Field_iterator_view::name() { return ptr->name; }
 
-Item_ident *Field_iterator_view::create_item(THD *thd) {
-  Query_block *select = thd->lex->current_query_block();
-  return create_view_field(thd, view, &ptr->item, ptr->name, &select->context);
+Item_ident *Field_iterator_view::create_item(THD &thd) {
+  auto *select = thd.lex->current_query_block();
+  return create_view_field(&thd, view, &ptr->item, ptr->name, &select->context);
 }
 
 static Item_ident *create_view_field(THD *, Table_ref *view, Item **field_ref,

@@ -7936,7 +7936,7 @@ static bool find_field_in_view(THD &thd, Table_ref *tr, const char *field_name,
       create_item() may, or may not create a new Item, depending on
       the column reference. See create_view_field() for details.
     */
-    Item_ident *item = field_it.create_item(&thd);
+    auto *item = field_it.create_item(thd);
     if (item == nullptr) return true;
     /*
       item contains the substitution reference item for the field.
@@ -8014,7 +8014,7 @@ static bool find_field_in_natural_join(THD &thd, Table_ref *tr,
   if (nj_col == nullptr) return false;
 
   if (nj_col->view_field != nullptr) {
-    Item_ident *const item = nj_col->create_item(&thd);
+    Item_ident *const item = nj_col->create_item(thd);
     if (item == nullptr) return true;
     /*
       item contains the substitution reference item for the field.
@@ -8859,9 +8859,9 @@ static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
       equi-join condition to the ON clause.
     */
     if (nj_col_2 && (!using_fields || is_using_column_1)) {
-      Item_ident *item_1 = nj_col_1->create_item(&thd);
+      Item_ident *item_1 = nj_col_1->create_item(thd);
       if (item_1 == nullptr) return true;
-      Item_ident *item_2 = nj_col_2->create_item(&thd);
+      Item_ident *item_2 = nj_col_2->create_item(thd);
       if (item_2 == nullptr) return true;
 
       Field *field_1 = nj_col_1->field();
@@ -9720,7 +9720,7 @@ bool insert_fields(THD &thd, Query_block *query_block, const char *db_name,
     field_iterator.set(tables);
 
     for (; !field_iterator.end_of_fields(); field_iterator.next()) {
-      Item *const item = field_iterator.create_item(&thd);
+      auto *const item = field_iterator.create_item(thd);
       if (!item) return true; /* purecov: inspected */
       assert(item->fixed);
 

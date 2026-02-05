@@ -949,7 +949,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
         continue;
 
       Item *item;
-      if (!(item = field_iterator.create_item(&thd))) return true;
+      if (!(item = field_iterator.create_item(thd))) return true;
 
       if (item->field_for_view_update() == nullptr) {
         my_error(ER_NONUPDATEABLE_COLUMN, MYF(0), item->item_name.ptr());
