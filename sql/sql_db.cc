@@ -347,9 +347,9 @@ class Create_db_cleanup_handler {
 
  public:
   Create_db_cleanup_handler() = delete;
-  Create_db_cleanup_handler(THD *thd, const char *path, bool *failed,
+  Create_db_cleanup_handler(THD &thd, const char *path, bool *failed,
                             const bool log_ddl, const bool schema_dir_exists)
-      : m_thd(thd),
+      : m_thd(&thd),
         m_path(path),
         m_failed(failed),
         m_log_ddl(log_ddl),
@@ -555,7 +555,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
 
   auto failed = true;
   Create_db_cleanup_handler create_db_cleanup_handler(
-      &thd, path, &failed, log_ddl, schema_dir_exists);
+      thd, path, &failed, log_ddl, schema_dir_exists);
   /*
     Create schema in DD. This is done even when initializing the server
     and creating the system schema. In that case, the shared cache will
