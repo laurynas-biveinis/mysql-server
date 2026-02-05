@@ -199,7 +199,7 @@ class Sql_cmd_show_schema_base : public Sql_cmd_show {
   Sql_cmd_show_schema_base(enum_sql_command command) : Sql_cmd_show(command) {}
   bool check_privileges(THD &thd) override;
   bool check_parameters(THD &thd) override;
-  bool set_metadata_lock(THD *thd);
+  bool set_metadata_lock(THD &thd);
 };
 
 /// Common base class: Represents the SHOW COLUMNS and SHOW KEYS statements.

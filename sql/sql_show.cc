@@ -225,10 +225,10 @@ bool Sql_cmd_show::execute(THD &thd) {
   return Sql_cmd_select::execute(thd);
 }
 
-bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
+bool Sql_cmd_show_schema_base::set_metadata_lock(THD &thd) {
   LEX_STRING lex_str_db;
-  LEX *lex = thd->lex;
-  if (lex_string_strmake(thd->mem_root, &lex_str_db, lex->query_block->db,
+  auto *lex = thd.lex;
+  if (lex_string_strmake(thd.mem_root, &lex_str_db, lex->query_block->db,
                          strlen(lex->query_block->db)))
     return true;
 
@@ -236,8 +236,8 @@ bool Sql_cmd_show_schema_base::set_metadata_lock(THD *thd) {
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::SCHEMA, lex_str_db.str, "",
                    MDL_INTENTION_EXCLUSIVE, MDL_TRANSACTION);
-  if (thd->mdl_context.acquire_lock(&mdl_request,
-                                    thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_lock(&mdl_request,
+                                   thd.variables.lock_wait_timeout))
     return true;
   return false;
 }
@@ -265,7 +265,7 @@ bool Sql_cmd_show_schema_base::check_privileges(THD &thd) {
              thd.security_context()->priv_host().str, dst_db_name);
     return true;
   }
-  if (set_metadata_lock(&thd)) {
+  if (set_metadata_lock(thd)) {
     return true;
   }
   return false;
