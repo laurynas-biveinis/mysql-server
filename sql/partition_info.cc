@@ -1116,7 +1116,7 @@ error:
     called for RANGE PARTITIONed tables.
 */
 
-bool partition_info::check_range_constants(THD *thd) {
+bool partition_info::check_range_constants(THD &thd) {
   partition_element *part_def;
   bool first = true;
   uint i;
@@ -1266,7 +1266,7 @@ bool partition_info::compare_column_values(
     called for LIST PARTITIONed tables.
 */
 
-bool partition_info::check_list_constants(THD *thd) {
+bool partition_info::check_list_constants(THD &thd) {
   uint size_entries, num_column_values;
   uint list_index = 0;
   part_elem_value *list_value;
@@ -1433,7 +1433,7 @@ static void warn_if_dir_in_part_elem(THD &thd, partition_element *part_elem) {
 
 */
 
-bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
+bool partition_info::check_partition_info(THD &thd, handlerton **eng_type,
                                           handler *file, HA_CREATE_INFO *info,
                                           bool add_or_reorg_part) {
   handlerton *table_engine = default_engine_type;
@@ -1465,7 +1465,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
       my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
       goto end;
     }
-    if (thd->lex->sql_command == SQLCOM_CREATE_TABLE && fix_parser_data(thd))
+    if (thd.lex->sql_command == SQLCOM_CREATE_TABLE && fix_parser_data(thd))
       goto end;
   }
   if (unlikely(!is_sub_partitioned() &&
@@ -1509,7 +1509,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
                         ha_resolve_storage_engine_name(table_engine)));
   } else {
     table_engine_set = false;
-    if (thd->lex->sql_command != SQLCOM_CREATE_TABLE) {
+    if (thd.lex->sql_command != SQLCOM_CREATE_TABLE) {
       table_engine_set = true;
       DBUG_PRINT("info", ("No create, table_engine = %s",
                           ha_resolve_storage_engine_name(table_engine)));
@@ -1531,7 +1531,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
     uint prev_num_subparts_not_set = num_subparts + 1;
     do {
       partition_element *part_elem = part_it++;
-      warn_if_dir_in_part_elem(*thd, part_elem);
+      warn_if_dir_in_part_elem(thd, part_elem);
       if (!is_sub_partitioned()) {
         if (part_elem->engine_type == nullptr) {
           num_parts_not_set++;
@@ -1556,7 +1556,7 @@ bool partition_info::check_partition_info(THD *thd, handlerton **eng_type,
         partition_element *sub_elem;
         do {
           sub_elem = sub_it++;
-          warn_if_dir_in_part_elem(*thd, sub_elem);
+          warn_if_dir_in_part_elem(thd, sub_elem);
           Ident_name_check ident_check_status = check_table_name(
               sub_elem->partition_name, strlen(sub_elem->partition_name));
           if (ident_check_status == Ident_name_check::WRONG) {
@@ -1647,7 +1647,7 @@ end:
   RETURN VALUES
 */
 
-void partition_info::print_no_partition_found(THD *thd, TABLE *table_arg) {
+void partition_info::print_no_partition_found(THD &thd, TABLE *table_arg) {
   char buf[100];
   const char *buf_ptr = buf;
   Table_ref table_list;
@@ -1655,9 +1655,9 @@ void partition_info::print_no_partition_found(THD *thd, TABLE *table_arg) {
   table_list.db = table_arg->s->db.str;
   table_list.table_name = table_arg->s->table_name.str;
 
-  if (check_single_table_access(*thd, SELECT_ACL, &table_list, true)) {
+  if (check_single_table_access(thd, SELECT_ACL, &table_list, true)) {
     my_message(ER_NO_PARTITION_FOR_GIVEN_VALUE,
-               ER_THD(thd, ER_NO_PARTITION_FOR_GIVEN_VALUE_SILENT), MYF(0));
+               ER_THD(&thd, ER_NO_PARTITION_FOR_GIVEN_VALUE_SILENT), MYF(0));
   } else {
     if (column_list)
       buf_ptr = "from column_list";
@@ -2319,7 +2319,7 @@ Item *partition_info::get_column_item(Item *item, Field *field) {
   @note Fix column VALUES and store in memory array adapted to the data type.
 */
 
-bool partition_info::fix_column_value_functions(THD *thd, part_elem_value *val,
+bool partition_info::fix_column_value_functions(THD &thd, part_elem_value *val,
                                                 uint part_id) {
   uint n_columns = part_field_list.elements;
   bool result = false;
@@ -2348,12 +2348,12 @@ bool partition_info::fix_column_value_functions(THD *thd, part_elem_value *val,
           result = true;
           goto end;
         }
-        save_sql_mode = thd->variables.sql_mode;
-        thd->variables.sql_mode = 0;
-        uint cond_count = thd->get_stmt_da()->cond_count();
+        save_sql_mode = thd.variables.sql_mode;
+        thd.variables.sql_mode = 0;
+        uint cond_count = thd.get_stmt_da()->cond_count();
         result = (column_item->save_in_field(field, true) ||
-                  (cond_count != thd->get_stmt_da()->cond_count()));
-        thd->variables.sql_mode = save_sql_mode;
+                  (cond_count != thd.get_stmt_da()->cond_count()));
+        thd.variables.sql_mode = save_sql_mode;
         if (result) {
           my_error(ER_WRONG_TYPE_COLUMN_VALUE_ERROR, MYF(0));
           goto end;
@@ -2416,7 +2416,7 @@ end:
     @retval false  Success
 */
 
-bool partition_info::fix_parser_data(THD *thd) {
+bool partition_info::fix_parser_data(THD &thd) {
   List_iterator<partition_element> it(partitions);
   partition_element *part_elem;
   uint num_elements;
@@ -2432,8 +2432,8 @@ bool partition_info::fix_parser_data(THD *thd) {
         return true;
       }
       /* If not set, use DEFAULT = 2 for CREATE and ALTER! */
-      if ((thd_sql_command(thd) == SQLCOM_CREATE_TABLE ||
-           thd_sql_command(thd) == SQLCOM_ALTER_TABLE) &&
+      if ((thd_sql_command(&thd) == SQLCOM_CREATE_TABLE ||
+           thd_sql_command(&thd) == SQLCOM_ALTER_TABLE) &&
           key_algorithm == enum_key_algorithm::KEY_ALGORITHM_NONE)
         key_algorithm = enum_key_algorithm::KEY_ALGORITHM_55;
     }
@@ -2446,8 +2446,8 @@ bool partition_info::fix_parser_data(THD *thd) {
       return true;
     }
     /* If not set, use DEFAULT = 2 for CREATE and ALTER! */
-    if ((thd_sql_command(thd) == SQLCOM_CREATE_TABLE ||
-         thd_sql_command(thd) == SQLCOM_ALTER_TABLE) &&
+    if ((thd_sql_command(&thd) == SQLCOM_CREATE_TABLE ||
+         thd_sql_command(&thd) == SQLCOM_ALTER_TABLE) &&
         key_algorithm == enum_key_algorithm::KEY_ALGORITHM_NONE)
       key_algorithm = enum_key_algorithm::KEY_ALGORITHM_55;
   }

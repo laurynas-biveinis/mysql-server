@@ -1571,10 +1571,10 @@ bool fix_partition_func(THD &thd, TABLE *table, bool is_create_table_ind) {
     part_info->fixed = true;
     if (part_info->part_type == partition_type::RANGE) {
       error_str = partition_keywords[PKW_RANGE].str;
-      if (unlikely(part_info->check_range_constants(&thd))) goto end;
+      if (unlikely(part_info->check_range_constants(thd))) goto end;
     } else if (part_info->part_type == partition_type::LIST) {
       error_str = partition_keywords[PKW_LIST].str;
-      if (unlikely(part_info->check_list_constants(&thd))) goto end;
+      if (unlikely(part_info->check_list_constants(thd))) goto end;
     } else {
       assert(0);
       my_error(ER_INCONSISTENT_PARTITION_INFO_ERROR, MYF(0));
@@ -3942,7 +3942,7 @@ bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
   thd.m_digest = nullptr;
   thd.m_statement_psi = nullptr;
   if (parse_sql(thd, &parser_state, nullptr) ||
-      parser_state.result->fix_parser_data(&thd)) {
+      parser_state.result->fix_parser_data(thd)) {
     thd.free_items();
     thd.m_digest = parent_digest;
     thd.m_statement_psi = parent_locker;
@@ -4474,7 +4474,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
         goto err;
       }
       alt_part_info->column_list = tab_part_info->column_list;
-      if (alt_part_info->fix_parser_data(&thd)) {
+      if (alt_part_info->fix_parser_data(thd)) {
         goto err;
       }
     }
@@ -5001,7 +5001,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
         tab_part_info->use_default_subpartitions = false;
         tab_part_info->use_default_num_subpartitions = false;
       }
-      if (tab_part_info->check_partition_info(&thd, (handlerton **)nullptr,
+      if (tab_part_info->check_partition_info(thd, (handlerton **)nullptr,
                                               table->file, nullptr, true)) {
         goto err;
       }
@@ -5158,7 +5158,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
         using the partition handler.
       */
       if (part_info != tab_part_info) {
-        if (part_info->fix_parser_data(&thd)) {
+        if (part_info->fix_parser_data(thd)) {
           goto err;
         }
         /*

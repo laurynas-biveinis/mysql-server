@@ -9751,7 +9751,7 @@ static bool create_table_impl(
                ("db_type = %s create_info->db_type = %s",
                 ha_resolve_storage_engine_name(part_info->default_engine_type),
                 ha_resolve_storage_engine_name(create_info->db_type)));
-    if (part_info->check_partition_info(&thd, &engine_type, file.get(),
+    if (part_info->check_partition_info(thd, &engine_type, file.get(),
                                         create_info, false))
       return true;
     part_info->default_engine_type = engine_type;

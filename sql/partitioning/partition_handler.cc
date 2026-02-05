@@ -915,7 +915,7 @@ bool Partition_helper::print_partition_error(int error) {
   if ((error == HA_ERR_NO_PARTITION_FOUND) &&
       (thd->lex->alter_info == nullptr ||
        !(thd->lex->alter_info->flags & Alter_info::ALTER_TRUNCATE_PARTITION))) {
-    m_part_info->print_no_partition_found(thd, m_table);
+    m_part_info->print_no_partition_found(*thd, m_table);
     // print_no_partition_found() reports an error, so we can just return here.
     return false;
   } else if (error == HA_ERR_ROW_IN_WRONG_PARTITION) {

@@ -488,18 +488,18 @@ class partition_info {
   char *find_duplicate_field();
   const char *find_duplicate_name();
   bool check_engine_mix(handlerton *engine_type, bool default_engine);
-  bool check_range_constants(THD *thd);
-  bool check_list_constants(THD *thd);
-  bool check_partition_info(THD *thd, handlerton **eng_type, handler *file,
+  bool check_range_constants(THD &thd);
+  bool check_list_constants(THD &thd);
+  bool check_partition_info(THD &thd, handlerton **eng_type, handler *file,
                             HA_CREATE_INFO *info,
                             bool check_partition_function);
-  void print_no_partition_found(THD *thd, TABLE *table);
+  void print_no_partition_found(THD &thd, TABLE *table);
   void print_debug(const char *str, uint *);
   Item *get_column_item(Item *item, Field *field);
   bool fix_partition_values(part_elem_value *val, partition_element *part_elem,
                             uint part_id);
-  bool fix_column_value_functions(THD *thd, part_elem_value *val, uint part_id);
-  bool fix_parser_data(THD *thd);
+  bool fix_column_value_functions(THD &thd, part_elem_value *val, uint part_id);
+  bool fix_parser_data(THD &thd);
   bool set_part_expr(char *start_token, Item *item_ptr, char *end_token,
                      bool is_subpart);
   static bool compare_column_values(const part_column_list_val *a,
