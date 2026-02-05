@@ -2013,7 +2013,7 @@ struct TABLE {
  public:
   void reset();
   void init(THD &thd, Table_ref *tl);
-  bool init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
+  bool init_tmp_table(THD &thd, TABLE_SHARE *share, MEM_ROOT *m_root,
                       CHARSET_INFO *charset, const char *alias, Field **fld,
                       uint *blob_fld, bool is_virtual);
   bool fill_item_list(mem_root_deque<Item *> *item_list) const;

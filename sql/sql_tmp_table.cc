@@ -981,7 +981,7 @@ TABLE *create_tmp_table(THD &thd, Temp_table_param *param,
   default_field += extra_fields;
   from_field += extra_fields;
   from_item += extra_fields;
-  table->init_tmp_table(&thd, share, &own_root, param->table_charset,
+  table->init_tmp_table(thd, share, &own_root, param->table_charset,
                         table_alias, reg_field, blob_field, false);
 
   auto free_tmp_table_guard = create_scope_guard([table] {
@@ -1757,7 +1757,7 @@ TABLE *create_duplicate_weedout_tmp_table(THD &thd, uint uniq_tuple_length_arg,
   /* STEP 3: Create TABLE description */
   new (table) TABLE;
   memset(reg_field, 0, sizeof(Field *) * 3);
-  table->init_tmp_table(&thd, share, &own_root, nullptr, "weedout-tmp",
+  table->init_tmp_table(thd, share, &own_root, nullptr, "weedout-tmp",
                         reg_field, blob_field, false);
   uint reclength = 0;
   uint null_count = 0;
@@ -1968,7 +1968,7 @@ TABLE *create_tmp_table_from_fields(THD &thd, List<Create_field> &field_list,
 
   new (table) TABLE;
   new (share) TABLE_SHARE;
-  table->init_tmp_table(&thd, share, m_root, nullptr, alias, reg_field,
+  table->init_tmp_table(thd, share, m_root, nullptr, alias, reg_field,
                         blob_field, is_virtual);
 
   /* Create all fields and calculate the total length of record */

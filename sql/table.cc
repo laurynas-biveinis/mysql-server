@@ -4303,27 +4303,27 @@ void TABLE::reset() {
     false otherwise
 */
 
-bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
+bool TABLE::init_tmp_table(THD &thd, TABLE_SHARE *share, MEM_ROOT *m_root,
                            CHARSET_INFO *charset, const char *alias_arg,
                            Field **fld, uint *blob_fld, bool is_virtual) {
   if (!is_virtual) {
     char *name, path[FN_REFLEN];
     assert(sizeof(my_thread_id) == 4);
-    sprintf(path, "%s%lx_%x_%x", tmp_file_prefix, current_pid, thd->thread_id(),
-            thd->tmp_table++);
+    sprintf(path, "%s%lx_%x_%x", tmp_file_prefix, current_pid, thd.thread_id(),
+            thd.tmp_table++);
     fn_format(path, path, mysql_tmpdir, "",
               MY_REPLACE_EXT | MY_UNPACK_FILENAME);
     if (!(name = (char *)m_root->Alloc(strlen(path) + 1))) return true;
     my_stpcpy(name, path);
 
-    init_tmp_table_share(*thd, share, "", 0, name, name, m_root);
+    init_tmp_table_share(thd, share, "", 0, name, name, m_root);
   } else {
     const LEX_CSTRING empty_name = {STRING_WITH_LEN("")};
     share->db = empty_name;
     share->table_name = empty_name;
   }
   s = share;
-  in_use = thd;
+  in_use = &thd;
 
   share->blob_field = blob_fld;
   share->db_low_byte_first = true;  // True for HEAP and MyISAM
@@ -4348,7 +4348,7 @@ bool TABLE::init_tmp_table(THD *thd, TABLE_SHARE *share, MEM_ROOT *m_root,
   keys_in_use_for_group_by.init();
   keys_in_use_for_order_by.init();
 #ifndef NDEBUG
-  set_tmp_table_seq_id(thd->get_tmp_table_seq_id());
+  set_tmp_table_seq_id(thd.get_tmp_table_seq_id());
 #endif
   return false;
 }
