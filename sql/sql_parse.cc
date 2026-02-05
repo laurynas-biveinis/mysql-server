@@ -6615,7 +6615,7 @@ class Kill_non_super_conn : public Do_THD_Impl {
   bool m_is_client_regular_user;
 
  public:
-  Kill_non_super_conn(THD *thd) : m_client_thd(thd) {
+  Kill_non_super_conn(THD &thd) : m_client_thd(&thd) {
     assert(m_client_thd->security_context()->check_access(SUPER_ACL) ||
            (m_client_thd->is_connection_admin() &&
             m_client_thd->security_context()
@@ -6659,7 +6659,7 @@ class Kill_non_super_conn : public Do_THD_Impl {
 */
 
 void killall_non_super_threads(THD &thd) {
-  Kill_non_super_conn kill_non_super_conn(&thd);
+  Kill_non_super_conn kill_non_super_conn(thd);
   auto *const thd_manager = Global_THD_manager::get_instance();
   thd_manager->do_for_all_thd(&kill_non_super_conn);
 }
