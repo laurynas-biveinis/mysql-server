@@ -60,10 +60,10 @@ class Mysql_library {
   MDL_ticket *m_lock{nullptr};
 
  public:
-  Mysql_library(THD *thd, std::string_view schema,
+  Mysql_library(THD &thd, std::string_view schema,
                 std::string_view library_name,
                 [[maybe_unused]] std::string_view version)
-      : m_thd{thd} {
+      : m_thd{&thd} {
     // Lock the library.
     auto mdl_key = MDL_key{};
     dd::Library::create_mdl_key(schema.data(), library_name.data(), &mdl_key);
@@ -74,8 +74,8 @@ class Mysql_library {
                             MDL_EXPLICIT);
 
     // Acquire an MDL lock.
-    if (thd->mdl_context.acquire_lock(&library_request,
-                                      thd->variables.lock_wait_timeout) ==
+    if (thd.mdl_context.acquire_lock(&library_request,
+                                     thd.variables.lock_wait_timeout) ==
         MYSQL_FAILURE)
       return;
     m_lock = library_request.ticket;
@@ -83,8 +83,8 @@ class Mysql_library {
 
     // Get the Library from the data dictionary.
     const auto releaser =
-        dd::cache::Dictionary_client::Auto_releaser{thd->dd_client()};
-    const auto library = acquire_library(*thd, schema, library_name);
+        dd::cache::Dictionary_client::Auto_releaser{thd.dd_client()};
+    const auto library = acquire_library(thd, schema, library_name);
     if (!library) return;  // The library does not exist.
 
     m_body = library->definition();
@@ -137,7 +137,7 @@ DEFINE_BOOL_METHOD(mysql_library_imp::exists,
   *result = false;
   try {
     if (!thd) thd = current_thd;
-    auto library = Mysql_library{thd,
+    auto library = Mysql_library{*thd,
                                  {schema_name.str, schema_name.length},
                                  {library_name.str, library_name.length},
                                  {version.str, version.length}};
@@ -160,7 +160,7 @@ DEFINE_BOOL_METHOD(mysql_library_imp::init,
   try {
     if (!thd) thd = current_thd;
     auto library = new (thd->mem_root) Mysql_library(
-        thd, std::string_view{schema_name.str, schema_name.length},
+        *thd, std::string_view{schema_name.str, schema_name.length},
         std::string_view{library_name.str, library_name.length},
         std::string_view{version.str, version.length});
     if (!library) return MYSQL_FAILURE;
