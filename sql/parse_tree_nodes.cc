@@ -2942,9 +2942,9 @@ bool PT_table_locking_clause::set_lock_for_tables(Parse_context *pc) {
   return false;
 }
 
-bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
-  LEX *const lex = thd->lex;
-  Parse_context pc(thd, lex->current_query_block());
+bool PT_show_table_base::make_table_base_cmd(THD &thd, bool *temporary) {
+  auto *const lex = thd.lex;
+  Parse_context pc(&thd, lex->current_query_block());
 
   lex->sql_command = m_sql_command;
 
@@ -2953,13 +2953,13 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
   Query_block *schema_query_block = lex->new_empty_query_block();
   if (schema_query_block == nullptr) return true;
   Table_ref *tbl = schema_query_block->add_table_to_list(
-      *thd, m_table_ident, nullptr, 0, TL_READ, MDL_SHARED_READ);
+      thd, m_table_ident, nullptr, 0, TL_READ, MDL_SHARED_READ);
   if (tbl == nullptr) return true;
   lex->query_tables_last = query_tables_last;
 
   if (m_wild.str && lex->set_wild(m_wild)) return true;  // OOM
 
-  TABLE *show_table = find_temporary_table(*thd, tbl);
+  TABLE *show_table = find_temporary_table(thd, tbl);
   *temporary = show_table != nullptr;
 
   // If its a temporary table then use schema_table implementation,
@@ -2975,7 +2975,7 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
     enum enum_schema_tables schema_table = m_sql_command == SQLCOM_SHOW_FIELDS
                                                ? SCH_TMP_TABLE_COLUMNS
                                                : SCH_TMP_TABLE_KEYS;
-    if (make_schema_query_block(*thd, query_block, schema_table)) return true;
+    if (make_schema_query_block(thd, query_block, schema_table)) return true;
 
     Table_ref *table_list = query_block->get_table_list();
     table_list->schema_query_block = schema_query_block;
@@ -2985,10 +2985,10 @@ bool PT_show_table_base::make_table_base_cmd(THD *thd, bool *temporary) {
     switch (m_sql_command) {
       case SQLCOM_SHOW_FIELDS:
         sel = dd::info_schema::build_show_columns_query(
-            m_pos, *thd, m_table_ident, lex->wild, m_where);
+            m_pos, thd, m_table_ident, lex->wild, m_where);
         break;
       case SQLCOM_SHOW_KEYS:
-        sel = dd::info_schema::build_show_keys_query(m_pos, *thd, m_table_ident,
+        sel = dd::info_schema::build_show_keys_query(m_pos, thd, m_table_ident,
                                                      m_where);
         break;
       default:
@@ -3271,7 +3271,7 @@ Sql_cmd *PT_show_fields::make_cmd(THD &thd) {
 
   setup_lex_show_cmd_type(thd, m_show_cmd_type);
   lex->current_query_block()->parsing_place = CTX_SELECT_LIST;
-  if (make_table_base_cmd(&thd, &m_sql_cmd.m_temporary)) return nullptr;
+  if (make_table_base_cmd(thd, &m_sql_cmd.m_temporary)) return nullptr;
   // WL#6599 opt_describe_column is handled during prepare stage in
   // prepare_schema_dd_view instead of execution stage
   lex->current_query_block()->parsing_place = CTX_NONE;
@@ -3282,7 +3282,7 @@ Sql_cmd *PT_show_fields::make_cmd(THD &thd) {
 Sql_cmd *PT_show_keys::make_cmd(THD &thd) {
   thd.lex->m_extended_show = m_extended_show;
 
-  if (make_table_base_cmd(&thd, &m_sql_cmd.m_temporary)) return nullptr;
+  if (make_table_base_cmd(thd, &m_sql_cmd.m_temporary)) return nullptr;
 
   return &m_sql_cmd;
 }

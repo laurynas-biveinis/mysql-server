@@ -3564,7 +3564,7 @@ class PT_show_table_base : public PT_show_filter_base {
       : PT_show_filter_base(pos, sql_command, wild, where),
         m_table_ident(table_ident) {}
 
-  bool make_table_base_cmd(THD *thd, bool *temporary);
+  bool make_table_base_cmd(THD &thd, bool *temporary);
 
   /// Table used in the statement.
   Table_ident *m_table_ident;
