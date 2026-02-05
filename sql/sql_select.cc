@@ -2811,14 +2811,14 @@ enum store_key::store_key_result store_key_json_item::copy_inner() {
 }  // namespace
 
 static store_key::store_key_result type_conversion_status_to_store_key(
-    THD *thd, type_conversion_status ts) {
+    THD &thd, type_conversion_status ts) {
   switch (ts) {
     case TYPE_OK:
       return store_key::STORE_KEY_OK;
     case TYPE_NOTE_TRUNCATED:
     case TYPE_WARN_TRUNCATED:
     case TYPE_NOTE_TIME_TRUNCATED:
-      if (thd->check_for_truncated_fields)
+      if (thd.check_for_truncated_fields)
         return store_key::STORE_KEY_CONV;
       else
         return store_key::STORE_KEY_OK;
@@ -2847,7 +2847,7 @@ enum store_key::store_key_result store_key::copy_inner() {
   if (save_res != TYPE_OK && thd.is_error())
     res = STORE_KEY_FATAL;
   else
-    res = type_conversion_status_to_store_key(&thd, save_res);
+    res = type_conversion_status_to_store_key(thd, save_res);
   dbug_tmp_restore_column_map(table->write_set, old_map);
   null_key = to_field->is_null() || item->null_value;
   return to_field->is_tmp_null() ? STORE_KEY_FATAL : res;
@@ -4361,7 +4361,7 @@ bool JOIN::add_having_as_tmp_table_cond(uint curr_tmp_table) {
 }
 
 bool CreateFramebufferTable(
-    THD *thd, const Temp_table_param &tmp_table_param,
+    THD &thd, const Temp_table_param &tmp_table_param,
     const Query_block &query_block, const mem_root_deque<Item *> &source_fields,
     const mem_root_deque<Item *> &window_output_fields,
     Func_ptr_array *mapping_from_source_to_window_output, Window *window) {
@@ -4374,7 +4374,7 @@ bool CreateFramebufferTable(
     buffering.
   */
   Temp_table_param *par =
-      new (thd->mem_root) Temp_table_param(thd->mem_root, tmp_table_param);
+      new (thd.mem_root) Temp_table_param(thd.mem_root, tmp_table_param);
   par->m_window_frame_buffer = true;
 
   // Don't include temporary fields that originally came from
@@ -4396,7 +4396,7 @@ bool CreateFramebufferTable(
                   fb_fields.end());
   count_field_types(&query_block, par, fb_fields, false, false);
 
-  TABLE *table = create_tmp_table(*thd, par, fb_fields, nullptr, false, false,
+  TABLE *table = create_tmp_table(thd, par, fb_fields, nullptr, false, false,
                                   query_block.active_options(), HA_POS_ERROR,
                                   "window frame buffer");
   if (table == nullptr) return true;
@@ -4412,7 +4412,7 @@ bool CreateFramebufferTable(
   // 1 + SUM(<temporary>.x) OVER w.
   for (Func_ptr &ptr : *mapping_from_source_to_window_output) {
     if (ptr.func()->has_wf()) {
-      ReplaceMaterializedItems(*thd, ptr.func(),
+      ReplaceMaterializedItems(thd, ptr.func(),
                                *mapping_from_source_to_window_output,
                                /*need_exact_match=*/false,
                                /*window_frame_buffer*/ true);
@@ -4967,7 +4967,7 @@ bool JOIN::make_tmp_tables_info() {
 
       if (m_windows[wno]->needs_buffering()) {
         if (CreateFramebufferTable(
-                thd, tmp_table_param, *query_block, *orig_fields, *curr_fields,
+                *thd, tmp_table_param, *query_block, *orig_fields, *curr_fields,
                 tab->tmp_table_param->items_to_copy, m_windows[wno])) {
           return true;
         }

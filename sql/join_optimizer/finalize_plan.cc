@@ -717,7 +717,7 @@ void FinalizeWindowPath(
     // (with an identical structure) if we are planning twice,
     // for in2exists.
     if (window->frame_buffer() == nullptr) {
-      CreateFramebufferTable(&thd, *path->window().temp_table_param,
+      CreateFramebufferTable(thd, *path->window().temp_table_param,
                              *query_block, original_fields, *join->fields,
                              temp_table_param->items_to_copy, window);
     }
