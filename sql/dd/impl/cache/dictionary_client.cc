@@ -825,9 +825,8 @@ size_t Dictionary_client::release(Object_registry *registry) {
 }
 
 // Initialize an instance with a default auto releaser.
-Dictionary_client::Dictionary_client(THD *thd)
-    : m_thd(thd), m_current_releaser(&m_default_releaser) {
-  assert(m_thd);
+Dictionary_client::Dictionary_client(THD &thd)
+    : m_thd(&thd), m_current_releaser(&m_default_releaser) {
   // We cannot fully initialize the m_default_releaser in the member
   // initialization list since 'this' isn't fully initialized at that point.
   // Thus, we do it here.

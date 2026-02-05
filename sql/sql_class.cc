@@ -678,7 +678,7 @@ THD::THD(bool enable_plugins)
       want_privilege(0),
       main_lex(new LEX),
       lex(main_lex.get()),
-      m_dd_client(new dd::cache::Dictionary_client(this)),
+      m_dd_client(new dd::cache::Dictionary_client(*this)),
       m_query_string(NULL_CSTR),
       m_db(NULL_CSTR),
       m_eligible_secondary_engine_handlerton(nullptr),
