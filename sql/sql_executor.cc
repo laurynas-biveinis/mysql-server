@@ -1874,7 +1874,7 @@ AccessPath *GetAccessPathForDerivedTable(
 
     if (cached_path == nullptr) {
       AccessPath *const new_path{make_path()};
-      table_ref->AddMaterializedPathToCache(&thd, new_path, table_path_bottom);
+      table_ref->AddMaterializedPathToCache(thd, new_path, table_path_bottom);
       return new_path;
     } else {
       if (cached_path->type == AccessPath::MATERIALIZE) {

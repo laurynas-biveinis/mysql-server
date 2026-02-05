@@ -7728,13 +7728,13 @@ AccessPath *Table_ref::GetCachedMaterializedPath(const AccessPath *table_path) {
              : m_materialized_path_cache->LookupPath(table_path);
 }
 
-void Table_ref::AddMaterializedPathToCache(THD *thd,
+void Table_ref::AddMaterializedPathToCache(THD &thd,
                                            AccessPath *materialize_path,
                                            const AccessPath *table_path) {
   assert(is_view_or_derived());
 
   if (m_materialized_path_cache == nullptr) {
-    m_materialized_path_cache = new (thd->mem_root) MaterializedPathCache(thd);
+    m_materialized_path_cache = new (thd.mem_root) MaterializedPathCache(&thd);
   }
 
   m_materialized_path_cache->PutPath(materialize_path, table_path);

@@ -3766,7 +3766,7 @@ class Table_ref {
      For a view or derived table: Add materialize_path and table_path to
      m_materialized_path_cache.
   */
-  void AddMaterializedPathToCache(THD *thd, AccessPath *materialize_path,
+  void AddMaterializedPathToCache(THD &thd, AccessPath *materialize_path,
                                   const AccessPath *table_path);
 
   /**
