@@ -812,8 +812,8 @@ void Query_expression::create_access_paths(THD &thd) {
     streaming_allowed = false;
   }
 
-  ha_rows offset = global_parameters()->get_offset(&thd);
-  ha_rows limit = global_parameters()->get_limit(&thd);
+  ha_rows offset = global_parameters()->get_offset(thd);
+  ha_rows limit = global_parameters()->get_limit(thd);
   if (limit + offset >= limit)
     limit += offset;
   else

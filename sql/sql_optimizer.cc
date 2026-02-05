@@ -11232,7 +11232,7 @@ bool JOIN::decide_subquery_strategy() {
 bool JOIN::compare_costs_of_subquery_strategies(Subquery_strategy *method) {
   *method = Subquery_strategy::SUBQ_EXISTS;
 
-  Subquery_strategy allowed_strategies = query_block->subquery_strategy(thd);
+  auto allowed_strategies = query_block->subquery_strategy(*thd);
 
   /*
     A non-deterministic subquery should not use materialization, unless forced.

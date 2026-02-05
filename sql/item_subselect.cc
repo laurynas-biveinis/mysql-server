@@ -2993,7 +2993,7 @@ std::optional<ContainedSubquery> Item_in_subselect::get_contained_subquery(
   const bool materializable =
       subquery_allows_materialization(current_thd, query_block,
                                       outer_query_block) &&
-      query_block->subquery_strategy(current_thd) ==
+      query_block->subquery_strategy(*current_thd) ==
           Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT;
 
   int row_width = 0;

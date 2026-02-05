@@ -312,7 +312,7 @@ class Explain {
 
 enum_parsing_context Explain::get_subquery_context(
     Query_expression *unit) const {
-  return unit->get_explain_marker(query_thd);
+  return unit->get_explain_marker(*query_thd);
 }
 
 /**

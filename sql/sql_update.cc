@@ -1517,7 +1517,7 @@ bool should_switch_to_multi_table_if_subqueries(const THD &thd,
         (qe->item->subquery_type() == Item_subselect::IN_SUBQUERY ||
          qe->item->subquery_type() == Item_subselect::EXISTS_SUBQUERY)) {
       Query_block *sub_query_block = qe->first_query_block();
-      Subquery_strategy subq_mat = sub_query_block->subquery_strategy(&thd);
+      auto subq_mat = sub_query_block->subquery_strategy(thd);
       if (subq_mat == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
           subq_mat == Subquery_strategy::SUBQ_MATERIALIZATION)
         return true;

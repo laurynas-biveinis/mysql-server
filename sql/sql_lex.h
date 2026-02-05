@@ -1092,7 +1092,7 @@ class Query_expression {
   // instead.
   ha_rows send_records;
 
-  enum_parsing_context get_explain_marker(const THD *thd) const;
+  enum_parsing_context get_explain_marker(const THD &thd) const;
   void set_explain_marker(THD &thd, enum_parsing_context m);
   void set_explain_marker_from(THD &thd, const Query_expression *u);
 
@@ -1484,7 +1484,7 @@ class Query_block : public Query_term {
     @retval SUBQ_EXISTS           In-to-exists execution should be used
     @retval CANDIDATE_FOR_IN2EXISTS_OR_MAT A cost-based decision should be made
   */
-  Subquery_strategy subquery_strategy(const THD *thd) const;
+  Subquery_strategy subquery_strategy(const THD &thd) const;
 
   /**
     Returns whether semi-join is enabled for this query block
@@ -1543,7 +1543,7 @@ class Query_block : public Query_term {
 
     @todo Integrate better with Query_expression::set_limit()
   */
-  ha_rows get_offset(const THD *thd) const;
+  ha_rows get_offset(const THD &thd) const;
   /**
    Get limit.
 
@@ -1553,7 +1553,7 @@ class Query_block : public Query_term {
 
    @todo Integrate better with Query_expression::set_limit()
   */
-  ha_rows get_limit(const THD *thd) const;
+  ha_rows get_limit(const THD &thd) const;
 
   /// Assign a default name resolution object for this query block.
   bool set_context(Name_resolution_context *outer_context);

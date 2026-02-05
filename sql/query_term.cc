@@ -752,7 +752,7 @@ AccessPath *Query_term_set_op::make_set_op_access_path(
                                  !calc_found_rows;
     const ha_rows max_rows =
         push_limit_down
-            ? query_block()->get_limit(&thd) + query_block()->get_offset(&thd)
+            ? query_block()->get_limit(thd) + query_block()->get_offset(thd)
             : HA_POS_ERROR;
     path =
         add_materialized_access_path(thd, this, query_blocks, dest, max_rows);

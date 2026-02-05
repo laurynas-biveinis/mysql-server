@@ -566,7 +566,7 @@ static bool IsForcedMaterialization(THD &thd, Item *cond) {
                // optimization, this query block may not be optimized.
                // So, check that before forcing materialization.
                if (query_expr->is_optimized() &&
-                   qb->subquery_strategy(&thd) ==
+                   qb->subquery_strategy(thd) ==
                        Subquery_strategy::SUBQ_MATERIALIZATION) {
                  force_materialization = true;
                  return true;
@@ -618,7 +618,7 @@ static bool FinalizeMaterializedSubqueries(THD &thd, JOIN *join,
         }
         // If IN-TO-EXISTS is forced, don't materialize.
         auto *qb = query_expr->first_query_block();
-        if (qb->subquery_strategy(&thd) == Subquery_strategy::SUBQ_EXISTS) {
+        if (qb->subquery_strategy(thd) == Subquery_strategy::SUBQ_EXISTS) {
           return false;
         }
         if (!item_subs->subquery_allows_materialization(&thd, qb,

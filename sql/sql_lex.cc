@@ -2536,8 +2536,8 @@ bool Query_block::test_limit() {
 }
 
 enum_parsing_context Query_expression::get_explain_marker(
-    const THD *thd) const {
-  thd->query_plan.assert_plan_is_locked_if_other();
+    const THD &thd) const {
+  thd.query_plan.assert_plan_is_locked_if_other();
   return explain_marker;
 }
 
@@ -2554,14 +2554,14 @@ void Query_expression::set_explain_marker_from(THD &thd,
   thd.unlock_query_plan();
 }
 
-ha_rows Query_block::get_offset(const THD *) const {
+ha_rows Query_block::get_offset(const THD &) const {
   if (offset_limit != nullptr)
     return ha_rows{offset_limit->val_uint()};
   else
     return ha_rows{0};
 }
 
-ha_rows Query_block::get_limit(const THD *thd) const {
+ha_rows Query_block::get_limit(const THD &thd) const {
   /*
     If m_use_select_limit is set in the query block, return the value
     of the variable select_limit, unless an explicit limit is set.
@@ -2570,7 +2570,7 @@ ha_rows Query_block::get_limit(const THD *thd) const {
   if (select_limit != nullptr)
     return ha_rows{select_limit->val_uint()};
   else if (m_use_select_limit)
-    return ha_rows{thd->variables.select_limit};
+    return ha_rows{thd.variables.select_limit};
   else
     return ha_rows{HA_POS_ERROR};
 }
@@ -3914,8 +3914,8 @@ bool LEX::copy_db_to(char const **p_db, size_t *p_db_length) const {
   @returns false if success, true if error
 */
 bool Query_expression::set_limit(THD &thd, Query_block *provider) {
-  offset_limit_cnt = provider->get_offset(&thd);
-  select_limit_cnt = provider->get_limit(&thd);
+  offset_limit_cnt = provider->get_offset(thd);
+  select_limit_cnt = provider->get_limit(thd);
 
   if (select_limit_cnt + offset_limit_cnt >= select_limit_cnt)
     select_limit_cnt += offset_limit_cnt;
@@ -4689,7 +4689,7 @@ bool Query_block::get_optimizable_conditions(THD &thd, Item **new_where,
   return get_optimizable_join_conditions(thd, m_table_nest);
 }
 
-Subquery_strategy Query_block::subquery_strategy(const THD *thd) const {
+Subquery_strategy Query_block::subquery_strategy(const THD &thd) const {
   if (m_windows.elements > 0)
     /*
       A window function is in the SELECT list.
@@ -4707,8 +4707,8 @@ Subquery_strategy Query_block::subquery_strategy(const THD *thd) const {
   }
 
   // No SUBQUERY hint given, base possible strategies on optimizer_switch
-  if (thd->optimizer_switch_flag(OPTIMIZER_SWITCH_MATERIALIZATION))
-    return thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQ_MAT_COST_BASED)
+  if (thd.optimizer_switch_flag(OPTIMIZER_SWITCH_MATERIALIZATION))
+    return thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQ_MAT_COST_BASED)
                ? Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT
                : Subquery_strategy::SUBQ_MATERIALIZATION;
 
