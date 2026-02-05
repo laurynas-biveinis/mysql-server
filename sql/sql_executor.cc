@@ -1316,7 +1316,7 @@ static AccessPath *CreateWeedoutOrLimitAccessPath(THD &thd, AccessPath *path,
 }
 
 static AccessPath *NewWeedoutAccessPathForTables(
-    THD *thd, const qep_tab_map tables_to_deduplicate, QEP_TAB *qep_tabs,
+    THD &thd, const qep_tab_map tables_to_deduplicate, QEP_TAB *qep_tabs,
     uint primary_tables, AccessPath *path) {
   Prealloced_array<SJ_TMP_TABLE_TAB, MAX_TABLES> sj_tabs(PSI_NOT_INSTRUMENTED);
   for (uint i = 0; i < primary_tables; ++i) {
@@ -1356,8 +1356,8 @@ static AccessPath *NewWeedoutAccessPathForTables(
 
   JOIN *const join = qep_tabs[0].join();
   SJ_TMP_TABLE *const sjtbl =
-      create_sj_tmp_table(*thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
-  return CreateWeedoutOrLimitAccessPath(*thd, path, sjtbl);
+      create_sj_tmp_table(thd, join, &sj_tabs[0], &sj_tabs[0] + sj_tabs.size());
+  return CreateWeedoutOrLimitAccessPath(thd, path, sjtbl);
 }
 
 enum class Substructure { NONE, OUTER_JOIN, SEMIJOIN, WEEDOUT };
@@ -1938,7 +1938,7 @@ static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
     // but were not), handle them now at the end of the virtual join.
     if (unhandled_duplicates != 0) {
       subtree_path = NewWeedoutAccessPathForTables(
-          &thd, unhandled_duplicates, qep_tab, qep_tab->join()->primary_tables,
+          thd, unhandled_duplicates, qep_tab, qep_tab->join()->primary_tables,
           subtree_path);
     }
 
@@ -3220,7 +3220,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     // but were not), handle them now at the very end.
     if (unhandled_duplicates != 0) {
       AccessPath *const child = path;
-      path = NewWeedoutAccessPathForTables(thd, unhandled_duplicates, qep_tab,
+      path = NewWeedoutAccessPathForTables(*thd, unhandled_duplicates, qep_tab,
                                            primary_tables, child);
 
       CopyBasicProperties(*child, path);
