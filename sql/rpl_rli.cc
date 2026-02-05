@@ -3387,24 +3387,24 @@ MDL_lock_guard::~MDL_lock_guard() {
 bool MDL_lock_guard::is_locked() { return this->m_request.ticket != nullptr; }
 
 Applier_security_context_guard::Applier_security_context_guard(
-    Relay_log_info const *rli, THD const *thd)
+    Relay_log_info const *rli, THD const &thd)
     : m_target{rli},
       m_thd{thd},
       m_current{nullptr},
       m_previous{nullptr},
       m_privilege_checks_none{
           this->m_target->get_privilege_checks_username().length() == 0 &&
-          (this->m_thd->lex == nullptr ||
-           this->m_thd->lex->binlog_stmt_arg.length == 0 ||
-           this->m_thd->lex->binlog_stmt_arg.length >= 2048 ||
-           this->m_thd->lex->binlog_stmt_arg.str == nullptr)} {
+          (this->m_thd.lex == nullptr ||
+           this->m_thd.lex->binlog_stmt_arg.length == 0 ||
+           this->m_thd.lex->binlog_stmt_arg.length >= 2048 ||
+           this->m_thd.lex->binlog_stmt_arg.str == nullptr)} {
   DBUG_TRACE;
 
-  if (this->m_thd->lex != nullptr &&
-      this->m_thd->lex->binlog_stmt_arg.length != 0 &&
-      this->m_thd->lex->binlog_stmt_arg.length < 2048 &&
-      this->m_thd->lex->binlog_stmt_arg.str != nullptr) {
-    Security_context *standing_ctx = this->m_thd->security_context();
+  if (this->m_thd.lex != nullptr &&
+      this->m_thd.lex->binlog_stmt_arg.length != 0 &&
+      this->m_thd.lex->binlog_stmt_arg.length < 2048 &&
+      this->m_thd.lex->binlog_stmt_arg.str != nullptr) {
+    Security_context *standing_ctx = this->m_thd.security_context();
     if (standing_ctx != nullptr &&
         (standing_ctx->check_access(SUPER_ACL) ||
          standing_ctx->has_global_grant(STRING_WITH_LEN("BINLOG_ADMIN")).first))
@@ -3419,7 +3419,7 @@ Applier_security_context_guard::Applier_security_context_guard(
     LEX_CSTRING hostname{host.c_str(), host.length()};
 
     if (this->m_applier_security_ctx.change_security_context(
-            *const_cast<THD *>(this->m_thd), username, hostname, nullptr,
+            const_cast<THD &>(this->m_thd), username, hostname, nullptr,
             &this->m_previous)) {
       return;
     }
@@ -3427,14 +3427,14 @@ Applier_security_context_guard::Applier_security_context_guard(
 
   if (this->m_previous != nullptr) {
     Roles::Role_activation role_activation{
-        *const_cast<THD *>(this->m_thd), this->m_thd->security_context(),
+        const_cast<THD &>(this->m_thd), this->m_thd.security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
     if (role_activation.activate()) return;
   }
 
-  this->m_current = this->m_thd->security_context();
+  this->m_current = this->m_thd.security_context();
 }
 
 Applier_security_context_guard::~Applier_security_context_guard() {
@@ -3442,7 +3442,7 @@ Applier_security_context_guard::~Applier_security_context_guard() {
 
   if (this->m_previous != nullptr && this->m_previous != this->m_current)
     this->m_applier_security_ctx.restore_security_context(
-        *const_cast<THD *>(this->m_thd), this->m_previous);
+        const_cast<THD &>(this->m_thd), this->m_previous);
 }
 
 bool Applier_security_context_guard::skip_priv_checks() const {
@@ -3482,7 +3482,7 @@ bool Applier_security_context_guard::has_access(
   Access_bitmask priv{0};
   TABLE const *table{nullptr};
 
-  if (this->m_thd->variables.binlog_row_image == BINLOG_ROW_IMAGE_FULL) {
+  if (this->m_thd.variables.binlog_row_image == BINLOG_ROW_IMAGE_FULL) {
     for (auto tpl : extra_privileges) {
       std::tie(priv, table, std::ignore) = tpl;
       if (this->m_current->is_table_blocked(priv, table)) return false;

@@ -4363,7 +4363,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         if (is_normal_transaction_boundary_stmt(thd->lex->sql_command))
           return false;
 
-        Applier_security_context_guard security_context{rli, thd};
+        Applier_security_context_guard security_context{rli, *thd};
         if (!security_context.skip_priv_checks() &&
             !security_context.has_access({SUPER_ACL}) &&
             !security_context.has_access({"SYSTEM_VARIABLES_ADMIN"}) &&
@@ -4524,7 +4524,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
               rli->get_require_table_primary_key_check()) {
         assert(sql_require_primary_key == 0 || sql_require_primary_key == 1);
         auto f = [&]() {
-          Applier_security_context_guard security_context{rli, thd};
+          Applier_security_context_guard security_context{rli, *thd};
           if (!security_context.skip_priv_checks() &&
               !security_context.has_access({SUPER_ACL}) &&
               !security_context.has_access({"SYSTEM_VARIABLES_ADMIN"}) &&
@@ -4546,7 +4546,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         if (thd->variables.default_table_encryption !=
             static_cast<bool>(default_table_encryption)) {
           auto f = [&]() {
-            Applier_security_context_guard security_context{rli, thd};
+            Applier_security_context_guard security_context{rli, *thd};
             if (thd->variables.default_table_encryption !=
                     static_cast<bool>(default_table_encryption) &&
                 !security_context.skip_priv_checks() &&
@@ -6948,7 +6948,7 @@ int Append_block_log_event::get_create_or_append() const {
   therefore file is not to be created.
 */
 static bool is_load_data_file_allowed(THD &thd, Relay_log_info const *rli) {
-  Applier_security_context_guard security_context{rli, &thd};
+  Applier_security_context_guard security_context{rli, thd};
   const bool has_file_priv_or_equivalent{
       security_context.skip_priv_checks() ||
       security_context.has_access({FILE_ACL})};
@@ -7126,7 +7126,7 @@ int Delete_file_log_event::do_apply_event(Relay_log_info const *rli) {
   char fname[FN_REFLEN + TEMP_FILE_MAX_LEN];
   lex_start(*thd);
 
-  Applier_security_context_guard security_context{rli, thd};
+  Applier_security_context_guard security_context{rli, *thd};
   if (!security_context.skip_priv_checks()) {
     if (!security_context.has_access({FILE_ACL})) {
       rli->report_privilege_check_error(
@@ -7346,7 +7346,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
   auto post_filters_actions_guard = create_scope_guard(
       [&]() { thd->rpl_thd_ctx.post_filters_actions().clear(); });
 
-  Applier_security_context_guard security_context{rli, thd};
+  Applier_security_context_guard security_context{rli, *thd};
   if (!security_context.skip_priv_checks()) {
     if (!security_context.has_access({FILE_ACL})) {
       auto f = [&]() {
@@ -9735,7 +9735,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
       which tested replicate-* rules).
     */
 
-    Applier_security_context_guard security_context{rli, thd};
+    Applier_security_context_guard security_context{rli, *thd};
     const char *privilege_missing = nullptr;
     if (!security_context.skip_priv_checks()) {
       std::vector<std::tuple<Access_bitmask, const TABLE *, Rows_log_event *>>
@@ -13420,7 +13420,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
   }
 
   if (this->is_tagged()) {
-    Applier_security_context_guard security_context{rli, thd};
+    Applier_security_context_guard security_context{rli, *thd};
     if (!security_context.has_access({"TRANSACTION_GTID_TAG"})) {
       rli->report(ERROR_LEVEL, ER_SPECIFIC_ACCESS_DENIED, &spec,
                   ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED),

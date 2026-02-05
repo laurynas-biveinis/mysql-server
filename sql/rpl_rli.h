@@ -2330,7 +2330,7 @@ class MDL_lock_guard {
 
   (1)
   @code
-      Applier_security_context_guard security_context{rli, thd};
+      Applier_security_context_guard security_context{rli, *thd};
       if (!security_context.has_access({SUPER_ACL})) {
         return ER_NO_ACCESS;
       }
@@ -2338,7 +2338,7 @@ class MDL_lock_guard {
 
   (4)
   @code
-      Applier_security_context_guard security_context{rli, thd};
+      Applier_security_context_guard security_context{rli, *thd};
       if (!security_context.has_access(
               {{CREATE_ACL | INSERT_ACL | UPDATE_ACL, table},
                {SELECT_ACL, table}})) {
@@ -2357,7 +2357,7 @@ class Applier_security_context_guard {
                `PRIVILEGE_CHECKS_USER` info.
     @param thd the `THD` for which initialize the security context.
    */
-  Applier_security_context_guard(Relay_log_info const *rli, THD const *thd);
+  Applier_security_context_guard(Relay_log_info const *rli, THD const &thd);
   /**
     Destructor that restores the backed up security context, if needed.
    */
@@ -2466,7 +2466,7 @@ class Applier_security_context_guard {
   /**
     The `THD` object for which the security context will be initialized.
    */
-  THD const *m_thd;
+  THD const &m_thd;
   /** Applier security context based on `PRIVILEGE_CHECK_USER` user */
   Security_context m_applier_security_ctx;
   /** Currently in use security context */
