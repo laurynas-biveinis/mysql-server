@@ -390,7 +390,7 @@ void Event_worker_thread::run(THD &thd, Event_queue_element_for_exec *event) {
     thd is deleted.
   */
   {
-    dd::Schema_MDL_locker mdl_handler(&thd);
+    dd::Schema_MDL_locker mdl_handler(thd);
     if (mdl_handler.ensure_locked(event->dbname.str)) goto end;
 
     MDL_key mdl_key;

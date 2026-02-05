@@ -154,7 +154,7 @@ bool get_default_db_collation(const dd::Schema &schema,
 bool get_default_db_collation(THD &thd, const char *db_name,
                               const CHARSET_INFO **collation) {
   // We must make sure the schema is released and unlocked in the right order.
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch_obj = nullptr;
 
@@ -238,7 +238,7 @@ bool check_schema_readonly(THD &thd, const char *schema_name,
     assert(false);
   }
 
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch_obj = nullptr;
 
@@ -1491,7 +1491,7 @@ bool mysql_change_db(THD &thd, const LEX_CSTRING &new_db_name,
   const CHARSET_INFO *db_default_cl = nullptr;
 
   // We must make sure the schema is released and unlocked in the right order.
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
 

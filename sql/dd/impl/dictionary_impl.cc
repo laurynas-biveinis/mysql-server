@@ -597,7 +597,7 @@ bool create_native_table(THD &thd, const Plugin_table *pt) {
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, pt->get_schema_name(),
                    pt->get_name(), MDL_EXCLUSIVE, MDL_TRANSACTION);
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   if (mdl_locker.ensure_locked(pt->get_schema_name()) ||
       thd.mdl_context.acquire_lock(&mdl_request,
                                    thd.variables.lock_wait_timeout))
@@ -659,7 +659,7 @@ bool drop_native_table(THD &thd, const char *schema_name,
   MDL_request mdl_request;
   MDL_REQUEST_INIT(&mdl_request, MDL_key::TABLE, schema_name, table_name,
                    MDL_EXCLUSIVE, MDL_TRANSACTION);
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   if (mdl_locker.ensure_locked(schema_name) ||
       thd.mdl_context.acquire_lock(&mdl_request,
                                    thd.variables.lock_wait_timeout))

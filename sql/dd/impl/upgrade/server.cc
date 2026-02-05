@@ -283,7 +283,7 @@ class MySQL_check {
 
   bool get_schema_tables(THD &thd, const dd::String_type &schema_name,
                          dd::String_type &tables_list) {
-    Schema_MDL_locker mdl_handler(&thd);
+    Schema_MDL_locker mdl_handler(thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
     const dd::Schema *sch = nullptr;
 
@@ -613,7 +613,7 @@ bool fix_sys_schema(THD &thd) {
     unless it does not exist. This is in line with the old behavior of the
     SYS schema versioning and upgrade.
   */
-  Schema_MDL_locker mdl_handler(&thd);
+  Schema_MDL_locker mdl_handler(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *sch = nullptr;
   if (mdl_handler.ensure_locked("sys") ||

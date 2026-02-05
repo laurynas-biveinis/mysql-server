@@ -3205,7 +3205,7 @@ static bool drop_base_table(THD &thd, const Drop_tables_ctx &drop_ctx,
     fk_invalidator->add(buff_db, buff_table, hton);
   }
 
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   if (mdl_locker.ensure_locked(table->db)) return true;
   bool result = dd::drop_table(thd, table->db, table->table_name, *table_def);
 
@@ -10032,7 +10032,7 @@ bool mysql_create_table_no_lock(THD &thd, const char *db,
 
   // Check if the schema exists. We must make sure the schema is released
   // and unlocked in the right order.
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_locker.ensure_locked(db) || thd.dd_client()->acquire(db, &schema)) {
@@ -17510,7 +17510,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
     Acquire and keep schema locks until commit time, so the DD layer can
     safely assert that we have proper MDL on objects stored in the DD.
   */
-  dd::Schema_MDL_locker mdl_locker_1(&thd), mdl_locker_2(&thd);
+  dd::Schema_MDL_locker mdl_locker_1(thd), mdl_locker_2(thd);
   const dd::Schema *schema = nullptr;
   const dd::Schema *new_schema = nullptr;
   const dd::Table *old_table_def = nullptr;
@@ -20549,7 +20549,7 @@ static bool prepare_check_constraints_for_alter(
     Make sure new check constraint names do not conflict with any existing check
     constraint names before starting expensive ALTER operation.
   */
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   const dd::Schema *new_schema = nullptr;
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (mdl_locker.ensure_locked(alter_tbl_ctx->new_db) ||

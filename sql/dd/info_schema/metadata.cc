@@ -101,7 +101,7 @@ class Update_context {
         m_saved_var_tx_read_only(thd->variables.transaction_read_only),
         m_saved_tx_read_only(thd->tx_read_only),
         m_autocommit_guard(commit_gaurd ? thd : nullptr),
-        m_mdl_handler(thd),
+        m_mdl_handler(*thd),
         m_auto_releaser(thd->dd_client()),
         m_schema_obj(nullptr),
         m_plugin_names(nullptr) {
@@ -659,7 +659,7 @@ bool store_dynamic_plugin_I_S_metadata(THD &thd, st_plugin_int *plugin_int) {
 */
 bool remove_I_S_view_metadata(THD &thd, const dd::String_type &view_name) {
   // Make sure you have lock on I_S schema.
-  Schema_MDL_locker mdl_locker(&thd);
+  Schema_MDL_locker mdl_locker(thd);
   if (mdl_locker.ensure_locked(INFORMATION_SCHEMA_NAME.str)) return true;
 
   // Acquire exclusive lock on it before dropping.

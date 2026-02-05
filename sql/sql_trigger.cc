@@ -86,7 +86,7 @@ bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
 
   // We must lock the schema when this function is called directly from
   // mysql_execute_command.
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   const dd::Schema *sch_obj = nullptr;
@@ -374,7 +374,7 @@ bool Sql_cmd_create_trigger::execute(THD &thd) {
 
   // Normally, the schema is locked in open_and_lock...() below,
   // but not when in LOCK TABLE mode.
-  dd::Schema_MDL_locker schema_mdl_locker(&thd);
+  dd::Schema_MDL_locker schema_mdl_locker(thd);
 
   if (thd.locked_tables_mode &&
       schema_mdl_locker.ensure_locked(m_trigger_table->db))
@@ -505,7 +505,7 @@ bool Sql_cmd_drop_trigger::execute(THD &thd) {
 
   // This auto releaser will own the DD objects that we commit
   // at the bottom of this function.
-  dd::Schema_MDL_locker schema_mdl_locker(&thd);
+  dd::Schema_MDL_locker schema_mdl_locker(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   if (schema_mdl_locker.ensure_locked(thd.lex->spname->m_db.str)) return true;

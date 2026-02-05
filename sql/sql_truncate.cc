@@ -484,7 +484,7 @@ void Sql_cmd_truncate_table::truncate_base(THD &thd, Table_ref *table_ref) {
   */
   if (is_perfschema_db(table_ref->db)) thd.set_skip_readonly_check();
 
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   // Actions needed to cleanup before leaving scope.

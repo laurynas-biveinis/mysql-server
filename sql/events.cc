@@ -879,7 +879,7 @@ bool Events::show_create_event(THD &thd, LEX_CSTRING dbname, LEX_CSTRING name) {
   // We must make sure the schema is released and unlocked in the right
   // order. Fail if we are unable to get a meta data lock on the schema
   // name.
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   if (mdl_handler.ensure_locked(dbname.str)) return true;
 
   // Grab MDL lock on object in shared mode.

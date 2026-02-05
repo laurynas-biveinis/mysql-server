@@ -6434,7 +6434,7 @@ bool dd_create_fts_index_table(const dict_table_t *parent_table,
 
   /* Create dd::Table object */
   THD *thd = current_thd;
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(*thd);
   dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
@@ -6578,7 +6578,7 @@ bool dd_create_fts_common_table(const dict_table_t *parent_table,
 
   /* Create dd::Table object */
   THD *thd = current_thd;
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(*thd);
   dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
@@ -6716,7 +6716,7 @@ bool dd_drop_fts_table(const char *name, bool file_per_table) {
 
   /* Create dd::Table object */
   THD *thd = current_thd;
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(*thd);
   dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 
@@ -6775,7 +6775,7 @@ bool dd_rename_fts_table(const dict_table_t *table, const char *old_name) {
 
   /* Create dd::Table object */
   THD *thd = current_thd;
-  dd::Schema_MDL_locker mdl_locker(thd);
+  dd::Schema_MDL_locker mdl_locker(*thd);
   dd::cache::Dictionary_client *client = dd::get_dd_client(*thd);
   dd::cache::Dictionary_client::Auto_releaser releaser(client);
 

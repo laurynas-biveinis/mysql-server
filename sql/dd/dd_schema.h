@@ -89,7 +89,7 @@ class Schema_MDL_locker {
   MDL_ticket *m_ticket;  // MDL ticket.
 
  public:
-  Schema_MDL_locker(THD *thd) : m_thd(thd), m_ticket(nullptr) {}
+  Schema_MDL_locker(THD &thd) : m_thd(&thd), m_ticket(nullptr) {}
 
   /**
     Make sure we have an IX meta data lock on the schema name.

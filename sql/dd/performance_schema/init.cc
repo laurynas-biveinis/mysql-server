@@ -197,7 +197,7 @@ bool drop_old_pfs_tables(THD &thd) {
   const dd::Schema *sch_obj = nullptr;
 
   dd::cache::Dictionary_client::Auto_releaser auto_releaser(thd.dd_client());
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
 
   if (mdl_handler.ensure_locked(PERFORMANCE_SCHEMA_DB_NAME.str) ||
       thd.dd_client()->acquire(PERFORMANCE_SCHEMA_DB_NAME.str, &sch_obj))

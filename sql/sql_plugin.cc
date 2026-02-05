@@ -2245,7 +2245,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
   char **argv_copy;
   st_plugin_int *tmp = nullptr;
   auto store_infoschema_metadata = false;
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   auto *pv = Persisted_variables_cache::get_instance();
 
   DBUG_TRACE;
@@ -2472,7 +2472,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   auto error = true;
   auto rc = 0;
   auto remove_IS_metadata_from_dd = false;
-  const dd::Schema_MDL_locker mdl_handler(&thd);
+  const dd::Schema_MDL_locker mdl_handler(thd);
   dd::String_type orig_plugin_name;
 
   DBUG_TRACE;

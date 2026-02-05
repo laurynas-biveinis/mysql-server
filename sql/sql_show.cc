@@ -746,7 +746,7 @@ bool Sql_cmd_show_table_base::check_parameters(THD &thd) {
   }
 
   // Stop if given database does not exist.
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(dst_table->db) ||
@@ -1308,7 +1308,7 @@ bool mysqld_show_create_db(THD &thd, char *dbname,
   if (is_infoschema_db(dbname)) {
     create.default_table_charset = system_charset_info;
   } else {
-    dd::Schema_MDL_locker mdl_handler(&thd);
+    dd::Schema_MDL_locker mdl_handler(thd);
     const dd::cache::Dictionary_client::Auto_releaser releaser(
         thd.dd_client());
     const dd::Schema *schema = nullptr;
@@ -1837,7 +1837,7 @@ static bool should_print_encryption_clause(THD &thd, TABLE_SHARE *share,
   }
 
   // Find schema encryption default.
-  dd::Schema_MDL_locker mdl_handler(&thd);
+  dd::Schema_MDL_locker mdl_handler(thd);
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(share->db.str) ||
@@ -5842,7 +5842,7 @@ static Table_ref *get_trigger_table(THD &thd, const sp_name *trg_name) {
   LEX_CSTRING db;
   LEX_STRING tbl_name;
 
-  dd::Schema_MDL_locker mdl_locker(&thd);
+  dd::Schema_MDL_locker mdl_locker(thd);
 
   dd::cache::Dictionary_client *dd_client = thd.dd_client();
   const dd::cache::Dictionary_client::Auto_releaser releaser(dd_client);

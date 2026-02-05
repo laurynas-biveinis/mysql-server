@@ -1127,7 +1127,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   assert(m_current_releaser->m_prev != nullptr);
 
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1183,7 +1183,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &schema_name,
                                                  const String_type &object_name,
                                                  T **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1242,7 +1242,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
                                 const String_type &object_name,
                                 const typename T::Cache_partition **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
@@ -1292,7 +1292,7 @@ bool Dictionary_client::acquire_for_modification(
     const String_type &schema_name, const String_type &object_name,
     typename T::Cache_partition **object) {
   // We must make sure the schema is released and unlocked in the right order.
-  Schema_MDL_locker mdl_locker(m_thd);
+  Schema_MDL_locker mdl_locker(*m_thd);
   Auto_releaser releaser(this);
 
   assert(object);
