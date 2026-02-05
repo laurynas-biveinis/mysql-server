@@ -837,7 +837,7 @@ static int compatibility_replace_db_table(THD &thd, TABLE *table,
   int error;
   const char what = (revoke_grant) ? 'N' : 'Y';
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   DBUG_TRACE;
 
   assert(initialized);
@@ -990,7 +990,7 @@ int replace_db_table(THD &thd, TABLE *table, const char *db,
   int error;
   const char what = (revoke_grant) ? 'N' : 'Y';
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
 
   /* The backward compatibility support, needed as fix of Bug#33897859 (pushed
    * to Mysql 8.3) modifies behavior. To be removed with the next
@@ -1147,7 +1147,7 @@ int replace_proxies_priv_table(THD &thd, TABLE *table, const LEX_USER *user,
   uchar user_key[MAX_KEY_LENGTH];
   ACL_PROXY_USER new_grant;
   char grantor[USER_HOST_BUFF_SIZE];
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
 
   DBUG_TRACE;
   assert(initialized);
@@ -1295,7 +1295,7 @@ int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
   int error;
   uchar key[MAX_KEY_LENGTH];
   uint key_prefix_length;
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   DBUG_TRACE;
 
   if (table_intact.check(table, ACL_TABLES::TABLE_COLUMNS_PRIV)) return -1;
@@ -1574,7 +1574,7 @@ static int compatibility_replace_table_table(
   int error = 0;
   Access_bitmask store_table_rights, store_col_rights;
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   DBUG_TRACE;
 
   assert(thd.variables.original_server_version < 80300);
@@ -1741,7 +1741,7 @@ int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
   Access_bitmask store_table_rights, store_col_rights;
   Access_bitmask old_table_rights, old_col_rights;
   uchar user_key[MAX_KEY_LENGTH];
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
 
   /* The backward compatibility support, needed as fix of Bug#34063709 (pushed
    * to Mysql 8.3) modifies behavior. To be removed with the next
@@ -1912,7 +1912,7 @@ int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
   int old_row_exists = 1;
   int error = 0;
   Access_bitmask store_proc_rights;
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   uchar user_key[MAX_KEY_LENGTH];
   DBUG_TRACE;
 

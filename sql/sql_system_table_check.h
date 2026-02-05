@@ -36,8 +36,8 @@ class THD;
 */
 class System_table_intact : public Table_check_intact {
  public:
-  explicit System_table_intact(THD *thd, enum loglevel log_level = ERROR_LEVEL)
-      : m_thd(thd), m_log_level(log_level) {
+  explicit System_table_intact(THD &thd, enum loglevel log_level = ERROR_LEVEL)
+      : m_thd(&thd), m_log_level(log_level) {
     has_keys = true;
   }
 

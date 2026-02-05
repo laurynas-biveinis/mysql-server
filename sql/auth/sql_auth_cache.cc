@@ -2098,7 +2098,7 @@ class Acl_ignore_error_handler : public Internal_error_handler {
     true        Error.
 */
 bool check_acl_tables_intact(THD &thd, Table_ref *tables) {
-  Acl_table_intact table_intact(&thd, WARNING_LEVEL);
+  Acl_table_intact table_intact(thd, WARNING_LEVEL);
   bool result_acl = false;
 
   assert(tables);

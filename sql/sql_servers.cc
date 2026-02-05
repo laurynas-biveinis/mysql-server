@@ -669,7 +669,7 @@ bool Sql_cmd_common_server::check_and_open_table(THD &thd) {
     CREATE, ALTER and DROP SERVER operations are *not* allowed if table
     structure is changed.
   */
-  System_table_intact table_intact(&thd);
+  System_table_intact table_intact(thd);
   if (table_intact.check(&thd, table, &mysql_servers_table_def)) return true;
 
   return false;

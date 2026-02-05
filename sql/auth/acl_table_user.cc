@@ -585,7 +585,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
     case Acl_table_operation::OP_INSERT:
     case Acl_table_operation::OP_UPDATE: {
       uchar user_key[MAX_KEY_LENGTH];
-      Acl_table_intact table_intact(m_thd);
+      Acl_table_intact table_intact(*m_thd);
       LEX_CSTRING old_plugin;
       error = consts::CRITICAL_ERROR;
       builtin_plugin = false;

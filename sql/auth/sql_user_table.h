@@ -52,7 +52,7 @@ typedef enum ACL_TABLES {
 */
 class Acl_table_intact : public System_table_intact {
  public:
-  Acl_table_intact(THD *c_thd, enum loglevel log_level = ERROR_LEVEL)
+  Acl_table_intact(THD &c_thd, enum loglevel log_level = ERROR_LEVEL)
       : System_table_intact(c_thd, log_level) {}
 
   /**

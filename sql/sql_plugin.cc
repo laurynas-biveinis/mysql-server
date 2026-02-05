@@ -2283,7 +2283,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
   }
 
   // INSTALL PLUGIN operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(&thd);
+  System_table_intact table_intact(thd);
   if (table_intact.check(&thd, table, &mysql_plugin_table_def))
     return end_transaction(thd, error);
 
@@ -2514,7 +2514,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   }
 
   // UNINSTALL PLUGIN operation is *not* allowed if table structure is changed.
-  System_table_intact table_intact(&thd);
+  System_table_intact table_intact(thd);
   if (table_intact.check(&thd, table, &mysql_plugin_table_def))
     return end_transaction(thd, error);
 

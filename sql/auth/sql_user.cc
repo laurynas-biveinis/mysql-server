@@ -307,7 +307,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
     return true;
   }
 
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   if (table_intact.check(table_list.table, ACL_TABLES::TABLE_USER)) {
     close_thread_tables(thd);
     return true;
@@ -549,7 +549,7 @@ static bool auth_verify_password_history(
   Field *user_field, *host_field, *ts_field, *cred_field;
   bool result = false;
 
-  Acl_table_intact intact(thd);
+  Acl_table_intact intact(*thd);
 
   if (!table) {
     if ((password_history || password_reuse_interval) && cred_hash_length) {
@@ -746,7 +746,7 @@ static bool handle_password_history_table(THD &thd, Table_ref *tables,
   int error;
   Field *user_field, *host_field;
 
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
 
   *row_existed = false;
 
@@ -2517,7 +2517,7 @@ static int handle_grant_data(THD &thd, Table_ref *tables, bool drop,
   int result = 0;
   int found;
   int ret;
-  Acl_table_intact table_intact(&thd);
+  Acl_table_intact table_intact(thd);
   DBUG_TRACE;
 
   if (drop) {
