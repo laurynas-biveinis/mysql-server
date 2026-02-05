@@ -277,7 +277,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
   */
   if (handle_condition != nullptr) {
     thd->get_stmt_da()->reset_diagnostics_area();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
   }
 
   return parse_status;

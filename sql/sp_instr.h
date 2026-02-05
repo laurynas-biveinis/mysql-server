@@ -175,7 +175,7 @@ class sp_instr : public sp_printable {
   */
   void clear_da(THD &thd) const {
     thd.get_stmt_da()->reset_diagnostics_area();
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
   }
 
   ///////////////////////////////////////////////////////////////////////////

@@ -53,7 +53,7 @@ void invoke_pre_parse_rewrite_plugins(THD &thd) {
   Diagnostics_area *plugin_da = thd.get_query_rewrite_plugin_da();
   if (plugin_da == nullptr) return;
   plugin_da->reset_diagnostics_area();
-  plugin_da->reset_condition_info(&thd);
+  plugin_da->reset_condition_info(thd);
 
   Diagnostics_area *da = thd.get_parser_da();
   thd.push_diagnostics_area(plugin_da, false);
@@ -90,7 +90,7 @@ void invoke_pre_parse_rewrite_plugins(THD &thd) {
 bool invoke_post_parse_rewrite_plugins(THD &thd, bool is_prepared) {
   Diagnostics_area *plugin_da = thd.get_query_rewrite_plugin_da();
   plugin_da->reset_diagnostics_area();
-  plugin_da->reset_condition_info(&thd);
+  plugin_da->reset_condition_info(thd);
 
   Diagnostics_area *stmt_da = thd.get_stmt_da();
 
@@ -149,7 +149,7 @@ bool invoke_post_parse_rewrite_plugins(THD &thd, bool is_prepared) {
       when to clear the statement DA.
     */
     if (thd.lex->sql_command != SQLCOM_SHOW_WARNS && !keeping_diagnostics)
-      stmt_da->reset_condition_info(&thd);
+      stmt_da->reset_condition_info(thd);
 
     /* We need to put any errors in the DA as well as the condition list. */
     if (plugin_da->is_error())

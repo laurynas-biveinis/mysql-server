@@ -52,7 +52,7 @@ void Ed_connection::free_old_result() {
   }
   m_current_rset = m_rsets;
   m_diagnostics_area.reset_diagnostics_area();
-  m_diagnostics_area.reset_condition_info(m_thd);
+  m_diagnostics_area.reset_condition_info(*m_thd);
 }
 
 /**

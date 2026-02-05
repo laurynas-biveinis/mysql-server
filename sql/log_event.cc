@@ -8672,7 +8672,7 @@ int Rows_log_event::handle_idempotent_and_ignored_errors(
           ll, error, rli, thd, m_table, get_type_str(),
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
       clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       *err = 0;
       if (idempotent_error == 0) return ignored_error;
@@ -9552,7 +9552,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             rli->report(WARNING_LEVEL, actual_error,
                         "Error executing row event: '%s'",
                         thd->get_stmt_da()->message_text());
-          thd->get_stmt_da()->reset_condition_info(thd);
+          thd->get_stmt_da()->reset_condition_info(*thd);
           clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
           error = 0;
           goto end;
@@ -9629,7 +9629,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
             const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
             return ERR_BAD_TABLE_DEF;
           } else {
-            thd->get_stmt_da()->reset_condition_info(thd);
+            thd->get_stmt_da()->reset_condition_info(*thd);
             clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
             error = 0;
             goto end;
@@ -10061,7 +10061,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
           INFORMATION_LEVEL, error, rli, thd, table, get_type_str(),
           const_cast<Relay_log_info *>(rli)->get_rpl_log_name(),
           (ulong)common_header->log_pos);
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
       clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       error = 0;
     }

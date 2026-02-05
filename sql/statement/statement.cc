@@ -93,7 +93,7 @@ class Diagnostics_area_handler_raii {
       m_thd->push_diagnostics_area(&m_stmt_da);
     } else {
       // Use caller DA otherwise.
-      if (reset_cond_info) m_thd->get_stmt_da()->reset_condition_info(m_thd);
+      if (reset_cond_info) m_thd->get_stmt_da()->reset_condition_info(*m_thd);
       m_thd->get_stmt_da()->reset_diagnostics_area();
     }
   }
@@ -110,7 +110,7 @@ class Diagnostics_area_handler_raii {
       if (m_stmt_da.is_error()) {
         // Clear current diagnostics information.
         m_thd->get_stmt_da()->reset_diagnostics_area();
-        m_thd->get_stmt_da()->reset_condition_info(m_thd);
+        m_thd->get_stmt_da()->reset_condition_info(*m_thd);
 
         // Copy diagnostics from src_da.
         m_thd->get_stmt_da()->set_error_status(m_stmt_da.mysql_errno(),

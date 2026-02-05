@@ -3032,7 +3032,7 @@ int ha_federated::real_query(const char *query, size_t length) {
            err == ER_NET_READ_INTERRUPTED) &&
           mysql->net.last_errno == CR_SERVER_LOST) {
         mysql_free_result(mysql_store_result(mysql));
-        da->reset_condition_info(current_thd);
+        da->reset_condition_info(*current_thd);
         da->reset_diagnostics_area();
         mysql_reconnect(mysql);
         rc = mysql_real_query(mysql, query, static_cast<ulong>(length));

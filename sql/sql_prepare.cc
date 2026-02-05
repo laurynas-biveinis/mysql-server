@@ -2557,7 +2557,7 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     during parsing.
   */
   if (thd->lex->keep_diagnostics != DA_KEEP_PARSE_ERROR)
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
 
   /*
     While doing context analysis of the query (in prepare_query())
@@ -3399,7 +3399,7 @@ bool Prepared_statement::reprepare(THD *thd) {
     Sic: we can't simply silence warnings during reprepare, because if
     it's failed, we need to return all the warnings to the user.
   */
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd->get_stmt_da()->reset_condition_info(*thd);
 
   copy_guard.release();
 
@@ -3566,7 +3566,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
     processing of parameter values, e.g when converting string values to
     temporal values.
   */
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd->get_stmt_da()->reset_condition_info(*thd);
 
   if (open_cursor) {
     // Only DML statements may have assigned a cursor.

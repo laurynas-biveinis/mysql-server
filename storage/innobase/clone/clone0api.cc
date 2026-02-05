@@ -2594,7 +2594,7 @@ Clone_notify::Clone_notify(Type type, space_id_t space, bool no_wait)
     auto thd = thd_get_current_thd();
     if (thd != nullptr) {
       thd->clear_error();
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
     }
 
     clone_sys->mark_abort(true);

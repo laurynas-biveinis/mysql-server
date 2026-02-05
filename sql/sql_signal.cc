@@ -382,7 +382,7 @@ bool Sql_cmd_signal::execute(THD &thd) {
 
   thd.get_stmt_da()->reset_diagnostics_area();
   thd.set_row_count_func(0);
-  thd.get_stmt_da()->reset_condition_info(&thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
 
   assert(thd.lex->query_tables == nullptr);
 
@@ -502,7 +502,7 @@ bool Sql_cmd_resignal::execute(THD &thd) {
     just add the DA back. It will in any case be popped by the SP
     exit code.
   */
-  frame->handler_da.reset_condition_info(&thd);
+  frame->handler_da.reset_condition_info(thd);
   frame->handler_da.reset_diagnostics_area();
   thd.push_diagnostics_area(&frame->handler_da);
 

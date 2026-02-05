@@ -303,7 +303,7 @@ static bool report_error_except_ignore_dup(THD &thd, const char *object_type) {
       invoked for more then one purpose.
      */
     thd.clear_error();
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
     return false;
   }
 

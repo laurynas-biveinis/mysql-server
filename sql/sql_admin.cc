@@ -357,7 +357,7 @@ static bool send_analyze_table_errors(THD &thd, const char *operator_name,
     protocol->store(err->message_text(), system_charset_info);
     if (protocol->end_row()) return true;
   }
-  thd.get_stmt_da()->reset_condition_info(&thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
   return false;
 }
 
@@ -368,7 +368,7 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   mem_root_deque<Item *> field_list(thd.mem_root);
 
   auto guard = create_scope_guard(
-      [&thd]() { thd.get_stmt_da()->reset_condition_info(&thd); });
+      [&thd]() { thd.get_stmt_da()->reset_condition_info(thd); });
 
   field_list.push_back(item =
                            new Item_empty_string("Table", NAME_CHAR_LEN * 2));

@@ -859,7 +859,7 @@ bool PT_set_variable::do_contextualize(Parse_context *pc) {
   if (is_1d_name) {
     // Remove deprecation warning when FULL is used as keyword.
     if (thd->get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
     }
 
     sp_variable *spv = find_sp_variable(*pc, m_name);
@@ -4531,7 +4531,7 @@ bool PT_set_scoped_system_variable::do_contextualize(Parse_context *pc) {
   // Remove deprecation warning when FULL is used as keyword.
   auto &thd = *pc->thd;
   if (thd.get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
   }
 
   const bool is_1d_name = m_opt_prefix.str == nullptr;
@@ -4586,7 +4586,7 @@ bool PT_set_system_variable::do_contextualize(Parse_context *pc) {
   // Remove deprecation warning when FULL is used as keyword.
   auto &thd = *pc->thd;
   if (thd.get_stmt_da()->has_sql_condition(ER_WARN_DEPRECATED_IDENT)) {
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
   }
 
   /*

@@ -3125,7 +3125,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       For diagnostic statements we need to keep the conditions
       around so we can inspec them.
     */
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
   }
 
   if (thd.resource_group_ctx()->m_warn != 0) {
@@ -7269,7 +7269,7 @@ bool parse_sql(THD &thd, Parser_state *parser_state,
     */
     if (thd.lex->sql_command != SQLCOM_SHOW_WARNS &&
         thd.lex->sql_command != SQLCOM_GET_DIAGNOSTICS)
-      da->reset_condition_info(&thd);
+      da->reset_condition_info(thd);
 
     /*
       We need to put any errors in the DA as well as the condition list.
@@ -7282,7 +7282,7 @@ bool parse_sql(THD &thd, Parser_state *parser_state,
     da->copy_sql_conditions_from_da(&thd, parser_da);
 
     parser_da->reset_diagnostics_area();
-    parser_da->reset_condition_info(&thd);
+    parser_da->reset_condition_info(thd);
 
     /*
       Do not clear the condition list when starting execution as it

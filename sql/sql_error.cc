@@ -533,7 +533,7 @@ const char *Diagnostics_area::get_first_condition_message() {
   return "";
 }
 
-void Diagnostics_area::reset_condition_info(THD *thd) {
+void Diagnostics_area::reset_condition_info(THD &thd) {
   /*
     Special case: @@session.error_count, @@session.warning_count
     These appear in non-diagnostics statements (SELECT ... [INTO ...], etc.),
@@ -542,7 +542,7 @@ void Diagnostics_area::reset_condition_info(THD *thd) {
     (rest of the) DA.  The system variables have special getters that access
     the saved values where applicable.
   */
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) {
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) {
     m_saved_error_count =
         m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR];
     m_saved_warn_count =

@@ -205,7 +205,7 @@ DEFINE_BOOL_METHOD(mysql_thd_attributes_imp::set,
         auto status = *((uint16_t *)inout_pvalue);
         if (status == STATUS_DA_EMPTY) {
           t->get_stmt_da()->reset_diagnostics_area();
-          t->get_stmt_da()->reset_condition_info(t);
+          t->get_stmt_da()->reset_condition_info(*t);
         }
       }
       return false;

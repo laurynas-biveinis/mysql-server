@@ -361,7 +361,7 @@ DEFINE_METHOD(MYSQL *, mysql_clone_connect,
   /* Clean any previous Error and Warnings in THD */
   if (thd != nullptr) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
 
     net_read_timeout = thd->variables.net_read_timeout;
     net_write_timeout = thd->variables.net_write_timeout;
@@ -499,7 +499,7 @@ DEFINE_METHOD(int, mysql_clone_send_command,
   /* Check if query is interrupted */
   if (set_active && thd->killed != THD::NOT_KILLED) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     err = ER_QUERY_INTERRUPTED;
   }
@@ -573,7 +573,7 @@ DEFINE_METHOD(int, mysql_clone_get_response,
   /* Check if query is interrupted */
   if (set_active && thd->killed != THD::NOT_KILLED) {
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     my_error(ER_QUERY_INTERRUPTED, MYF(0));
     err = ER_QUERY_INTERRUPTED;
   }
@@ -584,7 +584,7 @@ DEFINE_METHOD(int, mysql_clone_get_response,
   if (err == ER_CLIENT_INTERACTION_TIMEOUT) {
     /* purecov: begin inspected */
     thd->clear_error();
-    thd->get_stmt_da()->reset_condition_info(thd);
+    thd->get_stmt_da()->reset_condition_info(*thd);
     net->last_errno = ER_NET_READ_ERROR;
     err = ER_NET_READ_ERROR;
     my_error(ER_NET_READ_ERROR, MYF(0));
@@ -637,7 +637,7 @@ DEFINE_METHOD(void, mysql_clone_disconnect,
     /* clear any session error, if requested */
     if (clear_error) {
       thd->clear_error();
-      thd->get_stmt_da()->reset_condition_info(thd);
+      thd->get_stmt_da()->reset_condition_info(*thd);
     }
   }
 }
@@ -794,7 +794,7 @@ DEFINE_METHOD(int, mysql_clone_send_error,
 
   /* Clean error in THD */
   thd->clear_error();
-  thd->get_stmt_da()->reset_condition_info(thd);
+  thd->get_stmt_da()->reset_condition_info(*thd);
   net_clear(net, true);
 
   if (my_net_write(net, &err_packet[0], packet_length) || net_flush(net)) {

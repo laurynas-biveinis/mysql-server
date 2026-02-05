@@ -1282,7 +1282,7 @@ void THD::cleanup_connection(void) {
 
   clear_error();
   // clear the warnings
-  get_stmt_da()->reset_condition_info(this);
+  get_stmt_da()->reset_condition_info(*this);
   // clear profiling information
 #if defined(ENABLED_PROFILING)
   profiling->cleanup();

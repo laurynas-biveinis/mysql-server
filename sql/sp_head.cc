@@ -2442,7 +2442,7 @@ bool sp_head::execute_external_routine_core(THD &thd) {
   auto *const caller_da = thd.get_stmt_da();
   Diagnostics_area sp_da(false);
   thd.push_diagnostics_area(&sp_da);
-  thd.get_stmt_da()->reset_condition_info(&thd);
+  thd.get_stmt_da()->reset_condition_info(thd);
 
   err_status = service->execute(m_language_stored_program, nullptr);
 

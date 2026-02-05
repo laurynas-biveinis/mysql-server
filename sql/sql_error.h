@@ -451,7 +451,7 @@ class Diagnostics_area {
     Clear all conditions, the number of conditions, reset current row counter
     to point to the first row.
   */
-  void reset_condition_info(THD *thd);
+  void reset_condition_info(THD &thd);
 
   /** Return the current counter value. */
   ulong current_row_for_condition() const {

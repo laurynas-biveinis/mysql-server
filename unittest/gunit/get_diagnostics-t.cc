@@ -463,7 +463,7 @@ TEST_F(GetDiagnosticsTest, PushDiagnosticsArea) {
 
   // Push new diagnostics area, clear old
   thd()->push_diagnostics_area(&da);
-  org_da->reset_condition_info(thd());
+  org_da->reset_condition_info(*thd());
   EXPECT_TRUE(org_da->cond_count() == 0);
   EXPECT_FALSE(da.cond_count() == 0);
   EXPECT_FALSE(thd()->get_stmt_da()->cond_count() == 0);

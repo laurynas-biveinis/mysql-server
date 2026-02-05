@@ -1900,7 +1900,7 @@ bool sp_exist_routines(THD &thd, Table_ref *routines, enum_sp_type sp_type) {
       return true;  // Unknown type.
     }
 
-    thd.get_stmt_da()->reset_condition_info(&thd);
+    thd.get_stmt_da()->reset_condition_info(thd);
     if (!sp_object_found) {
       my_error(ER_SP_DOES_NOT_EXIST, MYF(0), SP_TYPE_STRING(sp_type),
                routine->table_name);
