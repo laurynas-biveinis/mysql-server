@@ -832,7 +832,7 @@ Item *CreateConjunction(List<Item> *items) {
   the given iterator back.
  */
 AccessPath *PossiblyAttachFilter(AccessPath *path,
-                                 const vector<Item *> &conditions, THD *thd,
+                                 const vector<Item *> &conditions, THD &thd,
                                  table_map *conditions_depend_on_outer_tables) {
   // See if any of the sub-conditions are known to be always false,
   // and filter out any conditions that are known to be always true.
@@ -844,7 +844,7 @@ AccessPath *PossiblyAttachFilter(AccessPath *path,
           // Keep the condition. See comment on ContainsAnyMRRPaths().
           items.push_back(cond);
         } else {
-          return NewZeroRowsAccessPath(*thd, path, "Impossible filter");
+          return NewZeroRowsAccessPath(thd, path, "Impossible filter");
         }
       } else {
         // Known to be always true, so skip it.
@@ -860,7 +860,7 @@ AccessPath *PossiblyAttachFilter(AccessPath *path,
   }
   *conditions_depend_on_outer_tables |= condition->used_tables();
 
-  AccessPath *filter_path = NewFilterAccessPath(*thd, path, condition);
+  AccessPath *filter_path = NewFilterAccessPath(thd, path, condition);
 
   // NOTE: We don't care about filter_effect here, even though we should.
   CopyBasicProperties(*path, filter_path);
@@ -970,7 +970,7 @@ AccessPath *CreateBKAAccessPath(THD &thd, JOIN *join, AccessPath *outer_path,
 }
 
 static AccessPath *PossiblyAttachFilter(
-    AccessPath *path, const vector<PendingCondition> &conditions, THD *thd,
+    AccessPath *path, const vector<PendingCondition> &conditions, THD &thd,
     table_map *conditions_depend_on_outer_tables) {
   vector<Item *> stripped_conditions;
   for (const PendingCondition &cond : conditions) {
@@ -1960,7 +1960,7 @@ static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
         not_null_conditions.push_back(condition);
       }
     }
-    subtree_path = PossiblyAttachFilter(subtree_path, not_null_conditions, &thd,
+    subtree_path = PossiblyAttachFilter(subtree_path, not_null_conditions, thd,
                                         &conditions_depend_on_outer_tables);
 
     const bool copy_items_in_materialize =
@@ -2224,7 +2224,7 @@ static AccessPath *CreateHashJoinAccessPath(
         ++cond_it;
       }
     }
-    build_path = PossiblyAttachFilter(build_path, build_conditions, thd,
+    build_path = PossiblyAttachFilter(build_path, build_conditions, *thd,
                                       conditions_depend_on_outer_tables);
   }
 
@@ -2433,7 +2433,7 @@ AccessPath *FinishPendingOperations(
     THD *thd, AccessPath *path, QEP_TAB *remove_duplicates_loose_scan_qep_tab,
     const vector<PendingCondition> &pending_conditions,
     table_map *conditions_depend_on_outer_tables) {
-  path = PossiblyAttachFilter(path, pending_conditions, thd,
+  path = PossiblyAttachFilter(path, pending_conditions, *thd,
                               conditions_depend_on_outer_tables);
 
   if (remove_duplicates_loose_scan_qep_tab != nullptr) {
@@ -2800,7 +2800,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
               join_type, &join_conditions, conditions_depend_on_outer_tables);
         }
 
-        path = PossiblyAttachFilter(path, join_conditions, thd,
+        path = PossiblyAttachFilter(path, join_conditions, *thd,
                                     conditions_depend_on_outer_tables);
       } else {
         // Normally, subtree_pending_join_conditions should be empty when we
@@ -2812,7 +2812,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         vector<Item *> join_conditions;
         PickOutConditionsForTableIndex(i, &subtree_pending_join_conditions,
                                        &join_conditions);
-        subtree_path = PossiblyAttachFilter(subtree_path, join_conditions, thd,
+        subtree_path = PossiblyAttachFilter(subtree_path, join_conditions, *thd,
                                             conditions_depend_on_outer_tables);
 
         path = CreateNestedLoopAccessPath(*thd, path, subtree_path, join_type,
@@ -2938,7 +2938,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
 
     if (!qep_tab->condition_is_pushed_to_sort()) {  // See the comment on #2.
       const double expected_rows = table_path->num_output_rows();
-      table_path = PossiblyAttachFilter(table_path, predicates_below_join, thd,
+      table_path = PossiblyAttachFilter(table_path, predicates_below_join, *thd,
                                         conditions_depend_on_outer_tables);
       POSITION *pos = qep_tab->position();
       if (expected_rows >= 0.0 && !predicates_below_join.empty() &&
@@ -3043,7 +3043,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
 
         // Attach any remaining non-equi-join conditions as a filter after the
         // join.
-        path = PossiblyAttachFilter(path, join_conditions, thd,
+        path = PossiblyAttachFilter(path, join_conditions, *thd,
                                     conditions_depend_on_outer_tables);
       } else {
         path = CreateNestedLoopAccessPath(
@@ -3177,7 +3177,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
     path = NewFakeSingleRowAccessPath(*thd, /*count_examined_rows=*/true);
     qep_tab_map conditions_depend_on_outer_tables = 0;
     if (where_cond != nullptr) {
-      path = PossiblyAttachFilter(path, vector<Item *>{where_cond}, thd,
+      path = PossiblyAttachFilter(path, vector<Item *>{where_cond}, *thd,
                                   &conditions_depend_on_outer_tables);
     }
 
@@ -4023,7 +4023,7 @@ AccessPath *QEP_TAB::access_path() {
                       /*semi_join_table_idx=*/NO_PLAN_IDX, /*left_tables=*/0);
 
       table_map conditions_depend_on_outer_tables = 0;
-      path = PossiblyAttachFilter(path, predicates_below_join, join()->thd,
+      path = PossiblyAttachFilter(path, predicates_below_join, *join()->thd,
                                   &conditions_depend_on_outer_tables);
       mark_condition_as_pushed_to_sort();
     }
