@@ -5369,7 +5369,7 @@ class Interruptible_wait {
   static const ulonglong m_interrupt_interval;
 
  public:
-  Interruptible_wait(THD *thd) : m_thd(thd) {}
+  Interruptible_wait(THD &thd) : m_thd(&thd) {}
 
   ~Interruptible_wait() = default;
 
@@ -6037,7 +6037,7 @@ bool Item_func_sleep::do_itemize(Parse_context *pc, Item **res) {
 
 longlong Item_func_sleep::val_int() {
   auto &thd = *current_thd;
-  Interruptible_wait timed_cond(&thd);
+  Interruptible_wait timed_cond(thd);
   mysql_cond_t cond;
   int error;
 
