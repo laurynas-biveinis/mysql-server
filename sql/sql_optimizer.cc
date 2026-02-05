@@ -7240,7 +7240,7 @@ static bool add_key_field(THD &thd, Key_field **key_fields, uint and_level,
   if (!tl->derived_keys_ready && tl->uses_materialization() &&
       !tl->table->is_created()) {
     bool allocated;
-    if (tl->update_derived_keys(&thd, field, value, num_values, &allocated))
+    if (tl->update_derived_keys(thd, field, value, num_values, &allocated))
       return true;
     if (!allocated) return false;
   }
@@ -9373,7 +9373,7 @@ bool JOIN::generate_derived_keys() {
     table->derived_keys_ready = true;
     /* Process tables that aren't materialized yet. */
     if (table->uses_materialization() && !table->table->is_created() &&
-        table->generate_keys(thd))
+        table->generate_keys(*thd))
       return true;
   }
   return false;

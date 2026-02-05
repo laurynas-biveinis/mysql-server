@@ -7022,18 +7022,18 @@ static bool add_derived_key(THD &thd, List<Derived_key> &derived_key_list,
   @returns false if success, true if error
 */
 
-bool Table_ref::update_derived_keys(THD *thd, Field *field, Item **values,
+bool Table_ref::update_derived_keys(THD &thd, Field *field, Item **values,
                                     uint num_values, bool *allocated) {
   *allocated = false;
   /*
     Don't bother with keys for CREATE VIEW, BLOB fields and fields with
     zero length.
   */
-  if (thd->lex->is_ps_or_view_context_analysis() ||
+  if (thd.lex->is_ps_or_view_context_analysis() ||
       field->is_flag_set(BLOB_FLAG) || field->field_length == 0)
     return false;
 
-  const Sql_cmd *const cmd = thd->lex->m_sql_cmd;
+  const Sql_cmd *const cmd = thd.lex->m_sql_cmd;
 
   // Secondary storage engines do not support use of indexes on derived tables
   if (cmd != nullptr && cmd->using_secondary_storage_engine()) return false;
@@ -7046,11 +7046,11 @@ bool Table_ref::update_derived_keys(THD *thd, Field *field, Item **values,
     if (!tables || values[i]->real_item()->type() != Item::FIELD_ITEM) continue;
     for (table_map tbl = 1; tables >= tbl; tbl <<= 1) {
       if (!(tables & tbl)) continue;
-      if (add_derived_key(*thd, derived_key_list, field, tbl)) return true;
+      if (add_derived_key(thd, derived_key_list, field, tbl)) return true;
     }
   }
   /* Extend key which includes all referenced fields. */
-  if (add_derived_key(*thd, derived_key_list, field, table_map{0})) {
+  if (add_derived_key(thd, derived_key_list, field, table_map{0})) {
     return true;
   }
 
@@ -7159,7 +7159,7 @@ static bool SupersededByLaterKey(List_iterator<Derived_key> tail, uint fields) {
   @return false all keys were successfully added.
 */
 
-bool Table_ref::generate_keys(THD *thd) {
+bool Table_ref::generate_keys(THD &thd) {
   assert(uses_materialization());
 
   if (!derived_key_list.elements) return false;
@@ -7219,7 +7219,7 @@ bool Table_ref::generate_keys(THD *thd) {
     // Additional keys make planning more expensive for the Hypergraph
     // optimizer. So don't add a key if there is (or will be) another one
     // we can use instead.
-    bool created{!thd->lex->using_hypergraph_optimizer() ||
+    bool created{!thd.lex->using_hypergraph_optimizer() ||
                  !(SupersededByKeyInShare(*table->s, *key) ||
                    SupersededByLaterKey(it, table->s->fields))};
 

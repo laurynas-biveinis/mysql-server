@@ -76,7 +76,7 @@ static bool AddKeyField(THD &thd, const Query_block *query_block,
                    field) != field->table->field + field->table->s->fields);
 
   bool allocated{false};
-  return table_ref->update_derived_keys(&thd, field, &equal_to, 1, &allocated);
+  return table_ref->update_derived_keys(thd, field, &equal_to, 1, &allocated);
 }
 
 /**

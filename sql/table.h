@@ -3524,8 +3524,8 @@ class Table_ref {
   const char *get_table_name() const { return table_name; }
   int fetch_number_of_rows(
       ha_rows fallback_estimate = PLACEHOLDER_TABLE_ROW_ESTIMATE);
-  bool update_derived_keys(THD *, Field *, Item **, uint, bool *);
-  bool generate_keys(THD *thd);
+  bool update_derived_keys(THD &, Field *, Item **, uint, bool *);
+  bool generate_keys(THD &thd);
 
   /// Setup a derived table to use materialization
   bool setup_materialized_derived(THD *thd);
