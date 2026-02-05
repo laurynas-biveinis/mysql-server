@@ -809,7 +809,7 @@ class Item_func_json_duality_object final : public Item_func_json_row_object {
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
 
-  bool set_json_arrayagg_keys(THD *thd);
+  bool set_json_arrayagg_keys(THD &thd);
 
   jdv::Duality_view_tags table_tags() const { return m_table_tags; }
   Mem_root_array<LEX_STRING> *name_list();

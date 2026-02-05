@@ -2498,7 +2498,7 @@ bool Item_func_json_duality_object::resolve_type(THD &thd) {
   Table_ref *tr = master_query_expression->derived_table;
   if (tr != nullptr && tr->is_view() && tr->is_json_duality_view()) {
     m_inject_object_hash = true;
-    set_json_arrayagg_keys(&thd);
+    set_json_arrayagg_keys(thd);
   }
   return false;
 }
@@ -2535,7 +2535,7 @@ AS SELECT JSON_DUALITY_OBJECT(
 The m_json_arrayagg_keys will contains $."T1.C2". This will help ignore the
 order only for JSON_ARRAYGAGG() case and not for Json arrays in $."T1.C1".
 */
-bool Item_func_json_duality_object::set_json_arrayagg_keys(THD *thd) {
+bool Item_func_json_duality_object::set_json_arrayagg_keys(THD &thd) {
   std::stack<std::pair<Item_func_json_duality_object *, std::string>>
       duality_object_stack;
 
@@ -2570,7 +2570,7 @@ bool Item_func_json_duality_object::set_json_arrayagg_keys(THD *thd) {
       size_t safe_length;  // length of safep
       String tmp_key_value;
 
-      if (get_json_object_member_name(*thd, key_item, &tmp_key_value, &utf8_res,
+      if (get_json_object_member_name(thd, key_item, &tmp_key_value, &utf8_res,
                                       &safep, &safe_length)) {
         return true;
       }
