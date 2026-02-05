@@ -2238,7 +2238,7 @@ class Item_func_in final : public Item_func_opt_neg {
 
     @returns false if success, true if error
   */
-  bool populate_bisection(THD *thd);
+  bool populate_bisection(THD &thd);
   void cleanup() override;
   optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   void print(const THD *thd, String *str,

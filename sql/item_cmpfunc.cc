@@ -5899,7 +5899,7 @@ longlong Item_func_in::val_int() {
   return (longlong)(!null_value && negated);
 }
 
-bool Item_func_in::populate_bisection(THD *) {
+bool Item_func_in::populate_bisection(THD &) {
   assert(!m_populated);
   have_null = m_const_array->fill(args + 1, arg_count - 1);
   m_populated = true;

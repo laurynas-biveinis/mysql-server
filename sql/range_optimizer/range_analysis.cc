@@ -176,7 +176,7 @@ static SEL_TREE *get_func_mm_tree_from_in_predicate(
 
   // Populate array as we need to examine its values here
   if (op->m_const_array != nullptr && !op->m_populated) {
-    op->populate_bisection(&thd);
+    op->populate_bisection(thd);
   }
   if (is_negated) {
     // We don't support row constructors (multiple columns on lhs) here.
