@@ -3791,9 +3791,9 @@ void sp_parser_data::process_new_sp_instr(THD &thd, sp_instr *i) {
   thd.reset_item_list();
 }
 
-Stored_program_creation_ctx::Stored_program_creation_ctx(THD *thd)
+Stored_program_creation_ctx::Stored_program_creation_ctx(THD &thd)
     : Default_object_creation_ctx(thd),
-      m_db_cl(thd->variables.collation_database) {}
+      m_db_cl(thd.variables.collation_database) {}
 
 void Stored_program_creation_ctx::change_env(THD &thd) const {
   thd.variables.collation_database = m_db_cl;

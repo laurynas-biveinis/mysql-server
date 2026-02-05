@@ -241,7 +241,7 @@ class Default_object_creation_ctx : public Object_creation_ctx {
   const CHARSET_INFO *get_connection_cl() { return m_connection_cl; }
 
  protected:
-  Default_object_creation_ctx(THD *thd);
+  Default_object_creation_ctx(THD &thd);
 
   Default_object_creation_ctx(const CHARSET_INFO *client_cs,
                               const CHARSET_INFO *connection_cl);
@@ -281,12 +281,12 @@ class Default_object_creation_ctx : public Object_creation_ctx {
 
 class View_creation_ctx : public Default_object_creation_ctx {
  public:
-  static View_creation_ctx *create(THD *thd);
+  static View_creation_ctx *create(THD &thd);
 
-  static View_creation_ctx *create(THD *thd, Table_ref *view);
+  static View_creation_ctx *create(THD &thd, Table_ref *view);
 
  private:
-  View_creation_ctx(THD *thd) : Default_object_creation_ctx(thd) {}
+  View_creation_ctx(THD &thd) : Default_object_creation_ctx(thd) {}
 };
 
 /*************************************************************************/

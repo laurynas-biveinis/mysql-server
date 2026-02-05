@@ -98,7 +98,7 @@ class Stored_program_creation_ctx : public Default_object_creation_ctx {
   virtual Stored_program_creation_ctx *clone(MEM_ROOT *mem_root) = 0;
 
  protected:
-  explicit Stored_program_creation_ctx(THD *thd);
+  explicit Stored_program_creation_ctx(THD &thd);
 
   Stored_program_creation_ctx(const CHARSET_INFO *client_cs,
                               const CHARSET_INFO *connection_cl,

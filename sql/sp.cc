@@ -272,7 +272,7 @@ Stored_program_creation_ctx *Stored_routine_creation_ctx::clone(
 Object_creation_ctx *Stored_routine_creation_ctx::create_backup_ctx(
     THD &thd) const {
   DBUG_TRACE;
-  return new (thd.mem_root) Stored_routine_creation_ctx(&thd);
+  return new (thd.mem_root) Stored_routine_creation_ctx(thd);
 }
 
 void Stored_routine_creation_ctx::delete_backup_ctx() { ::destroy_at(this); }

@@ -203,9 +203,9 @@ void Object_creation_ctx::restore_env(THD &thd,
   Default_object_creation_ctx implementation.
 **************************************************************************/
 
-Default_object_creation_ctx::Default_object_creation_ctx(THD *thd)
-    : m_client_cs(thd->variables.character_set_client),
-      m_connection_cl(thd->variables.collation_connection) {}
+Default_object_creation_ctx::Default_object_creation_ctx(THD &thd)
+    : m_client_cs(thd.variables.character_set_client),
+      m_connection_cl(thd.variables.collation_connection) {}
 
 Default_object_creation_ctx::Default_object_creation_ctx(
     const CHARSET_INFO *client_cs, const CHARSET_INFO *connection_cl)
@@ -213,7 +213,7 @@ Default_object_creation_ctx::Default_object_creation_ctx(
 
 Object_creation_ctx *Default_object_creation_ctx::create_backup_ctx(
     THD &thd) const {
-  return new Default_object_creation_ctx(&thd);
+  return new Default_object_creation_ctx(thd);
 }
 
 void Default_object_creation_ctx::delete_backup_ctx() { delete this; }
@@ -229,22 +229,22 @@ void Default_object_creation_ctx::change_env(THD &thd) const {
   View_creation_ctx implementation.
 **************************************************************************/
 
-View_creation_ctx *View_creation_ctx::create(THD *thd) {
-  View_creation_ctx *ctx = new (thd->mem_root) View_creation_ctx(thd);
+View_creation_ctx *View_creation_ctx::create(THD &thd) {
+  auto *ctx = new (thd.mem_root) View_creation_ctx(thd);
 
   return ctx;
 }
 
 /*************************************************************************/
 
-View_creation_ctx *View_creation_ctx::create(THD *thd, Table_ref *view) {
-  View_creation_ctx *ctx = new (thd->mem_root) View_creation_ctx(thd);
+View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
+  auto *ctx = new (thd.mem_root) View_creation_ctx(thd);
 
   /* Throw a warning if there is NULL cs name. */
 
   if (!view->view_client_cs_name.str || !view->view_connection_cl_name.str) {
-    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_VIEW_NO_CREATION_CTX,
-                        ER_THD(thd, ER_VIEW_NO_CREATION_CTX), view->db,
+    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_VIEW_NO_CREATION_CTX,
+                        ER_THD(&thd, ER_VIEW_NO_CREATION_CTX), view->db,
                         view->table_name);
 
     ctx->m_client_cs = system_charset_info;
@@ -271,8 +271,8 @@ View_creation_ctx *View_creation_ctx::create(THD *thd, Table_ref *view) {
            view->view_connection_cl_name.str);
 
     push_warning_printf(
-        thd, Sql_condition::SL_NOTE, ER_VIEW_INVALID_CREATION_CTX,
-        ER_THD(thd, ER_VIEW_INVALID_CREATION_CTX), view->db, view->table_name);
+        &thd, Sql_condition::SL_NOTE, ER_VIEW_INVALID_CREATION_CTX,
+        ER_THD(&thd, ER_VIEW_INVALID_CREATION_CTX), view->db, view->table_name);
   }
 
   return ctx;

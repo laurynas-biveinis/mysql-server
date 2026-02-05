@@ -1058,7 +1058,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
 
   /* Initialize view creation context from the environment. */
 
-  view->view_creation_ctx = View_creation_ctx::create(&thd);
+  view->view_creation_ctx = View_creation_ctx::create(thd);
 
   /*
     Set LEX_STRING attributes in view-structure for parser to create
@@ -1241,7 +1241,7 @@ bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref) {
     the view definition file. Use UTF8 character set if view definition
     file is of old version and does not contain the character set names.
   */
-  view_ref->view_creation_ctx = View_creation_ctx::create(&thd, view_ref);
+  view_ref->view_creation_ctx = View_creation_ctx::create(thd, view_ref);
 
   return false;
 }

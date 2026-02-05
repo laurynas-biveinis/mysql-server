@@ -160,7 +160,7 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
   void delete_backup_ctx() override;
 
  private:
-  explicit Stored_routine_creation_ctx(THD *thd)
+  explicit Stored_routine_creation_ctx(THD &thd)
       : Stored_program_creation_ctx(thd) {}
 
   Stored_routine_creation_ctx(const CHARSET_INFO *client_cs,
