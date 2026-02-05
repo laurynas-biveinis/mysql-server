@@ -331,7 +331,7 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
 
   return store_plugin_metadata(*thd, plugin, ctx) ||
          update_referencing_views_metadata(
-             thd, INFORMATION_SCHEMA_NAME.str,
+             *thd, INFORMATION_SCHEMA_NAME.str,
              (plugin_data<ST_SCHEMA_TABLE *>(plugin))->table_name, false,
              &uncommitted_tables);
 }
@@ -406,7 +406,7 @@ bool update_plugins_I_S_metadata(THD &thd) {
       // Guard for uncommitted tables while updating views column metadata.
       Uncommitted_tables_guard uncommitted_tables(thd);
 
-      if (update_referencing_views_metadata(&thd, INFORMATION_SCHEMA_NAME.str,
+      if (update_referencing_views_metadata(thd, INFORMATION_SCHEMA_NAME.str,
                                             view->name().c_str(), false,
                                             &uncommitted_tables))
         break;
@@ -555,7 +555,7 @@ bool update_server_I_S_metadata(THD &thd) {
         Uncommitted_tables_guard uncommitted_tables(thd);
 
         error = update_referencing_views_metadata(
-            &thd, INFORMATION_SCHEMA_NAME.str, view->name().c_str(), false,
+            thd, INFORMATION_SCHEMA_NAME.str, view->name().c_str(), false,
             &uncommitted_tables);
         if (error) break;
       }
@@ -628,7 +628,7 @@ bool store_server_I_S_metadata(THD &thd) {
       if (!error) {
         // Update column metadata of views referencing I_S plugin table.
         error = update_referencing_views_metadata(
-            &thd, INFORMATION_SCHEMA_NAME.str, schema_tables->table_name, false,
+            thd, INFORMATION_SCHEMA_NAME.str, schema_tables->table_name, false,
             &uncommitted_tables);
       }
     }

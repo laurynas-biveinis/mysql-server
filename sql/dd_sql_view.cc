@@ -787,33 +787,34 @@ static bool update_referencing_views_metadata(
 }
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, const char *new_db,
+    THD &thd, const Table_ref *table, const char *new_db,
     const char *new_table_name, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables) {
   DBUG_TRACE;
   assert(table != nullptr);
 
-  const bool error = update_referencing_views_metadata(
-      *thd, table->get_db_name(), table->get_table_name(), new_db,
+  const auto error = update_referencing_views_metadata(
+      thd, table->get_db_name(), table->get_table_name(), new_db,
       new_table_name, commit_dd_changes, uncommitted_tables);
   return error;
 }
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, bool commit_dd_changes,
+    THD &thd, const Table_ref *table, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables) {
-  return update_referencing_views_metadata(
-      thd, table, nullptr, nullptr, commit_dd_changes, uncommitted_tables);
+  return update_referencing_views_metadata(thd, table, nullptr, nullptr,
+                                           commit_dd_changes,
+                                           uncommitted_tables);
 }
 
 bool update_referencing_views_metadata(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     bool commit_dd_changes, Uncommitted_tables_guard *uncommitted_tables) {
   DBUG_TRACE;
   assert(db_name && table_name);
 
-  const bool error = update_referencing_views_metadata(
-      *thd, db_name, table_name, nullptr, nullptr, commit_dd_changes,
+  const auto error = update_referencing_views_metadata(
+      thd, db_name, table_name, nullptr, nullptr, commit_dd_changes,
       uncommitted_tables);
   return error;
 }

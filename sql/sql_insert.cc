@@ -3208,7 +3208,7 @@ bool Query_result_create::send_eof(THD &thd) {
       flags which leads to broken assertions in Query_result_insert::send_eof().
     */
     if (!error)
-      error = update_referencing_views_metadata(&thd, create_table, false,
+      error = update_referencing_views_metadata(thd, create_table, false,
                                                 &uncommitted_tables);
   }
   DBUG_EXECUTE_IF("crash_before_create_select_insert", DBUG_SUICIDE(););

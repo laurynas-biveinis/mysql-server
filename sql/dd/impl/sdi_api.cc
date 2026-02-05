@@ -188,7 +188,7 @@ bool Import_target::store_in_dd(THD &thd) const {
   //                     TL_IGNORE);
 
   Uncommitted_tables_guard uncommitted_tables(thd);
-  if (update_referencing_views_metadata(&thd, &tl, false, &uncommitted_tables)) {
+  if (update_referencing_views_metadata(thd, &tl, false, &uncommitted_tables)) {
     return true;
   }
 

@@ -728,7 +728,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     // Update metadata of views referencing "view".
     Uncommitted_tables_guard uncommited_tables(thd);
     uncommited_tables.add_table(view);
-    if ((res = update_referencing_views_metadata(&thd, view, false,
+    if ((res = update_referencing_views_metadata(thd, view, false,
                                                  &uncommited_tables)))
       goto err_with_rollback;
   }
@@ -1976,7 +1976,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
       referecing view being dropped.
     */
     if (thd.dd_client()->drop(at) ||
-        update_referencing_views_metadata(&thd, view, false,
+        update_referencing_views_metadata(thd, view, false,
                                           &uncommitted_tables)) {
       trans_rollback_stmt(thd);
       /*

@@ -11170,7 +11170,7 @@ bool mysql_create_table(THD &thd, Table_ref *create_table,
       if (!create_table->table && !create_table->is_view())
         uncommitted_tables.add_table(create_table);
 
-      result = update_referencing_views_metadata(&thd, create_table, !is_trans,
+      result = update_referencing_views_metadata(thd, create_table, !is_trans,
                                                  &uncommitted_tables);
     }
 
@@ -12087,7 +12087,7 @@ bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
       if (!table->table && !table->is_view())
         uncommitted_tables.add_table(table);
 
-      if (update_referencing_views_metadata(&thd, table, !is_trans,
+      if (update_referencing_views_metadata(thd, table, !is_trans,
                                             &uncommitted_tables))
         goto err;
     }
@@ -14814,14 +14814,14 @@ static bool mysql_inplace_alter_table(
 
     uncommitted_tables.add_table(table_list);
 
-    const bool views_err =
+    const auto views_err =
         (alter_ctx->is_table_renamed()
              ? update_referencing_views_metadata(
-                   &thd, table_list, alter_ctx->new_db, alter_ctx->new_name,
+                   thd, table_list, alter_ctx->new_db, alter_ctx->new_name,
                    !(db_type->flags & HTON_SUPPORTS_ATOMIC_DDL),
                    &uncommitted_tables)
              : update_referencing_views_metadata(
-                   &thd, table_list,
+                   thd, table_list,
                    !(db_type->flags & HTON_SUPPORTS_ATOMIC_DDL),
                    &uncommitted_tables));
 
@@ -16908,7 +16908,7 @@ static bool simple_rename_or_index_change(
       Uncommitted_tables_guard uncommitted_tables(thd);
 
       error = update_referencing_views_metadata(
-          &thd, table_list, alter_ctx->new_db, alter_ctx->new_alias, !atomic_ddl,
+          thd, table_list, alter_ctx->new_db, alter_ctx->new_alias, !atomic_ddl,
           &uncommitted_tables);
 
       if (alter_ctx->is_table_renamed()) {
@@ -19135,7 +19135,7 @@ end_inplace_noop:
 
     uncommitted_tables.add_table(table_list);
 
-    if (update_referencing_views_metadata(&thd, table_list, new_db, new_name,
+    if (update_referencing_views_metadata(thd, table_list, new_db, new_name,
                                           !atomic_replace, &uncommitted_tables))
       goto err_with_mdl;
 

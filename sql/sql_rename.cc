@@ -379,7 +379,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
       uncommitted_tables.add_table(new_table);
 
       if ((error = update_referencing_views_metadata(
-               &thd, ren_table, new_table->db, new_table->table_name,
+               thd, ren_table, new_table->db, new_table->table_name,
                int_commit_done, &uncommitted_tables)))
         break;
     }

@@ -2442,7 +2442,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
       if (!error && store_infoschema_metadata) {
         Uncommitted_tables_guard uncommitted_tables(thd);
         error = update_referencing_views_metadata(
-            &thd, INFORMATION_SCHEMA_NAME.str, tmp->name.str, false,
+            thd, INFORMATION_SCHEMA_NAME.str, tmp->name.str, false,
             &uncommitted_tables);
         if (error) {
           report_error(REPORT_TO_USER, ER_DA_PLUGIN_INSTALL_ERROR, name.str,
@@ -2667,7 +2667,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
     if (!error) {
       Uncommitted_tables_guard uncommitted_tables(thd);
       error = update_referencing_views_metadata(
-          &thd, INFORMATION_SCHEMA_NAME.str, orig_plugin_name.c_str(), false,
+          thd, INFORMATION_SCHEMA_NAME.str, orig_plugin_name.c_str(), false,
           &uncommitted_tables);
     }
 

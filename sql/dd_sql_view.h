@@ -78,7 +78,7 @@ class Uncommitted_tables_guard {
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const char *db_name, const char *table_name,
+    THD &thd, const char *db_name, const char *table_name,
     bool commit_dd_changes, Uncommitted_tables_guard *uncommitted_tables);
 
 /**
@@ -108,7 +108,7 @@ bool update_referencing_views_metadata(
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, bool commit_dd_changes,
+    THD &thd, const Table_ref *table, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables);
 
 /**
@@ -142,7 +142,7 @@ bool update_referencing_views_metadata(
 */
 
 bool update_referencing_views_metadata(
-    THD *thd, const Table_ref *table, const char *new_db,
+    THD &thd, const Table_ref *table, const char *new_db,
     const char *new_table_name, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables);
 
