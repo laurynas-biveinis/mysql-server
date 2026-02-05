@@ -2113,7 +2113,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
@@ -2843,7 +2843,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   /* CREATE USER may be skipped on replication client. */
   if ((result = open_grant_tables(thd, tables, &transactional_tables)))
@@ -3144,7 +3144,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   /* DROP USER may be skipped on replication client. */
   if ((result = open_grant_tables(thd, tables, &transactional_tables)))
@@ -3320,7 +3320,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   /* RENAME USER may be skipped on replication client. */
   if ((result = open_grant_tables(thd, tables, &transactional_tables)))
@@ -3513,7 +3513,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   if ((result = open_grant_tables(thd, tables, &transactional_tables)))
     return result != 1;

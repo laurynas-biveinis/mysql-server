@@ -2808,7 +2808,7 @@ static bool tdc_wait_for_old_version(THD &thd, const char *db,
 */
 
 static bool add_view_place_holder(THD &thd, Table_ref *table_list) {
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
   auto *lex_obj = new (thd.mem_root) st_lex_local;
   if (lex_obj == nullptr) return true;
   table_list->set_view_query(lex_obj);
@@ -4478,7 +4478,7 @@ bool add_fk_tables_to_table_list(THD &thd, Table_ref ***query_tables_last_ptr,
                                  enum_mdl_type mdl_type) {
   if (!is_sql_fk_checks_enabled(thd)) return false;
 
-  const Prepared_stmt_arena_holder ps_holder(&thd);
+  const Prepared_stmt_arena_holder ps_holder(thd);
   auto *db_str = strmake_root(thd.mem_root, db_name, db_length);
   auto *tbl_str = strmake_root(thd.mem_root, table_name, table_length);
   if (nullptr == db_str || nullptr == tbl_str) return true;  // OOM
@@ -8254,7 +8254,7 @@ bool find_field_in_table_ref(THD &thd, Table_ref *tr, const char *field_name,
     (*base_field)->table->mark_column_used(*base_field, thd.mark_used_columns);
   } else if (*result == VIEW_FIELD_FOUND) {
     assert((*ref_field)->fixed);
-    const Column_privilege_tracker tracker(&thd, want_privilege);
+    const Column_privilege_tracker tracker(thd, want_privilege);
     if (want_privilege != 0 &&
         (*ref_field)
             ->walk(&Item::check_column_privileges, enum_walk::PREFIX,
@@ -8781,7 +8781,7 @@ static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
              ((using_fields == nullptr) && field->is_hidden_by_user())));
   };
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   *found_using_fields = 0;
 
@@ -8979,7 +8979,7 @@ static bool store_natural_using_join_columns(THD &thd,
 
   assert(!natural_using_join->join_columns);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   if (!(non_join_columns = new (thd.mem_root) List<Natural_join_column>) ||
       !(natural_using_join->join_columns =
@@ -9080,7 +9080,7 @@ static bool store_top_level_join_columns(THD &thd, Table_ref *table_ref,
 
   assert(!table_ref->nested_join->natural_join_processed);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   /* Call the procedure recursively for each nested table reference. */
   if (table_ref->nested_join && !table_ref->nested_join->m_tables.empty()) {
@@ -9329,7 +9329,7 @@ bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
   const enum_mark_columns save_mark_used_columns = thd.mark_used_columns;
   const nesting_map save_allow_sum_func = thd.lex->allow_sum_func;
   const Column_privilege_tracker column_privilege(
-      &thd, column_update ? 0 : want_privilege);
+      thd, column_update ? 0 : want_privilege);
 
   // Function can only be used to set up one specific operation:
   assert(want_privilege == 0 || want_privilege == SELECT_ACL ||
@@ -9442,7 +9442,7 @@ bool setup_fields(THD &thd, Access_bitmask want_privilege, bool allow_sum_func,
         /* purecov: end */
       }
       if (want_privilege & (INSERT_ACL | UPDATE_ACL)) {
-        const Column_privilege_tracker column_privilege_tr(&thd, want_privilege);
+        const Column_privilege_tracker column_privilege_tr(thd, want_privilege);
         if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,
                        pointer_cast<uchar *>(&thd)))
           return true;

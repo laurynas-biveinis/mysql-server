@@ -3645,7 +3645,7 @@ bool Item_func_array_cast::fix_fields(THD &thd, Item **ref) {
   }
 
   if (m_result_array == nullptr) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     m_result_array.reset(::new (thd.mem_root) Json_array);
     if (m_result_array == nullptr) return true;
   }
@@ -4481,7 +4481,7 @@ bool Item_func_json_value::fix_fields(THD &thd, Item **ref) {
   if (m_on_empty == Json_on_response_type::DEFAULT &&
       m_default_empty == nullptr) {
     assert(args[2]->basic_const_item());
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     m_default_empty = create_json_value_default(thd, args[2]);
     if (m_default_empty == nullptr) return true;
   }
@@ -4489,7 +4489,7 @@ bool Item_func_json_value::fix_fields(THD &thd, Item **ref) {
   if (m_on_error == Json_on_response_type::DEFAULT &&
       m_default_error == nullptr) {
     assert(args[3]->basic_const_item());
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     m_default_error = create_json_value_default(thd, args[3]);
     if (m_default_error == nullptr) return true;
   }

@@ -1067,12 +1067,12 @@ static bool simplify_const_condition(THD &thd, Item **cond, bool remove_cond,
     if (remove_cond)
       *cond = nullptr;
     else {
-      Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      Prepared_stmt_arena_holder ps_arena_holder(thd);
       *cond = new (thd.mem_root) Item_func_true();
       if (*cond == nullptr) return true;
     }
   } else if ((*cond)->type() != Item::INT_ITEM) {
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
     *cond = new (thd.mem_root) Item_func_false();
     if (*cond == nullptr) return true;
   }
@@ -1244,7 +1244,7 @@ bool Query_block::check_view_privileges(THD &thd,
                                         Access_bitmask want_privilege_next) {
   Access_bitmask want_privilege = want_privilege_first;
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, true, leaf_tables);
+      thd, true, leaf_tables);
 
   for (Table_ref *tl = leaf_tables; tl; tl = tl->next_leaf) {
     for (Table_ref *ref = tl; ref->referencing_view;
@@ -1491,7 +1491,7 @@ bool Query_block::setup_wild(THD &thd) {
   assert(with_wild > 0);
 
   // PS/SP uses arena so that changes are made permanently.
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   for (auto it = fields.begin(); with_wild > 0 && it != fields.end(); ++it) {
     Item *item = *it;
@@ -3407,7 +3407,7 @@ bool Query_block::merge_derived(THD &thd, Table_ref *derived_table) {
       .add("select#", derived_query_block->select_number)
       .add("merged", true);
 
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   // Save offset for table number adjustment
   uint table_adjust = derived_table->tableno();
@@ -3782,7 +3782,7 @@ bool Query_block::flatten_subqueries(THD &thd) {
             });
 
   // A permanent transformation is going to start, so:
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   // Transform certain subquery predicates to derived tables
   for (subq = subq_begin; subq < subq_end; subq++) {
@@ -5381,7 +5381,7 @@ void Query_block::remove_hidden_items() {
 bool Query_block::resolve_table_value_constructor_values(THD &thd) {
   // Item_values_column objects may be allocated; they should be persistent for
   // PREPARE statements.
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   size_t num_rows = row_value_list->size();
   size_t row_degree = row_value_list->front()->size();
@@ -6722,7 +6722,7 @@ bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
 
   // We want permanent changes
   {
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     Query_expression *const old_slave = slave;
     slave = nullptr;
@@ -6996,7 +6996,7 @@ bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
   if (resolve_placeholder_tables(thd, true)) return true;
 
   {
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
     assert(tl->table != nullptr);
 
     /*
@@ -8291,7 +8291,7 @@ bool Query_block::transform_subquery_to_derived(
     remember_transform(thd, this);
 
     // We want the Table_ref, Table_ident and m_join_cond to be permanent
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     tl = synthesize_derived(
         thd, subs_query_expression,

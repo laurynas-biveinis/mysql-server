@@ -1564,7 +1564,7 @@ bool Item_exists_subselect::resolve_type(THD &thd) {
   max_length = 1;
   m_max_columns = query_expr()->num_visible_fields();
   if (strategy == Subquery_strategy::SUBQ_EXISTS) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     /*
       We need only 1 row to determine existence if LIMIT is not 0.
       Note that if the subquery is "SELECT1 UNION SELECT2" then this is not

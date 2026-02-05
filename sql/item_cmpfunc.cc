@@ -6156,7 +6156,7 @@ bool Item_cond::fix_fields(THD &thd, Item **ref) {
                  pointer_cast<uchar *>(&ctx));
       li.remove();
     }
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     list.push_front(new_item);
   }
 
@@ -6216,14 +6216,14 @@ bool Item_cond::remove_const_conds(THD &thd, Item *item, Item **new_item) {
 
   if (cond_value) {
     if (!and_condition || (argument_list()->elements == 1)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
       *new_item = new Item_func_true();
       if (*new_item == nullptr) return true;
     }
     return false;
   } else {
     if (and_condition || (argument_list()->elements == 1)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
       *new_item = new Item_func_false();
       if (*new_item == nullptr) return true;
     }
@@ -6632,7 +6632,7 @@ bool Item_func_isnull::fix_fields(THD &thd, Item **ref) {
         (field->type() == MYSQL_TYPE_DATE ||
          field->type() == MYSQL_TYPE_DATETIME) &&
         field->is_flag_set(NOT_NULL_FLAG)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
       Item *item0 = new Item_int(0);
       if (item0 == nullptr) return true;
       Item *new_cond = new Item_func_eq(args[0], item0);
@@ -6665,7 +6665,7 @@ bool Item_func_isnull::fix_fields(THD &thd, Item **ref) {
         (thd.variables.option_bits & OPTION_AUTO_IS_NULL) != 0 &&
         field->is_flag_set(AUTO_INCREMENT_FLAG) &&
         !field->table->is_nullable()) {
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
       const auto last_insert_id_func = new Item_func_last_insert_id();
       if (last_insert_id_func == nullptr) return true;
       *ref = new Item_func_eq(args[0], last_insert_id_func);

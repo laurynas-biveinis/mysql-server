@@ -536,7 +536,7 @@ class View_lex_handler {
       auto result = false;
       {
         // Switch off modes which can prevent normal parsing of VIEW
-        Sql_mode_parse_guard parse_guard(&m_thd);
+        Sql_mode_parse_guard parse_guard(m_thd);
 
         // Parse the query text of the view
         result = parse_sql(m_thd, &parser_state, m_view_ref->view_creation_ctx);

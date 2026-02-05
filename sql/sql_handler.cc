@@ -553,7 +553,7 @@ retry:
       Privilege check not needed since all columns are selected and checked
       by insert_fields().
     */
-    const Column_privilege_tracker column_privilege(&thd, 0);
+    const Column_privilege_tracker column_privilege(thd, 0);
 
     if (table->query_id != thd.query_id) cond->cleanup();  // File was reopened
     if ((!cond->fixed && cond->fix_fields(thd, &cond)) || cond->check_cols(1))
@@ -681,7 +681,7 @@ retry:
           Privilege check not needed since all columns are selected and checked
           by insert_fields().
         */
-        const Column_privilege_tracker column_privilege(&thd, 0);
+        const Column_privilege_tracker column_privilege(thd, 0);
 
         auto it_ke = m_key_expr->begin();
         key_part_map keypart_map;

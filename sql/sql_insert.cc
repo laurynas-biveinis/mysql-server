@@ -881,7 +881,7 @@ static bool check_view_insertability(THD &thd, Table_ref *view,
   thd.mark_used_columns = MARK_COLUMNS_NONE;
 
   // No privilege checking is done for these columns
-  const Column_privilege_tracker column_privilege(&thd, 0);
+  const Column_privilege_tracker column_privilege(thd, 0);
 
   /* check simplicity and prepare unique test of view */
   Field_translator *const trans_start = view->field_translation;
@@ -939,7 +939,7 @@ static bool check_view_insertability(THD &thd, Table_ref *view,
 */
 static bool fix_join_cond_for_insert(THD &thd, Table_ref *tr) {
   if (tr->join_cond() && !tr->join_cond()->fixed) {
-    const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
+    const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
 
     if (tr->join_cond()->fix_fields(thd, nullptr))
       return true; /* purecov: inspected */
@@ -1291,7 +1291,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
   }
 
   if (table_list->is_merged()) {
-    const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
+    const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
 
     if (table_list->prepare_check_option(thd))
       return true; /* purecov: inspected */
@@ -1569,7 +1569,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
 bool Sql_cmd_insert_base::prepare_values_table(THD &thd) {
   // Insert_item_value items will be allocated for the field_translation of the
   // VALUES table. They should be persistent for prepared statements.
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   if (insert_field_list.empty()) {
     Table_ref *insert_table = lex->query_block->get_table_list();

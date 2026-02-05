@@ -8152,7 +8152,7 @@ static Create_field *add_functional_index_to_create_list(
     const Functional_index_error_handler error_handler(
         {key_spec->name.str, key_spec->name.length}, thd);
 
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     Item *expr = kp->get_expression();
     if (expr->type() == Item::FIELD_ITEM) {
@@ -19539,7 +19539,7 @@ static int copy_data_between_tables(
     error = 1;
 
     if (!unit->is_prepared()) {
-      const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
+      const Column_privilege_tracker column_privilege(thd, SELECT_ACL);
       if (select->setup_base_ref_items(thd)) {
         goto err; /* purecov: inspected */
       }

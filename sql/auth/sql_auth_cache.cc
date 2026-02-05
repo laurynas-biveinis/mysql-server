@@ -2681,7 +2681,7 @@ static bool grant_load(THD &thd, Table_ref *tables) {
     else
       acl_print_ha_error(error);
   } else {
-    const Swap_mem_root_guard guard(&thd, &memex);
+    const Swap_mem_root_guard guard(thd, &memex);
     do {
       auto *const mem_check = new (thd.mem_root) GRANT_TABLE(t_table);
 

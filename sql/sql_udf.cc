@@ -678,7 +678,7 @@ bool mysql_create_function(THD &thd, udf_func *udf, bool if_not_exists) {
     Turn off row binlogging of this statement and use statement-based
     so that all supporting tables are updated for CREATE FUNCTION command.
   */
-  Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   mysql_rwlock_rdlock(&THR_LOCK_udf);
   if (udf_hash->count(to_string(udf->name)) != 0) {
@@ -814,7 +814,7 @@ bool mysql_drop_function(THD &thd, const LEX_STRING *udf_name) {
     Turn off row binlogging of this statement and use statement-based
     so that all supporting tables are updated for DROP FUNCTION command.
   */
-  Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   mysql_rwlock_rdlock(&THR_LOCK_udf);
   const auto it = udf_hash->find(to_string(*udf_name));

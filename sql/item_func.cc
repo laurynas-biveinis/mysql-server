@@ -7899,7 +7899,7 @@ bool Item_func_match::fix_fields(THD &thd, Item **ref) {
   }
 
   if (!master) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     hints = new (thd.mem_root) Ft_hints(flags);
     if (!hints) {
       my_error(ER_TABLE_CANT_HANDLE_FT, MYF(0));
@@ -8367,7 +8367,7 @@ bool Item_func_sp::init_result_field(THD &thd) {
   assert(sp_result_field == nullptr);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, m_name_resolution_ctx->view_error_handler,
+      thd, m_name_resolution_ctx->view_error_handler,
       m_name_resolution_ctx->view_error_handler_arg);
   m_sp = sp_find_routine(thd, enum_sp_type::FUNCTION, m_name,
                          &thd.sp_func_cache, true);
@@ -8501,7 +8501,7 @@ bool Item_func_sp::execute() {
   assert(!thd.lex->is_explain() || thd.lex->is_explain_analyze);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, m_name_resolution_ctx->view_error_handler,
+      thd, m_name_resolution_ctx->view_error_handler,
       m_name_resolution_ctx->view_error_handler_arg);
 
   // Bind to an instance of the stored function:
@@ -8668,7 +8668,7 @@ bool Item_func_sp::fix_fields(THD &thd, Item **ref) {
      */
 
     Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-        &thd, m_name_resolution_ctx->view_error_handler,
+        thd, m_name_resolution_ctx->view_error_handler,
         m_name_resolution_ctx->view_error_handler_arg);
 
     const bool res =

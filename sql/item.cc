@@ -1365,7 +1365,7 @@ bool Item_field::check_column_privileges(uchar *arg) {
   THD *thd = (THD *)arg;
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      *thd, context->view_error_handler, context->view_error_handler_arg);
   if (check_column_grant_in_table_ref(*thd, m_table_ref, field_name,
                                       strlen(field_name),
                                       thd->want_privilege)) {
@@ -1390,7 +1390,7 @@ bool Item_view_ref::check_column_privileges(uchar *arg) {
     return false;
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      thd, context->view_error_handler, context->view_error_handler_arg);
+      *thd, context->view_error_handler, context->view_error_handler_arg);
 
   assert(strlen(m_table_ref->get_table_name()) > 0);
 
@@ -6099,7 +6099,7 @@ bool Item_field::fix_fields(THD &thd, Item **reference) {
   Query_block *qb = thd.lex->current_query_block();
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, context->view_error_handler, context->view_error_handler_arg);
+      thd, context->view_error_handler, context->view_error_handler_arg);
 
   if (m_table_ref != nullptr) {
     // This is a cloned field (used during condition pushdown to derived
@@ -8564,7 +8564,7 @@ bool Item_ref::fix_fields(THD &thd, Item **reference) {
   assert(!fixed);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, context->view_error_handler, context->view_error_handler_arg);
+      thd, context->view_error_handler, context->view_error_handler_arg);
 
   if (m_ref_item == nullptr) {
     Query_block *qb = context->query_block;
@@ -9380,7 +9380,7 @@ bool Item_default_value::fix_fields(THD &thd, Item **) {
   assert(!fixed);
 
   Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-      &thd, context->view_error_handler, context->view_error_handler_arg);
+      thd, context->view_error_handler, context->view_error_handler_arg);
   if (arg == nullptr) {
     fixed = true;
     return false;
@@ -9685,7 +9685,7 @@ bool Item_trigger_field::set_value(THD &thd, sp_rcontext *, Item **it) {
   if (item == nullptr) return true;
 
   if (!fixed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     if (fix_fields(thd, nullptr)) return true;
   } else {

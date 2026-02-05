@@ -218,7 +218,7 @@ bool Event_db_repository::drop_event(THD &thd, LEX_CSTRING db, LEX_CSTRING name,
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   DBUG_PRINT("enter", ("%s@%s", db.str, name.str));
 
@@ -343,7 +343,7 @@ bool Event_db_repository::update_timing_fields_for_event(
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   assert(thd.security_context()->check_access(SUPER_ACL));
 

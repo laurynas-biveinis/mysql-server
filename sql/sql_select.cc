@@ -578,9 +578,9 @@ bool Sql_cmd_dml::prepare(THD &thd) {
 
   {
     const Prepare_error_tracker tracker(&thd);
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     const Enable_derived_merge_guard derived_merge_guard(
-        &thd, is_show_cmd_using_system_view(thd));
+        thd, is_show_cmd_using_system_view(thd));
 
     if (prepare_inner(thd)) goto err;
     if (needs_explicit_preparation() && result != nullptr) {
@@ -757,7 +757,7 @@ bool Sql_cmd_dml::execute(THD &thd) {
     if (check_privileges(thd)) goto err;
 
     if (m_lazy_result) {
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
       if (result->prepare(thd, *unit->get_unit_column_types(), unit)) goto err;
       m_lazy_result = false;
@@ -1325,7 +1325,7 @@ bool Sql_cmd_dml::check_all_table_privileges(THD &thd) {
     } else {
       // This is a view, set handler for transformation of errors
       Internal_error_handler_holder<View_error_handler, Table_ref> view_handler(
-          &thd, true, tr);
+          thd, true, tr);
       for (Table_ref *t = tr; t->referencing_view; t = t->referencing_view) {
         if (check_single_table_access(thd, want_privilege, t, false))
           return true;
@@ -2163,7 +2163,7 @@ bool Query_block::optimize(THD &thd, bool finalize_access_paths) {
   @todo - skip this if we have table SELECT privileges for all tables
 */
 bool Query_block::check_column_privileges(THD &thd) {
-  const Column_privilege_tracker tracker(&thd, SELECT_ACL);
+  const Column_privilege_tracker tracker(thd, SELECT_ACL);
 
   for (Item *item : visible_fields()) {
     if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,

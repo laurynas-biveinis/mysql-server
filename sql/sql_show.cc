@@ -372,7 +372,7 @@ bool Sql_cmd_show_create_table::execute_inner(THD &thd) {
   LEX *old_lex = thd.lex;
   LEX local_lex;
 
-  const Pushed_lex_guard lex_guard(&thd, &local_lex);
+  const Pushed_lex_guard lex_guard(thd, &local_lex);
 
   LEX *lex = thd.lex;
 
@@ -1150,7 +1150,7 @@ bool mysqld_show_create(THD &thd, Table_ref *table_list) {
     Show_create_error_handler view_error_suppressor(&thd, table_list);
     thd.push_internal_handler(&view_error_suppressor);
 
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     uint counter;
     bool open_error = open_tables(thd, &table_list, &counter,
                                   MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL);

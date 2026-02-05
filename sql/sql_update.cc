@@ -1645,7 +1645,7 @@ bool Sql_cmd_update::prepare_inner(THD &thd) {
     select->make_active_options(SELECT_NO_JOIN_CACHE | SELECT_NO_UNLOCK,
                                 OPTION_BUFFER_RESULT);
 
-    Prepared_stmt_arena_holder ps_holder(&thd);
+    Prepared_stmt_arena_holder ps_holder(thd);
     result = new (thd.mem_root)
         Query_result_update(&select->fields, update_value_list);
     if (result == nullptr) return true; /* purecov: inspected */

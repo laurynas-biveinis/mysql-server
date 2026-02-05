@@ -205,15 +205,15 @@ class Disable_sql_log_bin_guard {
 */
 class Save_and_Restore_binlog_format_state {
  public:
-  explicit Save_and_Restore_binlog_format_state(THD *thd)
-      : m_thd(thd),
-        m_global_binlog_format(thd->variables.binlog_format),
+  explicit Save_and_Restore_binlog_format_state(THD &thd)
+      : m_thd(&thd),
+        m_global_binlog_format(thd.variables.binlog_format),
         m_current_stmt_binlog_format(BINLOG_FORMAT_STMT) {
-    if (thd->is_current_stmt_binlog_format_row())
+    if (thd.is_current_stmt_binlog_format_row())
       m_current_stmt_binlog_format = BINLOG_FORMAT_ROW;
 
-    thd->variables.binlog_format = BINLOG_FORMAT_STMT;
-    thd->clear_current_stmt_binlog_format_row();
+    thd.variables.binlog_format = BINLOG_FORMAT_STMT;
+    thd.clear_current_stmt_binlog_format_row();
   }
 
   ~Save_and_Restore_binlog_format_state() {
@@ -238,8 +238,8 @@ class Save_and_Restore_binlog_format_state {
 */
 class Sql_mode_parse_guard {
  public:
-  explicit Sql_mode_parse_guard(THD *thd)
-      : m_thd(thd), m_old_sql_mode(thd->variables.sql_mode) {
+  explicit Sql_mode_parse_guard(THD &thd)
+      : m_thd(&thd), m_old_sql_mode(thd.variables.sql_mode) {
     /*
       Switch off modes which can prevent normal parsing of expressions:
 
@@ -266,8 +266,8 @@ class Sql_mode_parse_guard {
       ? MODE_NO_AUTO_VALUE_ON_ZERO    affect UPDATEs
       + MODE_NO_BACKSLASH_ESCAPES     affect expression parsing
     */
-    thd->variables.sql_mode &= ~(MODE_PIPES_AS_CONCAT | MODE_ANSI_QUOTES |
-                                 MODE_IGNORE_SPACE | MODE_NO_BACKSLASH_ESCAPES);
+    thd.variables.sql_mode &= ~(MODE_PIPES_AS_CONCAT | MODE_ANSI_QUOTES |
+                                MODE_IGNORE_SPACE | MODE_NO_BACKSLASH_ESCAPES);
   }
 
   ~Sql_mode_parse_guard() { m_thd->variables.sql_mode = m_old_sql_mode; }
@@ -282,9 +282,9 @@ class Sql_mode_parse_guard {
 */
 class Swap_mem_root_guard {
  public:
-  Swap_mem_root_guard(THD *thd, MEM_ROOT *mem_root)
-      : m_thd(thd), m_old_mem_root(thd->mem_root) {
-    thd->mem_root = mem_root;
+  Swap_mem_root_guard(THD &thd, MEM_ROOT *mem_root)
+      : m_thd(&thd), m_old_mem_root(thd.mem_root) {
+    thd.mem_root = mem_root;
   }
 
   ~Swap_mem_root_guard() { m_thd->mem_root = m_old_mem_root; }
@@ -310,9 +310,9 @@ class Internal_error_handler_holder {
   Error_handler m_error_handler;
 
  public:
-  Internal_error_handler_holder(THD *thd, bool activate, Error_handler_arg *arg)
-      : m_thd(thd), m_activate(activate), m_error_handler(arg) {
-    if (activate) thd->push_internal_handler(&m_error_handler);
+  Internal_error_handler_holder(THD &thd, bool activate, Error_handler_arg *arg)
+      : m_thd(&thd), m_activate(activate), m_error_handler(arg) {
+    if (activate) thd.push_internal_handler(&m_error_handler);
   }
 
   ~Internal_error_handler_holder() {
@@ -334,9 +334,9 @@ class Prepared_stmt_arena_holder {
     @param activate_now_if_needed Attempt to activate the persistent arena in
                                   the constructor or not.
   */
-  explicit Prepared_stmt_arena_holder(THD *thd,
+  explicit Prepared_stmt_arena_holder(THD &thd,
                                       bool activate_now_if_needed = true)
-      : m_thd(thd), m_arena(nullptr) {
+      : m_thd(&thd), m_arena(nullptr) {
     if (activate_now_if_needed && !m_thd->stmt_arena->is_regular() &&
         m_thd->mem_root != m_thd->stmt_arena->mem_root) {
       m_thd->swap_query_arena(*m_thd->stmt_arena, &m_backup);
@@ -370,9 +370,9 @@ class Prepared_stmt_arena_holder {
 */
 class Pushed_lex_guard {
  public:
-  Pushed_lex_guard(THD *thd, LEX *new_lex) : m_thd(thd), m_old_lex(thd->lex) {
-    thd->lex = new_lex;
-    lex_start(*thd);
+  Pushed_lex_guard(THD &thd, LEX *new_lex) : m_thd(&thd), m_old_lex(thd.lex) {
+    thd.lex = new_lex;
+    lex_start(thd);
   }
   ~Pushed_lex_guard() {
     // Clean up this statement context and restore the old one:
@@ -392,9 +392,9 @@ class Pushed_lex_guard {
 */
 class Column_privilege_tracker {
  public:
-  Column_privilege_tracker(THD *thd, Access_bitmask privilege)
-      : m_thd(thd), m_saved_privilege(thd->want_privilege) {
-    thd->want_privilege = privilege;
+  Column_privilege_tracker(THD &thd, Access_bitmask privilege)
+      : m_thd(&thd), m_saved_privilege(thd.want_privilege) {
+    thd.want_privilege = privilege;
   }
   ~Column_privilege_tracker() { m_thd->want_privilege = m_saved_privilege; }
 
@@ -409,8 +409,8 @@ class Column_privilege_tracker {
 */
 class Enable_derived_merge_guard {
  public:
-  explicit Enable_derived_merge_guard(THD *thd, bool enable_derived_merge)
-      : m_thd(thd), m_derived_merge(enable_derived_merge) {
+  explicit Enable_derived_merge_guard(THD &thd, bool enable_derived_merge)
+      : m_thd(&thd), m_derived_merge(enable_derived_merge) {
     if (m_derived_merge) {
       m_save_optimizer_switch = m_thd->variables.optimizer_switch;
       m_thd->variables.optimizer_switch |= OPTIMIZER_SWITCH_DERIVED_MERGE;

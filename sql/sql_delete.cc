@@ -839,7 +839,7 @@ bool Sql_cmd_delete::prepare_inner(THD &thd) {
     if (!select->m_table_nest.empty())
       propagate_nullability(&select->m_table_nest, false);
 
-    const Prepared_stmt_arena_holder ps_holder(&thd);
+    const Prepared_stmt_arena_holder ps_holder(thd);
     result = new (thd.mem_root) Query_result_delete;
     if (result == nullptr) return true; /* purecov: inspected */
 

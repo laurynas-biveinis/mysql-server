@@ -967,7 +967,7 @@ bool Query_expression::check_materialized_derived_query_blocks(THD &thd_arg) {
 
     // Set all selected fields to be read:
     // @todo Do not set fields that are not referenced from outer query
-    const Column_privilege_tracker tracker(&thd_arg, SELECT_ACL);
+    const Column_privilege_tracker tracker(thd_arg, SELECT_ACL);
     Mark_field mf(MARK_COLUMNS_READ);
     for (Item *item : sl->fields) {
       if (item->walk(&Item::check_column_privileges, enum_walk::PREFIX,

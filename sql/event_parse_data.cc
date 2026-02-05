@@ -658,7 +658,7 @@ struct Sql_cmd_event : public Sql_cmd_event_base {
         // instead.
         thd.lex->sphead = nullptr;
       }
-      Prepared_stmt_arena_holder ps_arena_holder{&thd};
+      Prepared_stmt_arena_holder ps_arena_holder{thd};
 
       // Event schedule expression cannot contain subqueries or stored function
       // calls.

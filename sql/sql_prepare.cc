@@ -1021,7 +1021,7 @@ static bool mysql_test_set_fields(THD &thd,
   thd.lex->set_using_hypergraph_optimizer(
       thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   while ((var = it++)) {
     if (var->light_check(thd)) return true; /* purecov: inspected */
@@ -1092,7 +1092,7 @@ bool Sql_cmd_create_table::prepare(THD &thd) {
     lex->set_using_hypergraph_optimizer(
         thd.optimizer_switch_flag(OPTIMIZER_SWITCH_HYPERGRAPH_OPTIMIZER));
 
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     Query_result *result = new (thd.mem_root)
         Query_result_create(create_table, &query_block->fields, lex->duplicates,
@@ -1162,7 +1162,7 @@ static bool mysql_test_create_view(THD &thd, Prepared_statement *stmt) {
   lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
 
   {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     res = select_like_stmt_test(thd, nullptr, 0);
     if (res) goto err;

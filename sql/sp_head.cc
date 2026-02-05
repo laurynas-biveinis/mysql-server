@@ -1839,7 +1839,7 @@ bool sp_head::setup_trigger_fields(THD &thd, Table_trigger_field_support *tfs,
 
       if (!need_fix_fields || f->fixed) continue;
 
-      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
       if (f->fix_fields(thd, nullptr)) return true;
     }
@@ -3593,7 +3593,7 @@ void sp_head::add_used_tables_to_table_list(THD &thd,
     This will be fixed by introducing of proper invalidation mechanism
     once new TDC is ready.
   */
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   for (auto *const stab : m_sptabs_sorted) {
     if (stab->temp || stab->lock_type == TL_IGNORE) continue;

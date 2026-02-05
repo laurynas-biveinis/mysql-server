@@ -381,7 +381,7 @@ bool Events::create_event(THD &thd, Event_parse_data *parse_data,
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (Event_db_repository::create_event(thd, parse_data, if_not_exists,
@@ -540,7 +540,7 @@ bool Events::update_event(THD &thd, Event_parse_data *parse_data,
     When we are going out of the function scope, the original binary
     format state will be restored.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   if (Event_db_repository::update_event(thd, parse_data, new_dbname,

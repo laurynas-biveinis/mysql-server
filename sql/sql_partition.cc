@@ -3920,7 +3920,7 @@ bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
 
   thd.variables.character_set_client = system_charset_info;
   // This isn't strictly needed, but here for consistency.
-  const Sql_mode_parse_guard parse_guard(&thd);
+  const Sql_mode_parse_guard parse_guard(thd);
 
   Partition_expr_parser_state parser_state;
   if (parser_state.init(&thd, part_buf, part_info_len)) goto end;

@@ -1339,7 +1339,7 @@ static void BM_BuildInterestingOrders(size_t num_iterations) {
   array<OrderElement, N> grouping;
 
   MEM_ROOT mem_root;
-  Swap_mem_root_guard mem_root_guard(thd, &mem_root);
+  Swap_mem_root_guard mem_root_guard(*thd, &mem_root);
 
   StartBenchmarkTiming();
 

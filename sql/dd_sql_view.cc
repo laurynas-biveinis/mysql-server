@@ -591,7 +591,7 @@ static bool open_views_and_update_metadata(
            order = order->next)
         order->used_alias = nullptr;  /// @see Item::print_for_order()
     }
-    Sql_mode_parse_guard parse_guard(thd);
+    Sql_mode_parse_guard parse_guard(*thd);
     thd->lex->unit->print(
         thd, &view_query,
         static_cast<enum_query_type>(QT_TO_ARGUMENT_CHARSET |

@@ -6931,7 +6931,7 @@ static bool pull_out_semijoin_tables(JOIN *join) {
               ? &sj_nest->embedding->nested_join->m_tables
               : &join->query_block->m_table_nest;
 
-      const Prepared_stmt_arena_holder ps_arena_holder(join->thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(*join->thd);
 
       for (auto child_li = sj_nest->nested_join->m_tables.begin();
            child_li != sj_nest->nested_join->m_tables.end();) {

@@ -801,7 +801,7 @@ static bool sp_binlog_create_routine_stmt(THD &thd, sp_head *sp,
     This statement will be replicated as a statement, even when using
     row-based replication.
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   if (write_bin_log(thd, true, log_query.c_ptr(), log_query.length(),
                     !already_exists))
     return true;
@@ -1035,7 +1035,7 @@ enum_sp_return_code sp_drop_routine(THD &thd, enum_sp_type type,
       This statement will be replicated as a statement, even when using
       row-based replication.
     */
-    const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+    const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
     if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_with_rollback;
@@ -1219,7 +1219,7 @@ bool sp_update_routine(THD &thd, enum_sp_type type, sp_name *name,
       This statement will be replicated as a statement, even when using
       row-based replication.
     */
-    const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+    const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
     if (write_bin_log(thd, true, thd.query().str, thd.query().length, true))
       goto err_report_with_rollback;
@@ -2899,7 +2899,7 @@ Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr) {
     return *it_addr;
   }
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
   const Prepare_error_tracker tracker(&thd);
 
   if ((*it_addr)->fix_fields(thd, it_addr) || (*it_addr)->check_cols(1)) {

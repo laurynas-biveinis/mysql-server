@@ -2681,7 +2681,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
 
       if (table_list->is_view() &&
           !table_list->derived_query_expression()->is_prepared()) {
-        const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+        const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
         if (table_list->resolve_derived(thd, false))
           return true; /* purecov: inspected */
@@ -2750,7 +2750,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   /*
     The lock api is depending on the thd->lex variable which needs to be
@@ -2979,7 +2979,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
@@ -3127,7 +3127,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   List_iterator<LEX_USER> users_it(const_cast<List<LEX_USER> &>(*users));
   List_iterator<LEX_USER> roles_it(const_cast<List<LEX_USER> &>(*roles));
@@ -3350,7 +3350,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   Table_ref tables[ACL_TABLES::LAST_ENTRY];
   List_iterator<LEX_USER> users_it(const_cast<List<LEX_USER> &>(*users));
   bool errors = false;
@@ -3493,7 +3493,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
@@ -5204,7 +5204,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
   if ((ret = open_grant_tables(thd, tables, &transactional_tables)))
     return ret != 1;
 
@@ -5391,7 +5391,7 @@ bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   /* Remove procedure access */
   malloc_unordered_multimap<std::string, unique_ptr_destroy_only<GRANT_NAME>>
@@ -6493,7 +6493,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
     statement based replication and will be reset to the originals
     values when we are out of this function scope
   */
-  const Save_and_Restore_binlog_format_state binlog_format_state(&thd);
+  const Save_and_Restore_binlog_format_state binlog_format_state(thd);
 
   if ((result = open_grant_tables(thd, tables, &transactional_tables)))
     return result != 1;

@@ -2724,7 +2724,7 @@ bool sp_process_definer(THD &thd) {
   */
 
   if (!lex->definer) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     lex->definer = create_default_definer(thd);
 

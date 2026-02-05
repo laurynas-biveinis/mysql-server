@@ -1512,7 +1512,7 @@ static bool fill_dd_partition_from_create_info(
 
       // Turn off ANSI_QUOTES and other SQL modes which affect printing of
       // expressions.
-      Sql_mode_parse_guard parse_guard(&thd);
+      Sql_mode_parse_guard parse_guard(thd);
 
       /*
         Because there are lifetime issues with CREATE TABLE and ALTER TABLE
@@ -1588,7 +1588,7 @@ static bool fill_dd_partition_from_create_info(
       } else {
         // Turn off ANSI_QUOTES and other SQL modes which affect printing of
         // expressions.
-        Sql_mode_parse_guard parse_guard(&thd);
+        Sql_mode_parse_guard parse_guard(thd);
 
         // No point in including schema and table name for identifiers
         // since any columns must be in this table.

@@ -2587,7 +2587,7 @@ void Value_generator::dup_expr_str(MEM_ROOT *root, const char *src,
 
 void Value_generator::print_expr(THD &thd, String *out) {
   out->length(0);
-  const Sql_mode_parse_guard parse_guard(&thd);
+  const Sql_mode_parse_guard parse_guard(thd);
   // Printing db and table name is useless
   auto flags = enum_query_type(QT_NO_DB | QT_NO_TABLE | QT_FORCE_INTRODUCERS);
   if (expr_item != nullptr) {
@@ -4617,7 +4617,7 @@ bool Table_ref::merge_where(THD &thd) {
   */
   derived_where_cond = condition;
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   /*
     Merge WHERE condition with the join condition of the outer join nest
@@ -4645,7 +4645,7 @@ bool Table_ref::create_field_translation(THD &thd) {
 
   assert(!field_translation);
 
-  const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   // Create view fields translation table
   Field_translator *transl = (Field_translator *)thd.stmt_arena->alloc(
@@ -4750,7 +4750,7 @@ bool Table_ref::prepare_check_option(THD &thd, bool is_cascaded) {
   }
 
   if (!check_option_processed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
     if ((with_check || is_cascaded) &&
         merge_join_conditions(thd, this, &check_option))
       return true; /* purecov: inspected */
@@ -4801,7 +4801,7 @@ bool Table_ref::prepare_replace_filter(THD &thd) {
   }
 
   if (!replace_filter_processed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     if (merge_join_conditions(thd, this, &replace_filter))
       return true; /* purecov: inspected */

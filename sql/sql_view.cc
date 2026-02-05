@@ -567,7 +567,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
       If this is an ALTER VIEW then the current user should be set as
       the definer.
     */
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
 
     lex->definer = create_default_definer(thd);
 
@@ -617,7 +617,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
   /* prepare select to resolve all fields */
   lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
   if (!unit->is_prepared()) {
-    Prepared_stmt_arena_holder ps_arena_holder(&thd);
+    Prepared_stmt_arena_holder ps_arena_holder(thd);
     /*
       @todo - the following code is duplicated in mysql_test_create_view.
               ensure that we have a single preparation function for create view.
@@ -977,7 +977,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
   {
     // Turn off ANSI_QUOTES and other SQL modes which affect printing of
     // view definition.
-    Sql_mode_parse_guard parse_guard(&thd);
+    Sql_mode_parse_guard parse_guard(thd);
 
     lex->unit->print(
         &thd, &view_query,
@@ -1183,7 +1183,7 @@ bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref) {
     return true;
   }
 
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   if (view_ref->is_view()) {
     DBUG_PRINT("info",
@@ -1330,7 +1330,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
   */
   view_ref->open_type = OT_BASE_ONLY;
 
-  Prepared_stmt_arena_holder ps_arena_holder(&thd);
+  Prepared_stmt_arena_holder ps_arena_holder(thd);
 
   // A parsed view requires its own LEX object
   auto *const old_lex = thd.lex;
@@ -1394,7 +1394,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
 
   {
     // Switch off modes which can prevent normal parsing of VIEW
-    Sql_mode_parse_guard parse_guard(&thd);
+    Sql_mode_parse_guard parse_guard(thd);
 
     // Do not pollute the current statement
     // with a digest of the view definition
