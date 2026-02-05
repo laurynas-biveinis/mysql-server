@@ -2328,7 +2328,7 @@ static bool clone_execute_query(THD *thd, const char *sql_stmt,
     if (da != nullptr) {
       da->set_overwrite_status(true);
       da->set_error_status(sql_errno, sql_errmsg, sql_state);
-      da->push_warning(thd, sql_errno, sql_state, Sql_condition::SL_ERROR,
+      da->push_warning(*thd, sql_errno, sql_state, Sql_condition::SL_ERROR,
                        sql_errmsg);
       da->set_overwrite_status(false);
     }

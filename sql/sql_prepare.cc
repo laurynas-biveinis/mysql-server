@@ -3197,7 +3197,7 @@ bool Prepared_statement::execute_loop(THD *thd, String *expanded_query,
           Sql_condition for ER_NEED_REPREPARE here.
         */
         Diagnostics_area *da = thd->get_stmt_da();
-        da->push_warning(thd, da->mysql_errno(), da->returned_sqlstate(),
+        da->push_warning(*thd, da->mysql_errno(), da->returned_sqlstate(),
                          Sql_condition::SL_ERROR, da->message_text());
         assert(thd->is_error());
         break;

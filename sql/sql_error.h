@@ -505,7 +505,7 @@ class Diagnostics_area {
 
     @return a pointer to the added SQL-condition.
   */
-  Sql_condition *push_warning(THD *thd, uint mysql_errno,
+  Sql_condition *push_warning(THD &thd, uint mysql_errno,
                               const char *returned_sqlstate,
                               Sql_condition::enum_severity_level severity,
                               const char *message_text);
@@ -570,7 +570,7 @@ class Diagnostics_area {
 
     @return a pointer to the added SQL-condition.
   */
-  Sql_condition *push_warning(THD *thd, const Sql_condition *sql_condition);
+  Sql_condition *push_warning(THD &thd, const Sql_condition *sql_condition);
 
   /**
     Push the given Diagnostics Area on top of the stack.

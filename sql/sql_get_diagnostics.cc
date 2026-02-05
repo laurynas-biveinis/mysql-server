@@ -112,7 +112,7 @@ bool Sql_cmd_get_diagnostics::execute(THD &thd) {
   }
 
   /* Otherwise, just append the new error as a exception condition. */
-  first_da->push_warning(&thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
+  first_da->push_warning(thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
                          message);
 
   /* Appending might have failed. */

@@ -585,7 +585,7 @@ void Diagnostics_area::copy_sql_conditions_from_da(
 
   while ((err = it++)) {
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers.
-    Diagnostics_area::push_warning(&thd, err);
+    Diagnostics_area::push_warning(thd, err);
   }
 }
 
@@ -598,7 +598,7 @@ void Diagnostics_area::copy_non_errors_from_da(THD &thd,
     if (cond->severity() == Sql_condition::SL_ERROR) continue;
 
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers
-    Diagnostics_area::push_warning(&thd, cond);
+    Diagnostics_area::push_warning(thd, cond);
   }
 }
 
@@ -622,7 +622,7 @@ void Diagnostics_area::copy_new_sql_conditions(THD &thd,
         [&](const Sql_condition &preexisting) { return cond == &preexisting; });
 
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers
-    if (is_new) Diagnostics_area::push_warning(&thd, cond);
+    if (is_new) Diagnostics_area::push_warning(thd, cond);
   }
 }
 
@@ -647,12 +647,12 @@ void Diagnostics_area::reserve_number_of_conditions(THD &thd, uint count) {
 }
 
 Sql_condition *Diagnostics_area::push_warning(
-    THD *thd, uint mysql_errno, const char *returned_sqlstate,
+    THD &thd, uint mysql_errno, const char *returned_sqlstate,
     Sql_condition::enum_severity_level severity, const char *message_text) {
   Sql_condition *cond = nullptr;
 
   if (m_allow_unlimited_conditions ||
-      m_conditions_list.elements() < thd->variables.max_error_count) {
+      m_conditions_list.elements() < thd.variables.max_error_count) {
     cond = new (&m_condition_root)
         Sql_condition(&m_condition_root, mysql_errno, returned_sqlstate,
                       severity, message_text);
@@ -664,7 +664,7 @@ Sql_condition *Diagnostics_area::push_warning(
 }
 
 Sql_condition *Diagnostics_area::push_warning(
-    THD *thd, const Sql_condition *sql_condition) {
+    THD &thd, const Sql_condition *sql_condition) {
   Sql_condition *new_condition = push_warning(
       thd, sql_condition->mysql_errno(), sql_condition->returned_sqlstate(),
       sql_condition->severity(), sql_condition->message_text());
@@ -881,7 +881,7 @@ bool mysqld_show_warnings(THD &thd, ulong levels_to_show) {
   }
 
   /* Otherwise, just append the new error as a exception condition. */
-  first_da->push_warning(&thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
+  first_da->push_warning(thd, sql_errno, sqlstate, Sql_condition::SL_ERROR,
                          message);
   return true;
 }

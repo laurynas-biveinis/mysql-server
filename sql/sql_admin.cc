@@ -2392,7 +2392,7 @@ bool Sql_cmd_clone::execute_server(THD &thd) {
 
     da->set_error_status(clone_da.mysql_errno(), clone_da.message_text(),
                          clone_da.returned_sqlstate());
-    da->push_warning(&thd, clone_da.mysql_errno(), clone_da.returned_sqlstate(),
+    da->push_warning(thd, clone_da.mysql_errno(), clone_da.returned_sqlstate(),
                      Sql_condition::SL_ERROR, clone_da.message_text());
     ret = true;
   }

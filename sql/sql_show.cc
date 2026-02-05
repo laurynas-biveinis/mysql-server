@@ -5494,7 +5494,7 @@ bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
   if (tmp_da.is_error()) {
     da->set_error_status(tmp_da.mysql_errno(), tmp_da.message_text(),
                          tmp_da.returned_sqlstate());
-    da->push_warning(&thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
+    da->push_warning(thd, tmp_da.mysql_errno(), tmp_da.returned_sqlstate(),
                      Sql_condition::SL_ERROR, tmp_da.message_text());
   }
 
