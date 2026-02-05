@@ -7642,7 +7642,7 @@ double Table_ref::get_sampling_percentage() const {
 */
 class MaterializedPathCache final {
  public:
-  explicit MaterializedPathCache(THD *thd) : m_ref_paths{thd->mem_root} {}
+  explicit MaterializedPathCache(THD &thd) : m_ref_paths{thd.mem_root} {}
   // No copying.
   MaterializedPathCache(const MaterializedPathCache &) = delete;
   MaterializedPathCache &operator=(const MaterializedPathCache &) = delete;
@@ -7734,7 +7734,7 @@ void Table_ref::AddMaterializedPathToCache(THD &thd,
   assert(is_view_or_derived());
 
   if (m_materialized_path_cache == nullptr) {
-    m_materialized_path_cache = new (thd.mem_root) MaterializedPathCache(&thd);
+    m_materialized_path_cache = new (thd.mem_root) MaterializedPathCache(thd);
   }
 
   m_materialized_path_cache->PutPath(materialize_path, table_path);
