@@ -578,8 +578,8 @@ class Item_exists_subselect : public Item_subselect {
   friend class Query_result_exists_subquery;
 
  protected:
-  bool is_semijoin_candidate(THD *thd) const;
-  bool is_derived_candidate(THD *thd) const;
+  bool is_semijoin_candidate(THD &thd) const;
+  bool is_derived_candidate(THD &thd) const;
 
   /// value of this item (boolean: exists/not-exists)
   bool m_value{false};

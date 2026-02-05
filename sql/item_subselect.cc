@@ -1598,7 +1598,7 @@ bool Item_exists_subselect::transformer(THD &, Item **) {
   return false;
 }
 
-bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
+bool Item_exists_subselect::is_semijoin_candidate(THD &thd) const {
   // Not supported for quantified comparison predicates, only EXISTS and IN
   if (subquery_type() == Item_subselect::ANY_SUBQUERY ||
       subquery_type() == Item_subselect::ALL_SUBQUERY) {
@@ -1622,8 +1622,8 @@ bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
         of (b) (hash antijoin has efficient handling of them).
   */
   const bool cannot_do_antijoin =
-      (thd->lex->m_sql_cmd != nullptr &&  // (a)
-       thd->secondary_engine_optimization() ==
+      (thd.lex->m_sql_cmd != nullptr &&  // (a)
+       thd.secondary_engine_optimization() ==
            Secondary_engine_optimization::SECONDARY) ||
       ((left_expr == nullptr || left_expr->const_item()) &&  // (b)
        (query_expr()->uncacheable & UNCACHEABLE_DEPENDENT) == 0);
@@ -1660,19 +1660,19 @@ bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
       15. OFFSET starts from the first row and LIMIT is not 0.
   */
   SecondaryEngineFlags engine_flags = 0;
-  if (const auto *secondary_engine = SecondaryEngineHandlerton(*thd);
+  if (const auto *secondary_engine = SecondaryEngineHandlerton(thd);
       secondary_engine != nullptr) {
     engine_flags = secondary_engine->secondary_engine_flags;
   }
-  if (inner->semijoin_enabled(*thd) &&                             // 1
+  if (inner->semijoin_enabled(thd) &&                              // 1
       inner->is_simple_query_block() &&                            // 2
       !inner->is_grouped() && !inner->with_sum_func &&             // 3
       inner->having_cond() == nullptr &&                           // 4
       !inner->has_windows() &&                                     // 5
       (outer->resolve_place == Query_block::RESOLVE_CONDITION ||   // 6a
        (outer->resolve_place == Query_block::RESOLVE_JOIN_NEST &&  // 6a
-        (!thd->lex->using_hypergraph_optimizer() ||
-         (thd->secondary_engine_optimization() ==
+        (!thd.lex->using_hypergraph_optimizer() ||
+         (thd.secondary_engine_optimization() ==
               Secondary_engine_optimization::SECONDARY &&
           !Overlaps(
               engine_flags,
@@ -1694,14 +1694,14 @@ bool Item_exists_subselect::is_semijoin_candidate(THD *thd) const {
   return false;
 }
 
-bool Item_exists_subselect::is_derived_candidate(THD *thd) const {
+bool Item_exists_subselect::is_derived_candidate(THD &thd) const {
   Query_block *inner = query_expr()->first_query_block();
   Query_block *outer = query_expr()->outer_query_block();
 
   const bool derived_transform_enabled =
-      thd->optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
-      (thd->lex->m_sql_cmd != nullptr &&
-       thd->secondary_engine_optimization() ==
+      thd.optimizer_switch_flag(OPTIMIZER_SWITCH_SUBQUERY_TO_DERIVED) ||
+      (thd.lex->m_sql_cmd != nullptr &&
+       thd.secondary_engine_optimization() ==
            Secondary_engine_optimization::SECONDARY);
 
   const bool aggregated = inner->is_grouped() || inner->with_sum_func ||
@@ -1762,7 +1762,7 @@ bool Item_exists_subselect::is_derived_candidate(THD *thd) const {
       !(left_expr != nullptr &&                                        //  9
         left_expr->type() == Item::SUBQUERY_ITEM &&                    //  9
         left_expr->cols() > 1) &&                                      //  9
-      !thd->lex->m_subquery_to_derived_is_impossible) {                // 10
+      !thd.lex->m_subquery_to_derived_is_impossible) {                 // 10
     return true;
   }
   /*
@@ -1808,7 +1808,7 @@ bool Item_exists_subselect::is_derived_candidate(THD *thd) const {
       !left_expr->is_non_deterministic() &&                          //  8
       !(left_expr->type() == Item::SUBQUERY_ITEM &&                  //  9
         left_expr->cols() > 1) &&                                    //  9
-      !thd->lex->m_subquery_to_derived_is_impossible) {              // 10
+      !thd.lex->m_subquery_to_derived_is_impossible) {               // 10
     return true;
   }
 
@@ -2890,14 +2890,14 @@ bool Item_exists_subselect::fix_fields(THD &thd, Item **ref) {
 
   assert(strategy == Subquery_strategy::UNSPECIFIED);
 
-  if (is_semijoin_candidate(&thd)) {
+  if (is_semijoin_candidate(thd)) {
     // Notify in the subquery predicate where it belongs in the query graph
     embedding_join_nest = outer->resolve_nest;
 
     // Register the subquery for further processing in flatten_subqueries()
     strategy = Subquery_strategy::CANDIDATE_FOR_SEMIJOIN;
     outer->add_subquery_transform_candidate(this);
-  } else if (is_derived_candidate(&thd)) {
+  } else if (is_derived_candidate(thd)) {
     assert(outer->resolve_nest == nullptr);
     // Register the subquery for further processing in flatten_subqueries()
     outer->add_subquery_transform_candidate(this);
