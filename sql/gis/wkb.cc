@@ -442,7 +442,7 @@ bool parse_geometry(THD &thd, const char *func_name, const String *str,
     return true;
   }
 
-  Srs_fetcher fetcher(&thd);
+  Srs_fetcher fetcher(thd);
   *srs = nullptr;
   if (srid != 0 && fetcher.acquire(srid, srs)) return true;
 

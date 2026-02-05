@@ -6896,7 +6896,7 @@ String *Item_sum_collect::val_str(String *str) {
   auto releaser = std::make_unique<dd::cache::Dictionary_client::Auto_releaser>(
       current_thd->dd_client());
   if (srid.has_value() && srid.value() != 0) {
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     if (fetcher.acquire(srid.value(), &srs)) {
       return error_str();
     }
@@ -6937,7 +6937,7 @@ void Item_sum_collect::store_result_field() {
         std::make_unique<dd::cache::Dictionary_client::Auto_releaser>(
             current_thd->dd_client());
     if (srid.has_value() && srid.value() != 0) {
-      if (Srs_fetcher(current_thd).acquire(srid.value(), &srs) ||
+      if (Srs_fetcher(*current_thd).acquire(srid.value(), &srs) ||
           srs == nullptr) {
         // We may end up here in two cases:
         //

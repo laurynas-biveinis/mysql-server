@@ -243,7 +243,7 @@ static bool verify_cartesian_srs(const Geometry *g, const char *func_name) {
     auto &thd = *current_thd;
     std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
         new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-    Srs_fetcher fetcher(&thd);
+    Srs_fetcher fetcher(thd);
     const dd::Spatial_reference_system *srs = nullptr;
     if (fetcher.acquire(g->get_srid(), &srs))
       return true;  // Error has already been flagged.
@@ -278,7 +278,7 @@ static bool verify_srid_is_defined(gis::srid_t srid) {
     auto &thd = *current_thd;
     std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
         new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-    Srs_fetcher fetcher(&thd);
+    Srs_fetcher fetcher(thd);
     bool srs_exists = false;
     if (Srs_fetcher::srs_exists(thd, srid, &srs_exists))
       return true;  // Error has already been flagged.
@@ -455,7 +455,7 @@ String *Item_func_geometry_from_text::val_str(String *str) {
       new dd::cache::Dictionary_client::Auto_releaser(
           current_thd->dd_client()));
   if (srid != 0) {
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     if (fetcher.acquire(srid, &srs)) {
       return error_str();
     }
@@ -690,7 +690,7 @@ String *Item_func_geometry_from_wkb::val_str(String *str) {
           current_thd->dd_client()));
 
   if (srid != 0) {
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     if (fetcher.acquire(srid, &srs)) {
       return error_str();
     }
@@ -985,7 +985,7 @@ String *Item_func_geomfromgeojson::val_str(String *buf) {
     if (m_srid_found_in_document == 0) {
       write_at_position(0, static_cast<uint32>(m_srid_found_in_document), buf);
     } else {
-      Srs_fetcher fetcher(current_thd);
+      Srs_fetcher fetcher(*current_thd);
       const dd::Spatial_reference_system *srs = nullptr;
       std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
           new dd::cache::Dictionary_client ::Auto_releaser(
@@ -1111,7 +1111,7 @@ bool Item_func_geomfromgeojson::parse_object(const Json_object *object,
         m_user_provided_srid ? m_user_srid : m_srid_found_in_document;
 
     if (srid != 0) {
-      Srs_fetcher fetcher(current_thd);
+      Srs_fetcher fetcher(*current_thd);
       const dd::Spatial_reference_system *srs = nullptr;
       std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
           new dd::cache::Dictionary_client ::Auto_releaser(
@@ -2619,7 +2619,7 @@ bool Item_func_geohash::fill_and_check_fields() {
       auto &thd = *current_thd;
       std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
           new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-      Srs_fetcher fetcher(&thd);
+      Srs_fetcher fetcher(thd);
       const dd::Spatial_reference_system *srs = nullptr;
       if (fetcher.acquire(geom->get_srid(), &srs))
         return true;  // Error has already been flagged.
@@ -3183,7 +3183,7 @@ String *Item_func_as_wkt::val_str_ascii(String *str) {
     auto &thd = *current_thd;
     std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
         new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-    Srs_fetcher fetcher(&thd);
+    Srs_fetcher fetcher(thd);
     const dd::Spatial_reference_system *srs = nullptr;
     if (fetcher.acquire(g->get_srid(), &srs)) return error_str();
 
@@ -3302,7 +3302,7 @@ String *Item_func_as_wkb::val_str(String *str) {
     std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
         new dd::cache::Dictionary_client::Auto_releaser(
             current_thd->dd_client()));
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     const dd::Spatial_reference_system *srs = nullptr;
     if (fetcher.acquire(g->get_srid(), &srs)) return error_str();
 
@@ -3469,7 +3469,7 @@ String *Item_func_make_envelope::val_str(String *str) {
     auto &thd = *current_thd;
     std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
         new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-    Srs_fetcher fetcher(&thd);
+    Srs_fetcher fetcher(thd);
     const dd::Spatial_reference_system *srs = nullptr;
     if (fetcher.acquire(geom1->get_srid(), &srs))
       return error_str();  // Error has already been flagged.
@@ -6061,7 +6061,7 @@ String *Item_func_st_transform::val_str(String *str) {
   }
 
   const dd::Spatial_reference_system *target_srs = nullptr;
-  Srs_fetcher fetcher(current_thd);
+  Srs_fetcher fetcher(*current_thd);
   if (fetcher.acquire(target_srid, &target_srs)) {
     return error_str(); /* purecov: inspected */
   }

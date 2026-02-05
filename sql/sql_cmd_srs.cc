@@ -184,7 +184,7 @@ bool Sql_cmd_create_srs::execute(THD &thd) {
   auto rollback_guard = create_scope_guard([&thd]() {
     if (rollback(thd)) assert(false); /* purecov: deadcode */
   });
-  Srs_fetcher fetcher(&thd);
+  Srs_fetcher fetcher(thd);
   dd::Spatial_reference_system *srs = nullptr;
   if (fetcher.acquire_for_modification(m_srid, &srs))
     return true; /* purecov: inspected */
@@ -259,7 +259,7 @@ bool Sql_cmd_drop_srs::execute(THD &thd) {
   auto rollback_guard = create_scope_guard([&thd]() {
     if (rollback(thd)) assert(false); /* purecov: deadcode */
   });
-  Srs_fetcher fetcher(&thd);
+  Srs_fetcher fetcher(thd);
   dd::Spatial_reference_system *srs = nullptr;
   if (fetcher.acquire_for_modification(m_srid, &srs))
     return true; /* purecov: inspected */

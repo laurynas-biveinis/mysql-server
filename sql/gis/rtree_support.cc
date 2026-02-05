@@ -61,7 +61,7 @@ dd::Spatial_reference_system *fetch_srs(gis::srid_t srid) {
   const dd::Spatial_reference_system *srs = nullptr;
   dd::cache::Dictionary_client::Auto_releaser m_releaser(
       current_thd->dd_client());
-  Srs_fetcher fetcher(current_thd);
+  Srs_fetcher fetcher(*current_thd);
   if (srid != 0 && fetcher.acquire(srid, &srs)) return nullptr;
 
   if (srs)

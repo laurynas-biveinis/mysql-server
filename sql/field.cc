@@ -7169,7 +7169,7 @@ size_t Field_blob::get_key_image(uchar *buff, size_t length,
     const dd::Spatial_reference_system *srs = nullptr;
     const dd::cache::Dictionary_client::Auto_releaser m_releaser(
         current_thd->dd_client());
-    Srs_fetcher fetcher(current_thd);
+    Srs_fetcher fetcher(*current_thd);
     if (srid != 0) fetcher.acquire(srid, &srs);
     if (get_mbr_from_store(srs, blob, blob_length, 2,
                            pointer_cast<double *>(buff), &srid)) {

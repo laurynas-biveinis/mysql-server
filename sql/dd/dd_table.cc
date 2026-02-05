@@ -2062,7 +2062,7 @@ static bool engine_supports_provided_srs_id(THD &thd, const dd::Table &table,
   if (!(handler->ha_table_flags() & HA_SUPPORTS_GEOGRAPHIC_GEOMETRY_COLUMN)) {
     for (const auto *col : table.columns()) {
       if (col->srs_id().has_value() && col->srs_id() != 0) {
-        Srs_fetcher fetcher(&thd);
+        Srs_fetcher fetcher(thd);
         const dd::Spatial_reference_system *srs = nullptr;
         dd::cache::Dictionary_client::Auto_releaser m_releaser(
             thd.dd_client());

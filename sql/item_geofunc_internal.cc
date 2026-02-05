@@ -102,7 +102,7 @@ bool Srs_fetcher::srs_exists(THD &thd, gis::srid_t srid, bool *exists) {
   assert(exists);
   std::unique_ptr<dd::cache::Dictionary_client::Auto_releaser> releaser(
       new dd::cache::Dictionary_client::Auto_releaser(thd.dd_client()));
-  Srs_fetcher fetcher(&thd);
+  Srs_fetcher fetcher(thd);
   const dd::Spatial_reference_system *srs = nullptr;
   if (fetcher.acquire(srid, &srs)) return true; /* purecov: inspected */
   *exists = (srs != nullptr);
