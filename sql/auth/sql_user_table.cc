@@ -956,9 +956,8 @@ table_error:
   @retval true   a compatibility mode is required
   @retval false  a compatibility mode is not required
 */
-inline bool compatibility_mode(const THD *thd, uint32_t fix_version) {
-  assert(thd);
-  return (thd->variables.original_server_version < fix_version);
+inline bool compatibility_mode(const THD &thd, uint32_t fix_version) {
+  return (thd.variables.original_server_version < fix_version);
 }
 
 /**
@@ -997,7 +996,7 @@ int replace_db_table(THD &thd, TABLE *table, const char *db,
    * to Mysql 8.3) modifies behavior. To be removed with the next
    * major release.
    */
-  if (compatibility_mode(&thd, 80300))
+  if (compatibility_mode(thd, 80300))
     return compatibility_replace_db_table(thd, table, db, combo, rights,
                                           revoke_grant);
 
@@ -1377,7 +1376,7 @@ int replace_column_table(THD &thd, GRANT_TABLE *g_t, TABLE *table,
          * Mysql 8.3) modifies behavior. To be removed with the next
          * major release.
          */
-        if (!compatibility_mode(&thd, 80300)) {
+        if (!compatibility_mode(thd, 80300)) {
           if ((old_column_rights | column_rights) != old_column_rights &&
               report_missing_user_grant_message(thd, true, combo.user.str,
                                                 combo.host.str, table_name,
@@ -1748,7 +1747,7 @@ int replace_table_table(THD &thd, GRANT_TABLE *grant_table,
    * to Mysql 8.3) modifies behavior. To be removed with the next
    * major release.
    */
-  if (compatibility_mode(&thd, 80300))
+  if (compatibility_mode(thd, 80300))
     return compatibility_replace_table_table(
         thd, grant_table, deleted_grant_table, table, combo, db, table_name,
         rights, col_rights, revoke_grant);
@@ -1993,7 +1992,7 @@ int replace_routine_table(THD &thd, GRANT_NAME *grant_name, TABLE *table,
        * support, needed as fix of Bug#34063709 (pushed to Mysql 8.3)
        * modifies behavior. To be removed with the next major release.
        */
-      if (!compatibility_mode(&thd, 80300)) {
+      if (!compatibility_mode(thd, 80300)) {
         if (!all_current_privileges &&
             (old_rights | store_proc_rights) != old_rights &&
             report_missing_user_grant_message(thd, true, combo.user.str,
