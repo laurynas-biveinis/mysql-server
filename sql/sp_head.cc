@@ -2109,7 +2109,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
     Switch query context. This has to be done early as this is sometimes
     allocated through sql_alloc
   */
-  saved_creation_ctx = m_creation_ctx->set_n_backup(&thd);
+  saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
 
   /*
     We have to save/restore this info when we are changing call level to
@@ -2301,7 +2301,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
 #endif
 
   // Restore query context.
-  m_creation_ctx->restore_env(&thd, saved_creation_ctx);
+  m_creation_ctx->restore_env(thd, saved_creation_ctx);
 
   // Restore arena.
   thd.swap_query_arena(backup_arena, &execute_arena);
@@ -2542,7 +2542,7 @@ bool sp_head::execute_external_routine(THD &thd) {
     Use context used at routine creation time. Context sets client charset,
     connection charset, database charset and collation.
   */
-  auto *const saved_creation_ctx = m_creation_ctx->set_n_backup(&thd);
+  auto *const saved_creation_ctx = m_creation_ctx->set_n_backup(thd);
 
   // For each SQL statements, new unique query id is used. So save query id to
   // restore query id of a routine.
@@ -2570,7 +2570,7 @@ bool sp_head::execute_external_routine(THD &thd) {
   thd.set_query_id(old_query_id);
 
   // Restore context.
-  m_creation_ctx->restore_env(&thd, saved_creation_ctx);
+  m_creation_ctx->restore_env(thd, saved_creation_ctx);
 
   m_flags &= ~IS_INVOKED;
 
@@ -3795,7 +3795,7 @@ Stored_program_creation_ctx::Stored_program_creation_ctx(THD *thd)
     : Default_object_creation_ctx(thd),
       m_db_cl(thd->variables.collation_database) {}
 
-void Stored_program_creation_ctx::change_env(THD *thd) const {
-  thd->variables.collation_database = m_db_cl;
+void Stored_program_creation_ctx::change_env(THD &thd) const {
+  thd.variables.collation_database = m_db_cl;
   Default_object_creation_ctx::change_env(thd);
 }

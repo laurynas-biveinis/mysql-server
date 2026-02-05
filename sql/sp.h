@@ -156,7 +156,7 @@ class Stored_routine_creation_ctx : public Stored_program_creation_ctx {
   Stored_program_creation_ctx *clone(MEM_ROOT *mem_root) override;
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *thd) const override;
+  Object_creation_ctx *create_backup_ctx(THD &thd) const override;
   void delete_backup_ctx() override;
 
  private:

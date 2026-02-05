@@ -106,7 +106,7 @@ class Stored_program_creation_ctx : public Default_object_creation_ctx {
       : Default_object_creation_ctx(client_cs, connection_cl), m_db_cl(db_cl) {}
 
  protected:
-  void change_env(THD *thd) const override;
+  void change_env(THD &thd) const override;
 
  protected:
   /**

@@ -212,16 +212,16 @@ enum class Ident_name_check { OK, WRONG, TOO_LONG };
 
 class Object_creation_ctx {
  public:
-  Object_creation_ctx *set_n_backup(THD *thd);
+  Object_creation_ctx *set_n_backup(THD &thd);
 
-  void restore_env(THD *thd, Object_creation_ctx *backup_ctx);
+  void restore_env(THD &thd, Object_creation_ctx *backup_ctx);
 
  protected:
   Object_creation_ctx() = default;
-  virtual Object_creation_ctx *create_backup_ctx(THD *thd) const = 0;
+  virtual Object_creation_ctx *create_backup_ctx(THD &thd) const = 0;
   virtual void delete_backup_ctx() = 0;
 
-  virtual void change_env(THD *thd) const = 0;
+  virtual void change_env(THD &thd) const = 0;
 
  public:
   virtual ~Object_creation_ctx() = default;
@@ -247,10 +247,10 @@ class Default_object_creation_ctx : public Object_creation_ctx {
                               const CHARSET_INFO *connection_cl);
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *thd) const override;
+  Object_creation_ctx *create_backup_ctx(THD &thd) const override;
   void delete_backup_ctx() override;
 
-  void change_env(THD *thd) const override;
+  void change_env(THD &thd) const override;
 
  protected:
   /**

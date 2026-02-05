@@ -7177,7 +7177,7 @@ bool parse_sql(THD &thd, Parser_state *parser_state,
 
   Object_creation_ctx *backup_ctx = nullptr;
 
-  if (creation_ctx) backup_ctx = creation_ctx->set_n_backup(&thd);
+  if (creation_ctx) backup_ctx = creation_ctx->set_n_backup(thd);
 
   /* Set parser state. */
 
@@ -7314,7 +7314,7 @@ bool parse_sql(THD &thd, Parser_state *parser_state,
 
   /* Restore creation context. */
 
-  if (creation_ctx) creation_ctx->restore_env(&thd, backup_ctx);
+  if (creation_ctx) creation_ctx->restore_env(thd, backup_ctx);
 
   /* That's it. */
 

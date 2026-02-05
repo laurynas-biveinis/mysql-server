@@ -181,7 +181,7 @@ inline bool is_system_table_name(const char *name, size_t length);
   Object_creation_ctx implementation.
 **************************************************************************/
 
-Object_creation_ctx *Object_creation_ctx::set_n_backup(THD *thd) {
+Object_creation_ctx *Object_creation_ctx::set_n_backup(THD &thd) {
   Object_creation_ctx *backup_ctx;
   DBUG_TRACE;
 
@@ -191,7 +191,7 @@ Object_creation_ctx *Object_creation_ctx::set_n_backup(THD *thd) {
   return backup_ctx;
 }
 
-void Object_creation_ctx::restore_env(THD *thd,
+void Object_creation_ctx::restore_env(THD &thd,
                                       Object_creation_ctx *backup_ctx) {
   if (!backup_ctx) return;
 
@@ -212,17 +212,17 @@ Default_object_creation_ctx::Default_object_creation_ctx(
     : m_client_cs(client_cs), m_connection_cl(connection_cl) {}
 
 Object_creation_ctx *Default_object_creation_ctx::create_backup_ctx(
-    THD *thd) const {
-  return new Default_object_creation_ctx(thd);
+    THD &thd) const {
+  return new Default_object_creation_ctx(&thd);
 }
 
 void Default_object_creation_ctx::delete_backup_ctx() { delete this; }
 
-void Default_object_creation_ctx::change_env(THD *thd) const {
-  thd->variables.character_set_client = m_client_cs;
-  thd->variables.collation_connection = m_connection_cl;
+void Default_object_creation_ctx::change_env(THD &thd) const {
+  thd.variables.character_set_client = m_client_cs;
+  thd.variables.collation_connection = m_connection_cl;
 
-  thd->update_charset();
+  thd.update_charset();
 }
 
 /**************************************************************************

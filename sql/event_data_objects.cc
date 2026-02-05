@@ -127,7 +127,7 @@ class Event_creation_ctx : public Stored_program_creation_ctx {
   }
 
  protected:
-  Object_creation_ctx *create_backup_ctx(THD *) const override {
+  Object_creation_ctx *create_backup_ctx(THD &) const override {
     /*
       We can avoid usual backup/restore employed in stored programs since we
       know that this is a top level statement and the worker thread is
