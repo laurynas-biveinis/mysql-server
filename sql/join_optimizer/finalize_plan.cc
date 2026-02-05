@@ -805,7 +805,7 @@ void FinalizeSortPaths(THD &thd, AccessPath *root_path, JOIN *join) {
         if (path->type == AccessPath::SORT) {
           assert(path->sort().filesort == nullptr);
           path->sort().filesort = new (thd.mem_root) Filesort(
-              &thd, CollectTables(thd, path),
+              thd, CollectTables(thd, path),
               /*keep_buffers=*/false, path->sort().order, path->sort().limit,
               path->sort().remove_duplicates, path->sort().force_sort_rowids,
               path->sort().unwrap_rollup);

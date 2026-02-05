@@ -3346,7 +3346,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
         // correct items from order_arg.
         const Switch_ref_item_slice slice_switch(this, qep_tab->ref_item_slice);
         dup_filesort = new (thd->mem_root) Filesort(
-            thd, {qep_tab->table()}, /*keep_buffers=*/false, order,
+            *thd, {qep_tab->table()}, /*keep_buffers=*/false, order,
             HA_POS_ERROR, /*remove_duplicates=*/true, force_sort_rowids,
             /*unwrap_rollup=*/false);
         dup_filesort_order = order;
@@ -3356,7 +3356,7 @@ AccessPath *JOIN::create_root_access_path_for_join() {
           // reuse its Filesort object, as it would get the wrong slice and
           // potentially addon fields. Create a new one.
           filesort = new (thd->mem_root) Filesort(
-              thd, {qep_tab->table()}, /*keep_buffers=*/false, desired_order,
+              *thd, {qep_tab->table()}, /*keep_buffers=*/false, desired_order,
               HA_POS_ERROR, /*remove_duplicates=*/false, force_sort_rowids,
               /*unwrap_rollup=*/false);
           filesort_order = desired_order;

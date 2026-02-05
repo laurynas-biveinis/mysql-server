@@ -74,7 +74,7 @@ class Filesort {
   // TODO(sgunders): Change tables to a table_map; however, currently
   // some semijoin tables are missing from query_block->leaf_tables,
   // so we can't do that yet.
-  Filesort(THD *thd, Mem_root_array<TABLE *> tables, bool keep_buffers,
+  Filesort(THD &thd, Mem_root_array<TABLE *> tables, bool keep_buffers,
            ORDER *order, ha_rows limit_arg, bool remove_duplicates,
            bool force_sort_rowids, bool unwrap_rollup);
 
