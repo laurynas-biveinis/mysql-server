@@ -1403,7 +1403,7 @@ class Item_func_roles_graphml final : public Item_func_sysconst {
   }
 
  protected:
-  bool calculate_graphml(THD *thd);
+  bool calculate_graphml(THD &thd);
   /**
     @brief Cache for the result value
 
