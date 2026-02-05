@@ -3194,7 +3194,7 @@ bool Query_result_create::send_eof(THD &thd) {
   }
 
   {
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
 
     /*
       We can rollback target table creation by dropping it even for SEs which

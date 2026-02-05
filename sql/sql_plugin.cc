@@ -2440,7 +2440,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
       mysql_rwlock_unlock(&LOCK_system_variables_hash);
 
       if (!error && store_infoschema_metadata) {
-        Uncommitted_tables_guard uncommitted_tables(&thd);
+        Uncommitted_tables_guard uncommitted_tables(thd);
         error = update_referencing_views_metadata(
             &thd, INFORMATION_SCHEMA_NAME.str, tmp->name.str, false,
             &uncommitted_tables);
@@ -2665,7 +2665,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
     assert(!error || thd.is_error());
 
     if (!error) {
-      Uncommitted_tables_guard uncommitted_tables(&thd);
+      Uncommitted_tables_guard uncommitted_tables(thd);
       error = update_referencing_views_metadata(
           &thd, INFORMATION_SCHEMA_NAME.str, orig_plugin_name.c_str(), false,
           &uncommitted_tables);

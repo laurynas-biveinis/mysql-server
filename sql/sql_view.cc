@@ -726,7 +726,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     tdc_remove_table(thd, TDC_RT_REMOVE_ALL, view->db, view->table_name, false);
 
     // Update metadata of views referencing "view".
-    Uncommitted_tables_guard uncommited_tables(&thd);
+    Uncommitted_tables_guard uncommited_tables(thd);
     uncommited_tables.add_table(view);
     if ((res = update_referencing_views_metadata(&thd, view, false,
                                                  &uncommited_tables)))
@@ -1963,7 +1963,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
     Auth_id definer(vw->definer_user().c_str(), vw->definer_host().c_str());
     if (sctx->can_operate_with(definer, consts::system_user, true)) return true;
 
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
     /*
       For a view, there is a TABLE_SHARE object, but its
       ref_count never goes above 1. Remove it from the table

@@ -11165,7 +11165,7 @@ bool mysql_create_table(THD &thd, Table_ref *create_table,
 
     // Update view metadata.
     if (!result) {
-      Uncommitted_tables_guard uncommitted_tables(&thd);
+      Uncommitted_tables_guard uncommitted_tables(thd);
 
       if (!create_table->table && !create_table->is_view())
         uncommitted_tables.add_table(create_table);
@@ -12082,7 +12082,7 @@ bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
       invalidation happens before commit.
     */
     {
-      Uncommitted_tables_guard uncommitted_tables(&thd);
+      Uncommitted_tables_guard uncommitted_tables(thd);
 
       if (!table->table && !table->is_view())
         uncommitted_tables.add_table(table);
@@ -14810,7 +14810,7 @@ static bool mysql_inplace_alter_table(
     goto cleanup2;
 
   {
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
 
     uncommitted_tables.add_table(table_list);
 
@@ -16905,7 +16905,7 @@ static bool simple_rename_or_index_change(
 
     // Update referencing views metadata.
     if (!error) {
-      Uncommitted_tables_guard uncommitted_tables(&thd);
+      Uncommitted_tables_guard uncommitted_tables(thd);
 
       error = update_referencing_views_metadata(
           &thd, table_list, alter_ctx->new_db, alter_ctx->new_alias, !atomic_ddl,
@@ -19131,7 +19131,7 @@ end_inplace_noop:
     goto err_with_mdl;
 
   if (!is_noop) {
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
 
     uncommitted_tables.add_table(table_list);
 

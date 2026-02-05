@@ -368,7 +368,7 @@ bool mysql_rename_tables(THD &thd, Table_ref *table_list) {
   }
 
   if (!error) {
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
 
     for (ren_table = table_list; ren_table;
          ren_table = ren_table->next_local->next_local) {

@@ -327,7 +327,7 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
 
   View_metadata_update_ctx vw_update_ctx(thd, false);
   // Guard for uncommitted tables while updating views column metadata.
-  Uncommitted_tables_guard uncommitted_tables(thd);
+  Uncommitted_tables_guard uncommitted_tables(*thd);
 
   return store_plugin_metadata(*thd, plugin, ctx) ||
          update_referencing_views_metadata(
@@ -404,7 +404,7 @@ bool update_plugins_I_S_metadata(THD &thd) {
     {
       View_metadata_update_ctx vw_update_ctx(&thd, true);
       // Guard for uncommitted tables while updating views column metadata.
-      Uncommitted_tables_guard uncommitted_tables(&thd);
+      Uncommitted_tables_guard uncommitted_tables(thd);
 
       if (update_referencing_views_metadata(&thd, INFORMATION_SCHEMA_NAME.str,
                                             view->name().c_str(), false,
@@ -552,7 +552,7 @@ bool update_server_I_S_metadata(THD &thd) {
       {
         View_metadata_update_ctx vw_update_ctx(&thd, true);
         // Guard for uncommitted tables while updating views column metadata.
-        Uncommitted_tables_guard uncommitted_tables(&thd);
+        Uncommitted_tables_guard uncommitted_tables(thd);
 
         error = update_referencing_views_metadata(
             &thd, INFORMATION_SCHEMA_NAME.str, view->name().c_str(), false,
@@ -621,7 +621,7 @@ bool store_server_I_S_metadata(THD &thd) {
   {
     View_metadata_update_ctx vw_update_ctx(&thd, false);
     // Guard for uncommitted tables while updating views column metadata.
-    Uncommitted_tables_guard uncommitted_tables(&thd);
+    Uncommitted_tables_guard uncommitted_tables(thd);
 
     for (; schema_tables->table_name && !error; schema_tables++) {
       error = store_in_dd(thd, &ctx, schema_tables, UNKNOWN_PLUGIN_VERSION);
