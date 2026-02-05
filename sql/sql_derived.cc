@@ -281,10 +281,10 @@ bool Table_ref::resolve_derived(THD &thd, bool apply_semijoin) {
   */
   class Context_handler {
    public:
-    Context_handler(THD *thd)
-        : m_thd(thd),
-          m_deny_window_func_saved(thd->lex->m_deny_window_func),
-          m_derived_tables_processing_saved(thd->derived_tables_processing) {
+    Context_handler(THD &thd)
+        : m_thd(&thd),
+          m_deny_window_func_saved(thd.lex->m_deny_window_func),
+          m_derived_tables_processing_saved(thd.derived_tables_processing) {
       /*
         Window functions are allowed; they're aggregated in the derived
         table's definition.
@@ -317,7 +317,7 @@ bool Table_ref::resolve_derived(THD &thd, bool apply_semijoin) {
   if (is_derived() && derived->m_lateral_deps)
     query_block->end_lateral_table = this;
 
-  const Context_handler ctx_handler(&thd);
+  const Context_handler ctx_handler(thd);
 
 #ifndef NDEBUG    // CTEs, derived tables can have outer references
   if (is_view())  // but views cannot.
