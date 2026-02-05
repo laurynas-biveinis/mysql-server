@@ -77,7 +77,7 @@ TEST_F(ConnectJoinTest, SemiJoin) {
   // This will set up the access paths.
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/2, join->qep_tab, m_thd,
+      /*last_idx=*/2, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -137,7 +137,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithInnerJoin) {
   // Create access paths now.
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -248,7 +248,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithMultiEqual) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -389,7 +389,7 @@ TEST_F(ConnectJoinTest, OuterJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -479,7 +479,7 @@ TEST_F(ConnectJoinTest, OuterJoinInSemiJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -600,7 +600,7 @@ TEST_F(ConnectJoinTest, SemiJoinInOuterJoin) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/3, join->qep_tab, m_thd,
+      /*last_idx=*/3, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);
@@ -712,7 +712,7 @@ TEST_F(ConnectJoinTest, SemiJoinWithNotEqual) {
 
   AccessPath *root = ConnectJoins(
       /*upper_first_idx=*/NO_PLAN_IDX, /*first_idx=*/0,
-      /*last_idx=*/4, join->qep_tab, m_thd,
+      /*last_idx=*/4, join->qep_tab, *m_thd,
       /*calling_context=*/TOP_LEVEL, /*pending_conditions=*/nullptr,
       &pending_invalidators, /*pending_join_conditions=*/nullptr,
       &unhandled_duplicates, &conditions_depend_on_outer_tables);

@@ -595,7 +595,7 @@ inline unique_ptr_destroy_only<RowIterator> init_table_iterator(
 }
 
 AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
-                         plan_idx last_idx, QEP_TAB *qep_tabs, THD *thd,
+                         plan_idx last_idx, QEP_TAB *qep_tabs, THD &thd,
                          CallingContext calling_context,
                          std::vector<PendingCondition> *pending_conditions,
                          std::vector<PendingInvalidator> *pending_invalidators,
