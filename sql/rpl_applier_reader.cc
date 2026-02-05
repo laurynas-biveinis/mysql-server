@@ -455,7 +455,7 @@ bool Rpl_applier_reader::purge_applied_logs() {
   if (!relay_log_purge) return false;
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{current_thd};
+  Shared_backup_lock_guard backup_lock{*current_thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;

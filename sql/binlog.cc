@@ -3235,7 +3235,7 @@ bool purge_source_logs_to_file(THD &thd, const char *to_log) {
   if (is_invalid) return purge_error_message(thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{&thd};
+  Shared_backup_lock_guard backup_lock{thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
@@ -3276,7 +3276,7 @@ bool purge_source_logs_before_date(THD &thd, time_t purge_time) {
   if (is_invalid) return purge_error_message(thd, invalid_error);
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{&thd};
+  Shared_backup_lock_guard backup_lock{thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;
@@ -6403,7 +6403,7 @@ void MYSQL_BIN_LOG::auto_purge() {
   }
 
   // lock BACKUP lock for the duration of PURGE operation
-  Shared_backup_lock_guard backup_lock{current_thd};
+  Shared_backup_lock_guard backup_lock{*current_thd};
   switch (backup_lock) {
     case Shared_backup_lock_guard::Lock_result::locked:
       break;

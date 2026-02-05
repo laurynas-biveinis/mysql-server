@@ -84,7 +84,7 @@ class Shared_backup_lock_guard {
   */
   enum class Lock_result { not_locked = 0, locked = 1, oom = 2 };
 
-  Shared_backup_lock_guard(THD *thd);
+  Shared_backup_lock_guard(THD &thd);
   Shared_backup_lock_guard(const Shared_backup_lock_guard &o) = delete;
   Shared_backup_lock_guard(Shared_backup_lock_guard &&o) = default;
   Shared_backup_lock_guard &operator=(const Shared_backup_lock_guard &o) =

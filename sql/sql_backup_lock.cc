@@ -78,12 +78,12 @@ bool Sql_cmd_unlock_instance::execute(THD &thd) {
   return false;
 }
 
-Shared_backup_lock_guard::Shared_backup_lock_guard(THD *thd) : m_thd(thd) {
+Shared_backup_lock_guard::Shared_backup_lock_guard(THD &thd) : m_thd(&thd) {
   // If instance is locked for the backup, then even block operations requisting
   // shared backup lock. For example, PURGE BINARY LOG is not allowed even when
   // instance is locked for backup by the same session.
-  if (thd->mdl_context.owns_equal_or_stronger_lock(MDL_key::BACKUP_LOCK, "", "",
-                                                   MDL_SHARED)) {
+  if (thd.mdl_context.owns_equal_or_stronger_lock(MDL_key::BACKUP_LOCK, "", "",
+                                                  MDL_SHARED)) {
     m_lock_state = Shared_backup_lock_guard::Lock_result::not_locked;
     return;
   }
