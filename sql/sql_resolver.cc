@@ -1344,7 +1344,7 @@ bool Query_block::setup_tables(THD &thd, Table_ref *tables,
     if (!tr->opt_hints_table ||
         // Ignore old index hint processing if new style hints are specified.
         !tr->opt_hints_table->update_index_hint_maps(thd, tr->table)) {
-      if (tr->process_index_hints(&thd, table)) return true;
+      if (tr->process_index_hints(thd, table)) return true;
     }
 
     if (table->part_info)  // Count number of partitioned tables

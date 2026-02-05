@@ -6455,10 +6455,10 @@ uint Table_ref::query_block_id_for_explain() const {
   @retval false No errors found.
   @retval true Found and reported an error.
 */
-bool Table_ref::process_index_hints(const THD *thd, TABLE *tbl) {
+bool Table_ref::process_index_hints(const THD &thd, TABLE *tbl) {
   /* initialize the result variables */
   tbl->keys_in_use_for_query = tbl->keys_in_use_for_group_by =
-      tbl->keys_in_use_for_order_by = tbl->s->usable_indexes(*thd);
+      tbl->keys_in_use_for_order_by = tbl->s->usable_indexes(thd);
 
   /* index hint list processing */
   if (index_hints) {
@@ -6500,7 +6500,7 @@ bool Table_ref::process_index_hints(const THD *thd, TABLE *tbl) {
           (pos = find_type(&tbl->s->keynames, hint->key_name.str,
                            hint->key_name.length, true)) <= 0 ||
           (!tbl->s->key_info[pos - 1].is_visible &&
-           !thd->optimizer_switch_flag(
+           !thd.optimizer_switch_flag(
                OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))) {
         my_error(ER_KEY_DOES_NOT_EXITS, MYF(0), hint->key_name.str, alias);
         return true;

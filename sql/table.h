@@ -3466,7 +3466,7 @@ class Table_ref {
     TABLE::keys_in_use_for_group_by, TABLE::keys_in_use_for_order_by,
     TABLE::force_index and TABLE::covering_keys.
   */
-  bool process_index_hints(const THD *thd, TABLE *table);
+  bool process_index_hints(const THD &thd, TABLE *table);
 
   /**
     Compare the version of metadata from the previous execution
