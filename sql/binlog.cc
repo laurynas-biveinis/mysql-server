@@ -2161,7 +2161,7 @@ class Binlog_cache_compressor {
   [[nodiscard]] bool compress_to_buffer_sequence() {
     Compressed_ostream stream{m_compressor, m_managed_buffer_sequence};
 
-    THD_STAGE_GUARD(&m_thd, stage_binlog_transaction_compress);
+    THD_STAGE_GUARD(m_thd, stage_binlog_transaction_compress);
 
     if (m_cache_storage.copy_to(&stream)) {
       DBUG_PRINT("info", ("fallback to uncompressed: compression failed during "

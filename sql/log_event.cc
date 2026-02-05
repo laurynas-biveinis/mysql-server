@@ -14184,7 +14184,7 @@ int Transaction_payload_log_event::do_apply_event(Relay_log_info const *rli) {
   using Istream_t =
       mysql::binlog::event::compression::Payload_event_buffer_istream;
   Istream_t istream(*this, 0, psi_memory_resource(key_memory_applier));
-  NAMED_THD_STAGE_GUARD(stage_guard, thd, stage_binlog_transaction_decompress);
+  NAMED_THD_STAGE_GUARD(stage_guard, *thd, stage_binlog_transaction_decompress);
   Istream_t::Buffer_ptr_t buffer;
   while (istream >> buffer) {
     stage_guard.set_old_stage();
