@@ -247,13 +247,13 @@ bool operator==(const std::pair<Role_id, bool> &a, const std::string &b) {
 
 class Grant_validator {
  public:
-  explicit Grant_validator(THD *thd, const char *db,
+  explicit Grant_validator(THD &thd, const char *db,
                            const List<LEX_USER> &user_list,
                            Access_bitmask rights, bool revoke,
                            const List<LEX_CSTRING> &dynamic_privilege,
                            bool grant_all, LEX_GRANT_AS *grant_as,
                            TABLE *dynamic_priv_table)
-      : m_thd(thd),
+      : m_thd(&thd),
         m_db(db),
         m_user_list(user_list),
         m_rights(rights),
@@ -3518,7 +3518,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
 
     dynpriv_table = tables[ACL_TABLES::TABLE_DYNAMIC_PRIV].table;
     Grant_validator grant_validator(
-        &thd, db, list, rights, revoke_grant, dynamic_privilege,
+        thd, db, list, rights, revoke_grant, dynamic_privilege,
         grant_all_current_privileges, grant_as, dynpriv_table);
     if (grant_validator.validate()) {
       commit_and_close_mysql_tables(thd);
