@@ -427,12 +427,12 @@ class Prelocking_strategy {
  public:
   virtual ~Prelocking_strategy() = default;
 
-  virtual bool handle_routine(THD *thd, Query_tables_list *prelocking_ctx,
+  virtual bool handle_routine(THD &thd, Query_tables_list *prelocking_ctx,
                               Sroutine_hash_entry *rt, sp_head *sp,
                               bool *need_prelocking) = 0;
-  virtual bool handle_table(THD *thd, Query_tables_list *prelocking_ctx,
+  virtual bool handle_table(THD &thd, Query_tables_list *prelocking_ctx,
                             Table_ref *table_list, bool *need_prelocking) = 0;
-  virtual bool handle_view(THD *thd, Query_tables_list *prelocking_ctx,
+  virtual bool handle_view(THD &thd, Query_tables_list *prelocking_ctx,
                            Table_ref *table_list, bool *need_prelocking) = 0;
 };
 
@@ -446,12 +446,12 @@ class Prelocking_strategy {
 
 class DML_prelocking_strategy : public Prelocking_strategy {
  public:
-  bool handle_routine(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_routine(THD &thd, Query_tables_list *prelocking_ctx,
                       Sroutine_hash_entry *rt, sp_head *sp,
                       bool *need_prelocking) override;
-  bool handle_table(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_table(THD &thd, Query_tables_list *prelocking_ctx,
                     Table_ref *table_list, bool *need_prelocking) override;
-  bool handle_view(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_view(THD &thd, Query_tables_list *prelocking_ctx,
                    Table_ref *table_list, bool *need_prelocking) override;
 };
 
@@ -461,7 +461,7 @@ class DML_prelocking_strategy : public Prelocking_strategy {
 */
 
 class Lock_tables_prelocking_strategy : public DML_prelocking_strategy {
-  bool handle_table(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_table(THD &thd, Query_tables_list *prelocking_ctx,
                     Table_ref *table_list, bool *need_prelocking) override;
 };
 
@@ -475,12 +475,12 @@ class Lock_tables_prelocking_strategy : public DML_prelocking_strategy {
 
 class Alter_table_prelocking_strategy : public Prelocking_strategy {
  public:
-  bool handle_routine(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_routine(THD &thd, Query_tables_list *prelocking_ctx,
                       Sroutine_hash_entry *rt, sp_head *sp,
                       bool *need_prelocking) override;
-  bool handle_table(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_table(THD &thd, Query_tables_list *prelocking_ctx,
                     Table_ref *table_list, bool *need_prelocking) override;
-  bool handle_view(THD *thd, Query_tables_list *prelocking_ctx,
+  bool handle_view(THD &thd, Query_tables_list *prelocking_ctx,
                    Table_ref *table_list, bool *need_prelocking) override;
 };
 

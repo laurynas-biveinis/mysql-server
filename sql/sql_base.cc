@@ -4805,7 +4805,7 @@ static bool open_and_process_routine(
           *routine_modifies_data = sp->modifies_data();
 
           if (!has_prelocking_list)
-            prelocking_strategy->handle_routine(thd, prelocking_ctx, rt, sp,
+            prelocking_strategy->handle_routine(*thd, prelocking_ctx, rt, sp,
                                                 need_prelocking);
         }
       } else {
@@ -5349,7 +5349,7 @@ static bool open_and_process_table(THD &thd, LEX *lex, Table_ref *const tables,
       table list and also add tables required for handling of foreign keys.
     */
     error =
-        prelocking_strategy->handle_table(&thd, lex, tables, &need_prelocking);
+        prelocking_strategy->handle_table(thd, lex, tables, &need_prelocking);
 
     if (need_prelocking && !lex->requires_prelocking())
       lex->mark_as_requiring_prelocking(save_query_tables_last);
@@ -5389,7 +5389,7 @@ process_view_routines:
     auto **save_query_tables_last = lex->query_tables_last;
 
     error =
-        prelocking_strategy->handle_view(&thd, lex, tables, &need_prelocking);
+        prelocking_strategy->handle_view(thd, lex, tables, &need_prelocking);
 
     if (need_prelocking && !lex->requires_prelocking())
       lex->mark_as_requiring_prelocking(save_query_tables_last);
@@ -6407,7 +6407,7 @@ err:
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_routine(THD *thd,
+bool DML_prelocking_strategy::handle_routine(THD &thd,
                                              Query_tables_list *prelocking_ctx,
                                              Sroutine_hash_entry *rt,
                                              sp_head *sp,
@@ -6422,9 +6422,9 @@ bool DML_prelocking_strategy::handle_routine(THD *thd,
   if (rt != prelocking_ctx->sroutines_list.first ||
       rt->type() != Sroutine_hash_entry::PROCEDURE) {
     *need_prelocking = true;
-    sp_update_stmt_used_routines(*thd, prelocking_ctx, &sp->m_sroutines,
+    sp_update_stmt_used_routines(thd, prelocking_ctx, &sp->m_sroutines,
                                  rt->belong_to_view);
-    sp->add_used_tables_to_table_list(*thd, &prelocking_ctx->query_tables_last,
+    sp->add_used_tables_to_table_list(thd, &prelocking_ctx->query_tables_last,
                                       prelocking_ctx->sql_command,
                                       rt->belong_to_view);
   }
@@ -6456,7 +6456,7 @@ bool DML_prelocking_strategy::handle_routine(THD *thd,
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_table(THD *thd,
+bool DML_prelocking_strategy::handle_table(THD &thd,
                                            Query_tables_list *prelocking_ctx,
                                            Table_ref *table_list,
                                            bool *need_prelocking) {
@@ -6468,7 +6468,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
       *need_prelocking = true;
 
       if (table_list->table->triggers->add_tables_and_routines_for_triggers(
-              thd, prelocking_ctx, table_list))
+              &thd, prelocking_ctx, table_list))
         return true;
     }
 
@@ -6485,7 +6485,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
       prelocking set will be used while in LTM mode, and F_K_C may be turned
       on later, after the set has been established.
     */
-    if ((!(thd->variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) ||
+    if ((!(thd.variables.option_bits & OPTION_NO_FOREIGN_KEY_CHECKS) ||
          prelocking_ctx->sql_command == SQLCOM_LOCK_TABLES ||
          table_list->prelocking_placeholder) &&
         !(table_list->table->s->tmp_table)) {
@@ -6501,7 +6501,7 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
 
       DBUG_PRINT("fk", ("DML_prelocking_strategy::handle_table called:%s",
                         table_list->table->s->table_name.str));
-      if (process_table_fks(*thd, prelocking_ctx, table_list->table->s,
+      if (process_table_fks(thd, prelocking_ctx, table_list->table->s,
                             is_insert, is_update, is_delete,
                             table_list->belong_to_view, true, need_prelocking))
         return true;
@@ -6524,14 +6524,14 @@ bool DML_prelocking_strategy::handle_table(THD *thd,
   @retval true   Failure (OOM).
 */
 
-bool DML_prelocking_strategy::handle_view(THD *thd,
+bool DML_prelocking_strategy::handle_view(THD &thd,
                                           Query_tables_list *prelocking_ctx,
                                           Table_ref *table_list,
                                           bool *need_prelocking) {
   if (table_list->view_query()->uses_stored_routines()) {
     *need_prelocking = true;
 
-    sp_update_stmt_used_routines(*thd, prelocking_ctx,
+    sp_update_stmt_used_routines(thd, prelocking_ctx,
                                  &table_list->view_query()->sroutines_list,
                                  table_list->top_table());
   }
@@ -6562,7 +6562,7 @@ bool DML_prelocking_strategy::handle_view(THD *thd,
 */
 
 bool Lock_tables_prelocking_strategy::handle_table(
-    THD *thd, Query_tables_list *prelocking_ctx, Table_ref *table_list,
+    THD &thd, Query_tables_list *prelocking_ctx, Table_ref *table_list,
     bool *need_prelocking) {
   if (DML_prelocking_strategy::handle_table(thd, prelocking_ctx, table_list,
                                             need_prelocking))
@@ -6583,7 +6583,7 @@ bool Lock_tables_prelocking_strategy::handle_table(
   a simple view, but one that uses stored routines.
 */
 
-bool Alter_table_prelocking_strategy::handle_routine(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_routine(THD &, Query_tables_list *,
                                                      Sroutine_hash_entry *,
                                                      sp_head *, bool *) {
   return false;
@@ -6596,7 +6596,7 @@ bool Alter_table_prelocking_strategy::handle_routine(THD *, Query_tables_list *,
   Unlike in DML, we do not process triggers here.
 */
 
-bool Alter_table_prelocking_strategy::handle_table(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_table(THD &, Query_tables_list *,
                                                    Table_ref *, bool *) {
   return false;
 }
@@ -6608,7 +6608,7 @@ bool Alter_table_prelocking_strategy::handle_table(THD *, Query_tables_list *,
   to be materialized.
 */
 
-bool Alter_table_prelocking_strategy::handle_view(THD *, Query_tables_list *,
+bool Alter_table_prelocking_strategy::handle_view(THD &, Query_tables_list *,
                                                   Table_ref *, bool *) {
   return false;
 }
