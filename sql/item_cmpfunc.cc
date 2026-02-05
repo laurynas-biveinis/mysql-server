@@ -2384,7 +2384,7 @@ longlong Item_func_truth::val_int() {
   }
 }
 
-bool Item_in_optimizer::fix_left(THD *thd) {
+bool Item_in_optimizer::fix_left(THD &thd) {
   Item *left = down_cast<Item_in_subselect *>(args[0])->left_expr;
   /*
     Because get_cache() depends on type of left arg, if this arg is a PS param
@@ -2392,7 +2392,7 @@ bool Item_in_optimizer::fix_left(THD *thd) {
     the subquery's SELECT list.
     @todo: This may actually be changed later, INSPECT.
   */
-  if (left->propagate_type(*thd, MYSQL_TYPE_VARCHAR)) return true;
+  if (left->propagate_type(thd, MYSQL_TYPE_VARCHAR)) return true;
 
   assert(cache == nullptr);
   cache = Item_cache::get_cache(left);

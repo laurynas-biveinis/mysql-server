@@ -2144,7 +2144,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
   Item_in_optimizer *optimizer = down_cast<Item_in_optimizer *>(*transformed);
   assert(optimizer != nullptr);
 
-  if (optimizer->fix_left(thd)) return true;
+  if (optimizer->fix_left(*thd)) return true;
 
   Item_ref *const left = new Item_ref(
       &query_expr()->first_query_block()->context,
@@ -2450,7 +2450,7 @@ bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
   Query_block *outer = query_expr()->outer_query_block();
 
   Item_in_optimizer *optimizer = down_cast<Item_in_optimizer *>(*transformed);
-  if (optimizer->fix_left(thd)) return true;
+  if (optimizer->fix_left(*thd)) return true;
 
   assert(m_in2exists_info == nullptr);
   m_in2exists_info = new (thd->mem_root) In2exists_info;
