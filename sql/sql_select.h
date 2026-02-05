@@ -814,7 +814,7 @@ class store_key {
  public:
   bool null_key{false}; /* true <=> the value of the key has a null part */
   enum store_key_result { STORE_KEY_OK, STORE_KEY_FATAL, STORE_KEY_CONV };
-  store_key(THD *thd, Field *to_field_arg, uchar *ptr, uchar *null_ptr_arg,
+  store_key(THD &thd, Field *to_field_arg, uchar *ptr, uchar *null_ptr_arg,
             uint length, Item *item_arg);
   virtual ~store_key() = default;
   virtual const char *name() const {
@@ -851,7 +851,7 @@ class store_key_hash_item final : public store_key {
   ulonglong *hash;
 
  public:
-  store_key_hash_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_hash_item(THD &thd, Field *to_field_arg, uchar *ptr,
                       uchar *null_ptr_arg, uint length, Item *item_arg,
                       ulonglong *hash_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg),

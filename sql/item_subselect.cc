@@ -3738,11 +3738,11 @@ bool subselect_hash_sj_engine::setup(
 
     if (tmp_table->hash_field) {
       ref.key_copy[part_no] = new (thd->mem_root) store_key_hash_item(
-          thd, field, cur_ref_buff, nullptr, field->pack_length(),
+          *thd, field, cur_ref_buff, nullptr, field->pack_length(),
           ref.items[part_no], &m_hash);
     } else {
       ref.key_copy[part_no] = new (thd->mem_root) store_key(
-          thd, field,
+          *thd, field,
           /* TODO:
              the NULL byte is taken into account in
              key_parts[part_no].store_length, so instead of

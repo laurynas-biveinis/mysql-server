@@ -2664,7 +2664,7 @@ class store_key_const_item final : public store_key {
   int cached_result = -1;
 
  public:
-  store_key_const_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_const_item(THD &thd, Field *to_field_arg, uchar *ptr,
                        uchar *null_ptr_arg, uint length, Item *item_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg) {}
   const char *name() const override { return STORE_KEY_CONST_NAME; }
@@ -2690,7 +2690,7 @@ class store_key_json_item final : public store_key {
   bool m_inited{false};
 
  public:
-  store_key_json_item(THD *thd, Field *to_field_arg, uchar *ptr,
+  store_key_json_item(THD &thd, Field *to_field_arg, uchar *ptr,
                       uchar *null_ptr_arg, uint length, Item *item_arg,
                       bool const_key_arg)
       : store_key(thd, to_field_arg, ptr, null_ptr_arg, length, item_arg),
@@ -2712,22 +2712,22 @@ static store_key *get_store_key(THD &thd, Item *val, table_map used_tables,
                                 uint maybe_null) {
   if (key_part->field->is_array()) {
     return new (thd.mem_root)
-        store_key_json_item(&thd, key_part->field, key_buff + maybe_null,
+        store_key_json_item(thd, key_part->field, key_buff + maybe_null,
                             maybe_null ? key_buff : nullptr, key_part->length,
                             val, (!((~const_tables) & used_tables)));
   }
   if (!((~const_tables) & used_tables))  // if const item
   {
     return new (thd.mem_root) store_key_const_item(
-        &thd, key_part->field, key_buff + maybe_null,
+        thd, key_part->field, key_buff + maybe_null,
         maybe_null ? key_buff : nullptr, key_part->length, val);
   }
   return new (thd.mem_root)
-      store_key(&thd, key_part->field, key_buff + maybe_null,
+      store_key(thd, key_part->field, key_buff + maybe_null,
                 maybe_null ? key_buff : nullptr, key_part->length, val);
 }
 
-store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
+store_key::store_key(THD &thd, Field *field_arg, uchar *ptr, uchar *null,
                      uint length, Item *item_arg)
     : item(item_arg) {
   if (field_arg->type() == MYSQL_TYPE_BLOB ||
@@ -2736,13 +2736,13 @@ store_key::store_key(THD *thd, Field *field_arg, uchar *ptr, uchar *null,
       Key segments are always packed with a 2 byte length prefix.
       See mi_rkey for details.
     */
-    to_field = new (thd->mem_root) Field_varstring(
+    to_field = new (thd.mem_root) Field_varstring(
         ptr, length, 2, null, 1, Field::NONE, field_arg->field_name,
         field_arg->table->s, field_arg->charset());
     to_field->init(field_arg->table);
   } else
     to_field =
-        field_arg->new_key_field(thd->mem_root, field_arg->table, ptr, null, 1);
+        field_arg->new_key_field(thd.mem_root, field_arg->table, ptr, null, 1);
 
   // If the item is nullable, but we cannot store null, make
   // to_field temporary nullable so that we can check in copy_inner()
