@@ -4043,7 +4043,7 @@ class Item_func_sp final : public Item_func {
     return false;
   }
 
-  bool sp_check_access(THD *thd);
+  bool sp_check_access(THD &thd);
   sp_head *get_sp() { return m_sp; }
   const sp_name *get_name() { return m_name; }
   enum Functype functype() const override { return FUNC_SP; }

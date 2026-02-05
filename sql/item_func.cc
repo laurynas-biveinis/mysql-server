@@ -8555,7 +8555,7 @@ bool Item_func_sp::execute_impl(THD &thd) {
     /* Set view definer security context */
     thd.set_security_context(m_name_resolution_ctx->security_ctx);
   }
-  if (sp_check_access(&thd)) goto error;
+  if (sp_check_access(thd)) goto error;
 
   /*
     Throw an error if a non-deterministic function is called while
@@ -8636,10 +8636,10 @@ Field *Item_func_sp::tmp_table_field(TABLE *) {
 
 */
 
-bool Item_func_sp::sp_check_access(THD *thd) {
+bool Item_func_sp::sp_check_access(THD &thd) {
   DBUG_TRACE;
   assert(m_sp);
-  if (check_routine_access(*thd, EXECUTE_ACL, m_sp->m_db.str, m_sp->m_name.str,
+  if (check_routine_access(thd, EXECUTE_ACL, m_sp->m_db.str, m_sp->m_name.str,
                            Acl_type::FUNCTION, false))
     return true;
 
@@ -8701,7 +8701,7 @@ bool Item_func_sp::fix_fields(THD &thd, Item **ref) {
       When we require stored function inlining the check in execute is
       not performed so we check it here.
     */
-    if (sp_check_access(&thd)) return true;
+    if (sp_check_access(thd)) return true;
     /*
       Try to set and restore the security context to see whether it's valid
     */
