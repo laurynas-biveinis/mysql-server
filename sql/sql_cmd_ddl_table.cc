@@ -612,12 +612,12 @@ bool Sql_cmd_cache_index::execute(THD &thd) {
   if (check_table_access(thd, INDEX_ACL, first_table, true, UINT_MAX, false))
     return true;
 
-  return assign_to_keycache(&thd, first_table);
+  return assign_to_keycache(thd, first_table);
 }
 
 bool Sql_cmd_load_index::execute(THD &thd) {
   Table_ref *const first_table = thd.lex->query_block->get_table_list();
   if (check_table_access(thd, INDEX_ACL, first_table, true, UINT_MAX, false))
     return true;
-  return preload_keys(&thd, first_table);
+  return preload_keys(thd, first_table);
 }

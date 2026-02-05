@@ -136,7 +136,7 @@ class Sql_cmd_cache_index final : public Sql_cmd_ddl_table {
   bool execute(THD &thd) override;
 
  private:
-  bool assign_to_keycache(THD *thd, Table_ref *tables);
+  bool assign_to_keycache(THD &thd, Table_ref *tables);
 
  private:
   const LEX_CSTRING m_key_cache_name;
@@ -153,7 +153,7 @@ class Sql_cmd_load_index final : public Sql_cmd_ddl_table {
   bool execute(THD &thd) override;
 
  private:
-  bool preload_keys(THD *thd, Table_ref *tables);
+  bool preload_keys(THD &thd, Table_ref *tables);
 };
 
 #endif /* SQL_CMD_CREATE_TABLE_INCLUDED */

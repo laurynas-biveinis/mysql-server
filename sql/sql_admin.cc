@@ -1691,7 +1691,7 @@ err:
    true  error
 */
 
-bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
+bool Sql_cmd_cache_index::assign_to_keycache(THD &thd, Table_ref *tables) {
   HA_CHECK_OPT check_opt;
   KEY_CACHE *key_cache;
   DBUG_TRACE;
@@ -1710,7 +1710,7 @@ bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
   check_opt.key_cache = key_cache;
   // ret is needed since DBUG_RETURN isn't friendly to function call parameters:
   const bool ret = mysql_admin_table(
-      thd, tables, &check_opt, "assign_to_keycache", TL_READ_NO_INSERT, false,
+      &thd, tables, &check_opt, "assign_to_keycache", TL_READ_NO_INSERT, false,
       false, 0, nullptr, &handler::assign_to_keycache, 0, m_alter_info, false);
   return ret;
 }
@@ -1728,7 +1728,7 @@ bool Sql_cmd_cache_index::assign_to_keycache(THD *thd, Table_ref *tables) {
     true  error
 */
 
-bool Sql_cmd_load_index::preload_keys(THD *thd, Table_ref *tables) {
+bool Sql_cmd_load_index::preload_keys(THD &thd, Table_ref *tables) {
   DBUG_TRACE;
   /*
     We cannot allow concurrent inserts. The storage engine reads
@@ -1737,7 +1737,7 @@ bool Sql_cmd_load_index::preload_keys(THD *thd, Table_ref *tables) {
   */
   // ret is needed since DBUG_RETURN isn't friendly to function call parameters:
   const bool ret = mysql_admin_table(
-      thd, tables, nullptr, "preload_keys", TL_READ_NO_INSERT, false, false, 0,
+      &thd, tables, nullptr, "preload_keys", TL_READ_NO_INSERT, false, false, 0,
       nullptr, &handler::preload_keys, 0, m_alter_info, false);
   return ret;
 }
