@@ -2131,7 +2131,7 @@ static table_map GetPrunedTables(const AccessPath *path) {
 // disk. In general, we reject spill to disk if the query has a LIMIT and no
 // aggregation or grouping. See comments inside the function for justification.
 static AccessPath *CreateHashJoinAccessPath(
-    THD *thd, QEP_TAB *qep_tab, AccessPath *build_path,
+    THD &thd, QEP_TAB *qep_tab, AccessPath *build_path,
     qep_tab_map build_tables, AccessPath *probe_path, qep_tab_map probe_tables,
     JoinType join_type, vector<Item *> *join_conditions,
     table_map *conditions_depend_on_outer_tables) {
@@ -2148,7 +2148,7 @@ static AccessPath *CreateHashJoinAccessPath(
   for (Item *outer_item : *join_conditions) {
     // We can encounter conditions that are AND'ed together (i.e. a condition
     // that originally was Item_cond_and inside a Item_trig_cond).
-    Mem_root_array<Item *> condition_parts(thd->mem_root);
+    Mem_root_array<Item *> condition_parts(thd.mem_root);
     ExtractConditions(outer_item, &condition_parts);
     for (Item *inner_item : condition_parts) {
       if (ConditionIsAlwaysTrue(inner_item)) {
@@ -2177,7 +2177,7 @@ static AccessPath *CreateHashJoinAccessPath(
             // Make a hash join condition for this equality comparison.
             // This may entail allocating type cast nodes; see the comments
             // on HashJoinCondition for more details.
-            hash_join_conditions.emplace_back(join_condition, thd->mem_root);
+            hash_join_conditions.emplace_back(join_condition, thd.mem_root);
             continue;
           }
         }
@@ -2224,7 +2224,7 @@ static AccessPath *CreateHashJoinAccessPath(
         ++cond_it;
       }
     }
-    build_path = PossiblyAttachFilter(build_path, build_conditions, *thd,
+    build_path = PossiblyAttachFilter(build_path, build_conditions, thd,
                                       conditions_depend_on_outer_tables);
   }
 
@@ -2232,7 +2232,7 @@ static AccessPath *CreateHashJoinAccessPath(
   // we only need a single row from the inner side.
   if ((join_type == JoinType::SEMI || join_type == JoinType::ANTI) &&
       hash_join_conditions.empty() && hash_join_extra_conditions.empty()) {
-    build_path = NewLimitOffsetAccessPath(*thd, build_path,
+    build_path = NewLimitOffsetAccessPath(thd, build_path,
                                           /*limit=*/1, /*offset=*/0,
                                           /*count_all_rows=*/false,
                                           /*reject_multiple_rows=*/false,
@@ -2256,7 +2256,7 @@ static AccessPath *CreateHashJoinAccessPath(
   // entire result set anyways.
   const bool allow_spill_to_disk = !has_limit || has_grouping || has_order_by;
 
-  RelationalExpression *expr = new (thd->mem_root) RelationalExpression(*thd);
+  RelationalExpression *expr = new (thd.mem_root) RelationalExpression(thd);
   expr->left = expr->right =
       nullptr;  // Only used in the hypergraph join optimizer.
   switch (join_type) {
@@ -2305,15 +2305,15 @@ static AccessPath *CreateHashJoinAccessPath(
              })) {
     if (build_path->type != AccessPath::ZERO_ROWS) {
       build_path = NewZeroRowsAccessPath(
-          *thd, build_path, "Join condition requires pruned table");
+          thd, build_path, "Join condition requires pruned table");
     }
     expr->equijoin_conditions.clear();
   }
 
-  JoinPredicate *pred = new (thd->mem_root) JoinPredicate;
+  JoinPredicate *pred = new (thd.mem_root) JoinPredicate;
   pred->expr = expr;
 
-  AccessPath *path = new (thd->mem_root) AccessPath;
+  AccessPath *path = new (thd.mem_root) AccessPath;
   path->type = AccessPath::HASH_JOIN;
   path->hash_join().outer = probe_path;
   path->hash_join().inner = build_path;
@@ -2326,7 +2326,7 @@ static AccessPath *CreateHashJoinAccessPath(
   path->has_group_skip_scan =
       probe_path->has_group_skip_scan || build_path->has_group_skip_scan;
 
-  SetCostOnHashJoinAccessPath(*thd->cost_model(), qep_tab->position(), path);
+  SetCostOnHashJoinAccessPath(*thd.cost_model(), qep_tab->position(), path);
 
   return path;
 }
@@ -2796,7 +2796,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
                                      &qep_tab->ref(), join_type);
         } else {
           path = CreateHashJoinAccessPath(
-              thd, qep_tab, subtree_path, right_tables, path, left_tables,
+              *thd, qep_tab, subtree_path, right_tables, path, left_tables,
               join_type, &join_conditions, conditions_depend_on_outer_tables);
         }
 
@@ -3036,7 +3036,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
         if (pending_join_conditions != nullptr)
           PickOutConditionsForTableIndex(i, pending_join_conditions,
                                          &join_conditions);
-        path = CreateHashJoinAccessPath(thd, qep_tab, path, left_tables,
+        path = CreateHashJoinAccessPath(*thd, qep_tab, path, left_tables,
                                         table_path, right_tables,
                                         JoinType::INNER, &join_conditions,
                                         conditions_depend_on_outer_tables);
