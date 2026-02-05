@@ -1654,7 +1654,7 @@ static bool supports_histogram_updates(THD &thd, Table_ref *table) {
   otherwise.
 */
 static bool retrieve_auto_update_histogram_settings(
-    THD *thd, Table_ref *table, Mem_root_array<HistogramSetting> *settings) {
+    THD &thd, Table_ref *table, Mem_root_array<HistogramSetting> *settings) {
   assert(settings->empty());
   TABLE *tbl = table->table;
   for (uint i = 0; i < tbl->s->fields; ++i) {
@@ -1662,7 +1662,7 @@ static bool retrieve_auto_update_histogram_settings(
     if (field->is_hidden_by_system()) continue;
 
     const Histogram *histogram = nullptr;
-    if (find_histogram(*thd, table->db, table->table_name, field->field_name,
+    if (find_histogram(thd, table->db, table->table_name, field->field_name,
                         &histogram)) {
       return true;
     }
@@ -1684,7 +1684,7 @@ bool auto_update_table_histograms(THD &thd, Table_ref *table) {
   if (lock_table_histograms(thd, table->table)) return true;
 
   Mem_root_array<HistogramSetting> settings(thd.mem_root);
-  if (retrieve_auto_update_histogram_settings(&thd, table, &settings))
+  if (retrieve_auto_update_histogram_settings(thd, table, &settings))
     return true;
   if (settings.empty()) return false;  // No histograms to update.
 
