@@ -51,9 +51,9 @@ static const Query_options options = {
     OPTION_SELECT_FOR_SHOW /* query_spec_options */
 };
 
-Select_lex_builder::Select_lex_builder(const POS *pc, THD *thd)
+Select_lex_builder::Select_lex_builder(const POS *pc, THD &thd)
     : m_pos(pc),
-      m_thd(thd),
+      m_thd(&thd),
       m_select_item_list(nullptr),
       m_where_clause(nullptr),
       m_order_by_list(nullptr) {

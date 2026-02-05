@@ -77,7 +77,7 @@ namespace info_schema {
 
 class Select_lex_builder {
  public:
-  Select_lex_builder(const POS *pc, THD *thd);
+  Select_lex_builder(const POS *pc, THD &thd);
 
   /**
     Add item representing star in "SELECT '*' ...".

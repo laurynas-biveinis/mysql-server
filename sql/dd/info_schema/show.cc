@@ -77,7 +77,7 @@ Query_block *build_show_character_set_query(const POS &pos, THD &thd,
        MAXLEN as `Maxlen`
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_charset, alias_charset) ||
       sub_query.add_select_item(field_desc, alias_desc))
     return nullptr;
@@ -131,7 +131,7 @@ Query_block *build_show_character_set_query(const POS &pos, THD &thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -202,7 +202,7 @@ Query_block *build_show_collation_query(const POS &pos, THD &thd,
              PAD_ATTRIBUTE AS `Pad_attribute`
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_collation, alias_collation) ||
       sub_query.add_select_item(field_charset, alias_charset) ||
       sub_query.add_select_item(field_id, alias_id))
@@ -274,7 +274,7 @@ Query_block *build_show_collation_query(const POS &pos, THD &thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -331,7 +331,7 @@ Query_block *build_show_databases_query(const POS &pos, THD &thd, String *wild,
           FROM information_schema.schemata;
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_schema_name, alias_database) ||
       sub_query.add_from_item(INFORMATION_SCHEMA_NAME, system_view_name))
     return nullptr;
@@ -340,7 +340,7 @@ Query_block *build_show_databases_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_database, alias_lex_string) ||
@@ -554,7 +554,7 @@ Query_block *build_show_tables_query(const POS &pos, THD &thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_lex_string) ||
       (include_status_fields == true &&
@@ -571,7 +571,7 @@ Query_block *build_show_tables_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_lex_string, alias_lex_string) ||
@@ -675,7 +675,7 @@ Query_block *build_show_columns_query(const POS &pos, THD &thd,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_table) ||
       sub_query.add_select_item(field_field, alias_field) ||
@@ -701,7 +701,7 @@ Query_block *build_show_columns_query(const POS &pos, THD &thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_field, alias_field) ||
@@ -837,7 +837,7 @@ Query_block *build_show_keys_query(const POS &pos, THD &thd,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_table, alias_table) ||
       sub_query.add_select_item(field_non_unique, alias_non_unique) ||
@@ -866,7 +866,7 @@ Query_block *build_show_keys_query(const POS &pos, THD &thd,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_table, alias_table) ||
@@ -996,7 +996,7 @@ Query_block *build_show_triggers_query(const POS &pos, THD &thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_database, alias_database) ||
       sub_query.add_select_item(field_trigger, alias_trigger) ||
       sub_query.add_select_item(field_manipulation, alias_manipulation) ||
@@ -1020,7 +1020,7 @@ Query_block *build_show_triggers_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_select_item(alias_trigger, alias_trigger) ||
@@ -1125,7 +1125,7 @@ Query_block *build_show_procedures_query(const POS &pos, THD &thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_type, alias_type) ||
@@ -1148,7 +1148,7 @@ Query_block *build_show_procedures_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -1220,7 +1220,7 @@ Query_block *build_show_library_query(const POS &pos, THD &thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_language, alias_language) ||
@@ -1238,7 +1238,7 @@ Query_block *build_show_library_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
@@ -1349,7 +1349,7 @@ Query_block *build_show_events_query(const POS &pos, THD &thd, String *wild,
      Build sub query.
      ...
   */
-  Select_lex_builder sub_query(&pos, &thd);
+  Select_lex_builder sub_query(&pos, thd);
   if (sub_query.add_select_item(field_db, alias_db) ||
       sub_query.add_select_item(field_name, alias_name) ||
       sub_query.add_select_item(field_definer, alias_definer) ||
@@ -1375,7 +1375,7 @@ Query_block *build_show_events_query(const POS &pos, THD &thd, String *wild,
     Build the top level query
   */
 
-  Select_lex_builder top_query(&pos, &thd);
+  Select_lex_builder top_query(&pos, thd);
 
   // SELECT * FROM <sub_query> ...
   if (top_query.add_star_select_item() ||
