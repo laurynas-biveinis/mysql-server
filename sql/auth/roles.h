@@ -35,7 +35,7 @@ enum class role_enum;
 namespace Roles {
 class Role_activation {
  public:
-  explicit Role_activation(THD *thd, Security_context *sctx, role_enum type,
+  explicit Role_activation(THD &thd, Security_context *sctx, role_enum type,
                            const List<LEX_USER> *role_list = nullptr,
                            bool raise_error = true);
   Role_activation(const Role_activation &) = delete;
@@ -53,7 +53,7 @@ class Role_activation {
   bool activate_role_name();
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   Security_context *m_sctx;
   role_enum m_type;
   const List<LEX_USER> *m_role_list;

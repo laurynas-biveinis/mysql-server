@@ -339,7 +339,7 @@ bool Grant_validator::validate_and_process_grant_as() {
 
   m_restore = true;
 
-  Roles::Role_activation role_activation(m_thd, m_thd->security_context(),
+  Roles::Role_activation role_activation(*m_thd, m_thd->security_context(),
                                          m_grant_as->role_type,
                                          m_grant_as->role_list, false);
 
@@ -6776,7 +6776,7 @@ Auth_id_ref create_authid_from(const ACL_USER *user) {
 bool mysql_set_active_role_none(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(&thd, thd.security_context(),
+  Roles::Role_activation role_activation(thd, thd.security_context(),
                                          role_enum::ROLE_NONE, nullptr, false);
   ret = role_activation.activate();
   if (!ret) my_ok(thd);
@@ -6797,7 +6797,7 @@ bool mysql_set_active_role_none(THD &thd) {
 bool mysql_set_role_default(THD &thd) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(&thd, thd.security_context(),
+  Roles::Role_activation role_activation(thd, thd.security_context(),
                                          role_enum::ROLE_DEFAULT, nullptr);
   ret = role_activation.activate();
   if (!ret) my_ok(thd);
@@ -6820,7 +6820,7 @@ bool mysql_set_role_default(THD &thd) {
 bool mysql_set_active_role_all(THD &thd, const List<LEX_USER> *except_users) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(&thd, thd.security_context(),
+  Roles::Role_activation role_activation(thd, thd.security_context(),
                                          role_enum::ROLE_ALL, except_users);
   ret = role_activation.activate();
   if (!ret) my_ok(thd);
@@ -6830,7 +6830,7 @@ bool mysql_set_active_role_all(THD &thd, const List<LEX_USER> *except_users) {
 bool mysql_set_active_role(THD &thd, const List<LEX_USER> *role_list) {
   DBUG_TRACE;
   bool ret = false;
-  Roles::Role_activation role_activation(&thd, thd.security_context(),
+  Roles::Role_activation role_activation(thd, thd.security_context(),
                                          role_enum::ROLE_NAME, role_list);
   ret = role_activation.activate();
   if (!ret) my_ok(thd);

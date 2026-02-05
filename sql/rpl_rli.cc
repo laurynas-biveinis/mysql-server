@@ -3250,7 +3250,7 @@ Relay_log_info::initialize_security_context(THD &thd) {
     }
 
     Roles::Role_activation role_activation{
-        &thd, thd.security_context(),
+        thd, thd.security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
@@ -3427,7 +3427,7 @@ Applier_security_context_guard::Applier_security_context_guard(
 
   if (this->m_previous != nullptr) {
     Roles::Role_activation role_activation{
-        const_cast<THD *>(this->m_thd), this->m_thd->security_context(),
+        *const_cast<THD *>(this->m_thd), this->m_thd->security_context(),
         opt_always_activate_granted_roles == 0 ? role_enum::ROLE_DEFAULT
                                                : role_enum::ROLE_ALL,
         nullptr, true};
