@@ -3208,7 +3208,7 @@ class Table_ref {
   bool merge_where(THD &thd);
 
   /// Prepare replace filter for a view (used for REPLACE command)
-  bool prepare_replace_filter(THD *thd);
+  bool prepare_replace_filter(THD &thd);
 
   /// Return true if this represents a named view
   bool is_view() const { return view != nullptr; }

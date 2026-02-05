@@ -4793,7 +4793,7 @@ bool Table_ref::prepare_check_option(THD &thd, bool is_cascaded) {
   @returns false if success, true if error
 */
 
-bool Table_ref::prepare_replace_filter(THD *thd) {
+bool Table_ref::prepare_replace_filter(THD &thd) {
   DBUG_TRACE;
 
   for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
@@ -4801,9 +4801,9 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   }
 
   if (!replace_filter_processed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-    if (merge_join_conditions(*thd, this, &replace_filter))
+    if (merge_join_conditions(thd, this, &replace_filter))
       return true; /* purecov: inspected */
     for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
       if (tbl->replace_filter) {
@@ -4815,12 +4815,12 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   }
 
   if (replace_filter && !replace_filter->fixed) {
-    const char *save_where = thd->where;
-    thd->where = "replace filter";
-    if (replace_filter->fix_fields(*thd, &replace_filter) ||
+    const char *save_where = thd.where;
+    thd.where = "replace filter";
+    if (replace_filter->fix_fields(thd, &replace_filter) ||
         replace_filter->check_cols(1))
       return true;
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;

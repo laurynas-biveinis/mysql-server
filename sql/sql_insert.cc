@@ -1296,7 +1296,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
     if (table_list->prepare_check_option(thd))
       return true; /* purecov: inspected */
 
-    if (duplicates == DUP_REPLACE && table_list->prepare_replace_filter(&thd))
+    if (duplicates == DUP_REPLACE && table_list->prepare_replace_filter(thd))
       return true; /* purecov: inspected */
   }
 
