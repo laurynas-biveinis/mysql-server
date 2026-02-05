@@ -238,11 +238,11 @@ class Binlog_sender::Event_allocator {
   Binlog_sender *m_sender = nullptr;
 };
 
-Binlog_sender::Binlog_sender(THD *thd, const char *start_file,
+Binlog_sender::Binlog_sender(THD &thd, const char *start_file,
                              my_off_t start_pos, Gtid_set *exclude_gtids,
                              uint32 flag)
-    : m_thd(thd),
-      m_packet(*thd->get_protocol_classic()->get_output_packet()),
+    : m_thd(&thd),
+      m_packet(*thd.get_protocol_classic()->get_output_packet()),
       m_start_file(start_file),
       m_start_pos(start_pos),
       m_exclude_gtid(exclude_gtids),

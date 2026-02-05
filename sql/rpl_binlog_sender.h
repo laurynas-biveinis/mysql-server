@@ -52,7 +52,7 @@ class Binlog_sender {
       File_reader;
 
  public:
-  Binlog_sender(THD *thd, const char *start_file, my_off_t start_pos,
+  Binlog_sender(THD &thd, const char *start_file, my_off_t start_pos,
                 Gtid_set *exclude_gtids, uint32 flag);
 
   ~Binlog_sender() = default;

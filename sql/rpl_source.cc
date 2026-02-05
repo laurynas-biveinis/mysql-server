@@ -1042,7 +1042,7 @@ error_malformed_packet:
 
 void mysql_binlog_send(THD *thd, char *log_ident, my_off_t pos,
                        Gtid_set *slave_gtid_executed, uint32 flags) {
-  Binlog_sender sender(thd, log_ident, pos, slave_gtid_executed, flags);
+  Binlog_sender sender(*thd, log_ident, pos, slave_gtid_executed, flags);
 
   sender.run();
 }
