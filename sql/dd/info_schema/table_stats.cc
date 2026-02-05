@@ -120,14 +120,14 @@ inline bool is_persistent_statistics_expired(
 
 class Update_I_S_statistics_ctx {
  public:
-  Update_I_S_statistics_ctx(THD *thd) : m_thd(thd) {
+  Update_I_S_statistics_ctx(THD &thd) : m_thd(&thd) {
     m_thd->begin_attachable_rw_transaction();
     /*
       Turn Autocommit OFF to avoid assert in dictionary write.
       Autocommit was switched ON by Attachable transaction.
     */
-    thd->variables.option_bits &= ~OPTION_AUTOCOMMIT;
-    thd->variables.option_bits |= OPTION_NOT_AUTOCOMMIT;
+    thd.variables.option_bits &= ~OPTION_AUTOCOMMIT;
+    thd.variables.option_bits |= OPTION_NOT_AUTOCOMMIT;
   }
 
   ~Update_I_S_statistics_ctx() { m_thd->end_attachable_transaction(); }
@@ -142,7 +142,7 @@ class Update_I_S_statistics_ctx {
 */
 template <typename T>
 bool store_statistics_record(THD &thd, T *object) {
-  Update_I_S_statistics_ctx ctx(&thd);
+  Update_I_S_statistics_ctx ctx(thd);
   Implicit_substatement_state_guard substatement_guard(thd);
 
   // Store tablespace object in dictionary
