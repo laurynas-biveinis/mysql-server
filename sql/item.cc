@@ -234,8 +234,8 @@ Item::Item(const POS &pos)
       m_is_window_function(false),
       m_accum_properties(0) {}
 
-bool Item::may_eval_const_item(const THD *thd) const {
-  return !thd->lex->is_view_context_analysis() || basic_const_item();
+bool Item::may_eval_const_item(const THD &thd) const {
+  return !thd.lex->is_view_context_analysis() || basic_const_item();
 }
 
 /**

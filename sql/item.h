@@ -2406,7 +2406,7 @@ class Item : public Parse_tree_node {
              resolving CREATE VIEW statements. For other statements, all
              const items may be evaluated during resolving.
   */
-  bool may_eval_const_item(const THD *thd) const;
+  bool may_eval_const_item(const THD &thd) const;
   /**
     @return cloned item if it is constant
       @retval nullptr  if this is not const
