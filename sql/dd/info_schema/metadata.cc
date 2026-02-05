@@ -96,13 +96,13 @@ namespace {
 // Hold context during IS metadata update to DD.
 class Update_context {
  public:
-  Update_context(THD *thd, bool commit_gaurd)
-      : m_thd(thd),
-        m_saved_var_tx_read_only(thd->variables.transaction_read_only),
-        m_saved_tx_read_only(thd->tx_read_only),
-        m_autocommit_guard(commit_gaurd ? thd : nullptr),
-        m_mdl_handler(*thd),
-        m_auto_releaser(thd->dd_client()),
+  Update_context(THD &thd, bool commit_gaurd)
+      : m_thd(&thd),
+        m_saved_var_tx_read_only(thd.variables.transaction_read_only),
+        m_saved_tx_read_only(thd.tx_read_only),
+        m_autocommit_guard(commit_gaurd ? &thd : nullptr),
+        m_mdl_handler(thd),
+        m_auto_releaser(thd.dd_client()),
         m_schema_obj(nullptr),
         m_plugin_names(nullptr) {
     /*
@@ -154,8 +154,8 @@ class Update_context {
 */
 class View_metadata_update_ctx {
  public:
-  View_metadata_update_ctx(THD *thd, bool is_drop_tbl_op)
-      : m_thd(thd), m_saved_sql_command(thd->lex->sql_command) {
+  View_metadata_update_ctx(THD &thd, bool is_drop_tbl_op)
+      : m_thd(&thd), m_saved_sql_command(thd.lex->sql_command) {
     m_thd->lex->sql_command =
         is_drop_tbl_op ? SQLCOM_UNINSTALL_PLUGIN : SQLCOM_INSTALL_PLUGIN;
   }
@@ -325,7 +325,7 @@ bool store_plugin_and_referencing_views_metadata(THD *thd, plugin_ref plugin,
     }
   }
 
-  View_metadata_update_ctx vw_update_ctx(thd, false);
+  View_metadata_update_ctx vw_update_ctx(*thd, false);
   // Guard for uncommitted tables while updating views column metadata.
   Uncommitted_tables_guard uncommitted_tables(*thd);
 
@@ -363,7 +363,7 @@ bool update_plugins_I_S_metadata(THD &thd) {
     Create std::vector to hold 'plugin_name' of I_S tables that are
     persistent in DD and if the plugin is loaded.
   */
-  Update_context ctx(&thd, true);
+  Update_context ctx(thd, true);
   std::vector<dd::String_type> plugin_names;
   ctx.set_plugin_names(&plugin_names);
   std::vector<const dd::View *> sch_views;
@@ -402,7 +402,7 @@ bool update_plugins_I_S_metadata(THD &thd) {
 
     // Update status of referencing views.
     {
-      View_metadata_update_ctx vw_update_ctx(&thd, true);
+      View_metadata_update_ctx vw_update_ctx(thd, true);
       // Guard for uncommitted tables while updating views column metadata.
       Uncommitted_tables_guard uncommitted_tables(thd);
 
@@ -520,7 +520,7 @@ bool update_server_I_S_metadata(THD &thd) {
   if (dd::check_if_server_ddse_readonly(thd, INFORMATION_SCHEMA_NAME.str))
     return true;
 
-  Update_context ctx(&thd, true);
+  Update_context ctx(thd, true);
   const auto *sch_obj = ctx.info_schema();
   if (sch_obj == nullptr) return true;
 
@@ -550,7 +550,7 @@ bool update_server_I_S_metadata(THD &thd) {
 
       // Update status of views referencing a system view.
       {
-        View_metadata_update_ctx vw_update_ctx(&thd, true);
+        View_metadata_update_ctx vw_update_ctx(thd, true);
         // Guard for uncommitted tables while updating views column metadata.
         Uncommitted_tables_guard uncommitted_tables(thd);
 
@@ -616,10 +616,10 @@ bool create_system_views(THD &thd) {
 */
 bool store_server_I_S_metadata(THD &thd) {
   bool error = false;
-  Update_context ctx(&thd, false);
+  Update_context ctx(thd, false);
   ST_SCHEMA_TABLE *schema_tables = get_schema_table(SCH_FIRST);
   {
-    View_metadata_update_ctx vw_update_ctx(&thd, false);
+    View_metadata_update_ctx vw_update_ctx(thd, false);
     // Guard for uncommitted tables while updating views column metadata.
     Uncommitted_tables_guard uncommitted_tables(thd);
 
@@ -648,7 +648,7 @@ bool update_I_S_metadata(THD &thd) {
 */
 bool store_dynamic_plugin_I_S_metadata(THD &thd, st_plugin_int *plugin_int) {
   const auto plugin = plugin_int_to_ref(plugin_int);
-  Update_context ctx(&thd, false);
+  Update_context ctx(thd, false);
   assert(plugin_int->plugin->type == MYSQL_INFORMATION_SCHEMA_PLUGIN);
 
   return store_plugin_metadata(thd, plugin, &ctx);
