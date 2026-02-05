@@ -1323,7 +1323,7 @@ bool close_cached_tables(THD *thd, Table_ref *tables, bool wait_for_refresh,
         shares with m_open_in_progress flag set.
       */
       if (share->wait_for_old_version(
-              thd, &abstime, MDL_wait_for_subgraph::DEADLOCK_WEIGHT_DDL)) {
+              *thd, &abstime, MDL_wait_for_subgraph::DEADLOCK_WEIGHT_DDL)) {
         mysql_mutex_unlock(&LOCK_open);
         result = true;
         goto err_with_reopen;
@@ -2791,7 +2791,7 @@ static bool tdc_wait_for_old_version(THD &thd, const char *db,
       share->has_old_version()) {
     struct timespec abstime;
     set_timespec(&abstime, wait_timeout);
-    res = share->wait_for_old_version(&thd, &abstime, deadlock_weight);
+    res = share->wait_for_old_version(thd, &abstime, deadlock_weight);
   }
   mysql_mutex_unlock(&LOCK_open);
   return res;

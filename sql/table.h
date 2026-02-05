@@ -1243,7 +1243,7 @@ struct TABLE_SHARE {
   bool visit_subgraph(Wait_for_flush *waiting_ticket,
                       MDL_wait_for_graph_visitor *gvisitor);
 
-  bool wait_for_old_version(THD *thd, struct timespec *abstime,
+  bool wait_for_old_version(THD &thd, struct timespec *abstime,
                             uint deadlock_weight);
 
   /**

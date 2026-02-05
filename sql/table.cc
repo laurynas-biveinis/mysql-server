@@ -4089,9 +4089,9 @@ end:
   @retval true  - Error (OOM, deadlock, timeout, etc...).
 */
 
-bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
+bool TABLE_SHARE::wait_for_old_version(THD &thd, struct timespec *abstime,
                                        uint deadlock_weight) {
-  MDL_context *mdl_context = &thd->mdl_context;
+  MDL_context *mdl_context = &thd.mdl_context;
   Wait_for_flush ticket(mdl_context, this, deadlock_weight);
   MDL_wait::enum_wait_status wait_status;
 
@@ -4113,9 +4113,9 @@ bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
 
   mdl_context->find_deadlock();
 
-  DEBUG_SYNC(thd, "flush_complete");
+  DEBUG_SYNC(&thd, "flush_complete");
 
-  wait_status = mdl_context->m_wait.timed_wait(thd, abstime, true,
+  wait_status = mdl_context->m_wait.timed_wait(&thd, abstime, true,
                                                &stage_waiting_for_table_flush);
 
   mdl_context->done_waiting_for();
@@ -4132,7 +4132,7 @@ bool TABLE_SHARE::wait_for_old_version(THD *thd, struct timespec *abstime,
     destroy();
   }
 
-  DEBUG_SYNC(thd, "share_destroyed");
+  DEBUG_SYNC(&thd, "share_destroyed");
 
   /*
     In cases when our wait was aborted by KILL statement,
