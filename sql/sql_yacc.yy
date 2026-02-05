@@ -8785,7 +8785,7 @@ user_func:
           {
             /* empty LEX_USER means current_user */
             LEX_USER *curr_user;
-            if (!(curr_user= LEX_USER::alloc(YYTHD)))
+            if (!(curr_user= LEX_USER::alloc(*YYTHD)))
               MYSQL_YYABORT;
 
             Lex->users_list.push_back(curr_user);
@@ -15747,12 +15747,12 @@ role_ident_or_text:
 user_ident_or_text:
           ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, nullptr)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, nullptr)))
               MYSQL_YYABORT;
           }
         | ident_or_text '@' ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, &$3)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, &$3)))
               MYSQL_YYABORT;
           }
         ;
@@ -15764,7 +15764,7 @@ user:
           }
         | CURRENT_USER optional_braces
           {
-            if (!($$= LEX_USER::alloc(YYTHD)))
+            if (!($$= LEX_USER::alloc(*YYTHD)))
               MYSQL_YYABORT;
             /*
               empty LEX_USER means current_user and
@@ -15777,12 +15777,12 @@ user:
 role:
           role_ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, nullptr)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, nullptr)))
               MYSQL_YYABORT;
           }
         | role_ident_or_text '@' ident_or_text
           {
-            if (!($$= LEX_USER::alloc(YYTHD, &$1, &$3)))
+            if (!($$= LEX_USER::alloc(*YYTHD, &$1, &$3)))
               MYSQL_YYABORT;
           }
         ;

@@ -3718,7 +3718,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
         LEX_CSTRING priv_user = thd.security_context()->priv_user();
         LEX_CSTRING priv_host = thd.security_context()->priv_host();
         grant_as_for_rewrite.user = LEX_USER::alloc(
-            &thd, (LEX_STRING *)&priv_user, (LEX_STRING *)&priv_host);
+            thd, (LEX_STRING *)&priv_user, (LEX_STRING *)&priv_host);
 
         if (grant_as_for_rewrite.role_type == role_enum::ROLE_NAME) {
           grant_as_for_rewrite.role_list = new (thd.mem_root) List<LEX_USER>;
@@ -5468,7 +5468,7 @@ bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,
   LEX_CSTRING sctx_user = thd.security_context()->priv_user();
   LEX_CSTRING sctx_host = thd.security_context()->priv_host();
   LEX_USER *combo =
-      LEX_USER::alloc(&thd, (LEX_STRING *)&sctx_user, (LEX_STRING *)&sctx_host);
+      LEX_USER::alloc(thd, (LEX_STRING *)&sctx_user, (LEX_STRING *)&sctx_host);
   if (combo == nullptr) return true;
 
   Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);

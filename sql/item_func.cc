@@ -9064,7 +9064,7 @@ longlong Item_func_can_access_user::val_int() {
   MYSQL_LEX_STRING host_str = {const_cast<char *>(host_name_ptr->ptr()),
                                host_name_ptr->length()};
   LEX_USER user;
-  if (!LEX_USER::init(&user, &thd, &user_str, &host_str)) return 0;
+  if (!LEX_USER::init(&user, thd, &user_str, &host_str)) return 0;
 
   return acl_can_access_user(thd, &user) ? 1 : 0;
 }

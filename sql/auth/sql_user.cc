@@ -436,7 +436,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
           error = 1;
           goto err;
         }
-        LEX_USER *lex_role = LEX_USER::alloc(&thd, tmp_user, tmp_host);
+        LEX_USER *lex_role = LEX_USER::alloc(thd, tmp_user, tmp_host);
         if (lex_role == nullptr) {
           error = 1;
           goto err;
@@ -2138,7 +2138,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
     assert(acl_user->plugin.length != 0);
     is_role = acl_user->is_role;
 
-    if (!(combo = (LEX_USER *)LEX_USER::alloc(&thd))) return true;
+    if (!(combo = (LEX_USER *)LEX_USER::alloc(thd))) return true;
 
     combo->user.str = lex_user->user.str;
     combo->host.str = lex_user->host.str;

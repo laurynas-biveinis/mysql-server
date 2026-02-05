@@ -971,7 +971,7 @@ bool PT_option_value_no_option_type_password::do_contextualize(
   LEX_CSTRING sctx_priv_host = thd.security_context()->priv_host();
   assert(sctx_priv_host.str);
 
-  auto *const user = LEX_USER::alloc(&thd, (LEX_STRING *)&sctx_user,
+  auto *const user = LEX_USER::alloc(thd, (LEX_STRING *)&sctx_user,
                                      (LEX_STRING *)&sctx_priv_host);
   if (!user) return true;
 
@@ -5175,11 +5175,11 @@ Privilege *PT_role_or_privilege::get_privilege(THD &thd) {
 }
 
 LEX_USER *PT_role_at_host::get_user(THD &thd) {
-  return LEX_USER::alloc(&thd, &role, &host);
+  return LEX_USER::alloc(thd, &role, &host);
 }
 
 LEX_USER *PT_role_or_dynamic_privilege::get_user(THD &thd) {
-  return LEX_USER::alloc(&thd, &ident, nullptr);
+  return LEX_USER::alloc(thd, &ident, nullptr);
 }
 
 Privilege *PT_role_or_dynamic_privilege::get_privilege(THD &thd) {

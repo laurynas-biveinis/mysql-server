@@ -470,7 +470,7 @@ void Security_context::get_active_roles(THD &thd, List<LEX_USER> &list) {
     host.str = strmake_root(thd.mem_root, role.first.host().c_str(),
                             role.first.host().length());
     host.length = role.first.host().length();
-    auto *user_lex = LEX_USER::alloc(&thd, &user, &host);
+    auto *user_lex = LEX_USER::alloc(thd, &user, &host);
     list.push_back(user_lex);
   }
 }

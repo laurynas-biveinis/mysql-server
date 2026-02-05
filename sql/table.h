@@ -2866,13 +2866,13 @@ struct LEX_USER {
     rather allocating the memory in the THD and initializing the members
     explicitly.
   */
-  static LEX_USER *alloc(THD *thd);
-  static LEX_USER *alloc(THD *thd, LEX_STRING *user, LEX_STRING *host);
+  static LEX_USER *alloc(THD &thd);
+  static LEX_USER *alloc(THD &thd, LEX_STRING *user, LEX_STRING *host);
   /*
     Initialize the members of this struct. It is preferable to use this method
     to initialize a LEX_USER rather initializing the members explicitly.
   */
-  static LEX_USER *init(LEX_USER *to_init, THD *thd, LEX_STRING *user,
+  static LEX_USER *init(LEX_USER *to_init, THD &thd, LEX_STRING *user,
                         LEX_STRING *host);
 };
 

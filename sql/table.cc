@@ -7776,8 +7776,8 @@ void LEX_MFA::copy(LEX_MFA *m, MEM_ROOT *alloc) {
               m->generated_password);
 }
 
-LEX_USER *LEX_USER::alloc(THD *thd) {
-  LEX_USER *ret = static_cast<LEX_USER *>(thd->alloc(sizeof(LEX_USER)));
+LEX_USER *LEX_USER::alloc(THD &thd) {
+  auto *ret = static_cast<LEX_USER *>(thd.alloc(sizeof(LEX_USER)));
   if (ret == nullptr) return nullptr;
   ret->init();
   return ret;
@@ -7789,9 +7789,9 @@ bool LEX_USER::add_mfa_identifications(LEX_MFA *factor2, LEX_MFA *factor3) {
   return false;
 }
 
-LEX_USER *LEX_USER::alloc(THD *thd, LEX_STRING *user_arg,
+LEX_USER *LEX_USER::alloc(THD &thd, LEX_STRING *user_arg,
                           LEX_STRING *host_arg) {
-  LEX_USER *ret = static_cast<LEX_USER *>(thd->alloc(sizeof(LEX_USER)));
+  auto *ret = static_cast<LEX_USER *>(thd.alloc(sizeof(LEX_USER)));
   if (ret == nullptr) return nullptr;
   return LEX_USER::init(ret, thd, user_arg, host_arg);
 }
@@ -7813,8 +7813,8 @@ static void warn_user_trimmed(THD &thd, LEX_STRING *user_arg,
                       account.ptr());
 }
 
-LEX_USER *LEX_USER::init(LEX_USER *ret, THD *thd [[maybe_unused]],
-                         LEX_STRING *user_arg, LEX_STRING *host_arg) {
+LEX_USER *LEX_USER::init(LEX_USER *ret, THD &thd, LEX_STRING *user_arg,
+                         LEX_STRING *host_arg) {
   ret->init();
   /*
     Trim whitespace as the values will go to a CHAR field
@@ -7827,17 +7827,17 @@ LEX_USER *LEX_USER::init(LEX_USER *ret, THD *thd [[maybe_unused]],
     untrimmed_len = host_arg->length;
     trim_whitespace(system_charset_info, host_arg);
     if (username_trimmed || untrimmed_len > host_arg->length) {
-      warn_user_trimmed(*thd, user_arg, host_arg);
+      warn_user_trimmed(thd, user_arg, host_arg);
     }
   } else if (username_trimmed) {
-    warn_user_trimmed(*thd, user_arg, host_arg);
+    warn_user_trimmed(thd, user_arg, host_arg);
   }
 
   ret->user.str = user_arg->str;
   ret->user.length = user_arg->length;
   ret->host.str = host_arg ? host_arg->str : "%";
   ret->host.length = host_arg ? host_arg->length : 1;
-  if (check_string_char_length(ret->user, ER_THD(thd, ER_USERNAME),
+  if (check_string_char_length(ret->user, ER_THD(&thd, ER_USERNAME),
                                USERNAME_CHAR_LENGTH, system_charset_info,
                                false) ||
       (host_arg && check_host_name(ret->host)))

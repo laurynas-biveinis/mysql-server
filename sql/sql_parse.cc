@@ -6897,7 +6897,7 @@ void get_default_definer(THD &thd, LEX_USER *definer) {
 */
 
 LEX_USER *create_default_definer(THD &thd) {
-  auto *const definer = static_cast<LEX_USER *>(LEX_USER::alloc(&thd));
+  auto *const definer = static_cast<LEX_USER *>(LEX_USER::alloc(thd));
   if (definer == nullptr) return nullptr;
 
   thd.get_definer(definer);
