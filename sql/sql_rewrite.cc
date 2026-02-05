@@ -247,15 +247,15 @@ int lex_user_comp(LEX_USER *l1, LEX_USER *l2) {
   @retval        true    If the Query is re-written.
   @retval        false   Otherwise
 */
-bool rewrite_query(THD *thd, Consumer_type type, const Rewrite_params *params,
+bool rewrite_query(THD &thd, Consumer_type type, const Rewrite_params *params,
                    String &rlb) {
   DBUG_TRACE;
   std::unique_ptr<I_rewriter> rw = nullptr;
-  bool rewrite = false;
+  auto rewrite = false;
 
   rlb.length(0);
 
-  switch (thd->lex->sql_command) {
+  switch (thd.lex->sql_command) {
     case SQLCOM_GRANT:
       rw.reset(new Rewriter_grant(thd, type, params));
       break;
@@ -287,7 +287,7 @@ bool rewrite_query(THD *thd, Consumer_type type, const Rewrite_params *params,
       rw.reset(new Rewriter_alter_server(thd, type));
       break;
     case SQLCOM_SELECT: {
-      if (thd->lex->export_result_to_object_storage()) {
+      if (thd.lex->export_result_to_object_storage()) {
         rw.reset(new Rewriter_select_query(thd, type));
       }
       break;
@@ -300,9 +300,9 @@ bool rewrite_query(THD *thd, Consumer_type type, const Rewrite_params *params,
       break;
     }
     case SQLCOM_CREATE_TABLE: {
-      const bool is_external =
-          (thd->lex->create_info) &&
-          (thd->lex->create_info->options & HA_LEX_CREATE_EXTERNAL_TABLE) != 0;
+      const auto is_external =
+          (thd.lex->create_info) &&
+          (thd.lex->create_info->options & HA_LEX_CREATE_EXTERNAL_TABLE) != 0;
       if (is_external && type == Consumer_type::BINLOG) {
         rw.reset(new Rewriter_create_external_table(thd, type));
       } else if (type == Consumer_type::TEXTLOG) {
@@ -420,7 +420,7 @@ void mysql_rewrite_query(THD &thd, Consumer_type type,
 
   if (thd.lex->contains_plaintext_password || thd.lex->is_rewrite_required() ||
       thd.lex->export_result_to_object_storage()) {
-    rewrite_query(&thd, type, params, rlb);
+    rewrite_query(thd, type, params, rlb);
     if (rlb.length() > 0) thd.swap_rewritten_query(rlb);
     // The previous rewritten query is in rlb now, which now goes out of scope.
   }
@@ -448,7 +448,7 @@ void mysql_rewrite_query(THD &thd, Consumer_type type,
 void mysql_rewrite_acl_query(THD &thd, String &rlb, Consumer_type type,
                              const Rewrite_params *params /* = nullptr */,
                              bool do_ps_instrument /* = true */) {
-  if (rewrite_query(&thd, type, params, rlb) && (rlb.length() > 0) &&
+  if (rewrite_query(thd, type, params, rlb) && (rlb.length() > 0) &&
       do_ps_instrument) {
     thd.swap_rewritten_query(rlb);
 
@@ -478,7 +478,7 @@ void mysql_rewrite_acl_query(THD &thd, String &rlb, Consumer_type type,
 */
 void mysql_rewrite_query_for_binlog(THD &thd) {
   String rlb;
-  if (rewrite_query(&thd, Consumer_type::BINLOG, nullptr, rlb) &&
+  if (rewrite_query(thd, Consumer_type::BINLOG, nullptr, rlb) &&
       (rlb.length() > 0)) {
     thd.swap_rewritten_query(rlb);
     thd.set_query_for_display(thd.rewritten_query().ptr(),
@@ -486,10 +486,8 @@ void mysql_rewrite_query_for_binlog(THD &thd) {
   }
 }
 
-I_rewriter::I_rewriter(THD *thd, Consumer_type type)
-    : m_thd(thd), m_consumer_type(type) {
-  assert(thd);
-}
+I_rewriter::I_rewriter(THD &thd, Consumer_type type)
+    : m_thd(&thd), m_consumer_type(type) {}
 
 I_rewriter::~I_rewriter() = default;
 /**
@@ -507,7 +505,7 @@ void I_rewriter::set_consumer_type(Consumer_type type) {
 */
 Consumer_type I_rewriter::consumer_type() { return m_consumer_type; }
 /* Constructor */
-Rewriter_user::Rewriter_user(THD *thd, Consumer_type type)
+Rewriter_user::Rewriter_user(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 /**
   Appends the essential clauses for SHOW CREATE|CREATE|ALTER USER statements
@@ -883,7 +881,7 @@ void Rewriter_user::rewrite_default_roles(const LEX *lex, String *str) const {
   }
 }
 
-Rewriter_create_user::Rewriter_create_user(THD *thd, Consumer_type type)
+Rewriter_create_user::Rewriter_create_user(THD &thd, Consumer_type type)
     : Rewriter_user(thd, type) {}
 
 /**
@@ -991,7 +989,7 @@ void Rewriter_create_user::rewrite_password_reuse(const LEX *lex,
     parent::rewrite_password_reuse(lex, str);
   }
 }
-Rewriter_alter_user::Rewriter_alter_user(THD *thd, Consumer_type type)
+Rewriter_alter_user::Rewriter_alter_user(THD &thd, Consumer_type type)
     : Rewriter_user(thd, type) {}
 
 /**
@@ -1117,7 +1115,7 @@ void Rewriter_alter_user::rewrite_password_reuse(const LEX *lex,
   }
 }
 Rewriter_show_create_user::Rewriter_show_create_user(
-    THD *thd, Consumer_type type, const Rewrite_params *params)
+    THD &thd, Consumer_type type, const Rewrite_params *params)
     : Rewriter_user(thd, type),
       show_params_(dynamic_cast<const Show_user_params *>(params)) {}
 
@@ -1263,7 +1261,7 @@ void Rewriter_show_create_user::append_user_auth_info(LEX_USER *user,
   }
 }
 
-Rewriter_set::Rewriter_set(THD *thd, Consumer_type type)
+Rewriter_set::Rewriter_set(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1293,10 +1291,10 @@ bool Rewriter_set::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_set_password::Rewriter_set_password(THD *thd, Consumer_type type,
+Rewriter_set_password::Rewriter_set_password(THD &thd, Consumer_type type,
                                              const Rewrite_params *params)
     : Rewriter_set(thd, type) {
-  const User_params *param = dynamic_cast<const User_params *>(params);
+  const auto *param = dynamic_cast<const User_params *>(params);
   if (param) m_users = param->users;
 }
 
@@ -1357,7 +1355,7 @@ bool Rewriter_set_password::rewrite(String &rlb) const {
   return ret_val;
 }
 
-Rewriter_grant::Rewriter_grant(THD *thd, Consumer_type type,
+Rewriter_grant::Rewriter_grant(THD &thd, Consumer_type type,
                                const Rewrite_params *params)
     : I_rewriter(thd, type) {
   grant_params = dynamic_cast<const Grant_params *>(params);
@@ -1544,7 +1542,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
 }
 
 Rewriter_change_replication_source::Rewriter_change_replication_source(
-    THD *thd, Consumer_type type)
+    THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1678,7 +1676,7 @@ bool Rewriter_change_replication_source::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_replica_start::Rewriter_replica_start(THD *thd, Consumer_type type)
+Rewriter_replica_start::Rewriter_replica_start(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1750,9 +1748,9 @@ bool Rewriter_replica_start::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_server_option::Rewriter_server_option(THD *thd, Consumer_type type)
+Rewriter_server_option::Rewriter_server_option(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
-Rewriter_create_server::Rewriter_create_server(THD *thd, Consumer_type type)
+Rewriter_create_server::Rewriter_create_server(THD &thd, Consumer_type type)
     : Rewriter_server_option(thd, type) {}
 /**
   Append the SERVER OPTIONS clause
@@ -1799,7 +1797,7 @@ bool Rewriter_create_server::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_alter_server::Rewriter_alter_server(THD *thd, Consumer_type type)
+Rewriter_alter_server::Rewriter_alter_server(THD &thd, Consumer_type type)
     : Rewriter_server_option(thd, type) {}
 
 /**
@@ -1824,7 +1822,7 @@ bool Rewriter_alter_server::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_prepare::Rewriter_prepare(THD *thd, Consumer_type type)
+Rewriter_prepare::Rewriter_prepare(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1846,7 +1844,7 @@ bool Rewriter_prepare::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_clone::Rewriter_clone(THD *thd, Consumer_type type)
+Rewriter_clone::Rewriter_clone(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1863,7 +1861,7 @@ bool Rewriter_clone::rewrite(String &rlb) const {
 }
 
 Rewriter_start_group_replication::Rewriter_start_group_replication(
-    THD *thd, Consumer_type type)
+    THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1904,7 +1902,7 @@ void redact_external_metadata(String original_query_str, String &rlb) {
                  "ocid1.stream.<redacted>");
 }
 
-Rewriter_select_query::Rewriter_select_query(THD *thd, Consumer_type type)
+Rewriter_select_query::Rewriter_select_query(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1925,7 +1923,7 @@ bool Rewriter_select_query::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_create_procedure::Rewriter_create_procedure(THD *thd,
+Rewriter_create_procedure::Rewriter_create_procedure(THD &thd,
                                                      Consumer_type type)
     : I_rewriter(thd, type) {}
 
@@ -1943,7 +1941,7 @@ bool Rewriter_create_procedure::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_create_table::Rewriter_create_table(THD *thd, Consumer_type type)
+Rewriter_create_table::Rewriter_create_table(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -1961,7 +1959,7 @@ bool Rewriter_create_table::rewrite(String &rlb) const {
 }
 
 Rewriter_create_external_table::Rewriter_create_external_table(
-    THD *thd, Consumer_type type)
+    THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
@@ -2073,7 +2071,7 @@ bool Rewriter_create_external_table::rewrite(String &rlb) const {
   return true;
 }
 
-Rewriter_alter_table::Rewriter_alter_table(THD *thd, Consumer_type type)
+Rewriter_alter_table::Rewriter_alter_table(THD &thd, Consumer_type type)
     : I_rewriter(thd, type) {}
 
 /**
