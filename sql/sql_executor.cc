@@ -538,7 +538,7 @@ static bool update_const_equal_items(THD &thd, Item *cond, JOIN_TAB *tab) {
                  Item_func::MULTI_EQ_FUNC) {
     auto *const item_equal = down_cast<Item_multi_eq *>(cond);
     const bool contained_const = item_equal->const_arg() != nullptr;
-    if (item_equal->update_const(&thd)) return true;
+    if (item_equal->update_const(thd)) return true;
     if (!contained_const && item_equal->const_arg()) {
       /* Update keys for range analysis */
       for (Item_field &item_field : item_equal->get_fields()) {

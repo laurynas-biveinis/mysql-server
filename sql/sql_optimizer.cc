@@ -3938,7 +3938,7 @@ static bool check_simple_equality(THD &thd, Item *left_item, Item *right_item,
         left_item_equal->add(down_cast<Item_field *>(right_item));
       } else {
         /* Merge two multiple equalities forming a new one */
-        if (left_item_equal->merge(&thd, right_item_equal)) return true;
+        if (left_item_equal->merge(thd, right_item_equal)) return true;
         /* Remove the merged multiple equality from the list */
         List_iterator<Item_multi_eq> li(cond_equal->current_level);
         while ((li++) != right_item_equal)
@@ -4063,7 +4063,7 @@ static bool check_simple_equality(THD &thd, Item *left_item, Item *right_item,
       m_always_false = true as a condition cannot have two distinct values at
       the same time.
     */
-    if (multi_eq->add(&thd, const_item, field_item)) return true;
+    if (multi_eq->add(thd, const_item, field_item)) return true;
   } else {
     multi_eq = new Item_multi_eq(const_item, field_item);
     if (multi_eq == nullptr) return true;

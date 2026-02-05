@@ -7262,7 +7262,7 @@ Item_multi_eq::Item_multi_eq(Item_multi_eq *item_multi_eq) : Item_bool_func() {
   m_always_false = item_multi_eq->m_always_false;
 }
 
-bool Item_multi_eq::compare_const(THD *thd, Item *const_item) {
+bool Item_multi_eq::compare_const(THD &thd, Item *const_item) {
   if (compare_as_dates) {
     cmp.set_datetime_cmp_func(this, &const_item, &m_const_arg);
     m_always_false = (cmp.compare() != 0);
@@ -7273,13 +7273,13 @@ bool Item_multi_eq::compare_const(THD *thd, Item *const_item) {
     eq_func->quick_fix_field();
     m_always_false = (eq_func->val_int() == 0);
   }
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   if (m_always_false) used_tables_cache = 0;
 
   return false;
 }
 
-bool Item_multi_eq::add(THD *thd, Item *const_item, Item_field *field) {
+bool Item_multi_eq::add(THD &thd, Item *const_item, Item_field *field) {
   if (m_always_false) return false;
   if (m_const_arg == nullptr) {
     assert(field != nullptr);
@@ -7290,7 +7290,7 @@ bool Item_multi_eq::add(THD *thd, Item *const_item, Item_field *field) {
   return compare_const(thd, const_item);
 }
 
-bool Item_multi_eq::add(THD *thd, Item *const_item) {
+bool Item_multi_eq::add(THD &thd, Item *const_item) {
   if (m_always_false) return false;
   if (m_const_arg == nullptr) {
     m_const_arg = const_item;
@@ -7336,7 +7336,7 @@ bool Item_multi_eq::contains(const Item_field *field) const {
   @returns false if success, true if error
 */
 
-bool Item_multi_eq::merge(THD *thd, Item_multi_eq *item) {
+bool Item_multi_eq::merge(THD &thd, Item_multi_eq *item) {
   fields.concat(&item->fields);
   Item *c = item->m_const_arg;
   if (c) {
@@ -7367,7 +7367,7 @@ bool Item_multi_eq::merge(THD *thd, Item_multi_eq *item) {
   @returns false if success, true if error
 */
 
-bool Item_multi_eq::update_const(THD *thd) {
+bool Item_multi_eq::update_const(THD &thd) {
   List_iterator<Item_field> it(fields);
   Item *item;
   while ((item = it++)) {

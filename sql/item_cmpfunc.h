@@ -2715,7 +2715,7 @@ class Item_multi_eq final : public Item_bool_func {
   /// m_always_false to true as a field cannot be equal to different
   /// constant values at the same time.
   /// @returns false on success, true on error.
-  bool compare_const(THD *thd, Item *const_item);
+  bool compare_const(THD &thd, Item *const_item);
 
  public:
   ~Item_multi_eq() override;
@@ -2732,8 +2732,8 @@ class Item_multi_eq final : public Item_bool_func {
   /// Returns the constant Item that this multi equality is equal to(if any).
   Item *const_arg() const { return m_const_arg; }
   void set_const_arg(Item *const_item) { m_const_arg = const_item; }
-  bool add(THD *thd, Item *const_item, Item_field *field);
-  bool add(THD *thd, Item *const_item);
+  bool add(THD &thd, Item *const_item, Item_field *field);
+  bool add(THD &thd, Item *const_item);
   void add(Item_field *field);
   uint members();
   bool contains(const Item_field *field) const;
@@ -2744,8 +2744,8 @@ class Item_multi_eq final : public Item_bool_func {
   */
   Item_field *get_first() { return fields.head(); }
   Item_field *get_subst_item(const Item_field *field);
-  bool merge(THD *thd, Item_multi_eq *item);
-  bool update_const(THD *thd);
+  bool merge(THD &thd, Item_multi_eq *item);
+  bool update_const(THD &thd);
   enum Functype functype() const override { return MULTI_EQ_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "multiple equal"; }
