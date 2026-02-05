@@ -219,7 +219,7 @@ bool Sql_cmd_show::check_privileges(THD &thd) {
 
 bool Sql_cmd_show::execute(THD &thd) {
   lex = thd.lex;
-  if (check_parameters(&thd)) {
+  if (check_parameters(thd)) {
     return true;
   }
   return Sql_cmd_select::execute(thd);
@@ -271,15 +271,15 @@ bool Sql_cmd_show_schema_base::check_privileges(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_show_schema_base::check_parameters(THD *thd) {
+bool Sql_cmd_show_schema_base::check_parameters(THD &thd) {
   // Check that given database exists.
   LEX_STRING lex_str_db;
-  if (lex_string_strmake(thd->mem_root, &lex_str_db, lex->query_block->db,
+  if (lex_string_strmake(thd.mem_root, &lex_str_db, lex->query_block->db,
                          strlen(lex->query_block->db)))
     return true;
 
   bool exists = false;
-  if (dd::schema_exists(*thd, lex_str_db.str, &exists)) return true;
+  if (dd::schema_exists(thd, lex_str_db.str, &exists)) return true;
 
   if (!exists) {
     my_error(ER_BAD_DB_ERROR, MYF(0), lex->query_block->db);
@@ -718,13 +718,13 @@ static bool try_acquire_high_prio_shared_mdl_lock(THD &thd, Table_ref *table,
   return error;
 }
 
-bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
+bool Sql_cmd_show_table_base::check_parameters(THD &thd) {
   // No MDL lock required for temporary tables
   if (m_temporary) return false;
-  bool can_deadlock = thd->mdl_context.has_locks();
-  Table_ref *table = thd->lex->query_tables;
-  Table_ref *dst_table = table->schema_query_block->get_table_list();
-  if (try_acquire_high_prio_shared_mdl_lock(*thd, dst_table, can_deadlock)) {
+  bool can_deadlock = thd.mdl_context.has_locks();
+  auto *table = thd.lex->query_tables;
+  auto *dst_table = table->schema_query_block->get_table_list();
+  if (try_acquire_high_prio_shared_mdl_lock(thd, dst_table, can_deadlock)) {
     /*
       Some error occurred (most probably we have been killed while
       waiting for conflicting locks to go away), let the caller to
@@ -746,11 +746,11 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   }
 
   // Stop if given database does not exist.
-  dd::Schema_MDL_locker mdl_handler(thd);
-  const dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::Schema_MDL_locker mdl_handler(&thd);
+  const dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   const dd::Schema *schema = nullptr;
   if (mdl_handler.ensure_locked(dst_table->db) ||
-      thd->dd_client()->acquire(dst_table->db, &schema))
+      thd.dd_client()->acquire(dst_table->db, &schema))
     return true;
 
   if (schema == nullptr) {
@@ -759,7 +759,7 @@ bool Sql_cmd_show_table_base::check_parameters(THD *thd) {
   }
 
   const dd::Abstract_table *at = nullptr;
-  if (thd->dd_client()->acquire(dst_table->db, dst_table->table_name, &at))
+  if (thd.dd_client()->acquire(dst_table->db, dst_table->table_name, &at))
     return true;
   if (at == nullptr) {
     my_error(ER_NO_SUCH_TABLE, MYF(0), dst_table->db, dst_table->table_name);

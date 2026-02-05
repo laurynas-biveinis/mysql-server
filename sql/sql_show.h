@@ -163,7 +163,7 @@ class Sql_cmd_show : public Sql_cmd_select {
   Sql_cmd_show(enum_sql_command sql_command)
       : Sql_cmd_select(nullptr), m_sql_command(sql_command) {}
   enum_sql_command sql_command_code() const override { return m_sql_command; }
-  virtual bool check_parameters(THD *) { return false; }
+  virtual bool check_parameters(THD &) { return false; }
   /// Generally, the SHOW commands do not distinguish precheck and regular check
   bool precheck(THD &thd) override { return check_privileges(thd); }
   bool check_privileges(THD &) override;
@@ -198,7 +198,7 @@ class Sql_cmd_show_schema_base : public Sql_cmd_show {
  public:
   Sql_cmd_show_schema_base(enum_sql_command command) : Sql_cmd_show(command) {}
   bool check_privileges(THD &thd) override;
-  bool check_parameters(THD *thd) override;
+  bool check_parameters(THD &thd) override;
   bool set_metadata_lock(THD *thd);
 };
 
@@ -208,7 +208,7 @@ class Sql_cmd_show_table_base : public Sql_cmd_show {
  public:
   Sql_cmd_show_table_base(enum_sql_command command) : Sql_cmd_show(command) {}
   bool check_privileges(THD &thd) override;
-  bool check_parameters(THD *thd) override;
+  bool check_parameters(THD &thd) override;
 
   bool m_temporary;  ///< True if table to be analyzed is temporary
 };
@@ -417,7 +417,7 @@ class Sql_cmd_show_events : public Sql_cmd_show_schema_base {
   Sql_cmd_show_events() : Sql_cmd_show_schema_base(SQLCOM_SHOW_EVENTS) {}
   bool check_privileges(THD &thd) override;
   // To enable error message for unknown database, delete the below function.
-  bool check_parameters(THD *) override { return false; }
+  bool check_parameters(THD &) override { return false; }
 };
 
 /// Represents SHOW GRANTS statement.
