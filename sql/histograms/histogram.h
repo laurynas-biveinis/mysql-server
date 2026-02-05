@@ -841,7 +841,7 @@ bool update_share_histograms(THD &thd, Table_ref *table);
   @return False on success, true on error.
 */
 bool auto_update_table_histograms_from_background_thread(
-    THD *thd, const std::string &db_name, const std::string &table_name);
+    THD &thd, const std::string &db_name, const std::string &table_name);
 
 /**
   Drop histograms for all columns in a given table.

@@ -353,7 +353,7 @@ static void dict_stats_process_entry_from_recalc_pool(THD *thd) {
     ut_ad(!sync_check_iterate(no_allowed_latches));
 #endif
     histograms::auto_update_table_histograms_from_background_thread(
-        thd, db_name, table_name);
+        *thd, db_name, table_name);
   }
 }
 

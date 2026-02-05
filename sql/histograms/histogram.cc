@@ -1800,38 +1800,38 @@ static bool is_hidden_by_system(const dd::Column *col) {
 }
 
 bool auto_update_table_histograms_from_background_thread(
-    THD *thd, const std::string &db_name, const std::string &table_name) {
-  prepare_session_context(*thd);
+    THD &thd, const std::string &db_name, const std::string &table_name) {
+  prepare_session_context(thd);
 
   // We use a short MDL timeout to avoid blocking the background statistics
   // thread.
   const Timeout_type mdl_timeout_seconds = 5;
 
-  Disable_binlog_guard binlog_guard(thd);
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_binlog_guard binlog_guard(&thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   auto session_guard = create_scope_guard([&]() {
-    close_thread_tables(*thd);
-    thd->mdl_context.release_transactional_locks();
-    write_diagnostics_area_to_error_log(*thd, db_name, table_name);
-    cleanup_session_context(*thd);
+    close_thread_tables(thd);
+    thd.mdl_context.release_transactional_locks();
+    write_diagnostics_area_to_error_log(thd, db_name, table_name);
+    cleanup_session_context(thd);
   });
 
   // It is crucial that we release objects from the dictionary cache _before_
   // releasing metadata locks on the same objects. Therefore we construct the
   // Auto_releaser _after_ the session_guard scope guard that releases metadata
   // locks, since objects are destructed in the reverse order of construction.
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
   auto rollback_guard = create_scope_guard([&]() {
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
   });
 
   Background_error_handler error_handler;
-  thd->push_internal_handler(&error_handler);
+  thd.push_internal_handler(&error_handler);
   auto error_handler_guard =
-      create_scope_guard([&]() { thd->pop_internal_handler(); });
+      create_scope_guard([&]() { thd.pop_internal_handler(); });
 
   // Simulate multiple errors to test error log throttling. We should only see
   // the first error.
@@ -1863,13 +1863,12 @@ bool auto_update_table_histograms_from_background_thread(
                    table_name.c_str(), MDL_SHARED_READ, MDL_TRANSACTION);
   requests.push_front(&schema_request);
   requests.push_front(&table_request);
-  if (thd->mdl_context.acquire_locks(&requests, mdl_timeout_seconds))
+  if (thd.mdl_context.acquire_locks(&requests, mdl_timeout_seconds))
     return true;
 
   // According to dd::table_exists(), the table exists if it can be acquired.
   const dd::Table *table_def = nullptr;
-  if (thd->dd_client()->acquire(db_name.c_str(), table_name.c_str(),
-                                &table_def))
+  if (thd.dd_client()->acquire(db_name.c_str(), table_name.c_str(), &table_def))
     return true;
   if (table_def == nullptr) return false;
 
@@ -1881,22 +1880,22 @@ bool auto_update_table_histograms_from_background_thread(
     MDL_key mdl_key;
     dd::Column_statistics::create_mdl_key(db_name.c_str(), table_name.c_str(),
                                           col->name().c_str(), &mdl_key);
-    MDL_request *request = new (thd->mem_root) MDL_request;
+    auto *request = new (thd.mem_root) MDL_request;
     if (request == nullptr) return true;  // OOM.
     MDL_REQUEST_INIT_BY_KEY(request, &mdl_key, MDL_EXCLUSIVE, MDL_TRANSACTION);
     histogram_requests.push_front(request);
   }
 
-  if (thd->mdl_context.acquire_locks(&histogram_requests, mdl_timeout_seconds))
+  if (thd.mdl_context.acquire_locks(&histogram_requests, mdl_timeout_seconds))
     return true;
 
   // Get histogram settings.
-  Mem_root_array<HistogramSetting> settings(thd->mem_root);
+  Mem_root_array<HistogramSetting> settings(thd.mem_root);
   for (const auto &col : table_def->columns()) {
     if (is_hidden_by_system(col)) continue;
 
     const Histogram *histogram = nullptr;
-    if (find_histogram(*thd, db_name, table_name, col->name().c_str(),
+    if (find_histogram(thd, db_name, table_name, col->name().c_str(),
                         &histogram)) {
       return true;
     }
@@ -1914,17 +1913,17 @@ bool auto_update_table_histograms_from_background_thread(
 
   Table_ref table(db_name.c_str(), table_name.c_str(), thr_lock_type::TL_UNLOCK,
                   enum_mdl_type::MDL_SHARED_READ);
-  if (open_and_lock_tables(*thd, &table, MYSQL_OPEN_HAS_MDL_LOCK)) return true;
+  if (open_and_lock_tables(thd, &table, MYSQL_OPEN_HAS_MDL_LOCK)) return true;
   error_handler_guard.release();
-  thd->pop_internal_handler();
+  thd.pop_internal_handler();
 
-  if (!supports_histogram_updates(*thd, &table)) return false;
+  if (!supports_histogram_updates(thd, &table)) return false;
 
   results_map results;  // Not used here.
-  if (update_histograms(*thd, &table, &settings, results)) return true;
+  if (update_histograms(thd, &table, &settings, results)) return true;
 
-  if (histograms::update_share_histograms(*thd, &table) ||
-      trans_commit_stmt(*thd) || trans_commit(*thd)) {
+  if (histograms::update_share_histograms(thd, &table) ||
+      trans_commit_stmt(thd) || trans_commit(thd)) {
     // Something went wrong when trying to update the table share with the new
     // histograms or when committing the modifications to the histograms to the
     // dictionary. We rollback any modifications to the histograms and request
@@ -1935,7 +1934,7 @@ bool auto_update_table_histograms_from_background_thread(
     // server as new queries must wait for all existing queries to terminate
     // (and all TABLE objects to be released) before a new TABLE_SHARE can be
     // constructed and new queries can proceed.
-    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table.db, table.table_name,
+    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table.db, table.table_name,
                      false);
     return true;
   }
@@ -1944,7 +1943,7 @@ bool auto_update_table_histograms_from_background_thread(
   // The update succeeded and has been committed. Mark cached TABLE objects for
   // re-opening to ensure that they release their (stale) snapshot of the
   // histograms and subsequent queries use an updated snapshot.
-  tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table.db, table.table_name,
+  tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table.db, table.table_name,
                    false);
   return false;
 }
