@@ -6866,7 +6866,7 @@ external_files:
           }
         | file_attributes
           {
-            $$ = NEW_PTN PT_external_file_list(YYTHD);
+            $$ = NEW_PTN PT_external_file_list(*YYTHD);
             if ($$ == nullptr || $$->push_back($1))
               MYSQL_YYABORT;
           }

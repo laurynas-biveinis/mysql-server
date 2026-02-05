@@ -3116,7 +3116,7 @@ class PT_file_attributes {
 
 class PT_external_file_list {
  public:
-  PT_external_file_list(THD *thd) : files(thd->mem_root) {}
+  PT_external_file_list(THD &thd) : files(thd.mem_root) {}
 
   bool push_back(PT_file_attributes *file_attributes) {
     return files.push_back(file_attributes);
