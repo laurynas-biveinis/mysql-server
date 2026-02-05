@@ -211,14 +211,14 @@ MDL_request *lock_request(THD *thd, const schema_map_t &,
   metadata locks. Keep the capacity.
 */
 template <typename T>
-bool Shared_multi_map<T>::reset(THD *thd) {
+bool Shared_multi_map<T>::reset(THD &thd) {
   /*
     Establish a map from schema ids to schema names. Must do this
     before we can lock the cache partition.
   */
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
   std::vector<const Schema *> schema_vector;
-  if (thd->dd_client()->fetch_global_components(&schema_vector)) return true;
+  if (thd.dd_client()->fetch_global_components(&schema_vector)) return true;
 
   schema_map_t schema_map;
   for (const Schema *schema : schema_vector)
@@ -232,10 +232,10 @@ bool Shared_multi_map<T>::reset(THD *thd) {
       m_map<const T *>()->begin();
   for (; it != m_map<const T *>()->end(); it++)
     mdl_requests.push_front(
-        lock_request(thd, schema_map, it->second->object()));
+        lock_request(&thd, schema_map, it->second->object()));
 
-  if (thd->mdl_context.acquire_locks(&mdl_requests,
-                                     thd->variables.lock_wait_timeout))
+  if (thd.mdl_context.acquire_locks(&mdl_requests,
+                                    thd.variables.lock_wait_timeout))
     return true;
 
   /*
