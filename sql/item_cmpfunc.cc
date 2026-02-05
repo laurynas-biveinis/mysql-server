@@ -623,7 +623,7 @@ static bool convert_constant_item(THD &thd, Item_field *field_item, Item **item,
 
   *converted = false;
 
-  if ((*item)->may_evaluate_const(&thd) &&
+  if ((*item)->may_evaluate_const(thd) &&
       /*
         In case of GC it's possible that this func will be called on an
         already converted constant. Don't convert it again.
@@ -1126,7 +1126,7 @@ bool Arg_comparator::get_date_from_const(Item *date_arg, Item *str_arg,
     aren't locked.
   */
   if (!(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
-      str_arg->may_evaluate_const(&thd)) {
+      str_arg->may_evaluate_const(thd)) {
     ulonglong value;
     if (str_arg->data_type() == MYSQL_TYPE_TIME) {
       // Convert from TIME to DATETIME numeric packed value
@@ -6847,7 +6847,7 @@ Item_func::optimize_type Item_func_like::select_optimize(const THD &thd) {
     Can be called both during preparation (from prune_partitions()) and
     optimization. Check if the pattern can be evaluated in the current phase.
   */
-  if (!args[1]->may_evaluate_const(&thd)) return OPTIMIZE_NONE;
+  if (!args[1]->may_evaluate_const(thd)) return OPTIMIZE_NONE;
 
   // Don't evaluate the pattern if evaluation during optimization is disabled.
   if (!evaluate_during_optimization(args[1], thd.lex->current_query_block()))

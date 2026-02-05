@@ -1401,12 +1401,12 @@ bool Item_view_ref::check_column_privileges(uchar *arg) {
   return false;
 }
 
-bool Item::may_evaluate_const(const THD *thd) const {
+bool Item::may_evaluate_const(const THD &thd) const {
   // Ensure tables are locked whenever preparation is complete
-  assert(!thd->lex->is_exec_started() || thd->lex->is_query_tables_locked());
-  return !(thd->lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
+  assert(!thd.lex->is_exec_started() || thd.lex->is_query_tables_locked());
+  return !(thd.lex->context_analysis_only & CONTEXT_ANALYSIS_ONLY_VIEW) &&
          (const_item() ||
-          (const_for_execution() && thd->lex->is_exec_started()));
+          (const_for_execution() && thd.lex->is_exec_started()));
 }
 
 bool Item::check_cols(uint c) {
@@ -2898,7 +2898,7 @@ bool convert_const_strings(DTCollation &coll, Item **args, uint nargs) {
       continue;
 
     // Non-const values are converted at runtime
-    if (!arg->may_evaluate_const(&thd)) {
+    if (!arg->may_evaluate_const(thd)) {
       continue;
     }
     auto *const conv = arg->convert_charset(thd, coll.collation);

@@ -2470,7 +2470,7 @@ class Item : public Parse_tree_node {
     This function should not be used by code that is called during optimization
     and/or execution only. Use const_for_execution() in this case.
   */
-  bool may_evaluate_const(const THD *thd) const;
+  bool may_evaluate_const(const THD &thd) const;
 
   /**
     @returns true if this item is non-deterministic, which means that a

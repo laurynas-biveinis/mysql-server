@@ -1035,7 +1035,7 @@ class Item_charset_conversion : public Item_str_func {
   Item_charset_conversion(THD *thd, Item *a, const CHARSET_INFO *cs_arg,
                           bool cache_if_const)
       : Item_str_func(a), m_cast_cs(cs_arg) {
-    if (cache_if_const && args[0]->may_evaluate_const(thd)) {
+    if (cache_if_const && args[0]->may_evaluate_const(*thd)) {
       uint errors = 0;
       String tmp, *str = args[0]->val_str(&tmp);
       if (!str || str_value.copy(str->ptr(), str->length(), str->charset(),
