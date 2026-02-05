@@ -315,14 +315,14 @@ Sql_cmd_analyze_table::Sql_cmd_analyze_table(
       m_data{data},
       m_histogram_auto_update(histogram_auto_update) {}
 
-bool Sql_cmd_analyze_table::drop_histogram(THD *thd, Table_ref *table,
+bool Sql_cmd_analyze_table::drop_histogram(THD &thd, Table_ref *table,
                                            histograms::results_map &results) {
   histograms::columns_set fields;
 
   for (const auto column : get_histogram_fields())
     fields.emplace(column->ptr(), column->length());
 
-  return histograms::drop_histograms(*thd, *table, fields, results);
+  return histograms::drop_histograms(thd, *table, fields, results);
 }
 
 /**
@@ -362,13 +362,13 @@ static bool send_analyze_table_errors(THD &thd, const char *operator_name,
 }
 
 bool Sql_cmd_analyze_table::send_histogram_results(
-    THD *thd, const histograms::results_map &results, const Table_ref *table) {
-  thd->clear_error();
+    THD &thd, const histograms::results_map &results, const Table_ref *table) {
+  thd.clear_error();
   Item *item;
-  mem_root_deque<Item *> field_list(thd->mem_root);
+  mem_root_deque<Item *> field_list(thd.mem_root);
 
   auto guard = create_scope_guard(
-      [thd]() { thd->get_stmt_da()->reset_condition_info(thd); });
+      [&thd]() { thd.get_stmt_da()->reset_condition_info(&thd); });
 
   field_list.push_back(item =
                            new Item_empty_string("Table", NAME_CHAR_LEN * 2));
@@ -380,18 +380,18 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   field_list.push_back(
       item = new Item_empty_string("Msg_text", SQL_ADMIN_MSG_TEXT_SIZE));
   item->set_nullable(true);
-  if (thd->send_result_metadata(field_list,
-                                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
+  if (thd.send_result_metadata(field_list,
+                               Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF)) {
     return true; /* purecov: deadcode */
   }
 
   std::string combined_name(table->db, table->db_length);
   combined_name.append(".");
   combined_name.append(table->table_name, table->table_name_length);
-  if (send_analyze_table_errors(*thd, "histogram", combined_name.c_str()))
+  if (send_analyze_table_errors(thd, "histogram", combined_name.c_str()))
     return true;
 
-  Protocol *protocol = thd->get_protocol();
+  auto *protocol = thd.get_protocol();
   for (const auto &pair : results) {
     const char *table_name = combined_name.c_str();
 
@@ -642,15 +642,15 @@ bool Sql_cmd_analyze_table::send_histogram_results(
   return false;
 }
 
-bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
+bool Sql_cmd_analyze_table::update_histogram(THD &thd, Table_ref *table,
                                              histograms::results_map &results) {
-  Mem_root_array<histograms::HistogramSetting> settings(thd->mem_root);
+  Mem_root_array<histograms::HistogramSetting> settings(thd.mem_root);
   for (const auto column : get_histogram_fields()) {
     histograms::HistogramSetting setting;
     // We need a null-terminated C-style string and column->ptr() is not
     // guaranteed to be null-terminated so we create a null-terminated copy that
-    // we allocate on thd->mem_root.
-    setting.column_name = thd->strmake(column->ptr(), column->length());
+    // we allocate on thd.mem_root.
+    setting.column_name = thd.strmake(column->ptr(), column->length());
     setting.num_buckets = get_histogram_buckets();
     setting.auto_update = get_histogram_auto_update();
     setting.data = get_histogram_data_string();
@@ -659,7 +659,7 @@ bool Sql_cmd_analyze_table::update_histogram(THD *thd, Table_ref *table,
 
   // We return true on error, but also in the case where no histograms were
   // updated. The latter is to avoid writing empty statements to the binlog.
-  bool error = histograms::update_histograms(*thd, table, &settings, results);
+  bool error = histograms::update_histograms(thd, table, &settings, results);
   return error || settings.empty();
 }
 
@@ -1839,15 +1839,15 @@ static bool open_table_and_lock_histograms(THD &thd, Table_ref *table,
 }
 
 bool Sql_cmd_analyze_table::handle_histogram_command_inner(
-    THD *thd, Table_ref *table, histograms::results_map &results) {
+    THD &thd, Table_ref *table, histograms::results_map &results) {
   // Various scope guards in preparation for update/drop histogram.
 
-  Disable_autocommit_guard autocommit_guard(thd);
+  Disable_autocommit_guard autocommit_guard(&thd);
 
   // Prevent intermediate commits to invoke commit order.
   Implicit_substatement_state_guard substatement_guard(
-      thd, enum_implicit_substatement_guard_mode::
-               DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+      &thd, enum_implicit_substatement_guard_mode::
+                DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
 
   // This statement will be written to the binary log even if it fails. But a
   // failing statement calls trans_rollback_stmt which calls
@@ -1855,32 +1855,32 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // ownership must be held when the statement is being written to the binary
   // log. Therefore, we set this flag before executing the statement. The flag
   // tells gtid_state->update_on_rollback to skip releasing ownership.
-  Variable_scope_guard<bool> skip_gtid_rollback_guard(thd->skip_gtid_rollback);
-  if (thd->variables.gtid_next.type == ASSIGNED_GTID ||
-      thd->variables.gtid_next.type == ANONYMOUS_GTID) {
-    thd->skip_gtid_rollback = true;
+  Variable_scope_guard<bool> skip_gtid_rollback_guard(thd.skip_gtid_rollback);
+  if (thd.variables.gtid_next.type == ASSIGNED_GTID ||
+      thd.variables.gtid_next.type == ANONYMOUS_GTID) {
+    thd.skip_gtid_rollback = true;
   }
 
-  dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+  dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
-  auto rollback_guard = create_scope_guard([thd]() {
-    trans_rollback_stmt(*thd);
-    trans_rollback(*thd);
-    close_thread_tables(*thd);
+  auto rollback_guard = create_scope_guard([&thd]() {
+    trans_rollback_stmt(thd);
+    trans_rollback(thd);
+    close_thread_tables(thd);
   });
 
-  if (open_table_and_lock_histograms(*thd, table, results)) return true;
-  DEBUG_SYNC(thd, "histogram_update_mdl_acquired");
+  if (open_table_and_lock_histograms(thd, table, results)) return true;
+  DEBUG_SYNC(&thd, "histogram_update_mdl_acquired");
 
   // UPDATE/DROP histograms. Commit on success. Rollback on error.
   switch (get_histogram_command()) {
     case Histogram_command::UPDATE_HISTOGRAM:
-      if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout) ||
           update_histogram(thd, table, results))
         return true;
       break;
     case Histogram_command::DROP_HISTOGRAM:
-      if (acquire_shared_backup_lock(*thd, thd->variables.lock_wait_timeout) ||
+      if (acquire_shared_backup_lock(thd, thd.variables.lock_wait_timeout) ||
           drop_histogram(thd, table, results))
         return true;
       break;
@@ -1895,9 +1895,9 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // dictionary. We rollback any modifications to the histograms and request
   // that the share is re-initialized to ensure that the histograms on the share
   // accurately reflect the dictionary.
-  if (histograms::update_share_histograms(*thd, table) ||
-      trans_commit_stmt(*thd) || trans_commit(*thd)) {
-    tdc_remove_table(*thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
+  if (histograms::update_share_histograms(thd, table) ||
+      trans_commit_stmt(thd) || trans_commit(thd)) {
+    tdc_remove_table(thd, TDC_RT_REMOVE_UNUSED, table->db, table->table_name,
                      false);
     return true;
   }
@@ -1906,16 +1906,16 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
   // Mark tables for re-opening to ensure that the tables that are currently
   // open release their snapshot of the histograms and subsequent queries use an
   // updated snapshot.
-  tdc_remove_table(*thd, TDC_RT_MARK_FOR_REOPEN, table->db, table->table_name,
+  tdc_remove_table(thd, TDC_RT_MARK_FOR_REOPEN, table->db, table->table_name,
                    false);
   return false;
 }
 
-bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
+bool Sql_cmd_analyze_table::handle_histogram_command(THD &thd,
                                                      Table_ref *table) {
   histograms::results_map results;
   handle_histogram_command_inner(thd, table, results);
-  if (thd->is_fatal_error() || send_histogram_results(thd, results, table)) {
+  if (thd.is_fatal_error() || send_histogram_results(thd, results, table)) {
     return true;
   }
 
@@ -1924,12 +1924,12 @@ bool Sql_cmd_analyze_table::handle_histogram_command(THD *thd,
   if (get_histogram_command() == Histogram_command::UPDATE_HISTOGRAM &&
       table->table != nullptr && table->table->s->has_secondary_engine() &&
       table->table->s->secondary_load &&
-      thd->variables.enable_secondary_engine_statistics) {
-    secondary_error = secondary_engine_analyze(*thd, table);
+      thd.variables.enable_secondary_engine_statistics) {
+    secondary_error = secondary_engine_analyze(thd, table);
   }
 
-  close_thread_tables(*thd);
-  my_eof(*thd);
+  close_thread_tables(thd);
+  my_eof(thd);
   return secondary_error;
 }
 
@@ -1951,7 +1951,7 @@ bool Sql_cmd_analyze_table::execute(THD &thd) {
   thd.enable_slow_log = opt_log_slow_admin_statements;
 
   if (get_histogram_command() != Histogram_command::NONE) {
-    res = handle_histogram_command(&thd, first_table);
+    res = handle_histogram_command(thd, first_table);
   } else {
     res = mysql_admin_table(&thd, first_table, &thd.lex->check_opt, "analyze",
                             lock_type, true, false, 0, nullptr,

@@ -133,7 +133,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
 
     @return false on success, true otherwise.
   */
-  bool send_histogram_results(THD *thd, const histograms::results_map &results,
+  bool send_histogram_results(THD &thd, const histograms::results_map &results,
                               const Table_ref *table);
 
   /**
@@ -150,7 +150,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
     @return False on success, true if a fatal error was encountered when
     updating histograms, or if no histograms were updated.
   */
-  bool update_histogram(THD *thd, Table_ref *table,
+  bool update_histogram(THD &thd, Table_ref *table,
                         histograms::results_map &results);
 
   /**
@@ -166,7 +166,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
 
     @return false on success, true on error.
   */
-  bool drop_histogram(THD *thd, Table_ref *table,
+  bool drop_histogram(THD &thd, Table_ref *table,
                       histograms::results_map &results);
 
   /**
@@ -191,10 +191,10 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
     the histogram operations fails. False otherwise (even if the histogram
     operations themselves fail, without a fatal error).
   */
-  bool handle_histogram_command(THD *thd, Table_ref *table);
+  bool handle_histogram_command(THD &thd, Table_ref *table);
 
   // Carries out the main portion of the work of handle_histogram_command().
-  bool handle_histogram_command_inner(THD *thd, Table_ref *table,
+  bool handle_histogram_command_inner(THD &thd, Table_ref *table,
                                       histograms::results_map &results);
 };
 
