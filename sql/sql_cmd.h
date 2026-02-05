@@ -181,7 +181,7 @@ class Sql_cmd {
     /* purecov: end */
   }
 
-  virtual bool accept(THD *, Select_lex_visitor *) { return false; }
+  virtual bool accept(THD &, Select_lex_visitor *) { return false; }
 
   /**
     Is this statement of a type and on a form that makes it eligible

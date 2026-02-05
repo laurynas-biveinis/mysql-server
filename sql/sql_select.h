@@ -83,7 +83,7 @@ class Sql_cmd_select : public Sql_cmd_dml {
 
   bool is_data_change_stmt() const override { return false; }
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
       THD *thd) const override;

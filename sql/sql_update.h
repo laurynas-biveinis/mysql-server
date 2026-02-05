@@ -152,7 +152,7 @@ class Sql_cmd_update final : public Sql_cmd_dml {
   /// Bitmap of all tables which are to be updated
   table_map tables_for_update{0};
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 
   /// Convert list of fields to update to base table fields
   bool make_base_table_fields(THD &thd, mem_root_deque<Item *> *items);

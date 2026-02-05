@@ -313,7 +313,7 @@ class Sql_cmd_insert_base : public Sql_cmd_dml {
         values_field_list(*THR_MALLOC),
         duplicates(duplicates_arg) {}
 
-  bool accept(THD *thd, Select_lex_visitor *visitor) override;
+  bool accept(THD &thd, Select_lex_visitor *visitor) override;
 };
 
 /**

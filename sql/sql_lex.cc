@@ -5037,7 +5037,7 @@ bool Query_options::save_to(Parse_context *pc) {
 }
 
 bool LEX::accept(Select_lex_visitor *visitor) {
-  return m_sql_cmd->accept(thd, visitor);
+  return m_sql_cmd->accept(*thd, visitor);
 }
 
 bool LEX::set_wild(LEX_STRING w) {

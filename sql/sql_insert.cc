@@ -3378,7 +3378,7 @@ void Query_result_create::abort_result_set(THD &thd) {
   }
 }
 
-bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
+bool Sql_cmd_insert_base::accept(THD &thd, Select_lex_visitor *visitor) {
   // Columns
   for (Item *field : insert_field_list) {
     if (walk_item(field, visitor)) return true;
@@ -3393,7 +3393,7 @@ bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
     }
   } else {
     // INSERT...SELECT statement
-    if (thd->lex->query_block->accept(visitor)) return true;
+    if (thd.lex->query_block->accept(visitor)) return true;
   }
 
   // Update list (on duplicate update)
@@ -3406,7 +3406,7 @@ bool Sql_cmd_insert_base::accept(THD *thd, Select_lex_visitor *visitor) {
     if (walk_item(column, visitor) || walk_item(value, visitor)) return true;
   }
 
-  return visitor->visit(thd->lex->query_block);
+  return visitor->visit(thd.lex->query_block);
 }
 
 const MYSQL_LEX_CSTRING *

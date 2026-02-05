@@ -3071,8 +3071,8 @@ bool Query_result_update::send_eof(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_update::accept(THD *thd, Select_lex_visitor *visitor) {
-  Query_block *const select = thd->lex->query_block;
+bool Sql_cmd_update::accept(THD &thd, Select_lex_visitor *visitor) {
+  auto *const select = thd.lex->query_block;
   // Update tables
   if (select->has_tables() &&
       accept_for_join(select->m_current_table_nest, visitor))

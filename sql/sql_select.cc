@@ -618,8 +618,8 @@ err:
   return true;
 }
 
-bool Sql_cmd_select::accept(THD *thd, Select_lex_visitor *visitor) {
-  return thd->lex->unit->accept(visitor);
+bool Sql_cmd_select::accept(THD &thd, Select_lex_visitor *visitor) {
+  return thd.lex->unit->accept(visitor);
 }
 
 const MYSQL_LEX_CSTRING *Sql_cmd_select::eligible_secondary_storage_engine(

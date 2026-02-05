@@ -1310,8 +1310,8 @@ int DeleteRowsIterator::DoRead() {
   }
 }
 
-bool Sql_cmd_delete::accept(THD *thd, Select_lex_visitor *visitor) {
-  return thd->lex->unit->accept(visitor);
+bool Sql_cmd_delete::accept(THD &thd, Select_lex_visitor *visitor) {
+  return thd.lex->unit->accept(visitor);
 }
 
 table_map GetImmediateDeleteTables(const JOIN *join, table_map delete_tables) {
