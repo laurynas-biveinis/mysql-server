@@ -60,8 +60,8 @@ class Item_wait_for_executed_gtid_set final : public Item_int_func {
     return "wait_for_executed_gtid_set";
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
-    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_DOUBLE)) return true;
     set_nullable(true);
     return false;
   }
@@ -77,7 +77,7 @@ class Item_func_gtid_subset final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "gtid_subset"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, ~0U)) return true;
+    if (param_type_is_default(thd, 0, ~0U)) return true;
     return false;
   }
   bool is_bool_func() const override { return true; }

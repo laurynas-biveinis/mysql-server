@@ -128,7 +128,7 @@ class Item_str_func : public Item_func {
   void left_right_max_length(THD &thd);
   bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, -1)) return true;
+    if (param_type_is_default(thd, 0, -1)) return true;
     return false;
   }
   String *val_str_from_val_str_ascii(String *str, String *str2);
@@ -824,7 +824,7 @@ class Item_func_char final : public Item_str_func {
   }
   String *val_str(String *) override;
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
     if (reject_vector_args()) return true;
     set_data_type_string(arg_count * 4U);
     return false;
@@ -969,8 +969,8 @@ class Item_func_like_range : public Item_str_func {
   }
   String *val_str(String *) override;
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
-    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     if (reject_vector_args()) return true;
     set_data_type_string(uint32{MAX_BLOB_WIDTH}, args[0]->collation);
     return false;
@@ -1094,7 +1094,7 @@ class Item_load_file final : public Item_str_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     if (reject_vector_args()) return true;
     collation.set(&my_charset_bin, DERIVATION_COERCIBLE);
     set_data_type_blob(MYSQL_TYPE_LONG_BLOB, MAX_BLOB_WIDTH);
@@ -1251,7 +1251,7 @@ class Item_func_crc32 final : public Item_int_func {
   }
   const char *func_name() const override { return "crc32"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     max_length = 10;
     return false;
   }
@@ -1266,7 +1266,7 @@ class Item_func_uncompressed_length final : public Item_int_func {
       : Item_int_func(pos, a) {}
   const char *func_name() const override { return "uncompressed_length"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     if (reject_vector_args()) return true;
     max_length = 10;
     return false;

@@ -165,9 +165,9 @@ class Item_func : public Item_result_field {
   */
   bool param_type_uses_non_param(THD &thd,
                                  enum_field_types def = MYSQL_TYPE_VARCHAR);
-  bool param_type_is_default(THD *thd, uint start, uint end, uint step,
+  bool param_type_is_default(THD &thd, uint start, uint end, uint step,
                              enum_field_types def);
-  bool param_type_is_default(THD *thd, uint start, uint end,
+  bool param_type_is_default(THD &thd, uint start, uint end,
                              enum_field_types def = MYSQL_TYPE_VARCHAR) {
     return param_type_is_default(thd, start, end, 1, def);
   }
@@ -1827,7 +1827,7 @@ class Item_func_length : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "length"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     max_length = 10;
     return false;
   }
@@ -1841,7 +1841,7 @@ class Item_func_vector_dim : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "vector_dim"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_VECTOR)) {
+    if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_VECTOR)) {
       return true;
     }
     bool valid_type = (args[0]->data_type() == MYSQL_TYPE_VECTOR) ||
@@ -2206,7 +2206,7 @@ class Item_func_last_insert_id final : public Item_int_func {
   }
 
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
     unsigned_flag = true;
     return false;
   }
@@ -2235,8 +2235,8 @@ class Item_func_benchmark final : public Item_int_func {
   longlong val_int() override;
   const char *func_name() const override { return "benchmark"; }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
-    if (param_type_is_default(&thd, 1, 2)) return true;
+    if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 1, 2)) return true;
     max_length = 1;
     set_nullable(true);
     return false;
@@ -2280,7 +2280,7 @@ class Item_func_sleep final : public Item_int_func {
     return true;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+    if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
     return Item_int_func::resolve_type(thd);
   }
   longlong val_int() override;
@@ -2466,8 +2466,8 @@ class Item_func_get_lock final : public Item_int_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
-    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
     max_length = 1;
     set_nullable(true);
     return false;
@@ -2497,7 +2497,7 @@ class Item_func_release_lock final : public Item_int_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     max_length = 1;
     set_nullable(true);
     return false;
@@ -2559,9 +2559,9 @@ class Item_source_pos_wait : public Item_int_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
-    if (param_type_is_default(&thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
-    if (param_type_is_default(&thd, 3, 4)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 3, 4)) return true;
     max_length = 21;
     set_nullable(true);
     return false;
@@ -3906,7 +3906,7 @@ class Item_func_is_free_lock final : public Item_int_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     max_length = 1;
     set_nullable(true);
     return false;
@@ -3936,7 +3936,7 @@ class Item_func_is_used_lock final : public Item_int_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
     unsigned_flag = true;
     set_nullable(true);
     return false;

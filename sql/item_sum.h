@@ -1115,7 +1115,7 @@ class Item_sum_count : public Item_sum_int {
     return has_with_distinct() ? COUNT_DISTINCT_FUNC : COUNT_FUNC;
   }
   bool resolve_type(THD &thd) override {
-    if (param_type_is_default(&thd, 0, -1)) return true;
+    if (param_type_is_default(thd, 0, -1)) return true;
     set_nullable(false);
     null_value = false;
     return false;

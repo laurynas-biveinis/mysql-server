@@ -508,7 +508,7 @@ uint64_t Item_sum::hash() {
 }
 
 bool Item_sum::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
 
   set_nullable(true);
   null_value = true;
@@ -1956,7 +1956,7 @@ void Item_sum_sum::no_rows_in_result() { clear(); }
 
 bool Item_sum_sum::resolve_type(THD &thd) {
   DBUG_TRACE;
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   if (reject_vector_args()) return true;
   if (reject_geometry_args()) return true;
 
@@ -2694,7 +2694,7 @@ bool Item_sum_variance::check_wf_semantics1(THD &thd, Query_block *select,
 
 bool Item_sum_variance::resolve_type(THD &thd) {
   DBUG_TRACE;
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
   set_nullable(true);
   null_value = true;
 
@@ -4591,7 +4591,7 @@ bool Item_func_group_concat::fix_fields(THD &thd, Item **ref) {
       return true;
   }
 
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
 
   // Aggregate character set for expression columns (not order columns)
   if (agg_item_charsets_for_string_result(collation, func_name(), args,
@@ -5280,7 +5280,7 @@ bool Item_first_last_value::check_wf_semantics1(
 bool Item_first_last_value::resolve_type(THD &thd) {
   set_nullable(true);  // if empty frame, notwithstanding nullability of arg
   null_value = true;
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_from_item(args[0]);
   m_hybrid_type = args[0]->result_type();
@@ -5444,7 +5444,7 @@ String *Item_first_last_value::val_str(String *str) {
 }
 
 bool Item_nth_value::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   if (args[1]->propagate_type(thd, MYSQL_TYPE_LONGLONG, true)) return true;
 

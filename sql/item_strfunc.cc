@@ -297,8 +297,8 @@ static CHARSET_INFO *get_checksum_charset(const char *csname) {
 }
 
 bool Item_func_sha2::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   set_nullable(true);
   longlong sha_variant;
   if (args[1]->const_item() && args[1]->may_eval_const_item(&thd)) {
@@ -708,7 +708,7 @@ bool Item_func_random_bytes::do_itemize(Parse_context *pc, Item **res) {
 const ulonglong Item_func_random_bytes::MAX_RANDOM_BYTES_BUFFER = 1024ULL;
 
 bool Item_func_random_bytes::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(MAX_RANDOM_BYTES_BUFFER, &my_charset_bin);
   return false;
@@ -987,7 +987,7 @@ bool parse(THD &thd, Item *statement_expr, String *statement_string) {
 }  // namespace
 
 bool Item_func_statement_digest::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(DIGEST_HASH_TO_STRING_LENGTH, default_charset());
   m_token_buffer = static_cast<uchar *>(thd.alloc(get_max_digest_length()));
@@ -1033,7 +1033,7 @@ String *Item_func_statement_digest::val_str_ascii(String *buf) {
 }
 
 bool Item_func_statement_digest_text::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(MAX_BLOB_WIDTH, args[0]->collation);
   m_token_buffer = static_cast<uchar *>(thd.alloc(get_max_digest_length()));
@@ -1098,7 +1098,7 @@ String *Item_func_concat::val_str(String *str) {
 }
 
 bool Item_func_concat::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   ulonglong char_length = 0;
@@ -1157,7 +1157,7 @@ String *Item_func_concat_ws::val_str(String *str) {
 }
 
 bool Item_func_concat_ws::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   ulonglong char_length;
@@ -1245,7 +1245,7 @@ String *Item_func_etag::val_str(String *str) {
 }
 
 bool Item_func_etag::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) {
+  if (param_type_is_default(thd, 0, -1)) {
     return true;
   }
 
@@ -1297,7 +1297,7 @@ String *Item_func_reverse::val_str(String *str) {
 }
 
 bool Item_func_reverse::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   assert(collation.collation != nullptr);
@@ -1372,7 +1372,7 @@ String *Item_func_replace::val_str(String *str) {
 }
 
 bool Item_func_replace::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 3)) return true;
+  if (param_type_is_default(thd, 0, 3)) return true;
   if (reject_vector_args()) return true;
 
   // We let the first argument (only) determine the character set of the result.
@@ -1446,9 +1446,9 @@ String *Item_func_insert::val_str(String *str) {
 }
 
 bool Item_func_insert::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 3, 4)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 3, 4)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument
@@ -1495,7 +1495,7 @@ String *Item_str_conv::val_str(String *str) {
 }
 
 bool Item_func_lower::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
@@ -1507,7 +1507,7 @@ bool Item_func_lower::resolve_type(THD &thd) {
 }
 
 bool Item_func_upper::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
@@ -1566,8 +1566,8 @@ String *Item_str_func::push_packet_overflow_warning(THD &thd,
 }
 
 bool Item_func_left::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
   assert(collation.collation != nullptr);
@@ -1598,8 +1598,8 @@ String *Item_func_right::val_str(String *str) {
 }
 
 bool Item_func_right::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (reject_vector_args()) return true;
 
@@ -1656,8 +1656,8 @@ String *Item_func_substr::val_str(String *str) {
 }
 
 bool Item_func_substr::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 3, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   uint32 max_char_length = args[0]->max_char_length();
@@ -1697,8 +1697,8 @@ end:
 }
 
 bool Item_func_substr_index::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 2)) return true;
-  if (param_type_is_default(&thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 2)) return true;
+  if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   // We let the first argument (only) determine the character set of the result.
   // SUBSTRING_INDEX(str, delim, count)
@@ -1918,7 +1918,7 @@ String *Item_func_trim::val_str(String *str) {
 }
 
 bool Item_func_trim::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
   // The parser swaps arguments, so args[0] is FROM str.
   // We let the first argument (only) determine the character set of the
@@ -2280,9 +2280,9 @@ MY_LOCALE *Item_func_format::get_locale(Item *) {
 }
 
 bool Item_func_format::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 2, 3)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 2, 3)) return true;
   if (reject_vector_args()) return true;
 
   decimals = FORMAT_MAX_DECIMALS;
@@ -2409,8 +2409,8 @@ void Item_func_format::print(const THD *thd, String *str,
 }
 
 bool Item_func_elt::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 1, -1)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = 0;
   decimals = 0;
@@ -2478,7 +2478,7 @@ bool Item_func_make_set::fix_fields(THD &thd, Item **ref) {
 
 bool Item_func_make_set::resolve_type(THD &thd) {
   if (args[0]->propagate_type(thd, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 1, -1)) return true;
+  if (param_type_is_default(thd, 1, -1)) return true;
   if (reject_vector_args()) return true;
   uint32 char_length = arg_count - 2; /* Separators */
 
@@ -2591,8 +2591,8 @@ inline String *alloc_buffer(String *res, String *str, String *tmp_value,
 }
 
 bool Item_func_repeat::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
@@ -2669,7 +2669,7 @@ String *Item_func_repeat::val_str(String *str) {
 }
 
 bool Item_func_space::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
 
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
@@ -2729,8 +2729,8 @@ String *Item_func_space::val_str(String *str) {
 }
 
 bool Item_func_rpad::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument.
@@ -2828,8 +2828,8 @@ String *Item_func_rpad::val_str(String *str) {
 }
 
 bool Item_func_lpad::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
 
   // Character set of result is based on first argument.
@@ -2856,7 +2856,7 @@ end:
 }
 
 bool Item_func_uuid_to_bin::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(uint32(mysql::gtid::Uuid::BYTE_LENGTH), &my_charset_bin);
@@ -2897,7 +2897,7 @@ String *Item_func_uuid_to_bin::val_str(String *str) {
 }
 
 bool Item_func_bin_to_uuid::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   if (Item_str_func::resolve_type(thd)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(uint32(mysql::gtid::Uuid::TEXT_LENGTH),
@@ -3034,7 +3034,7 @@ String *Item_func_lpad::val_str(String *str) {
 }
 
 bool Item_func_conv::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_LONGLONG)) return true;
   if (reject_vector_args()) return true;
   set_data_type_string(CONV_MAX_LENGTH, default_charset());
   set_nullable(true);
@@ -3249,7 +3249,7 @@ void Item_func_weight_string::print(const THD *thd, String *str,
 }
 
 bool Item_func_weight_string::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1)) return true;
+  if (param_type_is_default(thd, 0, 1)) return true;
   if (reject_vector_args()) return true;
   const CHARSET_INFO *cs = args[0]->collation.collation;
   collation.set(&my_charset_bin, args[0]->collation.derivation);
@@ -3381,7 +3381,7 @@ String *Item_func_weight_string::val_str(String *str) {
 }
 
 bool Item_func_hex::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   // See Item_func_hex::val_str_ascii()
   // A numeric argument is converted to an 8-byte integer,
   // and then the bytes of the integer are converted to hex characters.
@@ -3423,7 +3423,7 @@ String *Item_func_hex::val_str_ascii(String *str) {
 }
 
 bool Item_func_unhex::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   if (reject_vector_args()) return true;
   // The length of the result is half the length of the input string, rounded
   // up. Perform the calculation with 64-bit precision to not overflow the
@@ -3830,9 +3830,9 @@ String *Item_func_export_set::val_str(String *str) {
 
 bool Item_func_export_set::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
-  if (param_type_is_default(&thd, 1, 4)) return true;
-  if (param_type_is_default(&thd, 4, 5, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 1, 4)) return true;
+  if (param_type_is_default(thd, 4, 5, MYSQL_TYPE_LONGLONG)) return true;
 
   if (agg_arg_charsets_for_string_result(collation, args + 1,
                                          min(4U, arg_count) - 1))
@@ -3850,7 +3850,7 @@ bool Item_func_export_set::resolve_type(THD &thd) {
 
 bool Item_func_quote::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   /*
     Since QUOTE may add escapes to potentially all the characters in its
     argument, we need to compute the maximum by multiplying the argument's
@@ -4207,7 +4207,7 @@ String *Item_func_to_vector::val_str(String *str) {
 }
 
 bool Item_func_from_vector::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_VECTOR)) {
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_VECTOR)) {
     return true;
   }
   bool valid_type = (args[0]->data_type() == MYSQL_TYPE_VECTOR) ||

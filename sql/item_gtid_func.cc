@@ -161,7 +161,7 @@ longlong Item_func_gtid_subset::val_int() {
 }
 
 bool Item_func_gtid_subtract::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
 
   collation.set(default_charset(), DERIVATION_COERCIBLE, MY_REPERTOIRE_ASCII);
   /*

@@ -2284,7 +2284,7 @@ static int my_xpath_parse(MY_XPATH *xpath, const char *str,
 
 bool Item_xml_str_func::resolve_type(THD &thd) {
   if (reject_vector_args()) return true;
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
 
   if (agg_arg_charsets_for_comparison(collation, args, arg_count)) return true;
 

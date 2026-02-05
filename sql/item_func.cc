@@ -527,11 +527,11 @@ bool Item_func::propagate_type(THD &thd, const Type_properties &type) {
 
    @returns false if success, true if error
 */
-bool Item_func::param_type_is_default(THD *thd, uint start, uint end, uint step,
+bool Item_func::param_type_is_default(THD &thd, uint start, uint end, uint step,
                                       enum_field_types def) {
   for (uint i = start; i < end; i += step) {
     if (i >= arg_count) break;
-    if (args[i]->propagate_type(*thd, def)) return true;
+    if (args[i]->propagate_type(thd, def)) return true;
   }
   return false;
 }
@@ -2884,7 +2884,7 @@ bool Item_func_abs::resolve_type(THD &thd) {
 }
 
 bool Item_dec_func::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
   decimals = DECIMAL_NOT_SPECIFIED;
   max_length = float_length(decimals);
   set_nullable(true);
@@ -3056,8 +3056,8 @@ bool Item_func_bit::resolve_type(THD &thd) {
   if (second_arg) {
     if (param_type_uses_non_param(thd)) return true;
   } else {
-    if (param_type_is_default(&thd, 0, 1)) return true;
-    if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+    if (param_type_is_default(thd, 0, 1)) return true;
+    if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
   }
   thd.variables.collation_connection = save_cs;
   if (bit_func_returns_binary(args[0], second_arg ? args[1] : nullptr)) {
@@ -3512,8 +3512,8 @@ my_decimal *Item_func_floor::decimal_op(my_decimal *decimal_value) {
 }
 
 bool Item_func_round::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
-  if (param_type_is_default(&thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_NEWDECIMAL)) return true;
+  if (param_type_is_default(thd, 1, 2, MYSQL_TYPE_LONGLONG)) return true;
 
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3744,7 +3744,7 @@ void Item_func_rand::seed_random(Item *arg) {
 }
 
 bool Item_func_rand::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(thd, 0, -1, MYSQL_TYPE_DOUBLE)) return true;
   if (Item_real_func::resolve_type(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3815,7 +3815,7 @@ double Item_func_rand::val_real() {
 }
 
 bool Item_func_sign::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   if (Item_int_func::resolve_type(thd)) return true;
   if (reject_geometry_args()) return true;
   if (reject_vector_args()) return true;
@@ -3830,7 +3830,7 @@ longlong Item_func_sign::val_int() {
 }
 
 bool Item_func_units::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_DOUBLE)) return true;
   decimals = DECIMAL_NOT_SPECIFIED;
   max_length = float_length(decimals);
   if (reject_geometry_args()) return true;
@@ -4339,8 +4339,8 @@ longlong Item_func_coercibility::val_int() {
 }
 
 bool Item_func_locate::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, 2)) return true;
-  if (param_type_is_default(&thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 2)) return true;
+  if (param_type_is_default(thd, 2, 3, MYSQL_TYPE_LONGLONG)) return true;
   max_length = MY_INT32_NUM_DECIMAL_DIGITS;
   if (agg_arg_charsets_for_string_result(collation, args, 1)) return true;
   if (simplify_string_args(thd, collation, args + 1, 1)) return true;
@@ -4504,7 +4504,7 @@ longlong Item_func_ord::val_int() {
 /* This optimizes searching in enums to bit testing! */
 
 bool Item_func_find_in_set::resolve_type(THD &thd) {
-  if (param_type_is_default(&thd, 0, -1)) return true;
+  if (param_type_is_default(thd, 0, -1)) return true;
   max_length = 3;  // 1-999
 
   if (agg_arg_charsets_for_comparison(cmp_collation, args, 2)) {

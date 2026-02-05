@@ -3825,7 +3825,7 @@ void Item_func_if::update_used_tables() {
 
 bool Item_func_if::resolve_type(THD &thd) {
   // Assign type to the condition argument, if necessary
-  if (param_type_is_default(&thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
+  if (param_type_is_default(thd, 0, 1, MYSQL_TYPE_LONGLONG)) return true;
   /*
    If none of the return arguments have type, type of this operator cannot
    be determined yet
