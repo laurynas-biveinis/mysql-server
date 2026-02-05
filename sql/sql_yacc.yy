@@ -3984,7 +3984,7 @@ sp_fdparam:
                                                    field_type,
                                                    sp_variable::MODE_IN);
 
-            if (spvar->field_def.init(thd, "", field_type,
+            if (spvar->field_def.init(*thd, "", field_type,
                                       $2->get_length(), $2->get_dec(),
                                       $2->get_type_flags(),
                                       nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -4045,7 +4045,7 @@ sp_pdparam:
                                                    field_type,
                                                    (sp_variable::enum_mode) $1);
 
-            if (spvar->field_def.init(thd, "", field_type,
+            if (spvar->field_def.init(*thd, "", field_type,
                                       $3->get_length(), $3->get_dec(),
                                       $3->get_type_flags(),
                                       nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -4175,7 +4175,7 @@ sp_decl:
               spvar->type= var_type;
               spvar->default_value= dflt_value_item;
 
-              if (spvar->field_def.init(thd, "", var_type,
+              if (spvar->field_def.init(*thd, "", var_type,
                                         $3->get_length(), $3->get_dec(),
                                         $3->get_type_flags(),
                                         nullptr, nullptr, &NULL_CSTR, nullptr,
@@ -18516,7 +18516,7 @@ sf_tail:
               MYSQL_YYABORT;
             }
 
-            if (sp->m_return_field_def.init(YYTHD, "", field_type,
+            if (sp->m_return_field_def.init(*YYTHD, "", field_type,
                                             $10->get_length(), $10->get_dec(),
                                             $10->get_type_flags(), nullptr, nullptr, &NULL_CSTR, nullptr,
                                             $10->get_interval_list(),

@@ -44,19 +44,22 @@ class CreateFieldTest : public ::testing::Test {
 TEST_F(CreateFieldTest, init) {
   // To do: Add all possible precisions.
   Item_func_now_local *now = new Item_func_now_local(0);
+  THD &thd = *initializer.thd();
 
-  Mock_create_field field_definition_none(MYSQL_TYPE_TIMESTAMP, nullptr,
+  Mock_create_field field_definition_none(thd, MYSQL_TYPE_TIMESTAMP, nullptr,
                                           nullptr);
   EXPECT_EQ(Field::NONE, field_definition_none.auto_flags);
 
-  Mock_create_field field_definition_dn(MYSQL_TYPE_TIMESTAMP, now, nullptr);
+  Mock_create_field field_definition_dn(thd, MYSQL_TYPE_TIMESTAMP, now,
+                                        nullptr);
   EXPECT_EQ(Field::DEFAULT_NOW, field_definition_dn.auto_flags);
 
-  Mock_create_field field_definition_dnun(MYSQL_TYPE_TIMESTAMP, now, now);
+  Mock_create_field field_definition_dnun(thd, MYSQL_TYPE_TIMESTAMP, now, now);
   EXPECT_EQ((Field::DEFAULT_NOW | Field::ON_UPDATE_NOW),
             field_definition_dnun.auto_flags);
 
-  Mock_create_field field_definition_un(MYSQL_TYPE_TIMESTAMP, nullptr, now);
+  Mock_create_field field_definition_un(thd, MYSQL_TYPE_TIMESTAMP, nullptr,
+                                        now);
   EXPECT_EQ(Field::ON_UPDATE_NOW, field_definition_un.auto_flags);
 }
 

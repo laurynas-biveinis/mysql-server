@@ -35,7 +35,7 @@ class Mock_create_field : public Create_field {
   LEX_CSTRING m_lex_string{nullptr, 0};
 
  public:
-  Mock_create_field(enum_field_types field_type, Item *insert_default,
+  Mock_create_field(THD &thd, enum_field_types field_type, Item *insert_default,
                     Item *update_default) {
     /*
       Only TIMESTAMP is implemented for now.
@@ -43,7 +43,7 @@ class Mock_create_field : public Create_field {
     */
     assert(field_type == MYSQL_TYPE_TIMESTAMP ||
            field_type == MYSQL_TYPE_TIMESTAMP2);
-    init(nullptr,  // THD *thd
+    init(thd,
          nullptr,  // char *fld_name
          field_type,
          nullptr,         // char *fld_length

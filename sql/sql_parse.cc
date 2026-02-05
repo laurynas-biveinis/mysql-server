@@ -5658,7 +5658,7 @@ bool Alter_info::add_field(
 
   auto *new_field = new (thd.mem_root) Create_field();
   if ((new_field == nullptr) ||
-      new_field->init(&thd, field_name->str, type, length, decimals,
+      new_field->init(thd, field_name->str, type, length, decimals,
                       type_modifier, default_value, on_update_value, comment,
                       change, interval_list, cs, has_explicit_collation,
                       uint_geom_type, gcol_info, default_val_expr, srid, hidden,

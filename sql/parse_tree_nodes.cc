@@ -4069,7 +4069,7 @@ bool PT_json_table_column_with_path::do_contextualize(Parse_context *pc) {
     cs = pc->thd->variables.collation_connection;
   }
 
-  m_column->init(pc->thd,
+  m_column->init(*pc->thd,
                  m_name,                        // Alias
                  m_type->type,                  // Type
                  m_type->get_length(),          // Length
