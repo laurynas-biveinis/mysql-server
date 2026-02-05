@@ -1066,7 +1066,7 @@ class Item_eq_base : public Item_func_comparison {
   ///
   /// @returns true if this is an ordinary equality (=) predicate and the value
   /// evaluated to NULL, or false otherwise.
-  bool append_join_key_for_hash_join(THD *thd, table_map tables,
+  bool append_join_key_for_hash_join(THD &thd, table_map tables,
                                      const HashJoinCondition &join_condition,
                                      bool is_multi_column_key,
                                      String *join_key_buffer) const;

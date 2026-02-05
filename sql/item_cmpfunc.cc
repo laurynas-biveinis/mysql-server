@@ -8359,7 +8359,7 @@ static bool extract_value_for_hash_join(THD &thd,
 }
 
 bool Item_eq_base::append_join_key_for_hash_join(
-    THD *thd, const table_map tables, const HashJoinCondition &join_condition,
+    THD &thd, const table_map tables, const HashJoinCondition &join_condition,
     bool is_multi_column_key, String *join_key_buffer) const {
   const bool is_left_argument = join_condition.left_uses_any_table(tables);
   assert(is_left_argument != join_condition.right_uses_any_table(tables));
@@ -8373,7 +8373,7 @@ bool Item_eq_base::append_join_key_for_hash_join(
   }
 
   const bool is_null =
-      extract_value_for_hash_join(*thd, join_condition, &cmp, is_left_argument,
+      extract_value_for_hash_join(thd, join_condition, &cmp, is_left_argument,
                                   is_multi_column_key, join_key_buffer);
 
   if (is_null && join_condition.null_equals_null()) {

@@ -239,7 +239,7 @@ StoreRowResult HashJoinRowBuffer::StoreRow(THD &thd,
   for (const HashJoinCondition &hash_join_condition : m_join_conditions) {
     bool null_in_join_condition =
         hash_join_condition.join_condition()->append_join_key_for_hash_join(
-            &thd, m_tables.tables_bitmap(), hash_join_condition,
+            thd, m_tables.tables_bitmap(), hash_join_condition,
             m_join_conditions.size() > 1, &m_buffer);
 
     if (thd.is_error()) {

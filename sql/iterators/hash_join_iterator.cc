@@ -357,7 +357,7 @@ static bool ConstructJoinKey(
   join_key_buffer->length(0);
   for (const HashJoinCondition &hash_join_condition : join_conditions) {
     if (hash_join_condition.join_condition()->append_join_key_for_hash_join(
-            &thd, tables_bitmap, hash_join_condition, join_conditions.size() > 1,
+            thd, tables_bitmap, hash_join_condition, join_conditions.size() > 1,
             join_key_buffer)) {
       // The join condition returned SQL NULL.
       return true;
