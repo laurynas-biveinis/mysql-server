@@ -3781,7 +3781,7 @@ AccessPath *CostingReceiver::MakeMaterializePath(const AccessPath &path,
                  UNCACHEABLE_DEPENDENT)};
 
     materialize_path = GetAccessPathForDerivedTable(
-        m_thd, tl, table, rematerialize,
+        *m_thd, tl, table, rematerialize,
         /*invalidators=*/nullptr, m_need_rowid, stable_path);
 
     if (materialize_path->type == AccessPath::MATERIALIZE) {

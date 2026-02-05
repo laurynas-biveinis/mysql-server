@@ -1557,7 +1557,7 @@ static bool IsTableScan(AccessPath *path) {
 static AccessPath *GetAccessPathForDerivedTable(THD &thd, QEP_TAB *qep_tab,
                                                 AccessPath *table_path) {
   return GetAccessPathForDerivedTable(
-      &thd, qep_tab->table_ref, qep_tab->table(), qep_tab->rematerialize,
+      thd, qep_tab->table_ref, qep_tab->table(), qep_tab->rematerialize,
       qep_tab->invalidators, /*need_rowid=*/false, table_path);
 }
 
@@ -1760,7 +1760,7 @@ static AccessPath *GetTablePathBottom(AccessPath *table_path) {
 }
 
 AccessPath *GetAccessPathForDerivedTable(
-    THD *thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
+    THD &thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
     Mem_root_array<const AccessPath *> *invalidators, bool need_rowid,
     AccessPath *table_path) {
   // Make a new path if none is cached.
@@ -1788,7 +1788,7 @@ AccessPath *GetAccessPathForDerivedTable(
       tmp_table_param = &subjoin->tmp_table_param;
       select_number = qb->select_number;
     } else {
-      tmp_table_param = new (thd->mem_root) Temp_table_param;
+      tmp_table_param = new (thd.mem_root) Temp_table_param;
       select_number = query_expression->first_query_block()->select_number;
     }
     ConvertItemsToCopy(*query_expression->get_field_list(),
@@ -1804,21 +1804,21 @@ AccessPath *GetAccessPathForDerivedTable(
       // We will already have set up a unique index on the table if
       // required; see Table_ref::setup_materialized_derived_tmp_table().
       path = NewMaterializeAccessPath(
-          *thd, query_expression->release_query_blocks_to_materialize(),
+          thd, query_expression->release_query_blocks_to_materialize(),
           invalidators, table, table_path, table_ref->common_table_expr(),
           query_expression,
           /*ref_slice=*/-1, rematerialize, query_expression->select_limit_cnt,
           query_expression->offset_limit_cnt == 0
               ? query_expression->m_reject_multiple_rows
               : false);
-      EstimateMaterializeCost(*thd, path);
+      EstimateMaterializeCost(thd, path);
       path = MoveCompositeIteratorsFromTablePath(
-          *thd, path, *query_expression->outer_query_block());
+          thd, path, *query_expression->outer_query_block());
       if (query_expression->offset_limit_cnt != 0) {
         // LIMIT is handled inside MaterializeIterator, but OFFSET is not.
         // SQL_CALC_FOUND_ROWS cannot occur in a derived table's definition.
         path = NewLimitOffsetAccessPath(
-            *thd, path, query_expression->select_limit_cnt,
+            thd, path, query_expression->select_limit_cnt,
             query_expression->offset_limit_cnt,
             /*count_all_rows=*/false, query_expression->m_reject_multiple_rows,
             /*send_records_override=*/nullptr);
@@ -1837,7 +1837,7 @@ AccessPath *GetAccessPathForDerivedTable(
       // table of the join (assuming nested loop only). The test for CTEs is
       // also conservative; if the CTE is defined within this join and used
       // only once, we could still stream without losing performance.
-      path = NewStreamingAccessPath(*thd, query_expression->root_access_path(),
+      path = NewStreamingAccessPath(thd, query_expression->root_access_path(),
                                     subjoin, &subjoin->tmp_table_param, table,
                                     /*ref_slice=*/-1);
       CopyBasicProperties(*query_expression->root_access_path(), path);
@@ -1847,17 +1847,17 @@ AccessPath *GetAccessPathForDerivedTable(
                        ? nullptr
                        : query_expression->first_query_block()->join;
       path = NewMaterializeAccessPath(
-          *thd,
-          SingleMaterializeQueryBlock(*thd, query_expression->root_access_path(),
+          thd,
+          SingleMaterializeQueryBlock(thd, query_expression->root_access_path(),
                                       select_number, join,
                                       /*copy_items=*/true, tmp_table_param),
           invalidators, table, table_path, table_ref->common_table_expr(),
           query_expression,
           /*ref_slice=*/-1, rematerialize, tmp_table_param->end_write_records,
           query_expression->m_reject_multiple_rows);
-      EstimateMaterializeCost(*thd, path);
+      EstimateMaterializeCost(thd, path);
       path = MoveCompositeIteratorsFromTablePath(
-          *thd, path, *query_expression->outer_query_block());
+          thd, path, *query_expression->outer_query_block());
     }
 
     path->set_cost_before_filter(path->cost());
@@ -1865,7 +1865,7 @@ AccessPath *GetAccessPathForDerivedTable(
     return path;
   }};
 
-  if (thd->lex->using_hypergraph_optimizer()) {
+  if (thd.lex->using_hypergraph_optimizer()) {
     // For the Hypergraph optimizer there may be several alternative table paths
     // cached.
     AccessPath *const table_path_bottom{GetTablePathBottom(table_path)};
@@ -1874,7 +1874,7 @@ AccessPath *GetAccessPathForDerivedTable(
 
     if (cached_path == nullptr) {
       AccessPath *const new_path{make_path()};
-      table_ref->AddMaterializedPathToCache(thd, new_path, table_path_bottom);
+      table_ref->AddMaterializedPathToCache(&thd, new_path, table_path_bottom);
       return new_path;
     } else {
       if (cached_path->type == AccessPath::MATERIALIZE) {

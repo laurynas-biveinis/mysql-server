@@ -3833,7 +3833,7 @@ void subselect_hash_sj_engine::create_iterators(THD &thd) {
         thd, table, table_ref->table_function, path);
   } else {
     path = GetAccessPathForDerivedTable(
-        &thd, table_ref, table, /*rematerialize=*/false,
+        thd, table_ref, table, /*rematerialize=*/false,
         /*invalidators=*/nullptr, /*need_rowid=*/false, path);
   }
 

@@ -547,7 +547,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(THD &thd, AccessPath *path,
                                                 const Query_block &query_block);
 
 AccessPath *GetAccessPathForDerivedTable(
-    THD *thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
+    THD &thd, Table_ref *table_ref, TABLE *table, bool rematerialize,
     Mem_root_array<const AccessPath *> *invalidators, bool need_rowid,
     AccessPath *table_path);
 
