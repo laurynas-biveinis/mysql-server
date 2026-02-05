@@ -623,8 +623,8 @@ bool Sql_cmd_select::accept(THD &thd, Select_lex_visitor *visitor) {
 }
 
 const MYSQL_LEX_CSTRING *Sql_cmd_select::eligible_secondary_storage_engine(
-    THD *thd) const {
-  return get_eligible_secondary_engine(*thd);
+    THD &thd) const {
+  return get_eligible_secondary_engine(thd);
 }
 
 /**
@@ -982,7 +982,7 @@ std::optional<LEX_CSTRING> retry_with_secondary_engine(THD &thd) {
   // Don't retry if there is a property of the statement that prevents use of
   // secondary engines.
   const auto *secondary_engine =
-      thd.lex->m_sql_cmd->eligible_secondary_storage_engine(&thd);
+      thd.lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
 
   if (secondary_engine == nullptr) {
     sql_cmd->disable_secondary_storage_engine();

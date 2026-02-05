@@ -350,7 +350,7 @@ class Sql_cmd_insert_select : public Sql_cmd_insert_base {
     return is_replace ? SQLCOM_REPLACE_SELECT : SQLCOM_INSERT_SELECT;
   }
   const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *thd) const override;
+      THD &thd) const override;
 };
 
 #endif /* SQL_INSERT_INCLUDED */

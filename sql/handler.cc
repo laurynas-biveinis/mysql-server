@@ -9067,7 +9067,7 @@ const handlerton *EligibleSecondaryEngineHandlerton(
       /** 4th priority - attempt to retrieve secondary engine name through
        * eligible_secondary_storage_engine function */
       secondary_engine_name =
-          thd.lex->m_sql_cmd->eligible_secondary_storage_engine(&thd);
+          thd.lex->m_sql_cmd->eligible_secondary_storage_engine(thd);
     }
     /* if secondary_engine_name found via 2,3 or 4th priority lookups, use the
      * name to retrieve the handlerton */

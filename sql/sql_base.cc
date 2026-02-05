@@ -7040,7 +7040,7 @@ static bool open_secondary_engine_tables(THD &thd, uint flags) {
   // future executions of the statement, since these properties will
   // not change between executions.
   const auto *const secondary_engine =
-      sql_cmd->eligible_secondary_storage_engine(&thd);
+      sql_cmd->eligible_secondary_storage_engine(thd);
   const auto secondary_engine_plugin =
       secondary_engine == nullptr
           ? nullptr

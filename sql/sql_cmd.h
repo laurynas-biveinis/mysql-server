@@ -192,7 +192,7 @@ class Sql_cmd {
     engine
   */
   virtual const MYSQL_LEX_CSTRING *eligible_secondary_storage_engine(
-      THD *) const {
+      THD &) const {
     return nullptr;
   }
 
