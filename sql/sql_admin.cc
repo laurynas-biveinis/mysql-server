@@ -2091,7 +2091,7 @@ bool Sql_cmd_shutdown::execute(THD &thd) {
 
 class Alter_instance_reload_tls : public Alter_instance {
  public:
-  explicit Alter_instance_reload_tls(THD *thd, const LEX_CSTRING &channel_name,
+  explicit Alter_instance_reload_tls(THD &thd, const LEX_CSTRING &channel_name,
                                      bool force = false)
       : Alter_instance(thd), channel_name_(channel_name), force_(force) {}
 
@@ -2173,25 +2173,25 @@ bool Sql_cmd_alter_instance::execute(THD &thd) {
   DBUG_TRACE;
   switch (alter_instance_action) {
     case ROTATE_INNODB_MASTER_KEY:
-      alter_instance = new Rotate_innodb_master_key(&thd);
+      alter_instance = new Rotate_innodb_master_key(thd);
       break;
     case ALTER_INSTANCE_RELOAD_TLS:
-      alter_instance = new Alter_instance_reload_tls(&thd, channel_name_, true);
+      alter_instance = new Alter_instance_reload_tls(thd, channel_name_, true);
       break;
     case ALTER_INSTANCE_RELOAD_TLS_ROLLBACK_ON_ERROR:
-      alter_instance = new Alter_instance_reload_tls(&thd, channel_name_);
+      alter_instance = new Alter_instance_reload_tls(thd, channel_name_);
       break;
     case ROTATE_BINLOG_MASTER_KEY:
-      alter_instance = new Rotate_binlog_master_key(&thd);
+      alter_instance = new Rotate_binlog_master_key(thd);
       break;
     case ALTER_INSTANCE_ENABLE_INNODB_REDO:
-      alter_instance = new Innodb_redo_log(&thd, true);
+      alter_instance = new Innodb_redo_log(thd, true);
       break;
     case ALTER_INSTANCE_DISABLE_INNODB_REDO:
-      alter_instance = new Innodb_redo_log(&thd, false);
+      alter_instance = new Innodb_redo_log(thd, false);
       break;
     case RELOAD_KEYRING:
-      alter_instance = new Reload_keyring(&thd);
+      alter_instance = new Reload_keyring(thd);
       break;
     default:
       assert(false);

@@ -152,7 +152,7 @@ class Rollback_guard {
  public:
   handlerton *m_hton = nullptr;
 
-  explicit Rollback_guard(THD *thd) : m_thd{thd} {}
+  explicit Rollback_guard(THD &thd) : m_thd{&thd} {}
   ~Rollback_guard() {
     if (m_disabled) {
       return;
@@ -458,7 +458,7 @@ Sql_cmd_create_tablespace::Sql_cmd_create_tablespace(
       m_auto_generate_datafile_name(dfname.str == nullptr) {}
 
 bool Sql_cmd_create_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -659,7 +659,7 @@ Sql_cmd_drop_tablespace::Sql_cmd_drop_tablespace(
     : Sql_cmd_tablespace{tsname, options} {}
 
 bool Sql_cmd_drop_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -913,7 +913,7 @@ Sql_cmd_alter_tablespace::Sql_cmd_alter_tablespace(
     : Sql_cmd_tablespace{ts_name, options} {}
 
 bool Sql_cmd_alter_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1065,7 +1065,7 @@ Sql_cmd_alter_tablespace_add_datafile::Sql_cmd_alter_tablespace_add_datafile(
     : Sql_cmd_tablespace{tsname, options}, m_datafile_name(dfname) {}
 
 bool Sql_cmd_alter_tablespace_add_datafile::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1156,7 +1156,7 @@ Sql_cmd_alter_tablespace_drop_datafile::Sql_cmd_alter_tablespace_drop_datafile(
     : Sql_cmd_tablespace{tsname, options}, m_datafile_name(dfname) {}
 
 bool Sql_cmd_alter_tablespace_drop_datafile::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1239,7 +1239,7 @@ Sql_cmd_alter_tablespace_rename::Sql_cmd_alter_tablespace_rename(
     : Sql_cmd_tablespace{old_name, nullptr}, m_new_name(new_name) {}
 
 bool Sql_cmd_alter_tablespace_rename::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1388,7 +1388,7 @@ Sql_cmd_create_undo_tablespace::Sql_cmd_create_undo_tablespace(
       m_options(options) {}
 
 bool Sql_cmd_create_undo_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1535,7 +1535,7 @@ Sql_cmd_alter_undo_tablespace::Sql_cmd_alter_undo_tablespace(
 }
 
 bool Sql_cmd_alter_undo_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1626,7 +1626,7 @@ Sql_cmd_drop_undo_tablespace::Sql_cmd_drop_undo_tablespace(
       m_options(options) {}
 
 bool Sql_cmd_drop_undo_tablespace::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;
@@ -1729,7 +1729,7 @@ Sql_cmd_logfile_group::Sql_cmd_logfile_group(
       m_options(options) {}
 
 bool Sql_cmd_logfile_group::execute(THD &thd) {
-  Rollback_guard rollback_on_return{&thd};
+  Rollback_guard rollback_on_return{thd};
 
   if (check_global_access(thd, CREATE_TABLESPACE_ACL)) {
     return true;

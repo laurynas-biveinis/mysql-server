@@ -128,8 +128,8 @@ class Foreign_key_chain {
 */
 class No_fk_checks_guard {
  public:
-  explicit No_fk_checks_guard(THD *thd)
-      : m_thd(thd), m_saved_bits(thd->variables.option_bits) {
+  explicit No_fk_checks_guard(THD &thd)
+      : m_thd(&thd), m_saved_bits(thd.variables.option_bits) {
     m_thd->variables.option_bits |= OPTION_NO_FOREIGN_KEY_CHECKS;
   }
   ~No_fk_checks_guard() { m_thd->variables.option_bits = m_saved_bits; }
@@ -885,7 +885,7 @@ static bool on_delete_cascade(THD &thd, TABLE *table_c,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(&thd);
+        No_fk_checks_guard fk_guard(thd);
         if ((*error = table_c->file->ha_delete_row(table_c->record[0]))) {
           break;
         }
@@ -1004,7 +1004,7 @@ static bool on_update_cascade(THD &thd, const TABLE *table_p, TABLE *table_c,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(&thd);
+        No_fk_checks_guard fk_guard(thd);
         if ((*error = table_c->file->ha_update_row(table_c->record[1],
                                                    table_c->record[0]))) {
           break;
@@ -1107,7 +1107,7 @@ static bool on_delete_on_update_set_null(THD &thd, const TABLE *table_p,
       // during CASCADE breaks foreign key check, so FK checks are skipped
       // for binlog events generated during CASCADE.
       {
-        No_fk_checks_guard fk_guard(&thd);
+        No_fk_checks_guard fk_guard(thd);
         if ((*error = table_c->file->ha_update_row(table_c->record[1],
                                                    table_c->record[0]))) {
           break;

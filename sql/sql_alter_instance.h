@@ -35,7 +35,7 @@ class Alter_instance {
   THD *m_thd;
 
  public:
-  explicit Alter_instance(THD *thd) : m_thd(thd) {}
+  explicit Alter_instance(THD &thd) : m_thd(&thd) {}
   virtual bool execute() = 0;
   bool log_to_binlog();
   virtual ~Alter_instance() = default;
@@ -43,7 +43,7 @@ class Alter_instance {
 
 class Rotate_innodb_master_key : public Alter_instance {
  public:
-  explicit Rotate_innodb_master_key(THD *thd) : Alter_instance(thd) {}
+  explicit Rotate_innodb_master_key(THD &thd) : Alter_instance(thd) {}
 
   bool execute() override;
   ~Rotate_innodb_master_key() override = default;
@@ -51,7 +51,7 @@ class Rotate_innodb_master_key : public Alter_instance {
 
 class Rotate_binlog_master_key : public Alter_instance {
  public:
-  explicit Rotate_binlog_master_key(THD *thd) : Alter_instance(thd) {}
+  explicit Rotate_binlog_master_key(THD &thd) : Alter_instance(thd) {}
 
   /**
     Executes master key rotation by calling Rpl_encryption api.
@@ -70,7 +70,7 @@ class Innodb_redo_log : public Alter_instance {
     @param[in]  thd     server THD
     @param[in]  enable  enable or disable redo logging
   */
-  Innodb_redo_log(THD *thd, bool enable)
+  Innodb_redo_log(THD &thd, bool enable)
       : Alter_instance(thd), m_enable(enable) {}
 
   bool execute() override;
@@ -82,7 +82,7 @@ class Innodb_redo_log : public Alter_instance {
 
 class Reload_keyring : public Alter_instance {
  public:
-  explicit Reload_keyring(THD *thd) : Alter_instance(thd) {}
+  explicit Reload_keyring(THD &thd) : Alter_instance(thd) {}
 
   /**
     Execute keyring reload operation by calling required APIs
