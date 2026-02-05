@@ -289,7 +289,7 @@ class PT_common_table_expr : public Parse_tree_node {
     @param[out] node PT_subquery
     @returns a PT_subquery to attach to a table reference for this CTE
   */
-  bool make_subquery_node(THD *thd, PT_subquery **node);
+  bool make_subquery_node(THD &thd, PT_subquery **node);
   /**
     @param tl  Table reference to match
     @param in_self  If this is a recursive reference

@@ -5799,10 +5799,10 @@ static bool reparse_common_table_expr(THD &thd, const char *text,
   return false;
 }
 
-bool PT_common_table_expr::make_subquery_node(THD *thd, PT_subquery **node) {
+bool PT_common_table_expr::make_subquery_node(THD &thd, PT_subquery **node) {
   if (m_postparse.references.size() >= 2) {
     // m_subq_node was already attached elsewhere, make new node:
-    return reparse_common_table_expr(*thd, m_subq_text.str, m_subq_text.length,
+    return reparse_common_table_expr(thd, m_subq_text.str, m_subq_text.length,
                                      m_subq_text_offset, node);
   }
   *node = m_subq_node;
@@ -5859,7 +5859,7 @@ bool Query_block::find_common_table_expr(THD &thd, Table_ident *table_name,
     if (reparse_common_table_expr(thd, dummy_subq.str, dummy_subq.length, 0,
                                   &node))
       return true; /* purecov: inspected */
-  } else if (cte->make_subquery_node(&thd, &node))
+  } else if (cte->make_subquery_node(thd, &node))
     return true; /* purecov: inspected */
   // We imitate derived tables as much as possible.
   assert(parsing_place == CTX_NONE && linkage != GLOBAL_OPTIONS_TYPE);
