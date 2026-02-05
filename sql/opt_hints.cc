@@ -1188,7 +1188,7 @@ bool Opt_hints_table::update_index_hint_maps(THD &thd, TABLE *tbl) {
       !is_resolved(ORDER_INDEX_HINT_ENUM))
     return false;  // No index hint is specified
 
-  Key_map usable_index_map(tbl->s->usable_indexes(&thd));
+  Key_map usable_index_map(tbl->s->usable_indexes(thd));
   tbl->keys_in_use_for_query = tbl->keys_in_use_for_group_by =
       tbl->keys_in_use_for_order_by = usable_index_map;
 

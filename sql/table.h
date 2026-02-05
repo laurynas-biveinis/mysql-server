@@ -1250,7 +1250,7 @@ struct TABLE_SHARE {
     The set of indexes that the optimizer may use when creating an execution
     plan.
    */
-  Key_map usable_indexes(const THD *thd) const;
+  Key_map usable_indexes(const THD &thd) const;
 
   /** Release resources and free memory occupied by the table share. */
   void destroy();

@@ -7917,7 +7917,7 @@ void Item_func_match::update_used_tables() {
   add_accum_properties(against);
 }
 
-bool Item_func_match::fix_index(const THD *thd) {
+bool Item_func_match::fix_index(const THD &thd) {
   TABLE *table;
   uint ft_to_key[MAX_KEY], ft_cnt[MAX_KEY], fts = 0, keynr;
   uint max_cnt = 0, mkeys = 0, i;

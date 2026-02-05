@@ -503,9 +503,9 @@ void init_tmp_table_share(THD &thd, TABLE_SHARE *share, const char *key,
   share->m_flush_tickets.clear();
 }
 
-Key_map TABLE_SHARE::usable_indexes(const THD *thd) const {
+Key_map TABLE_SHARE::usable_indexes(const THD &thd) const {
   Key_map usable_indexes(keys_in_use);
-  if (!thd->optimizer_switch_flag(OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))
+  if (!thd.optimizer_switch_flag(OPTIMIZER_SWITCH_USE_INVISIBLE_INDEXES))
     usable_indexes.intersect(visible_indexes);
   return usable_indexes;
 }
@@ -6458,7 +6458,7 @@ uint Table_ref::query_block_id_for_explain() const {
 bool Table_ref::process_index_hints(const THD *thd, TABLE *tbl) {
   /* initialize the result variables */
   tbl->keys_in_use_for_query = tbl->keys_in_use_for_group_by =
-      tbl->keys_in_use_for_order_by = tbl->s->usable_indexes(thd);
+      tbl->keys_in_use_for_order_by = tbl->s->usable_indexes(*thd);
 
   /* index hint list processing */
   if (index_hints) {

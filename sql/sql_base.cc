@@ -10661,7 +10661,7 @@ int setup_ftfuncs(const THD &thd, Query_block *query_block) {
   Item_func_match *ftf, *ftf2;
 
   while ((ftf = li++)) {
-    if (ftf->table_ref && ftf->fix_index(&thd)) return 1;
+    if (ftf->table_ref && ftf->fix_index(thd)) return 1;
     lj.rewind();
 
     /*

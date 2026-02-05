@@ -1020,7 +1020,7 @@ bool Histogram::extract_json_dom_value(const Json_dom *json_dom,
 */
 static bool covered_by_single_part_index(const THD &thd, const Field *field) {
   Key_map possible_keys;
-  possible_keys.merge(field->table->s->usable_indexes(&thd));
+  possible_keys.merge(field->table->s->usable_indexes(thd));
   possible_keys.intersect(field->key_start);
   assert(field->table->s->keys <= possible_keys.length());
   for (uint i = 0; i < field->table->s->keys; ++i) {

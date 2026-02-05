@@ -8242,7 +8242,7 @@ static uint search_key_in_table(TABLE *table, MY_BITMAP *bi_cols,
         - Skip multi-valued keys as they have only part of value and can't
           fully identify a record
       */
-      if (!(table->s->usable_indexes(current_thd).is_set(key)) ||
+      if (!(table->s->usable_indexes(*current_thd).is_set(key)) ||
           ((keyinfo->flags & (HA_NOSAME | HA_NULL_PART_KEY)) == HA_NOSAME) ||
           !(table->file->index_flags(key, 0, true) & HA_READ_NEXT) ||
           (key == table->s->primary_key) || (keyinfo->is_functional_index()) ||
