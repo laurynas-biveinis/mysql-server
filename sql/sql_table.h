@@ -164,12 +164,12 @@ class Foreign_key_parents_invalidator {
 class Table_ddl_hton_notification_guard {
  public:
   Table_ddl_hton_notification_guard(
-      THD *thd, const MDL_key *key, ha_ddl_type ddl_type,
+      THD &thd, const MDL_key *key, ha_ddl_type ddl_type,
       const char *old_db_name = nullptr, const char *old_table_name = nullptr,
       const char *new_db_name = nullptr,
       const char *new_table_name = nullptr) noexcept
       : m_hton_notified(false),
-        m_thd(thd),
+        m_thd(&thd),
         m_key(*key),
         m_ddl_type(ddl_type),
         m_old_db_name(old_db_name),

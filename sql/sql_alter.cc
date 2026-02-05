@@ -442,7 +442,7 @@ bool Sql_cmd_secondary_load_unload::execute(THD &thd) {
     return true;
 
   Table_ddl_hton_notification_guard notification_guard{
-      &thd, &table_list->mdl_request.key, HA_ALTER_DDL};
+      thd, &table_list->mdl_request.key, HA_ALTER_DDL};
 
   if (notification_guard.notify()) return true;
 

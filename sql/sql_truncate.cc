@@ -497,7 +497,7 @@ void Sql_cmd_truncate_table::truncate_base(THD &thd, Table_ref *table_ref) {
   if (lock_table(thd, table_ref)) return;
 
   Table_ddl_hton_notification_guard notification_guard{
-      &thd, &table_ref->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
+      thd, &table_ref->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
 
   if (notification_guard.notify()) return;
 

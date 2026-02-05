@@ -659,7 +659,7 @@ bool Sql_cmd_alter_table_truncate_partition::execute(THD &thd) {
   assert(table_def != nullptr);
 
   Table_ddl_hton_notification_guard notification_guard{
-      &thd, &first_table->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
+      thd, &first_table->mdl_request.key, ha_ddl_type::HA_TRUNCATE_DDL};
 
   if (notification_guard.notify()) return true;
 

@@ -11516,7 +11516,7 @@ bool mysql_rename_table(THD &thd, handlerton *base, const char *old_db,
     return true;
 
   Table_ddl_hton_notification_guard notification_guard{
-      &thd,
+      thd,
       &(thd.lex->query_block->get_table_list()->mdl_request.key),
       ha_ddl_type::HA_RENAME_DDL,
       old_db,
@@ -17382,7 +17382,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
     from/notify interested storage engines.
   */
   Table_ddl_hton_notification_guard notification_guard{
-      &thd, &table_list->mdl_request.key, HA_ALTER_DDL};
+      thd, &table_list->mdl_request.key, HA_ALTER_DDL};
 
   if (!is_temporary_table(table_list) && notification_guard.notify())
     return true;
