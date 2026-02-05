@@ -538,7 +538,7 @@ class Open_table_context {
     OT_REPAIR,
     OT_FIX_ROW_TYPE
   };
-  Open_table_context(THD *thd, uint flags);
+  Open_table_context(THD &thd, uint flags);
 
   bool recover_from_failed_open();
   bool request_backoff_action(enum_open_table_action action_arg,

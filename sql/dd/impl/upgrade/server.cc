@@ -797,7 +797,7 @@ static bool check_table_funs(THD &thd, std::unique_ptr<Schema> &schema,
     // Are SQL functions used in table def (defaults, virtual columns, etc.)?
     if (dd::uses_functions(table.get(), schema->name().c_str())) {
       Open_table_context ot_ctx(
-          &thd, MYSQL_OPEN_GET_NEW_TABLE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
+          thd, MYSQL_OPEN_GET_NEW_TABLE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
 
       char db_name[NAME_LEN + 1];
       char table_name[NAME_LEN + 1];

@@ -286,7 +286,7 @@ void Locked_tables_list::unlink_all_closed_tables(THD &thd, MYSQL_LOCK *lock,
 */
 
 bool Locked_tables_list::reopen_tables(THD &thd) {
-  Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+  Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
   size_t reopen_count = 0;
   MYSQL_LOCK *lock;
   MYSQL_LOCK *merged_lock;

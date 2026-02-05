@@ -2805,7 +2805,7 @@ static TABLE *create_table_from_items(THD &thd, HA_CREATE_INFO *create_info,
   DEBUG_SYNC(&thd, "create_table_select_before_open");
 
   if (!(create_info->options & HA_LEX_CREATE_TMP_TABLE)) {
-    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
     /*
       Here we open the destination table, on which we already have
       an exclusive metadata lock.

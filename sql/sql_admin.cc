@@ -139,7 +139,7 @@ static int prepare_for_repair(THD &thd, Table_ref *table_list,
   char from[FN_REFLEN], tmp[FN_REFLEN + 32];
   const char **ext;
   MY_STAT stat_info;
-  Open_table_context ot_ctx(&thd,
+  Open_table_context ot_ctx(thd,
                             (MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_HAS_MDL_LOCK |
                              MYSQL_LOCK_IGNORE_TIMEOUT));
   DBUG_TRACE;
@@ -739,7 +739,7 @@ static bool secondary_engine_analyze(THD &thd, Table_ref *table) {
   auto *const protocol = thd.get_protocol();
 
   // Reopen table in secondary engine.
-  Open_table_context ot_ctx(&thd, MYSQL_OPEN_SECONDARY_ENGINE);
+  Open_table_context ot_ctx(thd, MYSQL_OPEN_SECONDARY_ENGINE);
   auto *const primary_table = table->table;
   table->table = nullptr;
   // open_table will fail if we are in LOCK TABLES mode.

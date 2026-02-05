@@ -4131,16 +4131,16 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
 
 /** Open_table_context */
 
-Open_table_context::Open_table_context(THD *thd, uint flags)
-    : m_thd(thd),
+Open_table_context::Open_table_context(THD &thd, uint flags)
+    : m_thd(&thd),
       m_failed_table(nullptr),
-      m_start_of_statement_svp(thd->mdl_context.mdl_savepoint()),
+      m_start_of_statement_svp(thd.mdl_context.mdl_savepoint()),
       m_timeout(flags & MYSQL_LOCK_IGNORE_TIMEOUT
                     ? LONG_TIMEOUT
-                    : thd->variables.lock_wait_timeout),
+                    : thd.variables.lock_wait_timeout),
       m_flags(flags),
       m_action(OT_NO_ACTION),
-      m_has_locks(thd->mdl_context.has_locks()),
+      m_has_locks(thd.mdl_context.has_locks()),
       m_has_protection_against_grl(false) {}
 
 /**
@@ -6018,7 +6018,7 @@ bool open_tables(THD &thd, Table_ref **start, uint *counter, uint flags,
   TABLE *old_table;
   Sroutine_hash_entry **sroutine_to_open;
   Table_ref *tables;
-  Open_table_context ot_ctx(&thd, flags);
+  Open_table_context ot_ctx(thd, flags);
   bool error = false;
   bool some_routine_modifies_data = false;
   bool has_prelocking_list;
@@ -6769,7 +6769,7 @@ TABLE *open_n_lock_single_table(THD &thd, Table_ref *table_l,
 TABLE *open_ltable(THD &thd, Table_ref *table_list, thr_lock_type lock_type,
                    uint lock_flags) {
   TABLE *table;
-  Open_table_context ot_ctx(&thd, lock_flags);
+  Open_table_context ot_ctx(thd, lock_flags);
   bool error;
   DBUG_TRACE;
 
@@ -7071,9 +7071,9 @@ static bool open_secondary_engine_tables(THD &thd, uint flags) {
   }
 
   // Replace the TABLE objects in the Table_ref with secondary tables.
-  Open_table_context ot_ctx(&thd, flags | MYSQL_OPEN_SECONDARY_ENGINE);
+  Open_table_context ot_ctx(thd, flags | MYSQL_OPEN_SECONDARY_ENGINE);
   Open_table_context ot_ctx_no_new_table(
-      &thd, flags | MYSQL_OPEN_SECONDARY_ENGINE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
+      thd, flags | MYSQL_OPEN_SECONDARY_ENGINE | MYSQL_OPEN_NO_NEW_TABLE_IN_SE);
   Table_ref *tr = lex->query_tables;
   // For INSERT INTO SELECT and CTAS statements, the table to insert into does
   // not have to have a secondary engine. This table is always first in the list

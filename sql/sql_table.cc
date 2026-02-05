@@ -11071,7 +11071,7 @@ bool mysql_create_table(THD &thd, Table_ref *create_table,
         if (create_info->options & HA_LEX_CREATE_TMP_TABLE) {
           result = open_temporary_table(thd, create_table);
         } else {
-          Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+          Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
           result = open_table(thd, create_table, &ot_ctx);
 
           // Play safe, remove uncommitted table share from the cache.
@@ -11963,7 +11963,7 @@ bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
         char buf[2048];
         String query(buf, sizeof(buf), system_charset_info);
         query.length(0);  // Have to zero it since constructor doesn't
-        Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+        Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
         bool new_table = false;  // Whether newly created table is open.
 
         /*
@@ -14741,7 +14741,7 @@ static bool mysql_inplace_alter_table(
     done before trying to rename the table.
   */
   if (!(db_type->flags & HTON_SUPPORTS_ATOMIC_DDL)) {
-    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
     table_list->mdl_request.ticket = mdl_ticket;
     if (open_table(thd, table_list, &ot_ctx)) goto cleanup2;
@@ -14873,7 +14873,7 @@ static bool mysql_inplace_alter_table(
         alter_ctx->is_table_renamed() ? alter_ctx->target_mdl_request.ticket
                                       : mdl_ticket;
 
-    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
     if (open_table(thd, &new_table_list, &ot_ctx)) return true;
 
@@ -19161,7 +19161,7 @@ end_inplace_noop:
         alter_ctx.is_table_renamed() ? alter_ctx.target_mdl_request.ticket
                                      : mdl_ticket;
 
-    Open_table_context ot_ctx(&thd, MYSQL_OPEN_REOPEN);
+    Open_table_context ot_ctx(thd, MYSQL_OPEN_REOPEN);
 
     if (open_table(thd, &table_list_reopen, &ot_ctx)) return true;
 
