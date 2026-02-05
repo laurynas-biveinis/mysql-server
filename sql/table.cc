@@ -4507,7 +4507,7 @@ void Table_ref::reset() {
       destroyed the security context is safely logged out and and any Acl_maps
       returned to the Acl cache.
     */
-    prepare_view_security_context(current_thd);
+    prepare_view_security_context(*current_thd);
     current_thd->m_view_ctx_list.push_back(view_sctx);
   }
 }
@@ -4971,7 +4971,7 @@ Table_ref *Table_ref::last_leaf_for_name_resolution() {
   @retval true Error
 */
 
-bool Table_ref::prepare_view_security_context(THD *thd) {
+bool Table_ref::prepare_view_security_context(THD &thd) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("table: %s", alias));
 
@@ -4979,28 +4979,28 @@ bool Table_ref::prepare_view_security_context(THD *thd) {
   if (view_suid) {
     DBUG_PRINT("info", ("This table is suid view => load contest"));
     assert(view && view_sctx);
-    if (acl_getroot(*thd, view_sctx, definer.user.str, definer.host.str,
-                    definer.host.str, thd->db().str)) {
-      if ((thd->lex->sql_command == SQLCOM_SHOW_CREATE) ||
-          (thd->lex->sql_command == SQLCOM_SHOW_FIELDS)) {
-        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
-                            ER_THD(thd, ER_NO_SUCH_USER), definer.user.str,
+    if (acl_getroot(thd, view_sctx, definer.user.str, definer.host.str,
+                    definer.host.str, thd.db().str)) {
+      if ((thd.lex->sql_command == SQLCOM_SHOW_CREATE) ||
+          (thd.lex->sql_command == SQLCOM_SHOW_FIELDS)) {
+        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
+                            ER_THD(&thd, ER_NO_SUCH_USER), definer.user.str,
                             definer.host.str);
       } else {
-        if (thd->security_context()->check_access(SUPER_ACL)) {
+        if (thd.security_context()->check_access(SUPER_ACL)) {
           my_error(ER_NO_SUCH_USER, MYF(0), definer.user.str, definer.host.str);
 
         } else {
-          if (thd->password == 2)
+          if (thd.password == 2)
             my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
-                     thd->security_context()->priv_user().str,
-                     thd->security_context()->priv_host().str);
+                     thd.security_context()->priv_user().str,
+                     thd.security_context()->priv_host().str);
           else
             my_error(
                 ER_ACCESS_DENIED_ERROR, MYF(0),
-                thd->security_context()->priv_user().str,
-                thd->security_context()->priv_host().str,
-                (thd->password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
+                thd.security_context()->priv_user().str,
+                thd.security_context()->priv_host().str,
+                (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
         }
         return true;
       }
@@ -5016,7 +5016,7 @@ bool Table_ref::prepare_view_security_context(THD *thd) {
 
 */
 
-Security_context *Table_ref::find_view_security_context(THD *thd) {
+Security_context *Table_ref::find_view_security_context(THD &thd) {
   Security_context *sctx;
   Table_ref *upper_view = this;
   DBUG_TRACE;
@@ -5033,7 +5033,7 @@ Security_context *Table_ref::find_view_security_context(THD *thd) {
     assert(sctx);
   } else {
     DBUG_PRINT("info", ("Current global context will be used"));
-    sctx = thd->security_context();
+    sctx = thd.security_context();
   }
   return sctx;
 }
@@ -5047,15 +5047,15 @@ Security_context *Table_ref::find_view_security_context(THD *thd) {
   @retval true Error
 */
 
-bool Table_ref::prepare_security(THD *thd) {
+bool Table_ref::prepare_security(THD &thd) {
   DBUG_TRACE;
-  Security_context *save_security_ctx = thd->security_context();
+  Security_context *save_security_ctx = thd.security_context();
 
   assert(!prelocking_placeholder);
   if (prepare_view_security_context(thd)) return true;
   /* Acl_map was previously checked out by get_aclroot */
-  thd->set_security_context(find_view_security_context(thd));
-  opt_trace_disable_if_no_security_context_access(*thd);
+  thd.set_security_context(find_view_security_context(thd));
+  opt_trace_disable_if_no_security_context_access(thd);
   for (Table_ref *tbl : *view_tables) {
     assert(tbl->referencing_view);
     if (tbl->is_derived()) {
@@ -5063,10 +5063,10 @@ bool Table_ref::prepare_security(THD *thd) {
       tbl->grant.privilege = SELECT_ACL;
       continue;
     }
-    fill_effective_table_privileges(*thd, &tbl->grant, tbl->db,
+    fill_effective_table_privileges(thd, &tbl->grant, tbl->db,
                                     tbl->get_table_name());
   }
-  thd->set_security_context(save_security_ctx);
+  thd.set_security_context(save_security_ctx);
   return false;
 }
 

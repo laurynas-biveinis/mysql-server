@@ -1309,7 +1309,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
       of Opt_trace_start. Security context change is checked in
       prepare_security() below.
     */
-    if (!view_ref->prelocking_placeholder && view_ref->prepare_security(&thd))
+    if (!view_ref->prelocking_placeholder && view_ref->prepare_security(thd))
       return true;
 
     return false;
@@ -1761,7 +1761,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
 
   thd.lex = old_lex;  // Needed for prepare_security
 
-  result = view_ref->prepare_security(&thd);
+  result = view_ref->prepare_security(thd);
 
   if (!result && old_lex->sql_command == SQLCOM_LOCK_TABLES && view_tables) {
     /*

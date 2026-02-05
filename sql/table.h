@@ -3456,10 +3456,10 @@ class Table_ref {
   uint get_hidden_field_count_for_derived() const;
 
   /// Prepare security context for a view
-  bool prepare_security(THD *thd);
+  bool prepare_security(THD &thd);
 
-  Security_context *find_view_security_context(THD *thd);
-  bool prepare_view_security_context(THD *thd);
+  Security_context *find_view_security_context(THD &thd);
+  bool prepare_view_security_context(THD &thd);
 
   /**
     Compiles the tagged hints list and fills up TABLE::keys_in_use_for_query,
