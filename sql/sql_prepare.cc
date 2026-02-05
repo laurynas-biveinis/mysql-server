@@ -1594,7 +1594,7 @@ bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
       break;
     }
     case COM_STMT_PREPARE: {
-      if (!(*stmt = new Prepared_statement(&thd)))
+      if (!(*stmt = new Prepared_statement(thd)))
         // out of memory: error is set in MEM_ROOT
         goto silent_error; /* purecov: inspected */
 
@@ -1787,7 +1787,7 @@ void mysql_sql_stmt_prepare(THD &thd) {
   const char *query = get_dynamic_sql_string(lex, &query_len);
   if (query == nullptr) return; /* out of memory */
 
-  stmt = new Prepared_statement(&thd);
+  stmt = new Prepared_statement(thd);
   if (stmt == nullptr) return; /* out of memory */
 
   stmt->set_sql_prepare();
@@ -2225,11 +2225,11 @@ bool ask_to_reprepare(THD &thd) {
  Prepared_statement
 ****************************************************************************/
 
-Prepared_statement::Prepared_statement(THD *thd_arg)
+Prepared_statement::Prepared_statement(THD &thd_arg)
     : m_arena(&m_mem_root, Query_arena::STMT_INITIALIZED),
-      m_id(++thd_arg->statement_id_counter),
+      m_id(++thd_arg.statement_id_counter),
       m_mem_root(key_memory_prepared_statement_main_mem_root,
-                 thd_arg->variables.query_alloc_block_size) {
+                 thd_arg.variables.query_alloc_block_size) {
   *m_last_error = '\0';
   m_digest.reset(nullptr, 0);
 }
@@ -3342,7 +3342,7 @@ bool Prepared_statement::reprepare(THD *thd) {
     that moves the data back into the original statement if the repreparation
     fails.
   */
-  Prepared_statement copy(thd);
+  Prepared_statement copy(*thd);
 
   swap_prepared_statement(&copy);
   auto copy_guard =

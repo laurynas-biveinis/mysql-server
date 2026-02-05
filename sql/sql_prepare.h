@@ -241,7 +241,7 @@ class Prepared_statement final {
   bool prepare_query(THD &thd);
 
  public:
-  explicit Prepared_statement(THD *thd_arg);
+  explicit Prepared_statement(THD &thd_arg);
   ~Prepared_statement();
 
   /** Performance schema instrumentation for execute / deallocate. */

@@ -348,7 +348,7 @@ bool Regular_statement_handle::execute(Server_runnable *server_runnable) {
         *m_thd, &m_query, &Regular_statement_handle::stmt_psi_info);
     m_thd->set_query_id(next_query_id());
 
-    Prepared_statement stmt(m_thd);
+    Prepared_statement stmt(*m_thd);
     while (true) {
       error = stmt.execute_server_runnable(m_thd, server_runnable);
       DEBUG_SYNC(m_thd, "regular_statement_execute_after");
@@ -571,7 +571,7 @@ bool Prepared_statement_handle::internal_prepare() {
     internal_close(); /* purecov: inspected */
   }
 
-  m_stmt = new Prepared_statement(m_thd);
+  m_stmt = new Prepared_statement(*m_thd);
   if (m_stmt == nullptr) return true; /* out of memory */
 
   m_stmt->set_sql_prepare();
