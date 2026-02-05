@@ -536,7 +536,7 @@ class Disable_slave_info_update_guard {
 
 static bool trans_intermediate_ddl_commit(THD &thd, bool error) {
   // Must be used for intermediate (but not final) DDL commits.
-  const Implicit_substatement_state_guard substatement_guard(&thd);
+  const Implicit_substatement_state_guard substatement_guard(thd);
   if (error) {
     trans_rollback_stmt(thd);
     // Full rollback in case we have THD::transaction_rollback_request.
@@ -3941,7 +3941,7 @@ err_with_rollback:
         tables deletion of in SEs supporting atomic DDL should not rollback
         GTID. Use guard class to disable this.
       */
-      const Implicit_substatement_state_guard substatement_guard(&thd);
+      const Implicit_substatement_state_guard substatement_guard(thd);
       trans_rollback_stmt(thd);
       /*
         Full rollback in case we have THD::transaction_rollback_request
@@ -14719,7 +14719,7 @@ static bool mysql_inplace_alter_table(
 
         Prevent intermediate commits to invoke commit order
       */
-      const Implicit_substatement_state_guard substatement_guard(&thd);
+      const Implicit_substatement_state_guard substatement_guard(thd);
 
       if (trans_commit_stmt(thd) || trans_commit_implicit(thd)) goto cleanup2;
     }
@@ -14852,7 +14852,7 @@ static bool mysql_inplace_alter_table(
       any operation on the table which is getting optimized is done,
       it results in deadlock.
     */
-    const Implicit_substatement_state_guard guard(&thd, mode);
+    const Implicit_substatement_state_guard guard(thd, mode);
 
     /*
       Commit ALTER TABLE. Needs to be done here and not in the callers
@@ -18110,8 +18110,8 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
     const Disable_binlog_guard binlog_guard(thd);
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(
-        &thd, enum_implicit_substatement_guard_mode ::
-                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+        thd, enum_implicit_substatement_guard_mode ::
+                 DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
     error = create_table_impl(
         thd, *new_schema, alter_ctx.new_db, alter_ctx.tmp_name,
         alter_ctx.table_name, alter_ctx.get_tmp_path(), create_info, alter_info,
@@ -18718,8 +18718,8 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
 
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(
-        &thd, enum_implicit_substatement_guard_mode ::
-                  DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+        thd, enum_implicit_substatement_guard_mode ::
+                 DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
 
     if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
       goto err_new_table_cleanup;
@@ -18827,7 +18827,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
       goto err_new_table_cleanup;
 
     /* Prevent intermediate commits to invoke commit order */
-    const Implicit_substatement_state_guard substatement_guard(&thd);
+    const Implicit_substatement_state_guard substatement_guard(thd);
 
     if (trans_commit_stmt(thd) || trans_commit_implicit(thd))
       goto err_new_table_cleanup;
@@ -19077,7 +19077,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
         goto err_with_mdl;
 
       /* Prevent intermediate commits to invoke commit order */
-      const Implicit_substatement_state_guard substatement_guard(&thd);
+      const Implicit_substatement_state_guard substatement_guard(thd);
       if (!atomic_replace && (trans_commit_stmt(thd) || trans_commit(thd)))
         goto err_with_mdl;
     }
@@ -19361,7 +19361,7 @@ bool mysql_trans_prepare_alter_copy_data(THD &thd) {
 
     Also this prevent intermediate commits to invoke commit order.
   */
-  const Implicit_substatement_state_guard substatement_guard(&thd);
+  const Implicit_substatement_state_guard substatement_guard(thd);
 
   if (ha_enable_transaction(thd, false)) return true;
   return false;
@@ -19379,7 +19379,7 @@ bool mysql_trans_commit_alter_copy_data(THD &thd) {
     ha_enable_transaction() doesn't update GTID and slave info states.
     Also this prevent intermediate commits to invoke commit order.
   */
-  const Implicit_substatement_state_guard substatement_guard(&thd);
+  const Implicit_substatement_state_guard substatement_guard(thd);
   if (ha_enable_transaction(thd, true)) return true;
 
   /*

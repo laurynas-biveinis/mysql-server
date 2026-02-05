@@ -584,7 +584,7 @@ bool migrate_table_to_dd(THD *thd, Ndb_dd_client *dd_client,
     return false;
   }
 
-  Implicit_substatement_state_guard substatement_guard(thd);
+  Implicit_substatement_state_guard substatement_guard(*thd);
 
   const String_type to_table_name(table_name);
   std::unique_ptr<dd::Table> table_def = dd::create_dd_user_table(

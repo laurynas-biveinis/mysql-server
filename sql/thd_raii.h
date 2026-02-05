@@ -117,20 +117,20 @@ class Implicit_substatement_state_guard {
                        commit order (Commit_order_manager::wait).
   */
   explicit Implicit_substatement_state_guard(
-      THD *thd,
+      THD &thd,
       enum_implicit_substatement_guard_mode mode =
           enum_implicit_substatement_guard_mode::DISABLE_GTID_AND_SPCO)
-      : m_thd(thd),
+      : m_thd(&thd),
         m_save_is_operating_substatement_implicitly(
-            thd->is_operating_substatement_implicitly),
-        m_save_skip_gtid_rollback(thd->skip_gtid_rollback),
+            thd.is_operating_substatement_implicitly),
+        m_save_skip_gtid_rollback(thd.skip_gtid_rollback),
         m_guard_ignored(false) {
     /*
       For modes depending on SPCO being active,
       ignore and return if SPCO is not active.
     */
     if (mode != enum_implicit_substatement_guard_mode::DISABLE_GTID_AND_SPCO &&
-        !has_commit_order_manager(*thd)) {
+        !has_commit_order_manager(thd)) {
       m_guard_ignored = true;
       return;
     }

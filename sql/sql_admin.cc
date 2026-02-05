@@ -1095,8 +1095,8 @@ static bool mysql_admin_table(
         {
           /* Prevent intermediate commits to invoke commit order */
           const Implicit_substatement_state_guard substatement_guard(
-              thd, enum_implicit_substatement_guard_mode ::
-                       DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+              *thd, enum_implicit_substatement_guard_mode ::
+                        DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
           trans_commit_stmt(*thd, ignore_grl_on_analyze);
           trans_commit(*thd, ignore_grl_on_analyze);
         }
@@ -1352,8 +1352,8 @@ static bool mysql_admin_table(
           {
             /* Prevent intermediate commits to invoke commit order */
             const Implicit_substatement_state_guard substatement_guard(
-                thd, enum_implicit_substatement_guard_mode ::
-                         DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+                *thd, enum_implicit_substatement_guard_mode ::
+                          DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
             /*
               This is currently used only by InnoDB. ha_innobase::optimize()
               answers "try with alter", so here we close the table, do an ALTER
@@ -1411,8 +1411,8 @@ static bool mysql_admin_table(
           {
             /* Prevent intermediate commits to invoke commit order */
             const Implicit_substatement_state_guard substatement_guard(
-                thd, enum_implicit_substatement_guard_mode ::
-                         DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+                *thd, enum_implicit_substatement_guard_mode ::
+                          DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
             trans_commit_stmt(*thd, ignore_grl_on_analyze);
             trans_commit(*thd, ignore_grl_on_analyze);
           }
@@ -1628,7 +1628,7 @@ static bool mysql_admin_table(
           ANALYZE TABLE and REPAIR TABLE command is getting executed,
           otherwise saving GTID and invoking commit order is disabled.
         */
-        const Implicit_substatement_state_guard guard(thd, mode);
+        const Implicit_substatement_state_guard guard(*thd, mode);
 
         if (trans_commit_stmt(*thd, ignore_grl_on_analyze) ||
             trans_commit_implicit(*thd, ignore_grl_on_analyze))
@@ -1846,8 +1846,8 @@ bool Sql_cmd_analyze_table::handle_histogram_command_inner(
 
   // Prevent intermediate commits to invoke commit order.
   Implicit_substatement_state_guard substatement_guard(
-      &thd, enum_implicit_substatement_guard_mode::
-                DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
+      thd, enum_implicit_substatement_guard_mode::
+               DISABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
 
   // This statement will be written to the binary log even if it fails. But a
   // failing statement calls trans_rollback_stmt which calls
