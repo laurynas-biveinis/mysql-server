@@ -5411,8 +5411,8 @@ bool PT_preload_keys::do_contextualize(Table_ddl_parse_context *pc) {
 }
 
 Alter_tablespace_parse_context::Alter_tablespace_parse_context(
-    THD *thd, bool show_parse_tree)
-    : Parse_context_base(show_parse_tree), thd(thd), mem_root(thd->mem_root) {}
+    THD &thd, bool show_parse_tree)
+    : Parse_context_base(show_parse_tree), thd(&thd), mem_root(thd.mem_root) {}
 
 bool PT_alter_tablespace_option_nodegroup::do_contextualize(
     Alter_tablespace_parse_context *pc) {

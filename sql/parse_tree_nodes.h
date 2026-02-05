@@ -5499,7 +5499,7 @@ struct Alter_tablespace_parse_context : public Parse_context_base,
   THD *const thd;
   MEM_ROOT *const mem_root;
 
-  explicit Alter_tablespace_parse_context(THD *thd,
+  explicit Alter_tablespace_parse_context(THD &thd,
                                           bool show_parse_tree = false);
 };
 

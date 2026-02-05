@@ -3368,7 +3368,7 @@ create:
         | CREATE LOGFILE_SYM GROUP_SYM ident ADD lg_undofile
           opt_logfile_group_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -3388,7 +3388,7 @@ create:
         | CREATE TABLESPACE_SYM ident opt_ts_datafile_name
           opt_logfile_group_name opt_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -3407,7 +3407,7 @@ create:
         | CREATE UNDO_SYM TABLESPACE_SYM ident ADD ts_datafile
           opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -8352,7 +8352,7 @@ alter_logfile_stmt:
           ALTER LOGFILE_SYM GROUP_SYM ident ADD lg_undofile
           opt_alter_logfile_group_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8374,7 +8374,7 @@ alter_tablespace_stmt:
           ALTER TABLESPACE_SYM ident ADD ts_datafile
           opt_alter_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8393,7 +8393,7 @@ alter_tablespace_stmt:
         | ALTER TABLESPACE_SYM ident DROP ts_datafile
           opt_alter_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -8420,7 +8420,7 @@ alter_tablespace_stmt:
           }
         | ALTER TABLESPACE_SYM ident alter_tablespace_option_list
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -8443,7 +8443,7 @@ alter_undo_tablespace_stmt:
           ALTER UNDO_SYM TABLESPACE_SYM ident SET_SYM undo_tablespace_state
           opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -13398,7 +13398,7 @@ drop_trigger_stmt:
 drop_tablespace_stmt:
           DROP TABLESPACE_SYM ident opt_drop_ts_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
@@ -13418,7 +13418,7 @@ drop_tablespace_stmt:
 drop_undo_tablespace_stmt:
           DROP UNDO_SYM TABLESPACE_SYM ident opt_undo_tablespace_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; // OOM
 
@@ -13440,7 +13440,7 @@ drop_undo_tablespace_stmt:
 drop_logfile_stmt:
           DROP LOGFILE_SYM GROUP_SYM ident opt_drop_ts_options
           {
-            auto pc= NEW_PTN Alter_tablespace_parse_context{YYTHD};
+            auto pc= NEW_PTN Alter_tablespace_parse_context{*YYTHD};
             if (pc == nullptr)
               MYSQL_YYABORT; /* purecov: inspected */ // OOM
 
