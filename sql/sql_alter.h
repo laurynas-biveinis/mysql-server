@@ -502,7 +502,7 @@ class Alter_info {
   */
   Alter_info(const Alter_info &rhs, MEM_ROOT *mem_root);
 
-  bool add_field(THD *thd, const LEX_STRING *field_name,
+  bool add_field(THD &thd, const LEX_STRING *field_name,
                  enum enum_field_types type, const char *length,
                  const char *decimal, uint type_modifier, Item *default_value,
                  Item *on_update_value, LEX_CSTRING *comment,

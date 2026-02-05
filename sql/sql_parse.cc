@@ -5553,7 +5553,7 @@ bool mysql_test_parse_for_slave(THD &thd) {
     Return 0 if ok
 */
 bool Alter_info::add_field(
-    THD *thd, const LEX_STRING *field_name, enum_field_types type,
+    THD &thd, const LEX_STRING *field_name, enum_field_types type,
     const char *length, const char *decimals, uint type_modifier,
     Item *default_value, Item *on_update_value, LEX_CSTRING *comment,
     const char *change, List<String> *interval_list, const CHARSET_INFO *cs,
@@ -5577,22 +5577,22 @@ bool Alter_info::add_field(
   if (type_modifier & PRI_KEY_FLAG) {
     List<Key_part_spec> key_parts;
     auto key_part_spec =
-        new (thd->mem_root) Key_part_spec(field_name_cstr, 0, ORDER_ASC);
+        new (thd.mem_root) Key_part_spec(field_name_cstr, 0, ORDER_ASC);
     if (key_part_spec == nullptr || key_parts.push_back(key_part_spec))
       return true;
-    Key_spec *key = new (thd->mem_root)
-        Key_spec(thd->mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
+    auto *key = new (thd.mem_root)
+        Key_spec(thd.mem_root, KEYTYPE_PRIMARY, NULL_CSTR,
                  &default_key_create_info, false, true, key_parts);
     if (key == nullptr || key_list.push_back(key)) return true;
   }
   if (type_modifier & (UNIQUE_FLAG | UNIQUE_KEY_FLAG)) {
     List<Key_part_spec> key_parts;
     auto key_part_spec =
-        new (thd->mem_root) Key_part_spec(field_name_cstr, 0, ORDER_ASC);
+        new (thd.mem_root) Key_part_spec(field_name_cstr, 0, ORDER_ASC);
     if (key_part_spec == nullptr || key_parts.push_back(key_part_spec))
       return true;
-    Key_spec *key = new (thd->mem_root)
-        Key_spec(thd->mem_root, KEYTYPE_UNIQUE, NULL_CSTR,
+    auto *key = new (thd.mem_root)
+        Key_spec(thd.mem_root, KEYTYPE_UNIQUE, NULL_CSTR,
                  &default_key_create_info, false, true, key_parts);
     if (key == nullptr || key_list.push_back(key)) return true;
   }
@@ -5656,9 +5656,9 @@ bool Alter_info::add_field(
     return true;
   }
 
-  Create_field *new_field = new (thd->mem_root) Create_field();
+  auto *new_field = new (thd.mem_root) Create_field();
   if ((new_field == nullptr) ||
-      new_field->init(thd, field_name->str, type, length, decimals,
+      new_field->init(&thd, field_name->str, type, length, decimals,
                       type_modifier, default_value, on_update_value, comment,
                       change, interval_list, cs, has_explicit_collation,
                       uint_geom_type, gcol_info, default_val_expr, srid, hidden,
@@ -5693,7 +5693,7 @@ bool Alter_info::add_field(
       std::string json_obj = "{ \"" + json_key + "\": \"" + format + "\" }";
       LEX_CSTRING engine_attribute = {.str = json_obj.data(),
                                       .length = json_obj.length()};
-      new_field->m_engine_attribute = thd->strmake(engine_attribute);
+      new_field->m_engine_attribute = thd.strmake(engine_attribute);
     } else {
       my_error(ER_ENGINE_ATTRIBUTE_CONFLICT, MYF(0), "EXTERNAL_FORMAT",
                "specification");

@@ -2736,7 +2736,7 @@ bool PT_column_def::do_contextualize(Table_ddl_parse_context *pc) {
           : dd::Column::enum_hidden_type::HT_VISIBLE;
 
   return pc->alter_info->add_field(
-      pc->thd, &field_ident, field_def->type, field_def->length, field_def->dec,
+      *pc->thd, &field_ident, field_def->type, field_def->length, field_def->dec,
       field_def->type_flags, field_def->default_value,
       field_def->on_update_value, &field_def->comment, nullptr,
       field_def->interval_list, field_def->charset,
@@ -3565,7 +3565,7 @@ bool PT_alter_table_change_column::do_contextualize(
           : dd::Column::enum_hidden_type::HT_VISIBLE;
 
   return pc->alter_info->add_field(
-      pc->thd, &m_new_name, m_field_def->type, m_field_def->length,
+      *pc->thd, &m_new_name, m_field_def->type, m_field_def->length,
       m_field_def->dec, m_field_def->type_flags, m_field_def->default_value,
       m_field_def->on_update_value, &m_field_def->comment, m_old_name.str,
       m_field_def->interval_list, m_field_def->charset,
