@@ -1335,7 +1335,7 @@ bool Query_block::setup_tables(THD &thd, Table_ref *tables,
       tr->opt_hints_table = opt_hints_qb->adjust_table_hints(tr);
     }
 
-    if (tr->has_tablesample() && tr->validate_tablesample_clause(&thd)) {
+    if (tr->has_tablesample() && tr->validate_tablesample_clause(thd)) {
       return true;
     }
 

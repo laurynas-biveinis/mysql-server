@@ -3908,7 +3908,7 @@ class Table_ref {
 
   double get_sampling_percentage() const;
 
-  bool validate_tablesample_clause(THD *thd);
+  bool validate_tablesample_clause(THD &thd);
 
   tablesample_type get_sampling_type() const { return sampling_type; }
 

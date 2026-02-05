@@ -7581,20 +7581,20 @@ bool Table_ref::is_external() const {
   return false;
 }
 
-bool Table_ref::validate_tablesample_clause(THD *thd) {
+bool Table_ref::validate_tablesample_clause(THD &thd) {
   if (is_view_or_derived()) {
     my_error(ER_TABLESAMPLE_ONLY_ON_BASE_TABLES, MYF(0));
     return true;
   }
 
   if (!sampling_percentage->fixed &&
-      sampling_percentage->fix_fields(*thd, &sampling_percentage)) {
+      sampling_percentage->fix_fields(thd, &sampling_percentage)) {
     return true;
   }
 
   if (sampling_percentage->data_type() == MYSQL_TYPE_INVALID) {
     if (sampling_percentage->propagate_type(
-            *thd, Type_properties(MYSQL_TYPE_DOUBLE, true)))
+            thd, Type_properties(MYSQL_TYPE_DOUBLE, true)))
       return true;
     sampling_percentage->pin_data_type();
     return false;
@@ -7610,7 +7610,7 @@ bool Table_ref::validate_tablesample_clause(THD *thd) {
   if (sampling_percentage->const_item() && update_sampling_percentage()) {
     return true;
   }
-  return thd->is_error();
+  return thd.is_error();
 }
 
 bool Table_ref::update_sampling_percentage() {
