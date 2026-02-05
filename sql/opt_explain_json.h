@@ -47,7 +47,7 @@ class Explain_format_JSON : public Explain_format {
   bool is_hierarchical() const override { return true; }
 
   /// Format versions newer than Linear are always going to be iterator-based.
-  bool is_iterator_based(THD *explain_thd, const THD *query_thd) const override;
+  bool is_iterator_based(THD &explain_thd, const THD &query_thd) const override;
 
   bool send_headers(Query_result *result) override;
   bool begin_context(enum_parsing_context context, Query_expression *subquery,
