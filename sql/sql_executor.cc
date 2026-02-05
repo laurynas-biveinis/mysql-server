@@ -2430,10 +2430,10 @@ void PickOutConditionsForTableIndex(int table_idx,
 }
 
 AccessPath *FinishPendingOperations(
-    THD *thd, AccessPath *path, QEP_TAB *remove_duplicates_loose_scan_qep_tab,
+    THD &thd, AccessPath *path, QEP_TAB *remove_duplicates_loose_scan_qep_tab,
     const vector<PendingCondition> &pending_conditions,
     table_map *conditions_depend_on_outer_tables) {
-  path = PossiblyAttachFilter(path, pending_conditions, *thd,
+  path = PossiblyAttachFilter(path, pending_conditions, thd,
                               conditions_depend_on_outer_tables);
 
   if (remove_duplicates_loose_scan_qep_tab != nullptr) {
@@ -2442,7 +2442,7 @@ AccessPath *FinishPendingOperations(
     KEY *key = qep_tab->table()->key_info + qep_tab->index();
     AccessPath *old_path = path;
     path = NewRemoveDuplicatesOnIndexAccessPath(
-        *thd, path, qep_tab->table(), key, qep_tab->loosescan_key_len);
+        thd, path, qep_tab->table(), key, qep_tab->loosescan_key_len);
     CopyBasicProperties(*old_path, path);  // We have nothing better.
   }
 
@@ -2572,7 +2572,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
     if (is_top_level_outer_join && i == qep_tabs[first_idx].last_inner() + 1) {
       // Finished the top level outer join.
       path = FinishPendingOperations(
-          thd, path, /*remove_duplicates_loose_scan_qep_tab=*/nullptr,
+          *thd, path, /*remove_duplicates_loose_scan_qep_tab=*/nullptr,
           top_level_pending_conditions, conditions_depend_on_outer_tables);
 
       is_top_level_outer_join = false;
@@ -2824,7 +2824,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
       QEP_TAB *remove_duplicates_loose_scan_qep_tab =
           remove_duplicates_loose_scan ? &qep_tabs[i - 1] : nullptr;
       path = FinishPendingOperations(
-          thd, path, remove_duplicates_loose_scan_qep_tab,
+          *thd, path, remove_duplicates_loose_scan_qep_tab,
           subtree_pending_conditions, conditions_depend_on_outer_tables);
 
       i = substructure_end;
@@ -3065,7 +3065,7 @@ AccessPath *ConnectJoins(plan_idx upper_first_idx, plan_idx first_idx,
   if (is_top_level_outer_join) {
     assert(last_idx == qep_tabs[first_idx].last_inner() + 1);
     path = FinishPendingOperations(
-        thd, path, /*remove_duplicates_loose_scan_qep_tab=*/nullptr,
+        *thd, path, /*remove_duplicates_loose_scan_qep_tab=*/nullptr,
         top_level_pending_conditions, conditions_depend_on_outer_tables);
   }
   return path;
