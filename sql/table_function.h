@@ -72,7 +72,7 @@ class Table_function {
       true  on error
       false on success
   */
-  bool create_result_table(THD *thd, ulonglong options,
+  bool create_result_table(THD &thd, ulonglong options,
                            const char *table_alias);
   /**
     Write current record to the result table and handle overflow to disk
