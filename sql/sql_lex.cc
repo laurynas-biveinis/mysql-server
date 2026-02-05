@@ -853,12 +853,12 @@ void LEX::new_static_query(Query_expression *sel_query_expression,
 
   @returns true if preparation state is invalid, false otherwise.
 */
-bool LEX::check_preparation_invalid(THD *thd_arg) {
+bool LEX::check_preparation_invalid(THD &thd_arg) {
   DBUG_TRACE;
 
   if (unlikely(is_broken())) {
     // Force a Reprepare, to get a fresh LEX
-    if (ask_to_reprepare(*thd_arg)) return true;
+    if (ask_to_reprepare(thd_arg)) return true;
   }
 
   return false;

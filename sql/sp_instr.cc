@@ -435,7 +435,7 @@ bool sp_lex_instr::reset_lex_and_exec_core(THD &thd, uint *nextp,
     }
   }
 
-  bool error = m_lex->check_preparation_invalid(&thd);
+  bool error = m_lex->check_preparation_invalid(thd);
 
   m_lex->clear_execution();
 

@@ -4524,7 +4524,7 @@ struct LEX : public Query_tables_list {
       m_broken = false;
   }
 
-  bool check_preparation_invalid(THD *thd);
+  bool check_preparation_invalid(THD &thd);
 
   void cleanup(bool full) {
     unit->cleanup(full);

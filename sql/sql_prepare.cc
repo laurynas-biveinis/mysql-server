@@ -3701,7 +3701,7 @@ bool Prepared_statement::execute(THD *thd, String *expanded_query,
   old_stmt_arena = thd->stmt_arena;
   thd->stmt_arena = &m_arena;
 
-  if (m_lex->check_preparation_invalid(thd)) return true;
+  if (m_lex->check_preparation_invalid(*thd)) return true;
 
   /*
     Set a hint so mysql_execute_command() won't clear the DA *again*,
