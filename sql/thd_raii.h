@@ -180,9 +180,9 @@ class Disable_binlog_guard {
 
 class Disable_sql_log_bin_guard {
  public:
-  explicit Disable_sql_log_bin_guard(THD *thd)
-      : m_thd(thd), m_saved_sql_log_bin(thd->variables.sql_log_bin) {
-    thd->variables.sql_log_bin = false;
+  explicit Disable_sql_log_bin_guard(THD &thd)
+      : m_thd(&thd), m_saved_sql_log_bin(thd.variables.sql_log_bin) {
+    thd.variables.sql_log_bin = false;
   }
 
   ~Disable_sql_log_bin_guard() {

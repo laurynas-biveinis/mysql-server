@@ -153,7 +153,7 @@ static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
       statements.
     */
     const Disable_binlog_guard disable_binlog(thd);
-    const Disable_sql_log_bin_guard disable_sql_log_bin(&thd);
+    const Disable_sql_log_bin_guard disable_sql_log_bin(thd);
 
     Compiled_in_command_iterator comp_iter;
     rc = process_iterator(thd, &comp_iter, true);
