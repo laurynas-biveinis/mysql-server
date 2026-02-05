@@ -3520,7 +3520,7 @@ class Item_func_get_system_var;
 /** Class to log audit event EVENT_TRACKING_GLOBAL_VARIABLE_GET. */
 class Audit_global_variable_get_event {
  public:
-  Audit_global_variable_get_event(THD *thd, Item_func_get_system_var *item,
+  Audit_global_variable_get_event(THD &thd, Item_func_get_system_var *item,
                                   uchar cache_type);
   ~Audit_global_variable_get_event();
 

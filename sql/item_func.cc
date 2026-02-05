@@ -7314,8 +7314,8 @@ uint64_t Item_func_get_system_var::hash() {
 }
 
 Audit_global_variable_get_event::Audit_global_variable_get_event(
-    THD *thd, Item_func_get_system_var *item, uchar cache_type)
-    : m_thd(thd), m_item(item), m_val_type(cache_type) {
+    THD &thd, Item_func_get_system_var *item, uchar cache_type)
+    : m_thd(&thd), m_item(item), m_val_type(cache_type) {
   // Variable is of GLOBAL scope.
   const bool is_global_var = m_item->var_scope == OPT_GLOBAL;
 
@@ -7378,7 +7378,7 @@ longlong Item_func_get_system_var::get_sys_var_safe(THD *thd, sys_var *var) {
 
 longlong Item_func_get_system_var::val_int() {
   auto &thd = *current_thd;
-  const Audit_global_variable_get_event audit_sys_var(&thd, this,
+  const Audit_global_variable_get_event audit_sys_var(thd, this,
                                                       GET_SYS_VAR_CACHE_LONG);
   assert(fixed);
 
@@ -7464,7 +7464,7 @@ longlong Item_func_get_system_var::val_int() {
 String *Item_func_get_system_var::val_str(String *str) {
   DEBUG_SYNC(current_thd, "after_error_checking");
   auto &thd = *current_thd;
-  const Audit_global_variable_get_event audit_sys_var(&thd, this,
+  const Audit_global_variable_get_event audit_sys_var(thd, this,
                                                       GET_SYS_VAR_CACHE_STRING);
   assert(fixed);
 
@@ -7556,7 +7556,7 @@ String *Item_func_get_system_var::val_str(String *str) {
 
 double Item_func_get_system_var::val_real() {
   auto &thd = *current_thd;
-  const Audit_global_variable_get_event audit_sys_var(&thd, this,
+  const Audit_global_variable_get_event audit_sys_var(thd, this,
                                                       GET_SYS_VAR_CACHE_DOUBLE);
   assert(fixed);
 
