@@ -57,14 +57,14 @@ Ed_result_set::Ed_result_set(List<Ed_row> *rows_arg, Ed_row *fields,
  * Protocol_local
  **************************************************************************/
 
-Protocol_local::Protocol_local(THD *thd, Ed_connection *ed_connection)
+Protocol_local::Protocol_local(THD &thd, Ed_connection *ed_connection)
     : m_connection(ed_connection),
       m_rset(nullptr),
       m_column_count(0),
       m_current_row(nullptr),
       m_current_column(nullptr),
       m_send_metadata(false),
-      m_thd(thd) {}
+      m_thd(&thd) {}
 
 /**
   A helper function to add the current row to the current result

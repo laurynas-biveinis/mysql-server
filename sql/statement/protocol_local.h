@@ -125,7 +125,7 @@ class Ed_result_set final {
 
 class Protocol_local final : public Protocol {
  public:
-  Protocol_local(THD *thd, Ed_connection *ed_connection);
+  Protocol_local(THD &thd, Ed_connection *ed_connection);
   ~Protocol_local() override { m_rset_root.Clear(); }
 
   int read_packet() override;

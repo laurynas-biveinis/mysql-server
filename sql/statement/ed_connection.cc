@@ -84,7 +84,7 @@ bool Ed_connection::execute_direct(Server_runnable *server_runnable) {
 
   free_old_result(); /* Delete all data from previous execution, if any */
 
-  Protocol_local protocol_local(m_thd, this);
+  Protocol_local protocol_local(*m_thd, this);
   m_thd->push_protocol(&protocol_local);
   m_thd->push_diagnostics_area(&m_diagnostics_area);
 
