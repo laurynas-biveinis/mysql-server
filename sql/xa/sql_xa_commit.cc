@@ -84,7 +84,7 @@ bool Sql_cmd_xa_commit::trans_xa_commit(THD &thd) {
          m_xa_opt == XA_ONE_PHASE);
 
   /* Inform clone handler of XA operation. */
-  Clone_handler::XA_Operation xa_guard(&thd);
+  Clone_handler::XA_Operation xa_guard(thd);
 
   if (!xid_state->has_same_xid(this->m_xid)) {
     return this->process_detached_xa_commit(thd);

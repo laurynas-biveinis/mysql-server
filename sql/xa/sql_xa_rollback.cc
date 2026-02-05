@@ -63,7 +63,7 @@ bool Sql_cmd_xa_rollback::trans_xa_rollback(THD &thd) {
   auto *xid_state = thd.get_transaction()->xid_state();
 
   /* Inform clone handler of XA operation. */
-  Clone_handler::XA_Operation xa_guard(&thd);
+  Clone_handler::XA_Operation xa_guard(thd);
   if (!xid_state->has_same_xid(this->m_xid)) {
     return this->process_detached_xa_rollback(thd);
   }

@@ -228,7 +228,7 @@ int process_xa_prepare(THD &thd) {
     }
 
     Clone_handler::XA_Operation xa_guard(
-        &thd);  // Allow GTID to be read by SE for XA prepare.
+        thd);  // Allow GTID to be read by SE for XA prepare.
 
     DBUG_EXECUTE_IF("simulate_xa_failure_prepare", { return error = 1; });
 

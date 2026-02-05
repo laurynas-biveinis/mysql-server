@@ -118,7 +118,7 @@ class Clone_handler {
   struct XA_Operation {
     /** Constructor: mark XA operation begin.
     @param[in]	thd	session thread */
-    explicit XA_Operation(THD *thd);
+    explicit XA_Operation(THD &thd);
 
     /** Destructor: mark XA operation end. */
     ~XA_Operation();
