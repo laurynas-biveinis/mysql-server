@@ -542,7 +542,7 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
         partition_info::PRUNE_NO;
 
     if (insert_table->part_info->can_prune_insert(
-            &thd, duplicates, update, update_field_list, insert_field_list,
+            thd, duplicates, update, update_field_list, insert_field_list,
             value_count == 0, &can_prune_partitions,
             &prune_needs_default_values, &used_partitions)) {
       return true; /* purecov: inspected */
@@ -1514,7 +1514,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
     bool prune_needs_default_values = false;
 
     if (insert_table->part_info->can_prune_insert(
-            &thd, duplicates, update, update_field_list, insert_field_list,
+            thd, duplicates, update, update_field_list, insert_field_list,
             value_count == 0, &can_prune_partitions,
             &prune_needs_default_values, &used_partitions)) {
       return true; /* purecov: inspected */

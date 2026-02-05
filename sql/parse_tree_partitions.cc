@@ -123,7 +123,7 @@ bool PT_part_value_item_expr::do_contextualize(Partition_parse_context *pc) {
     error(pc, m_pos, ER_THD(pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
     return true;
   }
-  if (pc->add_column_list_value(pc->thd, expr)) return true;
+  if (pc->add_column_list_value(*pc->thd, expr)) return true;
 
   return false;
 }

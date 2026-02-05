@@ -310,7 +310,7 @@ bool partition_info::set_partition_bitmaps(Table_ref *table_list) {
 */
 
 bool partition_info::can_prune_insert(
-    THD *thd, enum_duplicates duplic, COPY_INFO &update,
+    THD &thd, enum_duplicates duplic, COPY_INFO &update,
     const mem_root_deque<Item *> &update_fields,
     const mem_root_deque<Item *> &fields, bool empty_values,
     enum_can_prune *can_prune_partitions, bool *prune_needs_default_values,
@@ -438,7 +438,7 @@ bool partition_info::can_prune_insert(
     Pruning possible, have to initialize the used_partitions bitmap.
     This also clears all bits.
   */
-  if (init_partition_bitmap(used_partitions, thd->mem_root)) return true;
+  if (init_partition_bitmap(used_partitions, thd.mem_root)) return true;
 
   /*
     If no partitioning field in set (e.g. defaults) check pruning only once.
@@ -2083,11 +2083,11 @@ void Parser_partition_info::init_col_val(part_column_list_val *col_val,
   @note Called from parser.
 */
 
-bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
+bool Parser_partition_info::add_column_list_value(THD &thd, Item *item) {
   part_column_list_val *col_val;
-  Name_resolution_context *context = &thd->lex->current_query_block()->context;
+  Name_resolution_context *context = &thd.lex->current_query_block()->context;
   Table_ref *save_list = context->table_list;
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
   DBUG_TRACE;
 
   if (part_info->part_type == partition_type::LIST &&
@@ -2099,23 +2099,23 @@ bool Parser_partition_info::add_column_list_value(THD *thd, Item *item) {
 
   context->table_list = nullptr;
   if (part_info->column_list)
-    thd->where = "field list";
+    thd.where = "field list";
   else
-    thd->where = "partition function";
+    thd.where = "partition function";
 
   if (item->walk(&Item::check_partition_func_processor, enum_walk::POSTFIX,
                  nullptr)) {
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  if (item->fix_fields(*thd, (Item **)nullptr) ||
+  if (item->fix_fields(thd, (Item **)nullptr) ||
       ((context->table_list = save_list), false) || (!item->const_item())) {
     context->table_list = save_list;
-    thd->where = save_where;
+    thd.where = save_where;
     my_error(ER_PARTITION_FUNCTION_IS_NOT_ALLOWED, MYF(0));
     return true;
   }
-  thd->where = save_where;
+  thd.where = save_where;
 
   if (!(col_val = add_column_value())) {
     return true;

@@ -203,7 +203,7 @@ class Parser_partition_info {
   bool add_max_value();
   bool reorganize_into_single_field_col_val();
   bool init_column_part();
-  bool add_column_list_value(THD *thd, Item *item);
+  bool add_column_list_value(THD &thd, Item *item);
 };
 
 class partition_info {
@@ -523,7 +523,7 @@ class partition_info {
                 by evaluate the partition_id on row by row basis.
   */
   enum enum_can_prune { PRUNE_NO = 0, PRUNE_DEFAULTS, PRUNE_YES };
-  bool can_prune_insert(THD *thd, enum_duplicates duplic, COPY_INFO &update,
+  bool can_prune_insert(THD &thd, enum_duplicates duplic, COPY_INFO &update,
                         const mem_root_deque<Item *> &update_fields,
                         const mem_root_deque<Item *> &fields, bool empty_values,
                         enum_can_prune *can_prune_partitions,
