@@ -639,10 +639,10 @@ Sql_condition *Diagnostics_area::error_condition() const {
   return nullptr;
 }
 
-void Diagnostics_area::reserve_number_of_conditions(THD *thd, uint count) {
+void Diagnostics_area::reserve_number_of_conditions(THD &thd, uint count) {
   while (m_conditions_list.elements() &&
          (m_conditions_list.elements() + count) >
-             thd->variables.max_error_count)
+             thd.variables.max_error_count)
     m_conditions_list.remove(m_conditions_list.front());
 }
 

@@ -491,7 +491,7 @@ class Diagnostics_area {
   const char *get_first_condition_message();
 
   /** Make sure there is room for the given number of conditions. */
-  void reserve_number_of_conditions(THD *thd, uint count);
+  void reserve_number_of_conditions(THD &thd, uint count);
 
   /**
     Add a new SQL-condition to the current list and increment the respective

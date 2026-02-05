@@ -449,7 +449,7 @@ bool Sql_cmd_resignal::execute(THD &thd) {
     eval_defaults(thd, &signaled_err);
     if (!eval_signal_informations(thd, &signaled_err)) {
       // Make room for the new RESIGNAL condition.
-      da->reserve_number_of_conditions(&thd, 1);
+      da->reserve_number_of_conditions(thd, 1);
 
       raised = thd.raise_condition(
           signaled_err.mysql_errno(), signaled_err.returned_sqlstate(),
