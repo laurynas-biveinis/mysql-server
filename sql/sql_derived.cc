@@ -168,7 +168,7 @@ class Opt_trace_context;
    @returns New clone, or NULL if error
 */
 
-TABLE *Common_table_expr::clone_tmp_table(THD *thd, Table_ref *tl) {
+TABLE *Common_table_expr::clone_tmp_table(THD &thd, Table_ref *tl) {
   // Should have been attached to CTE already.
   assert(tl->common_table_expr() == this);
 
@@ -185,7 +185,7 @@ TABLE *Common_table_expr::clone_tmp_table(THD *thd, Table_ref *tl) {
   // Allocate clone on the memory root of the TABLE_SHARE.
   TABLE *t = static_cast<TABLE *>(first->s->mem_root.Alloc(sizeof(TABLE)));
   if (!t) return nullptr; /* purecov: inspected */
-  if (open_table_from_share(*thd, first->s, tl->alias,
+  if (open_table_from_share(thd, first->s, tl->alias,
                             /*
                               Pass db_stat == 0 to delay opening of table in SE,
                               as table is not instantiated in SE yet.
@@ -248,7 +248,7 @@ bool Common_table_expr::substitute_recursive_reference(THD *thd,
                                                        Query_block *sl) {
   Table_ref *tl = sl->recursive_reference;
   assert(tl != nullptr && tl->table == nullptr);
-  TABLE *t = clone_tmp_table(thd, tl);
+  TABLE *t = clone_tmp_table(*thd, tl);
   if (t == nullptr) return true; /* purecov: inspected */
   // Eliminate the dummy unit:
   tl->derived_query_expression()->exclude_tree();
@@ -885,7 +885,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD &thd)
 
   if (m_common_table_expr && m_common_table_expr->tmp_tables.size() > 0) {
     trace_derived.add("reusing_tmp_table", true);
-    table = m_common_table_expr->clone_tmp_table(&thd, this);
+    table = m_common_table_expr->clone_tmp_table(thd, this);
     if (table == nullptr) return true; /* purecov: inspected */
     derived_result->table = table;
   }
