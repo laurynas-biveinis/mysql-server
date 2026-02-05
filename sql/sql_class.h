@@ -3399,7 +3399,7 @@ class THD : public MDL_context_owner,
   */
   void push_diagnostics_area(Diagnostics_area *da,
                              bool copy_conditions = true) {
-    get_stmt_da()->push_diagnostics_area(this, da, copy_conditions);
+    get_stmt_da()->push_diagnostics_area(*this, da, copy_conditions);
     m_stmt_da = da;
   }
 

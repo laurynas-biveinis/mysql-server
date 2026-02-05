@@ -588,7 +588,7 @@ class Diagnostics_area {
                 Copy the conditions from the new second Diagnostics Area
                 to the new first Diagnostics Area, as per SQL standard.
   */
-  void push_diagnostics_area(THD *thd, Diagnostics_area *da,
+  void push_diagnostics_area(THD &thd, Diagnostics_area *da,
                              bool copy_conditions);
 
   /**

@@ -674,12 +674,12 @@ Sql_condition *Diagnostics_area::push_warning(
   return new_condition;
 }
 
-void Diagnostics_area::push_diagnostics_area(THD *thd, Diagnostics_area *da,
+void Diagnostics_area::push_diagnostics_area(THD &thd, Diagnostics_area *da,
                                              bool copy_conditions) {
   assert(da->m_stacked_da == nullptr);
   da->m_stacked_da = this;
   if (copy_conditions) {
-    da->copy_sql_conditions_from_da(*thd, this);
+    da->copy_sql_conditions_from_da(thd, this);
     da->m_saved_warn_count = m_saved_warn_count;
     da->m_saved_error_count = m_saved_error_count;
   }
