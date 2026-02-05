@@ -472,16 +472,16 @@ int Mts_submode_logical_clock::schedule_next_event(Relay_log_info *rli,
  @param rli Relay_log_info instance
  @param ev  Query_log_event that is being applied
 */
-void Mts_submode_logical_clock::attach_temp_tables(THD *thd,
+void Mts_submode_logical_clock::attach_temp_tables(THD &thd,
                                                    const Relay_log_info *rli,
                                                    Query_log_event *ev) {
   bool shifted = false;
   TABLE *table, *cur_table;
   DBUG_TRACE;
-  if (!is_mts_worker(thd) || (ev->ends_group() || ev->starts_group())) return;
+  if (!is_mts_worker(&thd) || (ev->ends_group() || ev->starts_group())) return;
   /* fetch coordinator's rli */
-  Relay_log_info *c_rli = static_cast<const Slave_worker *>(rli)->c_rli;
-  assert(!thd->temporary_tables);
+  auto *c_rli = static_cast<const Slave_worker *>(rli)->c_rli;
+  assert(!thd.temporary_tables);
   mysql_mutex_lock(&c_rli->mts_temp_table_LOCK);
   if (!(table = c_rli->info_thd->temporary_tables)) {
     mysql_mutex_unlock(&c_rli->mts_temp_table_LOCK);
@@ -494,10 +494,9 @@ void Mts_submode_logical_clock::attach_temp_tables(THD *thd,
     /* move the table pointer to next in list, so that we can isolate the
     current table */
     table = table->next;
-    std::pair<uint, my_thread_id> st_id_pair =
-        get_server_and_thread_id(cur_table);
-    if (thd->server_id == st_id_pair.first &&
-        thd->variables.pseudo_thread_id == st_id_pair.second) {
+    auto st_id_pair = get_server_and_thread_id(cur_table);
+    if (thd.server_id == st_id_pair.first &&
+        thd.variables.pseudo_thread_id == st_id_pair.second) {
       /* short the list singling out the current table */
       if (cur_table->prev)  // not the first node
         cur_table->prev->next = cur_table->next;
@@ -506,7 +505,7 @@ void Mts_submode_logical_clock::attach_temp_tables(THD *thd,
       /* isolate the table */
       cur_table->prev = nullptr;
       cur_table->next = nullptr;
-      mts_move_temp_tables_to_thd(thd, cur_table);
+      mts_move_temp_tables_to_thd(&thd, cur_table);
     } else
       /* We must shift the C->temp_table pointer to the fist table unused in
          this iteration. If all the tables have ben used C->temp_tables will
@@ -525,22 +524,22 @@ void Mts_submode_logical_clock::attach_temp_tables(THD *thd,
  @param thd THD instance
  @param rli Relay_log_info instance
 */
-void Mts_submode_logical_clock::detach_temp_tables(THD *thd,
+void Mts_submode_logical_clock::detach_temp_tables(THD &thd,
                                                    const Relay_log_info *rli,
                                                    Query_log_event *) {
   DBUG_TRACE;
-  if (!is_mts_worker(thd)) return;
+  if (!is_mts_worker(&thd)) return;
   /*
     Here in detach section we will move the tables from the worker to the
     coordinaor thread. Since coordinator is shared we need to make sure that
     there are no race conditions which may lead to assert failures and
     non-deterministic results.
   */
-  Relay_log_info *c_rli = static_cast<const Slave_worker *>(rli)->c_rli;
+  auto *c_rli = static_cast<const Slave_worker *>(rli)->c_rli;
   mysql_mutex_lock(&c_rli->mts_temp_table_LOCK);
-  mts_move_temp_tables_to_thd(c_rli->info_thd, thd->temporary_tables);
+  mts_move_temp_tables_to_thd(c_rli->info_thd, thd.temporary_tables);
   mysql_mutex_unlock(&c_rli->mts_temp_table_LOCK);
-  thd->temporary_tables = nullptr;
+  thd.temporary_tables = nullptr;
 }
 
 /**

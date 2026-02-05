@@ -68,11 +68,11 @@ class Mts_submode {
   virtual int schedule_next_event(Relay_log_info *rli, Log_event *ev) = 0;
 
   /* logic to attach temp tables Should be extended in the derieved class */
-  virtual void attach_temp_tables(THD *thd, const Relay_log_info *rli,
+  virtual void attach_temp_tables(THD &thd, const Relay_log_info *rli,
                                   Query_log_event *ev) = 0;
 
   /* logic to detach temp tables. Should be extended in the derieved class  */
-  virtual void detach_temp_tables(THD *thd, const Relay_log_info *rli,
+  virtual void detach_temp_tables(THD &thd, const Relay_log_info *rli,
                                   Query_log_event *ev) = 0;
 
   /* returns the least occupied worker. Should be extended in the derieved class
@@ -142,9 +142,9 @@ class Mts_submode_logical_clock : public Mts_submode {
  public:
   Mts_submode_logical_clock();
   int schedule_next_event(Relay_log_info *rli, Log_event *ev) override;
-  void attach_temp_tables(THD *thd, const Relay_log_info *rli,
+  void attach_temp_tables(THD &thd, const Relay_log_info *rli,
                           Query_log_event *ev) override;
-  void detach_temp_tables(THD *thd, const Relay_log_info *rli,
+  void detach_temp_tables(THD &thd, const Relay_log_info *rli,
                           Query_log_event *) override;
   Slave_worker *get_least_occupied_worker(Relay_log_info *rli,
                                           Slave_worker_array *ws,

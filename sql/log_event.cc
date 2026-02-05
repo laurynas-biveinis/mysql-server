@@ -4173,7 +4173,7 @@ void Query_log_event::print(FILE *, PRINT_EVENT_INFO *print_event_info) const {
 void Query_log_event::attach_temp_tables_worker(THD *thd_arg,
                                                 const Relay_log_info *rli) {
   if (!is_skip_temp_tables_handling_by_worker())
-    rli->current_mts_submode->attach_temp_tables(thd_arg, rli, this);
+    rli->current_mts_submode->attach_temp_tables(*thd_arg, rli, this);
 }
 
 /**
@@ -4187,7 +4187,7 @@ void Query_log_event::attach_temp_tables_worker(THD *thd_arg,
 void Query_log_event::detach_temp_tables_worker(THD *thd_arg,
                                                 const Relay_log_info *rli) {
   if (!is_skip_temp_tables_handling_by_worker())
-    rli->current_mts_submode->detach_temp_tables(thd_arg, rli, this);
+    rli->current_mts_submode->detach_temp_tables(*thd_arg, rli, this);
 }
 
 /*
