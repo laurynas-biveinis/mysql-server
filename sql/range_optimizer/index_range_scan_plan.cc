@@ -62,7 +62,7 @@ static bool is_key_scan_ror(RANGE_OPT_PARAM *param, uint keynr, uint nparts);
 static bool eq_ranges_exceeds_limit(const SEL_ROOT *keypart, uint *count,
                                     uint limit);
 static bool get_ranges_from_tree_given_base(
-    THD *thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
+    THD &thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
     SEL_ROOT *key_tree, uchar *const base_min_key, uchar *min_key,
     uint min_key_flag, uchar *const base_max_key, uchar *max_key,
     uint max_key_flag, bool first_keypart_is_asc, uint num_key_parts,
@@ -784,7 +784,7 @@ bool get_ranges_from_tree(MEM_ROOT *return_mem_root, TABLE *table,
   uchar max_key[MAX_KEY_LENGTH + MAX_FIELD_WIDTH];
   *num_exact_key_parts = num_key_parts;
   if (get_ranges_from_tree_given_base(
-          current_thd, return_mem_root, &table->key_info[keyno], key, key_tree,
+          *current_thd, return_mem_root, &table->key_info[keyno], key, key_tree,
           min_key, min_key, 0, max_key, max_key, 0, first_keypart_is_asc,
           num_key_parts, used_key_parts, num_exact_key_parts, ranges)) {
     return true;
@@ -1053,7 +1053,7 @@ static bool null_part_in_key(KEY_PART *key_part, const uchar *key,
 */
 
 static bool get_ranges_from_tree_given_base(
-    THD *thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
+    THD &thd, MEM_ROOT *return_mem_root, const KEY *table_key, KEY_PART *key,
     SEL_ROOT *key_tree, uchar *const base_min_key, uchar *min_key,
     uint min_key_flag, uchar *const base_max_key, uchar *max_key,
     uint max_key_flag, bool first_keypart_is_asc, uint num_key_parts,
@@ -1181,7 +1181,7 @@ static bool get_ranges_from_tree_given_base(
       flag |= DESC_FLAG;
     }
 
-    assert(!thd->m_mem_cnt.is_error());
+    assert(!thd.m_mem_cnt.is_error());
     /* Get range for retrieving rows in RowIterator::Read() */
     QUICK_RANGE *range = new (return_mem_root) QUICK_RANGE(
         return_mem_root, base_min_key, (uint)(tmp_min_key - base_min_key),
@@ -1189,7 +1189,7 @@ static bool get_ranges_from_tree_given_base(
         (uint)(tmp_max_key - base_max_key),
         max_part >= 0 ? make_keypart_map(max_part) : 0, flag,
         node->rkey_func_flag);
-    if (range == nullptr || thd->killed) {
+    if (range == nullptr || thd.killed) {
       return true;  // out of memory
     }
 
