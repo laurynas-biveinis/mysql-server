@@ -2342,68 +2342,68 @@ bool Sql_cmd_clone::execute(THD &thd) {
   return false;
 }
 
-bool Sql_cmd_clone::load(THD *thd) {
+bool Sql_cmd_clone::load(THD &thd) {
   DBUG_TRACE;
   assert(m_clone == nullptr);
   assert(!is_local());
 
-  auto sctx = thd->security_context();
+  auto *sctx = thd.security_context();
 
   if (!(sctx->has_global_grant(STRING_WITH_LEN("BACKUP_ADMIN")).first)) {
     my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "BACKUP_ADMIN");
     return true;
   }
 
-  m_clone = clone_plugin_lock(thd, &m_plugin);
+  m_clone = clone_plugin_lock(&thd, &m_plugin);
 
   if (m_clone == nullptr) {
     my_error(ER_PLUGIN_IS_NOT_LOADED, MYF(0), "clone");
     return true;
   }
 
-  my_ok(*thd);
+  my_ok(thd);
   return false;
 }
 
-bool Sql_cmd_clone::execute_server(THD *thd) {
+bool Sql_cmd_clone::execute_server(THD &thd) {
   DBUG_TRACE;
   assert(!is_local());
 
   bool ret = false;
-  auto net = thd->get_protocol_classic()->get_net();
+  auto *net = thd.get_protocol_classic()->get_net();
   auto sock = net->vio->mysql_socket;
 
   Diagnostics_area clone_da(false);
 
-  thd->push_diagnostics_area(&clone_da);
+  thd.push_diagnostics_area(&clone_da);
 
-  auto err = m_clone->clone_remote_server(thd, sock);
+  auto err = m_clone->clone_remote_server(&thd, sock);
 
   if (err == 0) {
-    my_ok(*thd);
+    my_ok(thd);
   }
 
-  thd->pop_diagnostics_area();
+  thd.pop_diagnostics_area();
 
   if (err != 0) {
-    auto da = thd->get_stmt_da();
+    auto *da = thd.get_stmt_da();
 
     da->set_overwrite_status(true);
 
     da->set_error_status(clone_da.mysql_errno(), clone_da.message_text(),
                          clone_da.returned_sqlstate());
-    da->push_warning(thd, clone_da.mysql_errno(), clone_da.returned_sqlstate(),
+    da->push_warning(&thd, clone_da.mysql_errno(), clone_da.returned_sqlstate(),
                      Sql_condition::SL_ERROR, clone_da.message_text());
     ret = true;
   }
 
-  clone_plugin_unlock(thd, m_plugin);
+  clone_plugin_unlock(&thd, m_plugin);
   m_clone = nullptr;
 
   return ret;
 }
 
-bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
+bool Sql_cmd_clone::rewrite(THD &thd, String &rlb) {
   /* No password for local clone. */
   if (is_local()) {
     return false;
@@ -2413,12 +2413,12 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
 
   /* Append user name. */
   const String user(m_user.str, m_user.length, system_charset_info);
-  append_query_string(thd, system_charset_info, &user, &rlb);
+  append_query_string(&thd, system_charset_info, &user, &rlb);
 
   /* Append host name. */
   rlb.append(STRING_WITH_LEN("@"));
   const String host(m_host.str, m_host.length, system_charset_info);
-  append_query_string(thd, system_charset_info, &host, &rlb);
+  append_query_string(&thd, system_charset_info, &host, &rlb);
 
   /* Append port number. */
   rlb.append(STRING_WITH_LEN(":"));
@@ -2433,14 +2433,14 @@ bool Sql_cmd_clone::rewrite(THD *thd, String &rlb) {
   if (m_data_dir.str != nullptr) {
     rlb.append(STRING_WITH_LEN(" DATA DIRECTORY = "));
     const String dir(m_data_dir.str, m_data_dir.length, system_charset_info);
-    append_query_string(thd, system_charset_info, &dir, &rlb);
+    append_query_string(&thd, system_charset_info, &dir, &rlb);
   }
 
   /* Append SSL information. */
-  if (thd->lex->ssl_type == SSL_TYPE_NONE) {
+  if (thd.lex->ssl_type == SSL_TYPE_NONE) {
     rlb.append(STRING_WITH_LEN(" REQUIRE NO SSL"));
 
-  } else if (thd->lex->ssl_type == SSL_TYPE_SPECIFIED) {
+  } else if (thd.lex->ssl_type == SSL_TYPE_SPECIFIED) {
     rlb.append(STRING_WITH_LEN(" REQUIRE SSL"));
   }
   return true;

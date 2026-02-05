@@ -1859,7 +1859,7 @@ Rewriter_clone::Rewriter_clone(THD *thd, Consumer_type type)
 */
 bool Rewriter_clone::rewrite(String &rlb) const {
   auto clone_cmd = dynamic_cast<Sql_cmd_clone *>(m_thd->lex->m_sql_cmd);
-  return (clone_cmd->rewrite(m_thd, rlb));
+  return (clone_cmd->rewrite(*m_thd, rlb));
 }
 
 Rewriter_start_group_replication::Rewriter_start_group_replication(

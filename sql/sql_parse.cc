@@ -1926,7 +1926,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       /* Try loading clone plugin */
       clone_cmd = new (thd.mem_root) Sql_cmd_clone();
 
-      if (clone_cmd && clone_cmd->load(&thd)) {
+      if (clone_cmd && clone_cmd->load(thd)) {
         clone_cmd = nullptr;
       }
 
@@ -2462,7 +2462,7 @@ done:
   /* After sending response, switch to clone protocol */
   if (clone_cmd != nullptr) {
     assert(command == COM_CLONE);
-    error = clone_cmd->execute_server(&thd);
+    error = clone_cmd->execute_server(thd);
   }
 
   if (command == COM_SUBSCRIBE_GROUP_REPLICATION_STREAM && !error) {

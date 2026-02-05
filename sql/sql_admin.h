@@ -466,18 +466,18 @@ class Sql_cmd_clone : public Sql_cmd {
   /** Execute clone server.
   @param[in] thd server session
   @return true, if error */
-  bool execute_server(THD *thd);
+  bool execute_server(THD &thd);
 
   /** Load clone plugin for clone server.
   @param[in] thd server session
   @return true, if error */
-  bool load(THD *thd);
+  bool load(THD &thd);
 
   /** Re-write clone statement to hide password.
   @param[in,out] thd server session
   @param[in,out] rlb the buffer to return the rewritten query in. empty if none.
   @return true iff query is re-written */
-  bool rewrite(THD *thd, String &rlb);
+  bool rewrite(THD &thd, String &rlb);
 
   /** @return true, if it is local clone command */
   bool is_local() const { return (m_is_local); }
