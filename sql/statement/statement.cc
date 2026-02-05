@@ -484,8 +484,8 @@ Statement_handle::Statement_handle(THD *thd, const char *query, size_t length)
       m_protocol(thd, this) {}
 
 auto Statement_handle::copy_warnings() -> void {
-  m_warnings_count = m_diagnostics_area->warn_count(m_thd) -
-                     m_diagnostics_area->error_count(m_thd);
+  m_warnings_count = m_diagnostics_area->warn_count(*m_thd) -
+                     m_diagnostics_area->error_count(*m_thd);
 
   assert(alloc_root_inited(&m_warning_mem_root));
 

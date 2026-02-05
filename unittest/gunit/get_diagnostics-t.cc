@@ -205,10 +205,10 @@ TEST_F(GetDiagnosticsTest, Error) {
   EXPECT_EQ(1U, thd()->get_stmt_da()->last_statement_cond_count());
 
   // Counted as a error
-  EXPECT_EQ(1U, thd()->get_stmt_da()->error_count(thd()));
+  EXPECT_EQ(1U, thd()->get_stmt_da()->error_count(*thd()));
 
   // Error is appended
-  EXPECT_EQ(2U, thd()->get_stmt_da()->warn_count(thd()));
+  EXPECT_EQ(2U, thd()->get_stmt_da()->warn_count(*thd()));
 }
 
 // GET DIAGNOSTICS itself causes a fatal error.
@@ -237,10 +237,10 @@ TEST_F(GetDiagnosticsTest, FatalError) {
   EXPECT_TRUE(thd()->get_stmt_da()->is_error());
 
   // No new condition for the error
-  EXPECT_EQ(0U, thd()->get_stmt_da()->error_count(thd()));
+  EXPECT_EQ(0U, thd()->get_stmt_da()->error_count(*thd()));
 
   // Fatal error is set, not appended
-  EXPECT_EQ(1U, thd()->get_stmt_da()->warn_count(thd()));
+  EXPECT_EQ(1U, thd()->get_stmt_da()->warn_count(*thd()));
 }
 
 // GET [CURRENT] DIAGNOSTICS @var1 = NUMBER, @var2 = ROW_COUNT;

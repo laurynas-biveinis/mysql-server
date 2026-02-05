@@ -473,13 +473,13 @@ class Diagnostics_area {
     The number of errors, or number of rows returned by SHOW ERRORS,
     also the value of session variable @@error_count.
   */
-  ulong error_count(THD *thd) const;
+  ulong error_count(const THD &thd) const;
 
   /**
     Used for @@warning_count system variable, which prints
     the number of rows returned by SHOW WARNINGS.
  */
-  ulong warn_count(THD *thd) const;
+  ulong warn_count(const THD &thd) const;
 
   /**
     The number of conditions (errors, warnings and notes) in the list.

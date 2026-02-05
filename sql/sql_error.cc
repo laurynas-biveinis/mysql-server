@@ -560,18 +560,18 @@ void Diagnostics_area::reset_condition_info(THD *thd) {
   m_current_row_for_condition = 1; /* Start counting from the first row */
 }
 
-ulong Diagnostics_area::error_count(THD *thd) const {
+ulong Diagnostics_area::error_count(const THD &thd) const {
   // DA_KEEP_COUNTS: it was SELECT @@error_count, not SHOW COUNT(*) ERRORS
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_error_count;
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_error_count;
   return m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR];
 }
 
-ulong Diagnostics_area::warn_count(THD *thd) const {
+ulong Diagnostics_area::warn_count(const THD &thd) const {
   // DA_KEEP_COUNTS: it was SELECT @@warning_count, not SHOW COUNT(*) ERRORS
-  if (thd->lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_warn_count;
+  if (thd.lex->keep_diagnostics == DA_KEEP_COUNTS) return m_saved_warn_count;
   /*
     This may be higher than warn_list.elements() if we have
-    had more warnings than thd->variables.max_error_count.
+    had more warnings than thd.variables.max_error_count.
   */
   return m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_NOTE] +
          m_current_statement_cond_count_by_qb[(uint)Sql_condition::SL_ERROR] +
