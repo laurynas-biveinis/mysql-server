@@ -318,7 +318,7 @@ class Opt_hints {
     @param thd             Pointer to THD object
   */
   void check_unresolved(THD &thd);
-  virtual void append_name(const THD *thd, String *str) = 0;
+  virtual void append_name(const THD &thd, String *str) = 0;
 
  private:
   /**
@@ -341,7 +341,7 @@ class Opt_hints {
     @param thd             pointer to THD object
     @param str             pointer to String object
   */
-  virtual void print_irregular_hints(const THD *thd [[maybe_unused]],
+  virtual void print_irregular_hints(const THD &thd [[maybe_unused]],
                                      String *str [[maybe_unused]]) {}
 };
 
@@ -364,9 +364,9 @@ class Opt_hints_global : public Opt_hints {
     deferred_hints_flag = false;
   }
 
-  void append_name(const THD *, String *) override {}
+  void append_name(const THD &, String *) override {}
   PT_hint *get_complex_hints(opt_hints_enum type) override;
-  void print_irregular_hints(const THD *thd, String *str) override;
+  void print_irregular_hints(const THD &thd, String *str) override;
 };
 
 class PT_qb_level_hint;
@@ -408,10 +408,10 @@ class Opt_hints_qb : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_qb_hint(const THD *thd, String *str) {
+  void append_qb_hint(const THD &thd, String *str) {
     if (get_name()) {
       str->append(STRING_WITH_LEN("QB_NAME("));
-      append_identifier(thd, str, get_name()->str, get_name()->length);
+      append_identifier(&thd, str, get_name()->str, get_name()->length);
       str->append(STRING_WITH_LEN(") "));
     }
   }
@@ -421,9 +421,9 @@ class Opt_hints_qb : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
+  void append_name(const THD &thd, String *str) override {
     str->append(STRING_WITH_LEN("@"));
-    append_identifier(thd, str, get_print_name()->str,
+    append_identifier(&thd, str, get_print_name()->str,
                       get_print_name()->length);
   }
 
@@ -477,7 +477,7 @@ class Opt_hints_qb : public Opt_hints {
   */
   Subquery_strategy subquery_strategy() const;
 
-  void print_irregular_hints(const THD *thd, String *str) override;
+  void print_irregular_hints(const THD &thd, String *str) override;
   const mem_root_deque<Table_ref *> *sort_tables_in_join_order(
       THD &thd, const mem_root_deque<Table_ref *> &join_list,
       bool toplevel = false);
@@ -585,8 +585,8 @@ class Opt_hints_table : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
-    append_identifier(thd, str, get_name()->str, get_name()->length);
+  void append_name(const THD &thd, String *str) override {
+    append_identifier(&thd, str, get_name()->str, get_name()->length);
     get_parent()->append_name(thd, str);
   }
   /**
@@ -668,10 +668,10 @@ class Opt_hints_key : public Opt_hints {
     @param thd   pointer to THD object
     @param str   pointer to String object
   */
-  void append_name(const THD *thd, String *str) override {
+  void append_name(const THD &thd, String *str) override {
     get_parent()->append_name(thd, str);
     str->append(' ');
-    append_identifier(thd, str, get_name()->str, get_name()->length);
+    append_identifier(&thd, str, get_name()->str, get_name()->length);
   }
   /**
     Ignore printing of the object since parent complex hint has

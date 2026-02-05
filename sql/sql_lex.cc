@@ -3226,11 +3226,11 @@ void Query_block::print_hints(const THD *thd, String *str,
         // First select number is 2 for SHOW CREATE VIEW
         (select_number == 2 && parent_lex->sql_command == SQLCOM_SHOW_CREATE)) {
       if (opt_hints_qb && !(query_type & QT_IGNORE_QB_NAME))
-        opt_hints_qb->append_qb_hint(thd, &hint_str);
+        opt_hints_qb->append_qb_hint(*thd, &hint_str);
       if (!(query_type & QT_ONLY_QB_NAME))
         thd->lex->opt_hints_global->print(thd, &hint_str, query_type);
     } else if (opt_hints_qb)
-      opt_hints_qb->append_qb_hint(thd, &hint_str);
+      opt_hints_qb->append_qb_hint(*thd, &hint_str);
 
     if (hint_str.length() > 0) {
       str->append(STRING_WITH_LEN("/*+ "));

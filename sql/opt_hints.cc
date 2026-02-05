@@ -144,14 +144,14 @@ void Opt_hints::print(const THD *thd, String *str, enum_query_type query_type) {
         (is_resolved(hint) || query_type == QT_NORMALIZED_FORMAT)) {
       append_hint_type(str, hint);
       str->append(STRING_WITH_LEN("("));
-      append_name(thd, str);
+      append_name(*thd, str);
       if (!opt_hint_info[i].switch_hint)
         get_complex_hints(hint)->append_args(*thd, str);
       str->append(STRING_WITH_LEN(") "));
     }
   }
 
-  print_irregular_hints(thd, str);
+  print_irregular_hints(*thd, str);
 
   for (uint i = 0; i < child_array.size(); i++)
     child_array[i]->print(thd, str, query_type);
@@ -165,7 +165,7 @@ void Opt_hints::append_hint_type(String *str, opt_hints_enum type) {
 
 void Opt_hints::print_warn_unresolved(THD &thd) {
   String hint_name_str, hint_type_str;
-  append_name(&thd, &hint_name_str);
+  append_name(thd, &hint_name_str);
 
   for (uint i = 0; i < MAX_HINT_ENUM; i++) {
     if (is_specified(static_cast<opt_hints_enum>(i))) {
@@ -196,8 +196,8 @@ PT_hint *Opt_hints_global::get_complex_hints(opt_hints_enum type) {
   return nullptr;
 }
 
-void Opt_hints_global::print_irregular_hints(const THD *thd, String *str) {
-  if (sys_var_hint) sys_var_hint->print(thd, str);
+void Opt_hints_global::print_irregular_hints(const THD &thd, String *str) {
+  if (sys_var_hint) sys_var_hint->print(&thd, str);
 }
 
 Opt_hints_qb::Opt_hints_qb(Opt_hints *opt_hints_arg, MEM_ROOT *mem_root_arg,
@@ -274,7 +274,7 @@ Subquery_strategy Opt_hints_qb::subquery_strategy() const {
   return Subquery_strategy::UNSPECIFIED;
 }
 
-void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
+void Opt_hints_qb::print_irregular_hints(const THD &thd, String *str) {
   /* Print join order hints */
   for (uint i = 0; i < join_order_hints.size(); i++) {
     if (join_order_hints_ignored & (1ULL << i)) continue;
@@ -283,7 +283,7 @@ void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
     str->append(STRING_WITH_LEN("("));
     append_name(thd, str);
     str->append(STRING_WITH_LEN(" "));
-    hint->append_args(*thd, str);
+    hint->append_args(thd, str);
     str->append(STRING_WITH_LEN(") "));
   }
 }
