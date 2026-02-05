@@ -4239,7 +4239,7 @@ sp_decl:
             sp_pcontext *parent_pctx= lex->get_sp_current_parsing_ctx();
 
             sp_pcontext *handler_pctx=
-              parent_pctx->push_context(thd, sp_pcontext::HANDLER_SCOPE);
+              parent_pctx->push_context(*thd, sp_pcontext::HANDLER_SCOPE);
 
             sp_handler *h=
               parent_pctx->add_handler(thd, (sp_handler::enum_type) $2);
@@ -5638,7 +5638,7 @@ sp_block_content:
             sp_pcontext *parent_pctx= lex->get_sp_current_parsing_ctx();
 
             sp_pcontext *child_pctx=
-              parent_pctx->push_context(thd, sp_pcontext::REGULAR_SCOPE);
+              parent_pctx->push_context(*thd, sp_pcontext::REGULAR_SCOPE);
 
             lex->set_sp_current_parsing_ctx(child_pctx);
           }

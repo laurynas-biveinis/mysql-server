@@ -260,7 +260,7 @@ class sp_pcontext {
   };
 
  public:
-  sp_pcontext(THD *thd);
+  sp_pcontext(THD &thd);
   ~sp_pcontext();
 
   /// Create and push a new context in the tree.
@@ -268,7 +268,7 @@ class sp_pcontext {
   /// @param thd   thread context.
   /// @param scope scope of the new parsing context.
   /// @return the node created.
-  sp_pcontext *push_context(THD *thd, enum_scope scope);
+  sp_pcontext *push_context(THD &thd, enum_scope scope);
 
   /// Pop a node from the parsing context tree.
   /// @return the parent node.
@@ -476,7 +476,7 @@ class sp_pcontext {
   /// @param thd  thread context
   /// @param prev the parent parsing context
   /// @param scope scope of this parsing context
-  sp_pcontext(THD *thd, sp_pcontext *prev, enum_scope scope);
+  sp_pcontext(THD &thd, sp_pcontext *prev, enum_scope scope);
 
   void init(uint var_offset, uint cursor_offset, int num_case_expressions);
 

@@ -116,35 +116,35 @@ void sp_pcontext::init(uint var_offset, uint cursor_offset,
   m_labels.clear();
 }
 
-sp_pcontext::sp_pcontext(THD *thd)
+sp_pcontext::sp_pcontext(THD &thd)
     : m_level(0),
       m_max_var_index(0),
       m_max_cursor_index(0),
       m_parent(nullptr),
       m_pboundary(0),
-      m_vars(thd->mem_root),
-      m_case_expr_ids(thd->mem_root),
-      m_conditions(thd->mem_root),
-      m_cursors(thd->mem_root),
-      m_handlers(thd->mem_root),
-      m_children(thd->mem_root),
+      m_vars(thd.mem_root),
+      m_case_expr_ids(thd.mem_root),
+      m_conditions(thd.mem_root),
+      m_cursors(thd.mem_root),
+      m_handlers(thd.mem_root),
+      m_children(thd.mem_root),
       m_scope(REGULAR_SCOPE) {
   init(0, 0, 0);
 }
 
-sp_pcontext::sp_pcontext(THD *thd, sp_pcontext *prev,
+sp_pcontext::sp_pcontext(THD &thd, sp_pcontext *prev,
                          sp_pcontext::enum_scope scope)
     : m_level(prev->m_level + 1),
       m_max_var_index(0),
       m_max_cursor_index(0),
       m_parent(prev),
       m_pboundary(0),
-      m_vars(thd->mem_root),
-      m_case_expr_ids(thd->mem_root),
-      m_conditions(thd->mem_root),
-      m_cursors(thd->mem_root),
-      m_handlers(thd->mem_root),
-      m_children(thd->mem_root),
+      m_vars(thd.mem_root),
+      m_case_expr_ids(thd.mem_root),
+      m_conditions(thd.mem_root),
+      m_cursors(thd.mem_root),
+      m_handlers(thd.mem_root),
+      m_children(thd.mem_root),
       m_scope(scope) {
   init(prev->m_var_offset + prev->m_max_var_index, prev->current_cursor_count(),
        prev->get_num_case_exprs());
@@ -154,9 +154,9 @@ sp_pcontext::~sp_pcontext() {
   std::destroy_n(m_children.data(), m_children.size());
 }
 
-sp_pcontext *sp_pcontext::push_context(THD *thd,
+sp_pcontext *sp_pcontext::push_context(THD &thd,
                                        sp_pcontext::enum_scope scope) {
-  sp_pcontext *child = new (thd->mem_root) sp_pcontext(thd, this, scope);
+  sp_pcontext *child = new (thd.mem_root) sp_pcontext(thd, this, scope);
 
   if (child) m_children.push_back(child);
   return child;
