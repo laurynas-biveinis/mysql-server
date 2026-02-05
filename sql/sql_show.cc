@@ -1036,12 +1036,12 @@ class Show_create_error_handler : public Internal_error_handler {
      @param top_view The view. We do not verify at this point that top_view is
      in fact a view since, alas, these things do not stay constant.
   */
-  explicit Show_create_error_handler(THD *thd, Table_ref *top_view)
+  explicit Show_create_error_handler(THD &thd, Table_ref *top_view)
       : m_top_view(top_view),
         m_handling(false),
         m_view_access_denied_message_ptr(nullptr) {
     m_sctx = (m_top_view->security_ctx != nullptr) ? m_top_view->security_ctx
-                                                   : thd->security_context();
+                                                   : thd.security_context();
   }
 
  private:
@@ -1147,7 +1147,7 @@ bool mysqld_show_create(THD &thd, Table_ref *table_list) {
       this will ensure that tables are not closed on error, but remain open
       for the rest of the processing of the SHOW statement.
     */
-    Show_create_error_handler view_error_suppressor(&thd, table_list);
+    Show_create_error_handler view_error_suppressor(thd, table_list);
     thd.push_internal_handler(&view_error_suppressor);
 
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
