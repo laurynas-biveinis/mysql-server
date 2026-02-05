@@ -652,7 +652,7 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
         break;
       }
 
-      const int check_result = table_list->view_check_option(&thd);
+      const int check_result = table_list->view_check_option(thd);
       if (check_result == VIEW_CHECK_SKIP)
         continue;
       else if (check_result == VIEW_CHECK_ERROR) {
@@ -2003,7 +2003,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             const Table_ref *inserted_view =
                 table->pos_in_table_list->belong_to_view;
             if (inserted_view != nullptr) {
-              res = inserted_view->view_check_option(&thd);
+              res = inserted_view->view_check_option(thd);
               if (res == VIEW_CHECK_SKIP) goto ok_or_after_trg_err;
               if (res == VIEW_CHECK_ERROR) goto before_trg_err;
             }
@@ -2393,7 +2393,7 @@ bool Query_result_insert::send_data(THD &thd,
 
   if (table_list)  // Not CREATE ... SELECT
   {
-    switch (table_list->view_check_option(&thd)) {
+    switch (table_list->view_check_option(thd)) {
       case VIEW_CHECK_SKIP:
         return false;
       case VIEW_CHECK_ERROR:

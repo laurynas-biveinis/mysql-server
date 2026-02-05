@@ -961,7 +961,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
           In this case the row is coming from the view and thus should satisfy
           the CHECK OPTION.
         */
-        int check_result = table_list->view_check_option(&thd);
+        int check_result = table_list->view_check_option(thd);
         if (check_result != VIEW_CHECK_OK) {
           if (check_result == VIEW_CHECK_SKIP)
             continue;
@@ -2549,7 +2549,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
       ++m_found_rows;
       int error = 0;
       if (is_row_changed) {
-        if ((error = cur_table->view_check_option(thd())) != VIEW_CHECK_OK) {
+        if ((error = cur_table->view_check_option(*thd())) != VIEW_CHECK_OK) {
           if (error == VIEW_CHECK_SKIP)
             continue;
           else if (error == VIEW_CHECK_ERROR)
@@ -2858,7 +2858,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
           the CHECK OPTION.
         */
         int error;
-        if ((error = cur_table->view_check_option(thd())) != VIEW_CHECK_OK) {
+        if ((error = cur_table->view_check_option(*thd())) != VIEW_CHECK_OK) {
           if (error == VIEW_CHECK_SKIP)
             continue;
           else if (error == VIEW_CHECK_ERROR)

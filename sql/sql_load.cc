@@ -1497,7 +1497,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
                           TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
-    switch (table_list->view_check_option(&thd)) {
+    switch (table_list->view_check_option(thd)) {
       case VIEW_CHECK_SKIP:
         read_info.next_line();
         goto continue_loop;
@@ -1747,7 +1747,7 @@ bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
 
     if (thd.is_error()) return true;
 
-    switch (table_list->view_check_option(&thd)) {
+    switch (table_list->view_check_option(thd)) {
       case VIEW_CHECK_SKIP:
         read_info.next_line();
         goto continue_loop;
@@ -1939,7 +1939,7 @@ bool Sql_cmd_load_table::read_xml_field(THD &thd, COPY_INFO &info,
                           TRG_EVENT_INSERT, table->s->fields, true, nullptr))
       return true;
 
-    switch (table_list->view_check_option(&thd)) {
+    switch (table_list->view_check_option(thd)) {
       case VIEW_CHECK_SKIP:
         goto continue_loop;
       case VIEW_CHECK_ERROR:

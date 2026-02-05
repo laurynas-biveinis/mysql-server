@@ -4836,12 +4836,12 @@ bool Table_ref::prepare_replace_filter(THD *thd) {
   @retval VIEW_CHECK_SKIP   FAILED, but continue
 */
 
-int Table_ref::view_check_option(THD *thd) const {
+int Table_ref::view_check_option(const THD &thd) const {
   if (check_option && check_option->val_int() == 0) {
-    const Table_ref *main_view = top_table();
+    const auto *main_view = top_table();
     my_error(ER_VIEW_CHECK_FAILED, MYF(0), main_view->db,
              main_view->table_name);
-    if (thd->lex->is_ignore()) return (VIEW_CHECK_SKIP);
+    if (thd.lex->is_ignore()) return (VIEW_CHECK_SKIP);
     return (VIEW_CHECK_ERROR);
   }
   return (VIEW_CHECK_OK);

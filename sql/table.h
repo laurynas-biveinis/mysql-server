@@ -3158,7 +3158,7 @@ class Table_ref {
   void reset();
 
   /// Evaluate the check option of a view
-  int view_check_option(THD *thd) const;
+  int view_check_option(const THD &thd) const;
 
   /// Produce a textual identification of this object
   void print(const THD *thd, String *str, enum_query_type query_type) const;
