@@ -6842,15 +6842,15 @@ longlong Item_func_like::val_int() {
   We can optimize a where if first character isn't a wildcard
 */
 
-Item_func::optimize_type Item_func_like::select_optimize(const THD *thd) {
+Item_func::optimize_type Item_func_like::select_optimize(const THD &thd) {
   /*
     Can be called both during preparation (from prune_partitions()) and
     optimization. Check if the pattern can be evaluated in the current phase.
   */
-  if (!args[1]->may_evaluate_const(thd)) return OPTIMIZE_NONE;
+  if (!args[1]->may_evaluate_const(&thd)) return OPTIMIZE_NONE;
 
   // Don't evaluate the pattern if evaluation during optimization is disabled.
-  if (!evaluate_during_optimization(args[1], thd->lex->current_query_block()))
+  if (!evaluate_during_optimization(args[1], thd.lex->current_query_block()))
     return OPTIMIZE_NONE;
 
   String *res2 = args[1]->val_str(&cmp.value2);

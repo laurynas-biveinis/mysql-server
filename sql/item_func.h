@@ -540,7 +540,7 @@ class Item_func : public Item_result_field {
     Combine with Item::eq() to implement a complete equality check.
   */
   virtual bool eq_specific(const Item *) const { return true; }
-  virtual optimize_type select_optimize(const THD *) { return OPTIMIZE_NONE; }
+  virtual optimize_type select_optimize(const THD &) { return OPTIMIZE_NONE; }
   virtual bool have_rev_func() const { return false; }
   virtual Item *key_item() const { return args[0]; }
   /**

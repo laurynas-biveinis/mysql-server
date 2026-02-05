@@ -7592,7 +7592,7 @@ bool add_key_fields(THD &thd, JOIN *join, Key_field **key_fields,
   /* If item is of type 'field op field/constant' add it to key_fields */
   if (cond->type() != Item::FUNC_ITEM) return false;
   auto *const cond_func = down_cast<Item_func *>(cond);
-  const auto optimize = cond_func->select_optimize(&thd);
+  const auto optimize = cond_func->select_optimize(thd);
   // Catch errors that might be thrown during select_optimize()
   if (thd.is_error()) return true;
   switch (optimize) {

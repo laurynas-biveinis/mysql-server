@@ -412,7 +412,7 @@ class Item_func_json_contains final : public Item_int_func {
 
   const char *func_name() const override { return "json_contains"; }
   enum Functype functype() const override { return JSON_CONTAINS; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   bool gc_subst_analyzer(uchar **) override { return true; }
 
   bool is_bool_func() const override { return true; }
@@ -1140,7 +1140,7 @@ class Item_func_json_overlaps : public Item_bool_func {
   const char *func_name() const override { return "json_overlaps"; }
   enum Functype functype() const override { return JSON_OVERLAPS; }
   bool gc_subst_analyzer(uchar **) override { return true; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   longlong val_int() override;
   Item *key_item() const override;
   enum_const_item_cache can_cache_json_arg(Item *arg) override {
@@ -1161,7 +1161,7 @@ class Item_func_member_of : public Item_bool_func {
     return false;
   }
   bool gc_subst_analyzer(uchar **) override { return true; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   longlong val_int() override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;

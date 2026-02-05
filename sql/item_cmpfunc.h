@@ -690,7 +690,7 @@ class Item_bool_func2 : public Item_bool_func {
   virtual bool set_cmp_func() {
     return cmp.set_cmp_func(this, args, args + 1, is_nullable());
   }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_OP; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_OP; }
   /// @returns an operator REV_OP so that "B REV_OP A" is equivalent to
   /// "A this_operator B".
   virtual enum Functype rev_functype() const { return UNKNOWN_FUNC; }
@@ -1318,7 +1318,7 @@ class Item_func_ne final : public Item_func_comparison {
   enum Functype functype() const override { return NE_FUNC; }
   enum Functype rev_functype() const override { return NE_FUNC; }
   cond_result eq_cmp_result() const override { return COND_FALSE; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   const char *func_name() const override { return "<>"; }
   Item_func_comparison *negate_item() override;
 
@@ -1398,7 +1398,7 @@ class Item_func_between final : public Item_func_opt_neg {
         compare_as_temporal_dates(false),
         compare_as_temporal_times(false) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   enum Functype functype() const override { return BETWEEN; }
   const char *func_name() const override { return "between"; }
   bool fix_fields(THD &, Item **) override;
@@ -1437,7 +1437,7 @@ class Item_func_strcmp final : public Item_bool_func2 {
   Item_func_strcmp(const POS &pos, Item *a, Item *b)
       : Item_bool_func2(pos, a, b) {}
   longlong val_int() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NONE; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NONE; }
   const char *func_name() const override { return "strcmp"; }
   enum Functype functype() const override { return STRCMP_FUNC; }
 
@@ -2240,7 +2240,7 @@ class Item_func_in final : public Item_func_opt_neg {
   */
   bool populate_bisection(THD *thd);
   void cleanup() override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_KEY; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
@@ -2410,7 +2410,7 @@ class Item_func_isnull : public Item_bool_func {
                              table_map read_tables,
                              const MY_BITMAP *fields_to_ignore,
                              double rows_in_table) override;
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
   Item *truth_transformer(THD &, Bool_test test) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
@@ -2467,7 +2467,7 @@ class Item_func_isnotnull final : public Item_bool_func {
     return Item_bool_func::resolve_type(thd);
   }
   const char *func_name() const override { return "isnotnull"; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_NULL; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
   Item *truth_transformer(THD &, Bool_test test) override;
   void print(const THD *thd, String *str,
              enum_query_type query_type) const override;
@@ -2508,7 +2508,7 @@ class Item_func_like final : public Item_bool_func2 {
 
   longlong val_int() override;
   enum Functype functype() const override { return LIKE_FUNC; }
-  optimize_type select_optimize(const THD *thd) override;
+  optimize_type select_optimize(const THD &thd) override;
   /// Result may be not equal with equal inputs if ESCAPE character is present
   cond_result eq_cmp_result() const override { return COND_OK; }
   const char *func_name() const override { return "like"; }
@@ -2749,7 +2749,7 @@ class Item_multi_eq final : public Item_bool_func {
   enum Functype functype() const override { return MULTI_EQ_FUNC; }
   longlong val_int() override;
   const char *func_name() const override { return "multiple equal"; }
-  optimize_type select_optimize(const THD *) override { return OPTIMIZE_EQUAL; }
+  optimize_type select_optimize(const THD &) override { return OPTIMIZE_EQUAL; }
   bool cast_incompatible_args(uchar *) override {
     // Multiple equality nodes (Item_multi_eq) should have been
     // converted back to simple equalities (Item_func_eq) by

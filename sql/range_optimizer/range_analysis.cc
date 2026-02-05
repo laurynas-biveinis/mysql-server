@@ -901,7 +901,7 @@ SEL_TREE *get_mm_tree(THD &thd, RANGE_OPT_PARAM *param, table_map prev_tables,
       cond_func->functype() == Item_func::IN_FUNC)
     inv = ((Item_func_opt_neg *)cond_func)->negated;
   else {
-    Item_func::optimize_type opt_type = cond_func->select_optimize(&thd);
+    auto opt_type = cond_func->select_optimize(thd);
     if (opt_type == Item_func::OPTIMIZE_NONE) return nullptr;
   }
 
