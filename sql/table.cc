@@ -4734,7 +4734,7 @@ static bool merge_join_conditions(THD &thd, Table_ref *table, Item **pcond) {
   @returns false if success, true if error
 */
 
-bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
+bool Table_ref::prepare_check_option(THD &thd, bool is_cascaded) {
   DBUG_TRACE;
   assert(is_view());
 
@@ -4750,9 +4750,9 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   }
 
   if (!check_option_processed) {
-    const Prepared_stmt_arena_holder ps_arena_holder(thd);
+    const Prepared_stmt_arena_holder ps_arena_holder(&thd);
     if ((with_check || is_cascaded) &&
-        merge_join_conditions(*thd, this, &check_option))
+        merge_join_conditions(thd, this, &check_option))
       return true; /* purecov: inspected */
 
     for (Table_ref *tbl = merge_underlying_list; tbl; tbl = tbl->next_local) {
@@ -4765,12 +4765,12 @@ bool Table_ref::prepare_check_option(THD *thd, bool is_cascaded) {
   }
 
   if (check_option && !check_option->fixed) {
-    const char *save_where = thd->where;
-    thd->where = "check option";
-    if (check_option->fix_fields(*thd, &check_option) ||
+    const char *save_where = thd.where;
+    thd.where = "check option";
+    if (check_option->fix_fields(thd, &check_option) ||
         check_option->check_cols(1))
       return true; /* purecov: inspected */
-    thd->where = save_where;
+    thd.where = save_where;
   }
 
   return false;

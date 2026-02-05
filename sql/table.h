@@ -3202,7 +3202,7 @@ class Table_ref {
   }
 
   /// Prepare check option for a view
-  bool prepare_check_option(THD *thd, bool is_cascaded = false);
+  bool prepare_check_option(THD &thd, bool is_cascaded = false);
 
   /// Merge WHERE condition of view or derived table into outer query
   bool merge_where(THD &thd);

@@ -1293,7 +1293,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
   if (table_list->is_merged()) {
     const Column_privilege_tracker column_privilege(&thd, SELECT_ACL);
 
-    if (table_list->prepare_check_option(&thd))
+    if (table_list->prepare_check_option(thd))
       return true; /* purecov: inspected */
 
     if (duplicates == DUP_REPLACE && table_list->prepare_replace_filter(&thd))

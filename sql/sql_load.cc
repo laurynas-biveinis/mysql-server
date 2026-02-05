@@ -908,7 +908,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
     return true; /* purecov: inspected */
 
   if (table_list->is_merged()) {
-    if (table_list->prepare_check_option(&thd)) return true;
+    if (table_list->prepare_check_option(thd)) return true;
 
     if (handle_duplicates == DUP_REPLACE &&
         table_list->prepare_replace_filter(&thd))

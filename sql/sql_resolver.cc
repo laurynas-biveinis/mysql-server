@@ -1641,7 +1641,7 @@ bool Query_block::setup_join_cond(THD &thd, mem_root_deque<Table_ref *> *tables,
       // Process CHECK OPTION
       auto *view = tr->top_table();
       if (view->is_view() && view->is_merged()) {
-        if (view->prepare_check_option(&thd))
+        if (view->prepare_check_option(thd))
           return true; /* purecov: inspected */
         tr->check_option = view->check_option;
       }
