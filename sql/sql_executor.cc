@@ -1619,16 +1619,16 @@ static void RecalculateTablePathCost(THD &thd, AccessPath *path,
 }
 
 AccessPath *MoveCompositeIteratorsFromTablePath(
-    THD *thd, AccessPath *path, const Query_block &outer_query_block) {
+    THD &thd, AccessPath *path, const Query_block &outer_query_block) {
   assert(path->cost() >= 0.0);
   AccessPath *table_path = path->materialize().table_path;
   AccessPath *bottom_of_table_path = nullptr;
   // For EXPLAIN, we recalculate the cost to reflect the new order of
   // AccessPath objects.
-  const bool explain = thd->lex->is_explain();
+  const bool explain = thd.lex->is_explain();
   Prealloced_array<AccessPath *, 4> ancestor_paths{PSI_NOT_INSTRUMENTED};
 
-  const auto scan_functor = [&bottom_of_table_path, &ancestor_paths, thd, path,
+  const auto scan_functor = [&bottom_of_table_path, &ancestor_paths, &thd, path,
                              explain](AccessPath *sub_path, const JOIN *) {
     switch (sub_path->type) {
       case AccessPath::TABLE_SCAN:
@@ -1643,7 +1643,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
         // We found our real bottom.
         path->materialize().table_path = sub_path;
         if (explain) {
-          EstimateMaterializeCost(*thd, path);
+          EstimateMaterializeCost(thd, path);
         }
         return true;
       case AccessPath::SAMPLE_SCAN: /* LCOV_EXCL_LINE */
@@ -1665,7 +1665,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
       return bottom_of_table_path;
     }
     if (explain) {
-      EstimateMaterializeCost(*thd, path);
+      EstimateMaterializeCost(thd, path);
     }
 
     // This isn't strictly accurate, but helps propagate information
@@ -1718,7 +1718,7 @@ AccessPath *MoveCompositeIteratorsFromTablePath(
     // includes the cost of its descendants.
     for (auto ancestor = ancestor_paths.end() - 1;
          ancestor >= ancestor_paths.begin(); ancestor--) {
-      RecalculateTablePathCost(*thd, *ancestor, outer_query_block);
+      RecalculateTablePathCost(thd, *ancestor, outer_query_block);
     }
   }
 
@@ -1813,7 +1813,7 @@ AccessPath *GetAccessPathForDerivedTable(
               : false);
       EstimateMaterializeCost(*thd, path);
       path = MoveCompositeIteratorsFromTablePath(
-          thd, path, *query_expression->outer_query_block());
+          *thd, path, *query_expression->outer_query_block());
       if (query_expression->offset_limit_cnt != 0) {
         // LIMIT is handled inside MaterializeIterator, but OFFSET is not.
         // SQL_CALC_FOUND_ROWS cannot occur in a derived table's definition.
@@ -1857,7 +1857,7 @@ AccessPath *GetAccessPathForDerivedTable(
           query_expression->m_reject_multiple_rows);
       EstimateMaterializeCost(*thd, path);
       path = MoveCompositeIteratorsFromTablePath(
-          thd, path, *query_expression->outer_query_block());
+          *thd, path, *query_expression->outer_query_block());
     }
 
     path->set_cost_before_filter(path->cost());
@@ -1978,7 +1978,7 @@ static AccessPath *GetTableAccessPath(THD &thd, QEP_TAB *qep_tab,
         /*reject_multiple_rows=*/false);
     EstimateMaterializeCost(thd, table_path);
     table_path = MoveCompositeIteratorsFromTablePath(
-        &thd, table_path, *qep_tab->join()->query_block);
+        thd, table_path, *qep_tab->join()->query_block);
 
 #ifndef NDEBUG
     // Make sure we clear this table out when the join is reset,
@@ -4408,11 +4408,11 @@ bool copy_fields(Temp_table_param *param, const THD &thd, bool reverse_copy) {
   group item.
  */
 static bool replace_embedded_rollup_references_with_tmp_fields(
-    THD *thd, Item *item, mem_root_deque<Item *> *fields) {
+    THD &thd, Item *item, mem_root_deque<Item *> *fields) {
   if (!item->has_grouping_set_dep()) {
     return false;
   }
-  const auto replace_functor = [thd, item,
+  const auto replace_functor = [&thd, item,
                                 fields](Item *sub_item) -> ReplaceResult {
     if (!is_rollup_group_wrapper(sub_item)) {
       return {ReplaceResult::KEEP_TRAVERSING, nullptr};
@@ -4420,7 +4420,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
     for (Item *other_item : *fields) {
       if (other_item->eq(sub_item)) {
         Field *field = other_item->get_tmp_table_field();
-        Item *item_field = new (thd->mem_root) Item_field(field);
+        Item *item_field = new (thd.mem_root) Item_field(field);
         if (item_field == nullptr) return {ReplaceResult::ERROR, nullptr};
         item_field->item_name = item->item_name;
         return {ReplaceResult::REPLACE, item_field};
@@ -4435,7 +4435,7 @@ static bool replace_embedded_rollup_references_with_tmp_fields(
     assert(false);
     return {ReplaceResult::ERROR, nullptr};
   };
-  return WalkAndReplace(*thd, item, std::move(replace_functor));
+  return WalkAndReplace(thd, item, std::move(replace_functor));
 }
 
 /**
@@ -4516,7 +4516,7 @@ bool change_to_use_tmp_fields(mem_root_deque<Item *> *fields, THD &thd,
       }
     } else {
       new_item = item;
-      replace_embedded_rollup_references_with_tmp_fields(&thd, item, fields);
+      replace_embedded_rollup_references_with_tmp_fields(thd, item, fields);
     }
 
     new_item->hidden = item->hidden;

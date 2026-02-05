@@ -543,7 +543,7 @@ void SplitConditions(Item *condition, QEP_TAB *current_table,
   @returns The new root of the set of AccessPaths formed by 'path' and its
   descendants.
  */
-AccessPath *MoveCompositeIteratorsFromTablePath(THD *thd, AccessPath *path,
+AccessPath *MoveCompositeIteratorsFromTablePath(THD &thd, AccessPath *path,
                                                 const Query_block &query_block);
 
 AccessPath *GetAccessPathForDerivedTable(
