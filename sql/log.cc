@@ -915,7 +915,7 @@ bool Log_to_csv_event_handler::log_general(
 
   need_close = true;
 
-  if (log_table_intact.check(thd, table_list.table, &general_log_table_def))
+  if (log_table_intact.check(*thd, table_list.table, &general_log_table_def))
     goto err;
 
   if (table->file->ha_extra(HA_EXTRA_MARK_AS_LOG_TABLE) ||
@@ -1031,7 +1031,7 @@ bool Log_to_csv_event_handler::log_slow(
 
   need_close = true;
 
-  if (log_table_intact.check(thd, table_list.table,
+  if (log_table_intact.check(*thd, table_list.table,
                              &slow_query_log_table_def)) {
     reason = "slow table intact check failed";
     goto err;

@@ -167,7 +167,7 @@ static bool open_component_table(THD &thd, enum thr_lock_type lock_type,
   *table = tables.table;
   (*table)->use_all_columns();
 
-  if (table_intact.check(&thd, *table, &component_table_def)) {
+  if (table_intact.check(thd, *table, &component_table_def)) {
     trans_rollback_stmt(thd);
     close_mysql_tables(thd);
     return true;

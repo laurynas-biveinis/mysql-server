@@ -672,7 +672,7 @@ bool mysql_create_function(THD &thd, udf_func *udf, bool if_not_exists) {
 
   // CREATE FUNCTION operation is *not* allowed if table structure is changed.
   System_table_intact table_intact(thd);
-  if (table_intact.check(&thd, table, &mysql_udf_table_def)) return error;
+  if (table_intact.check(thd, table, &mysql_udf_table_def)) return error;
 
   /*
     Turn off row binlogging of this statement and use statement-based
@@ -808,7 +808,7 @@ bool mysql_drop_function(THD &thd, const LEX_STRING *udf_name) {
 
   // DROP FUNCTION operation is *not* allowed if table structure is changed.
   System_table_intact table_intact(thd);
-  if (table_intact.check(&thd, table, &mysql_udf_table_def)) return error;
+  if (table_intact.check(thd, table, &mysql_udf_table_def)) return error;
 
   /*
     Turn off row binlogging of this statement and use statement-based

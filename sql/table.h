@@ -639,7 +639,7 @@ class Table_check_intact {
     @retval  false  OK
     @retval  true   There was an error.
    */
-  bool check(THD *thd, TABLE *table, const TABLE_FIELD_DEF *table_def);
+  bool check(THD &thd, TABLE *table, const TABLE_FIELD_DEF *table_def);
 };
 
 /**

@@ -3839,7 +3839,7 @@ bool check_column_name(const Name_string &namestring) {
   return last_char_is_space || (name_length > NAME_CHAR_LEN);
 }
 
-bool Table_check_intact::check(THD *thd [[maybe_unused]], TABLE *table,
+bool Table_check_intact::check(THD &thd [[maybe_unused]], TABLE *table,
                                const TABLE_FIELD_DEF *table_def) {
   uint i;
   bool error = false;
@@ -3857,14 +3857,14 @@ bool Table_check_intact::check(THD *thd [[maybe_unused]], TABLE *table,
     /* previous MySQL version */
     if (MYSQL_VERSION_ID > table->s->mysql_version) {
       report_error(ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2,
-                   ER_THD(thd, ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2),
+                   ER_THD(&thd, ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2),
                    table->s->db.str, table->alias, table_def->count,
                    table->s->fields, static_cast<int>(table->s->mysql_version),
                    MYSQL_VERSION_ID);
       return true;
     } else if (MYSQL_VERSION_ID == table->s->mysql_version) {
       report_error(ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2,
-                   ER_THD(thd, ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2),
+                   ER_THD(&thd, ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2),
                    table->s->db.str, table->s->table_name.str, table_def->count,
                    table->s->fields);
       return true;
