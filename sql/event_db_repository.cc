@@ -317,7 +317,7 @@ bool Event_db_repository::load_named_event(THD &thd, LEX_CSTRING dbname,
     return true;
   }
 
-  if (etn->fill_event_info(&thd, *event_obj, dbname.str)) {
+  if (etn->fill_event_info(thd, *event_obj, dbname.str)) {
     my_error(ER_CANNOT_LOAD_FROM_TABLE_V2, MYF(0), "mysql", "events");
     return true;
   }

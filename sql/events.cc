@@ -1196,7 +1196,7 @@ static bool load_events_from_db(THD &thd, Event_queue *event_queue) {
         return true;
       }
 
-      if (et->fill_event_info(&thd, *ev_obj, converted_schema_name)) {
+      if (et->fill_event_info(thd, *ev_obj, converted_schema_name)) {
         LogErr(ERROR_LEVEL, ER_EVENT_SCHEDULER_GOT_BAD_DATA_FROM_TABLE);
         return true;
       }

@@ -314,7 +314,7 @@ void Event_timed::init() {
 }
 
 // Fill the Event_job_data members from the Data Dictionary Event Object.
-bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_job_data::fill_event_info(THD &thd, const dd::Event &event_obj,
                                      const char *schema_name) {
   DBUG_TRACE;
 
@@ -327,7 +327,7 @@ bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
   m_definer = make_lex_cstring(&mem_root, tmp);
 
   String str(event_obj.time_zone().c_str(), &my_charset_latin1);
-  m_time_zone = my_tz_find(*thd, &str);
+  m_time_zone = my_tz_find(thd, &str);
 
   m_definition = make_lex_string(&mem_root, event_obj.definition());
 
@@ -345,7 +345,7 @@ bool Event_job_data::fill_event_info(THD *thd, const dd::Event &event_obj,
 }
 
 // Fill the Event_queue_element members from the Data Dictionary Event Object.
-bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_queue_element::fill_event_info(THD &thd, const dd::Event &event_obj,
                                           const char *schema_name) {
   DBUG_TRACE;
 
@@ -359,7 +359,7 @@ bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
   m_definer = make_lex_cstring(&mem_root, tmp);
 
   String str(event_obj.time_zone().c_str(), &my_charset_latin1);
-  m_time_zone = my_tz_find(*thd, &str);
+  m_time_zone = my_tz_find(thd, &str);
 
   if (m_time_zone == nullptr) return true;
 
@@ -400,7 +400,7 @@ bool Event_queue_element::fill_event_info(THD *thd, const dd::Event &event_obj,
 }
 
 // Fill the Event_timed members from the Data Dictionary Event Object.
-bool Event_timed::fill_event_info(THD *thd, const dd::Event &event_obj,
+bool Event_timed::fill_event_info(THD &thd, const dd::Event &event_obj,
                                   const char *schema_name) {
   DBUG_TRACE;
 
@@ -412,9 +412,9 @@ bool Event_timed::fill_event_info(THD *thd, const dd::Event &event_obj,
 
   if (Event_creation_ctx::create_event_creation_ctx(event_obj,
                                                     &m_creation_ctx)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_EVENT_INVALID_CREATION_CTX,
-                        ER_THD(thd, ER_EVENT_INVALID_CREATION_CTX),
+                        ER_THD(&thd, ER_EVENT_INVALID_CREATION_CTX),
                         m_schema_name.str, m_event_name.str);
   }
 
