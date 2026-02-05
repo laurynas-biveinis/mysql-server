@@ -468,8 +468,8 @@ class partition_info {
     subpart_field_list.clear();
   }
 
-  partition_info *get_clone(THD *thd, bool reset = false);
-  partition_info *get_full_clone(THD *thd);
+  partition_info *get_clone(THD &thd, bool reset = false);
+  partition_info *get_full_clone(THD &thd);
   bool set_named_partition_bitmap(const char *part_name, size_t length);
   bool set_partition_bitmaps(Table_ref *table_list);
   bool set_read_partitions(List<String> *partition_names);

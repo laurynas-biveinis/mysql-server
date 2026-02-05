@@ -227,7 +227,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
         check_access(thd, FILE_ACL, any_db, nullptr, nullptr, false, false)) {
       return true;
     }
-    if (part && !(part = thd.lex->part_info->get_clone(&thd, true)))
+    if (part && !(part = thd.lex->part_info->get_clone(thd, true)))
       return true;
     thd.work_part_info = part;
   }

@@ -4307,7 +4307,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
   }
 
   if (thd.work_part_info &&
-      !(thd.work_part_info = thd.lex->part_info->get_clone(&thd, true)))
+      !(thd.work_part_info = thd.lex->part_info->get_clone(thd, true)))
     return true;
 
   /* ALTER_ADMIN_PARTITION is handled in mysql_admin_table */
@@ -4358,7 +4358,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
       (through handler::set_part_info()). That way it will not get reused
       by next statement, even if the table object is reused due to LOCK TABLE.
     */
-    tab_part_info = table->part_info->get_full_clone(&thd);
+    tab_part_info = table->part_info->get_full_clone(thd);
     if (!tab_part_info) {
       mem_alloc_error(sizeof(partition_info));
       return true;
@@ -5125,7 +5125,7 @@ uint prep_alter_part_table(THD &thd, TABLE *table, Alter_info *alter_info,
 
           Create a copy of TABLE::part_info to be able to modify it freely.
         */
-        if (!(tab_part_info = tab_part_info->get_clone(&thd))) return true;
+        if (!(tab_part_info = tab_part_info->get_clone(thd))) return true;
         thd.work_part_info = tab_part_info;
         if (create_info->used_fields & HA_CREATE_USED_ENGINE &&
             create_info->db_type != tab_part_info->default_engine_type) {

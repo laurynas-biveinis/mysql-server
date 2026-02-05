@@ -11805,7 +11805,7 @@ bool mysql_create_like_table(THD &thd, Table_ref *table, Table_ref *src_table,
 
   /* Partition info is not handled by mysql_prepare_alter_table() call. */
   if (src_table->table->part_info)
-    thd.work_part_info = src_table->table->part_info->get_clone(&thd);
+    thd.work_part_info = src_table->table->part_info->get_clone(thd);
 
   // Add the tablespace name, if used.
   if (src_table->table->s->tablespace &&

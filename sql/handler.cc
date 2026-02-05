@@ -2724,7 +2724,7 @@ void HA_CREATE_INFO::init_create_options_from_share(const TABLE_SHARE *share,
 
   /* Copy the partitioning information that exists in the table share */
   if (share->m_part_info != nullptr) {
-    part_info = share->m_part_info->get_clone(current_thd);
+    part_info = share->m_part_info->get_clone(*current_thd);
     part_info->part_type = share->m_part_info->part_type;
     /* copy the attribute names on which partitioning takes place */
     part_info->list_of_part_fields = share->m_part_info->list_of_part_fields;

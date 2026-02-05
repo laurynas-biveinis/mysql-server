@@ -75,11 +75,11 @@ using std::string;
 
 // TODO: Create ::get_copy() for getting a deep copy.
 
-partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
+partition_info *partition_info::get_clone(THD &thd, bool reset /* = false */) {
   DBUG_TRACE;
   List_iterator<partition_element> part_it(partitions);
   partition_element *part;
-  partition_info *clone = new (thd->mem_root) partition_info(*this);
+  partition_info *clone = new (thd.mem_root) partition_info(*this);
   if (!clone) {
     mem_alloc_error(sizeof(partition_info));
     return nullptr;
@@ -94,16 +94,16 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
     List_iterator<partition_element> subpart_it(part->subpartitions);
     partition_element *subpart;
     partition_element *part_clone =
-        new (thd->mem_root) partition_element(*part);
+        new (thd.mem_root) partition_element(*part);
     if (!part_clone) {
       mem_alloc_error(sizeof(partition_element));
       return nullptr;
     }
 
-    /* Explicitly copy the tablespace name, use the thd->mem_root. */
+    /* Explicitly copy the tablespace name, use the thd.mem_root. */
     if (part->tablespace_name != nullptr)
       part_clone->tablespace_name =
-          strmake_root(thd->mem_root, part->tablespace_name,
+          strmake_root(thd.mem_root, part->tablespace_name,
                        strlen(part->tablespace_name) + 1);
 
     /*
@@ -125,16 +125,16 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
     part_clone->subpartitions.clear();
     while ((subpart = (subpart_it++))) {
       partition_element *subpart_clone =
-          new (thd->mem_root) partition_element(*subpart);
+          new (thd.mem_root) partition_element(*subpart);
       if (!subpart_clone) {
         mem_alloc_error(sizeof(partition_element));
         return nullptr;
       }
 
-      /* Explicitly copy the tablespace name, use the thd->mem_root. */
+      /* Explicitly copy the tablespace name, use the thd.mem_root. */
       if (subpart->tablespace_name != nullptr)
         subpart_clone->tablespace_name =
-            strmake_root(thd->mem_root, subpart->tablespace_name,
+            strmake_root(thd.mem_root, subpart->tablespace_name,
                          strlen(subpart->tablespace_name) + 1);
 
       part_clone->subpartitions.push_back(subpart_clone);
@@ -144,7 +144,7 @@ partition_info *partition_info::get_clone(THD *thd, bool reset /* = false */) {
   return clone;
 }
 
-partition_info *partition_info::get_full_clone(THD *thd) {
+partition_info *partition_info::get_full_clone(THD &thd) {
   partition_info *clone;
   DBUG_TRACE;
   clone = get_clone(thd);
