@@ -4300,7 +4300,7 @@ const mysql::gtid::Tsid &get_tsid_from_global_tsid_map(rpl_sidno sidno);
 */
 rpl_gno get_last_executed_gno(rpl_sidno sidno);
 
-void gtid_set_performance_schema_values(const THD *thd);
+void gtid_set_performance_schema_values(const THD &thd);
 
 /**
   If gtid_next=ANONYMOUS or NOT_YET_DETERMINED, but the thread does

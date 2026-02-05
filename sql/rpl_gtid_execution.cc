@@ -218,7 +218,7 @@ err:
 
   if (lock_count >= 1) global_tsid_lock->unlock();
 
-  if (!ret) gtid_set_performance_schema_values(&thd);
+  if (!ret) gtid_set_performance_schema_values(thd);
   thd.owned_gtid.dbug_print(nullptr, "Set owned_gtid in set_gtid_next");
 
   return ret;
@@ -604,28 +604,28 @@ bool gtid_pre_statement_post_implicit_commit_checks(THD &thd) {
   return false;
 }
 
-void gtid_set_performance_schema_values(const THD *thd [[maybe_unused]]) {
+void gtid_set_performance_schema_values(const THD &thd [[maybe_unused]]) {
   DBUG_TRACE;
 #ifdef HAVE_PSI_TRANSACTION_INTERFACE
-  if (thd->m_transaction_psi != nullptr) {
+  if (thd.m_transaction_psi != nullptr) {
     Gtid_specification spec;
 
     // Thread owns GTID.
-    if (thd->owned_gtid.sidno >= 1) {
-      spec.set(thd->owned_gtid.sidno, thd->owned_gtid.gno);
+    if (thd.owned_gtid.sidno >= 1) {
+      spec.set(thd.owned_gtid.sidno, thd.owned_gtid.gno);
     }
 
     // Thread owns ANONYMOUS.
-    else if (thd->owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
+    else if (thd.owned_gtid.sidno == THD::OWNED_SIDNO_ANONYMOUS) {
       spec.set_anonymous();
     }
 
     // Thread does not own anything.
     else {
-      assert(thd->owned_gtid.sidno == 0);
-      spec = thd->variables.gtid_next;
+      assert(thd.owned_gtid.sidno == 0);
+      spec = thd.variables.gtid_next;
     }
-    MYSQL_SET_TRANSACTION_GTID(thd->m_transaction_psi, &thd->owned_tsid, &spec);
+    MYSQL_SET_TRANSACTION_GTID(thd.m_transaction_psi, &thd.owned_tsid, &spec);
   }
 #endif
 }

@@ -209,7 +209,7 @@ bool trans_begin(THD &thd, uint flags) {
         MYSQL_START_TRANSACTION(&thd.m_transaction_state, nullptr, nullptr,
                                 thd.tx_isolation, thd.tx_read_only, false);
     DEBUG_SYNC(&thd, "after_set_transaction_psi_before_set_transaction_gtid");
-    gtid_set_performance_schema_values(&thd);
+    gtid_set_performance_schema_values(thd);
   }
 #endif
 

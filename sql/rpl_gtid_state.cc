@@ -532,7 +532,7 @@ enum_return_status Gtid_state::generate_automatic_gtid(
         nullptr, "set owned_gtid (anonymous) in generate_automatic_gtid");
   }
 
-  gtid_set_performance_schema_values(&thd);
+  gtid_set_performance_schema_values(thd);
 
   return ret;
 }
