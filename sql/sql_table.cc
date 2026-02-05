@@ -18107,7 +18107,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
   std::unique_ptr<dd::Table> non_dd_table_def;
 
   {
-    const Disable_binlog_guard binlog_guard(&thd);
+    const Disable_binlog_guard binlog_guard(thd);
     /* Prevent intermediate commits to invoke commit order */
     const Implicit_substatement_state_guard substatement_guard(
         &thd, enum_implicit_substatement_guard_mode ::

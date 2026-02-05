@@ -3347,7 +3347,7 @@ void Query_result_create::abort_result_set(THD &thd) {
     log state.
   */
   {
-    const Disable_binlog_guard binlog_guard(&thd);
+    const Disable_binlog_guard binlog_guard(thd);
     Query_result_insert::abort_result_set(thd);
     thd.get_transaction()->reset_unsafe_rollback_flags(Transaction_ctx::STMT);
   }

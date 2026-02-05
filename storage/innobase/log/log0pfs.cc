@@ -338,7 +338,7 @@ bool log_pfs_create_tables() {
 
   {
     Disable_autocommit_guard autocommit_guard{thd};
-    Disable_binlog_guard disable_binlog(thd);
+    Disable_binlog_guard disable_binlog(*thd);
     dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
 
     if (drop_native_table_for_pfs(

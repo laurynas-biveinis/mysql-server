@@ -625,7 +625,7 @@ bool create_native_table(THD &thd, const Plugin_table *pt) {
   auto master_access = thd.security_context()->master_access();
   thd.security_context()->set_master_access(ALL_ACCESS);
   {
-    Disable_binlog_guard guard(&thd);
+    Disable_binlog_guard guard(thd);
 
     // Drop the table and related dynamic statistics too.
     if (table_def) {

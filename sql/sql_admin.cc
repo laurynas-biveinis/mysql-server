@@ -1184,7 +1184,7 @@ static bool mysql_admin_table(
 
           {
             // binlogging is done by caller if wanted
-            const Disable_binlog_guard binlog_guard(thd);
+            const Disable_binlog_guard binlog_guard(*thd);
             result_code = mysql_recreate_table(*thd, table, false);
           }
           /*
@@ -1395,7 +1395,7 @@ static bool mysql_admin_table(
           table->next_local = table->next_global = nullptr;
           {
             // binlogging is done by caller if wanted
-            const Disable_binlog_guard binlog_guard(thd);
+            const Disable_binlog_guard binlog_guard(*thd);
             /* Don't forget to pre-open temporary tables. */
             result_code = (open_temporary_tables(*thd, table) ||
                            mysql_recreate_table(*thd, table, false));

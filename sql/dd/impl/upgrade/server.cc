@@ -1287,7 +1287,7 @@ bool upgrade_system_schemas(THD &thd) {
   Server_option_guard<bool> acl_guard(&opt_noacl, true);
   Server_option_guard<bool> general_log_guard(&opt_general_log, false);
   Server_option_guard<bool> slow_log_guard(&opt_slow_log, false);
-  Disable_binlog_guard disable_binlog(&thd);
+  Disable_binlog_guard disable_binlog(thd);
   Disable_sql_log_bin_guard disable_sql_log_bin(&thd);
 
   uint server_version = MYSQL_VERSION_ID;

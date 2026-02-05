@@ -4401,7 +4401,7 @@ class Ndb_binlog_index_table_util {
       Turn off binlogging to prevent the table changes to be written to
       the binary log.
     */
-    Disable_binlog_guard binlog_guard(thd);
+    Disable_binlog_guard binlog_guard(*thd);
 
     if (open_binlog_index_table(thd, &ndb_binlog_index)) {
       if (thd->killed)

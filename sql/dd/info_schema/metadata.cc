@@ -432,7 +432,7 @@ bool create_system_views(THD &thd, bool is_non_dd_based) {
   const auto *client_cs = thd.variables.character_set_client;
   const auto *cs = thd.variables.collation_connection;
   const CHARSET_INFO *m_client_cs, *m_connection_cl;
-  Disable_binlog_guard binlog_guard(&thd);
+  Disable_binlog_guard binlog_guard(thd);
   Implicit_substatement_state_guard substatement_guard(&thd);
 
   resolve_charset("utf8mb3", system_charset_info, &m_client_cs);

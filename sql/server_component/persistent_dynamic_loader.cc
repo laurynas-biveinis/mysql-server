@@ -380,7 +380,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::load,
     MUTEX_LOCK(lock, &component_id_by_urn_mutex);
 
     /* We don't replicate INSTALL COMPONENT */
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(*thd);
 
     TABLE *component_table;
     auto guard_close_tables = create_scope_guard([&thd] {
@@ -492,7 +492,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
     }
 
     /* We don't replicate UNINSTALL_COMPONENT */
-    const Disable_binlog_guard binlog_guard(thd);
+    const Disable_binlog_guard binlog_guard(*thd);
 
     /* Making component_id_by_urn copy so, that if any error occurs it will
        be restored

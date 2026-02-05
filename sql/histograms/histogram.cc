@@ -1807,7 +1807,7 @@ bool auto_update_table_histograms_from_background_thread(
   // thread.
   const Timeout_type mdl_timeout_seconds = 5;
 
-  Disable_binlog_guard binlog_guard(&thd);
+  Disable_binlog_guard binlog_guard(thd);
   Disable_autocommit_guard autocommit_guard(&thd);
 
   auto session_guard = create_scope_guard([&]() {

@@ -2394,7 +2394,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
     row based mode.
   */
   if (!error) {
-    const Disable_binlog_guard binlog_guard(&thd);
+    const Disable_binlog_guard binlog_guard(thd);
     table->use_all_columns();
     restore_record(table, s->default_values);
     table->field[0]->store(name.str, name.length, system_charset_info);
@@ -2637,7 +2637,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
       row based mode.
     */
     assert(!thd.is_error());
-    const Disable_binlog_guard binlog_guard(&thd);
+    const Disable_binlog_guard binlog_guard(thd);
     rc = table->file->ha_delete_row(table->record[0]);
     if (rc) {
       assert(thd.is_error());

@@ -163,10 +163,10 @@ class Implicit_substatement_state_guard {
 
 class Disable_binlog_guard {
  public:
-  explicit Disable_binlog_guard(THD *thd)
-      : m_thd(thd),
-        m_binlog_disabled(thd->variables.option_bits & OPTION_BIN_LOG) {
-    thd->variables.option_bits &= ~OPTION_BIN_LOG;
+  explicit Disable_binlog_guard(THD &thd)
+      : m_thd(&thd),
+        m_binlog_disabled(thd.variables.option_bits & OPTION_BIN_LOG) {
+    thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
 
   ~Disable_binlog_guard() {

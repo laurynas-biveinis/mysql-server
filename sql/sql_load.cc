@@ -526,7 +526,7 @@ bool Sql_cmd_load_table::execute_bulk(THD &thd) {
   std::string temp_name{};
   std::string schema_name(table_ref->table->s->db.str,
                           table_ref->table->s->db.length);
-  Disable_binlog_guard disable_binlog(&thd);
+  Disable_binlog_guard disable_binlog(thd);
 
   bool success = false;
   bool new_table_opened = false;
