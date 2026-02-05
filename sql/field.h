@@ -2708,7 +2708,7 @@ class Field_temporal : public Field {
     @param  thd  THD
     @retval      sql_mode flags mixed with the field type flags.
   */
-  virtual my_time_flags_t date_flags(const THD *thd [[maybe_unused]]) const {
+  virtual my_time_flags_t date_flags(const THD &thd [[maybe_unused]]) const {
     return 0;
   }
 
@@ -2788,7 +2788,7 @@ class Field_temporal : public Field {
   my_decimal *val_decimal(
       my_decimal *decimal_value) const override;  // FSP types redefine it
 
-  my_time_flags_t get_date_flags(const THD *thd) const {
+  my_time_flags_t get_date_flags(const THD &thd) const {
     return date_flags(thd);
   }
 
@@ -2931,7 +2931,7 @@ class Field_timestamp : public Field_temporal_with_date_and_time {
   bool get_date_internal_at_utc(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   void store_timestamp_internal(const my_timeval *tm) override;
 
  public:
@@ -3027,7 +3027,7 @@ class Field_year final : public Field_tiny {
 class Field_date : public Field_temporal_with_date {
  protected:
   static const int PACK_LENGTH = 3;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   bool get_date_internal(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
@@ -3097,7 +3097,7 @@ class Field_time final : public Field_temporal {
   type_conversion_status store_internal_adjust_frac(MYSQL_TIME *ltime,
                                                     int *warnings) final;
 
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   using Field_temporal::date_flags;
 
  public:
@@ -3171,7 +3171,7 @@ class Field_datetime : public Field_temporal_with_date_and_time {
   bool get_date_internal(MYSQL_TIME *ltime) const final;
   type_conversion_status store_internal(const MYSQL_TIME *ltime,
                                         int *error) final;
-  my_time_flags_t date_flags(const THD *thd) const final;
+  my_time_flags_t date_flags(const THD &thd) const final;
   void store_timestamp_internal(const my_timeval *tm) final;
 
  public:

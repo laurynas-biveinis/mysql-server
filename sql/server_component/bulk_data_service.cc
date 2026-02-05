@@ -581,8 +581,8 @@ int format_datetime_column(THD *thd, const Column_text &text_col,
                            const CHARSET_INFO *charset, const Field *field,
                            Column_mysql &sql_col,
                            Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -650,8 +650,8 @@ int format_date_column(THD *thd, const Column_text &text_col,
                        const CHARSET_INFO *charset, const Field *field,
                        Column_mysql &sql_col,
                        Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -854,8 +854,8 @@ static int format_time_column(THD &thd, const Column_text &text_col,
                               const CHARSET_INFO *charset, const Field *field,
                               Column_mysql &sql_col,
                               Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(&thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;
@@ -929,8 +929,8 @@ static int format_timestamp_column(
     THD *thd, const Column_text &text_col, const CHARSET_INFO *charset,
     const Field *field, Column_mysql &sql_col,
     Bulk_load_error_location_details &error_details) {
-  auto field_date = (const Field_temporal *)field;
-  auto flags = field_date->get_date_flags(thd);
+  auto *field_date = down_cast<const Field_temporal *>(field);
+  auto flags = field_date->get_date_flags(*thd);
 
   MYSQL_TIME ltime;
   MYSQL_TIME_STATUS status;

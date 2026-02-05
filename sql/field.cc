@@ -4751,7 +4751,7 @@ void Field_double::sql_type(String &res) const {
 *****************************************************************************/
 
 my_time_flags_t Field_temporal::date_flags() const {
-  return date_flags(current_thd);
+  return date_flags(*current_thd);
 }
 
 uint Field_temporal::is_equal(const Create_field *new_field) const {
@@ -5248,12 +5248,12 @@ Field_timestamp::Field_timestamp(bool is_nullable_arg,
   if (auto_flags & ON_UPDATE_NOW) set_flag(ON_UPDATE_NOW_FLAG);
 }
 
-my_time_flags_t Field_timestamp::date_flags(const THD *thd) const {
+my_time_flags_t Field_timestamp::date_flags(const THD &thd) const {
   /* We don't want to store invalid or fuzzy datetime values in TIMESTAMP */
   my_time_flags_t date_flags = TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE)
     date_flags |= TIME_NO_ZERO_DATE;
-  if (thd->variables.sql_mode & MODE_TIME_TRUNCATE_FRACTIONAL)
+  if (thd.variables.sql_mode & MODE_TIME_TRUNCATE_FRACTIONAL)
     date_flags |= TIME_FRAC_TRUNCATE;
 
   return date_flags;
@@ -5460,9 +5460,9 @@ bool Field_time::send_to_protocol(Protocol *protocol) const {
   return protocol->store_time(time, dec);
 }
 
-my_time_flags_t Field_time::date_flags(const THD *thd) const {
+my_time_flags_t Field_time::date_flags(const THD &thd) const {
   my_time_flags_t date_flags = 0;
-  if (thd->variables.sql_mode & MODE_TIME_TRUNCATE_FRACTIONAL)
+  if (thd.variables.sql_mode & MODE_TIME_TRUNCATE_FRACTIONAL)
     date_flags = TIME_FRAC_TRUNCATE;
 
   return date_flags;
@@ -5705,8 +5705,8 @@ void Field_year::sql_type(String &res) const {
 ** In number context: YYYYMMDD
 ****************************************************************************/
 
-my_time_flags_t Field_date::date_flags(const THD *thd) const {
-  return TIME_FUZZY_DATE | DatetimeConversionFlags(*thd);
+my_time_flags_t Field_date::date_flags(const THD &thd) const {
+  return TIME_FUZZY_DATE | DatetimeConversionFlags(thd);
 }
 
 type_conversion_status Field_date::store_internal(const MYSQL_TIME *ltime,
@@ -5838,8 +5838,8 @@ void Field_date::sql_type(String &res) const {
 ** Stored as a 8 byte value.
 ****************************************************************************/
 
-my_time_flags_t Field_datetime::date_flags(const THD *thd) const {
-  return TIME_FUZZY_DATE | DatetimeConversionFlags(*thd);
+my_time_flags_t Field_datetime::date_flags(const THD &thd) const {
+  return TIME_FUZZY_DATE | DatetimeConversionFlags(thd);
 }
 
 void Field_datetime::store_timestamp_internal(const my_timeval *tm) {
