@@ -6111,7 +6111,7 @@ bool Item_cond::fix_fields(THD &thd, Item **ref) {
                     nullptr) &&
         !thd.lex->is_view_context_analysis() && ignore_unknown() &&
         !select->has_ft_funcs() && can_remove_cond) {
-      if (remove_const_conds(&thd, item, &new_item)) return true;
+      if (remove_const_conds(thd, item, &new_item)) return true;
       /*
         If a new_item is returned, indicate that all the items can be removed
         from the list.
@@ -6192,7 +6192,7 @@ bool Item_cond::fix_fields(THD &thd, Item **ref) {
                         false, on success
 */
 
-bool Item_cond::remove_const_conds(THD *thd, Item *item, Item **new_item) {
+bool Item_cond::remove_const_conds(THD &thd, Item *item, Item **new_item) {
   assert(item->const_item());
 
   const bool and_condition = functype() == Item_func::COND_AND_FUNC;
@@ -6202,28 +6202,28 @@ bool Item_cond::remove_const_conds(THD *thd, Item *item, Item **new_item) {
   /* Push ignore / strict error handler */
   Ignore_error_handler ignore_handler;
   Strict_error_handler strict_handler;
-  if (thd->lex->is_ignore())
-    thd->push_internal_handler(&ignore_handler);
-  else if (thd->is_strict_mode())
-    thd->push_internal_handler(&strict_handler);
+  if (thd.lex->is_ignore())
+    thd.push_internal_handler(&ignore_handler);
+  else if (thd.is_strict_mode())
+    thd.push_internal_handler(&strict_handler);
 
-  const bool err = eval_const_cond(*thd, item, &cond_value);
+  const bool err = eval_const_cond(thd, item, &cond_value);
   /* Pop ignore / strict error handler */
-  if (thd->lex->is_ignore() || thd->is_strict_mode())
-    thd->pop_internal_handler();
+  if (thd.lex->is_ignore() || thd.is_strict_mode())
+    thd.pop_internal_handler();
 
   if (err) return true;
 
   if (cond_value) {
     if (!and_condition || (argument_list()->elements == 1)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
       *new_item = new Item_func_true();
       if (*new_item == nullptr) return true;
     }
     return false;
   } else {
     if (and_condition || (argument_list()->elements == 1)) {
-      const Prepared_stmt_arena_holder ps_arena_holder(thd);
+      const Prepared_stmt_arena_holder ps_arena_holder(&thd);
       *new_item = new Item_func_false();
       if (*new_item == nullptr) return true;
     }

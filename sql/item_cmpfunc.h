@@ -2622,7 +2622,7 @@ class Item_cond : public Item_bool_func {
   bool subst_argument_checker(uchar **) override { return true; }
   Item *compile(Item_analyzer analyzer, uchar **arg_p,
                 Item_transformer transformer, uchar *arg_t) override;
-  bool remove_const_conds(THD *thd, Item *item, Item **new_item);
+  bool remove_const_conds(THD &thd, Item *item, Item **new_item);
   /// Treat UNKNOWN result like FALSE because callers see no difference
   bool ignore_unknown() const { return abort_on_null; }
   bool equality_substitution_analyzer(uchar **) override { return true; }
