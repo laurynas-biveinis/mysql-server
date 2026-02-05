@@ -76,7 +76,7 @@ void invoke_pre_parse_rewrite_plugins(THD &thd) {
     my_free(const_cast<char *>(rewritten_query.str));
   }
 
-  da->copy_non_errors_from_da(&thd, plugin_da);
+  da->copy_non_errors_from_da(thd, plugin_da);
   thd.pop_diagnostics_area();
 
   if (plugin_da->is_error()) {
@@ -157,7 +157,7 @@ bool invoke_post_parse_rewrite_plugins(THD &thd, bool is_prepared) {
                                 plugin_da->message_text(),
                                 plugin_da->returned_sqlstate());
 
-    stmt_da->copy_sql_conditions_from_da(&thd, plugin_da);
+    stmt_da->copy_sql_conditions_from_da(thd, plugin_da);
 
     /*
       Do not clear the condition list when starting execution as it now

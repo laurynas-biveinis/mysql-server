@@ -531,7 +531,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_sql_conditions_from_da(THD *thd, const Diagnostics_area *src_da);
+  void copy_sql_conditions_from_da(THD &thd, const Diagnostics_area *src_da);
 
   /**
     Copy Sql_conditions that are not SL_ERROR from the source
@@ -540,7 +540,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_non_errors_from_da(THD *thd, const Diagnostics_area *src_da);
+  void copy_non_errors_from_da(THD &thd, const Diagnostics_area *src_da);
 
   /**
     @return SQL-condition, which corresponds to the error state in

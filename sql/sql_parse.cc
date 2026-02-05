@@ -7279,7 +7279,7 @@ bool parse_sql(THD &thd, Parser_state *parser_state,
                            parser_da->returned_sqlstate());
     }
 
-    da->copy_sql_conditions_from_da(&thd, parser_da);
+    da->copy_sql_conditions_from_da(thd, parser_da);
 
     parser_da->reset_diagnostics_area();
     parser_da->reset_condition_info(thd);

@@ -2372,7 +2372,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
         If we ended with an exception, or the SP exited without any handler
         active, transfer all conditions to the Diagnostics Area of the caller.
       */
-      caller_da->copy_sql_conditions_from_da(&thd, thd.get_stmt_da());
+      caller_da->copy_sql_conditions_from_da(thd, thd.get_stmt_da());
     }
   }
 
@@ -2460,7 +2460,7 @@ bool sp_head::execute_external_routine_core(THD &thd) {
     so warnings are not copied to the caller DA.
   */
   if (err_status || !thd.is_error()) {
-    caller_da->copy_sql_conditions_from_da(&thd, thd.get_stmt_da());
+    caller_da->copy_sql_conditions_from_da(thd, thd.get_stmt_da());
   }
   thd.pop_diagnostics_area();
 

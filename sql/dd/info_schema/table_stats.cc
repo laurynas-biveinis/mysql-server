@@ -522,7 +522,7 @@ ulonglong Table_statistics::read_stat(
   //
   // Filter out warnings with SL_ERROR level, because they
   // correspond to the errors which were filtered out in fill_table().
-  da->copy_non_errors_from_da(thd, &tmp_da);
+  da->copy_non_errors_from_da(*thd, &tmp_da);
 
   return result;
 }

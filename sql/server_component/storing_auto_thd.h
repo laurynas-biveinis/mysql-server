@@ -62,7 +62,7 @@ class Storing_auto_THD {
                                   curr_da->message_text(),
                                   curr_da->returned_sqlstate());
 
-      prev_da->copy_sql_conditions_from_da(m_previous_thd, curr_da);
+      prev_da->copy_sql_conditions_from_da(*m_previous_thd, curr_da);
     }
     destroy_internal_thd_ctx(*thd, ctx);
     if (!m_previous_thd) {

@@ -315,7 +315,7 @@ bool Locked_tables_list::reopen_tables(THD &thd) {
                                             tmp_da.message_text(),
                                             tmp_da.returned_sqlstate());
       }
-      thd.get_stmt_da()->copy_sql_conditions_from_da(&thd, &tmp_da);
+      thd.get_stmt_da()->copy_sql_conditions_from_da(thd, &tmp_da);
       return true;
     }
     table_list->table->pos_in_locked_tables = table_list;

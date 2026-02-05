@@ -118,7 +118,7 @@ class Diagnostics_area_handler_raii {
                                                m_stmt_da.returned_sqlstate());
 
         // Copy warnings.
-        m_thd->get_stmt_da()->copy_sql_conditions_from_da(m_thd, &m_stmt_da);
+        m_thd->get_stmt_da()->copy_sql_conditions_from_da(*m_thd, &m_stmt_da);
       }
     } else {
       // Reset caller DA if statement execution is successful.

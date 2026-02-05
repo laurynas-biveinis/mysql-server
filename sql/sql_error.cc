@@ -579,17 +579,17 @@ ulong Diagnostics_area::warn_count(const THD &thd) const {
 }
 
 void Diagnostics_area::copy_sql_conditions_from_da(
-    THD *thd, const Diagnostics_area *src_da) {
+    THD &thd, const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *err;
 
   while ((err = it++)) {
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers.
-    Diagnostics_area::push_warning(thd, err);
+    Diagnostics_area::push_warning(&thd, err);
   }
 }
 
-void Diagnostics_area::copy_non_errors_from_da(THD *thd,
+void Diagnostics_area::copy_non_errors_from_da(THD &thd,
                                                const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *cond;
@@ -598,7 +598,7 @@ void Diagnostics_area::copy_non_errors_from_da(THD *thd,
     if (cond->severity() == Sql_condition::SL_ERROR) continue;
 
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers
-    Diagnostics_area::push_warning(thd, cond);
+    Diagnostics_area::push_warning(&thd, cond);
   }
 }
 
@@ -679,7 +679,7 @@ void Diagnostics_area::push_diagnostics_area(THD *thd, Diagnostics_area *da,
   assert(da->m_stacked_da == nullptr);
   da->m_stacked_da = this;
   if (copy_conditions) {
-    da->copy_sql_conditions_from_da(thd, this);
+    da->copy_sql_conditions_from_da(*thd, this);
     da->m_saved_warn_count = m_saved_warn_count;
     da->m_saved_error_count = m_saved_error_count;
   }

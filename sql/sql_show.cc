@@ -5502,7 +5502,7 @@ bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
   //
   // Filter out warnings with SL_ERROR level, because they
   // correspond to the errors which were filtered out in fill_table().
-  da->copy_non_errors_from_da(&thd, &tmp_da);
+  da->copy_non_errors_from_da(thd, &tmp_da);
 
   return res;
 }
