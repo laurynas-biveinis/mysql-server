@@ -47,23 +47,23 @@ Statement_runnable::Statement_runnable(LEX_STRING sql_text)
   executions without having to cleanup/reset THD in between.
 */
 
-bool Statement_runnable::execute_server_code(THD *thd) {
-  if (alloc_query(*thd, m_sql_text.str, m_sql_text.length)) return true;
+bool Statement_runnable::execute_server_code(THD &thd) {
+  if (alloc_query(thd, m_sql_text.str, m_sql_text.length)) return true;
 
   Parser_state parser_state;
-  if (parser_state.init(thd, thd->query().str, thd->query().length)) {
+  if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
     // OOM
     return true; /* purecov: inspected */
   }
 
   parser_state.m_lip.multi_statements = false;
-  lex_start(*thd);
+  lex_start(thd);
 
   const bool executing_statement_under_stored_program =
-      (thd->sp_runtime_ctx != nullptr);
+      (thd.sp_runtime_ctx != nullptr);
 
   if (executing_statement_under_stored_program) {
-    thd->lex->sphead = thd->sp_runtime_ctx->sp;
+    thd.lex->sphead = thd.sp_runtime_ctx->sp;
 
     /*
       Make sure that we are not here while parsing a statement under stored
@@ -71,10 +71,10 @@ bool Statement_runnable::execute_server_code(THD *thd) {
       Ed_connection::execute_direct() should not be invoked while parsing
       another SP statement.
     */
-    assert(thd->lex->get_sp_current_parsing_ctx() == nullptr);
+    assert(thd.lex->get_sp_current_parsing_ctx() == nullptr);
   }
 
-  bool error = parse_sql(*thd, &parser_state, nullptr) || thd->is_error();
+  bool error = parse_sql(thd, &parser_state, nullptr) || thd.is_error();
 
   if (error) goto end;
 
@@ -84,28 +84,28 @@ bool Statement_runnable::execute_server_code(THD *thd) {
     restricted.
   */
   assert(!executing_statement_under_stored_program ||
-         thd->lex->sphead == thd->sp_runtime_ctx->sp);
+         thd.lex->sphead == thd.sp_runtime_ctx->sp);
 
   // Set multi-result state if statement belongs to Stored procedure.
   if (executing_statement_under_stored_program &&
-      thd->sp_runtime_ctx->sp->m_type == enum_sp_type::PROCEDURE) {
-    error = set_sp_multi_result_state(*thd, thd->lex);
+      thd.sp_runtime_ctx->sp->m_type == enum_sp_type::PROCEDURE) {
+    error = set_sp_multi_result_state(thd, thd.lex);
     if (error) goto end;
   }
 
-  thd->lex->set_trg_event_type_for_tables();
+  thd.lex->set_trg_event_type_for_tables();
 
   /*
     Rewrite first, execution might replace passwords
     with hashes in situ without flagging it, and then we'd make
     a hash of that hash.
   */
-  rewrite_query(*thd);
-  log_execute_line(*thd);
+  rewrite_query(thd);
+  log_execute_line(thd);
 
-  set_query_for_display(*thd);
+  set_query_for_display(thd);
 
-  error = mysql_execute_command(*thd);
+  error = mysql_execute_command(thd);
 
 end:
   /*
@@ -113,11 +113,11 @@ end:
     statement.
   */
   if (executing_statement_under_stored_program) {
-    assert(thd->lex->sphead == thd->sp_runtime_ctx->sp);
-    thd->lex->sphead = nullptr;
+    assert(thd.lex->sphead == thd.sp_runtime_ctx->sp);
+    thd.lex->sphead = nullptr;
   }
 
-  lex_end(thd->lex);
+  lex_end(thd.lex);
 
   return error;
 }

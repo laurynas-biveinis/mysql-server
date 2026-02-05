@@ -3294,7 +3294,7 @@ bool Prepared_statement::execute_server_runnable(
   thd->swap_query_arena(m_arena, &arena_backup);
   thd->stmt_arena = &m_arena;
 
-  error = server_runnable->execute_server_code(thd);
+  error = server_runnable->execute_server_code(*thd);
 
   thd->cleanup_after_query();
 

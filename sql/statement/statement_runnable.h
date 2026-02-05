@@ -41,7 +41,7 @@ class THD;
 
 class Server_runnable {
  public:
-  virtual bool execute_server_code(THD *thd) = 0;
+  virtual bool execute_server_code(THD &thd) = 0;
   virtual ~Server_runnable();
 };
 
@@ -55,7 +55,7 @@ class Server_runnable {
 class Statement_runnable : public Server_runnable {
  public:
   Statement_runnable(LEX_STRING sql_text);
-  bool execute_server_code(THD *thd) override;
+  bool execute_server_code(THD &thd) override;
 
  private:
   LEX_STRING m_sql_text;

@@ -5950,16 +5950,16 @@ void Xid_log_event::print(FILE *, PRINT_EVENT_INFO *print_event_info) const {
            true   as an error
 */
 
-bool Xid_log_event::do_commit(THD *thd_arg) {
+bool Xid_log_event::do_commit(THD &thd_arg) {
   DBUG_EXECUTE_IF("dbug.reached_commit",
                   { DBUG_SET("+d,dbug.enabled_commit"); });
-  bool error = trans_commit(*thd_arg); /* Automatically rolls back on error. */
+  bool error = trans_commit(thd_arg); /* Automatically rolls back on error. */
   DBUG_EXECUTE_IF("crash_after_apply",
                   sql_print_information("Crashing crash_after_apply.");
                   DBUG_SUICIDE(););
-  thd_arg->mdl_context.release_transactional_locks();
+  thd_arg.mdl_context.release_transactional_locks();
 
-  error |= (mysql_bin_log.gtid_end_transaction(*thd_arg) != 0);
+  error |= (mysql_bin_log.gtid_end_transaction(thd_arg) != 0);
 
   /*
     The parser executing a SQLCOM_COMMIT or SQLCOM_ROLLBACK will reset the
@@ -5979,7 +5979,7 @@ bool Xid_log_event::do_commit(THD *thd_arg) {
   /*
     Increment the global status commit count variable
   */
-  if (!error) thd_arg->status_var.com_stat[SQLCOM_COMMIT]++;
+  if (!error) thd_arg.status_var.com_stat[SQLCOM_COMMIT]++;
 
   return error;
 }
@@ -6048,7 +6048,7 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
       sql_print_information("Crashing crash_after_update_pos_before_apply.");
       DBUG_SUICIDE(););
 
-  error = do_commit(thd);
+  error = do_commit(*thd);
   if (error) {
     if (!skipped_commit_pos) w->rollback_positions(ptr_group);
   } else {
@@ -6192,7 +6192,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
                       rli_ptr->get_group_relay_log_name(),
                       rli_ptr->get_group_relay_log_pos()));
   mysql_mutex_unlock(&rli_ptr->data_lock);
-  error = do_commit(thd);
+  error = do_commit(*thd);
   mysql_mutex_lock(&rli_ptr->data_lock);
   if (error) {
     rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
@@ -6326,19 +6326,19 @@ void XA_prepare_log_event::print(FILE *,
           true   as an error
 */
 
-bool XA_prepare_log_event::do_commit(THD *thd_arg) {
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd_arg);
+bool XA_prepare_log_event::do_commit(THD &thd_arg) {
+  auto state = gtid_pre_statement_checks(&thd_arg);
   if (state == GTID_STATEMENT_EXECUTE) {
-    if (gtid_pre_statement_post_implicit_commit_checks(*thd_arg))
+    if (gtid_pre_statement_post_implicit_commit_checks(thd_arg))
       state = GTID_STATEMENT_CANCEL;
   }
   if (state == GTID_STATEMENT_CANCEL) {
-    uint error = thd_arg->get_stmt_da()->mysql_errno();
+    auto error = thd_arg.get_stmt_da()->mysql_errno();
     assert(error != 0);
-    thd_arg->rli_slave->report(ERROR_LEVEL, error,
-                               "Error executing XA PREPARE event: '%s'",
-                               thd_arg->get_stmt_da()->message_text());
-    thd_arg->is_slave_error = true;
+    thd_arg.rli_slave->report(ERROR_LEVEL, error,
+                              "Error executing XA PREPARE event: '%s'",
+                              thd_arg.get_stmt_da()->message_text());
+    thd_arg.is_slave_error = true;
     return true;
   } else if (state == GTID_STATEMENT_SKIP)
     return false;
@@ -6351,17 +6351,17 @@ bool XA_prepare_log_event::do_commit(THD *thd_arg) {
     /*
       This is XA-prepare branch.
     */
-    thd_arg->lex->sql_command = SQLCOM_XA_PREPARE;
-    thd_arg->lex->m_sql_cmd = new (thd_arg->mem_root) Sql_cmd_xa_prepare(&xid);
-    error = thd_arg->lex->m_sql_cmd->execute(*thd_arg);
+    thd_arg.lex->sql_command = SQLCOM_XA_PREPARE;
+    thd_arg.lex->m_sql_cmd = new (thd_arg.mem_root) Sql_cmd_xa_prepare(&xid);
+    error = thd_arg.lex->m_sql_cmd->execute(thd_arg);
   } else {
-    thd_arg->lex->sql_command = SQLCOM_XA_COMMIT;
-    thd_arg->lex->m_sql_cmd =
-        new (thd_arg->mem_root) Sql_cmd_xa_commit(&xid, XA_ONE_PHASE);
-    error = thd_arg->lex->m_sql_cmd->execute(*thd_arg);
+    thd_arg.lex->sql_command = SQLCOM_XA_COMMIT;
+    thd_arg.lex->m_sql_cmd =
+        new (thd_arg.mem_root) Sql_cmd_xa_commit(&xid, XA_ONE_PHASE);
+    error = thd_arg.lex->m_sql_cmd->execute(thd_arg);
   }
 
-  if (!error) error = mysql_bin_log.gtid_end_transaction(*thd_arg);
+  if (!error) error = mysql_bin_log.gtid_end_transaction(thd_arg);
 
   return error;
 }

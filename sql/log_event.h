@@ -1770,7 +1770,7 @@ class Xid_apply_log_event : public Log_event {
   enum_skip_reason do_shall_skip(Relay_log_info *rli) override;
   int do_apply_event(Relay_log_info const *rli) override;
   int do_apply_event_worker(Slave_worker *rli) override;
-  virtual bool do_commit(THD *thd_arg) = 0;
+  virtual bool do_commit(THD &thd_arg) = 0;
 #endif
 };
 
@@ -1807,7 +1807,7 @@ class Xid_log_event : public mysql::binlog::event::Xid_event,
 #endif
  private:
 #if defined(MYSQL_SERVER)
-  bool do_commit(THD *thd_arg) override;
+  bool do_commit(THD &thd_arg) override;
 #endif
 };
 
@@ -1862,7 +1862,7 @@ class XA_prepare_log_event : public mysql::binlog::event::XA_prepare_event,
 #endif
 #if defined(MYSQL_SERVER)
   int pack_info(Protocol *protocol) override;
-  bool do_commit(THD *thd) override;
+  bool do_commit(THD &thd) override;
 #endif
 };
 
