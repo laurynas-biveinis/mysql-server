@@ -5164,34 +5164,34 @@ Sql_cmd *PT_set_role::make_cmd(THD &thd) {
   return &sql_cmd;
 }
 
-LEX_USER *PT_role_or_privilege::get_user(THD *thd) {
-  thd->syntax_error_at(m_errpos, "Illegal authorization identifier");
+LEX_USER *PT_role_or_privilege::get_user(THD &thd) {
+  thd.syntax_error_at(m_errpos, "Illegal authorization identifier");
   return nullptr;
 }
 
-Privilege *PT_role_or_privilege::get_privilege(THD *thd) {
-  thd->syntax_error_at(m_errpos, "Illegal privilege identifier");
+Privilege *PT_role_or_privilege::get_privilege(THD &thd) {
+  thd.syntax_error_at(m_errpos, "Illegal privilege identifier");
   return nullptr;
 }
 
-LEX_USER *PT_role_at_host::get_user(THD *thd) {
-  return LEX_USER::alloc(thd, &role, &host);
+LEX_USER *PT_role_at_host::get_user(THD &thd) {
+  return LEX_USER::alloc(&thd, &role, &host);
 }
 
-LEX_USER *PT_role_or_dynamic_privilege::get_user(THD *thd) {
-  return LEX_USER::alloc(thd, &ident, nullptr);
+LEX_USER *PT_role_or_dynamic_privilege::get_user(THD &thd) {
+  return LEX_USER::alloc(&thd, &ident, nullptr);
 }
 
-Privilege *PT_role_or_dynamic_privilege::get_privilege(THD *thd) {
-  return new (thd->mem_root) Dynamic_privilege(ident, nullptr);
+Privilege *PT_role_or_dynamic_privilege::get_privilege(THD &thd) {
+  return new (thd.mem_root) Dynamic_privilege(ident, nullptr);
 }
 
-Privilege *PT_static_privilege::get_privilege(THD *thd) {
-  return new (thd->mem_root) Static_privilege(grant, columns);
+Privilege *PT_static_privilege::get_privilege(THD &thd) {
+  return new (thd.mem_root) Static_privilege(grant, columns);
 }
 
-Privilege *PT_dynamic_privilege::get_privilege(THD *thd) {
-  return new (thd->mem_root) Dynamic_privilege(ident, nullptr);
+Privilege *PT_dynamic_privilege::get_privilege(THD &thd) {
+  return new (thd.mem_root) Dynamic_privilege(ident, nullptr);
 }
 
 Sql_cmd *PT_grant_roles::make_cmd(THD &thd) {
@@ -5200,7 +5200,7 @@ Sql_cmd *PT_grant_roles::make_cmd(THD &thd) {
   List<LEX_USER> *role_objects = new (thd.mem_root) List<LEX_USER>;
   if (role_objects == nullptr) return nullptr;  // OOM
   for (PT_role_or_privilege *r : *roles) {
-    LEX_USER *user = r->get_user(&thd);
+    auto *user = r->get_user(thd);
     if (r == nullptr || role_objects->push_back(user)) return nullptr;
   }
 
@@ -5211,10 +5211,10 @@ Sql_cmd *PT_grant_roles::make_cmd(THD &thd) {
 Sql_cmd *PT_revoke_roles::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_REVOKE_ROLE;
 
-  List<LEX_USER> *role_objects = new (thd.mem_root) List<LEX_USER>;
+  auto *role_objects = new (thd.mem_root) List<LEX_USER>;
   if (role_objects == nullptr) return nullptr;  // OOM
   for (PT_role_or_privilege *r : *roles) {
-    LEX_USER *user = r->get_user(&thd);
+    auto *user = r->get_user(thd);
     if (r == nullptr || role_objects->push_back(user)) return nullptr;
   }
   return new (thd.mem_root) Sql_cmd_revoke_roles(role_objects, users);

@@ -3417,8 +3417,8 @@ class PT_role_or_privilege : public Parse_tree_node {
  public:
   explicit PT_role_or_privilege(const POS &pos, const POS &errpos)
       : Parse_tree_node(pos), m_errpos(errpos) {}
-  virtual LEX_USER *get_user(THD *thd);
-  virtual Privilege *get_privilege(THD *thd);
+  virtual LEX_USER *get_user(THD &thd);
+  virtual Privilege *get_privilege(THD &thd);
 };
 
 class PT_role_at_host final : public PT_role_or_privilege {
@@ -3430,7 +3430,7 @@ class PT_role_at_host final : public PT_role_or_privilege {
                   const LEX_STRING &host)
       : PT_role_or_privilege(pos, errpos), role(role), host(host) {}
 
-  LEX_USER *get_user(THD *thd) override;
+  LEX_USER *get_user(THD &thd) override;
 };
 
 class PT_role_or_dynamic_privilege final : public PT_role_or_privilege {
@@ -3441,8 +3441,8 @@ class PT_role_or_dynamic_privilege final : public PT_role_or_privilege {
                                const LEX_STRING &ident)
       : PT_role_or_privilege(pos, errpos), ident(ident) {}
 
-  LEX_USER *get_user(THD *thd) override;
-  Privilege *get_privilege(THD *thd) override;
+  LEX_USER *get_user(THD &thd) override;
+  Privilege *get_privilege(THD &thd) override;
 };
 
 class PT_static_privilege final : public PT_role_or_privilege {
@@ -3454,7 +3454,7 @@ class PT_static_privilege final : public PT_role_or_privilege {
                       const Mem_root_array<LEX_CSTRING> *columns = nullptr)
       : PT_role_or_privilege(pos, errpos), grant(grant), columns(columns) {}
 
-  Privilege *get_privilege(THD *thd) override;
+  Privilege *get_privilege(THD &thd) override;
 };
 
 class PT_dynamic_privilege final : public PT_role_or_privilege {
@@ -3465,7 +3465,7 @@ class PT_dynamic_privilege final : public PT_role_or_privilege {
                        const LEX_STRING &ident)
       : PT_role_or_privilege(pos, errpos), ident(ident) {}
 
-  Privilege *get_privilege(THD *thd) override;
+  Privilege *get_privilege(THD &thd) override;
 };
 
 class PT_grant_roles final : public Parse_tree_root {

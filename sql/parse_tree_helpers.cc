@@ -322,7 +322,7 @@ bool apply_privileges(
   auto *const lex = thd.lex;
 
   for (auto *p : privs) {
-    auto *privilege = p->get_privilege(&thd);
+    auto *privilege = p->get_privilege(thd);
     if (privilege == nullptr) return true;
 
     if (privilege->type == Privilege::DYNAMIC) {
