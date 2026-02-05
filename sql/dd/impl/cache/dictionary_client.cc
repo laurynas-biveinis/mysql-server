@@ -622,7 +622,7 @@ void Dictionary_client::Auto_releaser::dump() const {
 
 class Timestamp_timezone_guard {
  public:
-  Timestamp_timezone_guard(THD *thd) : m_thd(thd) {
+  Timestamp_timezone_guard(THD &thd) : m_thd(&thd) {
     m_tz = m_thd->variables.time_zone;
     m_thd->variables.time_zone = my_tz_OFFSET0;
   }
@@ -645,7 +645,7 @@ bool Dictionary_client::acquire(const K &key, const T **object,
   *object = nullptr;
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   DBUG_EXECUTE_IF("fail_while_acquiring_dd_object", {
     my_error(ER_LOCK_WAIT_TIMEOUT, MYF(0));
     return true;
@@ -870,7 +870,7 @@ bool Dictionary_client::acquire(Object_id id, const T **object) {
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -901,7 +901,7 @@ bool Dictionary_client::acquire_for_modification(Object_id id, T **object) {
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -1055,7 +1055,7 @@ bool Dictionary_client::acquire(const String_type &object_name,
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1092,7 +1092,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &object_name,
   Auto_releaser releaser(this);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1155,7 +1155,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   // Acquire the dictionary object.
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   const typename T::Cache_partition *cached_object = nullptr;
 
   bool local_committed = false;
@@ -1210,7 +1210,7 @@ bool Dictionary_client::acquire_for_modification(const String_type &schema_name,
   const typename T::Cache_partition *cached_object = nullptr;
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   bool local_committed = false;
   bool local_uncommitted = false;
@@ -1268,7 +1268,7 @@ bool Dictionary_client::acquire(const String_type &schema_name,
   T::update_name_key(&key, schema->id(), object_name);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Acquire the dictionary object.
   bool local_committed = false;
@@ -1316,7 +1316,7 @@ bool Dictionary_client::acquire_for_modification(
   T::update_name_key(&key, schema->id(), object_name);
 
   // Cache dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Acquire the dictionary object.
   const typename T::Cache_partition *cached_object = nullptr;
@@ -2382,7 +2382,7 @@ bool Dictionary_client::store(T *object) {
   assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // Most DD objects have invalid object IDs when they're created. The ID is
   // replaced with an auto-generated (AUTO_INCREMENT) value when they are
@@ -2407,14 +2407,14 @@ bool Dictionary_client::store(T *object) {
 template <>
 bool Dictionary_client::store(Table_stat *object) {
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   return Storage_adapter::store<Table_stat>(*m_thd, object);
 }
 
 template <>
 bool Dictionary_client::store(Index_stat *object) {
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
   return Storage_adapter::store<Index_stat>(*m_thd, object);
 }
 
@@ -2442,7 +2442,7 @@ bool Dictionary_client::update(T *new_object) {
   assert(is_backup_lock_and_grl_acquired<T>(*m_thd));
 
   // Store dictionary objects with UTC time
-  Timestamp_timezone_guard ts(m_thd);
+  Timestamp_timezone_guard ts(*m_thd);
 
   // new_object->id() may or may not be reflected in the uncommitted registry.
   const typename T::Id_key id_key(new_object->id());
