@@ -5650,7 +5650,7 @@ static inline bool is_const_optimizable(THD &thd, Table_ref *tr) {
   }
 
   // For materialized derived tables, use the comprehensive check
-  return tr->materializable_is_const(&thd);
+  return tr->materializable_is_const(thd);
 }
 
 /**
@@ -6338,7 +6338,7 @@ static ha_rows get_quick_record_count(THD &thd, JOIN_TAB *tab, ha_rows limit,
       return 0;
     }
     DBUG_PRINT("warning", ("Couldn't use record count on const keypart"));
-  } else if (tl->is_table_function() || tl->materializable_is_const(&thd)) {
+  } else if (tl->is_table_function() || tl->materializable_is_const(thd)) {
     tl->fetch_number_of_rows();
     return tl->table->file->stats.records;
   }

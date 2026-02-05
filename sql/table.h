@@ -3283,7 +3283,7 @@ class Table_ref {
     during execution. The hypergraph optimizer does not care about const tables,
     so such tables are not executed during optimization time when it is active.
   */
-  bool materializable_is_const(THD *thd) const;
+  bool materializable_is_const(const THD &thd) const;
 
   /// @returns true if this is a derived table containing a stored function.
   bool has_stored_program() const;
