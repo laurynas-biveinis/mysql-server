@@ -523,7 +523,7 @@ class Diagnostics_area {
     @param thd    Thread context.
     @param src_da Diagnostics Area to copy from.
   */
-  void copy_new_sql_conditions(THD *thd, const Diagnostics_area *src_da);
+  void copy_new_sql_conditions(THD &thd, const Diagnostics_area *src_da);
 
   /**
     Copy all SQL-conditions from src_da to this DA.

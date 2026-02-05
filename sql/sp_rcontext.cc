@@ -223,7 +223,7 @@ void sp_rcontext::pop_handler_frame(THD &thd) {
   thd.pop_diagnostics_area();
   // Out with the old, in with the new!
   thd.get_stmt_da()->reset_condition_info(thd);
-  thd.get_stmt_da()->copy_new_sql_conditions(&thd, &frame->handler_da);
+  thd.get_stmt_da()->copy_new_sql_conditions(thd, &frame->handler_da);
 
   delete frame;
 }

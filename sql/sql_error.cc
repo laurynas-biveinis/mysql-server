@@ -610,7 +610,7 @@ void Diagnostics_area::mark_preexisting_sql_conditions() {
     m_preexisting_sql_conditions.push_back(cond, &m_condition_root);
 }
 
-void Diagnostics_area::copy_new_sql_conditions(THD *thd,
+void Diagnostics_area::copy_new_sql_conditions(THD &thd,
                                                const Diagnostics_area *src_da) {
   Sql_condition_iterator it(src_da->m_conditions_list);
   const Sql_condition *cond;
@@ -622,7 +622,7 @@ void Diagnostics_area::copy_new_sql_conditions(THD *thd,
         [&](const Sql_condition &preexisting) { return cond == &preexisting; });
 
     // Do not use ::push_warning() to avoid invocation of THD-internal-handlers
-    if (is_new) Diagnostics_area::push_warning(thd, cond);
+    if (is_new) Diagnostics_area::push_warning(&thd, cond);
   }
 }
 

@@ -2365,7 +2365,7 @@ bool sp_head::execute(THD &thd, bool merge_da_on_success) {
         raised during handler execution. Conditions that were present
         when the handler was activated, are considered handled.
       */
-      caller_da->copy_new_sql_conditions(&thd, thd.get_stmt_da());
+      caller_da->copy_new_sql_conditions(thd, thd.get_stmt_da());
     } else  // err_status || thd.get_stmt_da() == sp_da
     {
       /*
