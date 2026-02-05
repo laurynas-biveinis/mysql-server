@@ -828,18 +828,18 @@ namespace {
 */
 class Thd_parse_modifier {
  public:
-  Thd_parse_modifier(THD *thd, uchar *token_buffer)
-      : m_thd(thd),
+  Thd_parse_modifier(THD &thd, uchar *token_buffer)
+      : m_thd(&thd),
         m_arena(&m_mem_root, Query_arena::STMT_REGULAR_EXECUTION),
-        m_backed_up_lex(thd->lex),
-        m_saved_parser_state(thd->m_parser_state),
-        m_saved_digest(thd->m_digest),
-        m_cs(thd->variables.character_set_client) {
-    thd->m_digest = &m_digest_state;
+        m_backed_up_lex(thd.lex),
+        m_saved_parser_state(thd.m_parser_state),
+        m_saved_digest(thd.m_digest),
+        m_cs(thd.variables.character_set_client) {
+    thd.m_digest = &m_digest_state;
     m_digest_state.reset(token_buffer, get_max_digest_length());
-    m_arena.set_query_arena(*thd);
-    thd->lex = &m_lex;
-    lex_start(*thd);
+    m_arena.set_query_arena(thd);
+    thd.lex = &m_lex;
+    lex_start(thd);
   }
 
   ~Thd_parse_modifier() {
@@ -888,8 +888,8 @@ class Thd_parse_modifier {
 */
 class Parse_error_anonymizer : public Internal_error_handler {
  public:
-  Parse_error_anonymizer(THD *thd, Item *arg) : m_thd(thd), m_arg(arg) {
-    thd->push_internal_handler(this);
+  Parse_error_anonymizer(THD &thd, Item *arg) : m_thd(&thd), m_arg(arg) {
+    thd.push_internal_handler(this);
   }
 
   bool handle_condition(THD &, uint, const char *,
@@ -975,7 +975,7 @@ bool parse(THD &thd, Item *statement_expr, String *statement_string) {
   thd.m_parser_state = &ps;
 
   {
-    const Parse_error_anonymizer pea(&thd, statement_expr);
+    const Parse_error_anonymizer pea(thd, statement_expr);
     if (thd.sql_parser()) {
       return true;
     }
@@ -1015,7 +1015,7 @@ String *Item_func_statement_digest::val_str_ascii(String *buf) {
   uchar digest[DIGEST_HASH_SIZE];
   {
     auto &thd = *current_thd;
-    const Thd_parse_modifier thd_mod(&thd, m_token_buffer);
+    const Thd_parse_modifier thd_mod(thd, m_token_buffer);
     const auto *const cs = statement_string->charset();
     if (!is_supported_parser_charset(cs) || cs == &my_charset_bin) {
       my_error(ER_FUNCTION_DOES_NOT_SUPPORT_CHARACTER_SET, myf(0), func_name(),
@@ -1052,7 +1052,7 @@ String *Item_func_statement_digest_text::val_str(String *buf) {
   null_value = false;
 
   auto &thd = *current_thd;
-  const Thd_parse_modifier thd_mod(&thd, m_token_buffer);
+  const Thd_parse_modifier thd_mod(thd, m_token_buffer);
   const auto *const cs = statement_string->charset();
   if (!is_supported_parser_charset(cs) || cs == &my_charset_bin) {
     my_error(ER_FUNCTION_DOES_NOT_SUPPORT_CHARACTER_SET, myf(0), func_name(),
