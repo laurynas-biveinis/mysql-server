@@ -4459,7 +4459,7 @@ bool Item_func_case::resolve_type_inner(THD &thd) {
       if (found_types & (1U << i) && !cmp_items[i]) {
         assert((Item_result)i != ROW_RESULT);
         cmp_items[i] = cmp_item::new_comparator(
-            &thd, static_cast<Item_result>(i), args[first_expr_num],
+            thd, static_cast<Item_result>(i), args[first_expr_num],
             cmp_collation.collation);
         if (cmp_items[i] == nullptr) return true;
       }
@@ -5038,7 +5038,7 @@ bool cmp_item::allocate_value_comparators(MEM_ROOT *, cmp_item *, Item *) {
   return false;
 }
 
-cmp_item *cmp_item::new_comparator(THD *thd, Item_result result_type,
+cmp_item *cmp_item::new_comparator(THD &thd, Item_result result_type,
                                    Item *item, const CHARSET_INFO *cs) {
   switch (result_type) {
     case STRING_RESULT:
@@ -5146,11 +5146,11 @@ cmp_item_row::~cmp_item_row() {
   }
 }
 
-bool cmp_item_row::allocate_template_comparators(THD *thd, Item *item) {
+bool cmp_item_row::allocate_template_comparators(THD &thd, Item *item) {
   assert(n == item->cols());
   n = item->cols();
   assert(comparators == nullptr);
-  comparators = thd->mem_root->ArrayAlloc<cmp_item *>(n);
+  comparators = thd.mem_root->ArrayAlloc<cmp_item *>(n);
   if (comparators == nullptr) return true;
 
   for (uint i = 0; i < n; i++) {
@@ -5622,7 +5622,7 @@ bool Item_func_in::resolve_type(THD &thd) {
     */
     if (cmp_type == ROW_RESULT) {
       assert(first_resolve_call);
-      cmp_item_row *cmp = new (thd.mem_root) cmp_item_row(&thd, args[0]);
+      cmp_item_row *cmp = new (thd.mem_root) cmp_item_row(thd, args[0]);
       if (cmp == nullptr) return true;
       if (bisection_possible) {
         m_const_array =
@@ -5783,7 +5783,7 @@ bool Item_func_in::resolve_type(THD &thd) {
             return true;
           if (!cmp_items[i] &&
               !(cmp_items[i] = cmp_item::new_comparator(
-                    &thd, (Item_result)i, args[0], cmp_collation.collation)))
+                    thd, (Item_result)i, args[0], cmp_collation.collation)))
             return true;
         }
       }
@@ -7574,7 +7574,7 @@ bool Item_multi_eq::resolve_type(THD &thd) {
 #endif
 
   item = get_first();
-  eval_item = cmp_item::new_comparator(&thd, item->result_type(), item,
+  eval_item = cmp_item::new_comparator(thd, item->result_type(), item,
                                        item->collation.collation);
   return eval_item == nullptr;
 }

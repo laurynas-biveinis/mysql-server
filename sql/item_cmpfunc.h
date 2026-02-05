@@ -1946,7 +1946,7 @@ class cmp_item {
 
     @returns new cmp_item_xxx object, or nullptr if error.
   */
-  static cmp_item *new_comparator(THD *thd, Item_result result_type, Item *item,
+  static cmp_item *new_comparator(THD &thd, Item_result result_type, Item *item,
                                   const CHARSET_INFO *cs);
   virtual cmp_item *make_same() = 0;
   virtual void store_value_by_template(cmp_item *, Item *item) {
@@ -2316,7 +2316,7 @@ class cmp_item_row : public cmp_item {
   // Only used for Mem_root_array::resize()
   cmp_item_row() = default;
 
-  cmp_item_row(THD *thd, Item *item) : n(item->cols()) {
+  cmp_item_row(THD &thd, Item *item) : n(item->cols()) {
     allocate_template_comparators(thd, item);
   }
   ~cmp_item_row() override;
@@ -2350,7 +2350,7 @@ class cmp_item_row : public cmp_item {
 
     @returns false if success, true if error.
   */
-  bool allocate_template_comparators(THD *thd, Item *item);
+  bool allocate_template_comparators(THD &thd, Item *item);
 };
 
 class in_row final : public In_vector {
