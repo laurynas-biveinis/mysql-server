@@ -119,7 +119,7 @@ class Query_result_update final : public Query_result_interceptor {
   bool send_eof(THD &thd) override;
   void cleanup() override;
   unique_ptr_destroy_only<RowIterator> create_iterator(
-      THD *thd, MEM_ROOT *mem_root,
+      THD &thd, MEM_ROOT *mem_root,
       unique_ptr_destroy_only<RowIterator> source);
 };
 
@@ -185,7 +185,7 @@ bool FinalizeOptimizationForUpdate(JOIN *join);
 /// Creates an UpdateRowsIterator which updates the rows returned by the given
 /// "source" iterator.
 unique_ptr_destroy_only<RowIterator> CreateUpdateRowsIterator(
-    THD *thd, MEM_ROOT *mem_root, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, JOIN *join,
     unique_ptr_destroy_only<RowIterator> source);
 
 #endif /* SQL_UPDATE_INCLUDED */

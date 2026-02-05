@@ -3172,20 +3172,20 @@ UpdateRowsIterator::UpdateRowsIterator(
       m_hash_join_tables(tables_with_rowid_in_buffer) {}
 
 unique_ptr_destroy_only<RowIterator> CreateUpdateRowsIterator(
-    THD *thd, MEM_ROOT *mem_root, JOIN *join,
+    THD &thd, MEM_ROOT *mem_root, JOIN *join,
     unique_ptr_destroy_only<RowIterator> source) {
   return down_cast<Query_result_update *>(join->query_block->query_result())
       ->create_iterator(thd, mem_root, std::move(source));
 }
 
 unique_ptr_destroy_only<RowIterator> Query_result_update::create_iterator(
-    THD *thd, MEM_ROOT *mem_root, unique_ptr_destroy_only<RowIterator> source) {
+    THD &thd, MEM_ROOT *mem_root, unique_ptr_destroy_only<RowIterator> source) {
   return NewIterator<UpdateRowsIterator>(
-      *thd, mem_root, std::move(source), main_table, table_to_update,
+      thd, mem_root, std::move(source), main_table, table_to_update,
       update_tables, tmp_tables, copy_field, unupdated_check_opt_tables,
       update_operations, fields_for_table, values_for_table,
       // The old optimizer does not use hash join in UPDATE statements.
-      thd->lex->using_hypergraph_optimizer()
+      thd.lex->using_hypergraph_optimizer()
           ? GetHashJoinTables(unit->root_access_path())
           : 0);
 }
