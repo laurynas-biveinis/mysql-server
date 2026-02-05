@@ -79,10 +79,10 @@ int dummy_function_to_ensure_we_are_linked_into_the_server() { return 1; }
  */
 class Diagnostics_area_handler_raii {
  public:
-  Diagnostics_area_handler_raii(THD *thd,
+  Diagnostics_area_handler_raii(THD &thd,
                                 bool clear_diagnostics_area_on_success,
                                 bool reset_cond_info = false)
-      : m_thd(thd),
+      : m_thd(&thd),
         m_stmt_da(false),
         m_clear_diagnostics_area_on_success(clear_diagnostics_area_on_success) {
     if (m_thd->is_error()) {
@@ -93,7 +93,7 @@ class Diagnostics_area_handler_raii {
       m_thd->push_diagnostics_area(&m_stmt_da);
     } else {
       // Use caller DA otherwise.
-      if (reset_cond_info) m_thd->get_stmt_da()->reset_condition_info(*m_thd);
+      if (reset_cond_info) m_thd->get_stmt_da()->reset_condition_info(thd);
       m_thd->get_stmt_da()->reset_diagnostics_area();
     }
   }
@@ -178,22 +178,22 @@ void init_statement_handle_interface_psi_keys() {
 */
 class PFS_instrumentation_handle_raii {
  public:
-  PFS_instrumentation_handle_raii(THD *thd, std::string *new_query,
+  PFS_instrumentation_handle_raii(THD &thd, std::string *new_query,
                                   PSI_statement_info *psi_info)
-      : m_thd(thd) {
+      : m_thd(&thd) {
     // Set query text of statement being execution for PFS instrumentation.
     assert(new_query != nullptr);
-    m_saved_query_string = thd->query();
-    thd->set_query(new_query->c_str(), new_query->length());
+    m_saved_query_string = thd.query();
+    thd.set_query(new_query->c_str(), new_query->length());
 
-    if (thd->rewritten_query().length() > 0) {
+    if (thd.rewritten_query().length() > 0) {
       m_saved_rewritten_query.copy(
-          thd->rewritten_query()); /* purecov: inspected */
+          thd.rewritten_query()); /* purecov: inspected */
     }
-    rewrite_query(*thd);
+    rewrite_query(thd);
 
-    m_saved_safe_to_display = thd->safe_to_display();
-    set_query_for_display(*thd);
+    m_saved_safe_to_display = thd.safe_to_display();
+    set_query_for_display(thd);
 
     // Start statement instrumentation.
 #ifdef HAVE_PSI_INTERFACE
@@ -341,11 +341,11 @@ bool Regular_statement_handle::execute(Server_runnable *server_runnable) {
   bool error = false;
   {
     Diagnostics_area_handler_raii da_handler(
-        m_thd, clear_diagnostics_area_on_success());
+        *m_thd, clear_diagnostics_area_on_success());
     bool general_log_temporarily_disabled = true;
 
     PFS_instrumentation_handle_raii pfs_instr_handle_raii(
-        m_thd, &m_query, &Regular_statement_handle::stmt_psi_info);
+        *m_thd, &m_query, &Regular_statement_handle::stmt_psi_info);
     m_thd->set_query_id(next_query_id());
 
     Prepared_statement stmt(m_thd);
@@ -564,7 +564,7 @@ bool Prepared_statement_handle::internal_prepare() {
   DBUG_PRINT("Prepared_statement_handle", ("Got query %s\n", m_query.c_str()));
 
   Diagnostics_area_handler_raii da_handler(
-      m_thd, clear_diagnostics_area_on_success(), true);
+      *m_thd, clear_diagnostics_area_on_success(), true);
 
   // Close the current statement and create new
   if (m_stmt) {
@@ -661,7 +661,7 @@ bool Prepared_statement_handle::internal_execute() {
   DBUG_TRACE;
 
   Diagnostics_area_handler_raii da_handler(
-      m_thd, clear_diagnostics_area_on_success(), true);
+      *m_thd, clear_diagnostics_area_on_success(), true);
 
   // Stop if prepare is not done yet.
   if (!m_stmt) {
@@ -740,7 +740,7 @@ bool Prepared_statement_handle::internal_fetch() {
              ("Asked for %zu rows\n", m_num_rows_per_fetch));
 
   Diagnostics_area_handler_raii da_handler(
-      m_thd, clear_diagnostics_area_on_success(), true);
+      *m_thd, clear_diagnostics_area_on_success(), true);
 
   // Stop if statement is not prepared.
   if (!m_stmt) {
@@ -901,7 +901,7 @@ bool Prepared_statement_handle::run(Function exec_func,
   query_id_t old_query_id = m_thd->query_id;
   bool error = false;
   {
-    PFS_instrumentation_handle_raii pfs_instr_handle_raii(m_thd, &m_query,
+    PFS_instrumentation_handle_raii pfs_instr_handle_raii(*m_thd, &m_query,
                                                           psi_info);
     m_thd->set_query_id(next_query_id());
 
