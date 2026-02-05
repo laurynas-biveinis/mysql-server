@@ -144,7 +144,7 @@ class Table_function {
       true  on error
       false on success
   */
-  virtual bool print(const THD *thd, String *str,
+  virtual bool print(const THD &thd, String *str,
                      enum_query_type query_type) const = 0;
   /**
     Clean up table function after one execution
@@ -399,7 +399,7 @@ class Table_function_json final : public Table_function {
       true  on error
       false on success
   */
-  bool print(const THD *thd, String *str,
+  bool print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;

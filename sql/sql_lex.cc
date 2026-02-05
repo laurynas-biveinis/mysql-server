@@ -2954,7 +2954,7 @@ void Table_ref::print(const THD *thd, String *str,
   } else {
     const char *cmp_name;  // Name to compare with alias
     if (is_table_function()) {
-      table_function->print(thd, str, query_type);
+      table_function->print(*thd, str, query_type);
       cmp_name = table_name;
     } else if (is_derived() && !is_merged() && !common_table_expr()) {
       // A derived table that is materialized or without specified algorithm

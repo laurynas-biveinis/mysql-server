@@ -756,12 +756,12 @@ static bool print_nested_path(const THD &thd, const TABLE *table,
   return str->append(')');
 }
 
-bool Table_function_json::print(const THD *thd, String *str,
+bool Table_function_json::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   if (str->append(STRING_WITH_LEN("json_table("))) return true;
-  source->print(thd, str, query_type);
+  source->print(&thd, str, query_type);
   return (str->append(STRING_WITH_LEN(", ")) ||
-          print_nested_path(*thd, table, m_columns->head(), query_type, str) ||
+          print_nested_path(thd, table, m_columns->head(), query_type, str) ||
           str->append(')'));
 }
 
