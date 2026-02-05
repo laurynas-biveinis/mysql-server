@@ -323,7 +323,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
     }
 
     if (query_expression->is_prepared()) {
-      cleanup(&thd);
+      cleanup(thd);
     }
 
     const bool prepared_for_secondary_engine =

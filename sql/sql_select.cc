@@ -730,7 +730,7 @@ bool Sql_cmd_dml::execute(THD &thd) {
       Prepared statement, open tables referenced in statement and check
       privileges for it.
     */
-    cleanup(&thd);
+    cleanup(thd);
     const bool prepared_for_secondary_engine = lex->using_secondary_engine();
     if (open_tables_for_query(thd, lex->query_tables, 0)) goto err;
 #ifndef NDEBUG
