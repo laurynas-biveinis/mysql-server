@@ -3566,7 +3566,7 @@ reset:
     }
   }
 
-  table->init(&thd, table_list);
+  table->init(thd, table_list);
 
   /* Request a read lock for implicitly opened P_S tables. */
   if (in_LTM(thd) && table_list->table->file->get_lock_type() == F_UNLCK &&
@@ -7868,7 +7868,7 @@ bool open_temporary_table(THD &thd, Table_ref *tl) {
   }
 
   table->reset();
-  table->init(&thd, tl);
+  table->init(thd, tl);
 
   DBUG_PRINT("info", ("Using temporary table"));
   return false;

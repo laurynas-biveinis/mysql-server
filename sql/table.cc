@@ -4189,7 +4189,7 @@ Blob_mem_storage::~Blob_mem_storage() { storage.Clear(); }
   @param tl   Table_ref element.
 */
 
-void TABLE::init(THD *thd, Table_ref *tl) {
+void TABLE::init(THD &thd, Table_ref *tl) {
 #ifndef NDEBUG
   if (s->tmp_table == NO_TMP_TABLE) {
     mysql_mutex_lock(&LOCK_open);
@@ -4198,7 +4198,7 @@ void TABLE::init(THD *thd, Table_ref *tl) {
   }
 #endif
 
-  if (thd->lex->need_correct_ident())
+  if (thd.lex->need_correct_ident())
     alias_name_used =
         my_strcasecmp(table_alias_charset, s->table_name.str, tl->alias);
   else
