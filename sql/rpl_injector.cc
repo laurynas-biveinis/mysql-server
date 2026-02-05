@@ -129,8 +129,8 @@ class Change_server_id_scope {
   const uint32 m_save_id;
 
  public:
-  Change_server_id_scope(THD *thd, int32 new_server_id)
-      : m_thd(thd), m_save_id(thd->server_id) {
+  Change_server_id_scope(THD &thd, int32 new_server_id)
+      : m_thd(&thd), m_save_id(thd.server_id) {
     m_thd->set_server_id(new_server_id);
   }
   ~Change_server_id_scope() { m_thd->set_server_id(m_save_id); }
@@ -143,7 +143,7 @@ int injector::transaction::use_table(server_id_type sid, table tbl) {
 
   if ((error = check_state(TABLE_STATE))) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   return m_thd->binlog_write_table_map(tbl.get_table(), tbl.is_transactional(),
                                        false);
 }
@@ -156,7 +156,7 @@ int injector::transaction::write_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, cols, cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
@@ -181,7 +181,7 @@ int injector::transaction::delete_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, cols, cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
@@ -208,7 +208,7 @@ int injector::transaction::update_row(server_id_type sid, table tbl,
   int error = check_state(ROW_STATE);
   if (error) return error;
 
-  Change_server_id_scope save_id(m_thd, sid);
+  Change_server_id_scope save_id(*m_thd, sid);
   table::save_sets saveset(tbl, before_cols, after_cols);
 
   if (m_calc_writeset_hash && !tbl.skip_hash()) {
