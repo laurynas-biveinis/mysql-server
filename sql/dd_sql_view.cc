@@ -79,9 +79,9 @@ class View_table;
 
 class View_metadata_updater_context {
  public:
-  View_metadata_updater_context(THD *thd) : m_thd(thd) {
+  View_metadata_updater_context(THD &thd) : m_thd(&thd) {
     // Save sql mode and set sql_mode to 0 in view metadata update context.
-    m_saved_sql_mode = thd->variables.sql_mode;
+    m_saved_sql_mode = thd.variables.sql_mode;
     m_thd->variables.sql_mode = 0;
 
     // Save current lex and create temporary lex object.
@@ -475,7 +475,7 @@ static bool open_views_and_update_metadata(
   }
 
   for (auto view : *views) {
-    View_metadata_updater_context vw_metadata_update_context(thd);
+    View_metadata_updater_context vw_metadata_update_context(*thd);
 
     View_metadata_updater_error_handler error_handler;
     thd->push_internal_handler(&error_handler);
