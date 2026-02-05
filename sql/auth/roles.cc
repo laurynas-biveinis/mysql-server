@@ -104,7 +104,7 @@ bool Role_activation::activate_role_none() {
   m_sctx->clear_active_roles();
   m_sctx->clear_db_restrictions();
   m_sctx->checkout_access_maps();
-  Acl_cache_lock_guard acl_cache_lock(m_thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*m_thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(m_raise_error)) return true;
   ACL_USER *user =
       find_acl_user(m_sctx->priv_host().str, m_sctx->priv_user().str, true);
@@ -135,7 +135,7 @@ bool Role_activation::activate_role_default() {
   DBUG_TRACE;
   bool ret = false;
   Access_bitmask new_db_access;
-  Acl_cache_lock_guard acl_cache_lock(m_thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*m_thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(m_raise_error)) return true;
   List_of_auth_id_refs *active_list = m_sctx->get_active_roles();
   List_of_auth_id_refs authids;
@@ -207,7 +207,7 @@ bool Role_activation::activate_role_default() {
 */
 bool Role_activation::activate_role_all() {
   DBUG_TRACE;
-  Acl_cache_lock_guard acl_cache_lock(m_thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*m_thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(m_raise_error)) return true;
 
   List_of_auth_id_refs *active_list = m_sctx->get_active_roles();
@@ -299,7 +299,7 @@ bool Role_activation::activate_role_all() {
 bool Role_activation::activate_role_name() {
   DBUG_TRACE;
   bool ret = false;
-  Acl_cache_lock_guard acl_cache_lock(m_thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*m_thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(m_raise_error)) return true;
 
   List_of_auth_id_refs *active_list = m_sctx->get_active_roles();

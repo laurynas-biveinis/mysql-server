@@ -112,7 +112,7 @@ DEFINE_BOOL_METHOD(dynamic_privilege_services_impl::register_privilege,
       priv.append(1, static_cast<char>(toupper(*c)));
 
     Thd_creator get_thd(current_thd);
-    Acl_cache_lock_guard acl_cache_lock(get_thd(),
+    Acl_cache_lock_guard acl_cache_lock(*get_thd(),
                                         Acl_cache_lock_mode::WRITE_MODE);
     acl_cache_lock.lock();
     /* If the privilege ID already is registered; report success */
@@ -153,7 +153,7 @@ DEFINE_BOOL_METHOD(dynamic_privilege_services_impl::unregister_privilege,
     */
     if (Global_THD_manager::is_initialized()) {
       Thd_creator get_thd(current_thd);
-      Acl_cache_lock_guard acl_cache_lock(get_thd(),
+      Acl_cache_lock_guard acl_cache_lock(*get_thd(),
                                           Acl_cache_lock_mode::WRITE_MODE);
       DBUG_EXECUTE_IF("bug34594035_simulate_lock_failure",
                       DBUG_SET("+d,bug34594035_fail_acl_cache_lock"););
@@ -201,7 +201,7 @@ DEFINE_BOOL_METHOD(dynamic_privilege_services_impl::add_deprecated,
 
     if (Global_THD_manager::is_initialized()) {
       Thd_creator get_thd(current_thd);
-      Acl_cache_lock_guard acl_cache_lock(get_thd(),
+      Acl_cache_lock_guard acl_cache_lock(*get_thd(),
                                           Acl_cache_lock_mode::WRITE_MODE);
       if (!acl_cache_lock.lock()) return true;
 
@@ -240,7 +240,7 @@ DEFINE_BOOL_METHOD(dynamic_privilege_services_impl::remove_deprecated,
     */
     if (Global_THD_manager::is_initialized()) {
       Thd_creator get_thd(current_thd);
-      Acl_cache_lock_guard acl_cache_lock(get_thd(),
+      Acl_cache_lock_guard acl_cache_lock(*get_thd(),
                                           Acl_cache_lock_mode::WRITE_MODE);
       if (!acl_cache_lock.lock()) return true;
 

@@ -1247,7 +1247,7 @@ bool is_acl_user(THD &thd, const char *host, const char *user) {
   /* --skip-grants */
   if (!initialized) return res;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return res;
 
   res = find_acl_user(host, user, true) != nullptr;
@@ -1339,7 +1339,7 @@ static void insert_entry_in_db_cache(THD &thd, acl_entry *entry) {
   assert(assert_acl_cache_write_lock(thd) ||
          !assert_acl_cache_read_lock(thd));
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
   /*
     In following cases release memory and return
@@ -1390,7 +1390,7 @@ Access_bitmask acl_get(THD &thd, const char *host, const char *ip,
     Make sure that my_stpcpy() operations do not result in buffer overflow.
   */
   if (copy_length >= ACL_KEY_LENGTH) return 0;
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return db_access;
 
   end = my_stpcpy(
@@ -1556,7 +1556,7 @@ bool acl_getroot(THD &thd, Security_context *sctx, const char *user,
   sctx->assign_priv_user("", 0);
   sctx->assign_priv_host("", 0);
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   /*
@@ -2306,7 +2306,7 @@ bool acl_reload(THD &thd, bool mdl_locked,
   Granted_roles_graph *old_granted_roles = nullptr;
   Default_roles *old_default_roles = nullptr;
   Role_index_map *old_authid_to_vertex = nullptr;
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
   User_to_dynamic_privileges_map *old_dyn_priv_map;
   unique_ptr<Acl_restrictions> old_acl_restrictions = nullptr;
   DBUG_TRACE;
@@ -2799,7 +2799,7 @@ bool grant_reload(THD &thd, bool mdl_locked) {
                          ? MYSQL_OPEN_HAS_MDL_LOCK | MYSQL_LOCK_IGNORE_TIMEOUT |
                                MYSQL_OPEN_IGNORE_FLUSH
                          : MYSQL_LOCK_IGNORE_TIMEOUT;
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
   const sql_mode_t old_sql_mode = thd.variables.sql_mode;
 
   DBUG_TRACE;
@@ -3248,7 +3248,7 @@ void acl_insert_db(const char *user, const char *host, const char *db,
 }
 
 void get_mqh(THD &thd, const char *user, const char *host, USER_CONN *uc) {
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
   ACL_USER *acl_user;
   if (initialized && acl_cache_lock.lock(false) &&
@@ -3389,7 +3389,7 @@ Acl_cache::~Acl_cache() {
 Acl_map::Acl_map(Security_context *sctx, uint64 ver)
     : m_reference_count(0), m_version(ver), m_restrictions() {
   DBUG_TRACE;
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) {
     DBUG_PRINT("error", ("Acl_map could not be constructed for user %s@%s => "
@@ -3733,10 +3733,8 @@ class Release_acl_cache_locks : public MDL_release_locks_visitor {
 
 */
 
-Acl_cache_lock_guard::Acl_cache_lock_guard(THD *thd, Acl_cache_lock_mode mode)
-    : m_thd(thd), m_mode(mode), m_locked(false) {
-  assert(thd);
-}
+Acl_cache_lock_guard::Acl_cache_lock_guard(THD &thd, Acl_cache_lock_mode mode)
+    : m_thd(&thd), m_mode(mode), m_locked(false) {}
 
 /**
   Explicitly take lock on Acl_cache_lock_cache object.
@@ -4094,7 +4092,7 @@ size_t Acl_restrictions::size() const { return m_restrictions_map.size(); }
 */
 bool is_partial_revoke_exists(THD &thd) {
   bool partial_revoke = false;
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   // In case of failure assume that partial revokes exists to be on safe side.
   if (!acl_cache_lock.lock(false)) {
     return true;

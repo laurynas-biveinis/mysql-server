@@ -728,7 +728,7 @@ std::pair<bool, bool> Security_context::has_global_grant(const char *priv,
                            " probe grants.\n"));
       return {false, false};
     }
-    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(false)) return std::make_pair(false, false);
     const Role_id key(&m_priv_user[0], m_priv_user_length, &m_priv_host[0],
                       m_priv_host_length);
@@ -771,7 +771,7 @@ std::pair<bool, bool> Security_context::has_global_grant(
     const Auth_id &auth_id, const std::string &privilege,
     bool cumulative /*= false*/) const {
   std::pair<bool, bool> has_privilege{false, false};
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return has_privilege;
 
@@ -814,7 +814,7 @@ bool Security_context::can_operate_with(const Auth_id &auth_id,
                                         bool ignore_if_nonextant /*= true */,
                                         bool throw_error /* = true */) {
   DBUG_TRACE;
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
     DBUG_PRINT("error", ("Could not check for the SYSTEM_USER privilege. "
@@ -1362,7 +1362,7 @@ bool Security_context::has_column_access(Access_bitmask priv,
 
   // Try to get info about table specific grants
   {
-    Acl_cache_lock_guard acl_cache_lock{this->m_thd,
+    Acl_cache_lock_guard acl_cache_lock{*this->m_thd,
                                         Acl_cache_lock_mode::READ_MODE};
     if (!acl_cache_lock.lock()) return false;
 

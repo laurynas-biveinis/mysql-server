@@ -2178,7 +2178,7 @@ static bool send_auth_next_factor_packet(MPVIO_EXT *mpvio, const uchar *data,
 /* Return true if there is no users that can match the given host */
 
 bool acl_check_host(THD &thd, const char *host, const char *ip) {
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   if (allow_all_hosts) return false;
@@ -2300,7 +2300,7 @@ static bool find_mpvio_user(THD &thd, MPVIO_EXT *mpvio) {
   DBUG_PRINT("info", ("entry: %s", mpvio->auth_info.user_name));
   assert(mpvio->acl_user == nullptr);
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
   Acl_user_ptr_list *list = nullptr;
@@ -3935,7 +3935,7 @@ static void check_and_update_password_lock_state(MPVIO_EXT &mpvio, THD &thd,
   if (mpvio.acl_user && initialized &&
       mpvio.acl_user->password_locked_state.is_active()) {
     /* update user lock status and check if the account is locked */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
     acl_cache_lock.lock();
     const ACL_USER *acl_user = mpvio.acl_user;
@@ -4211,7 +4211,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
       const char *auth_user = acl_user->user ? acl_user->user : "";
       ACL_PROXY_USER *proxy_user;
       /* check if the user is allowed to proxy as another user */
-      Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+      Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
       if (!acl_cache_lock.lock()) return 1;
 
       proxy_user =

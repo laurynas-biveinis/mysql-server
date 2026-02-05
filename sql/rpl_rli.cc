@@ -3075,7 +3075,7 @@ Relay_log_info::enum_priv_checks_status Relay_log_info::check_applier_acl_user(
          strlen(param_privilege_checks_username) != 0);
 
   THD_instance_guard thd{current_thd != nullptr ? current_thd : this->info_thd};
-  Acl_cache_lock_guard acl_cache_lock{thd, Acl_cache_lock_mode::READ_MODE};
+  Acl_cache_lock_guard acl_cache_lock{*thd, Acl_cache_lock_mode::READ_MODE};
   if (!acl_cache_lock.lock()) {  // If we're unable to acquire the lock we're
                                  // unable to check if the user exists
     return enum_priv_checks_status::USER_DOES_NOT_EXIST;  // so, return

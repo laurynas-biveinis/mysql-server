@@ -102,7 +102,7 @@ PFS_engine_table *table_temporary_account_locks::create(
 
 ha_rows table_temporary_account_locks::get_row_count() {
   auto &thd = *current_thd;
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) {
     return 0;
@@ -177,7 +177,7 @@ void table_temporary_account_locks::materialize(THD *thd) {
   assert(m_all_rows == nullptr);
   assert(m_row_count == 0);
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) {
     return;

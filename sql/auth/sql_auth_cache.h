@@ -784,7 +784,7 @@ enum class Acl_cache_lock_mode { READ_MODE = 1, WRITE_MODE };
 
 class Acl_cache_lock_guard {
  public:
-  Acl_cache_lock_guard(THD *thd, Acl_cache_lock_mode mode);
+  Acl_cache_lock_guard(THD &thd, Acl_cache_lock_mode mode);
 
   /**
     Acl_cache_lock_guard destructor.

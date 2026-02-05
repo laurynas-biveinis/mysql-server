@@ -2568,7 +2568,7 @@ bool has_grant_role_privilege(THD &thd, const List<LEX_USER> *roles) {
   if (remaining_roles.size() == 0) return true;
 
   /* Check if role was granted with WITH ADMIN option */
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return false;
   List_of_granted_roles granted_roles;
   LEX_USER user;
@@ -2766,7 +2766,7 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
   thd.lex->sql_command = backup.sql_command;
 
   { /* Critical Section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if ((ret = open_grant_tables(thd, tables, &transactional_tables))) {
       thd.lex->restore_backup_query_tables_list(&backup);
@@ -2984,7 +2984,7 @@ bool mysql_routine_grant(THD &thd, Table_ref *table_list,
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3140,7 +3140,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3363,7 +3363,7 @@ bool mysql_grant_role(THD &thd, const List<LEX_USER> *users,
     return ret != 1; /* purecov: deadcode */
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3498,7 +3498,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
       return true;
@@ -3904,7 +3904,7 @@ bool check_grant(THD &thd, Access_bitmask want_access, Table_ref *tables,
 
   if (!tables_to_be_processed_further.empty()) {
     tl = nullptr;
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(!no_errors)) return true;
 
     for (Table_ref *tl_tmp : tables_to_be_processed_further) {
@@ -3996,7 +3996,7 @@ bool check_grant_column(THD &thd, GRANT_INFO *grant, const char *db_name,
   // Adjust wanted privileges based on privileges granted to table:
   want_privilege &= ~grant->privilege;
   if (!want_privilege) return false;  // Already checked
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   /* reload table if someone has modified any grants */
@@ -4159,7 +4159,7 @@ bool check_grant_all_columns(THD &thd, Access_bitmask want_access_arg,
   bool has_roles = thd.security_context()->get_active_roles()->size() > 0;
   Grant_table_aggregate aggr;
   DEBUG_SYNC(&thd, "in_check_grant_all_columns");
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (; !fields->end_of_fields(); fields->next()) {
@@ -4311,7 +4311,7 @@ bool check_grant_db(THD &thd, const char *db,
   key.append(db);
   key.push_back('\0');
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (const auto &key_and_value : *column_priv_hash) {
@@ -4370,7 +4370,7 @@ bool check_grant_routine(THD &thd, Access_bitmask want_access, Table_ref *procs,
   want_access &= ~sctx->master_access(db_name);
   if (!want_access) return false;  // ok
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   for (table = procs; table; table = table->next_global) {
@@ -4452,7 +4452,7 @@ static bool check_routine_level_acl(THD &thd, const char *db, const char *name,
   bool no_routine_acl = true;
   GRANT_NAME *grant_proc;
   Security_context *sctx = thd.security_context();
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return no_routine_acl;
 
   if ((grant_proc = routine_hash_search(sctx->priv_host().str, sctx->ip().str,
@@ -4474,7 +4474,7 @@ Access_bitmask get_table_grant(THD &thd, Table_ref *table) {
 
   if (!initialized) return ALL_ACCESS;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) return (NO_ACCESS);
 
@@ -4516,7 +4516,7 @@ Access_bitmask get_column_grant(THD &thd, GRANT_INFO *grant,
 
   if (!initialized) return ALL_ACCESS;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
 
   if (!acl_cache_lock.lock(false)) return (NO_ACCESS);
 
@@ -4847,7 +4847,7 @@ bool mysql_show_grants(THD &thd, LEX_USER *lex_user,
   DBUG_TRACE;
 
   assert(initialized);
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   acl_user = find_acl_user(lex_user->host.str, lex_user->user.str, true);
@@ -4950,7 +4950,7 @@ bool mysql_show_grants(THD &thd, LEX_USER *lex_user,
 }
 
 void roles_graphml(THD &thd, String *str) {
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return;
   boost::dynamic_properties dp;
   dp.property("name", boost::get(boost::vertex_name_t(), *g_granted_roles));
@@ -5209,7 +5209,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
     return ret != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -5376,7 +5376,7 @@ bool sp_revoke_privileges(THD &thd, const char *sp_db, const char *sp_name,
   if (0 != (int_result = open_grant_tables(thd, tables, &transactional_tables)))
     return int_result != 1;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
   if (!acl_cache_lock.lock()) {
     commit_and_close_mysql_tables(thd);
     return true;
@@ -5471,7 +5471,7 @@ bool sp_grant_privileges(THD &thd, const char *sp_db, const char *sp_name,
       LEX_USER::alloc(&thd, (LEX_STRING *)&sctx_user, (LEX_STRING *)&sctx_host);
   if (combo == nullptr) return true;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   ACL_USER *au = find_acl_user(combo->host.str, combo->user.str, false);
@@ -5593,7 +5593,7 @@ void fill_effective_table_privileges(THD &thd, GRANT_INFO *grant,
 
     DEBUG_SYNC(&thd, "fill_effective_table_privileges");
     /* table privileges */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
     if (!acl_cache_lock.lock(false)) return;
 
     if (grant->version != grant_version) {
@@ -5645,7 +5645,7 @@ bool acl_check_proxy_grant_access(THD &thd, const char *host, const char *user,
                         thd.security_context()->priv_host().str));
     return false;
   }
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return true;
 
   /* check for matching WITH PROXY rights */
@@ -5690,7 +5690,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
 
   if (!initialized) return 0;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   for (acl_user = acl_users->begin(); acl_user != acl_users->end();
@@ -5766,7 +5766,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
 
   if (!initialized) return 0;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   for (acl_db = acl_dbs->begin(); acl_db != acl_dbs->end(); ++acl_db) {
@@ -5824,7 +5824,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   if (column_priv_hash == nullptr) return error;
@@ -5889,7 +5889,7 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
   const char *curr_host = thd->security_context()->priv_host_name();
   DBUG_TRACE;
 
-  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   if (column_priv_hash == nullptr) return error;
@@ -6384,7 +6384,7 @@ void get_default_roles(const Auth_id_ref &acl_user,
 */
 bool lock_and_get_mandatory_roles(std::vector<Role_id> *mandatory_roles) {
   DBUG_EXECUTE_IF("simulate_acl_cache_lock_failure", { return true; });
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return true;
 
@@ -6508,7 +6508,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
 
   bool ret = false;
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -6853,7 +6853,7 @@ bool mysql_set_active_role(THD &thd, const List<LEX_USER> *role_list) {
 bool is_granted_role(LEX_CSTRING user, LEX_CSTRING host, LEX_CSTRING role,
                      LEX_CSTRING role_host) {
   bool ret = false;
-  Acl_cache_lock_guard acl_cache_lock(current_thd,
+  Acl_cache_lock_guard acl_cache_lock(*current_thd,
                                       Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock(false)) return false;
 
@@ -7308,7 +7308,7 @@ bool assert_valid_privilege_id(const List<LEX_USER> *priv_list) {
 bool check_authorization_id_string(THD &thd, LEX_STRING &mandatory_roles) {
   bool error = false;
   const std::string authid_str(mandatory_roles.str, mandatory_roles.length);
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
     error = true;
   } else {

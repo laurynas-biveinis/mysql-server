@@ -301,7 +301,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
     return true;
   }
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) {
     close_thread_tables(thd);
     return true;
@@ -1029,7 +1029,7 @@ bool send_password_result_set(
   @retval true  error
 */
 bool turn_off_sandbox_mode(THD &thd, LEX_USER *user) {
-  Acl_cache_lock_guard acl_cache_lock{&thd, Acl_cache_lock_mode::READ_MODE};
+  Acl_cache_lock_guard acl_cache_lock{thd, Acl_cache_lock_mode::READ_MODE};
   if (!acl_cache_lock.lock(false)) return true;
   auto *acl_user = find_acl_user(user->host.str, user->user.str, true);
   bool should_sandbox_mode_be_on = false;
@@ -2106,7 +2106,7 @@ bool change_password(THD &thd, LEX_USER *lex_user, const char *new_password,
                             retain_current_password))
     return true;
 
-  Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
   /*
     This statement will be replicated as a statement, even when using
     row-based replication.  The binlog state will be cleared here to
@@ -2850,7 +2850,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3064,7 +3064,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
       if ((processed_user = get_current_user(thd, one_user))) {
         /* reset connection resources for processed users */
         reset_mqh(thd, processed_user, false);
-        Acl_cache_lock_guard acl_cache_lock{&thd,
+        Acl_cache_lock_guard acl_cache_lock{thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;
         ACL_USER *acl_user = find_acl_user(processed_user->host.str,
@@ -3151,7 +3151,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3290,7 +3290,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
   DBUG_TRACE;
 
   { /* Is this auth id a role id? */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::READ_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
     List_iterator<LEX_USER> authid_list_iterator(list);
     LEX_USER *authid;
 
@@ -3327,7 +3327,7 @@ bool mysql_rename_user(THD &thd, List<LEX_USER> &list) {
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
       return true;
@@ -3519,7 +3519,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     return result != 1;
 
   { /* Critical section */
-    Acl_cache_lock_guard acl_cache_lock(&thd, Acl_cache_lock_mode::WRITE_MODE);
+    Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::WRITE_MODE);
 
     if (!acl_cache_lock.lock()) {
       commit_and_close_mysql_tables(thd);
@@ -3730,7 +3730,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
     LEX_USER *user;
     for (LEX_USER *one_user : mfa_users) {
       if ((user = get_current_user(thd, one_user))) {
-        Acl_cache_lock_guard acl_cache_lock{&thd,
+        Acl_cache_lock_guard acl_cache_lock{thd,
                                             Acl_cache_lock_mode::READ_MODE};
         if (!acl_cache_lock.lock(false)) return true;
         ACL_USER *acl_user =
