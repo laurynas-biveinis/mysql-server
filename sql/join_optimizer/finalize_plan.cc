@@ -900,7 +900,7 @@ bool FinalizePlanForQueryBlock(THD &thd, Query_block *query_block) {
     return false;
   }
 
-  const Change_current_query_block saved_query_block{&thd};
+  const Change_current_query_block saved_query_block{thd};
   thd.lex->set_current_query_block(query_block);
 
   // We might have stacked multiple FILTERs on top of each other.

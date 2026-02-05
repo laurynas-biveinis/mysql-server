@@ -367,7 +367,7 @@ bool Query_expression::prepare(THD &thd, Query_result *sel_result,
   DBUG_TRACE;
 
   assert(!is_prepared());
-  Change_current_query_block save_query_block(&thd);
+  Change_current_query_block save_query_block(thd);
 
   set_query_result(sel_result);
 
@@ -506,7 +506,7 @@ bool Query_expression::optimize(THD &thd, TABLE *materialize_destination,
   DBUG_TRACE;
   assert(is_prepared() && !is_optimized());
 
-  Change_current_query_block save_query_block(&thd);
+  Change_current_query_block save_query_block(thd);
 
   ha_rows estimated_rowcount = 0;
   double estimated_cost = 0.0;
@@ -1195,7 +1195,7 @@ bool Query_expression::execute(THD &thd) {
     (e.g. ER_SUBQUERY_1_ROW in stmt with IGNORE), so we want to restore
     current_query_block():
   */
-  Change_current_query_block save_query_block(&thd);
+  Change_current_query_block save_query_block(thd);
 
   return ExecuteIteratorQuery(thd);
 }
