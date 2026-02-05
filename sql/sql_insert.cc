@@ -548,7 +548,7 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
       return true; /* purecov: inspected */
     }
     if (can_prune_partitions != partition_info::PRUNE_NO) {
-      if (prune_partitions(&thd, prune_needs_default_values, insert_field_list,
+      if (prune_partitions(thd, prune_needs_default_values, insert_field_list,
                            &used_partitions, insert_table, info,
                            &can_prune_partitions,
                            /*tables_locked*/ true)) {
@@ -1521,7 +1521,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
     }
 
     if (can_prune_partitions != partition_info::PRUNE_NO) {
-      if (prune_partitions(&thd, prune_needs_default_values, insert_field_list,
+      if (prune_partitions(thd, prune_needs_default_values, insert_field_list,
                            &used_partitions, insert_table, info,
                            &can_prune_partitions,
                            /*tables_locked*/ false)) {
@@ -3424,7 +3424,7 @@ Sql_cmd_insert_select::eligible_secondary_storage_engine(THD &thd) const {
   Perform partition pruning for INSERT query.
 */
 bool Sql_cmd_insert_base::prune_partitions(
-    THD *thd, bool prune_needs_default_values,
+    THD &thd, bool prune_needs_default_values,
     const mem_root_deque<Item *> &insert_field_list, MY_BITMAP *used_partitions,
     TABLE *const insert_table, COPY_INFO &info,
     partition_info::enum_can_prune *can_prune_partitions, bool tables_locked) {
@@ -3446,7 +3446,7 @@ bool Sql_cmd_insert_base::prune_partitions(
           prune_needs_default_values, used_partitions, tables_locked)) {
     *can_prune_partitions = partition_info::PRUNE_NO;
     // set_used_partition may fail.
-    if (thd->is_error()) {
+    if (thd.is_error()) {
       return true;
     }
   }
@@ -3468,7 +3468,7 @@ bool Sql_cmd_insert_base::prune_partitions(
               used_partitions, tables_locked)) {
         *can_prune_partitions = partition_info::PRUNE_NO;
         // set_used_partition may fail.
-        if (thd->is_error()) {
+        if (thd.is_error()) {
           return true;
         }
       }

@@ -470,13 +470,11 @@ bool partition_info::can_prune_insert(
 */
 
 bool partition_info::set_used_partition(
-    THD *thd, const mem_root_deque<Item *> &fields,
+    THD &thd, const mem_root_deque<Item *> &fields,
     const mem_root_deque<Item *> &values, COPY_INFO &info,
     bool copy_default_values, MY_BITMAP *used_partitions, bool tables_locked) {
   uint32 part_id;
   longlong func_value;
-
-  assert(thd);
 
   /*
     In prepare phase, allow partition pruning from constant values.
@@ -511,11 +509,11 @@ bool partition_info::set_used_partition(
   if (copy_default_values) restore_record(table, s->default_values);
 
   if (!fields.empty() || values.empty()) {
-    if (fill_record(*thd, table, fields, values, &full_part_field_set, nullptr,
+    if (fill_record(thd, table, fields, values, &full_part_field_set, nullptr,
                     false))
       return true;
   } else {
-    if (fill_record(*thd, table, table->field, values, &full_part_field_set,
+    if (fill_record(thd, table, table->field, values, &full_part_field_set,
                     nullptr, false))
       return true;
   }
