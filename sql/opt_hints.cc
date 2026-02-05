@@ -146,7 +146,7 @@ void Opt_hints::print(const THD *thd, String *str, enum_query_type query_type) {
       str->append(STRING_WITH_LEN("("));
       append_name(thd, str);
       if (!opt_hint_info[i].switch_hint)
-        get_complex_hints(hint)->append_args(thd, str);
+        get_complex_hints(hint)->append_args(*thd, str);
       str->append(STRING_WITH_LEN(") "));
     }
   }
@@ -278,12 +278,12 @@ void Opt_hints_qb::print_irregular_hints(const THD *thd, String *str) {
   /* Print join order hints */
   for (uint i = 0; i < join_order_hints.size(); i++) {
     if (join_order_hints_ignored & (1ULL << i)) continue;
-    const PT_qb_level_hint *hint = join_order_hints[i];
+    const auto *hint = join_order_hints[i];
     str->append(opt_hint_info[hint->type()].hint_name);
     str->append(STRING_WITH_LEN("("));
     append_name(thd, str);
     str->append(STRING_WITH_LEN(" "));
-    hint->append_args(thd, str);
+    hint->append_args(*thd, str);
     str->append(STRING_WITH_LEN(") "));
   }
 }
