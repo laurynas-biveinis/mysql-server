@@ -977,8 +977,8 @@ static bool mysql_admin_table(
           of temporary table descriptor.
         */
         if (!open_error && table->is_view()) {
-          open_error = table->resolve_derived(thd, false);
-          if (!open_error) open_error = table->setup_materialized_derived(thd);
+          open_error = table->resolve_derived(*thd, false);
+          if (!open_error) open_error = table->setup_materialized_derived(*thd);
         }
         table->next_global = save_next_global;
         table->next_local = save_next_local;

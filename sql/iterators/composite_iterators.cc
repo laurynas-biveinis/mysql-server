@@ -1539,7 +1539,7 @@ bool MaterializeIterator<Profiler>::DoInit() {
     // complicated cases like multiple reference to the same CTE.
     // Consider unifying this with the instantiate_tmp_table() case below
     // (which is used for e.g. materialization for sorting).
-    if (table()->pos_in_table_list->create_materialized_table(thd())) {
+    if (table()->pos_in_table_list->create_materialized_table(*thd())) {
       return true;
     }
   }
@@ -4236,7 +4236,7 @@ MaterializedTableFunctionIterator::MaterializedTableFunctionIterator(
 bool MaterializedTableFunctionIterator::DoInit() {
   if (!table()->materialized) {
     // Create the table if it's the very first time.
-    if (table()->pos_in_table_list->create_materialized_table(thd())) {
+    if (table()->pos_in_table_list->create_materialized_table(*thd())) {
       return true;
     }
   }

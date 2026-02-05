@@ -271,7 +271,7 @@ void Common_table_expr::remove_table(Table_ref *tr) {
   @returns false if success, true if error
 */
 
-bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
+bool Table_ref::resolve_derived(THD &thd, bool apply_semijoin) {
   DBUG_TRACE;
 
   /*
@@ -317,7 +317,7 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
   if (is_derived() && derived->m_lateral_deps)
     query_block->end_lateral_table = this;
 
-  const Context_handler ctx_handler(thd);
+  const Context_handler ctx_handler(&thd);
 
 #ifndef NDEBUG    // CTEs, derived tables can have outer references
   if (is_view())  // but views cannot.
@@ -434,22 +434,22 @@ bool Table_ref::resolve_derived(THD *thd, bool apply_semijoin) {
     assert(derived->is_recursive());
   }
 
-  DEBUG_SYNC(thd, "derived_not_set");
+  DEBUG_SYNC(&thd, "derived_not_set");
 
   derived->derived_table = this;
 
-  if (!(derived_result = new (thd->mem_root) Query_result_union()))
+  if (!(derived_result = new (thd.mem_root) Query_result_union()))
     return true; /* purecov: inspected */
 
   /// Give the unit to the result (the other fields are ignored).
-  mem_root_deque<Item *> empty_list(thd->mem_root);
-  if (derived_result->prepare(*thd, empty_list, derived_query_expression()))
+  mem_root_deque<Item *> empty_list(thd.mem_root);
+  if (derived_result->prepare(thd, empty_list, derived_query_expression()))
     return true;
 
   /*
     Prepare the underlying query expression of the derived table.
   */
-  if (derived->prepare(*thd, derived_result, nullptr,
+  if (derived->prepare(thd, derived_result, nullptr,
                        !apply_semijoin ? SELECT_NO_SEMI_JOIN : 0, 0))
     return true;
 
@@ -850,11 +850,11 @@ Item *Query_block::clone_expression(THD &thd, Item *item,
 
   @return false if successful, true if error
 */
-bool Table_ref::setup_materialized_derived(THD *thd)
+bool Table_ref::setup_materialized_derived(THD &thd)
 
 {
   return setup_materialized_derived_tmp_table(thd) ||
-         derived->check_materialized_derived_query_blocks(*thd);
+         derived->check_materialized_derived_query_blocks(thd);
 }
 
 /**
@@ -862,7 +862,7 @@ bool Table_ref::setup_materialized_derived(THD *thd)
   @param  thd   THD pointer
   @return false if successful, true if error
 */
-bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
+bool Table_ref::setup_materialized_derived_tmp_table(THD &thd)
 
 {
   DBUG_TRACE;
@@ -871,7 +871,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
 
   DBUG_PRINT("info", ("algorithm: TEMPORARY TABLE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace, is_view() ? "view" : "derived");
   trace_derived.add_utf8_table(this)
@@ -885,7 +885,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
 
   if (m_common_table_expr && m_common_table_expr->tmp_tables.size() > 0) {
     trace_derived.add("reusing_tmp_table", true);
-    table = m_common_table_expr->clone_tmp_table(thd, this);
+    table = m_common_table_expr->clone_tmp_table(&thd, this);
     if (table == nullptr) return true; /* purecov: inspected */
     derived_result->table = table;
   }
@@ -917,7 +917,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD *thd)
                              derived->has_top_level_distinct();
 
     const bool rc = derived_result->create_result_table(
-        thd, *derived->get_unit_column_types(), is_distinct, create_options,
+        &thd, *derived->get_unit_column_types(), is_distinct, create_options,
         alias, false);
 
     if (m_derived_column_names)  // Restore names
@@ -986,14 +986,14 @@ bool Query_expression::check_materialized_derived_query_blocks(THD &thd_arg) {
 
   @return false if successful, true if error
 */
-bool Table_ref::setup_table_function(THD *thd) {
+bool Table_ref::setup_table_function(THD &thd) {
   DBUG_TRACE;
 
   assert(is_table_function());
 
   DBUG_PRINT("info", ("algorithm: TEMPORARY TABLE"));
 
-  Opt_trace_context *const trace = &thd->opt_trace;
+  Opt_trace_context *const trace = &thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_derived(trace, "table_function");
   const char *func_name;
@@ -1014,7 +1014,7 @@ bool Table_ref::setup_table_function(THD *thd) {
   if (table_function->init()) return true;
 
   // Create the result table for the materialization
-  if (table_function->create_result_table(*thd, 0LL, alias))
+  if (table_function->create_result_table(thd, 0LL, alias))
     return true; /* purecov: inspected */
   table = table_function->table;
   table->pos_in_table_list = this;
@@ -1024,13 +1024,13 @@ bool Table_ref::setup_table_function(THD *thd) {
   // Table is "nullable" if inner table of an outer_join
   if (is_inner_table_of_outer_join()) table->set_nullable();
 
-  const char *saved_where = thd->where;
-  thd->where = "a table function argument";
-  const enum_mark_columns saved_mark = thd->mark_used_columns;
-  thd->mark_used_columns = MARK_COLUMNS_READ;
+  const char *saved_where = thd.where;
+  thd.where = "a table function argument";
+  const enum_mark_columns saved_mark = thd.mark_used_columns;
+  thd.mark_used_columns = MARK_COLUMNS_READ;
   if (table_function->init_args()) return true;
 
-  thd->mark_used_columns = saved_mark;
+  thd.mark_used_columns = saved_mark;
   set_privileges(SELECT_ACL);
   /*
     Trace needs to be here as it'ss print the table, and columns have to be
@@ -1042,7 +1042,7 @@ bool Table_ref::setup_table_function(THD *thd) {
 
   query_block->end_lateral_table = nullptr;
 
-  thd->where = saved_where;
+  thd.where = saved_where;
 
   return false;
 }
@@ -1070,17 +1070,17 @@ bool Table_ref::setup_table_function(THD *thd) {
   which relies on cardinality check.
 */
 
-bool Table_ref::can_push_condition_to_derived(THD *thd) {
+bool Table_ref::can_push_condition_to_derived(THD &thd) {
   Query_expression const *unit = derived_query_expression();
-  return hint_table_state(*thd, this, DERIVED_CONDITION_PUSHDOWN_HINT_ENUM,
+  return hint_table_state(thd, this, DERIVED_CONDITION_PUSHDOWN_HINT_ENUM,
                           OPTIMIZER_SWITCH_DERIVED_CONDITION_PUSHDOWN) &&  // 1
          !unit->has_any_limit() &&                                         // 2
          !is_inner_table_of_outer_join() &&                                // 3
          !(common_table_expr() &&
            (common_table_expr()->references.size() >= 2 ||
-            common_table_expr()->recursive)) &&     // 4
-         (thd->lex->set_var_list.elements == 0) &&  // 5
-         !unit->m_reject_multiple_rows;             // 6
+            common_table_expr()->recursive)) &&    // 4
+         (thd.lex->set_var_list.elements == 0) &&  // 5
+         !unit->m_reject_multiple_rows;            // 6
 }
 
 /**
@@ -1632,7 +1632,7 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
   @returns false if success, true if error.
 */
 
-bool Table_ref::optimize_derived(THD *thd) {
+bool Table_ref::optimize_derived(THD &thd) {
   DBUG_TRACE;
 
   Query_expression *const unit = derived_query_expression();
@@ -1643,7 +1643,7 @@ bool Table_ref::optimize_derived(THD *thd) {
     Derived_refs_iterator ref_it(this);
     TABLE *t;
     while ((t = ref_it.get_next())) {
-      if (setup_tmp_table_handler(*thd, t,
+      if (setup_tmp_table_handler(thd, t,
                                   unit->first_query_block()->active_options() |
                                       TMP_TABLE_ALL_COLUMNS))
         return true; /* purecov: inspected */
@@ -1652,9 +1652,9 @@ bool Table_ref::optimize_derived(THD *thd) {
   }
 
   TABLE *materialization_destination = is_mv_se_available() ? nullptr : table;
-  if (unit->optimize(*thd, materialization_destination,
+  if (unit->optimize(thd, materialization_destination,
                      /*finalize_access_paths=*/true) ||
-      thd->is_error()) {
+      thd.is_error()) {
     return true;
   }
 
@@ -1662,8 +1662,8 @@ bool Table_ref::optimize_derived(THD *thd) {
   // doesn't care about const tables, though, so it prefers to do this
   // at execution time (in fact, it will get confused and crash if it has
   // already been materialized).
-  if (!thd->lex->using_hypergraph_optimizer()) {
-    if (materializable_is_const(*thd) &&
+  if (!thd.lex->using_hypergraph_optimizer()) {
+    if (materializable_is_const(thd) &&
         (create_materialized_table(thd) || materialize_derived(thd)))
       return true;
   }
@@ -1682,7 +1682,7 @@ bool Table_ref::optimize_derived(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Table_ref::create_materialized_table(THD *thd) {
+bool Table_ref::create_materialized_table(THD &thd) {
   DBUG_TRACE;
 
   // @todo: Be able to assert !table->is_created() as well
@@ -1693,8 +1693,8 @@ bool Table_ref::create_materialized_table(THD *thd) {
     Derived_refs_iterator it(this);
     while (TABLE *t = it.get_next())
       if (t->is_created()) {
-        assert(table->in_use == nullptr || table->in_use == thd);
-        table->in_use = thd;
+        assert(table->in_use == nullptr || table->in_use == &thd);
+        table->in_use = &thd;
         if (open_tmp_table(table)) return true; /* purecov: inspected */
         break;
       }
@@ -1722,7 +1722,7 @@ bool Table_ref::create_materialized_table(THD *thd) {
     return false;
   }
   /* create tmp table */
-  if (instantiate_tmp_table(*thd, table)) return true; /* purecov: inspected */
+  if (instantiate_tmp_table(thd, table)) return true; /* purecov: inspected */
 
   table->file->ha_extra(HA_EXTRA_IGNORE_DUP_KEY);
 
@@ -1744,7 +1744,7 @@ bool Table_ref::create_materialized_table(THD *thd) {
   @returns false if success, true if error.
 */
 
-bool Table_ref::materialize_derived(THD *thd) {
+bool Table_ref::materialize_derived(THD &thd) {
   DBUG_TRACE;
   assert(is_view_or_derived() && uses_materialization());
   assert(table && table->is_created() && !table->materialized);
@@ -1776,10 +1776,10 @@ bool Table_ref::materialize_derived(THD *thd) {
   }
 
   // execute unit without cleaning up
-  if (unit->force_create_iterators(*thd)) {
+  if (unit->force_create_iterators(thd)) {
     return true;
   }
-  bool res = unit->execute(*thd);
+  bool res = unit->execute(thd);
 
   if (table->hash_field) {
     table->file->ha_index_or_rnd_end();

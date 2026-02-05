@@ -1097,7 +1097,7 @@ bool Sql_cmd_insert_base::prepare_inner(THD &thd) {
 
   if (insert_into_view) {
     // Allowing semi-join would transform this table into a "join view"
-    if (table_list->resolve_derived(&thd, false)) return true;
+    if (table_list->resolve_derived(thd, false)) return true;
 
     if (select->merge_derived(thd, table_list))
       return true; /* purecov: inspected */

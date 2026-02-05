@@ -829,7 +829,7 @@ bool Query_block::prepare_query_term(
       All following query blocks will read the temporary table, which we must
       thus create now:
     */
-    if (qe->derived_table->setup_materialized_derived_tmp_table(&thd))
+    if (qe->derived_table->setup_materialized_derived_tmp_table(thd))
       return true; /* purecov: inspected */
     thd.lex->set_current_query_block(this);
   }

@@ -70,8 +70,8 @@ class Query_result_union : public Query_result_interceptor {
                            bool is_distinct, ulonglong options,
                            const char *alias, bool create_table,
                            Query_term_set_op *op = nullptr);
-  friend bool Table_ref::create_materialized_table(THD *thd);
-  friend bool Table_ref::optimize_derived(THD *thd);
+  friend bool Table_ref::create_materialized_table(THD &thd);
+  friend bool Table_ref::optimize_derived(THD &thd);
   uint get_hidden_field_count() const {
     return tmp_table_param.hidden_field_count;
   }

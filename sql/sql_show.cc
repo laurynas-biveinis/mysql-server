@@ -1161,7 +1161,7 @@ bool mysqld_show_create(THD &thd, Table_ref *table_list) {
         Notice that Show_create_error_handler remains active, so that any
         errors due to missing underlying objects are converted to warnings.
       */
-      open_error = table_list->resolve_derived(&thd, true);
+      open_error = table_list->resolve_derived(thd, true);
 
       /*
         If a suppressed error occurred, the query expression may not be
@@ -1393,9 +1393,9 @@ void mysqld_list_fields(THD &thd, Table_ref *table_list, const char *wild) {
     return;
   if (table_list->is_view_or_derived()) {
     // Setup materialized result table so that we can read the column list
-    if (table_list->resolve_derived(&thd, false))
+    if (table_list->resolve_derived(thd, false))
       return; /* purecov: inspected */
-    if (table_list->setup_materialized_derived(&thd))
+    if (table_list->setup_materialized_derived(thd))
       return; /* purecov: inspected */
   }
   TABLE *table = table_list->table;

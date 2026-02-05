@@ -410,7 +410,7 @@ bool JOIN::optimize(bool finalize_access_paths) {
     for (Table_ref *tl = query_block->leaf_tables; tl; tl = tl->next_leaf) {
       tl->ClearMaterializedPathCache();
       if (tl->is_view_or_derived()) {
-        if (tl->optimize_derived(thd)) return true;
+        if (tl->optimize_derived(*thd)) return true;
       } else if (tl->is_table_function()) {
         TABLE *const table = tl->table;
         if (!table->has_storage_handler()) {

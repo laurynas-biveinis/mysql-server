@@ -2683,11 +2683,11 @@ int mysql_table_grant(THD &thd, Table_ref *table_list,
           !table_list->derived_query_expression()->is_prepared()) {
         const Prepared_stmt_arena_holder ps_arena_holder(&thd);
 
-        if (table_list->resolve_derived(&thd, false))
+        if (table_list->resolve_derived(thd, false))
           return true; /* purecov: inspected */
 
         // Prepare a readonly (materialized) view for access to columns
-        if (table_list->setup_materialized_derived(&thd))
+        if (table_list->setup_materialized_derived(thd))
           return true; /* purecov: inspected */
       }
       while ((column = column_iter++)) {

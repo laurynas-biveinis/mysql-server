@@ -3437,19 +3437,19 @@ class Table_ref {
   }
 
   /// Resolve a derived table or view reference
-  bool resolve_derived(THD *thd, bool apply_semijoin);
+  bool resolve_derived(THD &thd, bool apply_semijoin);
 
   /// Optimize the query expression representing a derived table/view
-  bool optimize_derived(THD *thd);
+  bool optimize_derived(THD &thd);
 
   /// Create result table for a materialized derived table/view
-  bool create_materialized_table(THD *thd);
+  bool create_materialized_table(THD &thd);
 
   /// Materialize derived table
-  bool materialize_derived(THD *thd);
+  bool materialize_derived(THD &thd);
 
   /// Check if we can push outer where condition to this derived table
-  bool can_push_condition_to_derived(THD *thd);
+  bool can_push_condition_to_derived(THD &thd);
 
   /// Return the number of hidden fields added for the temporary table
   /// created for this derived table.
@@ -3528,11 +3528,11 @@ class Table_ref {
   bool generate_keys(THD &thd);
 
   /// Setup a derived table to use materialization
-  bool setup_materialized_derived(THD *thd);
-  bool setup_materialized_derived_tmp_table(THD *thd);
+  bool setup_materialized_derived(THD &thd);
+  bool setup_materialized_derived_tmp_table(THD &thd);
 
   /// Setup a table function to use materialization
-  bool setup_table_function(THD *thd);
+  bool setup_table_function(THD &thd);
 
   bool create_field_translation(THD &thd);
 

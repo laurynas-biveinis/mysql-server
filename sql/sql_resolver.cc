@@ -712,7 +712,7 @@ bool Query_block::push_conditions_to_derived_tables(THD &thd) {
   if (materialized_derived_table_count > 0)
     for (auto *tl = leaf_tables; tl; tl = tl->next_leaf) {
       if (tl->is_view_or_derived() && tl->uses_materialization() &&
-          where_cond() && tl->can_push_condition_to_derived(&thd)) {
+          where_cond() && tl->can_push_condition_to_derived(thd)) {
         auto **where = where_cond_ref();
         auto *const trace = &thd.opt_trace;
         Condition_pushdown cp(*where, tl, &thd, trace);
@@ -1423,7 +1423,7 @@ bool Query_block::resolve_placeholder_tables(THD &thd, bool apply_semijoin) {
 
     assert(!tl->is_merged() && !tl->uses_materialization());
 
-    if (tl->resolve_derived(&thd, apply_semijoin)) return true;
+    if (tl->resolve_derived(thd, apply_semijoin)) return true;
     /*
       Merge the derived tables that do not require materialization into
       the current query block, if possible.
@@ -1436,10 +1436,10 @@ bool Query_block::resolve_placeholder_tables(THD &thd, bool apply_semijoin) {
     if (tl->is_merged()) continue;
     // Prepare remaining derived tables for materialization
     if (tl->is_table_function()) {
-      if (tl->setup_table_function(&thd)) {
+      if (tl->setup_table_function(thd)) {
         return true;
       }
-    } else if (tl->table == nullptr && tl->setup_materialized_derived(&thd)) {
+    } else if (tl->table == nullptr && tl->setup_materialized_derived(thd)) {
       return true;
     }
     materialized_derived_table_count++;
@@ -8357,7 +8357,7 @@ bool Query_block::transform_subquery_to_derived(
   // We skip resolve_derived(), as the subquery has already been resolved
   // before the conversion to derived table.
   assert(tl->table == nullptr);
-  if (tl->setup_materialized_derived(&thd)) return true; /* purecov: inspected */
+  if (tl->setup_materialized_derived(thd)) return true; /* purecov: inspected */
 
   if (lifted_where_cond != nullptr) {
     assert(tl->join_cond() == lifted_where_cond);

@@ -744,8 +744,8 @@ ulonglong Table_statistics::read_stat_by_open_table(
   DEBUG_SYNC(thd, "after_open_table_mdl_shared_to_fetch_stats");
 
   if (!open_result && table_list->is_view_or_derived()) {
-    open_result = table_list->resolve_derived(thd, false);
-    if (!open_result) open_result = table_list->setup_materialized_derived(thd);
+    open_result = table_list->resolve_derived(*thd, false);
+    if (!open_result) open_result = table_list->setup_materialized_derived(*thd);
   }
 
   /*
