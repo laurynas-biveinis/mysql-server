@@ -513,7 +513,7 @@ class Item_sum : public Item_func {
   /// true if the function is determined to be NULL at start of execution
   bool m_null_executed{false};
 
-  static ulonglong ram_limitation(THD *thd);
+  static ulonglong ram_limitation(THD &thd);
 
  public:
   void mark_as_sum_func();

@@ -136,9 +136,9 @@ bool Item_sum::do_itemize(Parse_context *pc, Item **res) {
   used in Item_sum_*
 */
 
-ulonglong Item_sum::ram_limitation(THD *thd) {
+ulonglong Item_sum::ram_limitation(THD &thd) {
   ulonglong limitation =
-      min(thd->variables.tmp_table_size, thd->variables.max_heap_table_size);
+      min(thd.variables.tmp_table_size, thd.variables.max_heap_table_size);
 
   DBUG_EXECUTE_IF("simulate_low_itemsum_ram_limitation", limitation = 32;);
 
@@ -1224,7 +1224,7 @@ bool Aggregator_distinct::setup(THD &thd) {
       }
       assert(tree == nullptr);
       tree = new (thd.mem_root) Unique(compare_key, cmp_arg, tree_key_length,
-                                        item_sum->ram_limitation(&thd));
+                                        item_sum->ram_limitation(thd));
       /*
         The only time tree_key_length could be 0 is if someone does
         count(distinct) on a char(0) field - stupid thing to do,
@@ -1289,11 +1289,11 @@ bool Aggregator_distinct::setup(THD &thd) {
     if (field_type == MYSQL_TYPE_FLOAT || field_type == MYSQL_TYPE_DOUBLE) {
       tree = new (thd.mem_root)
           Unique(simple_generic_key_cmp, table->field[0], tree_key_length,
-                 item_sum->ram_limitation(&thd));
+                 item_sum->ram_limitation(thd));
     } else {
       tree = new (thd.mem_root)
           Unique(simple_raw_key_cmp, &tree_key_length, tree_key_length,
-                 item_sum->ram_limitation(&thd));
+                 item_sum->ram_limitation(thd));
     }
     return tree == nullptr;
   }
@@ -4773,7 +4773,7 @@ bool Item_func_group_concat::setup(THD &thd) {
   if (distinct) {
     unique_filter = new (thd.mem_root)
         Unique(group_concat_key_cmp_with_distinct, (void *)this,
-               tree_key_length, ram_limitation(&thd));
+               tree_key_length, ram_limitation(thd));
     if (unique_filter == nullptr) return true;
   }
 
