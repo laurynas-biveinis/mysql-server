@@ -73,7 +73,7 @@ class String;
 struct Column_parse_context : public Parse_context {
   const bool is_generated;  ///< Owner column is a generated one.
   std::vector<CreateFieldApplier> cf_appliers;
-  Column_parse_context(THD *thd_arg, Query_block *select_arg, bool is_generated)
+  Column_parse_context(THD &thd_arg, Query_block *select_arg, bool is_generated)
       : Parse_context(thd_arg, select_arg), is_generated(is_generated) {}
 };
 
@@ -583,7 +583,7 @@ class PT_generated_default_val_column_attr : public PT_column_attr_base {
       my_error(ER_WRONG_USAGE, MYF(0), "DEFAULT", "generated column");
       return true;
     }
-    Parse_context expr_pc(pc->thd, pc->select);
+    Parse_context expr_pc(*pc->thd, pc->select);
     return super::do_contextualize(pc) ||
            m_default_value_expression.expr_item->itemize(
                &expr_pc, &m_default_value_expression.expr_item);
@@ -1114,7 +1114,7 @@ class PT_field_def : public PT_field_def_base {
       : super(pos, type_node_arg), opt_attrs(opt_attrs) {}
 
   bool do_contextualize(Parse_context *pc_arg) override {
-    Column_parse_context pc(pc_arg->thd, pc_arg->select, false);
+    Column_parse_context pc(*pc_arg->thd, pc_arg->select, false);
     if (super::do_contextualize(&pc) || contextualize_attrs(&pc, opt_attrs))
       return true;
 
@@ -1145,7 +1145,7 @@ class PT_generated_field_def : public PT_field_def_base {
         opt_attrs(opt_attrs) {}
 
   bool do_contextualize(Parse_context *pc_arg) override {
-    Column_parse_context pc(pc_arg->thd, pc_arg->select, true);
+    Column_parse_context pc(*pc_arg->thd, pc_arg->select, true);
     if (super::do_contextualize(&pc) || contextualize_attrs(&pc, opt_attrs) ||
         expr->itemize(&pc, &expr))
       return true;

@@ -123,7 +123,7 @@ bool PT_handler_read_base::do_contextualize(Parse_context *pc) {
 Sql_cmd *PT_handler_table_scan::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_HA_READ;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (super::do_contextualize(&pc)) return nullptr;
 
   return new (thd.mem_root)
@@ -133,7 +133,7 @@ Sql_cmd *PT_handler_table_scan::make_cmd(THD &thd) {
 Sql_cmd *PT_handler_index_scan::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_HA_READ;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (super::do_contextualize(&pc)) return nullptr;
 
   return new (thd.mem_root)
@@ -144,7 +144,7 @@ Sql_cmd *PT_handler_index_range_scan::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_HA_READ;
 
   thd.lex->expr_allows_subquery = false;
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (m_keypart_values->contextualize(&pc) || super::do_contextualize(&pc))
     return nullptr;
   thd.lex->expr_allows_subquery = true;

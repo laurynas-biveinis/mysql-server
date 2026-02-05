@@ -319,7 +319,7 @@ Query_block *Select_lex_builder::prepare_query_block() {
   Query_block *current_query_block = lex->current_query_block();
 
   lex->sql_command = SQLCOM_SELECT;
-  Parse_context pc(m_thd, current_query_block);
+  Parse_context pc(*m_thd, current_query_block);
   if (m_thd->is_error()) return nullptr;
 
   if (query_expression->contextualize(&pc)) return nullptr;

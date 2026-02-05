@@ -201,7 +201,7 @@ inline PT_table_ddl_stmt_base::~PT_table_ddl_stmt_base() = default;
   For internal use in the contextualization code.
 */
 struct Table_ddl_parse_context final : public Parse_context {
-  Table_ddl_parse_context(THD *thd_arg, Query_block *select_arg,
+  Table_ddl_parse_context(THD &thd_arg, Query_block *select_arg,
                           Alter_info *alter_info);
   HA_CREATE_INFO *const create_info;
   Alter_info *const alter_info;

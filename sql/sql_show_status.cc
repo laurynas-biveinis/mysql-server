@@ -246,7 +246,7 @@ static Query_block *build_query(const POS &pos, THD &thd,
 
   auto *const lex = thd.lex;
   auto *const current_query_block = lex->current_query_block();
-  Parse_context pc(&thd, current_query_block);
+  Parse_context pc(thd, current_query_block);
   if (thd.is_error()) return nullptr;
 
   lex->sql_command = SQLCOM_SELECT;

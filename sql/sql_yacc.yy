@@ -231,7 +231,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define CONTEXTUALIZE(x)                                \
   do                                                    \
   {                                                     \
-    std::remove_reference<decltype(*x)>::type::context_t pc(YYTHD, Select); \
+    std::remove_reference<decltype(*x)>::type::context_t pc(*YYTHD, Select); \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->contextualize(&pc)))    \
       MYSQL_YYABORT;                                                    \
@@ -240,7 +240,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define CONTEXTUALIZE_VIEW(x)                           \
   do                                                    \
   {                                                     \
-    std::remove_reference<decltype(*x)>::type::context_t pc(YYTHD, Select); \
+    std::remove_reference<decltype(*x)>::type::context_t pc(*YYTHD, Select); \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->contextualize(&pc)))    \
       MYSQL_YYABORT;                                                    \
@@ -254,7 +254,7 @@ int my_sql_parser_lex(void *yylval, void *yythd);
 #define ITEMIZE(x, y)                                                   \
   do                                                                    \
   {                                                                     \
-    Parse_context pc(YYTHD, Select);                                    \
+    Parse_context pc(*YYTHD, Select);                                   \
     if (YYTHD->is_error() ||                                            \
         (YYTHD->lex->will_contextualize && (x)->itemize(&pc, (y))))     \
       MYSQL_YYABORT;                                                    \

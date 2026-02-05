@@ -42,10 +42,10 @@
 #include "sql_string.h"
 
 Partition_parse_context::Partition_parse_context(
-    THD *thd_arg, partition_info *part_info_arg,
+    THD &thd_arg, partition_info *part_info_arg,
     partition_element *current_partition_arg,
     partition_element *curr_part_elem_arg, bool is_add_or_reorganize_partition)
-    : Parse_context(thd_arg, thd_arg->lex->current_query_block()),
+    : Parse_context(thd_arg, thd_arg.lex->current_query_block()),
       Parser_partition_info(part_info_arg, current_partition_arg,
                             curr_part_elem_arg, nullptr, 0),
       is_add_or_reorganize_partition(is_add_or_reorganize_partition) {}
@@ -86,7 +86,7 @@ bool PT_subpartition::do_contextualize(Partition_parse_context *pc) {
   part_info->use_default_num_subpartitions = false;
   pc->count_curr_subparts++;
 
-  Partition_parse_context subpart_pc(pc->thd, part_info, pc->current_partition,
+  Partition_parse_context subpart_pc(*pc->thd, part_info, pc->current_partition,
                                      sub_p_elem,
                                      pc->is_add_or_reorganize_partition);
 
@@ -210,7 +210,7 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
   auto *const curr_part = new (pc->thd->mem_root) partition_element();
   if (curr_part == nullptr) return true;
 
-  Partition_parse_context ppc(pc->thd, part_info, curr_part, curr_part,
+  Partition_parse_context ppc(*pc->thd, part_info, curr_part, curr_part,
                               pc->is_add_or_reorganize_partition);
 
   if (!curr_part || part_info->partitions.push_back(curr_part)) return true;
@@ -480,7 +480,7 @@ bool PT_part_type_def_list_columns::do_contextualize(
 bool PT_partition::do_contextualize(Parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  Partition_parse_context part_pc(pc->thd, &part_info, false);
+  Partition_parse_context part_pc(*pc->thd, &part_info, false);
   if (part_type_def->contextualize(&part_pc)) return true;
 
   if (opt_num_parts != 0) {

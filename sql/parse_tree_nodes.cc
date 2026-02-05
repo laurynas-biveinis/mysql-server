@@ -158,13 +158,13 @@ bool itemize_safe(Parse_context *pc, Item **item) {
 
 }  // namespace
 
-Table_ddl_parse_context::Table_ddl_parse_context(THD *thd_arg,
+Table_ddl_parse_context::Table_ddl_parse_context(THD &thd_arg,
                                                  Query_block *select_arg,
                                                  Alter_info *alter_info)
     : Parse_context(thd_arg, select_arg),
-      create_info(thd_arg->lex->create_info),
+      create_info(thd_arg.lex->create_info),
       alter_info(alter_info),
-      key_create_info(&thd_arg->lex->key_create_info) {}
+      key_create_info(&thd_arg.lex->key_create_info) {}
 
 PT_joined_table *PT_table_reference::add_cross_join(PT_cross_join *cj) {
   cj->add_rhs(this);
@@ -1032,7 +1032,7 @@ bool PT_select_sp_var::do_contextualize(Parse_context *pc) {
 }
 
 std::string PT_select_stmt::get_printable_parse_tree(THD &thd) {
-  Parse_context pc(&thd, thd.lex->current_query_block(),
+  Parse_context pc(thd, thd.lex->current_query_block(),
                    /*show_parse_tree=*/true);
 
   pc.m_show_parse_tree->push_level(m_pos, typeid(*this).name());
@@ -1061,7 +1061,7 @@ std::string PT_select_stmt::get_printable_parse_tree(THD &thd) {
 }
 
 Sql_cmd *PT_select_stmt::make_cmd(THD &thd) {
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
 
   thd.lex->sql_command = m_sql_command;
 
@@ -1215,7 +1215,7 @@ Sql_cmd *PT_delete::make_cmd(THD &thd) {
   LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  Parse_context pc(&thd, select);
+  Parse_context pc(thd, select);
 
   assert(lex->query_block == select);
   lex->sql_command = is_multitable() ? SQLCOM_DELETE_MULTI : SQLCOM_DELETE;
@@ -1279,7 +1279,7 @@ Sql_cmd *PT_update::make_cmd(THD &thd) {
   LEX *const lex = thd.lex;
   Query_block *const select = lex->current_query_block();
 
-  Parse_context pc(&thd, select);
+  Parse_context pc(thd, select);
 
   lex->duplicates = DUP_ERROR;
 
@@ -1344,7 +1344,7 @@ bool PT_insert_values_list::do_contextualize(Parse_context *pc) {
 Sql_cmd *PT_insert::make_cmd(THD &thd) {
   LEX *const lex = thd.lex;
 
-  Parse_context pc(&thd, lex->current_query_block());
+  Parse_context pc(thd, lex->current_query_block());
 
   // Currently there are two syntaxes (old and new, respectively) for INSERT
   // .. VALUES statements:
@@ -1510,7 +1510,7 @@ Sql_cmd *PT_insert::make_cmd(THD &thd) {
 Sql_cmd *PT_call::make_cmd(THD &thd) {
   LEX *const lex = thd.lex;
 
-  Parse_context pc(&thd, lex->current_query_block());
+  Parse_context pc(thd, lex->current_query_block());
 
   if (opt_expr_list != nullptr && opt_expr_list->contextualize(&pc))
     return nullptr; /* purecov: inspected */
@@ -2183,7 +2183,7 @@ Sql_cmd *PT_create_index_stmt::make_cmd(THD &thd) {
                                      MDL_SHARED_UPGRADABLE) == nullptr)
     return nullptr;
 
-  Table_ddl_parse_context pc(&thd, query_block, &m_alter_info);
+  Table_ddl_parse_context pc(thd, query_block, &m_alter_info);
 
   m_alter_info.flags = Alter_info::ALTER_ADD_INDEX;
 
@@ -2750,7 +2750,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
 
   lex->sql_command = SQLCOM_CREATE_TABLE;
 
-  Parse_context pc(&thd, lex->current_query_block());
+  Parse_context pc(thd, lex->current_query_block());
 
   Table_ref *table = pc.select->add_table_to_list(
       thd, table_name, nullptr, TL_OPTION_UPDATING, TL_WRITE, MDL_SHARED);
@@ -2759,7 +2759,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
   table->open_strategy = Table_ref::OPEN_FOR_CREATE;
 
   lex->create_info = &m_create_info;
-  Table_ddl_parse_context pc2(&thd, pc.select, &m_alter_info);
+  Table_ddl_parse_context pc2(thd, pc.select, &m_alter_info);
 
   // Transfer position where column definitions end and table options start
   if (m_columns_end_pos.raw.end) {
@@ -2944,7 +2944,7 @@ bool PT_table_locking_clause::set_lock_for_tables(Parse_context *pc) {
 
 bool PT_show_table_base::make_table_base_cmd(THD &thd, bool *temporary) {
   auto *const lex = thd.lex;
-  Parse_context pc(&thd, lex->current_query_block());
+  Parse_context pc(thd, lex->current_query_block());
 
   lex->sql_command = m_sql_command;
 
@@ -3032,7 +3032,7 @@ Sql_cmd *PT_show_binlog_events::make_cmd(THD &thd) {
 
   lex->mi.log_file_name = m_opt_log_file_name.str;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
@@ -3079,7 +3079,7 @@ Sql_cmd *PT_show_count_base::make_cmd_generic(
   // SHOW COUNT(*) { ERRORS | WARNINGS } doesn't clear them.
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(&thd, lex->current_query_block());
+  Parse_context pc(thd, lex->current_query_block());
   Item *var =
       get_system_variable(&pc, OPT_SESSION, diagnostic_variable_name, false);
   if (var == nullptr) {
@@ -3259,7 +3259,7 @@ Sql_cmd *PT_show_errors::make_cmd(THD &thd) {
   // SHOW ERRORS will not clear diagnostics
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
@@ -3312,7 +3312,7 @@ Sql_cmd *PT_show_open_tables::make_cmd(THD &thd) {
   LEX *lex = thd.lex;
   lex->sql_command = m_sql_command;
 
-  Parse_context pc(&thd, lex->query_block);
+  Parse_context pc(thd, lex->query_block);
 
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
   if (m_where != nullptr) {
@@ -3372,7 +3372,7 @@ Sql_cmd *PT_show_profile::make_cmd(THD &thd) {
   lex->profile_options = m_opt_profile_options;
   lex->show_profile_query_id = m_opt_query_id;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   if (prepare_schema_table(thd, lex, nullptr, SCH_PROFILES)) return nullptr;
@@ -3394,7 +3394,7 @@ Sql_cmd *PT_show_relaylog_events::make_cmd(THD &thd) {
   lex->mi.log_file_name = m_opt_log_file_name.str;
   if (lex->set_channel_name(m_opt_channel_name)) return nullptr;  // OOM
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
@@ -3539,7 +3539,7 @@ Sql_cmd *PT_show_warnings::make_cmd(THD &thd) {
   // SHOW WARNINGS will not clear diagnostics
   lex->keep_diagnostics = DA_KEEP_DIAGNOSTICS;
 
-  Parse_context pc(&thd, thd.lex->current_query_block());
+  Parse_context pc(thd, thd.lex->current_query_block());
   if (contextualize_safe(&pc, m_opt_limit_clause)) return nullptr;  // OOM
 
   return &m_sql_cmd;
@@ -3637,7 +3637,7 @@ bool PT_alter_table_add_partition_def_list::do_contextualize(
     Table_ddl_parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
-  Partition_parse_context part_pc(pc->thd, &m_part_info,
+  Partition_parse_context part_pc(*pc->thd, &m_part_info,
                                   is_add_or_reorganize_partition());
   for (auto *part_def : *m_def_list) {
     if (part_def->contextualize(&part_pc)) return true;
@@ -3657,7 +3657,7 @@ bool PT_alter_table_reorganize_partition_into::do_contextualize(
   assert(pc->alter_info->partition_names.is_empty());
   pc->alter_info->partition_names = m_partition_names;
 
-  Partition_parse_context ppc(pc->thd, &m_partition_info,
+  Partition_parse_context ppc(*pc->thd, &m_partition_info,
                               is_add_or_reorganize_partition());
 
   for (auto *part_def : *m_into)
@@ -3729,7 +3729,7 @@ Sql_cmd *PT_alter_table_stmt::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_ALTER_TABLE;
 
   thd.lex->create_info = &m_create_info;
-  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
+  Table_ddl_parse_context pc(thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   if (init_alter_table_stmt(&pc, m_table_name, m_algo, m_lock, m_validation))
@@ -3768,7 +3768,7 @@ Sql_cmd *PT_alter_table_standalone_stmt::make_cmd(THD &thd) {
 
   thd.lex->create_info = &m_create_info;
 
-  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
+  Table_ddl_parse_context pc(thd, thd.lex->current_query_block(),
                              &m_alter_info);
   if (init_alter_table_stmt(&pc, m_table_name, m_algo, m_lock, m_validation) ||
       m_action->contextualize(&pc))
@@ -3908,7 +3908,7 @@ bool PT_adm_partition::do_contextualize(Table_ddl_parse_context *pc) {
 Sql_cmd *PT_cache_index_stmt::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_ASSIGN_TO_KEYCACHE;
 
-  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
+  Table_ddl_parse_context pc(thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   for (auto *tbl_index_list : *m_tbl_index_lists)
@@ -3924,7 +3924,7 @@ Sql_cmd *PT_cache_index_partitions_stmt::make_cmd(THD &thd) {
 
   Query_block *const select = thd.lex->current_query_block();
 
-  Table_ddl_parse_context pc(&thd, select, &m_alter_info);
+  Table_ddl_parse_context pc(thd, select, &m_alter_info);
 
   if (m_partitions->contextualize(&pc)) return nullptr;
 
@@ -3942,7 +3942,7 @@ Sql_cmd *PT_load_index_partitions_stmt::make_cmd(THD &thd) {
 
   Query_block *const select = thd.lex->current_query_block();
 
-  Table_ddl_parse_context pc(&thd, select, &m_alter_info);
+  Table_ddl_parse_context pc(thd, select, &m_alter_info);
 
   if (m_partitions->contextualize(&pc)) return nullptr;
 
@@ -3958,7 +3958,7 @@ Sql_cmd *PT_load_index_partitions_stmt::make_cmd(THD &thd) {
 Sql_cmd *PT_load_index_stmt::make_cmd(THD &thd) {
   thd.lex->sql_command = SQLCOM_PRELOAD_KEYS;
 
-  Table_ddl_parse_context pc(&thd, thd.lex->current_query_block(),
+  Table_ddl_parse_context pc(thd, thd.lex->current_query_block(),
                              &m_alter_info);
 
   for (auto *preload_keys : *m_preload_list)
@@ -4246,7 +4246,7 @@ static Query_block *build_query_for_show_parse(
 
   LEX *lex = thd->lex;
   Query_block *current_query_block = lex->current_query_block();
-  Parse_context pc(thd, current_query_block);
+  Parse_context pc(*thd, current_query_block);
   if (thd->is_error()) return nullptr;
 
   lex->sql_command = SQLCOM_SELECT;
@@ -4308,7 +4308,7 @@ Sql_cmd *PT_load_table::make_cmd(THD &thd) {
   if (m_cmd.m_is_local_file && lex->duplicates == DUP_ERROR)
     lex->set_ignore(true);
 
-  Parse_context pc(&thd, select);
+  Parse_context pc(thd, select);
   if (contextualize_safe(&pc, &m_cmd.m_opt_fields_or_vars)) {
     return nullptr;
   }
@@ -4616,7 +4616,7 @@ bool PT_option_value_list_head::do_contextualize(Parse_context *pc) {
 
   sp_create_assignment_lex(thd, delimiter_pos.raw.end);
   assert(thd.lex->query_block == thd.lex->current_query_block());
-  Parse_context inner_pc(pc->thd, thd.lex->query_block,
+  Parse_context inner_pc(*pc->thd, thd.lex->query_block,
                          pc->m_show_parse_tree.get());
 
   if (value->contextualize(&inner_pc)) return true;
@@ -4947,7 +4947,7 @@ bool PT_subquery::do_contextualize(Parse_context *pc) {
   Query_block *child = lex->new_query(pc->select);
   if (child == nullptr) return true;
 
-  Parse_context inner_pc(pc->thd, child, pc->m_show_parse_tree.get());
+  Parse_context inner_pc(*pc->thd, child, pc->m_show_parse_tree.get());
   inner_pc.m_stack.push_back(QueryLevel(pc->mem_root, SC_SUBQUERY));
 
   if (m_is_derived_table) child->linkage = DERIVED_TABLE_TYPE;
@@ -5735,7 +5735,7 @@ Sql_cmd *PT_install_component::make_cmd(THD &thd) {
   auto f =
       create_scope_guard([&thd]() { thd.lex->expr_allows_subquery = true; });
   if (!m_set_elements->is_empty()) {
-    Parse_context pc(&thd, thd.lex->current_query_block());
+    Parse_context pc(thd, thd.lex->current_query_block());
     for (auto &elt : *m_set_elements) {
       if (elt.expr->itemize(&pc, &elt.expr)) return nullptr;
       /*

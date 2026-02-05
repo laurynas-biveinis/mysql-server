@@ -53,12 +53,12 @@ class Mem_root_array;
 */
 struct Partition_parse_context : public Parse_context,
                                  public Parser_partition_info {
-  Partition_parse_context(THD *const thd, partition_info *part_info,
+  Partition_parse_context(THD &thd, partition_info *part_info,
                           partition_element *current_partition,
                           partition_element *curr_part_elem,
                           bool is_add_or_reorganize_partition);
 
-  Partition_parse_context(THD *thd_arg, partition_info *part_info_arg,
+  Partition_parse_context(THD &thd_arg, partition_info *part_info_arg,
                           bool is_add_or_reorganize_partition)
       : Partition_parse_context(thd_arg, part_info_arg, nullptr, nullptr,
                                 is_add_or_reorganize_partition) {}

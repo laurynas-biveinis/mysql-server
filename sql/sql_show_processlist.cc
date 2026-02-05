@@ -247,7 +247,7 @@ bool build_processlist_query(const POS &pos, THD &thd, bool verbose) {
 
   auto *lex = thd.lex;
   auto *current_query_block = lex->current_query_block();
-  Parse_context pc(&thd, current_query_block);
+  Parse_context pc(thd, current_query_block);
   assert(!thd.is_error());
 
   if (query_expression2->contextualize(&pc)) return true;
