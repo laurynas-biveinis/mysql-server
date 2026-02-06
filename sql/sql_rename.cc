@@ -664,7 +664,7 @@ static bool do_rename(THD &thd, Table_ref *ren_table, const char *new_db,
             return true;
           }
         } else if (to_schema->default_encryption() && !is_table_encrypted) {
-          push_warning(&thd, Sql_condition::SL_WARNING,
+          push_warning(thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
                        ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }

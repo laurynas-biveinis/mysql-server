@@ -4333,7 +4333,7 @@ bool find_order_in_list(THD &thd, Ref_item_array ref_item_array,
       table expression, cf. SQL 2016 section 7.15 SR 4)
     */
     if (!is_window_order) {
-      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
+      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
                           ER_THD(thd, ER_NON_UNIQ_ERROR),
                           ((Item_ident *)order_item)->field_name, thd.where);
     }

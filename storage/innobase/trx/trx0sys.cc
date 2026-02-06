@@ -131,7 +131,7 @@ void ReadView::check_trx_id_sanity(trx_id_t id, const table_name_t &name) {
 
       innobase_format_name(table_name, sizeof(table_name), name.m_name);
 
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_SIGNAL_WARN,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_SIGNAL_WARN,
                           "InnoDB: Transaction id"
                           " in a record of table"
                           " %s is newer than system-wide"

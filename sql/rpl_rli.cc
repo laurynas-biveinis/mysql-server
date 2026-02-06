@@ -2763,7 +2763,7 @@ int Relay_log_info::init_until_option(THD &thd,
       until_condition == UNTIL_RELAY_POS) {
     /* Issuing warning then started without --skip-replica-start */
     if (!opt_skip_replica_start)
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_MISSING_SKIP_REPLICA,
+      push_warning(thd, Sql_condition::SL_NOTE, ER_MISSING_SKIP_REPLICA,
                    ER_THD(thd, ER_MISSING_SKIP_REPLICA));
   }
 

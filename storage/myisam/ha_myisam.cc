@@ -688,7 +688,7 @@ static bool myisam_is_supported_system_table(const char *db,
     logical upgrade.
   */
   if (thd.lex->sql_command == SQLCOM_CREATE_TABLE) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
                         ER_THD(thd, ER_UNSUPPORTED_ENGINE), "MyISAM", db,
                         table_name);
     return true;
@@ -1784,11 +1784,11 @@ int ha_myisam::create(const char *name, TABLE *table_arg,
   {
     if (ha_create_info->data_file_name)
       push_warning_printf(
-          table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+          *table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
           ER_THD(*table_arg->in_use, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (ha_create_info->index_file_name)
       push_warning_printf(
-          table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+          *table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
           ER_THD(*table_arg->in_use, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
   }
 

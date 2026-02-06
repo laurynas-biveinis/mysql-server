@@ -1855,7 +1855,7 @@ static void debug_sync_execute(THD &thd, st_debug_sync_action *action) {
 
         if (is_timeout(error)) {
           // We should not make the statement fail, even if in strict mode.
-          push_warning(&thd, Sql_condition::SL_WARNING, ER_DEBUG_SYNC_TIMEOUT,
+          push_warning(thd, Sql_condition::SL_WARNING, ER_DEBUG_SYNC_TIMEOUT,
                        ER_THD(thd, ER_DEBUG_SYNC_TIMEOUT));
           DBUG_EXECUTE_IF("debug_sync_abort_on_timeout", DBUG_ABORT(););
           break;

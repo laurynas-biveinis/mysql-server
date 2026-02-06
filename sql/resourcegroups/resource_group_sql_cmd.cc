@@ -506,7 +506,7 @@ static inline bool check_and_apply_resource_grp(
     if (error)
       my_error(ER_INVALID_THREAD_ID, MYF(0), thread_id);
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_INVALID_THREAD_ID,
                           ER_THD(*current_thd, ER_INVALID_THREAD_ID), thread_id);
     return true;
@@ -524,7 +524,7 @@ static inline bool check_and_apply_resource_grp(
                resource_group->name().c_str(), thread_id,
                "Resource group type and thread type doesn't match.");
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
                           ER_THD(*thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
@@ -534,7 +534,7 @@ static inline bool check_and_apply_resource_grp(
 
   if (!res_grp_mgr->thread_priority_available() &&
       resource_group->controller()->priority() != 0)
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_ATTRIBUTE_IGNORED,
                         ER_THD(*current_thd, ER_ATTRIBUTE_IGNORED),
                         "thread_priority", "using default value");
@@ -551,7 +551,7 @@ static inline bool check_and_apply_resource_grp(
                "Unable to acquire  MDL lock.");
     else {
       thd->clear_error();
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
                           ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
@@ -571,7 +571,7 @@ static inline bool check_and_apply_resource_grp(
                resource_group->name().c_str(), thread_id,
                "Failed to apply thread controls.");
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
                           ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,

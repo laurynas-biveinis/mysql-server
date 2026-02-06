@@ -3482,7 +3482,7 @@ DEFINE_METHOD(size_t, log_builtins_tmp_imp::notify_client,
     ret = vsnprintf(to, n, format, ap);
     va_end(ap);
 
-    push_warning(static_cast<THD *>(thd),
+    push_warning(*static_cast<THD *>(thd),
                  static_cast<Sql_condition::enum_severity_level>(severity),
                  code, to);
   }

@@ -812,7 +812,7 @@ bool Sql_cmd_alter_server::execute(THD &thd) {
 
   if (close_cached_connection_tables(thd, m_server_options->m_server_name.str,
                                      m_server_options->m_server_name.length)) {
-    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
   }
 
@@ -870,7 +870,7 @@ bool Sql_cmd_drop_server::execute(THD &thd) {
 
   if (close_cached_connection_tables(thd, m_server_name.str,
                                      m_server_name.length)) {
-    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Server connection in use");
   }
 

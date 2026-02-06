@@ -2089,7 +2089,7 @@ bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
       mi->rli->until_condition == Relay_log_info::UNTIL_SQL_AFTER_MTS_GAPS) {
     if (current_thd) {
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING,
+          *current_thd, Sql_condition::SL_WARNING,
           ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED,
           ER_THD(*current_thd, ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED),
           mi->get_channel());
@@ -8793,7 +8793,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
 
   if (connection_param->user || connection_param->password) {
     if (!thd.get_ssl()) {
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
+      push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
                    ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
   }
@@ -8897,7 +8897,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
         if (!is_error) is_error = check_slave_sql_config_conflict(mi->rli);
       } else if (master_param->pos || master_param->relay_log_pos ||
                  master_param->gtid)
-        push_warning(&thd, Sql_condition::SL_NOTE, ER_UNTIL_COND_IGNORED,
+        push_warning(thd, Sql_condition::SL_NOTE, ER_UNTIL_COND_IGNORED,
                      ER_THD(thd, ER_UNTIL_COND_IGNORED));
 
       if (!is_error)
@@ -8911,7 +8911,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
   } else {
     /* no error if all threads are already started, only a warning */
     push_warning_printf(
-        &thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_RUNNING,
+        thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_RUNNING,
         ER_THD(thd, ER_REPLICA_CHANNEL_WAS_RUNNING), mi->get_channel());
   }
 
@@ -9015,7 +9015,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     // no error if both threads are already stopped, only a warning
     slave_errno = 0;
     push_warning_printf(
-        thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING,
+        *thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING,
         ER_THD(*thd, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING), mi->get_channel());
   }
 
@@ -9028,7 +9028,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
   */
 
   if (mi->rli->atomic_channel_open_temp_tables && *push_temp_tables_warning) {
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(*thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
                  ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
     *push_temp_tables_warning = false;
@@ -9042,7 +9042,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     if ((slave_errno == ER_STOP_REPLICA_SQL_THREAD_TIMEOUT) ||
         (slave_errno == ER_STOP_REPLICA_MONITOR_IO_THREAD_TIMEOUT) ||
         (slave_errno == ER_STOP_REPLICA_IO_THREAD_TIMEOUT)) {
-      push_warning(thd, Sql_condition::SL_NOTE, slave_errno,
+      push_warning(*thd, Sql_condition::SL_NOTE, slave_errno,
                    ER_THD_NONCONST(*thd, slave_errno));
 
       /*
@@ -9551,7 +9551,7 @@ static int change_receive_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
   }
 
   if (lex_mi->log_file_name && !lex_mi->pos)
-    push_warning(&thd, Sql_condition::SL_WARNING,
+    push_warning(thd, Sql_condition::SL_WARNING,
                  ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS,
                  ER_THD(thd, ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS));
 
@@ -9559,10 +9559,10 @@ static int change_receive_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
 
   if (lex_mi->user || lex_mi->password) {
     if (!thd.get_ssl()) {
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
+      push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
                    ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
-    push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_CHANGE_SOURCE,
+    push_warning(thd, Sql_condition::SL_NOTE, ER_INSECURE_CHANGE_SOURCE,
                  ER_THD(thd, ER_INSECURE_CHANGE_SOURCE));
   }
 
@@ -9855,7 +9855,7 @@ static bool change_applier_receiver_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
     if (lex_mi->assign_gtids_to_anonymous_transactions_type >
         LEX_SOURCE_INFO::LEX_MI_ANONYMOUS_TO_GTID_OFF) {
       push_warning(
-          &thd, Sql_condition::SL_NOTE,
+          thd, Sql_condition::SL_NOTE,
           ER_USING_ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS_AS_LOCAL_OR_UUID,
           ER_THD(
               thd,
@@ -10281,7 +10281,7 @@ static void log_invalid_position_warning(THD &thd,
     if (mi->is_receiver_position_info_invalid() ||
         mi->rli->is_applier_source_position_info_invalid()) {
       push_warning_printf(
-          &thd, Sql_condition::SL_WARNING,
+          thd, Sql_condition::SL_WARNING,
           ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS,
           ER_THD(thd,
                  ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS),
@@ -10348,7 +10348,7 @@ static std::pair<bool, bool> validate_change_replication_source_options(
   if ((lex_mi->host || lex_mi->port || lex_mi->log_file_name || lex_mi->pos ||
        lex_mi->relay_log_name || lex_mi->relay_log_pos) &&
       (mi->rli->atomic_channel_open_temp_tables > 0))
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(*thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
                  ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
 

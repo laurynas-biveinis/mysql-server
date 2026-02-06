@@ -112,7 +112,7 @@ static void warn_index_not_applicable(THD &thd, const RANGE_OPT_PARAM *param,
   if (param->using_real_indexes &&
       (thd.lex->is_explain() ||
        thd.variables.option_bits & OPTION_SAFE_UPDATES))
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_INDEX_NOT_APPLICABLE,
                         ER_THD(thd, ER_WARN_INDEX_NOT_APPLICABLE), "range",
                         field->table->key_info[param->real_keynr[key_num]].name,

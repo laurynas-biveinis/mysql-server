@@ -304,7 +304,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
       */
       if (splocal_refs != thd.query_name_consts)
         push_warning(
-            &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+            thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
             "Invoked routine ran a statement that may cause problems with "
             "binary log, see 'NAME_CONST issues' in 'Binary Logging of Stored "
             "Programs' "
@@ -360,7 +360,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
     /* The table already exists */
     if (create_table->table || create_table->is_view()) {
       if (create_info.options & HA_LEX_CREATE_IF_NOT_EXISTS) {
-        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
+        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
                             ER_THD(thd, ER_TABLE_EXISTS_ERROR),
                             create_info.alias);
         my_ok(thd);

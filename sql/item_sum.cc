@@ -4322,7 +4322,7 @@ int dump_leaf_key(void *key_arg, element_count count [[maybe_unused]],
     result->length(old_length + add_length);
     item->warning_for_row = true;
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
+        *current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
         ER_THD(*current_thd, ER_CUT_VALUE_GROUP_CONCAT), item->row_count);
 
     /**
@@ -4817,7 +4817,7 @@ String *Item_func_group_concat::val_str(String *) {
       table->blob_storage->is_truncated_value()) {
     warning_for_row = true;
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
+        *current_thd, Sql_condition::SL_WARNING, ER_CUT_VALUE_GROUP_CONCAT,
         ER_THD(*current_thd, ER_CUT_VALUE_GROUP_CONCAT), row_count);
   }
 

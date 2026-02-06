@@ -96,7 +96,7 @@ bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
 
   if (sch_obj == nullptr) {
     if (continue_if_not_exist) {
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_BAD_DB_ERROR,
+      push_warning(thd, Sql_condition::SL_NOTE, ER_BAD_DB_ERROR,
                    ER_THD(thd, ER_BAD_DB_ERROR));
       return false;
     }
@@ -112,7 +112,7 @@ bool get_table_for_trigger(THD &thd, const LEX_CSTRING &db_name,
 
   if (table_name == "") {
     if (continue_if_not_exist) {
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_TRG_DOES_NOT_EXIST,
+      push_warning(thd, Sql_condition::SL_NOTE, ER_TRG_DOES_NOT_EXIST,
                    ER_THD(thd, ER_TRG_DOES_NOT_EXIST));
       return false;
     }

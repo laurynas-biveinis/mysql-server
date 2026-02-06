@@ -425,7 +425,7 @@ static bool prepare_share(THD &thd, TABLE_SHARE *share,
             key_part->length = (uint16)field->key_length();
             LogErr(ERROR_LEVEL, ER_TABLE_WRONG_KEY_DEFINITION,
                    share->table_name.str, share->table_name.str);
-            push_warning_printf(&thd, Sql_condition::SL_WARNING,
+            push_warning_printf(thd, Sql_condition::SL_WARNING,
                                 ER_CRASHED_ON_USAGE,
                                 "Found wrong key definition in %s; "
                                 "Please do \"ALTER TABLE `%s` FORCE\" to fix "

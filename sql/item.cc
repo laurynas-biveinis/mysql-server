@@ -387,7 +387,7 @@ my_decimal *Item::val_decimal_from_string(my_decimal *decimal_value) {
     */
     const ErrConvString err(res);
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
         ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DECIMAL", err.ptr());
   }
   return decimal_value;
@@ -1456,10 +1456,10 @@ void Item_name_string::copy(const char *str_arg, size_t length_arg,
     const ErrConvString tmp(str_arg, static_cast<uint>(length_arg), cs_arg);
     if (length() == 0)
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING, ER_NAME_BECOMES_EMPTY,
+          *current_thd, Sql_condition::SL_WARNING, ER_NAME_BECOMES_EMPTY,
           ER_THD(*current_thd, ER_NAME_BECOMES_EMPTY), tmp.ptr());
     else
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_REMOVED_SPACES,
                           ER_THD(*current_thd, ER_REMOVED_SPACES), tmp.ptr());
   }
@@ -3830,7 +3830,7 @@ double double_from_string_with_check(const CHARSET_INFO *cs, const char *cptr,
   if (error || (end != endptr && !check_if_only_end_space(cs, endptr, end))) {
     const ErrConvString err(cptr, end - cptr, cs);
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
         ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DOUBLE", err.ptr());
   }
   return tmp;
@@ -3866,19 +3866,19 @@ longlong longlong_from_string_with_check(const CHARSET_INFO *cs,
     const ErrConvString errstr(cptr, end - cptr, cs);
 
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        *current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
         ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", errstr.ptr());
   }
   if (err < 0 &&             // string has a minus sign.
       unsigned_target == 1)  // value will be used as unsigned.
-    push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Cast to unsigned converted negative integer to its "
                  "positive complement");
   else if (err == 0 &&  // string had no minus sign
            tmp < 0 &&   // the unsigned value is greater than max signed int
            unsigned_target == 0)  // and will be used as signed.
   {
-    push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(*current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "Cast to signed converted positive out-of-range integer to "
                  "its negative complement");
   }
@@ -5428,7 +5428,7 @@ static void mark_as_dependent(THD &thd, Query_block *last, Query_block *current,
                             : last->master_query_expression()
                                   ->first_query_block()
                                   ->select_number;
-    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_WARN_FIELD_RESOLVED,
+    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_WARN_FIELD_RESOLVED,
                         ER_THD(thd, ER_WARN_FIELD_RESOLVED), db_name,
                         (db_name[0] ? "." : ""), table_name,
                         (table_name[0] ? "." : ""), resolved_item->field_name,
@@ -5604,7 +5604,7 @@ static bool resolve_ref_in_select_and_group(THD &thd, Item_ident *ref,
     /* Check if the fields found in SELECT and GROUP BY are the same field. */
     if (group_by_ref != nullptr && select_ref != nullptr &&
         !((*group_by_ref)->eq(*select_ref))) {
-      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
+      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NON_UNIQ_ERROR,
                           ER_THD(thd, ER_NON_UNIQ_ERROR), ref->full_name(),
                           thd.where);
     }
@@ -6750,7 +6750,7 @@ String *Item::check_well_formed_result(String *str, bool send_error,
       }
     }
     push_warning_printf(
-        &thd, Sql_condition::SL_WARNING, ER_INVALID_CHARACTER_STRING,
+        thd, Sql_condition::SL_WARNING, ER_INVALID_CHARACTER_STRING,
         ER_THD(thd, ER_INVALID_CHARACTER_STRING), cs->csname, hexbuf);
   }
   return str;
@@ -7570,7 +7570,7 @@ longlong Item_hex_string::val_int() {
         *errptr++ = 0;
         auto &thd = *current_thd;
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+            thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
             ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "BINARY", errbuff);
         return 0;
       }
@@ -9466,13 +9466,13 @@ type_conversion_status Item_default_value::save_in_field_inner(
 
       if (context->view_error_handler) {
         auto *const view = m_table_ref->top_table();
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_NO_DEFAULT_FOR_VIEW_FIELD,
                             ER_THD(thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view->db,
                             view->table_name);
       } else {
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
+            thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
             ER_THD(thd, ER_NO_DEFAULT_FOR_FIELD), field_arg->field_name);
       }
       return TYPE_ERR_BAD_VALUE;
@@ -9588,7 +9588,7 @@ bool Item_insert_value::fix_fields(THD &thd, Item **reference) {
     // syntax which doesn't always return NULL.
     assert(m_is_values_function);
     if (thd.lex->in_update_value_clause) {
-      push_warning(&thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+      push_warning(thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
                    ER_THD(thd, ER_WARN_DEPRECATED_VALUES_FUNCTION_ALWAYS_NULL));
     } else {
       push_deprecated_warn_no_replacement(&thd, "VALUES function");

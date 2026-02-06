@@ -1022,7 +1022,7 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
   ut_ad(value != nullptr);
 
   if (check_global_access(*thd, FILE_ACL)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: FILE Permissions required");
     *static_cast<const char **>(save) = nullptr;
     return (1);
@@ -1036,7 +1036,7 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
   }
 
   if (strlen(alter_tmp_dir) > FN_REFLEN) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Path length should not exceed %d bytes", FN_REFLEN);
     *static_cast<const char **>(save) = nullptr;
     return (1);
@@ -1047,12 +1047,12 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
   size_t tmp_abs_len = strlen(tmp_abs_path);
 
   if (my_access(tmp_abs_path, F_OK)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: Path doesn't exist.");
     *static_cast<const char **>(save) = nullptr;
     return (1);
   } else if (my_access(tmp_abs_path, R_OK | W_OK)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: Server doesn't have permission in "
                         "the given location.");
     *static_cast<const char **>(save) = nullptr;
@@ -1063,7 +1063,7 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
 
   if (my_stat(tmp_abs_path, &stat_info_dir, MYF(0))) {
     if ((stat_info_dir.st_mode & S_IFDIR) != S_IFDIR) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                           "Given path is not a directory. ");
       *static_cast<const char **>(save) = nullptr;
       return (1);
@@ -1071,7 +1071,7 @@ static int innodb_tmpdir_validate(THD *thd, SYS_VAR *, void *save,
   }
 
   if (!is_mysql_datadir_path(tmp_abs_path)) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: Path location should not be same as "
                         "mysql data directory location.");
     *static_cast<const char **>(save) = nullptr;
@@ -5970,7 +5970,7 @@ static int innobase_start_trx_and_assign_read_view(
   if (trx->isolation_level == TRX_ISO_REPEATABLE_READ) {
     trx_assign_read_view(trx);
   } else {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                         "InnoDB: WITH CONSISTENT SNAPSHOT"
                         " was ignored because this phrase"
                         " can only be used with"
@@ -7735,7 +7735,7 @@ int ha_innobase::open(const char *name, int, uint open_flags,
       if not attended, bring this to the user's attention
       by printing a warning in addition to log a message
       in the errorlog */
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "InnoDB: Table %s has a"
                           " primary key in InnoDB data"
                           " dictionary, but not in"
@@ -7793,7 +7793,7 @@ int ha_innobase::open(const char *name, int, uint open_flags,
       if not attended, bring this to the user attention
       by printing a warning in addition to log a message
       in the errorlog */
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "InnoDB: Table %s has no"
                           " primary key in InnoDB data"
                           " dictionary, but has one in"
@@ -10744,12 +10744,12 @@ int ha_innobase::change_active_index(
 
       if (m_prebuilt->index->is_clustered()) {
         ut_ad(m_prebuilt->table->is_corrupted());
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             HA_ERR_TABLE_CORRUPT,
                             "InnoDB: Table %s is corrupted.", table_name);
         return HA_ERR_TABLE_CORRUPT;
       } else {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             HA_ERR_INDEX_CORRUPT,
                             "InnoDB: Index %s for table %s is"
                             " marked as corrupted",
@@ -10758,7 +10758,7 @@ int ha_innobase::change_active_index(
         return HA_ERR_INDEX_CORRUPT;
       }
     } else {
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_TABLE_DEF_CHANGED,
                           "InnoDB: insufficient history for index %u", keynr);
     }
@@ -11657,7 +11657,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
   on the name length here */
   const size_t table_name_len = strlen(m_table_name);
   if (table_name_len > MAX_FULL_NAME_LEN) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
                         "InnoDB: Table Name or Database Name is too long");
 
     return HA_ERR_WRONG_TABLE_NAME;
@@ -11665,7 +11665,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
 
   /* Make sure that the table name is acceptable. */
   if (m_table_name[table_name_len - 1] == '/') {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
                         "InnoDB: Table name is empty");
 
     return HA_ERR_WRONG_TABLE_NAME;
@@ -11674,7 +11674,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
   fts_aux_table_t aux_table;
   if (fts_is_aux_table_name(&aux_table, m_table_name, strlen(m_table_name))) {
     push_warning_printf(
-        m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
+        *m_thd, Sql_condition::SL_WARNING, ER_WRONG_TABLE_NAME,
         "Invalid table name. `%s` has the form of an FTS auxiliary table name",
         m_table_name);
     return HA_ERR_WRONG_TABLE_NAME;
@@ -11824,7 +11824,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
     col_type = get_innobase_type_from_mysql_type(&unsigned_type, field);
 
     if (!col_type) {
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                           ER_CANT_CREATE_TABLE,
                           "Error creating table '%s' with"
                           " column '%s'. Please check its"
@@ -11849,7 +11849,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
       if (charset_no > MAX_CHAR_COLL_NUM) {
         /* in data0type.h we assume that the
         number fits in one byte in prtype */
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_CANT_CREATE_TABLE,
                             "In InnoDB, charset-collation codes"
                             " must be below 256."
@@ -12006,7 +12006,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
 
   if (table->is_temporary()) {
     if (m_create_info->compress.length > 0) {
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                           "InnoDB: Compression not supported for "
                           "temporary tables");
 
@@ -12062,7 +12062,7 @@ void innodb_base_col_setup_for_stored(const dict_table_t *table,
     if (!(m_flags2 & DICT_TF2_USE_FILE_PER_TABLE) &&
         m_create_info->compress.length > 0 &&
         !Compression::is_none(algorithm)) {
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                           "InnoDB: Compression not supported for "
                           "shared tablespaces");
 
@@ -12479,7 +12479,7 @@ void create_table_info_t::log_error_invalid_location(std::string &msg,
         " file will be put into the default datadir location.";
 
     msg.append(ignored_msg);
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_FILE_NAME,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_FILE_NAME,
                         "%s", msg.c_str());
 
     ib::warn(ER_IB_MSG_INVALID_LOCATION_FOR_TABLE, m_table_name, msg.c_str());
@@ -12498,7 +12498,7 @@ bool create_table_info_t::create_option_data_directory_is_valid(bool ignore) {
 
   /* Use DATA DIRECTORY only with file-per-table. */
   if (!m_use_shared_space && !m_allow_file_per_table) {
-    push_warning(m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+    push_warning(*m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
                  "InnoDB: DATA DIRECTORY requires"
                  " innodb_file_per_table.");
     is_valid = false;
@@ -12506,7 +12506,7 @@ bool create_table_info_t::create_option_data_directory_is_valid(bool ignore) {
 
   /* Do not use DATA DIRECTORY with TEMPORARY TABLE. */
   if (m_create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-    push_warning(m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+    push_warning(*m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
                  "InnoDB: DATA DIRECTORY cannot be used"
                  " for TEMPORARY tables.");
     is_valid = false;
@@ -12681,7 +12681,7 @@ bool create_table_info_t::create_option_tablespace_is_valid() {
     /* STRICT mode turned off. Proceed with the execution with
     a deprecation warning */
     push_warning_printf(
-        m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+        *m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
         "InnoDB: TABLESPACE=%s option is ignored. All temporary tables"
         " are created in a session temporary tablespace. This option"
         " is deprecated and will be removed in a future release.",
@@ -12911,7 +12911,7 @@ bool create_table_info_t::create_option_compression_is_valid() {
   err = Compression::check(m_create_info->compress.str, &compression);
 
   if (err == DB_UNSUPPORTED) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                         ER_UNSUPPORTED_EXTENSION,
                         "InnoDB: Unsupported compression algorithm '%s'",
                         m_create_info->compress.str);
@@ -12927,7 +12927,7 @@ bool create_table_info_t::create_option_compression_is_valid() {
 
   if (m_create_info->key_block_size != 0 ||
       m_create_info->row_type == ROW_TYPE_COMPRESSED) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                         ER_UNSUPPORTED_EXTENSION,
                         "%s with row_format=compressed or"
                         " key_block_size > 0",
@@ -12936,20 +12936,20 @@ bool create_table_info_t::create_option_compression_is_valid() {
   }
 
   if (m_create_info->options & HA_LEX_CREATE_TMP_TABLE) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                         "%s for temporary tables", intro);
     return (false);
   }
 
   if (tablespace_is_general_space(m_create_info)) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                         "%s for shared general tablespaces", intro);
     return (false);
   }
 
   /* The only non-file-per-table tablespace left is the system space. */
   if (!m_use_file_per_table) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, HA_ERR_UNSUPPORTED,
                         "%s for the system tablespace", intro);
     return (false);
   }
@@ -13012,7 +13012,7 @@ const char *create_table_info_t::create_options_are_invalid() {
         kbs_max = std::min(1 << (UNIV_PAGE_SSIZE_MAX - 1),
                            1 << (PAGE_ZIP_SSIZE_MAX - 1));
         if (m_create_info->key_block_size > kbs_max) {
-          push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+          push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                               ER_ILLEGAL_HA_CREATE_OPTION,
                               "InnoDB: KEY_BLOCK_SIZE=%" PRIu32
                               " cannot be larger than " ULINTPF ".",
@@ -13027,7 +13027,7 @@ const char *create_table_info_t::create_options_are_invalid() {
 
         /* Valid KEY_BLOCK_SIZE, check its dependencies. */
         if (!m_allow_file_per_table) {
-          push_warning(m_thd, Sql_condition::SL_WARNING,
+          push_warning(*m_thd, Sql_condition::SL_WARNING,
                        ER_ILLEGAL_HA_CREATE_OPTION,
                        "InnoDB: KEY_BLOCK_SIZE requires"
                        " innodb_file_per_table.");
@@ -13035,7 +13035,7 @@ const char *create_table_info_t::create_options_are_invalid() {
         }
         break;
       default:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: invalid KEY_BLOCK_SIZE = %" PRIu32
                             ". Valid values are [1, 2, 4, 8, 16]",
@@ -13054,7 +13054,7 @@ const char *create_table_info_t::create_options_are_invalid() {
         return ("ROW_FORMAT");
       }
       if (!m_use_shared_space && !m_allow_file_per_table) {
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: %s requires innodb_file_per_table.",
                             get_row_format_name(row_format));
@@ -13065,7 +13065,7 @@ const char *create_table_info_t::create_options_are_invalid() {
     case ROW_TYPE_COMPACT:
     case ROW_TYPE_REDUNDANT:
       if (has_key_block_size) {
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: cannot specify %s"
                             " with KEY_BLOCK_SIZE.",
@@ -13078,7 +13078,7 @@ const char *create_table_info_t::create_options_are_invalid() {
     case ROW_TYPE_FIXED:
     case ROW_TYPE_PAGED:
     case ROW_TYPE_NOT_USED:
-      push_warning(m_thd, Sql_condition::SL_WARNING,
+      push_warning(*m_thd, Sql_condition::SL_WARNING,
                    ER_ILLEGAL_HA_CREATE_OPTION,
                    "InnoDB: invalid ROW_FORMAT specifier.");
       ret = "ROW_TYPE";
@@ -13093,7 +13093,7 @@ const char *create_table_info_t::create_options_are_invalid() {
 
   /* Do not allow INDEX_DIRECTORY */
   if (m_create_info->index_file_name) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                         ER_ILLEGAL_HA_CREATE_OPTION,
                         "InnoDB: INDEX DIRECTORY is not supported");
     ret = "INDEX DIRECTORY";
@@ -13102,7 +13102,7 @@ const char *create_table_info_t::create_options_are_invalid() {
   /* Don't support compressed table when page size > 16k. */
   if ((has_key_block_size || row_format == ROW_TYPE_COMPRESSED) &&
       UNIV_PAGE_SIZE > UNIV_PAGE_SIZE_DEF) {
-    push_warning(m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+    push_warning(*m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
                  "InnoDB: Cannot create a COMPRESSED table"
                  " when innodb_page_size > 16k.");
 
@@ -13373,7 +13373,7 @@ int create_table_info_t::parse_table_name(const char *name) {
   if (m_create_info->data_file_name != nullptr &&
       *m_create_info->data_file_name != '\0' && m_table_name != nullptr) {
     if (!create_option_data_directory_is_valid(true)) {
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
                           ER_DEFAULT(WARN_OPTION_IGNORED), "DATA DIRECTORY");
       m_flags &= ~DICT_TF_MASK_DATA_DIR;
     } else {
@@ -13382,7 +13382,7 @@ int create_table_info_t::parse_table_name(const char *name) {
   }
 
   if (m_create_info->index_file_name) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
                         ER_DEFAULT(WARN_OPTION_IGNORED), "INDEX DIRECTORY");
   }
 
@@ -13480,7 +13480,7 @@ bool create_table_info_t::innobase_table_flags() {
   }
 
   if (is_temp && m_create_info->key_block_size > 0) {
-    push_warning(m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+    push_warning(*m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
                  "InnoDB: KEY_BLOCK_SIZE is ignored"
                  " for TEMPORARY TABLE.");
     zip_allowed = false;
@@ -13489,13 +13489,13 @@ bool create_table_info_t::innobase_table_flags() {
 
     /* Make sure compressed row format is allowed. */
     if (is_temp) {
-      push_warning(m_thd, Sql_condition::SL_WARNING,
+      push_warning(*m_thd, Sql_condition::SL_WARNING,
                    ER_ILLEGAL_HA_CREATE_OPTION,
                    "InnoDB: KEY_BLOCK_SIZE is ignored"
                    " for TEMPORARY TABLE.");
       zip_allowed = false;
     } else if (!m_allow_file_per_table && !m_use_shared_space) {
-      push_warning(m_thd, Sql_condition::SL_WARNING,
+      push_warning(*m_thd, Sql_condition::SL_WARNING,
                    ER_ILLEGAL_HA_CREATE_OPTION,
                    "InnoDB: KEY_BLOCK_SIZE requires"
                    " innodb_file_per_table.");
@@ -13503,7 +13503,7 @@ bool create_table_info_t::innobase_table_flags() {
     }
 
     if (!zip_allowed || (!zip_ssize && m_create_info->key_block_size)) {
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                           ER_ILLEGAL_HA_CREATE_OPTION,
                           "InnoDB: ignoring KEY_BLOCK_SIZE=%" PRIu32 ".",
                           m_create_info->key_block_size);
@@ -13524,7 +13524,7 @@ bool create_table_info_t::innobase_table_flags() {
       KEY_BLOCK_SIZE and ROW_FORMAT, because
       such combinations can be obtained
       with ALTER TABLE anyway. */
-      push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                           ER_ILLEGAL_HA_CREATE_OPTION,
                           "InnoDB: ignoring KEY_BLOCK_SIZE=%" PRIu32
                           " as ROW_FORMAT is not COMPRESSED.",
@@ -13552,14 +13552,14 @@ bool create_table_info_t::innobase_table_flags() {
 
     case ROW_TYPE_COMPRESSED:
       if (is_temp) {
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: %s is ignored for TEMPORARY TABLE.",
                             get_row_format_name(row_type));
 
         /* DYNAMIC row format is closer to COMPRESSED
         in that it supports better for large BLOBs. */
-        push_warning(m_thd, Sql_condition::SL_WARNING,
+        push_warning(*m_thd, Sql_condition::SL_WARNING,
                      ER_ILLEGAL_HA_CREATE_OPTION,
                      "InnoDB: assuming ROW_FORMAT=DYNAMIC.");
 
@@ -13571,7 +13571,7 @@ bool create_table_info_t::innobase_table_flags() {
       /* ROW_FORMAT=COMPRESSED requires file_per_table unless
       there is a target tablespace. */
       if (!m_allow_file_per_table && !m_use_shared_space) {
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_ILLEGAL_HA_CREATE_OPTION,
                             "InnoDB: %s requires innodb_file_per_table.",
                             get_row_format_name(row_type));
@@ -13586,7 +13586,7 @@ bool create_table_info_t::innobase_table_flags() {
     case ROW_TYPE_NOT_USED:
     case ROW_TYPE_FIXED:
     case ROW_TYPE_PAGED:
-      push_warning(m_thd, Sql_condition::SL_WARNING,
+      push_warning(*m_thd, Sql_condition::SL_WARNING,
                    ER_ILLEGAL_HA_CREATE_OPTION,
                    "InnoDB: assuming ROW_FORMAT=DYNAMIC.");
       [[fallthrough]];
@@ -13619,7 +13619,7 @@ bool create_table_info_t::innobase_table_flags() {
 
   /* Don't support compressed table when page size > 16k. */
   if (zip_allowed && zip_ssize && UNIV_PAGE_SIZE > UNIV_PAGE_SIZE_DEF) {
-    push_warning(m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+    push_warning(*m_thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
                  "InnoDB: Cannot create a COMPRESSED table"
                  " when innodb_page_size > 16k."
                  " Assuming ROW_FORMAT=DYNAMIC.");
@@ -13711,7 +13711,7 @@ static ulint innobase_parse_merge_threshold(THD *thd, const char *str) {
   }
 
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+      *thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
       "InnoDB: Invalid value for MERGE_THRESHOLD in the CREATE TABLE"
       " statement. The value is ignored.");
 
@@ -14114,7 +14114,7 @@ int create_table_info_t::create_table(const dd::Table *dd_table,
 
     switch (ret) {
       case FTS_INCORRECT_DOC_ID_INDEX:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_WRONG_NAME_FOR_INDEX,
                             " InnoDB: Index name %s is reserved"
                             " for the unique index on"
@@ -14195,7 +14195,7 @@ int create_table_info_t::create_table(const dd::Table *dd_table,
 
     switch (err) {
       case DB_PARENT_NO_INDEX:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             HA_ERR_CANNOT_ADD_FOREIGN,
                             "Create table '%s' with foreign key constraint"
                             " failed. There is no index in the referenced"
@@ -14205,7 +14205,7 @@ int create_table_info_t::create_table(const dd::Table *dd_table,
         break;
 
       case DB_CHILD_NO_INDEX:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             HA_ERR_CANNOT_ADD_FOREIGN,
                             "Create table '%s' with foreign key constraint"
                             " failed. There is no index in the referencing"
@@ -14214,7 +14214,7 @@ int create_table_info_t::create_table(const dd::Table *dd_table,
                             m_table_name);
         break;
       case DB_NO_FK_ON_S_BASE_COL:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             HA_ERR_CANNOT_ADD_FOREIGN,
                             "Create table '%s' with foreign key constraint"
                             " failed. Cannot add foreign key constraint"
@@ -14701,7 +14701,7 @@ int innobase_basic_ddl::rename_impl(THD *thd, const char *from, const char *to,
     if (ret != DB_SUCCESS) {
       ib::error(ER_IB_MSG_566) << errstr;
 
-      push_warning(thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
                    errstr);
     }
   }
@@ -15011,7 +15011,7 @@ int innobase_truncate<Table>::load_fk() {
   ut_ad(fk_tables.empty());
 
   if (error != DB_SUCCESS) {
-    push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                         HA_ERR_CANNOT_ADD_FOREIGN,
                         "Truncate table '%s' failed to load some"
                         " foreign key constraints.",
@@ -15157,7 +15157,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
         case dd::Index::IT_SPATIAL:
           my_error(ER_INNODB_FT_WRONG_DOCID_INDEX, MYF(0),
                    fts_doc_id_index->name().c_str());
-          push_warning(&thd, Sql_condition::SL_WARNING, ER_WRONG_NAME_FOR_INDEX,
+          push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_NAME_FOR_INDEX,
                        " InnoDB: Index name " FTS_DOC_ID_INDEX_NAME
                        " is reserved"
                        " for UNIQUE INDEX(" FTS_DOC_ID_COL_NAME
@@ -15174,7 +15174,7 @@ int ha_innobase::get_extra_columns_and_keys(const HA_CREATE_INFO *,
           fts_doc_id->name() != FTS_DOC_ID_COL_NAME) {
         my_error(ER_INNODB_FT_WRONG_DOCID_COLUMN, MYF(0),
                  fts_doc_id->name().c_str());
-        push_warning(&thd, Sql_condition::SL_WARNING, ER_WRONG_COLUMN_NAME,
+        push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_COLUMN_NAME,
                      " InnoDB: Column name " FTS_DOC_ID_COL_NAME
                      " is reserved for"
                      " FULLTEXT Document ID indexing.");
@@ -15525,7 +15525,7 @@ int ha_innobase::discard_or_import_tablespace(bool discard,
     ret = dict_stats_update(dict_table, DICT_STATS_RECALC_PERSISTENT);
 
     if (ret != DB_SUCCESS) {
-      push_warning_printf(ha_thd(), Sql_condition::SL_WARNING, ER_ALTER_INFO,
+      push_warning_printf(*ha_thd(), Sql_condition::SL_WARNING, ER_ALTER_INFO,
                           "Error updating stats for table '%s'"
                           " after table rebuild: %s",
                           dict_table->name.m_name, ut_strerr(ret));
@@ -17065,7 +17065,7 @@ ha_rows ha_innobase::records_in_range(
 
   DBUG_EXECUTE_IF(
       "print_btr_estimate_n_rows_in_range_return_value",
-      push_warning_printf(ha_thd(), Sql_condition::SL_WARNING, ER_NO_DEFAULT,
+      push_warning_printf(*ha_thd(), Sql_condition::SL_WARNING, ER_NO_DEFAULT,
                           "btr_estimate_n_rows_in_range(): %" PRId64, n_rows););
 
 func_exit:
@@ -17414,7 +17414,7 @@ static void calculate_delete_length_stat(const dict_table_t *ib_table,
             << errno << " - " << my_strerror(errbuf, sizeof(errbuf), errno)
             << ")";
 
-    push_warning(thd, Sql_condition::SL_WARNING, ER_CANT_GET_STAT,
+    push_warning(*thd, Sql_condition::SL_WARNING, ER_CANT_GET_STAT,
                  err_msg.str().c_str());
 
     stats->delete_length = 0;
@@ -18516,7 +18516,7 @@ int ha_innobase::check(THD *thd,                /*!< in: user thread handle */
       if (!valid) {
         is_ok = false;
 
-        push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
                             "InnoDB: The B-tree of"
                             " index %s is corrupted.",
                             index->name());
@@ -18533,14 +18533,14 @@ int ha_innobase::check(THD *thd,                /*!< in: user thread handle */
 
     if (!m_prebuilt->index_usable) {
       if (m_prebuilt->index->is_corrupted()) {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             HA_ERR_INDEX_CORRUPT,
                             "InnoDB: Index %s is marked as"
                             " corrupted",
                             index->name());
         is_ok = false;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             HA_ERR_TABLE_DEF_CHANGED,
                             "InnoDB: Insufficient history for"
                             " index %s",
@@ -18593,7 +18593,7 @@ int ha_innobase::check(THD *thd,                /*!< in: user thread handle */
     }
     if (ret != DB_SUCCESS) {
       /* Assume some kind of corruption. */
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
                           "InnoDB: The B-tree of"
                           " index %s is corrupted.",
                           index->name());
@@ -18607,7 +18607,7 @@ int ha_innobase::check(THD *thd,                /*!< in: user thread handle */
                (!index->is_multi_value()) &&
                (!dict_index_is_spatial(index) || (n_rows < n_rows_in_table) ||
                 (n_dups < n_rows - n_rows_in_table))) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
                           "InnoDB: Index '%-.200s' contains %lu"
                           " entries, should be %lu.",
                           index->name(), (ulong)n_rows, (ulong)n_rows_in_table);
@@ -18625,7 +18625,7 @@ int ha_innobase::check(THD *thd,                /*!< in: user thread handle */
   at every CHECK TABLE only when QUICK flag is not present. */
 
   if (!(check_opt->flags & T_QUICK) && !btr_search_validate()) {
-    push_warning(thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
+    push_warning(*thd, Sql_condition::SL_WARNING, ER_NOT_KEYFILE,
                  "InnoDB: The adaptive hash index is corrupted.");
     is_ok = false;
   }
@@ -20556,10 +20556,10 @@ static void innodb_io_capacity_max_update(
 
   if (in_val < srv_io_capacity) {
     in_val = srv_io_capacity;
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_io_capacity_max cannot be"
                         " set lower than innodb_io_capacity.");
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Setting innodb_io_capacity_max to %lu",
                         srv_io_capacity);
   }
@@ -20578,10 +20578,10 @@ static void innodb_io_capacity_update(
   ulong in_val = *static_cast<const ulong *>(save);
   if (in_val > srv_max_io_capacity) {
     in_val = srv_max_io_capacity;
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_io_capacity cannot be set"
                         " higher than innodb_io_capacity_max.");
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Setting innodb_io_capacity to %lu",
                         srv_max_io_capacity);
   }
@@ -20602,11 +20602,11 @@ static void innodb_max_dirty_pages_pct_update(
 {
   double in_val = *static_cast<const double *>(save);
   if (in_val < srv_max_dirty_pages_pct_lwm) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_max_dirty_pages_pct cannot be"
                         " set lower than"
                         " innodb_max_dirty_pages_pct_lwm.");
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Lowering"
                         " innodb_max_dirty_page_pct_lwm to %lf",
                         in_val);
@@ -20631,11 +20631,11 @@ static void innodb_max_dirty_pages_pct_lwm_update(
   double in_val = *static_cast<const double *>(save);
   if (in_val > srv_max_buf_pool_modified_pct) {
     in_val = srv_max_buf_pool_modified_pct;
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_max_dirty_pages_pct_lwm"
                         " cannot be set higher than"
                         " innodb_max_dirty_pages_pct.");
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Setting innodb_max_dirty_page_pct_lwm"
                         " to %lf",
                         in_val);
@@ -20771,7 +20771,7 @@ static bool innodb_buffer_pool_size_validate(THD *thd,
     }
 #endif /* UNIV_DEBUG */
 
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Cannot update innodb_buffer_pool_size"
                         " to less than 1GB if"
                         " innodb_buffer_pool_instances > 1.");
@@ -20785,7 +20785,7 @@ debug_set:
   if constexpr (sizeof(ulint) == 4) {
     if (buffer_pool_size > UINT_MAX32) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+          *thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
           ER_THD(*thd, ER_WRONG_VALUE_FOR_VAR), "innodb_buffer_pool_size",
           std::to_string(buffer_pool_size).c_str());
       return false;
@@ -20798,7 +20798,7 @@ debug_set:
   if (srv_buf_pool_size == static_cast<ulint>(buffer_pool_size)) {
     /* nothing to do */
   } else if (srv_buf_pool_size == aligned_buffer_pool_size) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: Cannot resize buffer pool to lesser than"
                         " chunk size of %llu bytes.",
                         srv_buf_pool_chunk_unit);
@@ -20808,7 +20808,7 @@ debug_set:
 
     if (buffer_pool_size != static_cast<longlong>(aligned_buffer_pool_size)) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+          *thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
           ER_THD(*thd, ER_TRUNCATED_WRONG_VALUE), "innodb_buffer_pool_size",
           std::to_string(buffer_pool_size).c_str());
     }
@@ -20834,7 +20834,7 @@ static void innodb_extend_and_initialize_update(THD *thd, SYS_VAR *,
 #ifdef UNIV_LINUX
   *static_cast<bool *>(var_ptr) = extend_and_initialize;
 #else  /* UNIV_LINUX */
-  push_warning_printf(thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING,
                       ER_WARN_VAR_VALUE_CHANGE_NOT_SUPPORTED,
                       ER_THD(*thd, ER_WARN_VAR_VALUE_CHANGE_NOT_SUPPORTED),
                       "innodb_extend_and_initialize");
@@ -20880,7 +20880,7 @@ in status code only if no other resize is in progress */
     }
   } else {
     /* Resize operation is in progress */
-    push_warning(thd, ER_BUFPOOL_RESIZE_INPROGRESS);
+    push_warning(*thd, ER_BUFPOOL_RESIZE_INPROGRESS);
   }
 }
 
@@ -21406,7 +21406,7 @@ static void innodb_monitor_update(
     The check is being made here is because "set default"
     does not go through validation function */
     if (thd) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT,
                           "Default value is not defined for"
                           " this set option. Please specify"
                           " correct counter or module name.");
@@ -21494,7 +21494,7 @@ static int innodb_srv_buf_dump_filename_validate(THD *thd, SYS_VAR *,
     *static_cast<const char **>(save) = buf_name;
     return (0);
   } else {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "InnoDB: innodb_buffer_pool_filename"
                         " cannot have colon (:) in the file name.");
     return (1);
@@ -21819,7 +21819,7 @@ bool innobase_index_name_is_reserved(
 
     if (innobase_strcasecmp(key->name, innobase_index_reserve_name) == 0) {
       /* Push warning to mysql */
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WRONG_NAME_FOR_INDEX,
                           "Cannot Create Index with name"
                           " '%s'. The name is reserved"
@@ -22093,11 +22093,11 @@ static void innodb_log_write_ahead_size_update(THD *thd, SYS_VAR *, void *,
 
   if (val > UNIV_PAGE_SIZE) {
     val = UNIV_PAGE_SIZE;
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_log_write_ahead_size cannot"
                         " be set higher than innodb_page_size.");
   } else if (val != in_val) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "innodb_log_write_ahead_size should be"
                         " set to power of 2, in range [%lu," ULINTPF "]",
                         INNODB_LOG_WRITE_AHEAD_SIZE_MIN,
@@ -22105,7 +22105,7 @@ static void innodb_log_write_ahead_size_update(THD *thd, SYS_VAR *, void *,
   }
 
   if (val != in_val) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Setting innodb_log_write_ahead_size"
                         " to %lu",
                         val);
@@ -22187,7 +22187,7 @@ static void innodb_redo_log_capacity_update(THD *thd, SYS_VAR *, void *,
   log_files_resize_requested(*log_sys);
 
   if (!log_sys->concurrency_margin_is_safe.load()) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Current innodb_redo_log_capacity"
                         " is too small for safety of redo log files."
                         " Consider increasing it or decreasing"
@@ -22208,7 +22208,7 @@ static void innodb_thread_concurrency_update(THD *thd, SYS_VAR *, void *,
   log_files_thread_concurrency_updated(*log_sys);
 
   if (!log_sys->concurrency_margin_is_safe.load()) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                         "Current innodb_thread_concurrency"
                         " is too big for safety of redo log files."
                         " Consider decreasing it or increasing"
@@ -24472,7 +24472,7 @@ void ib_senderrf(THD *thd, ib_log_level_t level, uint32_t code, ...) {
   }
 
   if (level != IB_LOG_LEVEL_ERROR) {
-    push_warning_printf(thd, l, code, "InnoDB: %s", str);
+    push_warning_printf(*thd, l, code, "InnoDB: %s", str);
   }
 
   va_end(args);
@@ -24620,7 +24620,7 @@ void ib_warn_row_too_big(const dict_table_t *table) {
   THD *thd = current_thd;
 
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, HA_ERR_TOO_BIG_ROW,
+      *thd, Sql_condition::SL_WARNING, HA_ERR_TOO_BIG_ROW,
       "Row size too large (> " ULINTPF
       "). Changing some columns to TEXT"
       " or BLOB %smay help. In current row format, BLOB prefix of"

@@ -499,7 +499,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
           return true;
         } else {
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING,
+              *thd, Sql_condition::SL_WARNING,
               ER_WARN_CANNOT_SECURELY_PERSIST_SENSITIVE_VARIABLES,
               ER_THD(*thd, ER_WARN_CANNOT_SECURELY_PERSIST_SENSITIVE_VARIABLES),
               name);
@@ -2291,7 +2291,7 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
     if (!found) {
       /* if not present and if exists is specified, report warning */
       if (if_exists) {
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_VAR_DOES_NOT_EXIST,
                             ER_THD(*thd, ER_VAR_DOES_NOT_EXIST), name);
       } else {

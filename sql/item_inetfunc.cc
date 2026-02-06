@@ -118,7 +118,7 @@ err:
   String err(buf, sizeof(buf), system_charset_info);
   err.length(0);
   args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
                       ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
                       err.c_ptr_safe(), func_name());
@@ -146,7 +146,7 @@ String *Item_func_inet_ntoa::val_str(String *str) {
     String err(buf, sizeof(buf), system_charset_info);
     err.length(0);
     args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_WRONG_VALUE_FOR_TYPE,
                         ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "integer",
                         err.c_ptr_safe(), func_name());
@@ -250,7 +250,7 @@ err:
   String err(buf, sizeof(buf), system_charset_info);
   err.length(0);
   args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
                       ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
                       err.c_ptr_safe(), func_name());

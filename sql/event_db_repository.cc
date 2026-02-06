@@ -91,7 +91,7 @@ bool Event_db_repository::create_event(THD &thd, Event_parse_data *parse_data,
 
   if (*event_already_exists) {
     if (create_if_not) {
-      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_EVENT_ALREADY_EXISTS,
+      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_EVENT_ALREADY_EXISTS,
                           ER_THD(thd, ER_EVENT_ALREADY_EXISTS),
                           parse_data->name.str);
       return false;
@@ -237,7 +237,7 @@ bool Event_db_repository::drop_event(THD &thd, LEX_CSTRING db, LEX_CSTRING name,
       return true;
     }
 
-    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
+    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
                         ER_THD(thd, ER_SP_DOES_NOT_EXIST), "Event", name.str);
     return false;
   }

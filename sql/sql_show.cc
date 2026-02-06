@@ -1102,7 +1102,7 @@ class Show_create_error_handler : public Internal_error_handler {
         /* Established behavior: warn if underlying tables are missing. */
       case ER_SP_DOES_NOT_EXIST:
         /* Established behavior: warn if underlying functions are missing. */
-        push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
+        push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
                             ER_THD(thd, ER_VIEW_INVALID),
                             m_top_view->get_db_name(),
                             m_top_view->get_table_name());
@@ -1721,7 +1721,7 @@ static bool print_default_clause(THD &thd, Field *field, String *def_value,
     // removed when an error is raised  during CREATE TABLE.
     if (field_type == MYSQL_TYPE_JSON) {
       push_warning_printf(
-          &thd, Sql_condition::SL_WARNING, ER_BLOB_CANT_HAVE_DEFAULT,
+          thd, Sql_condition::SL_WARNING, ER_BLOB_CANT_HAVE_DEFAULT,
           ER_THD(thd, ER_BLOB_CANT_HAVE_DEFAULT), field->field_name);
       if (as_a_comment != nullptr) *as_a_comment = true;
     }
@@ -2276,7 +2276,7 @@ static bool generate_sql_from_engine_attribute(THD &thd, String *packet,
           packet->append(STRING_WITH_LEN(" "));
           if (!warning_pushed) {
             push_warning_printf(
-                &thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
+                thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
                 ER_THD(thd, ER_WARN_REDACTED_PRIVILEGES), table_name.str);
             warning_pushed = true;
           }
@@ -3092,7 +3092,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
           // TABLE is redacted. Useful for the case of redacted mysqldump
           // result.
           push_warning_printf(
-              &thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
+              thd, Sql_condition::SL_WARNING, ER_WARN_REDACTED_PRIVILEGES,
               ER_THD(thd, ER_WARN_REDACTED_PRIVILEGES), share->table_name.str);
 
         } else {

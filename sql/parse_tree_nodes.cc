@@ -1086,16 +1086,16 @@ Sql_cmd *PT_select_stmt::make_cmd(THD &thd) {
 
   if (m_into != nullptr && m_has_trailing_locking_clauses) {
     // Example: ... INTO ... FOR UPDATE;
-    push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
+    push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
   } else if (has_into_clause_inside_query_block &&
              thd.lex->unit->is_set_operation()) {
     // Example: ... UNION ... INTO ...;
     if (!m_qe->has_trailing_into_clause()) {
       // Example: ... UNION SELECT * INTO OUTFILE 'foo' FROM ...;
-      push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
+      push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
     } else if (m_has_trailing_locking_clauses) {
       // Example: ... UNION SELECT ... FROM ... INTO OUTFILE 'foo' FOR UPDATE;
-      push_warning(&thd, ER_WARN_DEPRECATED_INNER_INTO);
+      push_warning(thd, ER_WARN_DEPRECATED_INNER_INTO);
     }
   }
 
@@ -2910,7 +2910,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
       return nullptr;
     }
     push_warning_printf(
-        &thd, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
+        thd, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
         ER_THD(thd, ER_WARN_USING_OTHER_HANDLER),
         ha_resolve_storage_engine_name(pc2.create_info->db_type),
         table_name->table.str);

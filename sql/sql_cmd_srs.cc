@@ -72,7 +72,7 @@ static void warn_if_in_reserved_range(gis::srid_t srid, THD &thd) {
   }
 
   if (!(min == 0 && max == 0)) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_RESERVED_SRID_RANGE,
                         ER_THD(thd, ER_WARN_RESERVED_SRID_RANGE), min, max);
   }
@@ -191,7 +191,7 @@ bool Sql_cmd_create_srs::execute(THD &thd) {
 
   if (srs != nullptr) {
     if (m_if_not_exists) {
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_SRS_ID_ALREADY_EXISTS,
                           ER_THD(thd, ER_WARN_SRS_ID_ALREADY_EXISTS), m_srid);
       my_ok(thd);
@@ -266,7 +266,7 @@ bool Sql_cmd_drop_srs::execute(THD &thd) {
 
   if (srs == nullptr) {
     if (m_if_exists) {
-      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WARN_SRS_NOT_FOUND,
+      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_SRS_NOT_FOUND,
                           ER_THD(thd, ER_SRS_NOT_FOUND), m_srid);
       my_ok(thd);
     } else {

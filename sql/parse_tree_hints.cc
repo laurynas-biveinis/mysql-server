@@ -184,7 +184,7 @@ void PT_hint::print_warn(THD &thd, uint err_code,
   if (err_code == ER_WARN_UNKNOWN_QB_NAME) {
     String qb_name_str;
     append_identifier(&thd, &qb_name_str, qb_name_arg->str, qb_name_arg->length);
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, err_code,
                         ER_THD(thd, ER_WARN_UNKNOWN_QB_NAME),
                         qb_name_str.c_ptr_safe(), str.c_ptr_safe());
     return;
@@ -218,7 +218,7 @@ void PT_hint::print_warn(THD &thd, uint err_code,
 
   str.append(')');
 
-  push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
+  push_warning_printf(thd, Sql_condition::SL_WARNING, err_code,
                       ER_THD_NONCONST(thd, err_code), str.c_ptr_safe());
 }
 
@@ -522,7 +522,7 @@ bool PT_hint_max_execution_time::do_contextualize(Parse_context *pc) {
       pc->thd->lex->sphead ||                        // or in a SP/trigger/event
       pc->select != pc->thd->lex->query_block)       // or in a subquery
   {
-    push_warning(pc->thd, Sql_condition::SL_WARNING,
+    push_warning(*pc->thd, Sql_condition::SL_WARNING,
                  ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME,
                  ER_THD(*pc->thd, ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME));
     return false;
@@ -557,7 +557,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(sys_var_name);
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
-        pc->thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
+        *pc->thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
         ER_THD(*pc->thd, ER_UNRESOLVED_HINT_NAME), str.c_ptr_safe(), "SET_VAR");
     return false;
   }
@@ -568,7 +568,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(sys_var_name.str, sys_var_name.length);
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
-        pc->thd, Sql_condition::SL_WARNING, ER_NOT_HINT_UPDATABLE_VARIABLE,
+        *pc->thd, Sql_condition::SL_WARNING, ER_NOT_HINT_UPDATABLE_VARIABLE,
         ER_THD(*pc->thd, ER_NOT_HINT_UPDATABLE_VARIABLE), str.c_ptr_safe());
     return false;
   }

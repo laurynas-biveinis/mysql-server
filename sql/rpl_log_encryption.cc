@@ -687,7 +687,7 @@ warn1:
     We just report the warning for the command
     'ALTER INSTANCE ROTATE BINLOG MASTER KEY'.
   */
-  push_warning(current_thd,
+  push_warning(*current_thd,
                ER_BINLOG_MASTER_KEY_ROTATION_FAIL_TO_CLEANUP_UNUSED_KEYS);
 
   return false;
@@ -695,7 +695,7 @@ warn1:
 warn2:
   if (current_thd) {
     if (current_thd->is_error()) current_thd->clear_error();
-    push_warning(current_thd,
+    push_warning(*current_thd,
                  ER_BINLOG_MASTER_KEY_ROTATION_FAIL_TO_CLEANUP_AUX_KEY);
   } else {
     LogErr(WARNING_LEVEL,
@@ -733,7 +733,7 @@ void Rpl_encryption::rotate_logs(THD *thd) {
   DBUG_TRACE;
   if ((mysql_bin_log.is_open() && mysql_bin_log.rotate_and_purge(*thd, true)) ||
       flush_relay_logs_cmd(thd)) {
-    push_warning(thd, ER_RPL_ENCRYPTION_FAILED_TO_ROTATE_LOGS);
+    push_warning(*thd, ER_RPL_ENCRYPTION_FAILED_TO_ROTATE_LOGS);
   }
 }
 

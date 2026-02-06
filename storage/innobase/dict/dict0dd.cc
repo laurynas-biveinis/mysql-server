@@ -1370,7 +1370,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
                  kbs + sizeof "KEY_BLOCK_SIZE");
         invalid = true;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
                             ER_DEFAULT(ER_WRONG_VALUE), "KEY_BLOCK_SIZE",
                             kbs + sizeof "KEY_BLOCK_SIZE");
       }
@@ -1382,7 +1382,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
         my_error(error, MYF(0), innobase_hton_name, kbs, zip_refused);
         invalid = true;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING, error,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING, error,
                             ER_DEFAULT_NONCONST(error), innobase_hton_name, kbs,
                             zip_refused);
       }
@@ -1406,7 +1406,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
         my_error(error, MYF(0), innobase_hton_name, kbs, conflict);
         invalid = true;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING, error,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING, error,
                             ER_DEFAULT_NONCONST(error), innobase_hton_name, kbs,
                             conflict);
       }
@@ -1418,7 +1418,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
     my_error(ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE, MYF(0));
     invalid = true;
   } else {
-    push_warning(thd, Sql_condition::SL_WARNING,
+    push_warning(*thd, Sql_condition::SL_WARNING,
                  ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE,
                  ER_THD(*thd, ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE));
   }
@@ -1453,7 +1453,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
         invalid = true;
       } else {
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
+            *thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA_CREATE_OPTION,
             ER_DEFAULT(ER_ILLEGAL_HA_CREATE_OPTION), innobase_hton_name, name);
       }
     }
@@ -1528,7 +1528,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
         my_error(ER_WRONG_VALUE, MYF(0), "COMPRESSION", algorithm);
         invalid = true;
       } else {
-        push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
                             ER_DEFAULT(ER_WRONG_VALUE), "COMPRESSION",
                             algorithm);
       }
@@ -3092,7 +3092,7 @@ static ulint dd_parse_merge_threshold(THD *thd, const char *str) {
       return static_cast<ulint>(ret);
     }
 
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
                         ER_DEFAULT(WARN_OPTION_IGNORED), "MERGE_THRESHOLD");
   }
 
@@ -3236,7 +3236,7 @@ inline int dd_fill_dict_index(const dd::Table &dd_table, const TABLE *m_form,
 
     switch (ret) {
       case FTS_INCORRECT_DOC_ID_INDEX:
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_thd, Sql_condition::SL_WARNING,
                             ER_WRONG_NAME_FOR_INDEX,
                             " InnoDB: Index name %s is reserved"
                             " for the unique index on"

@@ -102,7 +102,7 @@ bool Event_parse_data::check_if_in_the_past(THD &thd, my_time_t ltime_utc) {
     do_not_create = true;
 
     if (thd.lex->sql_command == SQLCOM_CREATE_EVENT) {
-      push_warning(&thd, Sql_condition::SL_NOTE,
+      push_warning(thd, Sql_condition::SL_NOTE,
                    ER_EVENT_CANNOT_CREATE_IN_THE_PAST,
                    ER_THD(thd, ER_EVENT_CANNOT_CREATE_IN_THE_PAST));
       return false;
@@ -114,7 +114,7 @@ bool Event_parse_data::check_if_in_the_past(THD &thd, my_time_t ltime_utc) {
   if (status == Event_parse_data::ENABLED) {
     status = Event_parse_data::DISABLED;
     status_changed = true;
-    push_warning(&thd, Sql_condition::SL_NOTE, ER_EVENT_EXEC_TIME_IN_THE_PAST,
+    push_warning(thd, Sql_condition::SL_NOTE, ER_EVENT_EXEC_TIME_IN_THE_PAST,
                  ER_THD(thd, ER_EVENT_EXEC_TIME_IN_THE_PAST));
   }
   return false;

@@ -571,7 +571,7 @@ bool Session_sysvars_tracker::vars_list::parse_var_list(
       } else if (throw_error) {
         assert(thd);
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+            *thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
             "%s is not a valid system variable and will be ignored.", token);
       } else {
         return true;

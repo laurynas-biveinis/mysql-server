@@ -287,7 +287,7 @@ void Statement_handle::send_statement_status() {
     if (m_thd.sp_runtime_ctx != nullptr &&
         m_thd.sp_runtime_ctx->end_partial_result_set) {
       m_thd.get_protocol()->end_partial_result_set();
-      push_warning(&m_thd, Sql_condition::SL_WARNING,
+      push_warning(m_thd, Sql_condition::SL_WARNING,
                    ER_WARN_SP_STATEMENT_PARTIALLY_EXECUTED,
                    ER_THD(m_thd, ER_WARN_SP_STATEMENT_PARTIALLY_EXECUTED));
     }

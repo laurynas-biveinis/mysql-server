@@ -1058,7 +1058,7 @@ static bool mysql_admin_table(
       if (!table->table) {
         DBUG_PRINT("admin", ("open table failed"));
         if (thd->get_stmt_da()->cond_count() == 0)
-          push_warning(thd, Sql_condition::SL_WARNING, ER_CHECK_NO_SUCH_TABLE,
+          push_warning(*thd, Sql_condition::SL_WARNING, ER_CHECK_NO_SUCH_TABLE,
                        ER_THD(*thd, ER_CHECK_NO_SUCH_TABLE));
         if (thd->get_stmt_da()->is_error() &&
             table_not_corrupt_error(thd->get_stmt_da()->mysql_errno()))
@@ -2127,7 +2127,7 @@ class Alter_instance_reload_tls : public Alter_instance {
     if (error != SSL_INITERR_NOERROR) {
       const char *error_text = sslGetErrString(error);
       if (force_) {
-        push_warning_printf(&m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                             ER_DA_SSL_LIBRARY_ERROR,
                             ER_THD(m_thd, ER_DA_SSL_LIBRARY_ERROR), error_text);
         LogErr(WARNING_LEVEL, ER_SSL_LIBRARY_ERROR, sslGetErrString(error));

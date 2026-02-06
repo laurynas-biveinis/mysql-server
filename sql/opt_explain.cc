@@ -1299,7 +1299,7 @@ bool Explain_join::shallow_explain() {
         TRADITIONAL prints nothing for window functions, except the use of a
         temporary table and a filesort.
       */
-      push_warning(explain_thd, Sql_condition::SL_NOTE, ER_WINDOW_EXPLAIN_JSON,
+      push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_WINDOW_EXPLAIN_JSON,
                    ER_THD(*explain_thd, ER_WINDOW_EXPLAIN_JSON));
     }
     windowing->m_windows = &query_block->m_windows;
@@ -2003,7 +2003,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                           QT_NO_DATA_EXPANSION));
       str.append('\0');
-      push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
+      push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
     }
 
     result->send_eof(*explain_thd);
@@ -2287,7 +2287,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
       if (query_thd->is_error()) return true;
     }
     if (secondary_engine)
-      push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES,
+      push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES,
                    "Query is executed in secondary engine; the actual"
                    " query plan may diverge from the printed one");
     return ExplainIterator(*explain_thd, *query_thd, unit);
@@ -2368,7 +2368,7 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
     StringBuffer<1024> str;
     print_query_for_explain(query_thd, unit, &str);
     str.append('\0');
-    push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
+    push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
   }
 
   if (res)

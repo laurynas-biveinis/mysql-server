@@ -145,7 +145,7 @@ bool Rotate_innodb_master_key::execute() {
     m_thd.clear_error();
     m_thd.get_stmt_da()->reset_diagnostics_area();
 
-    push_warning(&m_thd, Sql_condition::SL_WARNING,
+    push_warning(m_thd, Sql_condition::SL_WARNING,
                  ER_MASTER_KEY_ROTATION_BINLOG_FAILED,
                  ER_THD(m_thd, ER_MASTER_KEY_ROTATION_BINLOG_FAILED));
   }

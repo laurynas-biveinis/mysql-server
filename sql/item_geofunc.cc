@@ -3189,7 +3189,7 @@ String *Item_func_as_wkt::val_str_ascii(String *str) {
 
     if (srs == nullptr) {
       push_warning_printf(
-          &thd, Sql_condition::SL_WARNING, ER_WARN_SRS_NOT_FOUND_AXIS_ORDER,
+          thd, Sql_condition::SL_WARNING, ER_WARN_SRS_NOT_FOUND_AXIS_ORDER,
           ER_THD(thd, ER_WARN_SRS_NOT_FOUND_AXIS_ORDER), g->get_srid());
     } else if (srs->is_geographic()) {
       is_geographic = true;
@@ -3307,7 +3307,7 @@ String *Item_func_as_wkb::val_str(String *str) {
     if (fetcher.acquire(g->get_srid(), &srs)) return error_str();
 
     if (srs == nullptr) {
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_WARN_SRS_NOT_FOUND_AXIS_ORDER,
                           ER_THD(*current_thd, ER_WARN_SRS_NOT_FOUND_AXIS_ORDER),
                           g->get_srid());
@@ -4517,7 +4517,7 @@ String *Item_func_spatial_collection::val_str(String *str) {
     }
   }
   if (str->length() > current_thd->variables.max_allowed_packet) {
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_WARN_ALLOWED_PACKET_OVERFLOWED,
                         ER_THD(*current_thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED),
                         func_name(), current_thd->variables.max_allowed_packet);
@@ -5421,7 +5421,7 @@ longlong Item_func_st_srid_observer::val_int() {
     gis::srid_t srid = 0;
     gis::parse_srid(swkb->ptr(), swkb->length(), &srid);
     if (srid != 0) {
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_WARN_SRS_NOT_FOUND,
                           ER_THD(*current_thd, ER_WARN_SRS_NOT_FOUND), srid);
     }

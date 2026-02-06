@@ -233,7 +233,7 @@ bool mysql_persistent_dynamic_loader_imp::init(void *thdp) {
 
     /* Open component table and scan read all records. */
     if (open_component_table(*thd, TL_READ, &component_table, SELECT_ACL)) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
                    ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       mysql_persistent_dynamic_loader_imp::is_initialized = true;
       return false;
@@ -246,13 +246,13 @@ bool mysql_persistent_dynamic_loader_imp::init(void *thdp) {
         *thd, component_table, /*ignore_not_found_rows=*/false,
         /*count_examined_rows=*/false);
     if (iterator == nullptr) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
                    ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       return false;
     }
 
     if (component_table->s->fields < CT_FIELD_COUNT) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_COMPONENT_TABLE_INCORRECT,
                    ER_THD(*thd, ER_COMPONENT_TABLE_INCORRECT));
       return false;
     }
@@ -517,7 +517,7 @@ DEFINE_BOOL_METHOD(mysql_persistent_dynamic_loader_imp::unload,
         /* Component was loaded with persistence bypassed? If we continue, the
           state will be still consistent. */
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_WARN_UNLOAD_THE_NOT_PERSISTED,
+            *thd, Sql_condition::SL_WARNING, ER_WARN_UNLOAD_THE_NOT_PERSISTED,
             ER_THD(*thd, ER_WARN_UNLOAD_THE_NOT_PERSISTED), urns[i]);
         continue;
       }

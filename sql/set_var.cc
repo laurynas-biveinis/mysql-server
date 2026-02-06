@@ -490,7 +490,7 @@ void sys_var::do_deprecated_warning(THD &thd) {
     const uint errmsg = deprecation_substitute[0] == '\0'
                             ? ER_DEPRECATE_MSG_NO_REPLACEMENT
                             : ER_DEPRECATE_MSG_WITH_REPLACEMENT;
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX,
                         ER_THD_NONCONST(thd, errmsg), buf1,
                         deprecation_substitute);
@@ -563,7 +563,7 @@ bool throw_bounds_warning(THD &thd, const char *name, bool fixed,
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
                         ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }
@@ -581,7 +581,7 @@ bool throw_bounds_warning(THD &thd, const char *name, bool fixed, double v) {
       my_error(ER_WRONG_VALUE_FOR_VAR, MYF(0), name, buf);
       return true;
     }
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
                         ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }

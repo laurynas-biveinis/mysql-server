@@ -415,7 +415,7 @@ bool Create_field::init(
           /*
             Otherwise a default of '' is just a warning.
           */
-          push_warning_printf(&thd, Sql_condition::SL_WARNING,
+          push_warning_printf(thd, Sql_condition::SL_WARNING,
                               ER_BLOB_CANT_HAVE_DEFAULT,
                               ER_THD(thd, ER_BLOB_CANT_HAVE_DEFAULT), fld_name);
         }

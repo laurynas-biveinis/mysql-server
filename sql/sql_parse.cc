@@ -2961,7 +2961,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
                            enum_sp_type_to_acl_type(sp_type), true)) {
     if (sp_grant_privileges(thd, db_name, sp_name,
                             enum_sp_type_to_acl_type(sp_type)))
-      push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
+      push_warning(thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
                    ER_THD(thd, ER_PROC_AUTO_GRANT_FAIL));
     thd.clear_error();
   }
@@ -2999,7 +2999,7 @@ bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
   if (!sp_did_not_exist && sp_automatic_privileges && !opt_noacl &&
       sp_revoke_privileges(thd, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type))) {
-    push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
+    push_warning(thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
                  ER_THD(thd, ER_PROC_AUTO_REVOKE_FAIL));
     /* If this happens, an error should have been reported. */
     return true;
@@ -3133,14 +3133,14 @@ int mysql_execute_command(THD &thd, bool first_level) {
     switch (thd.resource_group_ctx()->m_warn) {
       case WARN_RESOURCE_GROUP_UNSUPPORTED: {
         auto res_grp_mgr = resourcegroups::Resource_group_mgr::instance();
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_FEATURE_UNSUPPORTED,
                             ER_THD(thd, ER_FEATURE_UNSUPPORTED),
                             "Resource groups", res_grp_mgr->unsupport_reason());
         break;
       }
       case WARN_RESOURCE_GROUP_UNSUPPORTED_HINT:
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_WARN_UNSUPPORTED_HINT,
                             ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
                             "Subquery or Stored procedure or Trigger");
@@ -3155,7 +3155,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
         pfs_thread_id = PSI_THREAD_CALL(get_current_thread_internal_id)();
 #endif  // HAVE_PSI_THREAD_INTERFACE
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_RESOURCE_GROUP_BIND_FAILED,
                             ER_THD(thd, ER_RESOURCE_GROUP_BIND_FAILED),
                             res_grp_name, pfs_thread_id,
@@ -3165,11 +3165,11 @@ int mysql_execute_command(THD &thd, bool first_level) {
       }
       case WARN_RESOURCE_GROUP_NOT_EXISTS:
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING, ER_RESOURCE_GROUP_NOT_EXISTS,
+            thd, Sql_condition::SL_WARNING, ER_RESOURCE_GROUP_NOT_EXISTS,
             ER_THD(thd, ER_RESOURCE_GROUP_NOT_EXISTS), res_grp_name);
         break;
       case WARN_RESOURCE_GROUP_ACCESS_DENIED:
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_SPECIFIC_ACCESS_DENIED_ERROR,
                             ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED_ERROR),
                             "SUPER OR RESOURCE_GROUP_ADMIN OR "
@@ -3180,7 +3180,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
   }
 
   if (unlikely(thd.get_protocol()->has_client_capability(CLIENT_NO_SCHEMA))) {
-    push_warning(&thd, ER_WARN_DEPRECATED_CLIENT_NO_SCHEMA_OPTION);
+    push_warning(thd, ER_WARN_DEPRECATED_CLIENT_NO_SCHEMA_OPTION);
   }
 
   if (unlikely(thd.slave_thread)) {
@@ -3694,7 +3694,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         goto error;
       }
       if (res == 11)  // GROUP_REPLICATION_STOP_WITH_RECOVERY_TIMEOUT
-        push_warning(&thd, Sql_condition::SL_WARNING,
+        push_warning(thd, Sql_condition::SL_WARNING,
                      ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING,
                      ER_THD(thd, ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING));
 
@@ -4135,7 +4135,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
           if (!(user = get_current_user(thd, tmp_user))) goto error;
           if (specialflag & SPECIAL_NO_RESOLVE &&
               hostname_requires_resolving(user->host.str))
-            push_warning(&thd, Sql_condition::SL_WARNING,
+            push_warning(thd, Sql_condition::SL_WARNING,
                          ER_WARN_HOSTNAME_WONT_WORK,
                          ER_THD(thd, ER_WARN_HOSTNAME_WONT_WORK));
           // Are we trying to change a password of another user
@@ -4156,7 +4156,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       if (first_table) {
         if (lex->dynamic_privileges.elements > 0) {
           if (thd.lex->grant_if_exists) {
-            push_warning_printf(&thd, Sql_condition::SL_WARNING,
+            push_warning_printf(thd, Sql_condition::SL_WARNING,
                                 ER_ILLEGAL_PRIVILEGE_LEVEL,
                                 ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL),
                                 all_tables->table_name);
@@ -4206,7 +4206,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
             }
             if (thd.lex->grant_if_exists) {
               push_warning_printf(
-                  &thd, Sql_condition::SL_WARNING, ER_ILLEGAL_PRIVILEGE_LEVEL,
+                  thd, Sql_condition::SL_WARNING, ER_ILLEGAL_PRIVILEGE_LEVEL,
                   ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL), privs.c_ptr());
             } else {
               my_error(ER_ILLEGAL_PRIVILEGE_LEVEL, MYF(0), privs.c_ptr());
@@ -4425,11 +4425,11 @@ int mysql_execute_command(THD &thd, bool first_level) {
           my_service<SERVICE_TYPE(external_program_execution)> sp_service(
               "external_program_execution", srv_registry);
           if (!sp_service.is_valid())
-            push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+            push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
           else if (lex->sphead->init_external_routine(&sp_service))
             goto error;
         } else {
-          push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+          push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
         }
       } else {
         // Also do this check for SQL and when language service is not
@@ -4462,7 +4462,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
           same name.
         */
         if (udf) {
-          push_warning_printf(&thd, Sql_condition::SL_NOTE,
+          push_warning_printf(thd, Sql_condition::SL_NOTE,
                               ER_WARN_SF_UDF_NAME_COLLISION,
                               ER_THD(thd, ER_WARN_SF_UDF_NAME_COLLISION), name);
         }
@@ -4563,7 +4563,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
 
         if (lex->spname->m_db.str == nullptr) {
           if (lex->drop_if_exists) {
-            push_warning_printf(&thd, Sql_condition::SL_NOTE,
+            push_warning_printf(thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
                                 ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 "FUNCTION (UDF)", lex->spname->m_name.str);
@@ -4605,7 +4605,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
           if (lex->drop_if_exists) {
             res =
                 write_bin_log(thd, true, thd.query().str, thd.query().length);
-            push_warning_printf(&thd, Sql_condition::SL_NOTE,
+            push_warning_printf(thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
                                 ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 SP_COM_STRING(lex), lex->spname->m_qname.str);

@@ -522,7 +522,7 @@ bool my_yyoverflow(short **a, YYSTYPE **b, YYLTYPE **c, ulong *yystacksize);
 void warn_about_deprecated_national(THD &thd) {
   if (native_strcasecmp(national_charset_info->csname, "utf8") == 0 ||
       native_strcasecmp(national_charset_info->csname, "utf8mb3") == 0)
-    push_warning(&thd, ER_DEPRECATED_NATIONAL);
+    push_warning(thd, ER_DEPRECATED_NATIONAL);
 }
 
 void warn_about_deprecated_binary(THD &thd) {
@@ -535,7 +535,7 @@ CHARSET_INFO *warn_on_deprecated_user_defined_collation(
   if (collation_name.length == 0) return nullptr;
   auto *collation = mysqld_collation_get_by_name(collation_name.str);
   if (collation && !(collation->state & MY_CS_COMPILED)) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
                         ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
                         collation->m_coll_name);
@@ -3069,7 +3069,7 @@ source_def:
             }
             if (Lex->mi.heartbeat_period > replica_net_timeout)
             {
-              push_warning(YYTHD, Sql_condition::SL_WARNING,
+              push_warning(*YYTHD, Sql_condition::SL_WARNING,
                            ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
                            ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
             }
@@ -3077,7 +3077,7 @@ source_def:
             {
               if (Lex->mi.heartbeat_period != 0.0)
               {
-                push_warning(YYTHD, Sql_condition::SL_WARNING,
+                push_warning(*YYTHD, Sql_condition::SL_WARNING,
                              ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN,
                              ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN));
                 Lex->mi.heartbeat_period= 0.0;
@@ -7223,7 +7223,7 @@ type:
             }
             if ($3 == UNSIGNED_FLAG)
             {
-              push_warning(YYTHD, Sql_condition::SL_WARNING,
+              push_warning(*YYTHD, Sql_condition::SL_WARNING,
                            ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                            ER_THD(*YYTHD, ER_WARN_DEPRECATED_YEAR_UNSIGNED));
             }
@@ -7451,7 +7451,7 @@ field_option:
         | UNSIGNED_SYM { $$ = UNSIGNED_FLAG; }
         | ZEROFILL_SYM {
             $$ = ZEROFILL_FLAG;
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                          ER_THD(*YYTHD, ER_WARN_DEPRECATED_ZEROFILL));
           }
@@ -11833,7 +11833,7 @@ grouping_operation:
 in_expression_user_variable_assignment:
           '@' ident_or_text SET_VAR expr
           {
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
                          ER_THD(*YYTHD, ER_WARN_DEPRECATED_USER_SET_EXPR));
             $$ = NEW_PTN PTI_variable_aux_set_var(@$, $2, $4);
@@ -12499,7 +12499,7 @@ opt_on_empty_or_error_json_table:
         | on_error on_empty
           {
             push_warning(
-              YYTHD, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+              *YYTHD, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
               ER_THD(*YYTHD, ER_WARN_DEPRECATED_JSON_TABLE_ON_ERROR_ON_EMPTY));
             $$.error = $1;
             $$.empty = $2;
@@ -13672,7 +13672,7 @@ insert_lock_option:
         {
           $$= TL_WRITE_CONCURRENT_DEFAULT;
 
-          push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+          push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
                               ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "INSERT DELAYED", "INSERT");
@@ -13686,7 +13686,7 @@ replace_lock_option:
         {
           $$= TL_WRITE_DEFAULT;
 
-          push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+          push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
                               ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "REPLACE DELAYED", "REPLACE");
@@ -14212,7 +14212,7 @@ show_errors_stmt:
 show_profiles_stmt:
           SHOW PROFILES_SYM
           {
-            push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
+            push_warning_printf(*YYTHD, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_SYNTAX,
                                 ER_THD(*YYTHD, ER_WARN_DEPRECATED_SYNTAX),
                                 "SHOW PROFILES", "Performance Schema");
@@ -16032,7 +16032,7 @@ ident_keywords_unambiguous:
         | FULL
           {
             THD *thd= YYTHD;
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_IDENT,
                                 ER_THD(*thd, ER_WARN_DEPRECATED_IDENT), "FULL");
           }
@@ -17211,7 +17211,7 @@ role_or_privilege:
               /*
                  An explicit request was made for the SUPER priv id
               */
-              push_warning(Lex->thd, Sql_condition::SL_WARNING,
+              push_warning(*Lex->thd, Sql_condition::SL_WARNING,
                            ER_WARN_DEPRECATED_SYNTAX,
                            "The SUPER privilege identifier is deprecated");
             }
@@ -17986,7 +17986,7 @@ query_spec_option:
         | SQL_BIG_RESULT      { $$= SELECT_BIG_RESULT; }
         | SQL_BUFFER_RESULT   { $$= OPTION_BUFFER_RESULT; }
         | SQL_CALC_FOUND_ROWS {
-            push_warning(YYTHD, Sql_condition::SL_WARNING,
+            push_warning(*YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
                          ER_THD(*YYTHD, ER_WARN_DEPRECATED_SQL_CALC_FOUND_ROWS));
             $$= OPTION_FOUND_ROWS;
@@ -18588,7 +18588,7 @@ sf_tail:
                 collisions.
                 If a collision exists, it should not be silenced but fixed.
               */
-              push_warning_printf(thd,
+              push_warning_printf(*thd,
                                   Sql_condition::SL_NOTE,
                                   ER_NATIVE_FCT_NAME_COLLISION,
                                   ER_THD(*thd, ER_NATIVE_FCT_NAME_COLLISION),

@@ -96,7 +96,7 @@ bool Sql_cmd_create_library::execute(THD &thd) {
   my_service<SERVICE_TYPE(external_library_ext)> library_service_ext(
       "external_library_ext", srv_registry);
   if (!library_service.is_valid() || !library_service_ext.is_valid()) {
-    push_warning(&thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
+    push_warning(thd, ER_LANGUAGE_COMPONENT_NOT_AVAILABLE);
   } else if (::check_supported_languages(&library_service, m_language)) {
     return true;
   }
@@ -217,7 +217,7 @@ bool Sql_cmd_drop_library::execute(THD &thd) {
         if (write_bin_log(thd, true, thd.query().str, thd.query().length)) {
           return true;
         }
-        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
+        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
                             ER_THD(thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
                             m_name->m_qname.str);
         my_ok(thd);

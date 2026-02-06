@@ -921,7 +921,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
         */
         if (thd) {
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
+              *thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
               ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
         }
         LogErr(INFORMATION_LEVEL, ER_CANT_STAT_FILE, log_info.log_file_name);
@@ -931,7 +931,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           Other than ENOENT are fatal
         */
         if (thd) {
-          push_warning_printf(thd, Sql_condition::SL_WARNING,
+          push_warning_printf(*thd, Sql_condition::SL_WARNING,
                               ER_BINLOG_PURGE_FATAL_ERR,
                               "a problem with getting info on being purged %s; "
                               "consider examining correspondence "
@@ -951,7 +951,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
                                 need_lock_index))) {
         if (error != LOG_INFO_EOF) {
           if (thd) {
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                 ER_BINLOG_PURGE_FATAL_ERR,
                                 "a problem with deleting %s and "
                                 "reading the binlog index file",
@@ -983,7 +983,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
           if (my_errno() == ENOENT) {
             if (thd) {
               push_warning_printf(
-                  thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
+                  *thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
                   ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
             }
             LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
@@ -991,7 +991,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
             set_my_errno(0);
           } else {
             if (thd) {
-              push_warning_printf(thd, Sql_condition::SL_WARNING,
+              push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                   ER_BINLOG_PURGE_FATAL_ERR,
                                   "a problem with deleting %s; "
                                   "consider examining correspondence "

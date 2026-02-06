@@ -575,7 +575,7 @@ static Sys_var_charptr Sys_pfs_logger(
 */
 static bool performance_schema_show_processlist_update(sys_var *, THD *thd,
                                                        enum_var_type) {
-  push_warning_printf(thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING,
                       ER_WARN_DEPRECATED_WITH_NOTE,
                       ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE),
                       "@@performance_schema_show_processlist",
@@ -1350,7 +1350,7 @@ static bool check_explicit_defaults_for_timestamp(sys_var *self, THD *thd,
   // Deprecation warning if switching OFF explicit_defaults_for_timestamp
   if (thd->variables.explicit_defaults_for_timestamp) {
     if (!var->save_result.ulonglong_value)
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_SYNTAX,
                           ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                           self->name.str);
@@ -1505,7 +1505,7 @@ static bool binlog_format_check(sys_var *self, THD *thd, set_var *var) {
          global_system_variables.binlog_row_value_options != 0) ||
         (!var->is_global_persist() &&
          thd->variables.binlog_row_value_options != 0)) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED,
                           ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED),
                           "binlog_format=STATEMENT", "PARTIAL_JSON");
@@ -1892,7 +1892,7 @@ static bool check_charset_db(sys_var *self, THD *thd, set_var *var) {
 
 static bool update_deprecated(sys_var *self, THD *thd, enum_var_type) {
   push_warning_printf(
-      thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
+      *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
       ER_THD(*thd, ER_WARN_DEPRECATED_SYSVAR_UPDATE), self->name.str);
   return false;
 }
@@ -2452,7 +2452,7 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
 
   if (strlen(var->save_result.string_value.str) < 1) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE,
+        *thd, Sql_condition::SL_WARNING, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE,
         ER_THD(*thd, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE), self->name.str);
   } else if (ret != LOG_ERROR_STACK_SUCCESS) {
     int err_code = 0;
@@ -2468,13 +2468,13 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
         break;
       default:
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_LOG_SERVICE,
+            *thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_LOG_SERVICE,
             ER_THD(*thd, ER_CANT_SET_ERROR_LOG_SERVICE), self->name.str,
             &((char *)var->save_result.string_value.str)[pos]);
         return true;
     }
 
-    push_warning(thd, Sql_condition::SL_NOTE, err_code,
+    push_warning(*thd, Sql_condition::SL_NOTE, err_code,
                  ER_THD_NONCONST(*thd, err_code));
     return false;
   }
@@ -2528,7 +2528,7 @@ static bool fix_log_error_services(sys_var *self [[maybe_unused]], THD *thd,
 
   if (log_builtins_error_stack(pipeline_config, false, &pos) < 0) {
     if (pos < strlen(pipeline_config)) /* purecov: begin inspected */
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_CANT_START_ERROR_LOG_SERVICE,
                           ER_THD(*thd, ER_CANT_START_ERROR_LOG_SERVICE),
                           self->name.str, &((char *)pipeline_config)[pos]);
@@ -2568,7 +2568,7 @@ static bool check_log_error_suppression_list(sys_var *self, THD *thd,
   if ((i = log_builtins_filter_parse_suppression_list(
            var->save_result.string_value.str, false)) < 0) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_SUPPRESSION_LIST,
+        *thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_SUPPRESSION_LIST,
         ER_THD(*thd, ER_CANT_SET_ERROR_SUPPRESSION_LIST), self->name.str,
         &((char *)var->save_result.string_value.str)[-(i + 1)]);
     return true;
@@ -2758,7 +2758,7 @@ static bool check_max_allowed_packet(sys_var *self, THD *thd, set_var *var) {
 
   val = var->save_result.ulonglong_value;
   if (val < (longlong)global_system_variables.net_buffer_length) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
                         ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
@@ -3046,7 +3046,7 @@ static bool check_net_buffer_length(sys_var *self, THD *thd, set_var *var) {
 
   val = var->save_result.ulonglong_value;
   if (val > (longlong)global_system_variables.max_allowed_packet) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
                         ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
@@ -3563,7 +3563,7 @@ static void event_scheduler_restart(THD *thd) {
         opt_event_scheduler should probably be unset when the
         event scheduler shuts down.
       */
-      push_warning_printf(thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING,
                           ER_EVENT_SET_VAR_ERROR,
                           ER_THD(*thd, ER_EVENT_SET_VAR_ERROR), evsched_errcode);
     }
@@ -4296,7 +4296,7 @@ bool Sys_var_gtid_mode::global_update(THD &thd, set_var *var) {
   DBUG_PRINT("info", ("sql_replica_skip_counter=%d", sql_replica_skip_counter));
   if (new_gtid_mode == Gtid_mode::ON && sql_replica_skip_counter > 0) {
     push_warning(
-        &thd, Sql_condition::SL_WARNING,
+        thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
         ER_THD(thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   }
@@ -4590,7 +4590,7 @@ bool Sys_var_enforce_gtid_consistency::global_update(THD &thd, set_var *var) {
         goto err;
       } else {
         push_warning(
-            &thd, Sql_condition::SL_WARNING,
+            thd, Sql_condition::SL_WARNING,
             ER_ENFORCE_GTID_CONSISTENCY_WARN_WITH_ONGOING_GTID_VIOLATING_TX,
             ER_THD(
                 thd,
@@ -4672,7 +4672,7 @@ static void check_sub_modes_of_strict_mode(sql_mode_t &sql_mode, THD *thd) {
       ((new_strict_submodes_set != new_strict_submodes) ||
        (strict_modes_set == 0))) {
     if (thd)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_SQL_MODE_MERGED,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_SQL_MODE_MERGED,
                    ER_THD(*thd, ER_SQL_MODE_MERGED));
     else
       LogErr(WARNING_LEVEL, ER_SQL_MODE_MERGED_WITH_STRICT_MODE);
@@ -4717,7 +4717,7 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
              SBR-invoked trigger calls).
       */
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_REMOVED_SQL_MODE,
+          *thd, Sql_condition::SL_WARNING, ER_WARN_REMOVED_SQL_MODE,
           ER_THD(*thd, ER_WARN_REMOVED_SQL_MODE),
           static_cast<uint>(candidate_mode & ~MODE_ALLOWED_MASK));
       // ignore obsolete mode flags in case this is an old mysqlbinlog:
@@ -4731,7 +4731,7 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
 
   if (candidate_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SQLMODE,
+        *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SQLMODE,
         ER_THD(*thd, ER_WARN_DEPRECATED_SQLMODE), "PAD_CHAR_TO_FULL_LENGTH");
   }
 
@@ -6133,7 +6133,7 @@ static bool fix_replica_net_timeout(sys_var *, THD *thd, enum_var_type) {
                ("replica_net_timeout=%u mi->heartbeat_period=%.3f",
                 replica_net_timeout, (mi ? mi->heartbeat_period : 0.0)));
     if (mi != nullptr && replica_net_timeout < mi->heartbeat_period)
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(*thd, Sql_condition::SL_WARNING,
                    ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
                    ER_THD(*thd, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
   }
@@ -6338,7 +6338,7 @@ static bool check_locale(sys_var *self, THD *thd, set_var *var) {
   if (!locale->errmsgs->is_loaded()) {
     mysql_mutex_lock(&LOCK_error_messages);
     if (!locale->errmsgs->is_loaded() && locale->errmsgs->read_texts()) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                           "Can't process error message file for locale '%s'",
                           locale->name);
       mysql_mutex_unlock(&LOCK_error_messages);
@@ -6453,20 +6453,20 @@ static bool check_pseudo_replica_mode(sys_var *self, THD *thd, set_var *var) {
     } else if (previous_val && val)
       goto ineffective;
     else if (!previous_val && val)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                    "'pseudo_replica_mode' is already ON.");
   } else {
     if (!previous_val && !val)
       goto ineffective;
     else if (previous_val && !val)
-      push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                    "Replica applier execution mode not active, "
                    "statement ineffective.");
   }
   goto end;
 
 ineffective:
-  push_warning(thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
+  push_warning(*thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
                "'pseudo_replica_mode' change was ineffective.");
 
 end:
@@ -6969,13 +6969,13 @@ static bool check_binlog_row_value_options(sys_var *self, THD *thd,
       switch (code) {
         case ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED:
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, code,
+              *thd, Sql_condition::SL_WARNING, code,
               ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED), msg,
               "PARTIAL_JSON");
           break;
         case ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES:
           push_warning_printf(
-              thd, Sql_condition::SL_WARNING, code,
+              *thd, Sql_condition::SL_WARNING, code,
               ER_THD(*thd,
                      ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
               msg, "PARTIAL_JSON");
@@ -7628,12 +7628,12 @@ bool restrict_fk_on_non_standard_key_check(sys_var *self, THD *thd,
                                            set_var *setv) {
   if (setv->save_result.ulonglong_value == 0)
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_WITH_NOTE,
+        *thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_WITH_NOTE,
         ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE), self->name.str,
         "Foreign key referring to non-unique or partial keys "
         "is unsafe and may break replication.");
   else
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                         ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         self->name.str);

@@ -707,7 +707,7 @@ void innobase_discard_table(THD *thd, dict_table_t *table) {
   char errstr[ERROR_STR_LENGTH];
   if (dict_stats_drop_table(table->name.m_name, errstr, sizeof(errstr)) !=
       DB_SUCCESS) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                         "Deleting persistent statistics"
                         " for table '%s' in"
                         " InnoDB failed: %s",
@@ -5744,7 +5744,7 @@ bool ha_innobase::prepare_inplace_alter_table_impl(
           dict_table_get_index_on_name(indexed_table, key->name);
 
       if (!index) {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             HA_ERR_WRONG_INDEX,
                             "InnoDB could not find key"
                             " with name %s",
@@ -5973,7 +5973,7 @@ bool ha_innobase::prepare_inplace_alter_table_impl(
       add_fts_doc_id = true;
       add_fts_doc_id_idx = true;
 
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_WRONG_INDEX,
                           "InnoDB rebuilding table to add"
                           " column " FTS_DOC_ID_COL_NAME);
@@ -6817,7 +6817,7 @@ after the changes to data dictionary tables were committed.
     the user that the foreign key has loaded with mis-matched
     charset */
     if (err == DB_SUCCESS) {
-      push_warning_printf(user_thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+      push_warning_printf(*user_thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                           "Foreign key constraints for table '%s'"
                           " are loaded with charset check off",
                           user_table->name.m_name);
@@ -7338,7 +7338,7 @@ static void alter_stats_norebuild(Alter_inplace_info *ha_alter_info,
 
     if (dict_stats_drop_index(ctx->new_table->name.m_name, key->name, errstr,
                               sizeof errstr) != DB_SUCCESS) {
-      push_warning(thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
+      push_warning(*thd, Sql_condition::SL_WARNING, ER_LOCK_WAIT_TIMEOUT,
                    errstr);
     }
   }
@@ -7351,7 +7351,7 @@ static void alter_stats_norebuild(Alter_inplace_info *ha_alter_info,
                                   pair->new_key->name);
 
     if (err != DB_SUCCESS) {
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ERROR_ON_RENAME,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ERROR_ON_RENAME,
                           "Error renaming an index of table '%s'"
                           " from '%s' to '%s' in InnoDB persistent"
                           " statistics storage: %s",
@@ -7402,7 +7402,7 @@ void alter_stats_rebuild(dict_table_t *table, const char *table_name,
                   table->ibd_file_missing = ibd_file_missing_orig;);
 
   if (ret != DB_SUCCESS) {
-    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ALTER_INFO,
                         "Error updating stats for table '%s'"
                         " after table rebuild: %s",
                         table_name, ut_strerr(ret));
@@ -7753,7 +7753,7 @@ rollback_trx:
         kill and restart the server,
         but the *.frm file has not
         been replaced yet. */
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             ER_ALTER_INFO,
                             "InnoDB: Could not add foreign"
                             " key constraints.");
@@ -7887,7 +7887,7 @@ rollback_trx:
 
       if (dict_stats_drop_table(ctx->new_table->name.m_name, errstr,
                                 sizeof(errstr)) != DB_SUCCESS) {
-        push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                             ER_ALTER_INFO,
                             "Deleting persistent statistics"
                             " for rebuilt table '%s' in"

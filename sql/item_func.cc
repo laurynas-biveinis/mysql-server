@@ -755,7 +755,7 @@ void Item_func::raise_temporal_overflow(const char *type_name) {
   print(&thd, &str, QT_NO_DATA_EXPANSION);
   str.append('\0');
   push_warning_printf(
-      &thd, Sql_condition::SL_WARNING, ER_TEMPORAL_FUNCTION_OVERFLOW,
+      thd, Sql_condition::SL_WARNING, ER_TEMPORAL_FUNCTION_OVERFLOW,
       ER_THD(thd, ER_TEMPORAL_FUNCTION_OVERFLOW), type_name, str.ptr());
   if (!thd.is_error()) {
     null_value = true;
@@ -913,14 +913,14 @@ void Item_func_numhybrid::fix_num_length_and_dec() {}
 void Item_func::signal_divide_by_null() {
   auto &thd = *current_thd;
   if (thd.variables.sql_mode & MODE_ERROR_FOR_DIVISION_BY_ZERO)
-    push_warning(&thd, Sql_condition::SL_WARNING, ER_DIVISION_BY_ZERO,
+    push_warning(thd, Sql_condition::SL_WARNING, ER_DIVISION_BY_ZERO,
                  ER_THD(thd, ER_DIVISION_BY_ZERO));
   null_value = true;
 }
 
 void Item_func::signal_invalid_argument_for_log() {
   auto &thd = *current_thd;
-  push_warning(&thd, Sql_condition::SL_WARNING,
+  push_warning(thd, Sql_condition::SL_WARNING,
                ER_INVALID_ARGUMENT_FOR_LOGARITHM,
                ER_THD(thd, ER_INVALID_ARGUMENT_FOR_LOGARITHM));
   null_value = true;
@@ -1682,7 +1682,7 @@ void unsupported_json_comparison(size_t arg_count, Item **args,
   for (size_t i = 0; i < arg_count; ++i) {
     if (args[i]->result_type() == STRING_RESULT &&
         args[i]->data_type() == MYSQL_TYPE_JSON) {
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_NOT_SUPPORTED_YET,
                           ER_THD(*current_thd, ER_NOT_SUPPORTED_YET), msg);
       break;
@@ -2080,7 +2080,7 @@ my_decimal *Item_typecast_decimal::val_decimal(my_decimal *dec) {
 
 err:
   push_warning_printf(
-      current_thd, Sql_condition::SL_WARNING, ER_WARN_DATA_OUT_OF_RANGE,
+      *current_thd, Sql_condition::SL_WARNING, ER_WARN_DATA_OUT_OF_RANGE,
       ER_THD(*current_thd, ER_WARN_DATA_OUT_OF_RANGE), item_name.ptr(), 1L);
   return dec;
 }
@@ -5311,7 +5311,7 @@ longlong Item_source_pos_wait::val_int() {
     if (thd.is_strict_mode()) {
       my_error(ER_WRONG_ARGUMENTS, MYF(0), "SOURCE_POS_WAIT.");
     } else {
-      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                           ER_THD(thd, ER_WRONG_ARGUMENTS), "SOURCE_POS_WAIT.");
       null_value = true;
     }
@@ -5929,7 +5929,7 @@ longlong Item_func_benchmark::val_int() {
     if (!args[0]->null_value) {
       char errbuff[22];
       llstr(static_cast<longlong>(loop_count), errbuff);
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WRONG_VALUE_FOR_TYPE,
                           ER_THD(thd, ER_WRONG_VALUE_FOR_TYPE), "count",
                           errbuff, "benchmark");
@@ -6056,7 +6056,7 @@ longlong Item_func_sleep::val_int() {
       my_error(ER_WRONG_ARGUMENTS, MYF(0), "sleep.");
       return 0;
     } else
-      push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
+      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WRONG_ARGUMENTS,
                           ER_THD(thd, ER_WRONG_ARGUMENTS), "sleep.");
   }
   /*
@@ -8604,7 +8604,7 @@ bool Item_func_found_rows::do_itemize(Parse_context *pc, Item **res) {
   if (super::do_itemize(pc, res)) return true;
   pc->thd->lex->set_stmt_unsafe(LEX::BINLOG_STMT_UNSAFE_SYSTEM_FUNCTION);
   pc->thd->lex->safe_to_cache_query = false;
-  push_warning(current_thd, Sql_condition::SL_WARNING,
+  push_warning(*current_thd, Sql_condition::SL_WARNING,
                ER_WARN_DEPRECATED_SYNTAX,
                ER_THD(*current_thd, ER_WARN_DEPRECATED_FOUND_ROWS));
   return false;
@@ -10314,7 +10314,7 @@ longlong Item_func_internal_is_mandatory_role::val_int() {
   bool is_mandatory{false};
   if (is_mandatory_role(lex_user, lex_host, &is_mandatory)) {
     push_warning_printf(
-        current_thd, Sql_condition::SL_WARNING,
+        *current_thd, Sql_condition::SL_WARNING,
         ER_FAILED_TO_DETERMINE_IF_ROLE_IS_MANDATORY,
         ER_THD(*current_thd, ER_FAILED_TO_DETERMINE_IF_ROLE_IS_MANDATORY),
         lex_user.str, lex_host.str);

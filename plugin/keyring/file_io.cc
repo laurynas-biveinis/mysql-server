@@ -146,7 +146,7 @@ int File_io::fstat(File file, MY_STAT *stat_area, myf myFlags) {
                   << " was not removed. OS returned this error: "
                   << strerror(errno);
     if (current_thd != nullptr && is_super_user())
-      push_warning(current_thd, Sql_condition::SL_WARNING, errno,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, errno,
                    error_message.str().c_str());
     logger->log(ERROR_LEVEL, ER_KEYRING_FAILED_TO_GET_FILE_STAT,
                 my_filename(file), my_filename(file), strerror(errno));
@@ -160,7 +160,7 @@ bool File_io::remove(const char *filename, myf myFlags) {
     error_message << "Could not remove file " << filename
                   << " OS retuned this error: " << strerror(errno);
     if (current_thd != nullptr && is_super_user())
-      push_warning(current_thd, Sql_condition::SL_WARNING, errno,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, errno,
                    error_message.str().c_str());
     logger->log(ERROR_LEVEL, ER_KEYRING_FAILED_TO_REMOVE_FILE, filename,
                 strerror(errno));
@@ -195,7 +195,7 @@ bool File_io::truncate(File file, myf myFlags) {
     error_message << "Could not truncate file " << my_filename(file)
                   << ". OS retuned this error: " << strerror(errno);
     if (current_thd != nullptr && is_super_user())
-      push_warning(current_thd, Sql_condition::SL_WARNING, errno,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, errno,
                    error_message.str().c_str());
     logger->log(ERROR_LEVEL, ER_KEYRING_FAILED_TO_TRUNCATE_FILE,
                 my_filename(file), strerror(errno));
@@ -215,7 +215,7 @@ void File_io::my_warning(int nr, ...) {
     std::stringstream error_message;
     error_message << "Unknown error " << nr;
     if (current_thd != nullptr && is_super_user())
-      push_warning(current_thd, Sql_condition::SL_WARNING, nr,
+      push_warning(*current_thd, Sql_condition::SL_WARNING, nr,
                    error_message.str().c_str());
     logger->log(ERROR_LEVEL, ER_KEYRING_UNKNOWN_ERROR, nr);
   } else {
@@ -225,7 +225,7 @@ void File_io::my_warning(int nr, ...) {
     vsnprintf(warning, sizeof(warning), format, args);
     va_end(args);
     if (current_thd != nullptr && is_super_user())
-      push_warning(current_thd, Sql_condition::SL_WARNING, nr, warning);
+      push_warning(*current_thd, Sql_condition::SL_WARNING, nr, warning);
     logger->log(ERROR_LEVEL, ER_KEYRING_FILE_IO_ERROR, warning);
   }
 }

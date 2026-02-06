@@ -2508,7 +2508,7 @@ int ha_start_consistent_snapshot(THD &thd) {
     exist:
   */
   if (warn)
-    push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+    push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                  "This MySQL server does not support any "
                  "consistent-read capable storage engine");
   return 0;

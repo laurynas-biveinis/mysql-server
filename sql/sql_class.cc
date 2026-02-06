@@ -1979,7 +1979,7 @@ bool THD::convert_string(LEX_STRING *to, const CHARSET_INFO *to_cs,
                from_cs->csname, to_cs->csname);
       return true;
     } else {
-      push_warning_printf(this, Sql_condition::SL_WARNING,
+      push_warning_printf(*this, Sql_condition::SL_WARNING,
                           ER_INVALID_CHARACTER_STRING,
                           ER_THD(*this, ER_CANNOT_CONVERT_STRING),
                           printable_buff, from_cs->csname, to_cs->csname);

@@ -4203,7 +4203,7 @@ class THD : public MDL_context_owner,
   friend class Sql_cmd_common_signal;
   friend class Sql_cmd_signal;
   friend class Sql_cmd_resignal;
-  friend void push_warning(THD *thd,
+  friend void push_warning(THD &thd,
                            Sql_condition::enum_severity_level severity,
                            uint code, const char *message_text);
   friend void my_message_sql(uint, const char *, myf);

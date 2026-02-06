@@ -285,7 +285,7 @@ bool Sql_cmd_load_table::check_bulk_load_parameters(THD &thd) {
 
   if (!escaped->is_ascii() || !enclosed->is_ascii() ||
       !field_term->is_ascii() || !line_term->is_ascii()) {
-    push_warning(&thd, Sql_condition::SL_WARNING,
+    push_warning(thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
                  ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
@@ -869,7 +869,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
   if (!escaped->is_ascii() || !enclosed->is_ascii() ||
       !field_term->is_ascii() || !m_exchange.line.line_term->is_ascii() ||
       !m_exchange.line.line_start->is_ascii()) {
-    push_warning(&thd, Sql_condition::SL_WARNING,
+    push_warning(thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
                  ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
@@ -1461,7 +1461,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
 
       if (pos == read_info.row_end) {
         thd.num_truncated_fields++; /* Not enough fields */
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_WARN_TOO_FEW_RECORDS,
                             ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                             thd.get_stmt_da()->current_row_for_condition());
@@ -1485,7 +1485,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
     }
     if (pos != read_info.row_end) {
       thd.num_truncated_fields++; /* Too long row */
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
@@ -1531,7 +1531,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
       break;
     if (read_info.line_truncated) {
       thd.num_truncated_fields++; /* Too long row */
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
@@ -1708,7 +1708,7 @@ bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
             num_truncated_fields in the end?)
           */
           thd.num_truncated_fields++;
-          push_warning_printf(&thd, Sql_condition::SL_WARNING,
+          push_warning_printf(thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
                               ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                               thd.get_stmt_da()->current_row_for_condition());
@@ -1780,7 +1780,7 @@ bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
       break;
     if (read_info.line_truncated) {
       thd.num_truncated_fields++; /* Too long row */
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
                           ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
@@ -1921,7 +1921,7 @@ bool Sql_cmd_load_table::read_xml_field(THD &thd, COPY_INFO &info,
             num_truncated_fields in the end?)
           */
           thd.num_truncated_fields++;
-          push_warning_printf(&thd, Sql_condition::SL_WARNING,
+          push_warning_printf(thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
                               ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                               thd.get_stmt_da()->current_row_for_condition());

@@ -689,7 +689,7 @@ void Trigger::print_upgrade_warning(THD &thd) {
   if (!is_created_timestamp_null()) return;
 
   push_warning_printf(
-      &thd, Sql_condition::SL_WARNING, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED,
+      thd, Sql_condition::SL_WARNING, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED,
       ER_THD(thd, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED), get_db_name().str,
       get_subject_table_name().str, get_trigger_name().str);
 }

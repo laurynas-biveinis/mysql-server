@@ -243,7 +243,7 @@ View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
   /* Throw a warning if there is NULL cs name. */
 
   if (!view->view_client_cs_name.str || !view->view_connection_cl_name.str) {
-    push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_VIEW_NO_CREATION_CTX,
+    push_warning_printf(thd, Sql_condition::SL_NOTE, ER_VIEW_NO_CREATION_CTX,
                         ER_THD(thd, ER_VIEW_NO_CREATION_CTX), view->db,
                         view->table_name);
 
@@ -271,7 +271,7 @@ View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
            view->view_connection_cl_name.str);
 
     push_warning_printf(
-        &thd, Sql_condition::SL_NOTE, ER_VIEW_INVALID_CREATION_CTX,
+        thd, Sql_condition::SL_NOTE, ER_VIEW_INVALID_CREATION_CTX,
         ER_THD(thd, ER_VIEW_INVALID_CREATION_CTX), view->db, view->table_name);
   }
 
@@ -1333,7 +1333,7 @@ static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
     LogErr(ERROR_LEVEL, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
                         ER_THD(thd, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
@@ -1344,7 +1344,7 @@ static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
     LogErr(ERROR_LEVEL, ER_TABLE_INCOMPATIBLE_YEAR_FIELD,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
                         ER_THD(thd, ER_TABLE_INCOMPATIBLE_YEAR_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
@@ -2184,7 +2184,7 @@ static int open_binary_frm(THD &thd, TABLE_SHARE *share,
             key_part->length = (uint16)field->key_length();
             LogErr(ERROR_LEVEL, ER_TABLE_WRONG_KEY_DEFINITION,
                    share->table_name.str, share->table_name.str);
-            push_warning_printf(&thd, Sql_condition::SL_WARNING,
+            push_warning_printf(thd, Sql_condition::SL_WARNING,
                                 ER_CRASHED_ON_USAGE,
                                 "Found wrong key definition in %s; "
                                 "Please do \"ALTER TABLE `%s` FORCE\" to fix "
@@ -4983,7 +4983,7 @@ bool Table_ref::prepare_view_security_context(THD &thd) {
                     definer.host.str, thd.db().str)) {
       if ((thd.lex->sql_command == SQLCOM_SHOW_CREATE) ||
           (thd.lex->sql_command == SQLCOM_SHOW_FIELDS)) {
-        push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
+        push_warning_printf(thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
                             ER_THD(thd, ER_NO_SUCH_USER), definer.user.str,
                             definer.host.str);
       } else {
@@ -6724,7 +6724,7 @@ int Table_ref::fetch_number_of_rows(ha_rows fallback_estimate) {
 
     DBUG_EXECUTE_IF("print_records_per_key", {
       for (uint nr = 0; nr < table->s->keys; nr++) {
-        push_warning_printf(table->in_use, Sql_condition::SL_NOTE,
+        push_warning_printf(*table->in_use, Sql_condition::SL_NOTE,
                             HA_ERR_GENERIC, "print_records_per_key: %s",
                             str_records_per_key(table, nr).c_str());
       }
@@ -7808,7 +7808,7 @@ static void warn_user_trimmed(THD &thd, LEX_STRING *user_arg,
   account.append('@');
   append_query_string(&thd, system_charset_info, &host, &account);
   account.append(static_cast<char>(0));
-  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
+  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
                       ER_THD(thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
                       account.ptr());
 }

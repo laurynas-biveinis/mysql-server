@@ -396,7 +396,7 @@ bool Item_singlerow_subselect::fix_fields(THD &thd, Item **ref) {
     if (thd.lex->is_explain()) {
       char warn_buff[MYSQL_ERRMSG_SIZE];
       sprintf(warn_buff, ER_THD(thd, ER_SELECT_REDUCED), inner->select_number);
-      push_warning(&thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
+      push_warning(thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
     }
     // Allow field to be used for name lookup in this query block
     if (item_name.is_set()) {
@@ -2758,7 +2758,7 @@ bool Item_in_subselect::quantified_comp_transformer(THD *thd,
     if (thd->lex->is_explain()) {
       char warn_buff[MYSQL_ERRMSG_SIZE];
       sprintf(warn_buff, ER_THD(*thd, ER_SELECT_REDUCED), inner->select_number);
-      push_warning(thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
+      push_warning(*thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
     }
     query_expr()->exclude_level();
 

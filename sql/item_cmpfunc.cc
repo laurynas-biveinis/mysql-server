@@ -798,7 +798,7 @@ bool Item_bool_func2::resolve_type(THD &thd) {
   if (marker == MARKER_IMPLICIT_NE_ZERO) {  // Results may surprise
     if (args[1]->result_type() == STRING_RESULT &&
         args[1]->data_type() == MYSQL_TYPE_JSON)
-      push_warning(&thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_IMPLICIT_COMPARISON_FOR_JSON,
                    ER_THD(thd, ER_IMPLICIT_COMPARISON_FOR_JSON));
   }
@@ -5656,7 +5656,7 @@ bool Item_func_in::resolve_type(THD &thd) {
               !json_row_warning_printed) {
             json_row_warning_printed = true;
             push_warning_printf(
-                current_thd, Sql_condition::SL_WARNING, ER_NOT_SUPPORTED_YET,
+                *current_thd, Sql_condition::SL_WARNING, ER_NOT_SUPPORTED_YET,
                 ER_THD(*current_thd, ER_NOT_SUPPORTED_YET),
                 "comparison of JSON within a ROW in the IN operator");
           }

@@ -874,7 +874,7 @@ bool make_truncated_value_warning(THD &thd,
       cs->cset->snprintf(cs, warn_buff, sizeof(warn_buff),
                          ER_THD(thd, ER_WRONG_VALUE), type_str, val.ptr());
   }
-  push_warning(&thd, level, ER_TRUNCATED_WRONG_VALUE, warn_buff);
+  push_warning(thd, level, ER_TRUNCATED_WRONG_VALUE, warn_buff);
 
   // strict mode can convert warning to error. Check for error while returning.
   return thd.is_error();
@@ -901,7 +901,7 @@ bool date_add_interval_with_warn(THD &thd, MYSQL_TIME *ltime,
  */
 void propagate_datetime_overflow_helper(THD &thd, int *warnings) {
   if (warnings && (*warnings & MYSQL_TIME_WARN_DATETIME_OVERFLOW) != 0) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_DATETIME_FUNCTION_OVERFLOW,
                         ER_THD(thd, ER_DATETIME_FUNCTION_OVERFLOW), "datetime");
     *warnings &= ~(MYSQL_TIME_WARN_DATETIME_OVERFLOW);

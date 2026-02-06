@@ -523,7 +523,7 @@ static bool extract_date_time(const Date_time_format *format, const char *val,
 err:
   char buff[128];
   strmake(buff, val_begin, min<size_t>(length, sizeof(buff) - 1));
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
                       ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                       date_time_type, buff, "str_to_date");
@@ -1863,7 +1863,7 @@ longlong Item_typecast_year::val_int() {
       // extracted by val_str.
       if (error != 0) {
         const ErrConvString err(string_value);
-        push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                             ER_WRONG_VALUE, ER_THD(*current_thd, ER_WRONG_VALUE),
                             "YEAR", err.ptr());
         null_value = true;
@@ -1872,7 +1872,7 @@ longlong Item_typecast_year::val_int() {
       if (end_of_number != end_of_string) {
         const ErrConvString err(string_value);
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+            thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
             ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
       }
     }
@@ -1887,7 +1887,7 @@ longlong Item_typecast_year::val_int() {
   if (value > 2155 || (value < 1901 && (value != 0))) {
     const ErrConvString err(value);
     push_warning_printf(
-        &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
+        thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
         ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
     null_value = true;
     return 0;
@@ -3999,7 +3999,7 @@ bool Item_func_str_to_date::eval_datetime(Datetime_val *dt,
   if (date_should_be_null(data_type(), *dt, flags)) {
     char buff[128];
     strmake(buff, val->ptr(), min<size_t>(val->length(), sizeof(buff) - 1));
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_WRONG_VALUE_FOR_TYPE,
                         ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                         "datetime", buff, "str_to_date");

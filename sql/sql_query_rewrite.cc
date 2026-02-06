@@ -45,7 +45,7 @@ static void raise_query_rewritten_note(THD &thd, const char *original_query,
   constexpr Sql_condition::enum_severity_level sl = Sql_condition::SL_NOTE;
   const char *const message =
       "Query '%s' rewritten to '%s' by a query rewrite plugin";
-  push_warning_printf(&thd, sl, ER_UNKNOWN_ERROR, message, original_query,
+  push_warning_printf(thd, sl, ER_UNKNOWN_ERROR, message, original_query,
                       rewritten_query);
 }
 

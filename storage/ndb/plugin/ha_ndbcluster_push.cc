@@ -53,7 +53,7 @@
 #define EXPLAIN_NO_PUSH(msgfmt, ...)                                   \
   do {                                                                 \
     if (unlikely(current_thd->lex->is_explain())) {                    \
-      push_warning_printf(current_thd, Sql_condition::SL_NOTE, ER_YES, \
+      push_warning_printf(*current_thd, Sql_condition::SL_NOTE, ER_YES, \
                           (msgfmt), __VA_ARGS__);                      \
     }                                                                  \
   } while (0)

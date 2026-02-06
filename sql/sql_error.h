@@ -719,7 +719,7 @@ class Diagnostics_area {
 
 ///////////////////////////////////////////////////////////////////////////
 
-void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning(THD &thd, Sql_condition::enum_severity_level severity,
                   uint code, const char *message_text);
 
 /**
@@ -729,7 +729,7 @@ void push_warning(THD *thd, Sql_condition::enum_severity_level severity,
   @param thd The session to send the warning to.
   @param code The warning number.
 */
-void push_warning(THD *thd, uint code);
+void push_warning(THD &thd, uint code);
 
 /*
   Note that this MY_ATTRIBUTE check cannot detect number/type mismatch
@@ -737,16 +737,17 @@ void push_warning(THD *thd, uint code);
   It can however detect if push_warning_printf() is used without any
   printf arguments. In such cases, use push_warning() instead.
 */
-void push_warning_printf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_printf(THD &thd, Sql_condition::enum_severity_level severity,
                          uint code, const char *format, ...)
     MY_ATTRIBUTE((format(printf, 4, 5)));
 
 /*
   @see push_warning_printf
 */
-void push_warning_vprintf(THD *thd, Sql_condition::enum_severity_level severity,
+void push_warning_vprintf(THD &thd, Sql_condition::enum_severity_level severity,
                           uint code, const char *format, va_list args)
     MY_ATTRIBUTE((format(printf, 4, 0)));
+
 
 /**
   Generates a warning that a feature is deprecated.

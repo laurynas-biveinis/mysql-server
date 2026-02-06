@@ -909,7 +909,7 @@ std::string push_view_warning_or_error(THD &thd, const char *db,
     my_error(ER_VIEW_INVALID, MYF(0), db, view_name);
   else
     // Push invalid view warning.
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
                         ER_THD(thd, ER_VIEW_INVALID), db, view_name);
 
   /*

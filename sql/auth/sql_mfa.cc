@@ -348,7 +348,7 @@ bool Multi_factor_auth_list::validate_against_authentication_policy(
 error:
   if (policy_priv_exist) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
+        *thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
         ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
     return false;
   }

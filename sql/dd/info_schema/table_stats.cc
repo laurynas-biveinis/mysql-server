@@ -650,7 +650,7 @@ ulonglong Table_statistics::read_stat_from_SE(
      */
     if (!(thd.get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
         !(thd.get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
-      push_warning(&thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    thd.get_stmt_da()->mysql_errno(),
                    thd.get_stmt_da()->message_text());
 
@@ -765,7 +765,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
       */
       if (!(thd.get_stmt_da()->mysql_errno() == ER_NO_SUCH_TABLE) &&
           !(thd.get_stmt_da()->mysql_errno() == ER_WRONG_OBJECT))
-        push_warning(&thd, Sql_condition::SL_WARNING,
+        push_warning(thd, Sql_condition::SL_WARNING,
                      thd.get_stmt_da()->mysql_errno(),
                      thd.get_stmt_da()->message_text());
 
@@ -814,7 +814,7 @@ ulonglong Table_statistics::read_stat_by_open_table(
 
     if (error) {
       if (thd.is_error()) {
-        push_warning(&thd, Sql_condition::SL_WARNING,
+        push_warning(thd, Sql_condition::SL_WARNING,
                      thd.get_stmt_da()->mysql_errno(),
                      thd.get_stmt_da()->message_text());
 

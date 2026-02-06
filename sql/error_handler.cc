@@ -297,7 +297,7 @@ static bool report_error(THD &thd, int error_code,
       return true;
     }
     case Sql_condition::SL_WARNING: {
-      push_warning_printf(&thd, level, error_code,
+      push_warning_printf(thd, level, error_code,
                           ER_THD_NONCONST(thd, error_code), args...);
       return true;
     }
@@ -317,7 +317,7 @@ static bool report_error(THD &thd, int error_code,
       return true;
     }
     case Sql_condition::SL_WARNING: {
-      push_warning(&thd, level, error_code, ER_THD_NONCONST(thd, error_code));
+      push_warning(thd, level, error_code, ER_THD_NONCONST(thd, error_code));
       return true;
     }
     default: {
@@ -346,7 +346,7 @@ bool Functional_index_error_handler::handle_condition(
     }
     case WARN_DATA_TRUNCATED: {
       push_warning_printf(
-          &m_thd, *level, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX,
+          m_thd, *level, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX,
           ER_THD(m_thd, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX),
           m_functional_index_name.c_str(),
           m_thd.get_stmt_da()->current_row_for_condition());

@@ -412,7 +412,7 @@ bool Grant_validator::validate_dynamic_privileges() {
         std::string s(priv->str, priv->length);
         if (is_dynamic_privilege_deprecated(s))
           push_warning_printf(
-              &m_thd, Sql_condition::SL_WARNING,
+              m_thd, Sql_condition::SL_WARNING,
               ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT,
               ER_THD(m_thd, ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT),
               s.c_str());
@@ -2613,12 +2613,12 @@ bool report_missing_user_grant_message(THD &thd, bool user_exists,
                                        const char *user, const char *host,
                                        const char *object_name, int err_code) {
   if (!user_exists && thd.lex->ignore_unknown_user) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
                         ER_THD(thd, ER_USER_DOES_NOT_EXIST), user);
     return false;
   }
   if (user_exists && thd.lex->grant_if_exists) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, err_code,
                         ER_THD_NONCONST(thd, err_code), user, host,
                         object_name);
     return false;
@@ -3167,7 +3167,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
         authid.auth_str(&out);
         /* role being revoked is set as mandatory */
         if (thd.lex->grant_if_exists) {
-          push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_MANDATORY_ROLE,
+          push_warning_printf(thd, Sql_condition::SL_WARNING, ER_MANDATORY_ROLE,
                               ER_THD(thd, ER_MANDATORY_ROLE), out.c_str());
         } else {
           my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
@@ -3201,7 +3201,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
           /* role being revoked does not exists */
           if (thd.lex->grant_if_exists) {
             push_warning_printf(
-                &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_AUTHID,
+                thd, Sql_condition::SL_WARNING, ER_UNKNOWN_AUTHID,
                 ER_THD(thd, ER_UNKNOWN_AUTHID), role->user.str, role->host.str);
             continue;
           } else {
@@ -3551,7 +3551,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
         if (thd.lex->ignore_unknown_user &&
             thd.lex->sql_command == SQLCOM_REVOKE) {
           push_warning_printf(
-              &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+              thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
               ER_THD(thd, ER_USER_DOES_NOT_EXIST), user->user.str);
           continue;
         }
@@ -4786,7 +4786,7 @@ void get_privilege_access_maps(
         if (rindex == g_authid_to_vertex->end()) {
           THD *thd = current_thd;
           if (thd) {
-            push_warning_printf(thd, Sql_condition::SL_WARNING,
+            push_warning_printf(*thd, Sql_condition::SL_WARNING,
                                 ER_UNKNOWN_AUTHID,
                                 "Illegal role %s@%s was ignored.",
                                 rid.user().c_str(), rid.host().c_str());
@@ -5236,7 +5236,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
       if (acl_user == nullptr) {
         if (thd.lex->ignore_unknown_user)
           push_warning_printf(
-              &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
+              thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
               ER_THD(thd, ER_USER_DOES_NOT_EXIST), lex_user->user.str);
         else {
           result = true;
@@ -7122,7 +7122,7 @@ bool revoke_dynamic_privilege(const LEX_CSTRING &str_priv,
       }
     } else {
       push_warning_printf(
-          current_thd, Sql_condition::SL_WARNING,
+          *current_thd, Sql_condition::SL_WARNING,
           ER_WARN_DA_PRIVILEGE_NOT_REGISTERED,
           ER_THD(*current_thd, ER_WARN_DA_PRIVILEGE_NOT_REGISTERED),
           str_priv.str);
@@ -7675,7 +7675,7 @@ bool check_valid_definer(THD &thd, LEX_USER *definer) {
                "SUPER or ALLOW_NONEXISTENT_DEFINER");
       return true;
     } else
-      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
+      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
                           ER_THD(thd, ER_NO_SUCH_USER), definer->user.str,
                           definer->host.str);
   }

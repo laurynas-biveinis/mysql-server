@@ -78,7 +78,7 @@ void JsonCoercionWarnHandler::operator()(const char *target_type,
    One argument is no longer used (the empty string), but kept to avoid
    changing error message format.
   */
-  push_warning_printf(current_thd, Sql_condition::SL_WARNING, error_code,
+  push_warning_printf(*current_thd, Sql_condition::SL_WARNING, error_code,
                       ER_THD_NONCONST(*current_thd, error_code), target_type, "",
                       m_msgnam,
                       current_thd->get_stmt_da()->current_row_for_condition());

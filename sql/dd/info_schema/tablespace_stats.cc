@@ -258,7 +258,7 @@ bool Tablespace_statistics::read_stat_from_SE(THD &thd,
   }
 
   if (thd.is_error()) {
-    push_warning(&thd, Sql_condition::SL_WARNING,
+    push_warning(thd, Sql_condition::SL_WARNING,
                  thd.get_stmt_da()->mysql_errno(),
                  thd.get_stmt_da()->message_text());
     thd.clear_error();

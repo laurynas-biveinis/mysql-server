@@ -2357,7 +2357,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
 
   error = false;
   if (tmp->state == PLUGIN_IS_DISABLED) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CANT_INITIALIZE_UDF,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CANT_INITIALIZE_UDF,
                         ER_THD(thd, ER_CANT_INITIALIZE_UDF), name.str,
                         "Plugin is disabled");
   }
@@ -2608,7 +2608,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
 
   plugin->state = PLUGIN_IS_DELETED;
   if (plugin->ref_count)
-    push_warning(&thd, Sql_condition::SL_WARNING, WARN_PLUGIN_BUSY,
+    push_warning(thd, Sql_condition::SL_WARNING, WARN_PLUGIN_BUSY,
                  ER_THD(thd, WARN_PLUGIN_BUSY));
   else
     reap_needed = true;

@@ -5968,7 +5968,7 @@ static bool set_non_locking_read_for_ACL_table(THD &thd, Table_ref *tl,
      */
     if ((thd.tx_isolation == ISO_SERIALIZABLE || issue_warning) &&
         !(tl->referencing_view && tl->referencing_view->is_system_view))
-      push_warning(&thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    WARN_UNSUPPORTED_ACL_TABLES_READ,
                    ER_THD(thd, WARN_UNSUPPORTED_ACL_TABLES_READ));
   }
@@ -6234,7 +6234,7 @@ restart:
   */
   if (thd.timer && some_routine_modifies_data) {
     reset_statement_timer(thd);
-    push_warning(&thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
+    push_warning(thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
                  ER_THD(thd, ER_NON_RO_SELECT_DISABLE_TIMER));
   }
 
@@ -6247,7 +6247,7 @@ restart:
     if (thd.lex->create_view_type == enum_view_type::SQL_VIEW ||
         tables->top_table() != tables) {
       if (thd.lex->sql_command == enum_sql_command::SQLCOM_SHOW_CREATE) {
-        push_warning_printf(&thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_JDV_CANNOT_BE_USED_WITH,
                             tables->get_table_name(), "a normal SQL view.");
         continue;
@@ -6973,7 +6973,7 @@ static bool open_secondary_engine_tables(THD &thd, uint flags) {
         if (tr->is_mv_se_materialized()) {
           const auto mv_engine = tr->get_mv_se_name();
           push_warning_printf(
-              &thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
+              thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
               "Materialized view `%s`.`%s` could not be used. "
               "Query is not running on the view's materialization engine '%s'",
               tr->get_db_name(), tr->get_table_name(), mv_engine.str);
@@ -7108,7 +7108,7 @@ static bool open_secondary_engine_tables(THD &thd, uint flags) {
       if (!found_materialized_view) {
         thd.clear_error();
         push_warning_printf(
-            &thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
+            thd, Sql_condition::SL_NOTE, ER_UNKNOWN_ERROR,
             "Materialized view `%s`.`%s` could not be used. It is "
             "not available in engine '%s'",
             tr->get_db_name(), tr->get_table_name(), mv_engine.str);

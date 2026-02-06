@@ -1278,7 +1278,7 @@ void check_binlog_cache_size(THD *thd) {
   if (binlog_cache_size > max_binlog_cache_size) {
     if (thd) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX,
+          *thd, Sql_condition::SL_WARNING, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX,
           ER_THD(*thd, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX),
           (ulong)binlog_cache_size, (ulong)max_binlog_cache_size);
     } else {
@@ -1298,7 +1298,7 @@ void check_binlog_stmt_cache_size(THD *thd) {
   if (binlog_stmt_cache_size > max_binlog_stmt_cache_size) {
     if (thd) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING,
+          *thd, Sql_condition::SL_WARNING,
           ER_BINLOG_STMT_CACHE_SIZE_GREATER_THAN_MAX,
           ER_THD(*thd, ER_BINLOG_STMT_CACHE_SIZE_GREATER_THAN_MAX),
           (ulong)binlog_stmt_cache_size, (ulong)max_binlog_stmt_cache_size);
@@ -5198,14 +5198,14 @@ bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
     if ((error = my_delete_allow_opened(linfo.log_file_name, MYF(0))) != 0) {
       if (my_errno() == ENOENT) {
         push_warning_printf(
-            current_thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
+            *current_thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
             ER_THD(*current_thd, ER_LOG_PURGE_NO_FILE), linfo.log_file_name);
         LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
                linfo.log_file_name);
         set_my_errno(0);
         error = false;
       } else {
-        push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                             ER_BINLOG_PURGE_FATAL_ERR,
                             "a problem with deleting %s; "
                             "consider examining correspondence "
@@ -5228,7 +5228,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
                                       MYF(0))))  // Reset (open will update)
   {
     if (my_errno() == ENOENT) {
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_LOG_PURGE_NO_FILE,
                           ER_THD(*current_thd, ER_LOG_PURGE_NO_FILE),
                           m_binlog_index_monitor.get_index_fname());
@@ -5237,7 +5237,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
       set_my_errno(0);
       error = false;
     } else {
-      push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                           ER_BINLOG_PURGE_FATAL_ERR,
                           "a problem with deleting %s; "
                           "consider examining correspondence "
@@ -5368,14 +5368,14 @@ int MYSQL_BIN_LOG::purge_logs(const char *to_log, bool included,
     if (is_active(log_info.log_file_name)) {
       if (!auto_purge)
         push_warning_printf(
-            thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
+            *thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
             ER_THD(*thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
       break;
     }
 
     if ((no_of_threads_locking_log = log_in_use(log_info.log_file_name))) {
       if (!auto_purge)
-        push_warning_printf(thd, Sql_condition::SL_WARNING,
+        push_warning_printf(*thd, Sql_condition::SL_WARNING,
                             ER_WARN_PURGE_LOG_IN_USE,
                             ER_THD(*thd, ER_WARN_PURGE_LOG_IN_USE),
                             log_info.log_file_name, no_of_threads_locking_log,
@@ -5503,7 +5503,7 @@ int MYSQL_BIN_LOG::purge_logs_before_date(time_t purge_time, bool auto_purge) {
           Other than ENOENT are fatal
         */
         if (thd) {
-          push_warning_printf(thd, Sql_condition::SL_WARNING,
+          push_warning_printf(*thd, Sql_condition::SL_WARNING,
                               ER_BINLOG_PURGE_FATAL_ERR,
                               "a problem with getting info on being purged %s; "
                               "consider examining correspondence "
@@ -5541,7 +5541,7 @@ int MYSQL_BIN_LOG::purge_logs_before_date(time_t purge_time, bool auto_purge) {
   if (log_is_active) {
     if (!auto_purge)
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
+          *thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
           ER_THD(*thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
   }
 
@@ -5561,7 +5561,7 @@ int MYSQL_BIN_LOG::purge_logs_before_date(time_t purge_time, bool auto_purge) {
       }
     }
 
-    push_warning_printf(thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*thd, Sql_condition::SL_WARNING,
                         ER_WARN_PURGE_LOG_IN_USE,
                         ER_THD(*thd, ER_WARN_PURGE_LOG_IN_USE), copy_log_in_use,
                         no_of_threads_locking_log, no_of_log_files_purged,
@@ -8704,7 +8704,7 @@ void THD::add_to_binlog_accessed_dbs(const char *db_param) {
 
   if (binlog_accessed_db_names->elements > MAX_DBS_IN_EVENT_MTS) {
     push_warning_printf(
-        this, Sql_condition::SL_WARNING, ER_MTA_UPDATED_DBS_GREATER_MAX,
+        *this, Sql_condition::SL_WARNING, ER_MTA_UPDATED_DBS_GREATER_MAX,
         ER_THD(*this, ER_MTA_UPDATED_DBS_GREATER_MAX), MAX_DBS_IN_EVENT_MTS);
     return;
   }
@@ -8944,7 +8944,7 @@ void THD ::check_and_emit_warning_for_non_composable_engines(
       if (!slave_thread) {
         // send a warning to the client
         push_warning_printf(
-            this, Sql_condition::SL_WARNING,
+            *this, Sql_condition::SL_WARNING,
             ER_DEPRECATE_NON_COMPOSABLE_MULTIPLE_ENGINE,
             ER_THD(*this, ER_DEPRECATE_NON_COMPOSABLE_MULTIPLE_ENGINE),
             engine_name.c_str(), prev_engine_name.c_str(), engine_name.c_str(),
@@ -9637,7 +9637,7 @@ int THD::decide_logging_format(Table_ref *tables) {
         */
         table_names.replace(table_names.length() - 1, 1, ".", 1);
         push_warning_printf(
-            this, Sql_condition::SL_WARNING, WARN_ON_BLOCKHOLE_IN_RBR,
+            *this, Sql_condition::SL_WARNING, WARN_ON_BLOCKHOLE_IN_RBR,
             ER_THD(*this, WARN_ON_BLOCKHOLE_IN_RBR),
             is_update ? "UPDATE" : "DELETE", table_names.c_ptr());
       }
@@ -9755,7 +9755,7 @@ static bool handle_gtid_consistency_violation(THD &thd, int error_code,
       // have adjusted their workloads.
       LogErr(WARNING_LEVEL, log_error_code);
       // Need to print to client so that users can adjust their workload.
-      push_warning(&thd, Sql_condition::SL_WARNING, error_code,
+      push_warning(thd, Sql_condition::SL_WARNING, error_code,
                    ER_THD_NONCONST(thd, error_code));
     }
     return true;
@@ -10592,7 +10592,7 @@ void THD::issue_unsafe_warnings() {
        unsafe_type++) {
     if ((unsafe_type_flags & (1 << unsafe_type)) != 0) {
       push_warning_printf(
-          this, Sql_condition::SL_NOTE, ER_BINLOG_UNSAFE_STATEMENT,
+          *this, Sql_condition::SL_NOTE, ER_BINLOG_UNSAFE_STATEMENT,
           ER_THD(*this, ER_BINLOG_UNSAFE_STATEMENT),
           ER_THD_NONCONST(*this, LEX::binlog_stmt_unsafe_errcode[unsafe_type]));
       if (log_error_verbosity > 1 && opt_log_unsafe_statements) {

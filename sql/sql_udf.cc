@@ -686,7 +686,7 @@ bool mysql_create_function(THD &thd, udf_func *udf, bool if_not_exists) {
 
     // UDF with the same name already exists
     if (if_not_exists) {
-      push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
+      push_warning_printf(thd, Sql_condition::SL_NOTE, ER_UDF_EXISTS,
                           ER_THD(thd, ER_UDF_EXISTS), udf->name.str);
       error = (write_bin_log(thd, true, thd.query().str, thd.query().length,
                              false) != 0);

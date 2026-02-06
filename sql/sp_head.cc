@@ -2926,7 +2926,7 @@ bool sp_head::execute_function(THD &thd, Item **argp, uint argcount,
                             false, errcode);
       if (mysql_bin_log.write_event(&qinfo) &&
           thd.binlog_evt_union.unioned_events_trans) {
-        push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+        push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                      "Invoked ROUTINE modified a transactional table but MySQL "
                      "failed to reflect this change in the binary log");
         err_status = true;
@@ -3474,7 +3474,7 @@ bool sp_head::show_routine_code(THD &thd) {
         Since this is for debugging purposes only, we don't bother to
         introduce a special error code for it.
       */
-      push_warning(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, tmp);
+      push_warning(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR, tmp);
     }
     protocol->start_row();
     protocol->store((longlong)ip);

@@ -966,7 +966,7 @@ int ha_innopart::open(const char *name, int mode [[maybe_unused]],
       by printing a warning in addition to log a message
       in the errorlog. */
 
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "Table %s has a"
                           " primary key in InnoDB data"
                           " dictionary, but not in"
@@ -1041,7 +1041,7 @@ int ha_innopart::open(const char *name, int mode [[maybe_unused]],
       by printing a warning in addition to log a message
       in the errorlog. */
 
-      push_warning_printf(thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
+      push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_NO_SUCH_INDEX,
                           "InnoDB: Table %s has no"
                           " primary key in InnoDB data"
                           " dictionary, but has one in"
@@ -1743,7 +1743,7 @@ int ha_innopart::change_active_index(uint part_id, uint keynr) {
       innobase_format_name(table_name, sizeof table_name,
                            m_prebuilt->index->table->name.m_name);
 
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_INDEX_CORRUPT,
                           "InnoDB: Index %s for table %s is"
                           " marked as corrupted"
@@ -1751,7 +1751,7 @@ int ha_innopart::change_active_index(uint part_id, uint keynr) {
                           m_prebuilt->index->name(), table_name, part_id);
       return HA_ERR_INDEX_CORRUPT;
     } else {
-      push_warning_printf(m_user_thd, Sql_condition::SL_WARNING,
+      push_warning_printf(*m_user_thd, Sql_condition::SL_WARNING,
                           HA_ERR_TABLE_DEF_CHANGED,
                           "InnoDB: insufficient history for index %u", keynr);
     }
@@ -3611,7 +3611,7 @@ int ha_innopart::info_low(uint flag, bool is_analyze) {
           auto &thd = *ha_thd();
           const char *table_name = ib_table->name.m_name;
 
-          push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CANT_GET_STAT,
+          push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CANT_GET_STAT,
                               "InnoDB: Trying to get the"
                               " free space for partition %s"
                               " but its tablespace has been"
@@ -3945,7 +3945,7 @@ int ha_innopart::repair(THD *thd, HA_CHECK_OPT *repair_opt) {
   /* TODO: enable this warning to be clear about what is repaired.
   Currently disabled to generate smaller test diffs. */
 #ifdef ADD_WARNING_FOR_REPAIR_ONLY_PARTITION
-  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
+  push_warning_printf(*thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
                       "Only moving rows from wrong partition to correct"
                       " partition is supported,"
                       " repairing InnoDB indexes is not supported!");

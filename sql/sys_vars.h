@@ -1341,7 +1341,7 @@ class Sys_var_keycache : public Sys_var_ulonglong {
     /* If no basename, assume it's for the key cache named 'default' */
     if (!base_name.empty()) {
       push_warning_printf(
-          &thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
+          thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
           "%.*s.%s syntax "
           "is deprecated and will be removed in a "
           "future release",
@@ -1368,7 +1368,7 @@ class Sys_var_keycache : public Sys_var_ulonglong {
   const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {
     if (!keycache_name.empty())
-      push_warning_printf(&thd, Sql_condition::SL_WARNING,
+      push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_SYNTAX,
                           "@@global.%.*s.%s syntax "
                           "is deprecated and will be removed in a "

@@ -83,7 +83,7 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
 
   if (invalid_creation_ctx) {
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_TRG_INVALID_CREATION_CTX,
+        *thd, Sql_condition::SL_WARNING, ER_TRG_INVALID_CREATION_CTX,
         ER_THD(*thd, ER_TRG_INVALID_CREATION_CTX), (const char *)db_name.str,
         (const char *)table_name.str);
   }

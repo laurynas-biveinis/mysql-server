@@ -183,7 +183,7 @@ TEST_F(GetDiagnosticsTest, Error) {
   MEM_ROOT *mem_root = thd()->mem_root;
 
   // Pre-existing warning
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
                       "Data truncated");
 
   // Simulate GET DIAGNOSTICS as a new command separated
@@ -218,7 +218,7 @@ TEST_F(GetDiagnosticsTest, FatalError) {
   MEM_ROOT *mem_root = thd()->mem_root;
 
   // Pre-existing warning
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
                       "Data truncated");
 
   // Simulate GET DIAGNOSTICS as a new command separated
@@ -383,11 +383,11 @@ TEST_F(GetDiagnosticsTest, ConditionInformationClassOrigin) {
   String str;
 
   // "MySQL" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
                       "Unknown XID");
 
   // "ISO 9075" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                       "Unknown error");
 
   // Condition 1 CLASS_ORIGIN
@@ -454,11 +454,11 @@ TEST_F(GetDiagnosticsTest, PushDiagnosticsArea) {
   String str;
 
   // "MySQL" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_XAER_NOTA,
                       "Unknown XID");
 
   // "ISO 9075" origin
-  push_warning_printf(thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
+  push_warning_printf(*thd(), Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
                       "Unknown error");
 
   // Push new diagnostics area, clear old

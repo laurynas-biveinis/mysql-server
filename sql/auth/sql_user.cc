@@ -1232,7 +1232,7 @@ error:
       violates authentication policy, report a warning
     */
     push_warning_printf(
-        thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
+        *thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
         ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
 
     return false;
@@ -1736,7 +1736,7 @@ bool set_and_validate_user_attributes(
       if (Str->alter_status.update_password_history ||
           Str->alter_status.update_password_reuse_interval)
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING,
+            thd, Sql_condition::SL_WARNING,
             ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID,
             ER_THD(thd, ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
@@ -1894,7 +1894,7 @@ bool set_and_validate_user_attributes(
       /* We do not support multiple passwords */
       if (Str->retain_current_password) {
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING,
+            thd, Sql_condition::SL_WARNING,
             ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID,
             ER_THD(thd, ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
@@ -1904,7 +1904,7 @@ bool set_and_validate_user_attributes(
 
       if (Str->discard_old_password) {
         push_warning_printf(
-            &thd, Sql_condition::SL_WARNING,
+            thd, Sql_condition::SL_WARNING,
             ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID,
             ER_THD(thd, ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
@@ -2744,7 +2744,7 @@ static bool stop_if_orphaned_definer(THD &thd, const LEX_USER *user_name,
              wrong_user.c_ptr_safe(), object_type.c_str());
     return true;
   } else {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING,
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_USER_REFERENCED_AS_DEFINER,
                         ER_THD(thd, ER_USER_REFERENCED_AS_DEFINER),
                         wrong_user.c_ptr_safe(), object_type.c_str());
@@ -2914,7 +2914,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
           log_user(thd, &warn_user, user_name, false,
                    nullptr);  // a specific warning issued
           push_warning_printf(
-              &thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
+              thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
               ER_THD(thd, ER_USER_ALREADY_EXISTS), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_name);
@@ -3207,7 +3207,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
           log_user(thd, &warn_user, user_name, false,
                    nullptr);  // a specific error message
           push_warning_printf(
-              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
               ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
         } else {
           log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
@@ -3614,7 +3614,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
           log_user(thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
-              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
               ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(tmp_user_from);
@@ -3645,7 +3645,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
           log_user(thd, &warn_user, user_from, false,
                    nullptr);  // a specific error
           push_warning_printf(
-              &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
+              thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
               ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_from);

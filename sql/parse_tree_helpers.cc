@@ -300,7 +300,7 @@ bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), name.str);
     return true;
   }
-  push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
+  push_warning_printf(thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
                       ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), name.str);
   *ret = nullptr;
   return false;
@@ -403,7 +403,7 @@ bool validate_resource_group_priority(THD &thd, int *priority,
       return true;
     }
   } else if (*priority != 0) {
-    push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_ATTRIBUTE_IGNORED,
+    push_warning_printf(thd, Sql_condition::SL_WARNING, ER_ATTRIBUTE_IGNORED,
                         ER_THD(thd, ER_ATTRIBUTE_IGNORED), "thread_priority",
                         "using default value");
     *priority = 0;
@@ -429,7 +429,7 @@ bool check_resource_group_name_len(
   if (severity == Sql_condition::SL_ERROR) {
     my_error(ER_TOO_LONG_IDENT, MYF(0), name.str);
   } else {
-    push_warning_printf(current_thd, Sql_condition::SL_WARNING,
+    push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                         ER_TOO_LONG_IDENT,
                         ER_THD(*current_thd, ER_TOO_LONG_IDENT), name.str);
   }

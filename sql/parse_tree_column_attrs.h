@@ -673,12 +673,12 @@ class PT_numeric_type : public PT_type {
     assert((options & ~(UNSIGNED_FLAG | ZEROFILL_FLAG)) == 0);
 
     if (type_arg != Numeric_type::DECIMAL && dec != nullptr) {
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(*thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                    ER_THD(*thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
     }
     if (options & UNSIGNED_FLAG) {
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(*thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                    ER_THD(*thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
     }
@@ -692,7 +692,7 @@ class PT_numeric_type : public PT_type {
     assert((options & ~(UNSIGNED_FLAG | ZEROFILL_FLAG)) == 0);
 
     if (length != nullptr) {
-      push_warning(thd, Sql_condition::SL_WARNING,
+      push_warning(*thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                    ER_THD(*thd, ER_WARN_DEPRECATED_INTEGER_DISPLAY_WIDTH));
     }

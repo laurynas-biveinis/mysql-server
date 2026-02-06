@@ -635,7 +635,7 @@ bool unpack_row(Relay_log_info const *rli, TABLE *table,
         } else {
           f->set_default();
           push_warning_printf(
-              current_thd, Sql_condition::SL_WARNING, ER_BAD_NULL_ERROR,
+              *current_thd, Sql_condition::SL_WARNING, ER_BAD_NULL_ERROR,
               ER_THD(*current_thd, ER_BAD_NULL_ERROR), f->field_name);
         }
       } else {
@@ -850,7 +850,7 @@ int prepare_record(TABLE *const table, const MY_BITMAP *cols,
           (f->real_type() != MYSQL_TYPE_ENUM)) {
         f->set_default();
         push_warning_printf(
-            current_thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
+            *current_thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_FIELD,
             ER_THD(*current_thd, ER_NO_DEFAULT_FOR_FIELD), f->field_name);
       } else if (f->has_insert_default_datetime_value_expression() ||
                  f->has_insert_default_general_value_expression()) {

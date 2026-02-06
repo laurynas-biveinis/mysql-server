@@ -1555,8 +1555,8 @@ void reset_pfs_status_stats() {
 */
 void system_variable_warning() {
   auto &thd = *current_thd;
-  push_warning(&thd, ER_WARN_TOO_FEW_RECORDS);
-  push_warning(&thd, ER_SYSVAR_CHANGE_DURING_QUERY);
+  push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
+  push_warning(thd, ER_SYSVAR_CHANGE_DURING_QUERY);
 }
 
 /**
@@ -1565,6 +1565,6 @@ void system_variable_warning() {
 */
 void status_variable_warning() {
   auto &thd = *current_thd;
-  push_warning(&thd, ER_WARN_TOO_FEW_RECORDS);
-  push_warning(&thd, ER_GLOBSTAT_CHANGE_DURING_QUERY);
+  push_warning(thd, ER_WARN_TOO_FEW_RECORDS);
+  push_warning(thd, ER_GLOBSTAT_CHANGE_DURING_QUERY);
 }

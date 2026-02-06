@@ -1336,7 +1336,7 @@ static bool consume_comment(Lex_input_stream *lip,
     if (remaining_recursions_permitted == 1) {
       if ((c == '/') && (lip->yyPeek() == '*')) {
         push_warning(
-            lip->m_thd, Sql_condition::SL_WARNING,
+            *lip->m_thd, Sql_condition::SL_WARNING,
             ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
             ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
         lip->yyUnput('(');  // Replace nested "/*..." with "(*..."
@@ -1945,7 +1945,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
                 my_isspace(cs, lip->yyPeekn(6))) {
               version_str[5] = lip->yyPeekn(5);
             } else if (!my_isspace(cs, lip->yyPeekn(5))) {
-              push_warning(&thd, Sql_condition::SL_WARNING,
+              push_warning(thd, Sql_condition::SL_WARNING,
                            ER_WARN_NO_SPACE_VERSION_COMMENT,
                            ER_THD(thd, ER_WARN_NO_SPACE_VERSION_COMMENT));
             }
@@ -1979,7 +1979,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
         } else {
           if (lip->in_comment != NO_COMMENT) {
             push_warning(
-                lip->m_thd, Sql_condition::SL_WARNING,
+                *lip->m_thd, Sql_condition::SL_WARNING,
                 ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
                 ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
           }
