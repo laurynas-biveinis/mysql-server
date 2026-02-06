@@ -79,48 +79,48 @@ class View_table;
 
 class View_metadata_updater_context {
  public:
-  View_metadata_updater_context(THD &thd) : m_thd(&thd) {
+  View_metadata_updater_context(THD &thd) : m_thd(thd) {
     // Save sql mode and set sql_mode to 0 in view metadata update context.
     m_saved_sql_mode = thd.variables.sql_mode;
-    m_thd->variables.sql_mode = 0;
+    m_thd.variables.sql_mode = 0;
 
     // Save current lex and create temporary lex object.
-    m_saved_lex = m_thd->lex;
-    m_thd->lex = new (m_thd->mem_root) st_lex_local;
-    lex_start(*m_thd);
-    m_thd->lex->sql_command = SQLCOM_SHOW_FIELDS;
+    m_saved_lex = m_thd.lex;
+    m_thd.lex = new (m_thd.mem_root) st_lex_local;
+    lex_start(m_thd);
+    m_thd.lex->sql_command = SQLCOM_SHOW_FIELDS;
 
     // Backup open tables state.
-    m_open_tables_state_backup.set_open_tables_state(m_thd);
-    m_thd->reset_open_tables_state();
-    m_thd->state_flags |= (Open_tables_state::BACKUPS_AVAIL);
+    m_open_tables_state_backup.set_open_tables_state(&m_thd);
+    m_thd.reset_open_tables_state();
+    m_thd.state_flags |= (Open_tables_state::BACKUPS_AVAIL);
   }
 
   ~View_metadata_updater_context() {
     // Close all the tables which are opened till now.
-    close_thread_tables(*m_thd);
+    close_thread_tables(m_thd);
 
     // Restore sql mode.
-    m_thd->variables.sql_mode = m_saved_sql_mode;
+    m_thd.variables.sql_mode = m_saved_sql_mode;
 
     // Restore open tables state.
-    m_thd->set_open_tables_state(&m_open_tables_state_backup);
+    m_thd.set_open_tables_state(&m_open_tables_state_backup);
 
     // Restore lex.
-    m_thd->lex->cleanup(true);
-    m_thd->lex->destroy();
-    lex_end(m_thd->lex);
-    delete static_cast<st_lex_local *>(m_thd->lex);
-    m_thd->lex = m_saved_lex;
+    m_thd.lex->cleanup(true);
+    m_thd.lex->destroy();
+    lex_end(m_thd.lex);
+    delete static_cast<st_lex_local *>(m_thd.lex);
+    m_thd.lex = m_saved_lex;
 
     // While opening views, there is chance of hitting deadlock error. Returning
     // error in this case and resetting transaction_rollback_request here.
-    m_thd->transaction_rollback_request = false;
+    m_thd.transaction_rollback_request = false;
   }
 
  private:
   // Thread handle
-  THD *m_thd;
+  THD &m_thd;
 
   // sql mode
   sql_mode_t m_saved_sql_mode;
@@ -207,7 +207,7 @@ class View_metadata_updater_error_handler final
 
 Uncommitted_tables_guard::~Uncommitted_tables_guard() {
   for (const Table_ref *table : m_uncommitted_tables) {
-    tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, table->get_db_name(),
+    tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, table->get_db_name(),
                      table->get_table_name(), false);
   }
 }
@@ -441,7 +441,7 @@ static bool mark_all_views_invalid(THD &thd, const char *db,
 */
 
 static bool open_views_and_update_metadata(
-    THD *thd, const std::vector<Table_ref *> *views, bool commit_dd_changes,
+    THD &thd, const std::vector<Table_ref *> *views, bool commit_dd_changes,
     Uncommitted_tables_guard *uncommitted_tables) {
   DBUG_TRACE;
 
@@ -457,35 +457,35 @@ static bool open_views_and_update_metadata(
 
       MDL_REQUEST_INIT(&schema_request, MDL_key::SCHEMA, view->db, "",
                        MDL_INTENTION_EXCLUSIVE, MDL_STATEMENT);
-      if (thd->mdl_context.acquire_lock(&schema_request,
-                                        thd->variables.lock_wait_timeout))
+      if (thd.mdl_context.acquire_lock(&schema_request,
+                                       thd.variables.lock_wait_timeout))
         return true;
 
       MDL_REQUEST_INIT_BY_KEY(&view_request, &view->mdl_request.key,
                               MDL_EXCLUSIVE, MDL_STATEMENT);
-      if (thd->mdl_context.acquire_lock(&view_request,
-                                        thd->variables.lock_wait_timeout))
+      if (thd.mdl_context.acquire_lock(&view_request,
+                                       thd.variables.lock_wait_timeout))
         return true;
     }
   }
 
   // Check schema read only for all views.
   for (auto *view : *views) {
-    if (check_schema_readonly(*thd, view->db)) return true;
+    if (check_schema_readonly(thd, view->db)) return true;
   }
 
   for (auto view : *views) {
-    View_metadata_updater_context vw_metadata_update_context(*thd);
+    View_metadata_updater_context vw_metadata_update_context(thd);
 
     View_metadata_updater_error_handler error_handler;
-    thd->push_internal_handler(&error_handler);
+    thd.push_internal_handler(&error_handler);
 
     DBUG_EXECUTE_IF("enable_stack_overrun_simulation",
                     { DBUG_SET("+d,simulate_stack_overrun"); });
 
     // This needs to be after View_metadata_updater_context so that
     // objects are released before metadata locks are dropped.
-    dd::cache::Dictionary_client::Auto_releaser releaser(thd->dd_client());
+    dd::cache::Dictionary_client::Auto_releaser releaser(thd.dd_client());
 
     /*
       Open view.
@@ -498,7 +498,7 @@ static bool open_views_and_update_metadata(
     */
     uint counter = 0;
     DML_prelocking_strategy prelocking_strategy;
-    view->query_block = thd->lex->query_block;
+    view->query_block = thd.lex->query_block;
     /*
       open_tables() will normally switch the current memory allocation context
       from the execution context to the prepared statement context, if
@@ -509,17 +509,17 @@ static bool open_views_and_update_metadata(
       be performed on the execution mem_root, regardless of the current
       embedding memory allocation context.
     */
-    MEM_ROOT *saved_arena_mem_root = thd->stmt_arena->mem_root;
-    thd->stmt_arena->mem_root = thd->mem_root;
-    if (open_tables(*thd, &view, &counter, MYSQL_OPEN_NO_NEW_TABLE_IN_SE,
+    auto *saved_arena_mem_root = thd.stmt_arena->mem_root;
+    thd.stmt_arena->mem_root = thd.mem_root;
+    if (open_tables(thd, &view, &counter, MYSQL_OPEN_NO_NEW_TABLE_IN_SE,
                     &prelocking_strategy)) {
-      thd->stmt_arena->mem_root = saved_arena_mem_root;
-      thd->pop_internal_handler();
+      thd.stmt_arena->mem_root = saved_arena_mem_root;
+      thd.pop_internal_handler();
 
       if (error_handler.is_view_invalid()) {
         if (view->mdl_request.ticket != nullptr) {
           // Update view status in tables.options.view_valid.
-          if (dd::update_view_status(*thd, view->get_db_name(),
+          if (dd::update_view_status(thd, view->get_db_name(),
                                      view->get_table_name(), false,
                                      commit_dd_changes))
             return true;
@@ -537,26 +537,26 @@ static bool open_views_and_update_metadata(
     if (view->is_json_duality_view() && view->jdv_content_tree != nullptr)
       jdv::destroy_content_tree(view->jdv_content_tree);
 
-    thd->stmt_arena->mem_root = saved_arena_mem_root;
+    thd.stmt_arena->mem_root = saved_arena_mem_root;
     if (view->is_view() == false) {
       // In between listing views and locking(opening), if view is dropped and
       // created as table then skip it.
-      thd->pop_internal_handler();
+      thd.pop_internal_handler();
       continue;
     }
 
     /* Prepare select to resolve all fields */
-    LEX *view_lex = view->view_query();
-    LEX *org_lex = thd->lex;
-    thd->lex = view_lex;
+    auto *view_lex = view->view_query();
+    auto *org_lex = thd.lex;
+    thd.lex = view_lex;
     view_lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_VIEW;
-    if (view_lex->unit->prepare(*thd, nullptr, nullptr, 0, 0)) {
-      thd->lex = org_lex;
-      thd->pop_internal_handler();
+    if (view_lex->unit->prepare(thd, nullptr, nullptr, 0, 0)) {
+      thd.lex = org_lex;
+      thd.pop_internal_handler();
       // Please refer comments in the view open error handling block above.
       if (error_handler.is_view_invalid()) {
         // Update view status in tables.options.view_valid.
-        if (dd::update_view_status(*thd, view->get_db_name(),
+        if (dd::update_view_status(thd, view->get_db_name(),
                                    view->get_table_name(), false,
                                    commit_dd_changes))
           return true;
@@ -567,7 +567,7 @@ static bool open_views_and_update_metadata(
       }
       continue;
     }
-    thd->pop_internal_handler();
+    thd.pop_internal_handler();
 
     /*
       If we are not going commit changes immediately we need to ensure
@@ -585,49 +585,49 @@ static bool open_views_and_update_metadata(
     String view_query(view_query_buff, sizeof(view_query_buff), view_client_cs);
     view_query.length(0);
 
-    if (thd->lex->unit->is_mergeable() &&
+    if (thd.lex->unit->is_mergeable() &&
         view->algorithm != VIEW_ALGORITHM_TEMPTABLE) {
-      for (ORDER *order = thd->lex->query_block->order_list.first; order;
+      for (ORDER *order = thd.lex->query_block->order_list.first; order;
            order = order->next)
         order->used_alias = nullptr;  /// @see Item::print_for_order()
     }
-    Sql_mode_parse_guard parse_guard(*thd);
-    thd->lex->unit->print(
-        thd, &view_query,
+    Sql_mode_parse_guard parse_guard(thd);
+    thd.lex->unit->print(
+        &thd, &view_query,
         static_cast<enum_query_type>(QT_TO_ARGUMENT_CHARSET |
                                      QT_HIDE_ROLLUP_FUNCTIONS));
-    if (lex_string_strmake(thd->mem_root, &view->select_stmt, view_query.ptr(),
+    if (lex_string_strmake(thd.mem_root, &view->select_stmt, view_query.ptr(),
                            view_query.length()))
       return true;
 
     // Update view metadata in the data-dictionary tables.
-    view->updatable_view = is_updatable_view(*thd, view);
+    view->updatable_view = is_updatable_view(thd, view);
     dd::View *new_view = nullptr;
-    if (thd->dd_client()->acquire_for_modification(view->db, view->table_name,
-                                                   &new_view))
+    if (thd.dd_client()->acquire_for_modification(view->db, view->table_name,
+                                                  &new_view))
       return true;
     assert(new_view != nullptr);
-    bool res = dd::update_view(*thd, new_view, view);
+    bool res = dd::update_view(thd, new_view, view);
 
     if (commit_dd_changes) {
-      Implicit_substatement_state_guard substatement_guard(*thd);
+      Implicit_substatement_state_guard substatement_guard(thd);
       if (res) {
-        trans_rollback_stmt(*thd);
+        trans_rollback_stmt(thd);
         // Full rollback in case we have THD::transaction_rollback_request.
-        trans_rollback(*thd);
+        trans_rollback(thd);
       } else
-        res = trans_commit_stmt(*thd) || trans_commit(*thd);
+        res = trans_commit_stmt(thd) || trans_commit(thd);
     }
     if (res) {
-      thd->lex = org_lex;
+      thd.lex = org_lex;
       return true;
     }
-    tdc_remove_table(*thd, TDC_RT_REMOVE_ALL, view->get_db_name(),
+    tdc_remove_table(thd, TDC_RT_REMOVE_ALL, view->get_db_name(),
                      view->get_table_name(), false);
 
-    thd->lex = org_lex;
+    thd.lex = org_lex;
   }
-  DEBUG_SYNC(thd, "after_updating_view_metadata");
+  DEBUG_SYNC(&thd, "after_updating_view_metadata");
 
   return false;
 }
@@ -754,7 +754,7 @@ static bool update_view_metadata(THD &thd, const char *db,
        error or crash scenarios. We will consider handling this case atomically
        as part of WL#9446.
     */
-    if (open_views_and_update_metadata(&thd, &views, commit_dd_changes,
+    if (open_views_and_update_metadata(thd, &views, commit_dd_changes,
                                        uncommitted_tables))
       return true;
   }

@@ -40,13 +40,13 @@ class Table_ref;
 class Uncommitted_tables_guard {
  public:
   Uncommitted_tables_guard(THD &thd)
-      : m_thd(&thd), m_uncommitted_tables(PSI_INSTRUMENT_ME) {}
+      : m_thd(thd), m_uncommitted_tables(PSI_INSTRUMENT_ME) {}
   ~Uncommitted_tables_guard();
 
   void add_table(Table_ref *table) { m_uncommitted_tables.push_back(table); }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   Prealloced_array<Table_ref *, 1> m_uncommitted_tables;
 };
 
