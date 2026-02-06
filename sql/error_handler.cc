@@ -229,11 +229,11 @@ bool Strict_error_handler::handle_condition(
 
 Functional_index_error_handler::Functional_index_error_handler(
     const Field *field, THD &thd)
-    : m_thd(&thd), m_pop_error_handler(false), m_force_error_code(-1) {
+    : m_thd(thd), m_pop_error_handler(false), m_force_error_code(-1) {
   assert(field != nullptr);
 
   if (field->is_field_for_functional_index()) {
-    m_thd->push_internal_handler(this);
+    m_thd.push_internal_handler(this);
     m_pop_error_handler = true;
 
     // Get the name of the functional index
@@ -261,13 +261,13 @@ Functional_index_error_handler::Functional_index_error_handler(
 Functional_index_error_handler::Functional_index_error_handler(
     Create_field *field, const std::string &key_name, THD &thd)
     : m_functional_index_name(key_name),
-      m_thd(&thd),
+      m_thd(thd),
       m_pop_error_handler(false),
       m_force_error_code(-1) {
   assert(field != nullptr);
 
   if (is_field_for_functional_index(field)) {
-    m_thd->push_internal_handler(this);
+    m_thd.push_internal_handler(this);
     m_pop_error_handler = true;
   }
 }
@@ -275,15 +275,15 @@ Functional_index_error_handler::Functional_index_error_handler(
 Functional_index_error_handler::Functional_index_error_handler(
     const std::string &functional_index_name, THD &thd)
     : m_functional_index_name(functional_index_name),
-      m_thd(&thd),
+      m_thd(thd),
       m_pop_error_handler(true),
       m_force_error_code(-1) {
-  m_thd->push_internal_handler(this);
+  m_thd.push_internal_handler(this);
 }
 
 Functional_index_error_handler::~Functional_index_error_handler() {
   if (m_pop_error_handler) {
-    m_thd->pop_internal_handler();
+    m_thd.pop_internal_handler();
   }
 }
 
@@ -346,10 +346,10 @@ bool Functional_index_error_handler::handle_condition(
     }
     case WARN_DATA_TRUNCATED: {
       push_warning_printf(
-          m_thd, *level, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX,
-          ER_THD(m_thd, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX),
+          &m_thd, *level, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX,
+          ER_THD(&m_thd, ER_WARN_DATA_TRUNCATED_FUNCTIONAL_INDEX),
           m_functional_index_name.c_str(),
-          m_thd->get_stmt_da()->current_row_for_condition());
+          m_thd.get_stmt_da()->current_row_for_condition());
       return true;
     }
     case ER_JT_VALUE_OUT_OF_RANGE:
@@ -374,7 +374,7 @@ bool Functional_index_error_handler::handle_condition(
     }
     case ER_UNSUPPORTED_ACTION_ON_GENERATED_COLUMN: {
       if (m_force_error_code != -1) {
-        return report_error(*m_thd, m_force_error_code, *level);
+        return report_error(m_thd, m_force_error_code, *level);
       }
       return false;
     }
@@ -406,10 +406,10 @@ bool Functional_index_error_handler::handle_condition(
     }
   }
   if (!print_row)
-    report_error(*m_thd, res_errno, *level, m_functional_index_name.c_str());
+    report_error(m_thd, res_errno, *level, m_functional_index_name.c_str());
   else
-    report_error(*m_thd, res_errno, *level, m_functional_index_name.c_str(),
-                 m_thd->get_stmt_da()->current_row_for_condition());
+    report_error(m_thd, res_errno, *level, m_functional_index_name.c_str(),
+                 m_thd.get_stmt_da()->current_row_for_condition());
   return true;
 }
 
@@ -509,7 +509,7 @@ bool Foreign_key_error_handler::handle_condition(
                       fk->referenced_table_db.length,
                       fk->referenced_table_name.str,
                       fk->referenced_table_name.length, TL_READ);
-      if (check_some_access(*m_thd, TABLE_OP_ACLS, &table) ||
+      if (check_some_access(m_thd, TABLE_OP_ACLS, &table) ||
           ((&table)->grant.privilege & TABLE_OP_ACLS) == 0) {
         my_error(ER_NO_REFERENCED_ROW_2, MYF(0), "");
         return true;
@@ -523,7 +523,7 @@ bool Foreign_key_error_handler::handle_condition(
                       fk_p->referencing_table_db.length,
                       fk_p->referencing_table_name.str,
                       fk_p->referencing_table_name.length, TL_READ);
-      if (check_some_access(*m_thd, TABLE_OP_ACLS, &table) ||
+      if (check_some_access(m_thd, TABLE_OP_ACLS, &table) ||
           ((&table)->grant.privilege & TABLE_OP_ACLS) == 0) {
         my_error(ER_ROW_IS_REFERENCED_2, MYF(0), "");
         return true;
@@ -534,12 +534,12 @@ bool Foreign_key_error_handler::handle_condition(
 }
 
 Ignore_json_syntax_handler::Ignore_json_syntax_handler(THD &thd, bool enabled)
-    : m_thd(&thd), m_enabled(enabled) {
+    : m_thd(thd), m_enabled(enabled) {
   if (enabled) thd.push_internal_handler(this);
 }
 
 Ignore_json_syntax_handler::~Ignore_json_syntax_handler() {
-  if (m_enabled) m_thd->pop_internal_handler();
+  if (m_enabled) m_thd.pop_internal_handler();
 }
 
 bool Ignore_json_syntax_handler::handle_condition(

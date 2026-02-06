@@ -326,7 +326,7 @@ class Functional_index_error_handler : public Internal_error_handler {
 
  private:
   std::string m_functional_index_name;
-  THD *m_thd;
+  THD &m_thd;
   bool m_pop_error_handler;
   int m_force_error_code;
 };
@@ -411,11 +411,11 @@ class Info_schema_error_handler : public Internal_error_handler {
 */
 class Foreign_key_error_handler : public Internal_error_handler {
   handler *m_table_handler;
-  THD *m_thd;
+  THD &m_thd;
 
  public:
   Foreign_key_error_handler(THD &thd, handler *table_handler)
-      : m_table_handler(table_handler), m_thd(&thd) {}
+      : m_table_handler(table_handler), m_thd(thd) {}
   bool handle_condition(THD &, uint sql_errno, const char *,
                         Sql_condition::enum_severity_level *level,
                         const char *message) override;
@@ -441,7 +441,7 @@ class Ignore_json_syntax_handler : public Internal_error_handler {
                         const char *) override;
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   bool m_enabled;
 };
 
