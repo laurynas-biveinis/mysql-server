@@ -140,7 +140,7 @@ const char *index_hint_type_name[] = {"IGNORE INDEX", "USE INDEX",
                                       "FORCE INDEX"};
 
 Prepare_error_tracker::~Prepare_error_tracker() {
-  if (unlikely(thd->is_error())) thd->lex->mark_broken();
+  if (unlikely(thd.is_error())) thd.lex->mark_broken();
 }
 
 /**

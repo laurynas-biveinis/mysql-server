@@ -577,7 +577,7 @@ bool Sql_cmd_dml::prepare(THD &thd) {
     goto err; /* purecov: inspected */
 
   {
-    const Prepare_error_tracker tracker(&thd);
+    const Prepare_error_tracker tracker(thd);
     const Prepared_stmt_arena_holder ps_arena_holder(thd);
     const Enable_derived_merge_guard derived_merge_guard(
         thd, is_show_cmd_using_system_view(thd));

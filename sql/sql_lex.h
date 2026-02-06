@@ -4907,11 +4907,11 @@ struct LEX : public Query_tables_list {
 */
 class Prepare_error_tracker {
  public:
-  Prepare_error_tracker(THD *thd_arg) : thd(thd_arg) {}
+  explicit Prepare_error_tracker(THD &thd_arg) : thd(thd_arg) {}
   ~Prepare_error_tracker();
 
  private:
-  THD *const thd;
+  THD &thd;
 };
 
 /**
@@ -5257,12 +5257,12 @@ Table_ref *nest_join(THD &thd, Query_block *select, Table_ref *embedding,
 class Change_current_query_block {
  public:
   explicit Change_current_query_block(THD &thd_arg)
-      : thd(&thd_arg), saved_query_block(thd->lex->current_query_block()) {}
-  void restore() { thd->lex->set_current_query_block(saved_query_block); }
+      : thd(thd_arg), saved_query_block(thd.lex->current_query_block()) {}
+  void restore() { thd.lex->set_current_query_block(saved_query_block); }
   ~Change_current_query_block() { restore(); }
 
  private:
-  THD *thd;
+  THD &thd;
   Query_block *saved_query_block;
 };
 
