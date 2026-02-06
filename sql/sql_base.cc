@@ -4132,7 +4132,7 @@ static bool fix_row_type(THD &thd, Table_ref *table_list) {
 /** Open_table_context */
 
 Open_table_context::Open_table_context(THD &thd, uint flags)
-    : m_thd(&thd),
+    : m_thd(thd),
       m_failed_table(nullptr),
       m_start_of_statement_svp(thd.mdl_context.mdl_savepoint()),
       m_timeout(flags & MYSQL_LOCK_IGNORE_TIMEOUT
@@ -4213,9 +4213,9 @@ bool Open_table_context::request_backoff_action(
       is not possible.
   */
   if ((action_arg == OT_BACKOFF_AND_RETRY || action_arg == OT_FIX_ROW_TYPE) &&
-      (has_commit_order_manager(*m_thd) || m_has_locks)) {
+      (has_commit_order_manager(m_thd) || m_has_locks)) {
     my_error(ER_LOCK_DEADLOCK, MYF(0));
-    m_thd->mark_transaction_to_rollback(true);
+    m_thd.mark_transaction_to_rollback(true);
     return true;
   }
   /*
@@ -4225,7 +4225,7 @@ bool Open_table_context::request_backoff_action(
   if (table) {
     assert(action_arg == OT_DISCOVER || action_arg == OT_REPAIR ||
            action_arg == OT_FIX_ROW_TYPE);
-    m_failed_table = new (m_thd->mem_root)
+    m_failed_table = new (m_thd.mem_root)
         Table_ref(table->db, table->db_length, table->table_name,
                   table->table_name_length, table->alias, TL_WRITE);
     if (m_failed_table == nullptr) return true;
@@ -4267,7 +4267,7 @@ class MDL_deadlock_discovery_repair_handler : public Internal_error_handler {
 
 bool Open_table_context::recover_from_failed_open() {
   if (m_action == OT_REPAIR) {
-    DEBUG_SYNC(m_thd, "recover_ot_repair");
+    DEBUG_SYNC(&m_thd, "recover_ot_repair");
   }
 
   /*
@@ -4290,7 +4290,7 @@ bool Open_table_context::recover_from_failed_open() {
   /*
     Install error handler to mark transaction to rollback on DEADLOCK error.
   */
-  m_thd->push_internal_handler(&handler);
+  m_thd.push_internal_handler(&handler);
 
   /* Execute the action. */
   switch (m_action) {
@@ -4299,43 +4299,43 @@ bool Open_table_context::recover_from_failed_open() {
     case OT_REOPEN_TABLES:
       break;
     case OT_DISCOVER: {
-      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
-      tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
+      tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
                        m_failed_table->table_name, false);
-      if (ha_create_table_from_engine(*m_thd, m_failed_table->db,
+      if (ha_create_table_from_engine(m_thd, m_failed_table->db,
                                       m_failed_table->table_name)) {
         result = true;
         break;
       }
 
-      m_thd->get_stmt_da()->reset_condition_info(*m_thd);
-      m_thd->clear_error();  // Clear error message
+      m_thd.get_stmt_da()->reset_condition_info(m_thd);
+      m_thd.clear_error();  // Clear error message
       /*
         Rollback to start of the current statement to release exclusive lock
         on table which was discovered but preserve locks from previous
         statements in current transaction.
       */
-      m_thd->mdl_context.rollback_to_savepoint(start_of_statement_svp());
+      m_thd.mdl_context.rollback_to_savepoint(start_of_statement_svp());
       break;
     }
     case OT_REPAIR: {
-      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
-      tdc_remove_table(*m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
+      tdc_remove_table(m_thd, TDC_RT_REMOVE_ALL, m_failed_table->db,
                        m_failed_table->table_name, false);
 
-      result = auto_repair_table(*m_thd, m_failed_table);
+      result = auto_repair_table(m_thd, m_failed_table);
       /*
         Rollback to start of the current statement to release exclusive lock
         on table which was discovered but preserve locks from previous
         statements in current transaction.
       */
-      m_thd->mdl_context.rollback_to_savepoint(start_of_statement_svp());
+      m_thd.mdl_context.rollback_to_savepoint(start_of_statement_svp());
       break;
     }
     case OT_FIX_ROW_TYPE: {
@@ -4349,27 +4349,27 @@ bool Open_table_context::recover_from_failed_open() {
         is START TRANSACTION WITH CONSISTENT SNAPSHOT). Hence explicit check
         for active transaction.
       */
-      assert(!m_thd->mdl_context.has_locks());
+      assert(!m_thd.mdl_context.has_locks());
 
-      if (m_thd->in_active_multi_stmt_transaction()) {
+      if (m_thd.in_active_multi_stmt_transaction()) {
         my_error(ER_LOCK_OR_ACTIVE_TRANSACTION, MYF(0));
         result = true;
         break;
       }
 
-      if ((result = lock_table_names(*m_thd, m_failed_table, nullptr,
+      if ((result = lock_table_names(m_thd, m_failed_table, nullptr,
                                      get_timeout(), 0)))
         break;
 
-      result = fix_row_type(*m_thd, m_failed_table);
+      result = fix_row_type(m_thd, m_failed_table);
 
-      m_thd->mdl_context.release_transactional_locks();
+      m_thd.mdl_context.release_transactional_locks();
       break;
     }
     default:
       assert(0);
   }
-  m_thd->pop_internal_handler();
+  m_thd.pop_internal_handler();
   /*
     Reset the pointers to conflicting MDL request and the
     Table_ref element, set when we need auto-discovery or repair,

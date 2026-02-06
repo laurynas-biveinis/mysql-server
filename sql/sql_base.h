@@ -574,7 +574,7 @@ class Open_table_context {
 
  private:
   /* THD for which tables are opened. */
-  THD *m_thd;
+  THD &m_thd;
   /**
     For OT_DISCOVER, OT_REPAIR and OT_FIX_ROW_TYPE actions, the table list
     element for the table which definition should be re-discovered/updated
