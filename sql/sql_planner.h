@@ -74,7 +74,7 @@ inline table_map get_lateral_deps(const JOIN_TAB &tab) {
 
 class Optimize_table_order {
  public:
-  Optimize_table_order(THD *thd_arg, JOIN *join_arg, Table_ref *sjm_nest_arg);
+  Optimize_table_order(THD &thd_arg, JOIN *join_arg, Table_ref *sjm_nest_arg);
   ~Optimize_table_order() = default;
   /**
     Entry point to table join order optimization.
@@ -89,7 +89,7 @@ class Optimize_table_order {
   void recalculate_lateral_deps_incrementally(uint first_tab_no);
 
  private:
-  THD *const thd;           // Pointer to current THD
+  THD &thd;                 // Reference to current THD
   JOIN *const join;         // Pointer to the current plan being developed
   const uint search_depth;  // Maximum search depth to apply in greedy search
   const uint prune_level;   // pruning heuristics to be applied

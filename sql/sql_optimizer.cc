@@ -5435,7 +5435,7 @@ bool JOIN::make_join_plan() {
     return true;
 
   // Choose the table order based on analysis done so far.
-  if (Optimize_table_order(thd, this, nullptr).choose_table_order())
+  if (Optimize_table_order(*thd, this, nullptr).choose_table_order())
     return true;
 
   DBUG_EXECUTE_IF("bug13820776_1", thd->killed = THD::KILL_QUERY;);
@@ -6734,7 +6734,7 @@ static bool optimize_semijoin_nests_for_materialization(JOIN *join) {
           !sj_nest->nested_join->sjm.lookup_allowed)
         continue;
 
-      if (Optimize_table_order(join->thd, join, sj_nest).choose_table_order())
+      if (Optimize_table_order(*join->thd, join, sj_nest).choose_table_order())
         return true;
       const uint n_tables = std::popcount(sj_nest->sj_inner_tables);
       calculate_materialization_costs(join, sj_nest, n_tables,
@@ -11289,7 +11289,7 @@ bool JOIN::compare_costs_of_subquery_strategies(Subquery_strategy *method) {
 
     if (optimize_semijoin_nests_for_materialization(this)) return true;
 
-    if (Optimize_table_order(thd, this, nullptr).choose_table_order())
+    if (Optimize_table_order(*thd, this, nullptr).choose_table_order())
       return true;
   } else {
     /*
