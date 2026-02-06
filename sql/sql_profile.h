@@ -256,13 +256,13 @@ class PROFILING {
   void status_change(const char *status_arg, const char *function_arg,
                      const char *file_arg, unsigned int line_arg);
 
-  inline void set_thd(THD *thd_arg) { thd = thd_arg; }
+  inline void set_thd(THD &thd_arg) { thd = &thd_arg; }
 
   /* SHOW PROFILES */
   bool show_profiles();
 
   /* ... from INFORMATION_SCHEMA.PROFILING ... */
-  int fill_statistics_info(THD *thd, Table_ref *tables);
+  int fill_statistics_info(THD &thd, Table_ref *tables);
   void cleanup();
 };
 

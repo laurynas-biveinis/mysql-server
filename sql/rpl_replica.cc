@@ -5041,7 +5041,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
     if (slave_trans_retries) {
       auto temp_err = 0;
       auto silent = false;
-      if (exec_res && !is_mts_worker(&thd) /* no reexecution in MTS mode */ &&
+      if (exec_res && !is_mts_worker(thd) /* no reexecution in MTS mode */ &&
           (temp_err = rli->has_temporary_error(&thd, 0, &silent)) &&
           !thd.get_transaction()->cannot_safely_rollback(
               Transaction_ctx::SESSION)) {
@@ -6453,7 +6453,7 @@ bool mta_checkpoint_routine(Relay_log_info *rli, bool force) {
      The workers have completed  cnt jobs from the gaq. This means that we
      should increment C->jobs_done by cnt.
    */
-  if (!is_mts_worker(rli->info_thd)) {
+  if (!is_mts_worker(*rli->info_thd)) {
     DBUG_PRINT("info", ("jobs_done this itr=%ld", cnt));
     static_cast<Mts_submode_logical_clock *>(rli->current_mts_submode)
         ->jobs_done += cnt;
@@ -6788,7 +6788,7 @@ static void slave_stop_workers(Relay_log_info *rli, bool *mts_inited) {
         &key_relay_log_info_stop_cond, &key_relay_log_info_sleep_cond,
 #endif
         w->id, rli->get_channel());
-    worker_copy->copy_values_for_PFS(w->id, w->running_status, w->info_thd,
+    worker_copy->copy_values_for_PFS(w->id, w->running_status, *w->info_thd,
                                      w->last_error(),
                                      w->get_gtid_monitoring_info());
     worker_copy->copy_worker_metrics(w);

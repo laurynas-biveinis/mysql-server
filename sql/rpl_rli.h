@@ -2143,8 +2143,8 @@ bool mysql_show_relaylog_events(THD &thd);
    @param  thd a reference to THD
    @return true if thd belongs to a Worker thread and false otherwise.
 */
-inline bool is_mts_worker(const THD *thd) {
-  return thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER;
+inline bool is_mts_worker(const THD &thd) {
+  return thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER;
 }
 
 /**

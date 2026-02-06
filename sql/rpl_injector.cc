@@ -34,9 +34,9 @@
   injector::transaction - member definitions
 */
 
-injector::transaction::transaction(THD *thd, bool calc_writeset_hash)
+injector::transaction::transaction(THD &thd, bool calc_writeset_hash)
     : m_state(START_STATE),
-      m_thd(thd),
+      m_thd(&thd),
       m_calc_writeset_hash(calc_writeset_hash) {
   // Remember position where transaction started
   Log_info log_info;

@@ -7123,15 +7123,15 @@ opt_stored_attribute:
 type:
           int_type opt_field_length field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2, $3);
           }
         | real_type opt_precision field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2.length, $2.dec, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2.length, $2.dec, $3);
           }
         | numeric_type float_options field_options
           {
-            $$= NEW_PTN PT_numeric_type(@$, YYTHD, $1, $2.length, $2.dec, $3);
+            $$= NEW_PTN PT_numeric_type(@$, *YYTHD, $1, $2.length, $2.dec, $3);
           }
         | BIT_SYM %prec KEYWORD_USED_AS_KEYWORD
           {

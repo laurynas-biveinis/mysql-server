@@ -117,8 +117,8 @@ THD *Gtid_table_access_context::create_thd() {
   return &thd;
 }
 
-void Gtid_table_access_context::drop_thd(THD *thd) {
-  thd->reset_skip_readonly_check();
+void Gtid_table_access_context::drop_thd(THD &thd) {
+  thd.reset_skip_readonly_check();
   System_table_access::drop_thd(thd);
 }
 
@@ -199,7 +199,7 @@ bool Gtid_table_access_context::deinit(THD &thd, TABLE *table, bool error,
     thd.reset_skip_readonly_check();
     this->m_skip_readonly_set = false;
   }
-  if (m_drop_thd_object) this->drop_thd(m_drop_thd_object);
+  if (m_drop_thd_object) this->drop_thd(*m_drop_thd_object);
 
   return err;
 }

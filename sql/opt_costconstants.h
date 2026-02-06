@@ -494,7 +494,7 @@ class Cost_model_constants {
     @return Status for updating the cost constant
   */
 
-  cost_constant_error update_engine_cost_constant(THD *thd,
+  cost_constant_error update_engine_cost_constant(THD &thd,
                                                   const LEX_CSTRING &se_name,
                                                   uint storage_category,
                                                   const LEX_CSTRING &name,
@@ -540,7 +540,7 @@ class Cost_model_constants {
             is no handler for this name
   */
 
-  virtual uint find_handler_slot_from_name(THD *thd,
+  virtual uint find_handler_slot_from_name(THD &thd,
                                            const LEX_CSTRING &name) const;
 
   /**

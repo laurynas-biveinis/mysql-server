@@ -488,8 +488,8 @@ void Commit_order_manager::check_and_report_deadlock(THD &thd_self,
                                                      THD &thd_wait_for) {
   DBUG_TRACE;
 
-  auto *self_w = get_thd_worker(&thd_self);
-  auto *wait_for_w = get_thd_worker(&thd_wait_for);
+  auto *self_w = get_thd_worker(thd_self);
+  auto *wait_for_w = get_thd_worker(thd_wait_for);
   Commit_order_manager *mngr = self_w->get_commit_order_manager();
 
   /* Check if both workers are working for the same channel */
@@ -545,7 +545,7 @@ void Commit_order_manager::wait_and_finish(THD &thd, bool error) {
       // Error or deadlock: if not retryable, release next worker
       bool ret;
       std::tie(ret, std::ignore, std::ignore) =
-          worker->check_and_report_end_of_retries(&thd);
+          worker->check_and_report_end_of_retries(thd);
       if (ret) {
         /*
           worker can set m_rollback_trx when it is its turn to commit,
@@ -654,7 +654,7 @@ bool Commit_order_manager::visit_lock_graph(
 }
 
 bool has_commit_order_manager(const THD &thd) {
-  return is_mts_worker(&thd) &&
+  return is_mts_worker(thd) &&
          thd.rli_slave->get_commit_order_manager() != nullptr;
 }
 

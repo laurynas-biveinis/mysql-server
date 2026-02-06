@@ -143,7 +143,7 @@ class System_table_access {
 
     @param thd Thread requesting to be destroyed
   */
-  void drop_thd(THD *thd);
+  void drop_thd(THD &thd);
 
   /* Flags for opening table */
   uint m_flags;

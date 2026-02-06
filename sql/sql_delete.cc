@@ -921,7 +921,7 @@ bool Sql_cmd_delete::prepare_inner(THD &thd) {
       select->query_result()->prepare(thd, select->fields, lex->unit))
     return true; /* purecov: inspected */
 
-  opt_trace_print_expanded_query(&thd, select, &trace_wrapper);
+  opt_trace_print_expanded_query(thd, select, &trace_wrapper);
 
   select->original_tables_map = select->all_tables_map();
   if (select->has_sj_candidates() && select->flatten_subqueries(thd))

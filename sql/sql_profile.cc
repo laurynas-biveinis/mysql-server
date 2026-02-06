@@ -91,7 +91,7 @@ int fill_query_profile_statistics_info(THD &thd [[maybe_unused]],
   assert(thd.lex->sql_command != SQLCOM_SHOW_PROFILES);
 
   push_deprecated_warn(&thd, old, "Performance Schema");
-  return (thd.profiling->fill_statistics_info(&thd, tables));
+  return (thd.profiling->fill_statistics_info(thd, tables));
 #else
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROFILE", "enable-profiling");
   return (1);
@@ -499,7 +499,7 @@ void PROFILING::set_query_source(const char *query_source_arg,
   There are two ways to get to this function:  Selecting from the information
   schema, and a SHOW command.
 */
-int PROFILING::fill_statistics_info(THD *thd_arg, Table_ref *tables) {
+int PROFILING::fill_statistics_info(THD &thd_arg, Table_ref *tables) {
   DBUG_TRACE;
   TABLE *table = tables->table;
   ulonglong row_number = 0;
@@ -531,7 +531,7 @@ int PROFILING::fill_statistics_info(THD *thd_arg, Table_ref *tables) {
       /* Skip the first.  We count spans of fence, not fence-posts. */
       if (previous == nullptr) continue;
 
-      if (thd_arg->lex->sql_command == SQLCOM_SHOW_PROFILE) {
+      if (thd_arg.lex->sql_command == SQLCOM_SHOW_PROFILE) {
         /*
           We got here via a SHOW command.  That means that we stored
           information about the query we wish to show and that isn't
@@ -543,12 +543,12 @@ int PROFILING::fill_statistics_info(THD *thd_arg, Table_ref *tables) {
           struct where and having conditions at the SQL layer, then this
           condition should be ripped out.
         */
-        if (thd_arg->lex->show_profile_query_id ==
+        if (thd_arg.lex->show_profile_query_id ==
             0) /* 0 == show final query */
         {
           if (query != last) continue;
         } else {
-          if (thd_arg->lex->show_profile_query_id != query->profiling_query_id)
+          if (thd_arg.lex->show_profile_query_id != query->profiling_query_id)
             continue;
         }
       }
@@ -686,7 +686,7 @@ int PROFILING::fill_statistics_info(THD *thd_arg, Table_ref *tables) {
         table->field[17]->set_notnull();
       }
 
-      if (schema_table_store_record(*thd_arg, table)) return 1;
+      if (schema_table_store_record(thd_arg, table)) return 1;
     }
   }
 

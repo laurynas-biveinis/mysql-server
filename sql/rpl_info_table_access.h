@@ -60,7 +60,7 @@ class Rpl_info_table_access : public System_table_access {
   bool store_info_values(uint max_num_field, Field **fields,
                          Rpl_info_values *field_values);
   THD *create_thd();
-  void drop_thd(THD *thd);
+  void drop_thd(THD &thd);
 
  private:
   bool thd_created;

@@ -946,7 +946,7 @@ class Opt_trace_start {
     @note Each sub-statement is responsible for ending the trace which it
     has started; this class achieves this by keeping some memory inside.
   */
-  Opt_trace_start(THD *thd_arg, Table_ref *tbl,
+  Opt_trace_start(THD &thd_arg, Table_ref *tbl,
                   enum enum_sql_command sql_command,
                   List<set_var_base> *set_vars, const char *query,
                   size_t query_length, sp_printable *instr,
@@ -968,7 +968,7 @@ class Query_block;
    @param  query_block  query's parse tree
    @param  trace_object  Opt_trace_object to which the query will be added
 */
-void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
+void opt_trace_print_expanded_query(const THD &thd, Query_block *query_block,
                                     Opt_trace_object *trace_object);
 
 /**

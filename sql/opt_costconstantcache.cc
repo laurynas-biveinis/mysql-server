@@ -379,7 +379,7 @@ static void read_engine_cost_constants(THD &thd, TABLE *table,
         const LEX_CSTRING cost_constant = cost_name.lex_cstring();
         const cost_constant_error err =
             cost_constants->update_engine_cost_constant(
-                &thd, engine, device_type, cost_constant, value);
+                thd, engine, device_type, cost_constant, value);
         if (err != COST_CONSTANT_OK)
           report_engine_cost_warnings(engine, device_type, cost_constant, value,
                                       err);

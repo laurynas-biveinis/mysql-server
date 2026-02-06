@@ -2170,7 +2170,7 @@ class Sys_var_have_func : public Sys_var_have {
     @param substitute If the variable is deprecated what to use instead
   */
   Sys_var_have_func(const char *name_arg, const char *comment,
-                    enum SHOW_COMP_OPTION (*func)(THD *),
+                    enum SHOW_COMP_OPTION (*func)(THD &),
                     const char *substitute = nullptr)
       /*
         Note: it doesn't really matter what variable we use, as long as we are
@@ -2183,11 +2183,11 @@ class Sys_var_have_func : public Sys_var_have {
         func_(func) {}
 
   const uchar *global_value_ptr(THD &thd, std::string_view) override {
-    return pointer_cast<const uchar *>(show_comp_option_name[func_(&thd)]);
+    return pointer_cast<const uchar *>(show_comp_option_name[func_(thd)]);
   }
 
  protected:
-  enum SHOW_COMP_OPTION (*func_)(THD *);
+  enum SHOW_COMP_OPTION (*func_)(THD &);
   static enum SHOW_COMP_OPTION dummy_;
 };
 /**

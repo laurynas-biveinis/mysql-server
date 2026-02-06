@@ -6266,7 +6266,7 @@ static bool check_defined(MY_BITMAP *defined, const TABLE *const table) {
 // Subclass to allow forward declaration of the nested class
 class injector_transaction : public injector::transaction {
  public:
-  injector_transaction(THD *thd, bool calc_writeset_hash)
+  injector_transaction(THD &thd, bool calc_writeset_hash)
       : injector::transaction(thd, calc_writeset_hash) {}
 };
 
@@ -6819,7 +6819,7 @@ bool Ndb_binlog_thread::handle_events_for_epoch(THD *thd, injector *inj,
   }
 
   // Create new binlog transaction
-  injector_transaction trans(thd, opt_ndb_log_trans_dependency);
+  injector_transaction trans(*thd, opt_ndb_log_trans_dependency);
 
   if (event_type == NdbDictionary::Event::TE_EMPTY) {
     // Handle empty epoch

@@ -130,11 +130,11 @@ bool handle_slave_worker_stop(Slave_worker *worker, Slave_job_item *job_item) {
 
     ++rli->exit_counter;
     worker->exit_incremented = true;
-    assert(!is_mts_worker(current_thd));
+    assert(!is_mts_worker(*current_thd));
   }
 #ifndef NDEBUG
   else
-    assert(is_mts_worker(current_thd));
+    assert(is_mts_worker(*current_thd));
 #endif
 
   /*
@@ -548,11 +548,11 @@ bool Slave_worker::read_info(Rpl_info_handler *from) {
 */
 void Slave_worker::copy_values_for_PFS(ulong worker_id,
                                        en_running_state thd_running_status,
-                                       THD *worker_thd, const Error &last_error,
+                                       THD &worker_thd, const Error &last_error,
                                        Gtid_monitoring_info *monitoring_info) {
   id = worker_id;
   running_status = thd_running_status;
-  info_thd = worker_thd;
+  info_thd = &worker_thd;
   m_last_error = last_error;
   monitoring_info->copy_info_to(get_gtid_monitoring_info());
 }
@@ -725,7 +725,7 @@ void Slave_worker::rollback_positions(Slave_job_group *ptr_g) {
 
    @return   the post-merge value of thd->temporary_tables.
 */
-TABLE *mts_move_temp_tables_to_thd(THD *thd, TABLE *temporary_tables) {
+TABLE *mts_move_temp_tables_to_thd(THD &thd, TABLE *temporary_tables) {
   DBUG_TRACE;
   TABLE *table = temporary_tables;
   if (!table) return nullptr;
@@ -735,14 +735,14 @@ TABLE *mts_move_temp_tables_to_thd(THD *thd, TABLE *temporary_tables) {
 
   // walk along the source list and associate the tables with thd
   do {
-    table->in_use = thd;
+    table->in_use = &thd;
   } while (table->next && (table = table->next));
 
   // link the former list against the tail of the source list
-  if (thd->temporary_tables) thd->temporary_tables->prev = table;
-  table->next = thd->temporary_tables;
-  thd->temporary_tables = temporary_tables;
-  return thd->temporary_tables;
+  if (thd.temporary_tables) thd.temporary_tables->prev = table;
+  table->next = thd.temporary_tables;
+  thd.temporary_tables = temporary_tables;
+  return thd.temporary_tables;
 }
 
 /**
@@ -1352,7 +1352,7 @@ void Slave_worker::prepare_for_retry(Log_event &event) {
 }
 
 std::tuple<bool, bool, uint> Slave_worker::check_and_report_end_of_retries(
-    THD *thd) {
+    THD &thd) {
   DBUG_TRACE;
 
   bool silent = false;
@@ -1383,21 +1383,21 @@ std::tuple<bool, bool, uint> Slave_worker::check_and_report_end_of_retries(
       So, we will make the worker to retry this transaction only if there is
       no error or the error is a temporary error.
     */
-    Diagnostics_area *da = thd->get_stmt_da();
+    Diagnostics_area *da = thd.get_stmt_da();
     if (!da->is_error() ||
-        has_temporary_error(thd, da->is_error() ? da->mysql_errno() : 0,
+        has_temporary_error(&thd, da->is_error() ? da->mysql_errno() : 0,
                             &silent)) {
       error = ER_LOCK_DEADLOCK;
     }
   }
 
-  if (!has_temporary_error(thd, error, &silent) ||
-      thd->get_transaction()->cannot_safely_rollback(Transaction_ctx::SESSION))
+  if (!has_temporary_error(&thd, error, &silent) ||
+      thd.get_transaction()->cannot_safely_rollback(Transaction_ctx::SESSION))
     return std::make_tuple(true, silent, error);
 
   if (trans_retries >= slave_trans_retries) {
-    thd->fatal_error();
-    c_rli->report(ERROR_LEVEL, thd->get_stmt_da()->mysql_errno(),
+    thd.fatal_error();
+    c_rli->report(ERROR_LEVEL, thd.get_stmt_da()->mysql_errno(),
                   "worker thread retried transaction %lu time(s) "
                   "in vain, giving up. Consider raising the value of "
                   "the replica_transaction_retries variable.",
@@ -1440,7 +1440,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
     bool ret;
     cleaned_up = false;
 
-    std::tie(ret, silent, error) = check_and_report_end_of_retries(&thd);
+    std::tie(ret, silent, error) = check_and_report_end_of_retries(thd);
     DBUG_EXECUTE_IF("error_on_rows_query_event_apply", { ret = false; };);
     if (ret) return true;
 

@@ -2316,7 +2316,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
         break;
       thd.lex->sql_command = SQLCOM_SHOW_FIELDS;
       // See comment in opt_trace_disable_if_no_security_context_access()
-      const Opt_trace_start ots(&thd, &table_list, thd.lex->sql_command,
+      const Opt_trace_start ots(thd, &table_list, thd.lex->sql_command,
                                 nullptr, nullptr, 0, nullptr, nullptr);
       mysqld_list_fields(thd, &table_list, fields);
       thd.lex->cleanup(true);
@@ -3307,7 +3307,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
   global_aggregated_stats.get_shard(thd.thread_id())
       .com_stat[lex->sql_command]++;
 
-  Opt_trace_start ots(&thd, all_tables, lex->sql_command, &lex->var_list,
+  Opt_trace_start ots(thd, all_tables, lex->sql_command, &lex->var_list,
                       thd.query().str, thd.query().length, nullptr,
                       thd.variables.character_set_client);
 

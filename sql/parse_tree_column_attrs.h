@@ -664,7 +664,7 @@ class PT_numeric_type : public PT_type {
   using Parent_type = std::remove_const<decltype(PT_type::type)>::type;
 
  public:
-  PT_numeric_type(const POS &pos, THD *thd, Numeric_type type_arg,
+  PT_numeric_type(const POS &pos, THD &thd, Numeric_type type_arg,
                   const char *length, const char *dec, ulong options)
       : PT_type(pos, static_cast<Parent_type>(type_arg)),
         length(length),
@@ -673,17 +673,17 @@ class PT_numeric_type : public PT_type {
     assert((options & ~(UNSIGNED_FLAG | ZEROFILL_FLAG)) == 0);
 
     if (type_arg != Numeric_type::DECIMAL && dec != nullptr) {
-      push_warning(*thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                   ER_THD(*thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
+                   ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
     }
     if (options & UNSIGNED_FLAG) {
-      push_warning(*thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                   ER_THD(*thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
+                   ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
     }
   }
-  PT_numeric_type(const POS &pos, THD *thd, Int_type type_arg,
+  PT_numeric_type(const POS &pos, THD &thd, Int_type type_arg,
                   const char *length, ulong options)
       : PT_type(pos, static_cast<enum_field_types>(type_arg)),
         length(length),
@@ -692,9 +692,9 @@ class PT_numeric_type : public PT_type {
     assert((options & ~(UNSIGNED_FLAG | ZEROFILL_FLAG)) == 0);
 
     if (length != nullptr) {
-      push_warning(*thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                   ER_THD(*thd, ER_WARN_DEPRECATED_INTEGER_DISPLAY_WIDTH));
+                   ER_THD(thd, ER_WARN_DEPRECATED_INTEGER_DISPLAY_WIDTH));
     }
   }
 

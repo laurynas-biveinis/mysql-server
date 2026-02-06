@@ -858,7 +858,7 @@ THD::THD(bool enable_plugins)
 
   init();
 #if defined(ENABLED_PROFILING)
-  profiling->set_thd(this);
+  profiling->set_thd(*this);
 #endif
   m_user_connect = nullptr;
   user_vars.clear();

@@ -631,7 +631,7 @@ class Slave_worker : public Relay_log_info {
     objects will be used.
   */
   void copy_values_for_PFS(ulong worker_id, en_running_state running_status,
-                           THD *worker_thd, const Error &last_error,
+                           THD &worker_thd, const Error &last_error,
                            Gtid_monitoring_info *monitoring_info_arg);
 
   /*
@@ -865,7 +865,7 @@ class Slave_worker : public Relay_log_info {
                 that error in this third element of the tuple.
 
   */
-  std::tuple<bool, bool, uint> check_and_report_end_of_retries(THD *thd);
+  std::tuple<bool, bool, uint> check_and_report_end_of_retries(THD &thd);
 
   /**
     It is called after an error happens. It checks if that is an temporary
@@ -986,15 +986,15 @@ bool handle_slave_worker_stop(Slave_worker *worker, Slave_job_item *job_item);
 bool set_max_updated_index_on_stop(Slave_worker *worker,
                                    Slave_job_item *job_item);
 
-TABLE *mts_move_temp_tables_to_thd(THD *, TABLE *);
+TABLE *mts_move_temp_tables_to_thd(THD &, TABLE *);
 // Auxiliary function
-TABLE *mts_move_temp_tables_to_thd(THD *, TABLE *, enum_mts_parallel_type);
+TABLE *mts_move_temp_tables_to_thd(THD &, TABLE *, enum_mts_parallel_type);
 
 bool append_item_to_jobs(slave_job_item *job_item, Slave_worker *w,
                          Relay_log_info *rli);
 
-inline Slave_worker *get_thd_worker(const THD *thd) {
-  return static_cast<Slave_worker *>(thd->rli_slave);
+inline Slave_worker *get_thd_worker(const THD &thd) {
+  return static_cast<Slave_worker *>(thd.rli_slave);
 }
 
 int slave_worker_exec_job_group(Slave_worker *w, Relay_log_info *rli);

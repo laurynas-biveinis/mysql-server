@@ -373,7 +373,7 @@ bool sp_lex_instr::execute_expression(THD &thd, uint *nextp) {
     Trace the expression. This is not an SQL statement, but pretend it is
     a SELECT query expression.
   */
-  Opt_trace_start ots(&thd, m_lex->query_tables, SQLCOM_SELECT, &m_lex->var_list,
+  Opt_trace_start ots(thd, m_lex->query_tables, SQLCOM_SELECT, &m_lex->var_list,
                       nullptr, 0, this, thd.variables.character_set_client);
   const Opt_trace_object trace_command(&thd.opt_trace);
   const Opt_trace_array trace_command_steps(&thd.opt_trace, "steps");

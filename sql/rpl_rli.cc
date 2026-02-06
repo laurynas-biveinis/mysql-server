@@ -1230,7 +1230,7 @@ int Relay_log_info::stmt_done(my_off_t event_master_log_pos) {
 
   assert(!belongs_to_client());
   /* Worker does not execute binlog update position logics */
-  assert(!is_mts_worker(info_thd));
+  assert(!is_mts_worker(*info_thd));
 
   /*
     Replication keeps event and group positions to specify the
@@ -2409,7 +2409,7 @@ bool Relay_log_info::write_info(Rpl_info_handler *to) {
 int Relay_log_info::set_rli_description_event(
     Format_description_log_event *fe) {
   DBUG_TRACE;
-  assert(!info_thd || !is_mts_worker(info_thd) || !fe);
+  assert(!info_thd || !is_mts_worker(*info_thd) || !fe);
 
   if (fe) {
     ulong fe_version = adapt_to_master_version(fe);

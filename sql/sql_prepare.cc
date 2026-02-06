@@ -1233,7 +1233,7 @@ bool Prepared_statement::prepare_query(THD &thd) {
     For the optimizer trace, this is the symmetric, for statement preparation,
     of what is done at statement execution (in mysql_execute_command()).
   */
-  Opt_trace_start ots(&thd, tables, sql_command, &m_lex->var_list,
+  Opt_trace_start ots(thd, tables, sql_command, &m_lex->var_list,
                       thd.query().str, thd.query().length, nullptr,
                       thd.variables.character_set_client);
 

@@ -387,11 +387,11 @@ THD *Rpl_info_table_access::create_thd() {
 
   @param[in] thd Thread requesting to be destroyed
 */
-void Rpl_info_table_access::drop_thd(THD *thd) {
+void Rpl_info_table_access::drop_thd(THD &thd) {
   DBUG_TRACE;
 
   if (thd_created) {
-    thd->reset_skip_readonly_check();
+    thd.reset_skip_readonly_check();
     System_table_access::drop_thd(thd);
     thd_created = false;
   }

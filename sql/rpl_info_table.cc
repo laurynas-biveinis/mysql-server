@@ -168,7 +168,7 @@ end:
   error = access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return error;
 }
 
@@ -269,7 +269,7 @@ end:
   thd->is_operating_substatement_implicitly = false;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return error;
 }
 
@@ -319,7 +319,7 @@ end:
   error = access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return error;
 }
 
@@ -419,7 +419,7 @@ end:
   error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
-  info->access->drop_thd(thd);
+  info->access->drop_thd(*thd);
   delete info;
   return error;
 }
@@ -470,7 +470,7 @@ end:
   access->close_table(*thd, table, &backup,
                       return_check == ERROR_CHECKING_REPOSITORY);
   thd->variables.sql_mode = saved_mode;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return return_check;
 }
 
@@ -525,7 +525,7 @@ end:
   access->close_table(*thd, table, &backup,
                       return_check == ERROR_CHECKING_REPOSITORY);
   thd->variables.sql_mode = saved_mode;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return return_check;
 }
 
@@ -580,7 +580,7 @@ end:
   */
   error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
-  info->access->drop_thd(thd);
+  info->access->drop_thd(*thd);
   delete info;
   return error;
 }
@@ -628,7 +628,7 @@ std::pair<bool, bool> Rpl_info_table::table_in_use(
   // Unlocks and closes the rpl_info table.
   error = info->access->close_table(*thd, table, &backup, error) || error;
   thd->variables.sql_mode = saved_mode;
-  info->access->drop_thd(thd);
+  info->access->drop_thd(*thd);
   delete info;
   return std::make_pair(error != 0, empty);
 }
@@ -832,7 +832,7 @@ end:
   error = access->close_table(*thd, table, &backup, false) || error;
   thd->variables.sql_mode = saved_mode;
   thd->variables.option_bits = saved_options;
-  access->drop_thd(thd);
+  access->drop_thd(*thd);
   return error;
 }
 

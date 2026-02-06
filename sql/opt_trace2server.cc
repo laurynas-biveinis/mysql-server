@@ -131,13 +131,13 @@ void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl);
 
 }  // namespace
 
-Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
+Opt_trace_start::Opt_trace_start(THD &thd, Table_ref *tbl,
                                  enum enum_sql_command sql_command,
                                  List<set_var_base> *set_vars,
                                  const char *query, size_t query_length,
                                  sp_printable *instr,
                                  const CHARSET_INFO *query_charset)
-    : ctx(&thd->opt_trace) {
+    : ctx(&thd.opt_trace) {
   DBUG_TRACE;
 
   /*
@@ -146,7 +146,7 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
     - if we are using --debug (because the trace serves as a relay for it, for
     optimizer debug printouts).
   */
-  const ulonglong var = thd->variables.optimizer_trace;
+  const ulonglong var = thd.variables.optimizer_trace;
   bool support_I_S = false, support_dbug_or_missing_priv = false;
 
   /* This will be triggered if --debug or --debug=d:opt_trace is used */
@@ -157,7 +157,7 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
     if (sql_command_can_be_traced(sql_command) &&            // (1)
         !sets_var_optimizer_trace(sql_command, set_vars) &&  // (2)
         !list_has_optimizer_trace_table(tbl) &&              // (3)
-        !thd->system_thread)                                 // (4)
+        !thd.system_thread)                                  // (4)
     {
       /*
         (1) This command is interesting Optimizer-wise.
@@ -215,25 +215,25 @@ Opt_trace_start::Opt_trace_start(THD *thd, Table_ref *tbl,
   }
 
   error = ctx->start(support_I_S, support_dbug_or_missing_priv,
-                     thd->variables.end_markers_in_json,
+                     thd.variables.end_markers_in_json,
                      (var & Opt_trace_context::FLAG_ONE_LINE),
-                     thd->variables.optimizer_trace_offset,
-                     thd->variables.optimizer_trace_limit,
-                     thd->variables.optimizer_trace_max_mem_size,
-                     thd->variables.optimizer_trace_features);
+                     thd.variables.optimizer_trace_offset,
+                     thd.variables.optimizer_trace_limit,
+                     thd.variables.optimizer_trace_max_mem_size,
+                     thd.variables.optimizer_trace_features);
 
   if (likely(!error)) {
     if (unlikely(support_I_S) && ctx->is_started()) {
       if (instr != nullptr) {
         String buffer;
         buffer.set_charset(system_charset_info);
-        instr->print(*thd, &buffer);
+        instr->print(thd, &buffer);
         ctx->set_query(buffer.ptr(), buffer.length(), query_charset);
       } else
         ctx->set_query(query, query_length, query_charset);
     }
   }
-  opt_trace_disable_if_no_tables_access(*thd, tbl);
+  opt_trace_disable_if_no_tables_access(thd, tbl);
 }
 
 Opt_trace_start::~Opt_trace_start() {
@@ -241,11 +241,11 @@ Opt_trace_start::~Opt_trace_start() {
   if (likely(!error)) ctx->end();
 }
 
-void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
+void opt_trace_print_expanded_query(const THD &thd, Query_block *query_block,
                                     Opt_trace_object *trace_object)
 
 {
-  const Opt_trace_context *const trace = &thd->opt_trace;
+  const Opt_trace_context *const trace = &thd.opt_trace;
   /**
      It's hard to prove that Query_block::print() doesn't modify any of its
      Item-s in a dangerous way. Item_int::print(), for example, modifies its
@@ -266,7 +266,7 @@ void opt_trace_print_expanded_query(const THD *thd, Query_block *query_block,
     This is acceptable given the audience (developers) and the goal (the
     inexact parts are irrelevant for the optimizer).
   */
-  query_block->print(*thd, &str,
+  query_block->print(thd, &str,
                      enum_query_type(QT_TO_SYSTEM_CHARSET |
                                      QT_SHOW_SELECT_NUMBER | QT_NO_DEFAULT_DB));
   trace_object->add_utf8("expanded_query", str.ptr(), str.length());

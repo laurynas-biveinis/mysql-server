@@ -897,7 +897,7 @@ static void append_datetime(String *buf, Time_zone *time_zone, my_time_t secs,
 
 */
 
-int Event_timed::get_create_event(const THD *thd, String *buf) {
+int Event_timed::get_create_event(const THD &thd, String *buf) {
   char tmp_buf[2 * STRING_BUFFER_USUAL_SIZE];
   String expr_buf(tmp_buf, sizeof(tmp_buf), system_charset_info);
   expr_buf.length(0);
@@ -911,9 +911,9 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
     return EVEX_MICROSECOND_UNSUP;
 
   buf->append(STRING_WITH_LEN("CREATE "));
-  append_definer(*thd, buf, m_definer_user, m_definer_host);
+  append_definer(thd, buf, m_definer_user, m_definer_host);
   buf->append(STRING_WITH_LEN("EVENT "));
-  append_identifier(*thd, buf, m_event_name.str, m_event_name.length);
+  append_identifier(thd, buf, m_event_name.str, m_event_name.length);
 
   if (m_expression) {
     buf->append(STRING_WITH_LEN(" ON SCHEDULE EVERY "));
@@ -940,9 +940,9 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
   if (m_status == Event_parse_data::ENABLED)
     buf->append(STRING_WITH_LEN("ENABLE"));
   else if (m_status == Event_parse_data::REPLICA_SIDE_DISABLED) {
-    if (thd->variables.terminology_use_previous !=
+    if (thd.variables.terminology_use_previous !=
             terminology_use_previous::enum_compatibility_version::NONE &&
-        thd->variables.terminology_use_previous <=
+        thd.variables.terminology_use_previous <=
             (ulong)terminology_use_previous::enum_compatibility_version::
                 BEFORE_8_2_0)
       buf->append(STRING_WITH_LEN("DISABLE ON SLAVE"));

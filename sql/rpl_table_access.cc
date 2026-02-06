@@ -173,9 +173,9 @@ THD *System_table_access::create_thd() {
   return (thd);
 }
 
-void System_table_access::drop_thd(THD *thd) {
+void System_table_access::drop_thd(THD &thd) {
   DBUG_TRACE;
 
-  delete thd;
+  delete &thd;
   current_thd = nullptr;
 }

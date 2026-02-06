@@ -181,7 +181,7 @@ class injector {
       all binlog content is processed by a single thread and CPU consumption
       might be a bottleneck.
     */
-    transaction(THD *thd, bool calc_writeset_hash);
+    transaction(THD &thd, bool calc_writeset_hash);
     transaction(const transaction &) = delete;
     transaction(const transaction &&) = delete;
     transaction &operator=(const transaction &) = delete;

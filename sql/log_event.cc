@@ -10236,7 +10236,7 @@ int Rows_log_event::do_update_pos(Relay_log_info *rli) {
   DBUG_PRINT("info", ("flags: %s", get_flags(STMT_END_F) ? "STMT_END_F " : ""));
 
   /* Worker does not execute binlog update position logics */
-  assert(!is_mts_worker(rli->info_thd));
+  assert(!is_mts_worker(*rli->info_thd));
 
   if (get_flags(STMT_END_F)) {
     /*
@@ -14288,7 +14288,7 @@ bool Transaction_payload_log_event::apply_payload_event(
   ev->thd = thd;  // because up to this point, ev->thd == 0
 
   // TODO: HATE THIS
-  if (is_mts_worker(thd)) {
+  if (is_mts_worker(*thd)) {
     auto worker =
         static_cast<Slave_worker *>(const_cast<Relay_log_info *>(rli));
     this->worker = worker;

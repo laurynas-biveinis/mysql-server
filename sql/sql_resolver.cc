@@ -480,7 +480,7 @@ bool Query_block::prepare(THD &thd, mem_root_deque<Item *> *insert_field_list) {
   */
   {
     Opt_trace_object trace_wrapper(trace);
-    opt_trace_print_expanded_query(&thd, this, &trace_wrapper);
+    opt_trace_print_expanded_query(thd, this, &trace_wrapper);
   }
 
   // Transform eligible scalar subqueries to derived tables.
@@ -2055,7 +2055,7 @@ bool Query_block::simplify_joins(THD &thd,
           trace_changes.add_alnum("parenthesis_removal");
       }
       // the newly transformed query is worth printing
-      opt_trace_print_expanded_query(&thd, this, &trace_object);
+      opt_trace_print_expanded_query(thd, this, &trace_object);
     }
   }
   return false;
@@ -7149,7 +7149,7 @@ bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
     OPT_TRACE_TRANSFORM(&thd.opt_trace, trace_wrapper, trace_object,
                         select_number, "grouped subquery",
                         "subquery over grouped derived table");
-    opt_trace_print_expanded_query(&thd, this, &trace_object);
+    opt_trace_print_expanded_query(thd, this, &trace_object);
   }  // Prepared_stmt_arena_holder scope
   return false;
 }
@@ -9070,7 +9070,7 @@ bool Query_block::transform_scalar_subqueries_to_join_with_derived(THD &thd) {
         &thd.opt_trace, trace_wrapper, trace_object,
         tl->derived_query_expression()->first_query_block()->select_number,
         "scalar subquery", "derived table");
-    opt_trace_print_expanded_query(&thd, this, &trace_object);
+    opt_trace_print_expanded_query(thd, this, &trace_object);
   }
 
   return false;

@@ -876,7 +876,7 @@ err:
   table->file->ha_rnd_end();
   info->access->close_table(*thd, table, &backup, error);
   thd->variables.sql_mode = saved_mode;
-  info->access->drop_thd(thd);
+  info->access->drop_thd(*thd);
   delete info;
   return error != HA_ERR_END_OF_FILE && error != 0;
 }

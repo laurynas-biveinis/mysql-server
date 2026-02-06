@@ -801,7 +801,7 @@ static bool send_show_create_event(THD &thd, Event_timed *et,
   DBUG_TRACE;
   show_str.length(0);
 
-  if (et->get_create_event(&thd, &show_str)) return true;
+  if (et->get_create_event(thd, &show_str)) return true;
 
   field_list.push_back(new Item_empty_string("Event", NAME_CHAR_LEN));
 
