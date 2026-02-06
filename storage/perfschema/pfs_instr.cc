@@ -587,14 +587,14 @@ void carry_global_memory_stat_free_delta(PFS_memory_stat_free_delta *delta,
 
 void PFS_thread::mem_cnt_alloc(size_t size) {
 #ifndef NDEBUG
-  thd_mem_cnt_alloc(m_cnt_thd, size, current_key_name);
+  thd_mem_cnt_alloc(*m_cnt_thd, size, current_key_name);
 #else
-  thd_mem_cnt_alloc(m_cnt_thd, size);
+  thd_mem_cnt_alloc(*m_cnt_thd, size);
 #endif
 }
 
 void PFS_thread::mem_cnt_free(size_t size) {
-  thd_mem_cnt_free(m_cnt_thd, size);
+  thd_mem_cnt_free(*m_cnt_thd, size);
 }
 
 /**

@@ -1445,11 +1445,20 @@ void get_table_access_map(ACL_USER *acl_user, Table_access_map *table_map) {
       Access_bitmask table_access = grant_table->privs;
       if ((table_access | grant_table->cols) != 0) {
         String q_name;
-        append_identifier(*current_thd, &q_name, grant_table->db,
-                          strlen(grant_table->db));
-        q_name.append(".");
-        append_identifier(*current_thd, &q_name, grant_table->tname,
-                          strlen(grant_table->tname));
+        const THD *thd = table_map->get_thd();
+        if (thd != nullptr) {
+          append_identifier(*thd, &q_name, grant_table->db,
+                            strlen(grant_table->db));
+          q_name.append(".");
+          append_identifier(*thd, &q_name, grant_table->tname,
+                            strlen(grant_table->tname));
+        } else {
+          append_identifier_with_backtick(&q_name, grant_table->db,
+                                          strlen(grant_table->db));
+          q_name.append(".");
+          append_identifier_with_backtick(&q_name, grant_table->tname,
+                                          strlen(grant_table->tname));
+        }
         Grant_table_aggregate agg = (*table_map)[std::string(q_name.c_ptr())];
         // cols is an ACL of all privileges found as column privileges in the
         // table given any column in that table. Before a hash look up

@@ -402,7 +402,7 @@ std::pair<Rpl_encryption::Keyring_status, Key_string> Rpl_encryption::get_key(
   return pair;
 }
 
-bool Rpl_encryption::enable(THD *thd) {
+bool Rpl_encryption::enable(THD &thd) {
   DBUG_TRACE;
   assert(m_initialized);
 
@@ -434,7 +434,7 @@ bool Rpl_encryption::enable(THD *thd) {
   return res;
 }
 
-void Rpl_encryption::disable(THD *thd) {
+void Rpl_encryption::disable(THD &thd) {
   DBUG_TRACE;
   assert(m_initialized);
 
@@ -729,11 +729,11 @@ err2:
   return true;
 }
 
-void Rpl_encryption::rotate_logs(THD *thd) {
+void Rpl_encryption::rotate_logs(THD &thd) {
   DBUG_TRACE;
-  if ((mysql_bin_log.is_open() && mysql_bin_log.rotate_and_purge(*thd, true)) ||
-      flush_relay_logs_cmd(thd)) {
-    push_warning(*thd, ER_RPL_ENCRYPTION_FAILED_TO_ROTATE_LOGS);
+  if ((mysql_bin_log.is_open() && mysql_bin_log.rotate_and_purge(thd, true)) ||
+      flush_relay_logs_cmd(&thd)) {
+    push_warning(thd, ER_RPL_ENCRYPTION_FAILED_TO_ROTATE_LOGS);
   }
 }
 

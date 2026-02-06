@@ -690,7 +690,7 @@ THD::THD(bool enable_plugins)
       m_connection_attributes(),
       m_current_query_cost(0),
       m_current_query_partial_plans(0),
-      m_main_security_ctx(this),
+      m_main_security_ctx(*this),
       m_security_ctx(&m_main_security_ctx),
       protocol_text(new Protocol_text),
       protocol_binary(new Protocol_binary),

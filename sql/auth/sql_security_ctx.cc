@@ -53,8 +53,11 @@
 
 extern bool initialized;
 
-Security_context::Security_context(THD *thd /*= nullptr */)
-    : m_restrictions(), m_thd(thd) {
+Security_context::Security_context() : m_restrictions(), m_thd(nullptr) {
+  init();
+}
+
+Security_context::Security_context(THD &thd) : m_restrictions(), m_thd(&thd) {
   init();
 }
 

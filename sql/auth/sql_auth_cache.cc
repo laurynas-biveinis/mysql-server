@@ -3526,7 +3526,7 @@ Acl_map *Acl_cache::checkout_acl_map(Security_context *sctx, Auth_id_ref &uid,
       return checkout_acl_map(sctx, uid, active_roles);
     }
     DBUG_EXECUTE_IF("test_acl_race_condition", {
-      if (sctx->get_thd()->get_command() == COM_CONNECT) {
+      if (sctx->get_thd().get_command() == COM_CONNECT) {
         const char act[] = "now SIGNAL map_inserted WAIT_FOR map_removed";
         assert(!debug_sync_set_action(*current_thd, STRING_WITH_LEN(act)));
       }

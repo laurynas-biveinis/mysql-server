@@ -7241,9 +7241,9 @@ bool Sys_var_binlog_encryption::global_update(THD &thd, set_var *var) {
   /* Set the option new value */
   bool res = false;
   if (new_value)
-    res = rpl_encryption.enable(&thd);
+    res = rpl_encryption.enable(thd);
   else
-    rpl_encryption.disable(&thd);
+    rpl_encryption.disable(thd);
   mysql_mutex_lock(&LOCK_global_system_variables);
   return res;
 }

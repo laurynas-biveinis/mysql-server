@@ -59,12 +59,12 @@ void reset_status_vars() {}
 struct System_status_var *get_thd_status_var(THD &, bool *) { return nullptr; }
 
 #ifndef NDEBUG
-void thd_mem_cnt_alloc(THD *, size_t, const char *) {}
+void thd_mem_cnt_alloc(THD &, size_t, const char *) {}
 #else
-void thd_mem_cnt_alloc(THD *, size_t) {}
+void thd_mem_cnt_alloc(THD &, size_t) {}
 #endif
 
-void thd_mem_cnt_free(THD *, size_t) {}
+void thd_mem_cnt_free(THD &, size_t) {}
 
 SERVICE_TYPE(registry) * mysql_plugin_registry_acquire() { return nullptr; }
 

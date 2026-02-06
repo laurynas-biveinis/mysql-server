@@ -71,7 +71,7 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::set,
     auto *const in_sctx = reinterpret_cast<Security_context *>(in_ctx);
     if (in_sctx) {
       thd.set_security_context(in_sctx);
-      in_sctx->set_thd(&thd);
+      in_sctx->set_thd(thd);
 
       // Turn ON the flag in THD iff the user is granted SYSTEM_USER privilege
       set_system_user_flag(thd);
@@ -190,11 +190,9 @@ DEFINE_BOOL_METHOD(mysql_security_context_imp::lookup,
       system_user and connection_admin flags in its referenced THD.
     */
     Security_context *sctx = reinterpret_cast<Security_context *>(ctx);
-    THD *sctx_thd = sctx->get_thd();
-    if (sctx_thd) {
-      set_system_user_flag(*sctx_thd);
-      set_connection_admin_flag(*sctx_thd);
-    }
+    THD &sctx_thd = sctx->get_thd();
+    set_system_user_flag(sctx_thd);
+    set_connection_admin_flag(sctx_thd);
 
     if (tmp_thd) {
       destroy_internal_thd(*tmp_thd);

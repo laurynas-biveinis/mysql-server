@@ -53,7 +53,8 @@ struct Grant_table_aggregate;
 
 class Security_context {
  public:
-  Security_context(THD *thd = nullptr);
+  Security_context();
+  explicit Security_context(THD &thd);
   ~Security_context();
 
   Security_context(const Security_context &src_sctx);
@@ -314,9 +315,9 @@ class Security_context {
   bool is_in_registration_sandbox_mode();
   void set_registration_sandbox_mode(bool v);
 
-  void set_thd(THD *thd);
+  void set_thd(THD &thd);
 
-  THD *get_thd();
+  THD &get_thd();
 
  private:
   void init();
@@ -525,8 +526,8 @@ inline void Security_context::set_registration_sandbox_mode(bool v) {
   m_registration_sandbox_mode = v;
 }
 
-inline void Security_context::set_thd(THD *thd) { m_thd = thd; }
+inline void Security_context::set_thd(THD &thd) { m_thd = &thd; }
 
-inline THD *Security_context::get_thd() { return m_thd; }
+inline THD &Security_context::get_thd() { return *m_thd; }
 
 #endif /* SQL_SECURITY_CTX_INCLUDED */

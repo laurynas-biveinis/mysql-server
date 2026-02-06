@@ -436,7 +436,7 @@ static void case_stmt_action_case(THD &thd)
     (Instruction 12 in the example)
   */
 
-  pctx->push_label(&thd, EMPTY_CSTR, sp->instructions());
+  pctx->push_label(thd, EMPTY_CSTR, sp->instructions());
 }
 
 /**
@@ -3979,7 +3979,7 @@ sp_fdparam:
               MYSQL_YYABORT;
             }
 
-            sp_variable *spvar= pctx->add_variable(thd,
+            sp_variable *spvar= pctx->add_variable(*thd,
                                                    $1,
                                                    field_type,
                                                    sp_variable::MODE_IN);
@@ -4040,7 +4040,7 @@ sp_pdparam:
             if (merge_sp_var_charset_and_collation(cs, $4, &cs))
               MYSQL_YYABORT;
 
-            sp_variable *spvar= pctx->add_variable(thd,
+            sp_variable *spvar= pctx->add_variable(*thd,
                                                    $2,
                                                    field_type,
                                                    (sp_variable::enum_mode) $1);
@@ -4224,7 +4224,7 @@ sp_decl:
               my_error(ER_SP_DUP_COND, MYF(0), $2.str);
               MYSQL_YYABORT;
             }
-            if(pctx->add_condition(thd, $2, $5))
+            if(pctx->add_condition(*thd, $2, $5))
               MYSQL_YYABORT;
             lex->keep_diagnostics= DA_KEEP_DIAGNOSTICS; // DECLARE COND FOR
             $$.vars= $$.hndlrs= $$.curs= 0;
@@ -4242,7 +4242,7 @@ sp_decl:
               parent_pctx->push_context(*thd, sp_pcontext::HANDLER_SCOPE);
 
             sp_handler *h=
-              parent_pctx->add_handler(thd, (sp_handler::enum_type) $2);
+              parent_pctx->add_handler(*thd, (sp_handler::enum_type) $2);
 
             lex->set_sp_current_parsing_ctx(handler_pctx);
 
@@ -4264,7 +4264,7 @@ sp_decl:
             }
 
             if (sp->m_parser_data.add_backpatch_entry(
-                  i, handler_pctx->push_label(thd, EMPTY_CSTR, 0)))
+                  i, handler_pctx->push_label(*thd, EMPTY_CSTR, 0)))
             {
               MYSQL_YYABORT;
             }
@@ -4805,7 +4805,7 @@ sp_decl_idents:
               MYSQL_YYABORT;
             }
 
-            pctx->add_variable(thd,
+            pctx->add_variable(*thd,
                                $1,
                                MYSQL_TYPE_DECIMAL,
                                sp_variable::MODE_IN);
@@ -4825,7 +4825,7 @@ sp_decl_idents:
               MYSQL_YYABORT;
             }
 
-            pctx->add_variable(thd,
+            pctx->add_variable(*thd,
                                $3,
                                MYSQL_TYPE_DECIMAL,
                                sp_variable::MODE_IN);
@@ -4996,7 +4996,7 @@ sp_proc_stmt_unlabeled:
             sp_head *sp= lex->sphead;
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
-            pctx->push_label(thd,
+            pctx->push_label(*thd,
                              EMPTY_CSTR,
                              sp->instructions());
           }
@@ -5268,7 +5268,7 @@ sp_if:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
@@ -5293,7 +5293,7 @@ sp_if:
                                            sp->instructions());
 
             sp->m_parser_data.add_backpatch_entry(
-              i, pctx->push_label(thd, EMPTY_CSTR, 0));
+              i, pctx->push_label(*thd, EMPTY_CSTR, 0));
           }
           sp_elseifs            /*$7*/
           {                     /*$8*/
@@ -5445,7 +5445,7 @@ simple_when_clause:
             if (i == nullptr ||
                 i->on_after_expr_parsing(*thd) ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
@@ -5499,7 +5499,7 @@ searched_when_clause:
 
             if (i == nullptr ||
                 sp->m_parser_data.add_backpatch_entry(
-                  i, pctx->push_label(thd, EMPTY_CSTR, 0)) ||
+                  i, pctx->push_label(*thd, EMPTY_CSTR, 0)) ||
                 sp->m_parser_data.add_cont_backpatch_entry(i) ||
                 sp->add_instr(*thd, i) ||
                 sp->restore_lex(*thd))
@@ -5548,7 +5548,7 @@ sp_labeled_control:
             }
             else
             {
-              lab= pctx->push_label(YYTHD, $1, sp->instructions());
+              lab= pctx->push_label(*YYTHD, $1, sp->instructions());
               lab->type= sp_label::ITERATION;
             }
           }
@@ -5590,7 +5590,7 @@ sp_labeled_block:
               MYSQL_YYABORT;
             }
 
-            lab= pctx->push_label(YYTHD, $1, sp->instructions());
+            lab= pctx->push_label(*YYTHD, $1, sp->instructions());
             lab->type= sp_label::BEGIN;
           }
           sp_block_content sp_opt_label
@@ -5617,7 +5617,7 @@ sp_unlabeled_block:
             sp_pcontext *pctx= lex->get_sp_current_parsing_ctx();
 
             sp_label *lab=
-              pctx->push_label(YYTHD, EMPTY_CSTR, sp->instructions());
+              pctx->push_label(*YYTHD, EMPTY_CSTR, sp->instructions());
 
             lab->type= sp_label::BEGIN;
           }
