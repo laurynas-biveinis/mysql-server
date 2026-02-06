@@ -854,12 +854,14 @@ inline bool is_sqlstate_exception(const char *s) {
   return s[0] != '0' || s[1] > '2';
 }
 
-void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
-                                const char *alias,
-                                const char *option = nullptr);
-void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
-                                  const char *option = nullptr);
+void warn_on_deprecated_charset(THD &thd, const CHARSET_INFO *cs,
+                                const char *alias);
+void warn_on_deprecated_charset(const CHARSET_INFO *cs, const char *alias,
+                                const char *option);
+void warn_on_deprecated_collation(THD &thd, const CHARSET_INFO *collation);
+void warn_on_deprecated_collation(const CHARSET_INFO *collation,
+                                  const char *option);
 
-void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
+void check_deprecated_datetime_format(THD &thd, const CHARSET_INFO *cs,
                                       MYSQL_TIME_STATUS &status);
 #endif  // SQL_ERROR_H

@@ -131,7 +131,7 @@ bool Sql_cmd_get_diagnostics::execute(THD &thd) {
   @retval true on error.
 */
 
-bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
+bool Diagnostics_information_item::set_value(THD &thd, Item **value) {
   bool rc;
   Settable_routine_parameter *srp;
   DBUG_TRACE;
@@ -142,7 +142,7 @@ bool Diagnostics_information_item::set_value(THD *thd, Item **value) {
   assert(srp);
 
   /* Set variable/parameter value. */
-  rc = srp->set_value(*thd, thd->sp_runtime_ctx, value);
+  rc = srp->set_value(thd, thd.sp_runtime_ctx, value);
 
   return rc;
 }
@@ -185,7 +185,7 @@ bool Statement_information::aggregate(THD &thd, const Diagnostics_area *da) {
   @retval NULL on error.
 */
 
-Item *Statement_information_item::get_value(THD *thd,
+Item *Statement_information_item::get_value(THD &thd,
                                             const Diagnostics_area *da) {
   Item *value = nullptr;
   DBUG_TRACE;
@@ -197,7 +197,7 @@ Item *Statement_information_item::get_value(THD *thd,
     */
     case NUMBER: {
       const ulong count = da->cond_count();
-      value = new (thd->mem_root) Item_uint(count);
+      value = new (thd.mem_root) Item_uint(count);
       break;
     }
     /*
@@ -206,7 +206,7 @@ Item *Statement_information_item::get_value(THD *thd,
       REPLACE, LOAD).
     */
     case ROW_COUNT:
-      value = new (thd->mem_root) Item_int(thd->get_row_count_func());
+      value = new (thd.mem_root) Item_int(thd.get_row_count_func());
       break;
   }
 
@@ -276,7 +276,7 @@ bool Condition_information::aggregate(THD &thd, const Diagnostics_area *da) {
   @return Pointer to an string item, NULL on failure.
 */
 
-Item *Condition_information_item::make_utf8_string_item(THD *thd,
+Item *Condition_information_item::make_utf8_string_item(THD &thd,
                                                         const String *str) {
   /* Default is utf8mb3 character set and utf8mb3_general_ci collation. */
   const CHARSET_INFO *to_cs = &my_charset_utf8mb3_general_ci;
@@ -290,7 +290,7 @@ Item *Condition_information_item::make_utf8_string_item(THD *thd,
     Errors are ignored, but are unlikely to appear since the target character
     set is UTF8.
   */
-  return item->convert_charset(*thd, to_cs, true);
+  return item->convert_charset(thd, to_cs, true);
 }
 
 /**
@@ -304,7 +304,7 @@ Item *Condition_information_item::make_utf8_string_item(THD *thd,
   @retval NULL on error.
 */
 
-Item *Condition_information_item::get_value(THD *thd,
+Item *Condition_information_item::get_value(THD &thd,
                                             const Sql_condition *cond) {
   String str;
   Item *value = nullptr;
@@ -345,7 +345,7 @@ Item *Condition_information_item::get_value(THD *thd,
       value = make_utf8_string_item(thd, &(cond->m_message_text));
       break;
     case MYSQL_ERRNO:
-      value = new (thd->mem_root) Item_uint(cond->m_mysql_errno);
+      value = new (thd.mem_root) Item_uint(cond->m_mysql_errno);
       break;
     case RETURNED_SQLSTATE:
       str.set_ascii(cond->returned_sqlstate(),

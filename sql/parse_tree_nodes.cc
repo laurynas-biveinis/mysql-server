@@ -3423,10 +3423,10 @@ Sql_cmd *PT_show_status::make_cmd(THD &thd) {
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
   if (m_var_type == OPT_SESSION) {
-    if (build_show_session_status(m_pos, &thd, lex->wild, m_where) == nullptr)
+    if (build_show_session_status(m_pos, thd, lex->wild, m_where) == nullptr)
       return nullptr;
   } else if (m_var_type == OPT_GLOBAL) {
-    if (build_show_global_status(m_pos, &thd, lex->wild, m_where) == nullptr)
+    if (build_show_global_status(m_pos, thd, lex->wild, m_where) == nullptr)
       return nullptr;
   }
   return &m_sql_cmd;
@@ -3524,10 +3524,10 @@ Sql_cmd *PT_show_variables::make_cmd(THD &thd) {
   if (m_wild.str && lex->set_wild(m_wild)) return nullptr;  // OOM
 
   if (m_var_type == OPT_SESSION) {
-    if (build_show_session_variables(m_pos, &thd, lex->wild, m_where) == nullptr)
+    if (build_show_session_variables(m_pos, thd, lex->wild, m_where) == nullptr)
       return nullptr;
   } else if (m_var_type == OPT_GLOBAL) {
-    if (build_show_global_variables(m_pos, &thd, lex->wild, m_where) == nullptr)
+    if (build_show_global_variables(m_pos, thd, lex->wild, m_where) == nullptr)
       return nullptr;
   }
   return &m_sql_cmd;

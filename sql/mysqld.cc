@@ -6973,7 +6973,7 @@ int init_common_variables() {
              default_character_set_name);
       return 1;
     }
-    warn_on_deprecated_charset(nullptr, default_charset_info,
+    warn_on_deprecated_charset(default_charset_info,
                                default_character_set_name,
                                "--character-set-server");
   }
@@ -6991,8 +6991,7 @@ int init_common_variables() {
              default_collation_name, default_charset_info->csname);
       return 1;
     }
-    warn_on_deprecated_collation(nullptr, default_collation,
-                                 "--collation-server");
+    warn_on_deprecated_collation(default_collation, "--collation-server");
     default_charset_info = default_collation;
   }
   /* Set collactions that depends on the default collation */
@@ -7019,7 +7018,7 @@ int init_common_variables() {
            character_set_filesystem_name);
     return 1;
   }
-  warn_on_deprecated_charset(nullptr, character_set_filesystem,
+  warn_on_deprecated_charset(character_set_filesystem,
                              character_set_filesystem_name,
                              "--character-set-filesystem");
   global_system_variables.character_set_filesystem = character_set_filesystem;

@@ -3746,7 +3746,7 @@ class Lex_input_stream {
   void warn_on_deprecated_charset(const CHARSET_INFO *cs,
                                   const char *alias) const {
     if (!is_partial_parser()) {
-      ::warn_on_deprecated_charset(m_thd, cs, alias);
+      ::warn_on_deprecated_charset(*m_thd, cs, alias);
     }
   }
 
@@ -3757,7 +3757,7 @@ class Lex_input_stream {
   */
   void warn_on_deprecated_collation(const CHARSET_INFO *collation) const {
     if (!is_partial_parser()) {
-      ::warn_on_deprecated_collation(m_thd, collation);
+      ::warn_on_deprecated_collation(*m_thd, collation);
     }
   }
 

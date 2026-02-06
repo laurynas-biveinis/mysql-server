@@ -122,10 +122,10 @@ class Diagnostics_information {
     Item *value;
 
     /* Get this item's value. */
-    if (!(value = diag_item->get_value(&thd, ctx))) return true;
+    if (!(value = diag_item->get_value(thd, ctx))) return true;
 
     /* Set variable/parameter value. */
-    return diag_item->set_value(&thd, &value);
+    return diag_item->set_value(thd, &value);
   }
 
  private:
@@ -148,7 +148,7 @@ class Diagnostics_information_item {
     @retval false on success.
     @retval true on error.
   */
-  bool set_value(THD *thd, Item **value);
+  bool set_value(THD &thd, Item **value);
 
  protected:
   /**
@@ -187,7 +187,7 @@ class Statement_information_item : public Diagnostics_information_item {
       : Diagnostics_information_item(target), m_name(name) {}
 
   /** Obtain value of this statement information item. */
-  Item *get_value(THD *thd, const Diagnostics_area *da);
+  Item *get_value(THD &thd, const Diagnostics_area *da);
 
  private:
   /** The name of this statement information item. */
@@ -252,14 +252,14 @@ class Condition_information_item : public Diagnostics_information_item {
       : Diagnostics_information_item(target), m_name(name) {}
 
   /** Obtain value of this condition information item. */
-  Item *get_value(THD *thd, const Sql_condition *cond);
+  Item *get_value(THD &thd, const Sql_condition *cond);
 
  private:
   /** The name of this condition information item. */
   Name m_name;
 
   /** Create an string item to represent a condition item string. */
-  Item *make_utf8_string_item(THD *thd, const String *str);
+  Item *make_utf8_string_item(THD &thd, const String *str);
 };
 
 /**

@@ -258,35 +258,35 @@ static Query_block *build_query(const POS &pos, THD &thd,
   return current_query_block;
 }
 
-Query_block *build_show_session_status(const POS &pos, THD *thd,
+Query_block *build_show_session_status(const POS &pos, THD &thd,
                                        const String *wild, Item *where_cond) {
   static const LEX_CSTRING table_name = {STRING_WITH_LEN("session_status")};
 
-  return build_query(pos, *thd, SQLCOM_SHOW_STATUS, table_name, wild,
+  return build_query(pos, thd, SQLCOM_SHOW_STATUS, table_name, wild,
                      where_cond);
 }
 
-Query_block *build_show_global_status(const POS &pos, THD *thd,
+Query_block *build_show_global_status(const POS &pos, THD &thd,
                                       const String *wild, Item *where_cond) {
   static const LEX_CSTRING table_name = {STRING_WITH_LEN("global_status")};
 
-  return build_query(pos, *thd, SQLCOM_SHOW_STATUS, table_name, wild,
+  return build_query(pos, thd, SQLCOM_SHOW_STATUS, table_name, wild,
                      where_cond);
 }
 
-Query_block *build_show_session_variables(const POS &pos, THD *thd,
+Query_block *build_show_session_variables(const POS &pos, THD &thd,
                                           const String *wild,
                                           Item *where_cond) {
   static const LEX_CSTRING table_name = {STRING_WITH_LEN("session_variables")};
 
-  return build_query(pos, *thd, SQLCOM_SHOW_VARIABLES, table_name, wild,
+  return build_query(pos, thd, SQLCOM_SHOW_VARIABLES, table_name, wild,
                      where_cond);
 }
 
-Query_block *build_show_global_variables(const POS &pos, THD *thd,
+Query_block *build_show_global_variables(const POS &pos, THD &thd,
                                          const String *wild, Item *where_cond) {
   static const LEX_CSTRING table_name = {STRING_WITH_LEN("global_variables")};
 
-  return build_query(pos, *thd, SQLCOM_SHOW_VARIABLES, table_name, wild,
+  return build_query(pos, thd, SQLCOM_SHOW_VARIABLES, table_name, wild,
                      where_cond);
 }

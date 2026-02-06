@@ -544,7 +544,7 @@ int PFS_system_persisted_variables_cache::do_materialize_all(THD *unsafe_thd) {
         push_set_variables_to_cache(*persist_variables, m_cache);
 
       const auto *persist_sensitive_variables =
-          pv->get_persisted_dynamic_sensitive_variables(m_safe_thd);
+          pv->get_persisted_dynamic_sensitive_variables(*m_safe_thd);
       if (persist_sensitive_variables != nullptr)
         push_set_variables_to_cache(*persist_sensitive_variables, m_cache);
 
@@ -578,7 +578,7 @@ int PFS_system_persisted_variables_cache::do_materialize_all(THD *unsafe_thd) {
         push_map_variables_to_cache(*persist_ro_variables, m_cache);
 
       auto *persist_sensitive_ro_variables =
-          pv->get_persisted_static_sensitive_variables(m_safe_thd);
+          pv->get_persisted_static_sensitive_variables(*m_safe_thd);
       if (persist_sensitive_ro_variables != nullptr)
         push_map_variables_to_cache(*persist_sensitive_ro_variables, m_cache);
 

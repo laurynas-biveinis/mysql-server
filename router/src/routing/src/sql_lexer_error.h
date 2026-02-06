@@ -30,14 +30,12 @@
 
 class THD;
 
-inline void warn_on_deprecated_charset(THD * /* thd */,
+inline void warn_on_deprecated_charset(THD & /* thd */,
                                        const CHARSET_INFO * /* cs */,
-                                       const char * /* alias */,
-                                       const char * /* option */ = nullptr) {}
+                                       const char * /* alias */) {}
 
-inline void warn_on_deprecated_collation(THD * /* thd */,
-                                         const CHARSET_INFO * /* collation */,
-                                         const char * /* option */ = nullptr) {}
+inline void warn_on_deprecated_collation(THD & /* thd */,
+                                         const CHARSET_INFO * /* collation */) {}
 
 inline void push_deprecated_warn(THD * /* thd */, const char * /* old_syntax */,
                                  const char * /* new_syntax */) {}

@@ -2192,7 +2192,7 @@ Item *create_temporal_literal(THD &thd, const char *str, size_t length,
               thd, &status.warnings,
               str_to_datetime(cs, str, length, &dt, flags, &status)) &&
           dt.time_type == MYSQL_TIMESTAMP_DATE && status.warnings == 0) {
-        check_deprecated_datetime_format(&thd, cs, status);
+        check_deprecated_datetime_format(thd, cs, status);
         item = new (thd.mem_root) Item_date_literal(&dt);
       }
       break;
@@ -2203,7 +2203,7 @@ Item *create_temporal_literal(THD &thd, const char *str, size_t length,
           (dt.time_type == MYSQL_TIMESTAMP_DATETIME ||
            dt.time_type == MYSQL_TIMESTAMP_DATETIME_TZ) &&
           !status.warnings) {
-        check_deprecated_datetime_format(&thd, cs, status);
+        check_deprecated_datetime_format(thd, cs, status);
         if (convert_time_zone_displacement(thd.time_zone(), &dt))
           return nullptr;
         item = new (thd.mem_root) Item_datetime_literal(
@@ -2213,7 +2213,7 @@ Item *create_temporal_literal(THD &thd, const char *str, size_t length,
     case MYSQL_TYPE_TIME:
       if (!str_to_time(cs, str, length, &dt, 0, &status) &&
           dt.time_type == MYSQL_TIMESTAMP_TIME && status.warnings == 0) {
-        check_deprecated_datetime_format(&thd, cs, status);
+        check_deprecated_datetime_format(thd, cs, status);
         Time_val time = Time_val(dt);
         item = new (thd.mem_root)
             Item_time_literal(&time, status.fractional_digits);

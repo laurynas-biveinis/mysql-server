@@ -63,8 +63,8 @@ class MockDiagInfoItem : public Diagnostics_information_item {
   MockDiagInfoItem(Item *target, int value)
       : Diagnostics_information_item(target), m_value(value) {}
 
-  Item *get_value(THD *thd, const Diagnostics_area *) {
-    return new (thd->mem_root) Item_int(m_value);
+  Item *get_value(THD &thd, const Diagnostics_area *) {
+    return new (thd.mem_root) Item_int(m_value);
   }
 
  private:

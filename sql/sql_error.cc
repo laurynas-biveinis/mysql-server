@@ -1070,29 +1070,37 @@ static bool is_deprecated(const char *cs_name) {
   @param [in] thd       The connection handler.
   @param [in] cs        The character set to check for a deprecation.
   @param [in] alias     The name/alias of @c cs.
-  @param [in] option    Command line/config file option name, otherwise NULL.
 */
-void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
-                                const char *alias, const char *option) {
+void warn_on_deprecated_charset(THD &thd, const CHARSET_INFO *cs,
+                                const char *alias) {
   if (cs == &my_charset_utf8mb3_general_ci) {
-    if (native_strcasecmp(alias, "utf8") == 0) {
-      if (option == nullptr)
-        push_warning(*thd, ER_DEPRECATED_UTF8_ALIAS);
-      else
-        LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8_ALIAS_OPTION, option);
-    } else {
-      if (option == nullptr)
-        push_deprecated_warn(thd, "utf8mb3", "utf8mb4");
-      else
-        LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_CHARSET_OPTION,
-               option);
-    }
-  } else if (is_deprecated(cs->csname)) {
-    if (option == nullptr)
-      push_deprecated_warn(thd, cs->csname, "utf8mb4");
+    if (native_strcasecmp(alias, "utf8") == 0)
+      push_warning(thd, ER_DEPRECATED_UTF8_ALIAS);
     else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_CHARSET_OPTION, option,
-             cs->csname, "utf8mb4");
+      push_deprecated_warn(&thd, "utf8mb3", "utf8mb4");
+  } else if (is_deprecated(cs->csname)) {
+    push_deprecated_warn(&thd, cs->csname, "utf8mb4");
+  }
+}
+
+/**
+  Output warnings on deprecated character sets via error log
+
+  @param [in] cs        The character set to check for a deprecation.
+  @param [in] alias     The name/alias of @c cs.
+  @param [in] option    Command line/config file option name.
+*/
+void warn_on_deprecated_charset(const CHARSET_INFO *cs, const char *alias,
+                                const char *option) {
+  assert(option != nullptr);
+  if (cs == &my_charset_utf8mb3_general_ci) {
+    if (native_strcasecmp(alias, "utf8") == 0)
+      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8_ALIAS_OPTION, option);
+    else
+      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_CHARSET_OPTION, option);
+  } else if (is_deprecated(cs->csname)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_CHARSET_OPTION, option,
+           cs->csname, "utf8mb4");
   }
 }
 
@@ -1101,40 +1109,47 @@ void warn_on_deprecated_charset(THD *thd, const CHARSET_INFO *cs,
 
   @param [in] thd       The connection handler.
   @param [in] collation The collation to check for a deprecation.
-  @param [in] option    Command line/config file option name, otherwise NULL.
 */
-void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
-                                  const char *option) {
+void warn_on_deprecated_collation(THD &thd, const CHARSET_INFO *collation) {
   if (my_charset_same(collation, &my_charset_utf8mb3_general_ci)) {
-    if (option == nullptr)
-      push_warning_printf(*thd, Sql_condition::SL_WARNING,
-                          ER_WARN_DEPRECATED_UTF8MB3_COLLATION,
-                          ER_THD(*thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
-                          collation->m_coll_name);
-    else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_COLLATION_OPTION, option,
-             collation->m_coll_name);
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
+                        ER_WARN_DEPRECATED_UTF8MB3_COLLATION,
+                        ER_THD(thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
+                        collation->m_coll_name);
   } else if (is_deprecated(collation->csname)) {
-    if (option == nullptr)
-      push_warning_printf(*thd, Sql_condition::SL_WARNING,
-                          ER_WARN_DEPRECATED_COLLATION,
-                          ER_THD(*thd, ER_WARN_DEPRECATED_COLLATION),
-                          collation->m_coll_name, collation->csname, "utf8mb4");
-    else
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_COLLATION_OPTION, option,
-             collation->m_coll_name, collation->csname, "utf8mb4");
+    push_warning_printf(thd, Sql_condition::SL_WARNING,
+                        ER_WARN_DEPRECATED_COLLATION,
+                        ER_THD(thd, ER_WARN_DEPRECATED_COLLATION),
+                        collation->m_coll_name, collation->csname, "utf8mb4");
   }
   if (!(collation->state & MY_CS_COMPILED)) {
-    if (option == nullptr) {
-      push_warning_printf(
-          *thd, Sql_condition::SL_WARNING,
-          ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
-          ER_THD(*thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
-          collation->m_coll_name);
-    } else {
-      LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS_OPTION,
-             option, collation->m_coll_name);
-    }
+    push_warning_printf(
+        thd, Sql_condition::SL_WARNING,
+        ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
+        ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
+        collation->m_coll_name);
+  }
+}
+
+/**
+  Output warnings on deprecated character collations via error log
+
+  @param [in] collation The collation to check for a deprecation.
+  @param [in] option    Command line/config file option name.
+*/
+void warn_on_deprecated_collation(const CHARSET_INFO *collation,
+                                  const char *option) {
+  assert(option != nullptr);
+  if (my_charset_same(collation, &my_charset_utf8mb3_general_ci)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_COLLATION_OPTION, option,
+           collation->m_coll_name);
+  } else if (is_deprecated(collation->csname)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_COLLATION_OPTION, option,
+           collation->m_coll_name, collation->csname, "utf8mb4");
+  }
+  if (!(collation->state & MY_CS_COMPILED)) {
+    LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS_OPTION,
+           option, collation->m_coll_name);
   }
 }
 
@@ -1142,7 +1157,7 @@ void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
   Check if status contains a deprecation warning. If it does, issue the
   warning and reset the status indication.
 */
-void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
+void check_deprecated_datetime_format(THD &thd, const CHARSET_INFO *cs,
                                       MYSQL_TIME_STATUS &status) {
   if (status.m_deprecation.m_kind == MYSQL_TIME_STATUS::DEPRECATION::DP_NONE)
     return;
@@ -1179,23 +1194,23 @@ void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
     case MYSQL_TIME_STATUS::DEPRECATION::DP_WRONG_SPACE:
       sys_cs->cset->snprintf(
           sys_cs, warn_buff, sizeof(warn_buff),
-          ER_THD(*thd, ER_WARN_DEPRECATED_DATETIME_DELIMITER), delim,
+          ER_THD(thd, ER_WARN_DEPRECATED_DATETIME_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
-          static_cast<int>(thd->get_stmt_da()->current_row_for_condition()),
+          static_cast<int>(thd.get_stmt_da()->current_row_for_condition()),
           status.m_deprecation.m_kind ==
                   MYSQL_TIME_STATUS::DEPRECATION::DP_WRONG_SPACE
               ? ' '
               : (status.m_deprecation.m_colon ? ':' : '-'));
-      push_warning(*thd, Sql_condition::SL_WARNING,
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_DATETIME_DELIMITER, warn_buff);
       break;
     case MYSQL_TIME_STATUS::DEPRECATION::DP_SUPERFLUOUS:
       sys_cs->cset->snprintf(
           sys_cs, warn_buff, sizeof(warn_buff),
-          ER_THD(*thd, ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER), delim,
+          ER_THD(thd, ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
-          static_cast<int>(thd->get_stmt_da()->current_row_for_condition()));
-      push_warning(*thd, Sql_condition::SL_WARNING,
+          static_cast<int>(thd.get_stmt_da()->current_row_for_condition()));
+      push_warning(thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER, warn_buff);
       break;
     default:

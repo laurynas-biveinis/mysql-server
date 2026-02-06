@@ -86,7 +86,7 @@ void JsonCoercionWarnHandler::operator()(const char *target_type,
 
 void JsonCoercionDeprecatedDefaultHandler::operator()(
     MYSQL_TIME_STATUS &status) const {
-  check_deprecated_datetime_format(current_thd, &my_charset_utf8mb4_bin,
+  check_deprecated_datetime_format(*current_thd, &my_charset_utf8mb4_bin,
                                    status);
 }
 void JsonSchemaDefaultErrorHandler::InvalidJsonText(size_t arg_no,

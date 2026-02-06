@@ -1053,7 +1053,7 @@ bool get_mysql_time_from_str(THD &thd, String *str,
       Do not return yet, we may still want to throw a "trailing garbage"
       warning.
     */
-    check_deprecated_datetime_format(&thd, str->charset(), status);
+    check_deprecated_datetime_format(thd, str->charset(), status);
     value = false;
   } else {
     value = true;

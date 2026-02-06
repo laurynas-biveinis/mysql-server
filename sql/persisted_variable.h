@@ -60,7 +60,7 @@ struct st_persist_var final {
   std::string host;
   bool is_null;
   st_persist_var();
-  st_persist_var(THD *thd);
+  st_persist_var(THD &thd);
   st_persist_var(const std::string key, const std::string value,
                  const ulonglong timestamp, const std::string user,
                  const std::string host, const bool is_null);
@@ -122,7 +122,7 @@ class Persisted_variables_cache final {
   /**
     Update in-memory copy for every SET PERSIST statement
   */
-  bool set_variable(THD *thd, set_var *system_var);
+  bool set_variable(THD &thd, set_var *system_var);
   /**
     Driver: Flush in-memory copy to persistent file
   */
@@ -153,7 +153,7 @@ class Persisted_variables_cache final {
   /**
     Reset persisted options
   */
-  bool reset_persisted_variables(THD *thd, const char *name, bool if_exists);
+  bool reset_persisted_variables(THD &thd, const char *name, bool if_exists);
 
   /**
     Get persisted variables
@@ -166,7 +166,7 @@ class Persisted_variables_cache final {
   /**
     Get SENSITIVE persisted variables
   */
-  Persisted_variables_uset *get_persisted_dynamic_sensitive_variables(THD *thd);
+  Persisted_variables_uset *get_persisted_dynamic_sensitive_variables(THD &thd);
 
   /**
     Get persisted static variables
@@ -179,7 +179,7 @@ class Persisted_variables_cache final {
   /**
     Get SENSITIVE persisted static variables
   */
-  Persisted_variables_umap *get_persisted_static_sensitive_variables(THD *thd);
+  Persisted_variables_umap *get_persisted_static_sensitive_variables(THD &thd);
 
   /**
     append read only persisted variables to command line options with a
@@ -224,7 +224,7 @@ class Persisted_variables_cache final {
 
  private:
   /* Helper function to get variable value */
-  static String *get_variable_value(THD *thd, sys_var *system_var, String *str,
+  static String *get_variable_value(THD &thd, sys_var *system_var, String *str,
                                     bool *is_null);
   /**
     If the variable has an alias, return the name for the alias.

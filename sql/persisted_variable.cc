@@ -208,11 +208,11 @@ st_persist_var::st_persist_var() {
   is_null = false;
 }
 
-st_persist_var::st_persist_var(THD *thd) {
-  const my_timeval tv = thd->query_start_timeval_trunc(DATETIME_MAX_DECIMALS);
+st_persist_var::st_persist_var(THD &thd) {
+  const my_timeval tv = thd.query_start_timeval_trunc(DATETIME_MAX_DECIMALS);
   timestamp = tv.m_tv_sec * 1000000ULL + tv.m_tv_usec;
-  user = thd->security_context()->user().str;
-  host = thd->security_context()->host().str;
+  user = thd.security_context()->user().str;
+  host = thd.security_context()->host().str;
   is_null = false;
 }
 
@@ -423,15 +423,15 @@ void Persisted_variables_cache::remove_persisted_variable_from_all(
   this new values. If value is default then remove this entry from
   in-memory copy, else update existing key with new value
 
-   @param [in] thd           Pointer to connection handler
+   @param [in] thd           Reference to connection handler
    @param [in] setvar        Pointer to set_var which is being SET
 
    @return true  Failure
    @return false Success
 */
-bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
-  auto f = [this, thd, setvar](const System_variable_tracker &,
-                               sys_var *system_var) -> bool {
+bool Persisted_variables_cache::set_variable(THD &thd, set_var *setvar) {
+  auto f = [this, &thd, setvar](const System_variable_tracker &,
+                                sys_var *system_var) -> bool {
     char val_buf[1024] = {0};
     String utf8_str;
     bool is_null = false;
@@ -470,8 +470,8 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
         }
       } else {
         /* persist default value */
-        system_var->save_default(*thd, setvar);
-        system_var->saved_value_to_string(*thd, setvar, str.ptr());
+        system_var->save_default(thd, setvar);
+        system_var->saved_value_to_string(thd, setvar, str.ptr());
         res = &str;
         if (system_var->get_var_type() == GET_BOOL) {
           check_boolean_value(res->c_ptr_quick(), bool_str);
@@ -499,9 +499,9 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
           return true;
         } else {
           push_warning_printf(
-              *thd, Sql_condition::SL_WARNING,
+              thd, Sql_condition::SL_WARNING,
               ER_WARN_CANNOT_SECURELY_PERSIST_SENSITIVE_VARIABLES,
-              ER_THD(*thd, ER_WARN_CANNOT_SECURELY_PERSIST_SENSITIVE_VARIABLES),
+              ER_THD(thd, ER_WARN_CANNOT_SECURELY_PERSIST_SENSITIVE_VARIABLES),
               name);
         }
       }
@@ -519,7 +519,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
       */
       remove_persisted_variable_from_all(name);
 
-      DEBUG_SYNC(thd, "in_set_persist_variables");
+      DEBUG_SYNC(&thd, "in_set_persist_variables");
       if ((setvar->type == OPT_PERSIST_ONLY && system_var->is_readonly()) ||
           system_var->is_persist_readonly()) {
         /* if present update variable with new value else insert into hash */
@@ -558,7 +558,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
       }
 
       if (setvar->type != OPT_PERSIST_ONLY) {
-        setvar->update_source_user_host_timestamp(*thd, system_var);
+        setvar->update_source_user_host_timestamp(thd, system_var);
       }
       unlock();
       return false;
@@ -573,14 +573,14 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
     return false;
   };
 
-  return setvar->m_var_tracker.access_system_variable<bool>(thd, f).value_or(
+  return setvar->m_var_tracker.access_system_variable<bool>(&thd, f).value_or(
       true);
 }
 
 /**
   Retrieve variables value from sys_var
 
-   @param [in] thd           Pointer to connection handler
+   @param [in] thd           Reference to connection handler
    @param [in] system_var    Pointer to sys_var which is being SET
    @param [in] str           Pointer to String instance into which value
                              is copied
@@ -589,7 +589,7 @@ bool Persisted_variables_cache::set_variable(THD *thd, set_var *setvar) {
    @return
      Pointer to String instance holding the value
 */
-String *Persisted_variables_cache::get_variable_value(THD *thd,
+String *Persisted_variables_cache::get_variable_value(THD &thd,
                                                       sys_var *system_var,
                                                       String *str,
                                                       bool *is_null) {
@@ -607,7 +607,7 @@ String *Persisted_variables_cache::get_variable_value(THD *thd,
   show->value = (char *)system_var;
 
   mysql_mutex_lock(&LOCK_global_system_variables);
-  value = get_one_variable(thd, show, OPT_GLOBAL, show->type, nullptr, &fromcs,
+  value = get_one_variable(&thd, show, OPT_GLOBAL, show->type, nullptr, &fromcs,
                            val_buf, &val_length, is_null);
   /* convert the retrieved value to utf8mb4 */
   str->copy(value, val_length, fromcs, tocs, &dummy_err);
@@ -2191,7 +2191,7 @@ err:
   @return 0 Success
   @return 1 Failure
 */
-bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
+bool Persisted_variables_cache::reset_persisted_variables(THD &thd,
                                                           const char *name,
                                                           bool if_exists) {
   bool result = false, found = false;
@@ -2205,13 +2205,13 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
     if ((!m_persisted_dynamic_variables.empty() ||
          !m_persisted_dynamic_parse_early_variables.empty() ||
          !m_persisted_dynamic_sensitive_variables.empty()) &&
-        check_priv(*thd, false))
+        check_priv(thd, false))
       goto end;
 
     if ((!m_persisted_static_parse_early_variables.empty() ||
          !m_persisted_static_variables.empty() ||
          !m_persisted_static_sensitive_variables.empty()) &&
-        check_priv(*thd, true))
+        check_priv(thd, true))
       goto end;
 
     auto clear_one = [&found](auto &variables) {
@@ -2244,7 +2244,7 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
               std::find_if(variables.begin(), variables.end(), checkvariable);
           if (it != variables.end()) {
             /* if variable is present in config file remove it */
-            if (check_priv(*thd, false)) return true;
+            if (check_priv(thd, false)) return true;
             variables.erase(it);
             found = true;
           }
@@ -2262,7 +2262,7 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
       auto update_map = [&thd, &found, &name_str](auto &variables) -> bool {
         auto it = variables.find(name_str);
         if (it != variables.end()) {
-          if (check_priv(*thd, true)) return true;
+          if (check_priv(thd, true)) return true;
           variables.erase(it);
           found = true;
         }
@@ -2291,9 +2291,9 @@ bool Persisted_variables_cache::reset_persisted_variables(THD *thd,
     if (!found) {
       /* if not present and if exists is specified, report warning */
       if (if_exists) {
-        push_warning_printf(*thd, Sql_condition::SL_WARNING,
+        push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_VAR_DOES_NOT_EXIST,
-                            ER_THD(*thd, ER_VAR_DOES_NOT_EXIST), name);
+                            ER_THD(thd, ER_VAR_DOES_NOT_EXIST), name);
       } else {
         /* without IF EXISTS, report error */
         my_error(ER_VAR_DOES_NOT_EXIST, MYF(0), name);
@@ -2323,11 +2323,11 @@ Persisted_variables_cache::get_persisted_dynamic_variables() {
   Get SENSITIVE persisted variables
 */
 Persisted_variables_uset *
-Persisted_variables_cache::get_persisted_dynamic_sensitive_variables(THD *thd) {
-  if (thd != nullptr && thd->security_context()
-                                ->has_global_grant(STRING_WITH_LEN(
-                                    "SENSITIVE_VARIABLES_OBSERVER"))
-                                .first == true) {
+Persisted_variables_cache::get_persisted_dynamic_sensitive_variables(THD &thd) {
+  if (thd.security_context()
+              ->has_global_grant(STRING_WITH_LEN(
+                  "SENSITIVE_VARIABLES_OBSERVER"))
+              .first == true) {
     return &m_persisted_dynamic_sensitive_variables;
   }
   return nullptr;
@@ -2353,11 +2353,11 @@ Persisted_variables_cache::get_persisted_static_variables() {
   Get SENSITIVE persisted static variables
 */
 Persisted_variables_umap *
-Persisted_variables_cache::get_persisted_static_sensitive_variables(THD *thd) {
-  if (thd != nullptr && thd->security_context()
-                                ->has_global_grant(STRING_WITH_LEN(
-                                    "SENSITIVE_VARIABLES_OBSERVER"))
-                                .first == true) {
+Persisted_variables_cache::get_persisted_static_sensitive_variables(THD &thd) {
+  if (thd.security_context()
+              ->has_global_grant(STRING_WITH_LEN(
+                  "SENSITIVE_VARIABLES_OBSERVER"))
+              .first == true) {
     return &m_persisted_static_sensitive_variables;
   }
   return nullptr;

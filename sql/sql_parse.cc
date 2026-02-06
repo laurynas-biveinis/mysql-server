@@ -4232,7 +4232,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         Persisted_variables_cache *pv =
             Persisted_variables_cache::get_instance();
         if (pv)
-          if (pv->reset_persisted_variables(&thd, lex->name.str,
+          if (pv->reset_persisted_variables(thd, lex->name.str,
                                             lex->drop_if_exists))
             goto error;
         my_ok(thd);
