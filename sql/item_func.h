@@ -496,7 +496,7 @@ class Item_func : public Item_result_field {
   Item_func(const POS &pos, PT_item_list *opt_list);
 
   // Constructor used for Item_cond_and/or (see Item comment)
-  Item_func(THD *thd, const Item_func *item);
+  Item_func(THD &thd, const Item_func *item);
 
   /// Get the i'th argument of the function that this object represents.
   virtual Item *get_arg(uint i) { return args[i]; }
@@ -1086,7 +1086,7 @@ class Item_int_func : public Item_func {
     set_data_type_longlong();
   }
 
-  Item_int_func(THD *thd, Item_int_func *item) : Item_func(thd, item) {
+  Item_int_func(THD &thd, Item_int_func *item) : Item_func(thd, item) {
     set_data_type_longlong();
   }
   double val_real() override;
@@ -3121,7 +3121,7 @@ class Item_var_func : public Item_func {
   Item_var_func() : Item_func() {}
   explicit Item_var_func(const POS &pos) : Item_func(pos) {}
 
-  Item_var_func(THD *thd, Item_var_func *item) : Item_func(thd, item) {}
+  Item_var_func(THD &thd, Item_var_func *item) : Item_func(thd, item) {}
 
   Item_var_func(Item *a) : Item_func(a) {}
   Item_var_func(const POS &pos, Item *a) : Item_func(pos, a) {}
@@ -3372,7 +3372,7 @@ class Item_func_set_user_var : public Item_var_func {
   Item_func_set_user_var(const POS &pos, Name_string a, Item *b)
       : Item_var_func(pos, b), name(a) {}
 
-  Item_func_set_user_var(THD *thd, Item_func_set_user_var *item)
+  Item_func_set_user_var(THD &thd, Item_func_set_user_var *item)
       : Item_var_func(thd, item),
         cached_result_type(item->cached_result_type),
         entry(item->entry),
@@ -3559,7 +3559,7 @@ class Item_func_get_system_var final : public Item_var_func {
   const System_variable_tracker var_tracker;
 
   template <typename T>
-  longlong get_sys_var_safe(THD *thd, sys_var *var);
+  longlong get_sys_var_safe(THD &thd, sys_var *var);
 
   friend class Audit_global_variable_get_event;
 

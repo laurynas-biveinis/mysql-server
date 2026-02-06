@@ -350,13 +350,13 @@ Item_func::Item_func(const POS &pos, PT_item_list *opt_list)
     set_arguments(&opt_list->value, true);
 }
 
-Item_func::Item_func(THD *thd, const Item_func *item)
-    : Item_result_field(*thd, item),
+Item_func::Item_func(THD &thd, const Item_func *item)
+    : Item_result_field(thd, item),
       null_on_null(item->null_on_null),
       allowed_arg_cols(item->allowed_arg_cols),
       used_tables_cache(item->used_tables_cache),
       not_null_tables_cache(item->not_null_tables_cache) {
-  if (alloc_args(thd->mem_root, item->arg_count)) return;
+  if (alloc_args(thd.mem_root, item->arg_count)) return;
   std::copy_n(item->args, arg_count, args);
 }
 
@@ -7361,16 +7361,16 @@ Audit_global_variable_get_event::~Audit_global_variable_get_event() {
 }
 
 template <typename T>
-longlong Item_func_get_system_var::get_sys_var_safe(THD *thd, sys_var *var) {
+longlong Item_func_get_system_var::get_sys_var_safe(THD &thd, sys_var *var) {
   T value = {};
   {
     MUTEX_LOCK(lock, &LOCK_global_system_variables);
     std::string_view keycache_name = var_tracker.get_keycache_name();
     value =
-        *pointer_cast<const T *>(var->value_ptr(*thd, var_scope, keycache_name));
+        *pointer_cast<const T *>(var->value_ptr(thd, var_scope, keycache_name));
   }
   cache_present |= GET_SYS_VAR_CACHE_LONG;
-  used_query_id = thd->query_id;
+  used_query_id = thd.query_id;
   cached_llval = null_value ? 0LL : static_cast<longlong>(value);
   cached_null_value = null_value;
   return cached_llval;
@@ -7409,23 +7409,23 @@ longlong Item_func_get_system_var::val_int() {
                         sys_var *var) -> longlong {
     switch (var->show_type()) {
       case SHOW_INT:
-        return get_sys_var_safe<uint>(&thd, var);
+        return get_sys_var_safe<uint>(thd, var);
       case SHOW_LONG:
-        return get_sys_var_safe<ulong>(&thd, var);
+        return get_sys_var_safe<ulong>(thd, var);
       case SHOW_LONGLONG:
-        return get_sys_var_safe<ulonglong>(&thd, var);
+        return get_sys_var_safe<ulonglong>(thd, var);
       case SHOW_SIGNED_INT:
-        return get_sys_var_safe<int>(&thd, var);
+        return get_sys_var_safe<int>(thd, var);
       case SHOW_SIGNED_LONG:
-        return get_sys_var_safe<long>(&thd, var);
+        return get_sys_var_safe<long>(thd, var);
       case SHOW_SIGNED_LONGLONG:
-        return get_sys_var_safe<longlong>(&thd, var);
+        return get_sys_var_safe<longlong>(thd, var);
       case SHOW_HA_ROWS:
-        return get_sys_var_safe<ha_rows>(&thd, var);
+        return get_sys_var_safe<ha_rows>(thd, var);
       case SHOW_BOOL:
-        return get_sys_var_safe<bool>(&thd, var);
+        return get_sys_var_safe<bool>(thd, var);
       case SHOW_MY_BOOL:
-        return get_sys_var_safe<bool>(&thd, var);
+        return get_sys_var_safe<bool>(thd, var);
       case SHOW_DOUBLE: {
         const double dval = val_real();
 

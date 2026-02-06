@@ -327,7 +327,7 @@ class Item_bool_func : public Item_int_func {
     set_data_type_bool();
   }
 
-  Item_bool_func(THD *thd, Item_bool_func *item)
+  Item_bool_func(THD &thd, Item_bool_func *item)
       : Item_int_func(thd, item),
         m_created_by_in2exists(item->m_created_by_in2exists) {
     set_data_type_bool();
@@ -2579,7 +2579,7 @@ class Item_cond : public Item_bool_func {
     list.push_back(i2);
   }
 
-  Item_cond(THD *thd, Item_cond *item);
+  Item_cond(THD &thd, Item_cond *item);
   Item_cond(List<Item> &nlist)
       : Item_bool_func(), list(nlist), abort_on_null(false) {}
   Item_cond(const POS &pos, List<Item> &nlist)
@@ -2867,7 +2867,7 @@ class Item_cond_and final : public Item_cond {
   Item_cond_and(Item *i1, Item *i2) : Item_cond(i1, i2) {}
   Item_cond_and(const POS &pos, Item *i1, Item *i2) : Item_cond(pos, i1, i2) {}
 
-  Item_cond_and(THD *thd, Item_cond_and *item) : Item_cond(thd, item) {}
+  Item_cond_and(THD &thd, Item_cond_and *item) : Item_cond(thd, item) {}
   Item_cond_and(List<Item> &list_arg) : Item_cond(list_arg) {}
   Item_cond_and(const POS &pos, List<Item> &list_arg)
       : Item_cond(pos, list_arg) {}
@@ -2877,7 +2877,7 @@ class Item_cond_and final : public Item_cond {
   const char *func_name() const override { return "and"; }
   Item *copy_andor_structure(THD &thd) override {
     Item_cond_and *item;
-    if ((item = new Item_cond_and(&thd, this)))
+    if ((item = new Item_cond_and(thd, this)))
       item->copy_andor_arguments(thd, this);
     return item;
   }
@@ -2899,7 +2899,7 @@ class Item_cond_or final : public Item_cond {
   Item_cond_or(Item *i1, Item *i2) : Item_cond(i1, i2) {}
   Item_cond_or(const POS &pos, Item *i1, Item *i2) : Item_cond(pos, i1, i2) {}
 
-  Item_cond_or(THD *thd, Item_cond_or *item) : Item_cond(thd, item) {}
+  Item_cond_or(THD &thd, Item_cond_or *item) : Item_cond(thd, item) {}
   Item_cond_or(List<Item> &list_arg) : Item_cond(list_arg) {}
   Item_cond_or(const POS &pos, List<Item> &list_arg)
       : Item_cond(pos, list_arg) {}
@@ -2908,7 +2908,7 @@ class Item_cond_or final : public Item_cond {
   const char *func_name() const override { return "or"; }
   Item *copy_andor_structure(THD &thd) override {
     Item_cond_or *item;
-    if ((item = new Item_cond_or(&thd, this)))
+    if ((item = new Item_cond_or(thd, this)))
       item->copy_andor_arguments(thd, this);
     return item;
   }

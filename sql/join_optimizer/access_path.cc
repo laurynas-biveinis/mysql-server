@@ -621,7 +621,7 @@ static bool FinalizeMaterializedSubqueries(THD &thd, JOIN *join,
         if (qb->subquery_strategy(thd) == Subquery_strategy::SUBQ_EXISTS) {
           return false;
         }
-        if (!item_subs->subquery_allows_materialization(&thd, qb,
+        if (!item_subs->subquery_allows_materialization(thd, qb,
                                                         join->query_block)) {
           return false;
         }

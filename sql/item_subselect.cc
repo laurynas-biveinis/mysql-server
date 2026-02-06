@@ -547,7 +547,7 @@ bool Item_in_subselect::finalize_materialization_transform(THD &thd,
   subselect_hash_sj_engine *const new_engine =
       new (thd.mem_root) subselect_hash_sj_engine(this, query_expr());
   if (!new_engine) return true;
-  if (new_engine->setup(&thd, *query_expr()->get_unit_column_types())) {
+  if (new_engine->setup(thd, *query_expr()->get_unit_column_types())) {
     /*
       For some reason we cannot use materialization for this IN predicate.
       Delete all materialization-related objects, and return error.
@@ -2002,12 +2002,12 @@ my_decimal *Item_in_subselect::val_decimal(my_decimal *) {
   @returns false if success, true if error
 */
 
-bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
+bool Item_in_subselect::single_value_transformer(THD &thd, Comp_creator *func,
                                                  Item **transformed) {
   bool subquery_is_nullable = false;
   DBUG_TRACE;
 
-  Query_block *outer = thd->lex->current_query_block();
+  Query_block *outer = thd.lex->current_query_block();
 
   /*
     Check the nullability of the subquery. The subquery should return
@@ -2039,7 +2039,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
       !query_expr()->uncacheable &&                              // 2
       (ignore_unknown() ||                                       // 3
        (!left_expr->is_nullable() && !subquery_is_nullable)) &&  // 3
-      thd->secondary_engine_optimization() !=                    // 4
+      thd.secondary_engine_optimization() !=                     // 4
           Secondary_engine_optimization::SECONDARY) {            // 4
     Query_block *select = query_expr()->first_query_block();
 
@@ -2055,13 +2055,13 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
         // For ALL: MIN ignores NULL: 3<=ALL(4 and NULL) is UNKNOWN, while
         // NOT(3>(SELECT MIN(4 and NULL)) is TRUE
         !(all_predicate && subquery_is_nullable)) {
-      OPT_TRACE_TRANSFORM(&thd->opt_trace, oto0, oto1, select->select_number,
+      OPT_TRACE_TRANSFORM(&thd.opt_trace, oto0, oto1, select->select_number,
                           "> ALL/ANY (SELECT)", "SELECT(MIN)");
       oto1.add("chosen", true);
 
-      thd->lex->set_current_query_block(select);
+      thd.lex->set_current_query_block(select);
 
-      thd->lex->m_subquery_to_derived_is_impossible = true;
+      thd.lex->m_subquery_to_derived_is_impossible = true;
       Item_sum_hybrid *item;
       nesting_map save_allow_sum_func;
       if (func->l_op() ^ all_predicate) {
@@ -2089,37 +2089,37 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
         break;
       }
 
-      DBUG_EXECUTE("where", print_where(thd, item, "rewrite with MIN/MAX",
+      DBUG_EXECUTE("where", print_where(&thd, item, "rewrite with MIN/MAX",
                                         QT_ORDINARY););
 
-      save_allow_sum_func = thd->lex->allow_sum_func;
-      thd->lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
+      save_allow_sum_func = thd.lex->allow_sum_func;
+      thd.lex->allow_sum_func |= (nesting_map)1 << select->nest_level;
       /*
         Item_sum_(max|min) can't substitute other item => we can use 0 as
         reference, also Item_sum_(max|min) can't be fixed after creation, so
         we do not check item->fixed
       */
-      if (item->fix_fields(*thd, nullptr)) return true;
-      thd->lex->allow_sum_func = save_allow_sum_func;
+      if (item->fix_fields(thd, nullptr)) return true;
+      thd.lex->allow_sum_func = save_allow_sum_func;
 
       subquery = new Item_singlerow_subselect(select);
       if (subquery == nullptr) return true;
 
-      new_result = new (thd->mem_root) Query_result_scalar_subquery(subquery);
+      new_result = new (thd.mem_root) Query_result_scalar_subquery(subquery);
       if (new_result == nullptr) return true;
 
-      thd->lex->set_current_query_block(outer);
+      thd.lex->set_current_query_block(outer);
     } else {
-      OPT_TRACE_TRANSFORM(&thd->opt_trace, oto0, oto1, select->select_number,
+      OPT_TRACE_TRANSFORM(&thd.opt_trace, oto0, oto1, select->select_number,
                           "> ALL/ANY (SELECT)", "MIN (SELECT)");
       oto1.add("chosen", true);
 
       bool max_op = func->l_op() ^ all_predicate;
       Item_maxmin_subselect *item =
-          new (thd->mem_root) Item_maxmin_subselect(this, select, max_op);
+          new (thd.mem_root) Item_maxmin_subselect(this, select, max_op);
       if (item == nullptr) return true;
 
-      new_result = new (thd->mem_root)
+      new_result = new (thd.mem_root)
           Query_result_max_min_subquery(item, max_op, !all_predicate);
       if (new_result == nullptr) return true;
 
@@ -2128,7 +2128,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
     }
     if (m_upper_item) m_upper_item->set_subselect(this);
 
-    if (subquery->query_expr()->change_query_result(*thd, new_result,
+    if (subquery->query_expr()->change_query_result(thd, new_result,
                                                     m_query_result))
       return true;
 
@@ -2144,7 +2144,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
   Item_in_optimizer *optimizer = down_cast<Item_in_optimizer *>(*transformed);
   assert(optimizer != nullptr);
 
-  if (optimizer->fix_left(*thd)) return true;
+  if (optimizer->fix_left(thd)) return true;
 
   Item_ref *const left = new Item_ref(
       &query_expr()->first_query_block()->context,
@@ -2157,7 +2157,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
   m_injected_left_expr = left;
 
   assert(m_in2exists_info == nullptr);
-  m_in2exists_info = new (thd->mem_root) In2exists_info;
+  m_in2exists_info = new (thd.mem_root) In2exists_info;
   if (m_in2exists_info == nullptr) return true;
   m_in2exists_info->dependent_before =
       query_expr()->uncacheable & UNCACHEABLE_DEPENDENT;
@@ -2168,7 +2168,7 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
 
   if (process_nulls() && left_expr->is_nullable() &&
       m_pushed_cond_guards == nullptr) {
-    m_pushed_cond_guards = (bool *)thd->alloc(sizeof(bool));
+    m_pushed_cond_guards = (bool *)thd.alloc(sizeof(bool));
     if (m_pushed_cond_guards == nullptr) return true;
     m_pushed_cond_guards[0] = true;
   }
@@ -2176,13 +2176,13 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
   // Perform IN=>EXISTS transformation for each query block of the subquery:
   for (Query_block *qb = query_expr()->first_query_block(); qb != nullptr;
        qb = qb->next_query_block()) {
-    thd->lex->set_current_query_block(qb);
+    thd.lex->set_current_query_block(qb);
 
     if (single_value_in_to_exists_transformer(thd, qb, func)) {
       return true;
     }
   }
-  thd->lex->set_current_query_block(outer);
+  thd.lex->set_current_query_block(outer);
 
   return false;
 }
@@ -2228,10 +2228,10 @@ bool Item_in_subselect::single_value_transformer(THD *thd, Comp_creator *func,
 */
 
 bool Item_in_subselect::single_value_in_to_exists_transformer(
-    THD *thd, Query_block *select, Comp_creator *func) {
+    THD &thd, Query_block *select, Comp_creator *func) {
   DBUG_TRACE;
 
-  OPT_TRACE_TRANSFORM(&thd->opt_trace, oto0, oto1, select->select_number,
+  OPT_TRACE_TRANSFORM(&thd.opt_trace, oto0, oto1, select->select_number,
                       "IN (SELECT)", "EXISTS (CORRELATED SELECT)");
   oto1.add("chosen", true);
 
@@ -2307,9 +2307,9 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
       we do not check having_cond()->fixed, because Item_and (from and_items)
       or comparison function (from func->create) can't be fixed after creation
     */
-    const Opt_trace_array having_trace(&thd->opt_trace,
+    const Opt_trace_array having_trace(&thd.opt_trace,
                                        "evaluating_constant_having_conditions");
-    if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
+    if (select->having_cond()->fix_fields(thd, nullptr)) return true;
     select->having_fix_field = false;
   } else {
     Item *orig_item = select->single_visible_field();
@@ -2348,8 +2348,8 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
           can't be fixed after creation.
         */
         const Opt_trace_array having_trace(
-            &thd->opt_trace, "evaluating_constant_having_conditions");
-        if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
+            &thd.opt_trace, "evaluating_constant_having_conditions");
+        if (select->having_cond()->fix_fields(thd, nullptr)) return true;
         select->having_fix_field = false;
         item = new Item_cond_or(item, new Item_func_isnull(orig_item));
         if (item == nullptr) return true;
@@ -2382,9 +2382,9 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
         No need to check query_block->where_cond()->fixed, because Item_and
         can't be fixed after creation.
       */
-      const Opt_trace_array where_trace(&thd->opt_trace,
+      const Opt_trace_array where_trace(&thd.opt_trace,
                                         "evaluating_constant_where_conditions");
-      if (select->where_cond()->fix_fields(*thd, nullptr)) return true;
+      if (select->where_cond()->fix_fields(thd, nullptr)) return true;
     } else {
       /*
         comparison functions can't be changed during fix_fields()
@@ -2413,14 +2413,14 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
         No need to check query_block->having_cond()->fixed, because comparison
         function (from func->create) can't be fixed after creation.
       */
-      Opt_trace_array having_trace(&thd->opt_trace,
+      Opt_trace_array having_trace(&thd.opt_trace,
                                    "evaluating_constant_having_conditions");
-      if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
+      if (select->having_cond()->fix_fields(thd, nullptr)) return true;
       select->having_fix_field = false;
     }
   }
 
-  thd->lex->m_subquery_to_derived_is_impossible = true;
+  thd.lex->m_subquery_to_derived_is_impossible = true;
   return false;
 }
 
@@ -2442,7 +2442,7 @@ bool Item_in_subselect::single_value_in_to_exists_transformer(
 
   @returns false if success, true if error
 */
-bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
+bool Item_in_subselect::row_value_transformer(THD &thd, Item **transformed) {
   DBUG_TRACE;
 
   uint cols_num = left_expr->cols();
@@ -2450,10 +2450,10 @@ bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
   Query_block *outer = query_expr()->outer_query_block();
 
   Item_in_optimizer *optimizer = down_cast<Item_in_optimizer *>(*transformed);
-  if (optimizer->fix_left(*thd)) return true;
+  if (optimizer->fix_left(thd)) return true;
 
   assert(m_in2exists_info == nullptr);
-  m_in2exists_info = new (thd->mem_root) In2exists_info;
+  m_in2exists_info = new (thd.mem_root) In2exists_info;
   if (m_in2exists_info == nullptr) return true;
   m_in2exists_info->dependent_before =
       query_expr()->uncacheable & UNCACHEABLE_DEPENDENT;
@@ -2464,7 +2464,7 @@ bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
 
   if (process_nulls() && left_expr->is_nullable() &&
       m_pushed_cond_guards == nullptr) {
-    m_pushed_cond_guards = thd->mem_root->ArrayAlloc<bool>(left_expr->cols());
+    m_pushed_cond_guards = thd.mem_root->ArrayAlloc<bool>(left_expr->cols());
     if (m_pushed_cond_guards == nullptr) return true;
     for (uint i = 0; i < cols_num; i++) {
       m_pushed_cond_guards[i] = true;
@@ -2473,13 +2473,13 @@ bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
   // Perform IN=>EXISTS transformation for each query block in subquery.
   for (Query_block *qb = query_expr()->first_query_block(); qb != nullptr;
        qb = qb->next_query_block()) {
-    thd->lex->set_current_query_block(qb);
+    thd.lex->set_current_query_block(qb);
 
     if (row_value_in_to_exists_transformer(thd, qb, optimizer)) {
       return true;
     }
   }
-  thd->lex->set_current_query_block(outer);
+  thd.lex->set_current_query_block(outer);
 
   return false;
 }
@@ -2508,8 +2508,8 @@ bool Item_in_subselect::row_value_transformer(THD *thd, Item **transformed) {
       add the is_not_null_test to HAVING
 */
 bool Item_in_subselect::row_value_in_to_exists_transformer(
-    THD *thd, Query_block *select, Item_in_optimizer *optimizer) {
-  thd->lex->m_subquery_to_derived_is_impossible = true;
+    THD &thd, Query_block *select, Item_in_optimizer *optimizer) {
+  thd.lex->m_subquery_to_derived_is_impossible = true;
   Item_bool_func *having_item = nullptr;
   const uint cols_num = left_expr->cols();
   const bool is_having_used =
@@ -2517,7 +2517,7 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
       select->with_sum_func || !select->has_tables() || select->has_windows();
 
   DBUG_TRACE;
-  OPT_TRACE_TRANSFORM(&thd->opt_trace, oto0, oto1, select->select_number,
+  OPT_TRACE_TRANSFORM(&thd.opt_trace, oto0, oto1, select->select_number,
                       "IN (SELECT)", "EXISTS (CORRELATED SELECT)");
   oto1.add("chosen", true);
 
@@ -2680,9 +2680,9 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
     select->set_where_cond(and_items(select->where_cond(), where_item));
     select->where_cond()->apply_is_true();
     m_in2exists_info->added_to_where = true;
-    const Opt_trace_array where_trace(&thd->opt_trace,
+    const Opt_trace_array where_trace(&thd.opt_trace,
                                       "evaluating_constant_where_conditions");
-    if (select->where_cond()->fix_fields(*thd, nullptr)) return true;
+    if (select->where_cond()->fix_fields(thd, nullptr)) return true;
   }
   if (having_item != nullptr) {
     select->set_having_cond(and_items(select->having_cond(), having_item));
@@ -2693,9 +2693,9 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
       argument (reference) to fix_fields()
     */
     select->having_fix_field = true;
-    const Opt_trace_array having_trace(&thd->opt_trace,
+    const Opt_trace_array having_trace(&thd.opt_trace,
                                        "evaluating_constant_having_conditions");
-    if (select->having_cond()->fix_fields(*thd, nullptr)) return true;
+    if (select->having_cond()->fix_fields(thd, nullptr)) return true;
     select->having_fix_field = false;
   }
 
@@ -2703,7 +2703,7 @@ bool Item_in_subselect::row_value_in_to_exists_transformer(
 }
 
 bool Item_in_subselect::transformer(THD &thd, Item **transformed) {
-  return quantified_comp_transformer(&thd, &eq_creator, transformed);
+  return quantified_comp_transformer(thd, &eq_creator, transformed);
 }
 
 /**
@@ -2718,10 +2718,10 @@ bool Item_in_subselect::transformer(THD &thd, Item **transformed) {
   @returns false if success, true if error
 */
 
-bool Item_in_subselect::quantified_comp_transformer(THD *thd,
+bool Item_in_subselect::quantified_comp_transformer(THD &thd,
                                                     Comp_creator *func,
                                                     Item **transformed) {
-  const char *save_where = thd->where;
+  const char *save_where = thd.where;
 
   DBUG_TRACE;
 
@@ -2755,10 +2755,10 @@ bool Item_in_subselect::quantified_comp_transformer(THD *thd,
                                        all_predicate);
     if (*transformed == nullptr) return true;
 
-    if (thd->lex->is_explain()) {
+    if (thd.lex->is_explain()) {
       char warn_buff[MYSQL_ERRMSG_SIZE];
-      sprintf(warn_buff, ER_THD(*thd, ER_SELECT_REDUCED), inner->select_number);
-      push_warning(*thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
+      sprintf(warn_buff, ER_THD(thd, ER_SELECT_REDUCED), inner->select_number);
+      push_warning(thd, Sql_condition::SL_NOTE, ER_SELECT_REDUCED, warn_buff);
     }
     query_expr()->exclude_level();
 
@@ -2775,7 +2775,7 @@ bool Item_in_subselect::quantified_comp_transformer(THD *thd,
     assert(!sl->order_list.first);
 #endif
 
-  thd->where = "IN/ALL/ANY subquery";
+  thd.where = "IN/ALL/ANY subquery";
 
   /*
     In some optimisation cases we will not need this Item_in_optimizer
@@ -2799,7 +2799,7 @@ bool Item_in_subselect::quantified_comp_transformer(THD *thd,
     if (row_value_transformer(thd, transformed)) return true;
   }
 
-  thd->where = save_where;
+  thd.where = save_where;
 
   return false;
 }
@@ -2991,7 +2991,7 @@ std::optional<ContainedSubquery> Item_in_subselect::get_contained_subquery(
   }
 
   const bool materializable =
-      subquery_allows_materialization(current_thd, query_block,
+      subquery_allows_materialization(*current_thd, query_block,
                                       outer_query_block) &&
       query_block->subquery_strategy(*current_thd) ==
           Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT;
@@ -3150,7 +3150,7 @@ bool Item_allany_subselect::transformer(THD &thd, Item **transformed) {
 
   outer->show = true;
 
-  if (quantified_comp_transformer(&thd, m_compare_func, outer->arguments())) {
+  if (quantified_comp_transformer(thd, m_compare_func, outer->arguments())) {
     return true;
   }
   if (!outer->arguments()[0]->fixed &&
@@ -3613,7 +3613,7 @@ void subselect_indexsubquery_engine::print(const THD &thd, String *str,
 */
 
 bool subselect_hash_sj_engine::setup(
-    THD *thd, const mem_root_deque<Item *> &tmp_columns) {
+    THD &thd, const mem_root_deque<Item *> &tmp_columns) {
   /* The result sink where we will materialize the subquery result. */
   Query_result_union *tmp_result_sink;
   /* The table into which the subquery is materialized. */
@@ -3636,12 +3636,12 @@ bool subselect_hash_sj_engine::setup(
     result stream in a temporary table. The temporary table itself is
     managed (created/filled/etc) internally by the interceptor.
   */
-  if (!(tmp_result_sink = new (thd->mem_root) Query_result_union()))
+  if (!(tmp_result_sink = new (thd.mem_root) Query_result_union()))
     return true;
   if (tmp_result_sink->create_result_table(
-          thd, tmp_columns,
+          &thd, tmp_columns,
           true,  // Eliminate duplicates
-          thd->variables.option_bits | TMP_TABLE_ALL_COLUMNS,
+          thd.variables.option_bits | TMP_TABLE_ALL_COLUMNS,
           "<materialized_subquery>", true))
     return true;
 
@@ -3675,10 +3675,10 @@ bool subselect_hash_sj_engine::setup(
   ref.key = 0; /* The only temp table index. */
   ref.key_length = tmp_key->key_length;
   type = (tmp_table->key_info[0].flags & HA_NOSAME) ? JT_EQ_REF : JT_REF;
-  if (!(ref.key_buff = (uchar *)thd->mem_calloc(key_length)) ||
+  if (!(ref.key_buff = (uchar *)thd.mem_calloc(key_length)) ||
       !(ref.key_copy =
-            (store_key **)thd->alloc((sizeof(store_key *) * tmp_key_parts))) ||
-      !(ref.items = (Item **)thd->alloc(sizeof(Item *) * tmp_key_parts)))
+            (store_key **)thd.alloc((sizeof(store_key *) * tmp_key_parts))) ||
+      !(ref.items = (Item **)thd.alloc(sizeof(Item *) * tmp_key_parts)))
     return true;
 
   if (tmp_table->hash_field) {
@@ -3710,7 +3710,7 @@ bool subselect_hash_sj_engine::setup(
     (Item_fields) to columns in tmp_table.
   */
   Table_ref *tmp_table_ref =
-      new (thd->mem_root) Table_ref(tmp_table, "<materialized_subquery>");
+      new (thd.mem_root) Table_ref(tmp_table, "<materialized_subquery>");
   if (tmp_table_ref == nullptr) return true;
 
   // Assign Table_ref pointer temporarily, while creatung fields:
@@ -3728,7 +3728,7 @@ bool subselect_hash_sj_engine::setup(
     ref.items[part_no] = item->left_expr->element_index(part_no);
 
     if (!(right_col_item = new Item_field(
-              *thd, &tmp_table_ref->query_block->context, field)) ||
+              thd, &tmp_table_ref->query_block->context, field)) ||
         !(eq_cond = new Item_func_eq(ref.items[part_no], right_col_item)) ||
         down_cast<Item_cond_and *>(m_cond)->add(eq_cond)) {
       delete m_cond;
@@ -3737,12 +3737,12 @@ bool subselect_hash_sj_engine::setup(
     }
 
     if (tmp_table->hash_field) {
-      ref.key_copy[part_no] = new (thd->mem_root) store_key_hash_item(
-          *thd, field, cur_ref_buff, nullptr, field->pack_length(),
+      ref.key_copy[part_no] = new (thd.mem_root) store_key_hash_item(
+          thd, field, cur_ref_buff, nullptr, field->pack_length(),
           ref.items[part_no], &m_hash);
     } else {
-      ref.key_copy[part_no] = new (thd->mem_root) store_key(
-          *thd, field,
+      ref.key_copy[part_no] = new (thd.mem_root) store_key(
+          thd, field,
           /* TODO:
              the NULL byte is taken into account in
              key_parts[part_no].store_length, so instead of
@@ -3775,7 +3775,7 @@ bool subselect_hash_sj_engine::setup(
   ref.key_parts = tmp_key_parts;
   table_ref = tmp_table_ref;
 
-  if (m_cond->fix_fields(*thd, &m_cond)) return true;
+  if (m_cond->fix_fields(thd, &m_cond)) return true;
 
   assert(m_query_expr->is_prepared());
 

@@ -451,7 +451,7 @@ Item_sum::Item_sum(const POS &pos, PT_item_list *opt_list, PT_window *w)
   Constructor used in processing select with temporary tebles.
 */
 
-Item_sum::Item_sum(THD *thd, const Item_sum *item)
+Item_sum::Item_sum(THD &thd, const Item_sum *item)
     : Item_func(thd, item),
       m_window(item->m_window),
       base_query_block(item->base_query_block),
@@ -1919,7 +1919,7 @@ Field *Item_sum_hybrid::create_tmp_field(bool group, TABLE *table) {
   @todo
   check if the following assignments are really needed
 */
-Item_sum_sum::Item_sum_sum(THD *thd, Item_sum_sum *item)
+Item_sum_sum::Item_sum_sum(THD &thd, Item_sum_sum *item)
     : Item_sum_num(thd, item),
       hybrid_type(item->hybrid_type),
       curr_dec_buff(item->curr_dec_buff),
@@ -1936,7 +1936,7 @@ Item_sum_sum::Item_sum_sum(THD *thd, Item_sum_sum *item)
 Item *Item_sum_sum::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_sum(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_sum(thd, this);
   return result;
 }
 
@@ -2250,7 +2250,7 @@ Item *Item_sum_count::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
                                       : new (thd.mem_root)
-                                            Item_sum_count(&thd, this);
+                                            Item_sum_count(thd, this);
   return result;
 }
 
@@ -2333,7 +2333,7 @@ bool Item_sum_avg::resolve_type(THD &thd) {
 Item *Item_sum_avg::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_avg(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_avg(thd, this);
   return result;
 }
 
@@ -2496,7 +2496,7 @@ double Item_sum_std::val_real() {
 Item *Item_sum_std::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_std(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_std(thd, this);
   return result;
 }
 
@@ -2664,7 +2664,7 @@ static double variance_fp_recurrence_result(double s, double s2,
   return is_sample_variance ? (s / (count - 1)) : (s / count);
 }
 
-Item_sum_variance::Item_sum_variance(THD *thd, Item_sum_variance *item)
+Item_sum_variance::Item_sum_variance(THD &thd, Item_sum_variance *item)
     : Item_sum_num(thd, item),
       hybrid_type(item->hybrid_type),
       count(item->count),
@@ -2716,7 +2716,7 @@ Item *Item_sum_variance::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
                                       : new (thd.mem_root)
-                                            Item_sum_variance(&thd, this);
+                                            Item_sum_variance(thd, this);
   return result;
 }
 
@@ -3174,11 +3174,11 @@ Item *Item_sum_hybrid::copy_or_same(THD &thd) {
 }
 
 Item_sum_min *Item_sum_min::clone_hybrid(THD &thd) const {
-  return new (thd.mem_root) Item_sum_min(&thd, this);
+  return new (thd.mem_root) Item_sum_min(thd, this);
 }
 
 Item_sum_max *Item_sum_max::clone_hybrid(THD &thd) const {
-  return new (thd.mem_root) Item_sum_max(&thd, this);
+  return new (thd.mem_root) Item_sum_max(thd, this);
 }
 
 /**
@@ -3350,21 +3350,21 @@ void Item_sum_bit::clear() {
 Item *Item_sum_or::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_or(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_or(thd, this);
   return result;
 }
 
 Item *Item_sum_xor::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_xor(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_xor(thd, this);
   return result;
 }
 
 Item *Item_sum_and::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result =
-      m_is_window_function ? this : new (thd.mem_root) Item_sum_and(&thd, this);
+      m_is_window_function ? this : new (thd.mem_root) Item_sum_and(thd, this);
   return result;
 }
 
@@ -4064,7 +4064,7 @@ uint64_t Item_udf_sum::hash() {
 
 Item *Item_sum_udf_float::copy_or_same(THD &thd) {
   assert(udf.is_initialized());
-  return new (thd.mem_root) Item_sum_udf_float(&thd, this);
+  return new (thd.mem_root) Item_sum_udf_float(thd, this);
 }
 
 double Item_sum_udf_float::val_real() {
@@ -4101,11 +4101,11 @@ my_decimal *Item_sum_udf_decimal::val_decimal(my_decimal *dec_buf) {
 }
 
 Item *Item_sum_udf_decimal::copy_or_same(THD &thd) {
-  return new (thd.mem_root) Item_sum_udf_decimal(&thd, this);
+  return new (thd.mem_root) Item_sum_udf_decimal(thd, this);
 }
 
 Item *Item_sum_udf_int::copy_or_same(THD &thd) {
-  return new (thd.mem_root) Item_sum_udf_int(&thd, this);
+  return new (thd.mem_root) Item_sum_udf_int(thd, this);
 }
 
 longlong Item_sum_udf_int::val_int() {
@@ -4135,7 +4135,7 @@ bool Item_sum_udf_str::resolve_type(THD &) {
 }
 
 Item *Item_sum_udf_str::copy_or_same(THD &thd) {
-  return new (thd.mem_root) Item_sum_udf_str(&thd, this);
+  return new (thd.mem_root) Item_sum_udf_str(thd, this);
 }
 
 my_decimal *Item_sum_udf_str::val_decimal(my_decimal *dec) {
@@ -4391,7 +4391,7 @@ bool Item_func_group_concat::do_itemize(Parse_context *pc, Item **res) {
   return false;
 }
 
-Item_func_group_concat::Item_func_group_concat(THD *thd,
+Item_func_group_concat::Item_func_group_concat(THD &thd,
                                                Item_func_group_concat *item)
     : Item_sum(thd, item),
       distinct(item->distinct),
@@ -4403,7 +4403,7 @@ Item_func_group_concat::Item_func_group_concat(THD *thd,
       tree(item->tree),
       unique_filter(item->unique_filter),
       table(item->table),
-      order_array(thd->mem_root),
+      order_array(thd.mem_root),
       row_count(item->row_count),
       group_concat_max_len(item->group_concat_max_len),
       warning_for_row(item->warning_for_row),
@@ -4505,7 +4505,7 @@ Item *Item_func_group_concat::copy_or_same(THD &thd) {
   DBUG_TRACE;
   Item *result = m_is_window_function ? this
                                       : new (thd.mem_root)
-                                            Item_func_group_concat(&thd, this);
+                                            Item_func_group_concat(thd, this);
   return result;
 }
 
@@ -6198,7 +6198,7 @@ void Item_sum_json::update_field() {
 }
 
 Item_sum_json_array::Item_sum_json_array(
-    THD *thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
+    THD &thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
     unique_ptr_destroy_only<Json_array> array)
     : Item_sum_json(std::move(wrapper),
                     Json_constructor_null_clause::NULL_ON_NULL, thd, item),
@@ -6225,7 +6225,7 @@ void Item_sum_json_array::clear() {
 }
 
 Item_sum_json_object::Item_sum_json_object(
-    THD *thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
+    THD &thd, Item_sum *item, unique_ptr_destroy_only<Json_wrapper> wrapper,
     unique_ptr_destroy_only<Json_object> object)
     : Item_sum_json(std::move(wrapper),
                     Json_constructor_null_clause::NULL_ON_NULL, thd, item),
@@ -6334,7 +6334,7 @@ Item *Item_sum_json_array::copy_or_same(THD &thd) {
   if (array == nullptr) return nullptr;
 
   return new (thd.mem_root)
-      Item_sum_json_array(&thd, this, std::move(wrapper), std::move(array));
+      Item_sum_json_array(thd, this, std::move(wrapper), std::move(array));
 }
 
 bool Item_sum_json_object::add() {
@@ -6442,7 +6442,7 @@ Item *Item_sum_json_object::copy_or_same(THD &thd) {
   if (object == nullptr) return nullptr;
 
   return new (thd.mem_root)
-      Item_sum_json_object(&thd, this, std::move(wrapper), std::move(object));
+      Item_sum_json_object(thd, this, std::move(wrapper), std::move(object));
 }
 
 /**
@@ -6828,7 +6828,7 @@ bool Item_sum_collect::add() {
 
 Item *Item_sum_collect::copy_or_same(THD &thd) {
   return m_is_window_function ? this
-                              : new (thd.mem_root) Item_sum_collect(&thd, this);
+                              : new (thd.mem_root) Item_sum_collect(thd, this);
 }
 
 void Item_sum_collect::read_result_field() {

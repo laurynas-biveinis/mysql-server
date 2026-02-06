@@ -1091,13 +1091,13 @@ static bool simplify_const_condition(THD &thd, Item **cond, bool remove_cond,
 */
 
 bool Item_in_subselect::subquery_allows_materialization(
-    THD *thd, Query_block *query_block, const Query_block *outer) {
+    THD &thd, Query_block *query_block, const Query_block *outer) {
   const uint elements = query_expr()->first_query_block()->num_visible_fields();
   DBUG_TRACE;
   assert(elements >= 1);
   assert(left_expr->cols() == elements);
 
-  OPT_TRACE_TRANSFORM(&thd->opt_trace, trace_wrapper, trace_mat,
+  OPT_TRACE_TRANSFORM(&thd.opt_trace, trace_wrapper, trace_mat,
                       query_block->select_number, "IN (SELECT)",
                       "materialization");
 

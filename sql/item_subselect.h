@@ -635,16 +635,16 @@ class Item_in_subselect : public Item_exists_subselect {
   bool return_value(bool v) override;
 
   bool transformer(THD &thd, Item **transformed) override;
-  bool quantified_comp_transformer(THD *thd, Comp_creator *func,
+  bool quantified_comp_transformer(THD &thd, Comp_creator *func,
                                    Item **transformed);
-  bool single_value_transformer(THD *thd, Comp_creator *func,
+  bool single_value_transformer(THD &thd, Comp_creator *func,
                                 Item **transformed);
-  bool row_value_transformer(THD *thd, Item **transformed);
-  bool single_value_in_to_exists_transformer(THD *thd, Query_block *select,
+  bool row_value_transformer(THD &thd, Item **transformed);
+  bool single_value_in_to_exists_transformer(THD &thd, Query_block *select,
                                              Comp_creator *func);
-  bool row_value_in_to_exists_transformer(THD *thd, Query_block *select,
+  bool row_value_in_to_exists_transformer(THD &thd, Query_block *select,
                                           Item_in_optimizer *optimizer);
-  bool subquery_allows_materialization(THD *thd, Query_block *query_block,
+  bool subquery_allows_materialization(THD &thd, Query_block *query_block,
                                        const Query_block *outer);
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
   Item *transform(Item_transformer transformer, uchar *arg) override;
@@ -937,7 +937,7 @@ class subselect_hash_sj_engine final : public subselect_indexsubquery_engine {
         m_query_expr(query_expr) {}
   ~subselect_hash_sj_engine() override;
 
-  bool setup(THD *thd, const mem_root_deque<Item *> &tmp_columns);
+  bool setup(THD &thd, const mem_root_deque<Item *> &tmp_columns);
   void cleanup() override;
   bool exec(THD &thd) override;
   void print(const THD &thd, String *str, enum_query_type query_type) override;

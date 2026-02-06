@@ -233,7 +233,7 @@ void ReplaceMaterializedItems(THD &thd, Item *item,
 
 Item *ReplaceSetVarItem(THD &thd, Item *item, Item *new_item) {
   Item_func_set_user_var *suv =
-      new Item_func_set_user_var(&thd, (Item_func_set_user_var *)item);
+      new Item_func_set_user_var(thd, (Item_func_set_user_var *)item);
 
   if (!suv || !new_item) return nullptr;  // Memory issue.
   mem_root_deque<Item *> list(thd.mem_root);

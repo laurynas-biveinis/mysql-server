@@ -11262,7 +11262,7 @@ bool JOIN::compare_costs_of_subquery_strategies(Subquery_strategy *method) {
     execution of a prepared statement may use a different type of parameter.
   */
   if (!in_pred->subquery_allows_materialization(
-          thd, query_block, query_block->outer_query_block()))
+          *thd, query_block, query_block->outer_query_block()))
     return false;
 
   Opt_trace_context *const trace = &thd->opt_trace;

@@ -536,7 +536,7 @@ class Item_sum : public Item_func {
   Item_sum(const POS &pos, PT_item_list *opt_list, PT_window *w);
 
   /// Copy constructor, need to perform subqueries with temporary tables
-  Item_sum(THD *thd, const Item_sum *item);
+  Item_sum(THD &thd, const Item_sum *item);
 
   ~Item_sum() override { assert(aggr == nullptr); }
 
@@ -962,7 +962,7 @@ class Item_sum_num : public Item_sum {
   Item_sum_num(const POS &pos, PT_item_list *list, PT_window *w)
       : Item_sum(pos, list, w), is_evaluated(false) {}
 
-  Item_sum_num(THD *thd, Item_sum_num *item)
+  Item_sum_num(THD &thd, Item_sum_num *item)
       : Item_sum(thd, item), is_evaluated(item->is_evaluated) {}
   enum_field_types default_data_type() const override {
     return MYSQL_TYPE_DOUBLE;
@@ -1001,7 +1001,7 @@ class Item_sum_int : public Item_sum_num {
     set_data_type_longlong();
   }
 
-  Item_sum_int(THD *thd, Item_sum_int *item) : Item_sum_num(thd, item) {
+  Item_sum_int(THD &thd, Item_sum_int *item) : Item_sum_num(thd, item) {
     set_data_type_longlong();
   }
 
@@ -1060,7 +1060,7 @@ class Item_sum_sum : public Item_sum_num {
         m_count(0),
         m_frame_null_count(0) {}
 
-  Item_sum_sum(THD *thd, Item_sum_sum *item);
+  Item_sum_sum(THD &thd, Item_sum_sum *item);
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? SUM_DISTINCT_FUNC : SUM_FUNC;
   }
@@ -1109,7 +1109,7 @@ class Item_sum_count : public Item_sum_int {
       : Item_sum_int(pos, list, w), count(0) {
     set_distinct(true);
   }
-  Item_sum_count(THD *thd, Item_sum_count *item)
+  Item_sum_count(THD &thd, Item_sum_count *item)
       : Item_sum_int(thd, item), count(item->count) {}
   enum Sumfunctype sum_func() const override {
     return has_with_distinct() ? COUNT_DISTINCT_FUNC : COUNT_FUNC;
@@ -1296,7 +1296,7 @@ class Item_sum_json_array final : public Item_sum_json {
   unique_ptr_destroy_only<Json_array> m_json_array;
 
  public:
-  Item_sum_json_array(THD *thd, Item_sum *item,
+  Item_sum_json_array(THD &thd, Item_sum *item,
                       unique_ptr_destroy_only<Json_wrapper> wrapper,
                       unique_ptr_destroy_only<Json_array> array);
   Item_sum_json_array(const POS &pos, Item *a,
@@ -1335,7 +1335,7 @@ class Item_sum_json_object final : public Item_sum_json {
   bool m_optimize{false};
 
  public:
-  Item_sum_json_object(THD *thd, Item_sum *item,
+  Item_sum_json_object(THD &thd, Item_sum *item,
                        unique_ptr_destroy_only<Json_wrapper> wrapper,
                        unique_ptr_destroy_only<Json_object> object);
   Item_sum_json_object(const POS &pos, Item *a, Item *b, PT_window *w,
@@ -1362,7 +1362,7 @@ class Item_sum_avg final : public Item_sum_sum {
   Item_sum_avg(const POS &pos, Item *item_par, bool distinct, PT_window *w)
       : Item_sum_sum(pos, item_par, distinct, w) {}
 
-  Item_sum_avg(THD *thd, Item_sum_avg *item)
+  Item_sum_avg(THD &thd, Item_sum_avg *item)
       : Item_sum_sum(thd, item), prec_increment(item->prec_increment) {}
 
   bool resolve_type(THD &thd) override;
@@ -1497,7 +1497,7 @@ class Item_sum_variance : public Item_sum_num {
         sample(sample_arg),
         optimize(false) {}
 
-  Item_sum_variance(THD *thd, Item_sum_variance *item);
+  Item_sum_variance(THD &thd, Item_sum_variance *item);
   enum Sumfunctype sum_func() const override { return VARIANCE_FUNC; }
   void clear() override;
   bool add() override;
@@ -1549,7 +1549,7 @@ class Item_sum_std : public Item_sum_variance {
   Item_sum_std(const POS &pos, Item *item_par, uint sample_arg, PT_window *w)
       : Item_sum_variance(pos, item_par, sample_arg, w) {}
 
-  Item_sum_std(THD *thd, Item_sum_std *item) : Item_sum_variance(thd, item) {}
+  Item_sum_std(THD &thd, Item_sum_std *item) : Item_sum_variance(thd, item) {}
   enum Sumfunctype sum_func() const override { return STD_FUNC; }
   double val_real() override;
   Item *result_item(Field *) override { return new Item_aggr_std_field(this); }
@@ -1677,7 +1677,7 @@ class Item_sum_hybrid : public Item_sum {
     collation.set(&my_charset_bin);
   }
 
-  Item_sum_hybrid(THD *thd, const Item_sum_hybrid *item)
+  Item_sum_hybrid(THD &thd, const Item_sum_hybrid *item)
       : Item_sum(thd, item),
         m_is_min(item->m_is_min),
         value(item->value),
@@ -1743,7 +1743,7 @@ class Item_sum_min final : public Item_sum_hybrid {
   Item_sum_min(Item *item_par) : Item_sum_hybrid(item_par, true) {}
   Item_sum_min(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_hybrid(pos, item_par, true, w) {}
-  Item_sum_min(THD *thd, const Item_sum_min *item)
+  Item_sum_min(THD &thd, const Item_sum_min *item)
       : Item_sum_hybrid(thd, item) {}
   enum Sumfunctype sum_func() const override { return MIN_FUNC; }
   const char *func_name() const override { return "min"; }
@@ -1757,7 +1757,7 @@ class Item_sum_max final : public Item_sum_hybrid {
   Item_sum_max(Item *item_par) : Item_sum_hybrid(item_par, false) {}
   Item_sum_max(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_hybrid(pos, item_par, false, w) {}
-  Item_sum_max(THD *thd, const Item_sum_max *item)
+  Item_sum_max(THD &thd, const Item_sum_max *item)
       : Item_sum_hybrid(thd, item) {}
   enum Sumfunctype sum_func() const override { return MAX_FUNC; }
   const char *func_name() const override { return "max"; }
@@ -1844,7 +1844,7 @@ class Item_sum_bit : public Item_sum {
         m_is_xor(false) {}
 
   /// Copy constructor, used for executing subqueries with temporary tables
-  Item_sum_bit(THD *thd, Item_sum_bit *item)
+  Item_sum_bit(THD &thd, Item_sum_bit *item)
       : Item_sum(thd, item),
         reset_bits(item->reset_bits),
         bits(item->bits),
@@ -1936,7 +1936,7 @@ class Item_sum_or final : public Item_sum_bit {
   Item_sum_or(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_bit(pos, item_par, 0LL, w) {}
 
-  Item_sum_or(THD *thd, Item_sum_or *item) : Item_sum_bit(thd, item) {}
+  Item_sum_or(THD &thd, Item_sum_or *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_or"; }
   Item *copy_or_same(THD &thd) override;
 };
@@ -1946,7 +1946,7 @@ class Item_sum_and final : public Item_sum_bit {
   Item_sum_and(const POS &pos, Item *item_par, PT_window *w)
       : Item_sum_bit(pos, item_par, ULLONG_MAX, w) {}
 
-  Item_sum_and(THD *thd, Item_sum_and *item) : Item_sum_bit(thd, item) {}
+  Item_sum_and(THD &thd, Item_sum_and *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_and"; }
   Item *copy_or_same(THD &thd) override;
 };
@@ -1958,7 +1958,7 @@ class Item_sum_xor final : public Item_sum_bit {
     m_is_xor = true;
   }
 
-  Item_sum_xor(THD *thd, Item_sum_xor *item) : Item_sum_bit(thd, item) {}
+  Item_sum_xor(THD &thd, Item_sum_xor *item) : Item_sum_bit(thd, item) {}
   const char *func_name() const override { return "bit_xor"; }
   Item *copy_or_same(THD &thd) override;
 };
@@ -1978,7 +1978,7 @@ class Item_udf_sum : public Item_sum {
       : Item_sum(pos, opt_list, nullptr), udf(udf_arg) {
     allow_group_via_temp_table = false;
   }
-  Item_udf_sum(THD *thd, Item_udf_sum *item)
+  Item_udf_sum(THD &thd, Item_udf_sum *item)
       : Item_sum(thd, item), udf(item->udf) {
     udf.m_original = false;
   }
@@ -2014,7 +2014,7 @@ class Item_sum_udf_float final : public Item_udf_sum {
  public:
   Item_sum_udf_float(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_float(THD *thd, Item_sum_udf_float *item)
+  Item_sum_udf_float(THD &thd, Item_sum_udf_float *item)
       : Item_udf_sum(thd, item) {}
   longlong val_int() override {
     assert(fixed);
@@ -2042,7 +2042,7 @@ class Item_sum_udf_int final : public Item_udf_sum {
  public:
   Item_sum_udf_int(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_int(THD *thd, Item_sum_udf_int *item)
+  Item_sum_udf_int(THD &thd, Item_sum_udf_int *item)
       : Item_udf_sum(thd, item) {}
   longlong val_int() override;
   double val_real() override {
@@ -2070,7 +2070,7 @@ class Item_sum_udf_str final : public Item_udf_sum {
  public:
   Item_sum_udf_str(const POS &pos, udf_func *udf_arg, PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_str(THD *thd, Item_sum_udf_str *item)
+  Item_sum_udf_str(THD &thd, Item_sum_udf_str *item)
       : Item_udf_sum(thd, item) {}
   String *val_str(String *) override;
   double val_real() override {
@@ -2110,7 +2110,7 @@ class Item_sum_udf_decimal final : public Item_udf_sum {
   Item_sum_udf_decimal(const POS &pos, udf_func *udf_arg,
                        PT_item_list *opt_list)
       : Item_udf_sum(pos, udf_arg, opt_list) {}
-  Item_sum_udf_decimal(THD *thd, Item_sum_udf_decimal *item)
+  Item_sum_udf_decimal(THD &thd, Item_sum_udf_decimal *item)
       : Item_udf_sum(thd, item) {}
   String *val_str(String *) override;
   double val_real() override;
@@ -2199,7 +2199,7 @@ class Item_func_group_concat final : public Item_sum {
                          PT_order_list *opt_order_list, String *separator,
                          PT_window *w);
 
-  Item_func_group_concat(THD *thd, Item_func_group_concat *item);
+  Item_func_group_concat(THD &thd, Item_func_group_concat *item);
   ~Item_func_group_concat() override {
     assert(original != nullptr || unique_filter == nullptr);
   }
@@ -2282,7 +2282,7 @@ class Item_non_framing_wf : public Item_sum {
       : Item_sum(pos, a, w) {}
   Item_non_framing_wf(const POS &pos, PT_item_list *opt_list, PT_window *w)
       : Item_sum(pos, opt_list, w) {}
-  Item_non_framing_wf(THD *thd, Item_non_framing_wf *i) : Item_sum(thd, i) {}
+  Item_non_framing_wf(THD &thd, Item_non_framing_wf *i) : Item_sum(thd, i) {}
 
   bool val_date(Date_val *date, my_time_flags_t flags) override {
     return get_date_from_numeric(date, flags);
@@ -2874,7 +2874,7 @@ class Item_sum_collect : public Item_sum {
 
  public:
   using Super = Item_sum;
-  Item_sum_collect(THD *thd, Item_sum *item) : Item_sum(thd, item) {
+  Item_sum_collect(THD &thd, Item_sum *item) : Item_sum(thd, item) {
     set_data_type_geometry();
   }
   Item_sum_collect(const POS &pos, Item *a, PT_window *w, bool distinct)
