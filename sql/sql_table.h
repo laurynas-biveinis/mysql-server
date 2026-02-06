@@ -169,7 +169,7 @@ class Table_ddl_hton_notification_guard {
       const char *new_db_name = nullptr,
       const char *new_table_name = nullptr) noexcept
       : m_hton_notified(false),
-        m_thd(&thd),
+        m_thd(thd),
         m_key(*key),
         m_ddl_type(ddl_type),
         m_old_db_name(old_db_name),
@@ -178,7 +178,7 @@ class Table_ddl_hton_notification_guard {
         m_new_table_name(new_table_name) {}
 
   [[nodiscard]] bool notify() noexcept {
-    if (!ha_notify_table_ddl(*m_thd, &m_key, HA_NOTIFY_PRE_EVENT, m_ddl_type,
+    if (!ha_notify_table_ddl(m_thd, &m_key, HA_NOTIFY_PRE_EVENT, m_ddl_type,
                              m_old_db_name, m_old_table_name, m_new_db_name,
                              m_new_table_name)) {
       m_hton_notified = true;
@@ -190,14 +190,14 @@ class Table_ddl_hton_notification_guard {
 
   ~Table_ddl_hton_notification_guard() {
     if (m_hton_notified)
-      (void)ha_notify_table_ddl(*m_thd, &m_key, HA_NOTIFY_POST_EVENT, m_ddl_type,
+      (void)ha_notify_table_ddl(m_thd, &m_key, HA_NOTIFY_POST_EVENT, m_ddl_type,
                                 m_old_db_name, m_old_table_name, m_new_db_name,
                                 m_new_table_name);
   }
 
  private:
   bool m_hton_notified;
-  THD *m_thd;
+  THD &m_thd;
   const MDL_key m_key;
   const ha_ddl_type m_ddl_type;
   const char *m_old_db_name;
