@@ -339,7 +339,7 @@ static bool use_ddl_log_for_schema_ddl() {
 
 class Create_db_cleanup_handler {
  private:
-  THD *m_thd;
+  THD &m_thd;
   const char *m_path;
   bool *m_failed;
   const bool m_log_ddl;
@@ -349,7 +349,7 @@ class Create_db_cleanup_handler {
   Create_db_cleanup_handler() = delete;
   Create_db_cleanup_handler(THD &thd, const char *path, bool *failed,
                             const bool log_ddl, const bool schema_dir_exists)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_path(path),
         m_failed(failed),
         m_log_ddl(log_ddl),
@@ -370,13 +370,13 @@ class Create_db_cleanup_handler {
               data resides in innodb)
       */
       if (m_log_ddl) {
-        trans_rollback_stmt(*m_thd);
-        trans_rollback(*m_thd);
+        trans_rollback_stmt(m_thd);
+        trans_rollback(m_thd);
       } else {
         std::ignore = rm_dir_w_symlink(m_path, true);
       }
     }
-    if (!opt_initialize) innodb_hton->post_ddl(m_thd);
+    if (!opt_initialize) innodb_hton->post_ddl(&m_thd);
   }
 };
 
