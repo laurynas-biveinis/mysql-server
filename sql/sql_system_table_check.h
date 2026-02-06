@@ -37,11 +37,11 @@ class THD;
 class System_table_intact : public Table_check_intact {
  public:
   explicit System_table_intact(THD &thd, enum loglevel log_level = ERROR_LEVEL)
-      : m_thd(&thd), m_log_level(log_level) {
+      : m_thd(thd), m_log_level(log_level) {
     has_keys = true;
   }
 
-  THD *thd() { return m_thd; }
+  THD &thd() { return m_thd; }
 
  protected:
   void report_error(uint code, const char *fmt, ...) override
@@ -64,7 +64,7 @@ class System_table_intact : public Table_check_intact {
       LogErr(m_log_level, ER_SERVER_CANNOT_LOAD_FROM_TABLE_V2, db_name,
              table_name);
     } else {
-      my_printv_error(code, ER_THD_NONCONST(m_thd, code), MYF(0), args);
+      my_printv_error(code, ER_THD_NONCONST(&m_thd, code), MYF(0), args);
       va_end(args);
 
       if (code == ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2)
@@ -87,7 +87,7 @@ class System_table_intact : public Table_check_intact {
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   enum loglevel m_log_level;
 };
 #endif  // SQL_SYSTEM_TABLE_CHECK_INCLUDED

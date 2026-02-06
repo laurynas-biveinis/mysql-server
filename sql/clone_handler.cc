@@ -353,7 +353,7 @@ void Clone_handler::init_xa() {
 
 void Clone_handler::uninit_xa() { mysql_mutex_destroy(&s_xa_mutex); }
 
-Clone_handler::XA_Operation::XA_Operation(THD &thd) : m_thd(&thd) {
+Clone_handler::XA_Operation::XA_Operation(THD &thd) : m_thd(thd) {
   begin_xa_operation(&thd);
   DEBUG_SYNC_C("xa_block_clone");
   /* Allow GTID to be read by SE for XA Commit. */
@@ -361,7 +361,7 @@ Clone_handler::XA_Operation::XA_Operation(THD &thd) : m_thd(&thd) {
 }
 
 Clone_handler::XA_Operation::~XA_Operation() {
-  m_thd->unpin_gtid();
+  m_thd.unpin_gtid();
   end_xa_operation();
 }
 

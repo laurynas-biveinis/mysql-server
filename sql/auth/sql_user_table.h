@@ -68,7 +68,7 @@ class Acl_table_intact : public System_table_intact {
     @retval  true   There was an error.
   */
   bool check(TABLE *table, ACL_TABLES acl_table) {
-    return Table_check_intact::check(*thd(), table,
+    return Table_check_intact::check(thd(), table,
                                      &(mysql_acl_table_defs[acl_table]));
   }
 

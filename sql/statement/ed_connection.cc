@@ -33,7 +33,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 
 Ed_connection::Ed_connection(THD &thd)
     : m_diagnostics_area(false),
-      m_thd(&thd),
+      m_thd(thd),
       m_rsets(nullptr),
       m_current_rset(nullptr) {}
 
@@ -52,7 +52,7 @@ void Ed_connection::free_old_result() {
   }
   m_current_rset = m_rsets;
   m_diagnostics_area.reset_diagnostics_area();
-  m_diagnostics_area.reset_condition_info(*m_thd);
+  m_diagnostics_area.reset_condition_info(m_thd);
 }
 
 /**
@@ -84,16 +84,16 @@ bool Ed_connection::execute_direct(Server_runnable *server_runnable) {
 
   free_old_result(); /* Delete all data from previous execution, if any */
 
-  Protocol_local protocol_local(*m_thd, this);
-  m_thd->push_protocol(&protocol_local);
-  m_thd->push_diagnostics_area(&m_diagnostics_area);
+  Protocol_local protocol_local(m_thd, this);
+  m_thd.push_protocol(&protocol_local);
+  m_thd.push_diagnostics_area(&m_diagnostics_area);
 
-  Prepared_statement stmt(*m_thd);
-  bool rc = stmt.execute_server_runnable(m_thd, server_runnable);
-  m_thd->send_statement_status();
+  Prepared_statement stmt(m_thd);
+  bool rc = stmt.execute_server_runnable(&m_thd, server_runnable);
+  m_thd.send_statement_status();
 
-  m_thd->pop_protocol();
-  m_thd->pop_diagnostics_area();
+  m_thd.pop_protocol();
+  m_thd.pop_diagnostics_area();
   /*
     Protocol_local makes use of m_current_rset to keep
     track of the last result set, while adding result sets to the end.
@@ -106,8 +106,8 @@ bool Ed_connection::execute_direct(Server_runnable *server_runnable) {
     internal call from NDB etc.  Without this, a rewritten query
     would get "stuck" in SHOW PROCESSLIST.
   */
-  m_thd->reset_rewritten_query();
-  m_thd->reset_query_for_display();
+  m_thd.reset_rewritten_query();
+  m_thd.reset_query_for_display();
 
   return rc;
 }

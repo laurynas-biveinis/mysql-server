@@ -79,7 +79,7 @@ class Binlog_sender {
   */
   bool stop_waiting_for_update(my_off_t log_pos) const;
 
-  THD *m_thd;
+  THD &m_thd;
   String &m_packet;
 
   /* Requested start binlog file and position */

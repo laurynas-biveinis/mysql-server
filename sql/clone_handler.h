@@ -131,7 +131,7 @@ class Clone_handler {
 
    private:
     /** Session thread holding the guard. */
-    THD *m_thd;
+    THD &m_thd;
   };
 
   /* RAII guard for blocking and unblocking XA operations. */

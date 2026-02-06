@@ -188,7 +188,7 @@ bool Protocol_local::store_string(const char *str, size_t length,
                                   const CHARSET_INFO *src_cs) {
   const CHARSET_INFO *dst_cs;
 
-  dst_cs = m_connection->m_thd->variables.character_set_results;
+  dst_cs = m_connection->m_thd.variables.character_set_results;
   return store_string(str, length, src_cs, dst_cs);
 }
 
