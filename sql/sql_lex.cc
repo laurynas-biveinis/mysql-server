@@ -892,7 +892,7 @@ static bool consume_optimizer_hints(Lex_input_stream *lip) {
     lip->yylineno += newlines;
     lip->yySkipn(whitespace);  // skip whitespace
 
-    Hint_scanner hint_scanner(lip->m_thd, lip->yylineno, lip->get_ptr(),
+    Hint_scanner hint_scanner(*lip->m_thd, lip->yylineno, lip->get_ptr(),
                               lip->get_end_of_query() - lip->get_ptr(),
                               lip->m_digest);
     PT_hint_list *hint_list = nullptr;
