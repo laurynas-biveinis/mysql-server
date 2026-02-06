@@ -914,7 +914,7 @@ bool Prepared_statement::insert_parameters_from_vars(THD &thd,
                            param->collation.collation);
       }
 
-      if (param->set_from_user_var(&thd, entry)) goto error;
+      if (param->set_from_user_var(thd, entry)) goto error;
       const String *val = param->query_val_str(thd, &buf);
       if (val == nullptr) goto error;
 
@@ -932,7 +932,7 @@ bool Prepared_statement::insert_parameters_from_vars(THD &thd,
       length = param->pos_in_query + 1;
     } else {
       assert(false);
-      if (param->set_from_user_var(&thd, entry)) goto error;
+      if (param->set_from_user_var(thd, entry)) goto error;
 
       if (entry) length += entry->length();
 

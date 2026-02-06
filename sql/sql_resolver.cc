@@ -5431,7 +5431,7 @@ bool Query_block::resolve_table_value_constructor_values(THD &thd) {
       if (row_index == 0) {
         // If single row, we skip setting up indirections.
         if (num_rows != 1 && first_execution) {
-          auto *column = new Item_values_column(&thd, item);
+          auto *column = new Item_values_column(thd, item);
           if (column == nullptr) return true;
           column->add_used_tables(item);
           item = column;
@@ -5955,7 +5955,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     // Field pointer, gives a persistent name to the item (sets orig_table_name
     // etc) which is necessary for prepared statements.
     Item_field *const derived_field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[i]);
+        Item_field(thd, &this->context, tr->table->field[i]);
     if (derived_field == nullptr) return true;
 
     Item_bool_func *predicate = nullptr;
@@ -6000,7 +6000,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
   // If this is a quantified comparison predicate, add the generated comparison
   if (is_eq_all || is_ne_any) {
     Item_field *const field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[0]);
+        Item_field(thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
     Item_bool_func *compare;
@@ -6012,7 +6012,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     if (compare == nullptr) return true;
 
     Item *count_field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[count_field_no]);
+        Item_field(thd, &this->context, tr->table->field[count_field_no]);
     if (count_field == nullptr) return true;
 
     Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
@@ -6032,7 +6032,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     if (count_check == nullptr) return true;
 
     Item_field *const distinct_field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[distinct_field_no]);
+        Item_field(thd, &this->context, tr->table->field[distinct_field_no]);
     if (distinct_field == nullptr) return true;
 
     Item *inner_nulls_check = nullptr;
@@ -6040,7 +6040,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
     Item *any_non_nulls_check = nullptr;
     if (nulls_field_no >= 0) {
       Item *nulls_field = new (thd.mem_root)
-          Item_field(&thd, &this->context, tr->table->field[nulls_field_no]);
+          Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
       if (nulls_field == nullptr) return true;
 
       inner_nulls_check =
@@ -6159,7 +6159,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
 
     // Replace the aggregate with a field from the aggregated table:
     Item *field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[0]);
+        Item_field(thd, &this->context, tr->table->field[0]);
     if (field == nullptr) return true;
 
     Item_bool_func *const compare = allany_pred->compare_func()->create(
@@ -6170,7 +6170,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
 
     if (nulls_field_no > 0) {
       field = new (thd.mem_root)
-          Item_field(&thd, &this->context, tr->table->field[nulls_field_no]);
+          Item_field(thd, &this->context, tr->table->field[nulls_field_no]);
       if (field == nullptr) return true;
 
       Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
@@ -6208,7 +6208,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
       }
     }
     field = new (thd.mem_root)
-        Item_field(&thd, &this->context, tr->table->field[count_field_no]);
+        Item_field(thd, &this->context, tr->table->field[count_field_no]);
     if (field == nullptr) return true;
 
     Item_int *const number_0 = new (thd.mem_root) Item_int(int32{0}, 1);
@@ -6240,7 +6240,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
 
       // Make the IS [NOT] NULL condition:
       Item_field *const derived_field = new (thd.mem_root)
-          Item_field(&thd, &this->context, tr->table->field[0]);
+          Item_field(thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
       assert(condition == nullptr);
@@ -6283,7 +6283,7 @@ bool Query_block::transform_table_subquery_to_join_with_derived(
         IS [NOT] NULL check.
       */
       Item_field *const derived_field = new (thd.mem_root)
-          Item_field(&thd, &this->context, tr->table->field[0]);
+          Item_field(thd, &this->context, tr->table->field[0]);
       if (derived_field == nullptr) return true;
 
       assert(join_cond == nullptr);
@@ -7638,7 +7638,7 @@ bool Query_block::add_inner_fields_to_select_list(
       if (f->hidden) {
         // Make a new Item_field to avoid changing the set of hidden
         // Item_fields.
-        inner_field = new (thd.mem_root) Item_field(&thd, f);
+        inner_field = new (thd.mem_root) Item_field(thd, f);
         if (inner_field == nullptr) return true;
         assert(!inner_field->hidden);
       } else {

@@ -186,7 +186,7 @@ Item::Item()
   current_thd->add_item(this);
 }
 
-Item::Item(THD *thd, const Item *item)
+Item::Item(THD &thd, const Item *item)
     : super(POS()),
       next_free(nullptr),
       str_value(item->str_value),
@@ -211,7 +211,7 @@ Item::Item(THD *thd, const Item *item)
 #endif  // NDEBUG
 
   // Add item to global list
-  thd->add_item(this);
+  thd.add_item(this);
 }
 
 Item::Item(const POS &pos)
@@ -2987,7 +2987,7 @@ bool Item_ident_for_show::fix_fields(THD &, Item **) {
                      as well as table reference with table and schema name.
 */
 
-Item_field::Item_field(THD *thd, Name_resolution_context *context_arg, Field *f)
+Item_field::Item_field(THD &thd, Name_resolution_context *context_arg, Field *f)
     : Item_ident(context_arg, f->table->s->db.str, *f->table_name,
                  f->field_name) {
   set_field(f);
@@ -2999,7 +2999,7 @@ Item_field::Item_field(THD *thd, Name_resolution_context *context_arg, Field *f)
     The field pointer may have shorter lifetime than the Item that is created
     here, so ensure the name is created in durable memory.
   */
-  m_orig_field_name = thd->mem_strdup(f->field_name);
+  m_orig_field_name = thd.mem_strdup(f->field_name);
   field_name = m_orig_field_name;
   item_name.set(m_orig_field_name);
 }
@@ -3054,7 +3054,7 @@ bool Item_field::do_itemize(Parse_context *pc, Item **res) {
   @param item Column reference to make a copy from.
 */
 
-Item_field::Item_field(THD *thd, Item_field *item)
+Item_field::Item_field(THD &thd, Item_field *item)
     : Item_ident(thd, item),
       field(item->field),
       result_field(item->result_field),
@@ -3505,7 +3505,7 @@ void Item_ident::fix_after_pullout(Query_block *parent_query_block,
 
 Item *Item_field::get_tmp_table_item(THD &thd) {
   DBUG_TRACE;
-  Item_field *new_item = new Item_field(&thd, this);
+  Item_field *new_item = new Item_field(thd, this);
   if (new_item == nullptr) return nullptr; /* purecov: inspected */
 
   new_item->field = new_item->result_field;
@@ -4350,7 +4350,7 @@ bool Item_param::set_longdata(const char *str, ulong length) {
   @returns false if success, true if error
 */
 
-bool Item_param::set_from_user_var(THD *thd [[maybe_unused]],
+bool Item_param::set_from_user_var(THD &thd [[maybe_unused]],
                                    const user_var_entry *entry) {
   DBUG_TRACE;
   if (entry != nullptr && entry->ptr() != nullptr) {
@@ -6561,7 +6561,7 @@ Item *Item_field::replace_item_field(uchar *arg) {
 
     auto &thd = *current_thd;
     auto *const outer_field =
-        new (thd.mem_root) Item_field(&thd, info->m_item);
+        new (thd.mem_root) Item_field(thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -6611,7 +6611,7 @@ Item *Item_default_value::replace_item_field(uchar *argp) {
     // block's Item_field; make a new one for this query block
     auto &thd = *current_thd;
     auto *const outer_field =
-        new (thd.mem_root) Item_field(&thd, info->m_item);
+        new (thd.mem_root) Item_field(thd, info->m_item);
     if (outer_field == nullptr) return nullptr; /* purecov: inspected */
     outer_field->depended_from = info->m_trans_block;
     outer_field->context = &info->m_curr_block->context;
@@ -8603,7 +8603,7 @@ bool Item_ref::fix_fields(THD &thd, Item **reference) {
         // later will account for the reference from this Item_ref object.
         ref_field->increment_ref_count();
       } else if (result == BASE_FIELD_FOUND) {
-        Item_field *fld = new Item_field(&thd, context, base_field);
+        Item_field *fld = new Item_field(thd, context, base_field);
         if (fld == nullptr) return true;
         m_ref_item = qb->add_hidden_item(fld);
         fld->increment_ref_count();
@@ -8723,7 +8723,7 @@ bool Item_ref::fix_fields(THD &thd, Item **reference) {
       } while (outer_context != nullptr);
 
       if (base_field != nullptr) {
-        Item_field *fld = new Item_field(&thd, context, base_field);
+        Item_field *fld = new Item_field(thd, context, base_field);
         if (fld == nullptr) return true;
 
         *reference = fld;
@@ -10824,7 +10824,7 @@ void Item_cache_row::bring_value() {
   for (uint i = 0; i < item_count; i++) values[i]->bring_value();
 }
 
-Item_aggregate_type::Item_aggregate_type(THD *thd, Item *item)
+Item_aggregate_type::Item_aggregate_type(THD &thd, Item *item)
     : Item(thd, item) {
   assert(item->fixed);
   set_nullable(item->is_nullable());
@@ -11173,7 +11173,7 @@ type_conversion_status Item_values_column::save_in_field_inner(
   return res;
 }
 
-Item_values_column::Item_values_column(THD *thd, Item *ref) : super(thd, ref) {
+Item_values_column::Item_values_column(THD &thd, Item *ref) : super(thd, ref) {
   fixed = true;
 }
 
@@ -11542,7 +11542,7 @@ Item_field *FindEqualField(Item_field *item_field, table_map reachable_tables,
     if ((item_field_used_tables & reachable_tables) == item_field_used_tables) {
       *found = true;
       if (replace) {
-        Item_field *new_item_field = new Item_field(current_thd, item_field);
+        Item_field *new_item_field = new Item_field(*current_thd, item_field);
         new_item_field->reset_field(other_item_field.field);
         return new_item_field;
       } else {

@@ -351,7 +351,7 @@ Item_func::Item_func(const POS &pos, PT_item_list *opt_list)
 }
 
 Item_func::Item_func(THD *thd, const Item_func *item)
-    : Item_result_field(thd, item),
+    : Item_result_field(*thd, item),
       null_on_null(item->null_on_null),
       allowed_arg_cols(item->allowed_arg_cols),
       used_tables_cache(item->used_tables_cache),

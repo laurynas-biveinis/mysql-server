@@ -42,7 +42,7 @@ static Item *possibly_outerize_replacement(THD &thd, Item *sub_item,
     if (replacement->real_item()->type() == Item::FIELD_ITEM) {
       Item_field *real_field =
           down_cast<Item_field *>(replacement->real_item());
-      Item_field *res = new Item_field(current_thd, real_field);
+      Item_field *res = new Item_field(*current_thd, real_field);
       res->depended_from = dep_from;
       if (sub_item->real_item()->type() == Item::FIELD_ITEM) {
         res->m_table_ref =

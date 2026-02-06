@@ -1156,7 +1156,7 @@ class Item : public Parse_tree_node {
     Also used for Item_cond_and/Item_cond_or for creating top AND/OR structure
     of WHERE clause to protect it of optimisation changes in prepared statements
   */
-  Item(THD *thd, const Item *item);
+  Item(THD &thd, const Item *item);
 
   /**
     Parse-time context-independent constructor.
@@ -4327,7 +4327,7 @@ class Item_ident : public Item {
 
   /// Constructor used by Item_field & Item_*_ref (see Item comment)
 
-  Item_ident(THD *thd, Item_ident *item)
+  Item_ident(THD &thd, Item_ident *item)
       : Item(thd, item),
         m_orig_db_name(item->m_orig_db_name),
         m_orig_table_name(item->m_orig_table_name),
@@ -4425,7 +4425,7 @@ class Item_ident : public Item {
      an alias.
   */
   virtual bool alias_name_used() const { return m_alias_of_expr; }
-  friend bool insert_fields(THD *thd, Name_resolution_context *context,
+  friend bool insert_fields(THD &thd, Name_resolution_context *context,
                             const char *db_name, const char *table_name,
                             mem_root_deque<Item *>::iterator *it,
                             bool any_privileges);
@@ -4581,8 +4581,8 @@ class Item_field : public Item_ident {
              const char *table_name_arg, const char *field_name_arg);
   Item_field(const POS &pos, const char *db_arg, const char *table_name_arg,
              const char *field_name_arg);
-  Item_field(THD *thd, Item_field *item);
-  Item_field(THD *thd, Name_resolution_context *context_arg, Field *field);
+  Item_field(THD &thd, Item_field *item);
+  Item_field(THD &thd, Name_resolution_context *context_arg, Field *field);
   Item_field(Field *field);
 
   bool do_itemize(Parse_context *pc, Item **res) override;
@@ -5130,7 +5130,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
   bool set_str(const char *str, size_t length);
   bool set_longdata(const char *str, ulong length);
   void set_time(MYSQL_TIME *tm, enum_mysql_timestamp_type type);
-  bool set_from_user_var(THD *thd, const user_var_entry *entry);
+  bool set_from_user_var(THD &thd, const user_var_entry *entry);
   void copy_param_actual_type(Item_param *from);
   void reset();
 
@@ -5952,7 +5952,7 @@ class Item_result_field : public Item {
   explicit Item_result_field(const POS &pos) : Item(pos) {}
 
   // Constructor used for Item_sum/Item_cond_and/or (see Item comment)
-  Item_result_field(THD *thd, const Item_result_field *item)
+  Item_result_field(THD &thd, const Item_result_field *item)
       : Item(thd, item), result_field(item->result_field) {}
   Field *get_tmp_table_field() override { return result_field; }
   Field *tmp_table_field(TABLE *) override { return result_field; }
@@ -6054,7 +6054,7 @@ class Item_ref : public Item_ident {
            const char *field_name_arg);
 
   /* Constructor need to process subselect with temporary tables (see Item) */
-  Item_ref(THD *thd, Item_ref *item)
+  Item_ref(THD &thd, Item_ref *item)
       : Item_ident(thd, item),
         result_field(item->result_field),
         m_ref_item(item->m_ref_item) {}
@@ -7340,7 +7340,7 @@ class Item_aggregate_type : public Item {
   void set_typelib(Item *item);
 
  public:
-  Item_aggregate_type(THD *, Item *);
+  Item_aggregate_type(THD &, Item *);
 
   double val_real() override = 0;
   longlong val_int() override = 0;
@@ -7381,7 +7381,7 @@ class Item_type_holder final : public Item_aggregate_type {
   /// @todo Consider giving Item_type_holder objects default names from the item
   /// they are initialized by. This would ensure that
   /// Query_expression::get_unit_column_types() always contains named items.
-  Item_type_holder(THD *thd, Item *item) : super(thd, item) {}
+  Item_type_holder(THD &thd, Item *item) : super(thd, item) {}
 
   enum Type type() const override { return TYPE_HOLDER_ITEM; }
 
@@ -7432,7 +7432,7 @@ class Item_values_column final : public Item_aggregate_type {
                                              bool no_conversions) override;
 
  public:
-  Item_values_column(THD *thd, Item *ref);
+  Item_values_column(THD &thd, Item *ref);
 
   bool eq(const Item *item) const override;
   double val_real() override;

@@ -660,7 +660,7 @@ bool Query_term_set_op::prepare_type_holders(
     if (item->type() == Item::TYPE_HOLDER_ITEM) {
       holder = down_cast<Item_type_holder *>(item);
     } else {
-      holder = new Item_type_holder(&thd, item);
+      holder = new Item_type_holder(thd, item);
       if (holder == nullptr) return true; /* purecov: inspected */
       const bool top_level = m_parent == nullptr;
       if (top_level && qe->is_recursive()) {

@@ -326,7 +326,7 @@ bool Sql_cmd_update::make_base_table_fields(THD &thd,
     Item_field *const base_table_field = item->field_for_view_update();
     assert(base_table_field != nullptr);
 
-    auto *const cloned_field = new Item_field(&thd, base_table_field);
+    auto *const cloned_field = new Item_field(thd, base_table_field);
     if (cloned_field == nullptr) return true; /* purecov: inspected */
 
     *it = cloned_field;
