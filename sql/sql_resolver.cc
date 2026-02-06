@@ -715,7 +715,7 @@ bool Query_block::push_conditions_to_derived_tables(THD &thd) {
           where_cond() && tl->can_push_condition_to_derived(thd)) {
         auto **where = where_cond_ref();
         auto *const trace = &thd.opt_trace;
-        Condition_pushdown cp(*where, tl, &thd, trace);
+        Condition_pushdown cp(*where, tl, thd, trace);
         // Make condition for the derived table
         if (cp.make_cond_for_derived()) return true;
         // The remaining condition that could not be pushed stays in this

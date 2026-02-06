@@ -1124,7 +1124,7 @@ bool Condition_pushdown::make_cond_for_derived() {
     if (derived_query_expression->is_set_operation()) {
       m_cond_to_push =
           derived_query_expression->outer_query_block()->clone_expression(
-              *thd, orig_cond_to_push, /*derived_table=*/nullptr);
+              thd, orig_cond_to_push, /*derived_table=*/nullptr);
       if (m_cond_to_push == nullptr) return true;
       m_cond_to_push->apply_is_true();
     }
@@ -1167,10 +1167,10 @@ bool Condition_pushdown::make_cond_for_derived() {
     m_having_cond = nullptr;
   }
   if (m_remainder_cond != nullptr && !m_remainder_cond->fixed &&
-      m_remainder_cond->fix_fields(*thd, &m_remainder_cond))
+      m_remainder_cond->fix_fields(thd, &m_remainder_cond))
     return true;
 
-  assert(!thd->is_error());
+  assert(!thd.is_error());
   return false;
 }
 
@@ -1215,7 +1215,7 @@ Item *Condition_pushdown::extract_cond_for_table(Item *cond) {
   if (cond->type() == Item::COND_ITEM) {
     Item_cond *and_or_cond = down_cast<Item_cond *>(cond);
     if (and_or_cond->functype() == Item_func::COND_AND_FUNC) {
-      Item_cond_and *new_cond = new (thd->mem_root) Item_cond_and;
+      auto *new_cond = new (thd.mem_root) Item_cond_and;
       List_iterator<Item> li(*(and_or_cond)->argument_list());
       Item *item;
       uint n_marked = 0;
@@ -1237,7 +1237,7 @@ Item *Condition_pushdown::extract_cond_for_table(Item *cond) {
         }
       }
     } else {
-      Item_cond_or *new_cond = new (thd->mem_root) Item_cond_or;
+      auto *new_cond = new (thd.mem_root) Item_cond_or;
       List_iterator<Item> li(*(and_or_cond)->argument_list());
       Item *item;
       while ((item = li++)) {
@@ -1406,7 +1406,7 @@ bool Condition_pushdown::make_remainder_cond(Item *cond,
       ((down_cast<Item_cond *>(cond))->functype() ==
        Item_func::COND_AND_FUNC)) {
     /// Create new top level AND item
-    Item_cond_and *new_cond = new (thd->mem_root) Item_cond_and;
+    auto *new_cond = new (thd.mem_root) Item_cond_and;
     if (new_cond == nullptr) return true;
     List_iterator<Item> li(*(down_cast<Item_cond *>(cond))->argument_list());
     Item *item;
@@ -1419,12 +1419,12 @@ bool Condition_pushdown::make_remainder_cond(Item *cond,
       case 0:
         return false;
       case 1:
-        if (new_cond->fix_fields(*thd, reinterpret_cast<Item **>(&new_cond)))
+        if (new_cond->fix_fields(thd, reinterpret_cast<Item **>(&new_cond)))
           return true;
         *remainder_cond = new_cond->argument_list()->head();
         return false;
       default:
-        if (new_cond->fix_fields(*thd, reinterpret_cast<Item **>(&new_cond)))
+        if (new_cond->fix_fields(thd, reinterpret_cast<Item **>(&new_cond)))
           return true;
         *remainder_cond = new_cond;
         return false;
@@ -1593,8 +1593,8 @@ void Condition_pushdown::update_cond_count(Item *cond) {
 bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
                                                 Item *cond_to_attach,
                                                 bool having) {
-  Query_block *saved_query_block = thd->lex->current_query_block();
-  thd->lex->set_current_query_block(m_query_block);
+  auto *saved_query_block = thd.lex->current_query_block();
+  thd.lex->set_current_query_block(m_query_block);
   const bool fix_having = m_query_block->having_fix_field;
 
   derived_cond = and_items(derived_cond, cond_to_attach);
@@ -1602,21 +1602,21 @@ bool Condition_pushdown::attach_cond_to_derived(Item *derived_cond,
   // down a condition having full text function.
   if (m_query_block->has_ft_funcs() &&
       contains_function_of_type(cond_to_attach, Item_func::FT_FUNC)) {
-    if (setup_ftfuncs(*thd, m_query_block)) {
+    if (setup_ftfuncs(thd, m_query_block)) {
       return true;
     }
   }
   if (having) m_query_block->having_fix_field = true;
-  if (!derived_cond->fixed && derived_cond->fix_fields(*thd, &derived_cond)) {
+  if (!derived_cond->fixed && derived_cond->fix_fields(thd, &derived_cond)) {
     m_query_block->having_fix_field = fix_having;
-    thd->lex->set_current_query_block(saved_query_block);
+    thd.lex->set_current_query_block(saved_query_block);
     return true;
   }
   m_query_block->having_fix_field = fix_having;
   update_cond_count(cond_to_attach);
   having ? m_query_block->set_having_cond(derived_cond)
          : m_query_block->set_where_cond(derived_cond);
-  thd->lex->set_current_query_block(saved_query_block);
+  thd.lex->set_current_query_block(saved_query_block);
   return false;
 }
 
