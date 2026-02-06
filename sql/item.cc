@@ -852,7 +852,7 @@ uint Item::datetime_precision() {
   return min(decimals, uint8{DATETIME_MAX_DECIMALS});
 }
 
-void Item::print_item_w_name(const THD *thd, String *str,
+void Item::print_item_w_name(const THD &thd, String *str,
                              enum_query_type query_type) const {
   print(thd, str, query_type);
 
@@ -882,7 +882,7 @@ void Item::print_item_w_name(const THD *thd, String *str,
    expression. This does not cause problems with only_full_group_by, because a
    merge-able view never has GROUP BY. @see mysql_register_view().
 */
-void Item::print_for_order(const THD *thd, String *str,
+void Item::print_for_order(const THD &thd, String *str,
                            enum_query_type query_type,
                            const char *used_alias) const {
   if ((query_type & QT_NORMALIZED_FORMAT) != 0) {
@@ -2009,13 +2009,13 @@ bool Item_splocal::val_json(Json_wrapper *result) {
   return ret;
 }
 
-void Item_splocal::print(const THD *thd, String *str, enum_query_type) const {
+void Item_splocal::print(const THD &thd, String *str, enum_query_type) const {
   // While reparsing a derived table condition, print the SP variable name.
   // Otherwise, print the SP variable name, followed by '@' and the variable
   // index.
   str->reserve(m_name.length() + 8);
   str->append(m_name);
-  if (!thd->lex->reparse_derived_table_condition) {
+  if (!thd.lex->reparse_derived_table_condition) {
     str->append('@');
     qs_append(m_var_idx, str);
   }
@@ -2056,7 +2056,7 @@ Item **Item_case_expr::this_item_addr(THD &thd, Item **) {
   return thd.sp_runtime_ctx->get_case_expr_addr(m_case_expr_id);
 }
 
-void Item_case_expr::print(const THD *, String *str, enum_query_type) const {
+void Item_case_expr::print(const THD &, String *str, enum_query_type) const {
   if (str->reserve(MAX_INT_WIDTH + sizeof("case_expr@")))
     return; /* purecov: inspected */
   (void)str->append(STRING_WITH_LEN("case_expr@"));
@@ -2194,7 +2194,7 @@ bool Item_name_const::fix_fields(THD &thd, Item **) {
   return false;
 }
 
-void Item_name_const::print(const THD *thd, String *str,
+void Item_name_const::print(const THD &thd, String *str,
                             enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("NAME_CONST("));
   name_item->print(thd, str, query_type);
@@ -2224,7 +2224,7 @@ class Item_aggregate_ref : public Item_ref {
     depended_from = depended_from_arg;
   }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     ref_item()->print(thd, str, query_type);
   }
@@ -3220,7 +3220,7 @@ const char *Item_ident::full_name() const {
   return tmp;
 }
 
-void Item_ident::print(const THD *thd, String *str, enum_query_type query_type,
+void Item_ident::print(const THD &thd, String *str, enum_query_type query_type,
                        const char *db_name_arg,
                        const char *table_name_arg) const {
   char d_name_buff[MAX_ALIAS_NAME], t_name_buff[MAX_ALIAS_NAME];
@@ -3557,7 +3557,7 @@ String *Item_int::val_str(String *str) {
   return str;
 }
 
-void Item_int::print(const THD *, String *str,
+void Item_int::print(const THD &, String *str,
                      enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3588,7 +3588,7 @@ String *Item_uint::val_str(String *str) {
   return str;
 }
 
-void Item_uint::print(const THD *, String *str,
+void Item_uint::print(const THD &, String *str,
                       enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3676,7 +3676,7 @@ String *Item_decimal::val_str(String *result) {
   return result;
 }
 
-void Item_decimal::print(const THD *, String *str,
+void Item_decimal::print(const THD &, String *str,
                          enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -3762,7 +3762,7 @@ bool Item_string::set_str_with_copy(const char *str_arg, uint length_arg,
    a change of this length can influence results of CONCAT(), REPEAT(),
    ENCODE()...
 */
-void Item_string::print(const THD *, String *str,
+void Item_string::print(const THD &, String *str,
                         enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -4729,7 +4729,7 @@ void Item_param::copy_param_actual_type(Item_param *from) {
     that binary log contains wrong statement
 */
 
-const String *Item_param::query_val_str(const THD *thd, String *str) const {
+const String *Item_param::query_val_str(const THD &thd, String *str) const {
   switch (m_param_state) {
     case INT_VALUE:
       str->set_int(value.integer, is_unsigned_actual(), &my_charset_bin);
@@ -4763,7 +4763,7 @@ const String *Item_param::query_val_str(const THD *thd, String *str) const {
     case STRING_VALUE:
     case LONG_DATA_VALUE: {
       str->length(0);
-      if (append_query_string(thd, thd->variables.character_set_client,
+      if (append_query_string(&thd, thd.variables.character_set_client,
                               &str_value, str))
         return nullptr;
       break;
@@ -5090,7 +5090,7 @@ bool Item_param::eq(const Item *arg) const { return this == arg; }
 
 /* End of Item_param related */
 
-void Item_param::print(const THD *thd, String *str,
+void Item_param::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   if (m_param_state == NO_VALUE ||
       query_type & (QT_NORMALIZED_FORMAT | QT_NO_DATA_EXPANSION)) {
@@ -7339,7 +7339,7 @@ Item *Item_datetime_with_ref::clone_item() const {
                            ref->val_date_temporal(), ref->max_length);
 }
 
-void Item_temporal_with_ref::print(const THD *, String *str,
+void Item_temporal_with_ref::print(const THD &, String *str,
                                    enum_query_type) const {
   char buff[MAX_DATE_STRING_REP_LENGTH];
   MYSQL_TIME ltime;
@@ -7431,7 +7431,7 @@ type_conversion_status Item_float::save_in_field_inner(Field *field, bool) {
   return field->store(nr);
 }
 
-void Item_float::print(const THD *, String *str,
+void Item_float::print(const THD &, String *str,
                        enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -7621,7 +7621,7 @@ warn:
   return res;
 }
 
-void Item_hex_string::print(const THD *, String *str,
+void Item_hex_string::print(const THD &, String *str,
                             enum_query_type query_type) const {
   if (query_type & QT_NORMALIZED_FORMAT) {
     str->append("?");
@@ -7715,7 +7715,7 @@ Item_json::Item_json(unique_ptr_destroy_only<Json_wrapper> value,
 
 Item_json::~Item_json() = default;
 
-void Item_json::print(const THD *, String *str, enum_query_type) const {
+void Item_json::print(const THD &, String *str, enum_query_type) const {
   str->append("json'");
   m_value->to_string(str, true, "", JsonDepthErrorHandler);
   str->append("'");
@@ -8384,7 +8384,7 @@ Item *Item_field::update_value_transformer(uchar *select_arg) {
   return this;
 }
 
-void Item_field::print(const THD *thd, String *str,
+void Item_field::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   if (field != nullptr && field->is_field_for_functional_index()) {
     field->gcol_info->expr_item->print(thd, str, query_type);
@@ -8884,12 +8884,12 @@ Item *Item_ref::compile(Item_analyzer analyzer, uchar **arg_p,
   return (this->*transformer)(arg_t);
 }
 
-void Item_ref::print(const THD *thd, String *str,
+void Item_ref::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   if (m_ref_item == nullptr)  // Unresolved reference: print reference
     return Item_ident::print(thd, str, query_type);
 
-  if (!thd->lex->reparse_derived_table_condition && m_alias_of_expr &&
+  if (!thd.lex->reparse_derived_table_condition && m_alias_of_expr &&
       ref_item()->type() != Item::CACHE_ITEM && ref_type() != VIEW_REF &&
       table_name == nullptr && item_name.ptr()) {
     const Simple_cstring str1 = ref_item()->real_item()->item_name;
@@ -9035,7 +9035,7 @@ Item *Item_ref::get_tmp_table_item(THD &thd) {
   return item;
 }
 
-void Item_ref_null_helper::print(const THD *thd, String *str,
+void Item_ref_null_helper::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("<ref_null_helper>("));
   assert(m_ref_item != nullptr);
@@ -9436,7 +9436,7 @@ void Item_default_value::bind_fields() {
   field->table->mark_column_used(field, MARK_COLUMNS_READ);
 }
 
-void Item_default_value::print(const THD *thd, String *str,
+void Item_default_value::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   if (!arg) {
     str->append(STRING_WITH_LEN("default"));
@@ -9625,7 +9625,7 @@ void Item_insert_value::cleanup() {
   Item::cleanup();
 }
 
-void Item_insert_value::print(const THD *thd, String *str,
+void Item_insert_value::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("values("));
   arg->print(thd, str, query_type);
@@ -9775,7 +9775,7 @@ bool Item_trigger_field::check_column_privileges(uchar *arg) {
   return false;
 }
 
-void Item_trigger_field::print(const THD *, String *str,
+void Item_trigger_field::print(const THD &, String *str,
                                enum_query_type) const {
   str->append((trigger_var_type == TRG_NEW_ROW) ? "NEW" : "OLD", 3);
   str->append('.');
@@ -10086,7 +10086,7 @@ inline static const char *whence(const Item_field *cached_field) {
   return cached_field != nullptr ? cached_field->field_name : "?";
 }
 
-void Item_cache::print(const THD *thd, String *str,
+void Item_cache::print(const THD &thd, String *str,
                        enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("<cache>("));
   if (example)
@@ -11288,7 +11288,7 @@ void Item_result_field::raise_numeric_overflow(const char *type_name) {
   char buf[256];
   String str(buf, sizeof(buf), system_charset_info);
   str.length(0);
-  print(current_thd, &str, QT_NO_DATA_EXPANSION);
+  print(*current_thd, &str, QT_NO_DATA_EXPANSION);
   str.append('\0');
   my_error(ER_DATA_OUT_OF_RANGE, MYF(0), type_name, str.ptr());
 }
@@ -11470,7 +11470,7 @@ string ItemToString(const Item *item, enum_query_type q_type) {
   String str;
   const ulonglong save_bits = current_thd->variables.option_bits;
   current_thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-  item->print(current_thd, &str, q_type);
+  item->print(*current_thd, &str, q_type);
   current_thd->variables.option_bits = save_bits;
   return to_string(str);
 }

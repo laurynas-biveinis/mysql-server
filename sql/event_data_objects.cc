@@ -913,7 +913,7 @@ int Event_timed::get_create_event(const THD *thd, String *buf) {
   buf->append(STRING_WITH_LEN("CREATE "));
   append_definer(*thd, buf, m_definer_user, m_definer_host);
   buf->append(STRING_WITH_LEN("EVENT "));
-  append_identifier(thd, buf, m_event_name.str, m_event_name.length);
+  append_identifier(*thd, buf, m_event_name.str, m_event_name.length);
 
   if (m_expression) {
     buf->append(STRING_WITH_LEN(" ON SCHEDULE EVERY "));
@@ -989,7 +989,7 @@ bool Event_job_data::construct_sp_sql(THD &thd, String *sp_sql) {
     We're using append_identifier here to successfully parse
     events with reserved names.
   */
-  append_identifier(&thd, sp_sql, m_event_name.str, m_event_name.length);
+  append_identifier(thd, sp_sql, m_event_name.str, m_event_name.length);
 
   /*
     The default SQL security of a stored procedure is DEFINER. We
@@ -1251,9 +1251,9 @@ bool construct_drop_event_sql(THD &thd, String *sp_sql, LEX_CSTRING schema_name,
   sp_sql->length(0);
 
   ret |= sp_sql->append(STRING_WITH_LEN("DROP EVENT IF EXISTS"));
-  append_identifier(&thd, sp_sql, schema_name.str, schema_name.length);
+  append_identifier(thd, sp_sql, schema_name.str, schema_name.length);
   ret |= sp_sql->append('.');
-  append_identifier(&thd, sp_sql, event_name.str, event_name.length);
+  append_identifier(thd, sp_sql, event_name.str, event_name.length);
 
   // Set query id for DROP EVENT constructed by the Event Scheduler..
   thd.set_query_id(next_query_id());

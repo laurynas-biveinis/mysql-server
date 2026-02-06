@@ -1152,7 +1152,7 @@ void sp_instr_set::print(const THD &thd, String *str) {
   }
   qs_append(m_offset, str);
   qs_append(' ', str);
-  m_value_item->print(&thd, str, QT_TO_ARGUMENT_CHARSET);
+  m_value_item->print(thd, str, QT_TO_ARGUMENT_CHARSET);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1186,9 +1186,9 @@ bool sp_instr_set_trigger_field::exec_core(THD &thd, uint *nextp) {
 
 void sp_instr_set_trigger_field::print(const THD &thd, String *str) {
   str->append(STRING_WITH_LEN("set_trigger_field "));
-  m_trigger_field->print(&thd, str, QT_ORDINARY);
+  m_trigger_field->print(thd, str, QT_ORDINARY);
   str->append(STRING_WITH_LEN(":="));
-  m_value_item->print(&thd, str, QT_TO_ARGUMENT_CHARSET);
+  m_value_item->print(thd, str, QT_TO_ARGUMENT_CHARSET);
 }
 
 bool sp_instr_set_trigger_field::on_after_expr_parsing(THD &thd) {
@@ -1297,7 +1297,7 @@ void sp_instr_jump_if_not::print(const THD &thd, String *str) {
   qs_append('(', str);
   qs_append(m_cont_dest, str);
   qs_append(STRING_WITH_LEN(") "), str);
-  m_expr_item->print(&thd, str, QT_ORDINARY);
+  m_expr_item->print(thd, str, QT_ORDINARY);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1380,7 +1380,7 @@ void sp_instr_jump_case_when::print(const THD &thd, String *str) {
   qs_append('(', str);
   qs_append(m_cont_dest, str);
   qs_append(STRING_WITH_LEN(") "), str);
-  m_eq_item->print(&thd, str, QT_ORDINARY);
+  m_eq_item->print(thd, str, QT_ORDINARY);
 }
 
 bool sp_instr_jump_case_when::on_after_expr_parsing(THD &thd) {
@@ -1456,7 +1456,7 @@ void sp_instr_freturn::print(const THD &thd, String *str) {
   qs_append(STRING_WITH_LEN("freturn "), str);
   qs_append((uint)m_return_field_type, str);
   qs_append(' ', str);
-  m_expr_item->print(&thd, str, QT_ORDINARY);
+  m_expr_item->print(thd, str, QT_ORDINARY);
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -1894,7 +1894,7 @@ void sp_instr_set_case_expr::print(const THD &thd, String *str) {
   qs_append(STRING_WITH_LEN(") "), str);
   qs_append(m_case_expr_id, str);
   qs_append(' ', str);
-  m_expr_item->print(&thd, str, QT_ORDINARY);
+  m_expr_item->print(thd, str, QT_ORDINARY);
 }
 
 uint sp_instr_set_case_expr::opt_mark(sp_head *sp, List<sp_instr> *leads) {

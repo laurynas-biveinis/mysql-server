@@ -259,7 +259,7 @@ class PT_hint_qb_name : public PT_hint {
   */
   bool do_contextualize(Parse_context *pc) override;
   void append_args(const THD &thd, String *str) const override {
-    append_identifier(&thd, str, qb_name.str, qb_name.length);
+    append_identifier(thd, str, qb_name.str, qb_name.length);
   }
 };
 
@@ -347,7 +347,7 @@ class PT_hint_resource_group : public PT_hint {
   */
 
   void append_args(const THD &thd, String *str) const override {
-    append_identifier(&thd, str, m_resource_group_name.str,
+    append_identifier(thd, str, m_resource_group_name.str,
                       m_resource_group_name.length);
   }
 };

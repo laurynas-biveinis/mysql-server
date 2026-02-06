@@ -4812,7 +4812,7 @@ static void trace_plan_prefix(JOIN *join, uint idx, table_map excluded_tables) {
     if (!(tr->map() & excluded_tables)) {
       StringBuffer<32> str;
       tr->print(
-          thd, &str,
+          *thd, &str,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                           QT_NO_DEFAULT_DB | QT_DERIVED_TABLE_ONLY_ALIAS));
       plan_prefix.add_utf8(str.ptr(), str.length());

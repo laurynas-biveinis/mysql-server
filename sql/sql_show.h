@@ -63,7 +63,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
                        HA_CREATE_INFO *create_info_arg, bool show_database,
                        bool for_show_create_stmt);
 
-void append_identifier(const THD *thd, String *packet, const char *name,
+void append_identifier(const THD &thd, String *packet, const char *name,
                        size_t length, const CHARSET_INFO *from_cs = nullptr,
                        const CHARSET_INFO *to_cs = nullptr);
 

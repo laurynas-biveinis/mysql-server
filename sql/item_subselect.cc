@@ -885,7 +885,7 @@ void Item_subselect::update_used_tables() {
   m_used_tables_cache = m_subquery_used_tables;
 }
 
-void Item_subselect::print(const THD *thd, String *str,
+void Item_subselect::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append('(');
   if (query_type & QT_SUBSELECT_AS_ONLY_SELECT_NUMBER) {
@@ -1141,7 +1141,7 @@ void Item_maxmin_subselect::cleanup() {
   m_has_values = false;
 }
 
-void Item_maxmin_subselect::print(const THD *thd, String *str,
+void Item_maxmin_subselect::print(const THD &thd, String *str,
                                   enum_query_type query_type) const {
   str->append(m_max ? "<max>" : "<min>", 5);
   Item_singlerow_subselect::print(thd, str, query_type);
@@ -1365,7 +1365,7 @@ Item_exists_subselect::Item_exists_subselect(const POS &pos,
   set_nullable(false);  // can't be NULL
 }
 
-void Item_exists_subselect::print(const THD *thd, String *str,
+void Item_exists_subselect::print(const THD &thd, String *str,
                                   enum_query_type query_type) const {
   // Resolvinghas eliminate all other transforms:
   assert(value_transform == BOOL_IS_TRUE || value_transform == BOOL_IS_FALSE ||
@@ -2804,7 +2804,7 @@ bool Item_in_subselect::quantified_comp_transformer(THD *thd,
   return false;
 }
 
-void Item_in_subselect::print(const THD *thd, String *str,
+void Item_in_subselect::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   const char *tail = Item_bool_func::bool_transform_names[value_transform];
   if (implicit_is_op) tail = "";
@@ -3170,7 +3170,7 @@ bool Item_subselect::is_evaluated() const {
   return query_expr()->is_executed();
 }
 
-void Item_allany_subselect::print(const THD *thd, String *str,
+void Item_allany_subselect::print(const THD &thd, String *str,
                                   enum_query_type query_type) const {
   if (strategy == Subquery_strategy::CANDIDATE_FOR_IN2EXISTS_OR_MAT ||
       strategy == Subquery_strategy::SUBQ_EXISTS)
@@ -3548,7 +3548,7 @@ bool Item_subselect::is_uncacheable() const {
   return query_expr()->uncacheable;
 }
 
-void subselect_indexsubquery_engine::print(const THD *thd, String *str,
+void subselect_indexsubquery_engine::print(const THD &thd, String *str,
                                            enum_query_type query_type) {
   const bool unique = type == JT_EQ_REF;
   const bool check_null = type == JT_REF_OR_NULL;
@@ -4015,7 +4015,7 @@ bool subselect_hash_sj_engine::exec(THD &thd) {
   Print the state of this engine into a string for debugging and views.
 */
 
-void subselect_hash_sj_engine::print(const THD *thd, String *str,
+void subselect_hash_sj_engine::print(const THD &thd, String *str,
                                      enum_query_type query_type) {
   str->append(STRING_WITH_LEN(" <materialize> ("));
   m_query_expr->print(thd, str, query_type);

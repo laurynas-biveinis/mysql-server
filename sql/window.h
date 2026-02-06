@@ -1453,7 +1453,7 @@ class Window {
 
   const char *printable_name() const;
 
-  void print(const THD *thd, String *str, enum_query_type qt,
+  void print(const THD &thd, String *str, enum_query_type qt,
              bool expand_definition) const;
 
   bool has_windowing_steps() const;
@@ -1474,8 +1474,8 @@ class Window {
     @param  before  True if 'before' is wanted; false if 'after' is.
   */
   bool before_or_after_frame(bool before);
-  void print_frame(const THD *thd, String *str, enum_query_type qt) const;
-  void print_border(const THD *thd, String *str, PT_border *b,
+  void print_frame(const THD &thd, String *str, enum_query_type qt) const;
+  void print_border(const THD &thd, String *str, PT_border *b,
                     enum_query_type qt) const;
 
   /**

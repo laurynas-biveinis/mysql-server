@@ -1271,7 +1271,7 @@ bool build_event_sp(const THD &thd, const char *name, size_t name_len,
   temp.append(STRING_WITH_LEN("CREATE "));
   temp.append(STRING_WITH_LEN("PROCEDURE "));
 
-  append_identifier(&thd, &temp, name, name_len);
+  append_identifier(thd, &temp, name, name_len);
 
   temp.append(STRING_WITH_LEN("() SQL SECURITY INVOKER "));
   temp.append(body, body_len);

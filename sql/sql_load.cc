@@ -1349,10 +1349,10 @@ bool Sql_cmd_load_table::write_execute_load_query_log_event(
       becomes a FQ name.
      */
     string_buf.set_charset(system_charset_info);
-    append_identifier(&thd, &string_buf, db_arg, strlen(db_arg));
+    append_identifier(thd, &string_buf, db_arg, strlen(db_arg));
     string_buf.append(".");
   }
-  append_identifier(&thd, &string_buf, table_name_arg, strlen(table_name_arg));
+  append_identifier(thd, &string_buf, table_name_arg, strlen(table_name_arg));
   tbl = string_buf.c_ptr_safe();
   Load_query_generator gen(thd, &m_exchange, tdb, tbl, is_concurrent,
                            duplicates == DUP_REPLACE, thd.lex->is_ignore());

@@ -682,7 +682,7 @@ static const char *create_tmp_table_field_tmp_name(THD &thd, Item *item) {
   const ulonglong save_bits = thd.variables.option_bits;
   thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   item->print(
-      &thd, &field_name,
+      thd, &field_name,
       enum_query_type(QT_NO_DEFAULT_DB | QT_SUBSELECT_AS_ONLY_SELECT_NUMBER));
   thd.variables.option_bits = save_bits;
   return thd.mem_strdup(field_name.c_ptr_safe());

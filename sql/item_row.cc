@@ -185,7 +185,7 @@ bool Item_row::check_cols(uint c) {
   return false;
 }
 
-void Item_row::print(const THD *thd, String *str,
+void Item_row::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   str->append('(');
   for (uint i = 0; i < arg_count; i++) {

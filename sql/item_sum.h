@@ -598,7 +598,7 @@ class Item_sum : public Item_func {
     // "forced_const" will make used_tables() return zero for this object
     forced_const = true;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool eq(const Item *item) const override;
@@ -1283,7 +1283,7 @@ class Item_sum_json : public Item_sum {
   void reset_field() override;
   void update_field() override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool check_wf_semantics1(THD &, Query_block *,
@@ -2005,7 +2005,7 @@ class Item_udf_sum : public Item_sum {
   void reset_field() override {}
   void update_field() override {}
   void cleanup() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
 };
@@ -2249,7 +2249,7 @@ class Item_func_group_concat final : public Item_sum {
   String *val_str(String *str) override;
   Item *copy_or_same(THD &thd) override;
   void no_rows_in_result() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool change_context_processor(uchar *arg) override {
@@ -2798,7 +2798,7 @@ class Item_rollup_sum_switcher final : public Item_sum {
     set_data_type_from_item(master());
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Field *create_tmp_field(bool group, TABLE *table) override;
 

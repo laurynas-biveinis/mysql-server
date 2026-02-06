@@ -1414,7 +1414,7 @@ static void collect_partition_expr(const THD &thd, List<char> &field_list,
   const char *field_str;
   str->length(0);
   while ((field_str = part_it++)) {
-    append_identifier(&thd, str, field_str, strlen(field_str));
+    append_identifier(thd, str, field_str, strlen(field_str));
     if (--no_fields != 0) str->append(",");
   }
 }
@@ -1529,7 +1529,7 @@ static bool fill_dd_partition_from_create_info(
       // No point in including schema and table name for identifiers
       // since any columns must be in this table.
       part_info->part_expr->print(
-          &thd, &tmp,
+          thd, &tmp,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
 
       if (saved != nullptr)
@@ -1593,7 +1593,7 @@ static bool fill_dd_partition_from_create_info(
         // No point in including schema and table name for identifiers
         // since any columns must be in this table.
         part_info->subpart_expr->print(
-            &thd, &tmp,
+            thd, &tmp,
             enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
 
         if (tmp.numchars() > PARTITION_EXPR_CHAR_LEN) {

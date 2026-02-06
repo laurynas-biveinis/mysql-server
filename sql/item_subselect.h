@@ -167,7 +167,7 @@ class Item_subselect : public Item_result_field {
   table_map subquery_used_tables() const { return m_subquery_used_tables; }
   Item *get_tmp_table_item(THD &thd) override;
   void update_used_tables() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   void set_indexsubquery_engine(subselect_indexsubquery_engine *eng) {
@@ -413,7 +413,7 @@ class Item_maxmin_subselect final : public Item_singlerow_subselect {
   */
   Item_maxmin_subselect(Item_subselect *parent, Query_block *query_block,
                         bool max_arg);
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void cleanup() override;
   bool has_values() const { return m_has_values; }
@@ -572,7 +572,7 @@ class Item_exists_subselect : public Item_subselect {
     return get_datetime_from_int(dt, flags);
   }
   bool resolve_type(THD &thd) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   friend class Query_result_exists_subquery;
@@ -658,7 +658,7 @@ class Item_in_subselect : public Item_exists_subselect {
   my_decimal *val_decimal(my_decimal *) override;
   bool val_bool() override;
   bool test_limit();
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
@@ -809,7 +809,7 @@ class Item_allany_subselect final : public Item_in_subselect {
   bool return_value(bool v) override;
 
   bool transformer(THD &thd, Item **transformed) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
  private:
@@ -880,7 +880,7 @@ class subselect_indexsubquery_engine {
         item(subs) {}
   virtual ~subselect_indexsubquery_engine() = default;
   virtual bool exec(THD &thd);
-  virtual void print(const THD *thd, String *str, enum_query_type query_type);
+  virtual void print(const THD &thd, String *str, enum_query_type query_type);
   virtual enum_engine_type engine_type() const { return INDEXSUBQUERY_ENGINE; }
   virtual void cleanup() {}
   virtual void create_iterators(THD &) {}
@@ -940,7 +940,7 @@ class subselect_hash_sj_engine final : public subselect_indexsubquery_engine {
   bool setup(THD *thd, const mem_root_deque<Item *> &tmp_columns);
   void cleanup() override;
   bool exec(THD &thd) override;
-  void print(const THD *thd, String *str, enum_query_type query_type) override;
+  void print(const THD &thd, String *str, enum_query_type query_type) override;
   enum_engine_type engine_type() const override { return HASH_SJ_ENGINE; }
 
   TABLE *get_table() const { return table; }

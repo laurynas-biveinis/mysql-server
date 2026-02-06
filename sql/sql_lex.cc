@@ -2207,7 +2207,7 @@ void trim_whitespace(const CHARSET_INFO *cs, LEX_STRING *str) {
    @param  column_names List to print, or NULL
 */
 
-void print_derived_column_names(const THD *thd, String *str,
+void print_derived_column_names(const THD &thd, String *str,
                                 const Create_col_name_list *column_names) {
   if (!column_names) return;
   str->append(" (");
@@ -2686,7 +2686,7 @@ bool Query_block::setup_base_ref_items(THD &thd) {
   return false;
 }
 
-void print_set_operation(const THD *thd, Query_term *op, String *str, int level,
+void print_set_operation(const THD &thd, Query_term *op, String *str, int level,
                          enum_query_type query_type) {
   if (op->term_type() == QT_QUERY_BLOCK) {
     Query_block *const block = op->query_block();
@@ -2730,7 +2730,7 @@ void print_set_operation(const THD *thd, Query_term *op, String *str, int level,
   }
 }
 
-void Query_expression::print(const THD *thd, String *str,
+void Query_expression::print(const THD &thd, String *str,
                              enum_query_type query_type) {
   if (m_with_clause) m_with_clause->print(thd, str, query_type);
   if (is_simple()) {
@@ -2742,7 +2742,7 @@ void Query_expression::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_limit(const THD *thd, String *str,
+void Query_block::print_limit(const THD &thd, String *str,
                               enum_query_type query_type) const {
   Query_expression *unit = master_query_expression();
   Item_subselect *item = unit->item;
@@ -2773,7 +2773,7 @@ void Query_block::print_limit(const THD *thd, String *str,
   @param[out] str         appends the index hint here
 */
 
-void Index_hint::print(const THD *thd, String *str) {
+void Index_hint::print(const THD &thd, String *str) {
   switch (type) {
     case INDEX_HINT_IGNORE:
       str->append(STRING_WITH_LEN("IGNORE INDEX"));
@@ -2801,9 +2801,9 @@ void Index_hint::print(const THD *thd, String *str) {
 
   str->append(STRING_WITH_LEN(" ("));
   if (key_name.length) {
-    if (thd && !my_strnncoll(system_charset_info, (const uchar *)key_name.str,
-                             key_name.length, (const uchar *)primary_key_name,
-                             strlen(primary_key_name)))
+    if (!my_strnncoll(system_charset_info, (const uchar *)key_name.str,
+                      key_name.length, (const uchar *)primary_key_name,
+                      strlen(primary_key_name)))
       str->append(primary_key_name);
     else
       append_identifier(thd, str, key_name.str, key_name.length);
@@ -2855,7 +2855,7 @@ static void print_table_array(const THD &thd, String *str,
       }
       str->append(op);
     }
-    curr->print(&thd, str, query_type);  // Print table
+    curr->print(thd, str, query_type);  // Print table
     /*
       Print table hint info after the table name. Used only
       for explaining views. There is no functionality, just
@@ -2864,13 +2864,13 @@ static void print_table_array(const THD &thd, String *str,
     if (thd.lex->is_explain() && curr->opt_hints_table &&
         curr->belong_to_view) {
       str->append(STRING_WITH_LEN(" /*+ "));
-      curr->opt_hints_table->print(&thd, str, query_type);
+      curr->opt_hints_table->print(thd, str, query_type);
       str->append(STRING_WITH_LEN("*/ "));
     }
     // Print join condition
     if (cond) {
       str->append(STRING_WITH_LEN(" on("));
-      cond->print(&thd, str, query_type);
+      cond->print(thd, str, query_type);
       str->append(')');
     }
     first = false;
@@ -2934,9 +2934,9 @@ static void print_join(const THD &thd, String *str,
 /**
   @returns whether a database is equal to the connection's default database
 */
-bool db_is_default_db(const char *db, size_t db_len, const THD *thd) {
-  return thd != nullptr && thd->db().str != nullptr &&
-         thd->db().length == db_len && !memcmp(db, thd->db().str, db_len);
+bool db_is_default_db(const char *db, size_t db_len, const THD &thd) {
+  return thd.db().str != nullptr && thd.db().length == db_len &&
+         !memcmp(db, thd.db().str, db_len);
 }
 
 /*.*
@@ -2945,16 +2945,16 @@ bool db_is_default_db(const char *db, size_t db_len, const THD *thd) {
   @param str   string where table should be printed
 */
 
-void Table_ref::print(const THD *thd, String *str,
+void Table_ref::print(const THD &thd, String *str,
                       enum_query_type query_type) const {
   if (nested_join) {
     str->append('(');
-    print_join(*thd, str, &nested_join->m_tables, query_type);
+    print_join(thd, str, &nested_join->m_tables, query_type);
     str->append(')');
   } else {
     const char *cmp_name;  // Name to compare with alias
     if (is_table_function()) {
-      table_function->print(*thd, str, query_type);
+      table_function->print(thd, str, query_type);
       cmp_name = table_name;
     } else if (is_derived() && !is_merged() && !common_table_expr()) {
       // A derived table that is materialized or without specified algorithm
@@ -2993,7 +2993,7 @@ void Table_ref::print(const THD *thd, String *str,
         str->append(SamplingTypeToString(get_sampling_type()));
         str->append('(');
         auto *item_decimal =
-            new (thd->mem_root) Item_decimal(get_sampling_percentage());
+            new (thd.mem_root) Item_decimal(get_sampling_percentage());
         item_decimal->print(thd, str, QT_ORDINARY);
         str->append(") ");
       }
@@ -3035,11 +3035,8 @@ void Table_ref::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print(const THD *thd, String *str,
+void Query_block::print(const THD &thd, String *str,
                         enum_query_type query_type) {
-  /* QQ: thd may not be set for sub queries, but this should be fixed */
-  if (!thd) thd = current_thd;
-
   if (select_number == 1) {
     if (print_error(thd, str)) return;
 
@@ -3074,7 +3071,7 @@ void Query_block::print(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_query_block(const THD *thd, String *str,
+void Query_block::print_query_block(const THD &thd, String *str,
                                     enum_query_type query_type) {
   if (query_type & QT_SHOW_SELECT_NUMBER) {
     /* it makes EXPLAIN's "id" column understandable */
@@ -3098,7 +3095,7 @@ void Query_block::print_query_block(const THD *thd, String *str,
   // PROCEDURE unsupported here
 }
 
-void Query_block::print_update(const THD *thd, String *str,
+void Query_block::print_update(const THD &thd, String *str,
                                enum_query_type query_type) {
   Sql_cmd_update *sql_cmd_update =
       (static_cast<Sql_cmd_update *>(parent_lex->m_sql_cmd));
@@ -3127,7 +3124,7 @@ void Query_block::print_update(const THD *thd, String *str,
     print_limit(thd, str, query_type);
   } else {
     // Multi table update
-    print_join(*thd, str, &m_table_nest, query_type);
+    print_join(thd, str, &m_table_nest, query_type);
     str->append(STRING_WITH_LEN(" set "));
     print_update_list(thd, str, query_type, fields,
                       *sql_cmd_update->update_value_list);
@@ -3135,7 +3132,7 @@ void Query_block::print_update(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_delete(const THD *thd, String *str,
+void Query_block::print_delete(const THD &thd, String *str,
                                enum_query_type query_type) {
   str->append(STRING_WITH_LEN("delete "));
   print_hints(thd, str, query_type);
@@ -3162,12 +3159,12 @@ void Query_block::print_delete(const THD *thd, String *str,
     // Multi table delete
     print_table_references(thd, str, parent_lex->query_tables, query_type);
     str->append(STRING_WITH_LEN(" from "));
-    print_join(*thd, str, &m_table_nest, query_type);
+    print_join(thd, str, &m_table_nest, query_type);
     print_where_cond(thd, str, query_type);
   }
 }
 
-void Query_block::print_insert(const THD *thd, String *str,
+void Query_block::print_insert(const THD &thd, String *str,
                                enum_query_type query_type) {
   /**
     USES: 'INSERT INTO table (fields) VALUES values' syntax over
@@ -3215,9 +3212,9 @@ void Query_block::print_insert(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_hints(const THD *thd, String *str,
+void Query_block::print_hints(const THD &thd, String *str,
                               enum_query_type query_type) {
-  if (thd->lex->opt_hints_global) {
+  if (thd.lex->opt_hints_global) {
     char buff[NAME_LEN];
     String hint_str(buff, sizeof(buff), system_charset_info);
     hint_str.length(0);
@@ -3226,11 +3223,11 @@ void Query_block::print_hints(const THD *thd, String *str,
         // First select number is 2 for SHOW CREATE VIEW
         (select_number == 2 && parent_lex->sql_command == SQLCOM_SHOW_CREATE)) {
       if (opt_hints_qb && !(query_type & QT_IGNORE_QB_NAME))
-        opt_hints_qb->append_qb_hint(*thd, &hint_str);
+        opt_hints_qb->append_qb_hint(thd, &hint_str);
       if (!(query_type & QT_ONLY_QB_NAME))
-        thd->lex->opt_hints_global->print(thd, &hint_str, query_type);
+        thd.lex->opt_hints_global->print(thd, &hint_str, query_type);
     } else if (opt_hints_qb)
-      opt_hints_qb->append_qb_hint(*thd, &hint_str);
+      opt_hints_qb->append_qb_hint(thd, &hint_str);
 
     if (hint_str.length() > 0) {
       str->append(STRING_WITH_LEN("/*+ "));
@@ -3240,8 +3237,8 @@ void Query_block::print_hints(const THD *thd, String *str,
   }
 }
 
-bool Query_block::print_error(const THD *thd, String *str) {
-  if (thd->is_error()) {
+bool Query_block::print_error(const THD &thd, String *str) {
+  if (thd.is_error()) {
     /*
       It is possible that this query block had an optimization error, but the
       caller didn't notice (caller evaluated this as a subquery and Item::val*()
@@ -3257,7 +3254,7 @@ bool Query_block::print_error(const THD *thd, String *str) {
     explainable commands.
   */
   assert(!(master_query_expression()->cleaned == Query_expression::UC_CLEAN &&
-           is_explainable_query(thd->lex->sql_command)));
+           is_explainable_query(thd.lex->sql_command)));
   return false;
 }
 
@@ -3297,7 +3294,7 @@ void Query_block::print_insert_options(String *str) {
   if (parent_lex->is_ignore()) str->append(STRING_WITH_LEN("ignore "));
 }
 
-void Query_block::print_table_references(const THD *thd, String *str,
+void Query_block::print_table_references(const THD &thd, String *str,
                                          Table_ref *table_list,
                                          enum_query_type query_type) {
   bool first = true;
@@ -3331,7 +3328,7 @@ void Query_block::print_table_references(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_item_list(const THD *thd, String *str,
+void Query_block::print_item_list(const THD &thd, String *str,
                                   enum_query_type query_type) {
   // Item List
   bool first = true;
@@ -3355,7 +3352,7 @@ void Query_block::print_item_list(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_update_list(const THD *thd, String *str,
+void Query_block::print_update_list(const THD &thd, String *str,
                                     enum_query_type query_type,
                                     const mem_root_deque<Item *> &fields,
                                     const mem_root_deque<Item *> &values) {
@@ -3376,7 +3373,7 @@ void Query_block::print_update_list(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_insert_fields(const THD *thd, String *str,
+void Query_block::print_insert_fields(const THD &thd, String *str,
                                       enum_query_type query_type) {
   Sql_cmd_insert_base *const cmd =
       down_cast<Sql_cmd_insert_base *>(parent_lex->m_sql_cmd);
@@ -3397,7 +3394,7 @@ void Query_block::print_insert_fields(const THD *thd, String *str,
 }
 
 void Query_block::print_values(
-    const THD *thd, String *str, enum_query_type query_type,
+    const THD &thd, String *str, enum_query_type query_type,
     const mem_root_deque<mem_root_deque<Item *> *> &values,
     const char *prefix) {
   str->append(STRING_WITH_LEN("values "));
@@ -3424,7 +3421,7 @@ void Query_block::print_values(
   }
 }
 
-void Query_block::print_from_clause(const THD *thd, String *str,
+void Query_block::print_from_clause(const THD &thd, String *str,
                                     enum_query_type query_type) {
   /*
     from clause
@@ -3432,7 +3429,7 @@ void Query_block::print_from_clause(const THD *thd, String *str,
   if (has_tables()) {
     str->append(STRING_WITH_LEN(" from "));
     /* go through join tree */
-    print_join(*thd, str, &m_table_nest, query_type);
+    print_join(thd, str, &m_table_nest, query_type);
   } else if (m_where_cond) {
     /*
       "SELECT 1 FROM DUAL WHERE 2" should not be printed as
@@ -3442,7 +3439,7 @@ void Query_block::print_from_clause(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_where_cond(const THD *thd, String *str,
+void Query_block::print_where_cond(const THD &thd, String *str,
                                    enum_query_type query_type) {
   // Where
   Item *const cur_where =
@@ -3457,7 +3454,7 @@ void Query_block::print_where_cond(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_group_by(const THD *thd, String *str,
+void Query_block::print_group_by(const THD &thd, String *str,
                                  enum_query_type query_type) {
   // group by & olap
   if (group_list.elements) {
@@ -3509,7 +3506,7 @@ void Query_block::print_group_by(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_having(const THD *thd, String *str,
+void Query_block::print_having(const THD &thd, String *str,
                                enum_query_type query_type) {
   // having
   Item *const cur_having = (join && join->having_for_explain != (Item *)1)
@@ -3525,7 +3522,7 @@ void Query_block::print_having(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_qualify(const THD *thd, String *str,
+void Query_block::print_qualify(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   if (qualify_cond() != nullptr) {
     str->append(STRING_WITH_LEN(" qualify "));
@@ -3533,7 +3530,7 @@ void Query_block::print_qualify(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_windows(const THD *thd, String *str,
+void Query_block::print_windows(const THD &thd, String *str,
                                 enum_query_type query_type) {
   List_iterator<Window> li(m_windows);
   Window *w;
@@ -3555,7 +3552,7 @@ void Query_block::print_windows(const THD *thd, String *str,
   }
 }
 
-void Query_block::print_order_by(const THD *thd, String *str,
+void Query_block::print_order_by(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   if (order_list.elements) {
     str->append(STRING_WITH_LEN(" order by "));

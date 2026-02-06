@@ -138,7 +138,7 @@ bool contextualize_safe(Context *pc, Node node, Nodes... nodes) {
   return contextualize_safe(pc, node) || contextualize_safe(pc, nodes...);
 }
 
-static void print_table_ident(const THD *thd, const Table_ident *ident,
+static void print_table_ident(const THD &thd, const Table_ident *ident,
                               String *s) {
   if (ident->db.length > 0) {
     append_identifier(thd, s, ident->db.str, ident->db.length);
@@ -1757,7 +1757,7 @@ void PT_derived_table::add_json_info(Json_object *obj) {
   }
   if (column_names.size() != 0) {
     String column_names_str;
-    print_derived_column_names(nullptr, &column_names_str, &column_names);
+    print_derived_column_names(*current_thd, &column_names_str, &column_names);
     obj->add_alias("table_columns",
                    create_dom_ptr<Json_string>(column_names_str.ptr(),
                                                column_names_str.length()));
@@ -2380,7 +2380,7 @@ void PT_common_table_expr::add_json_info(Json_object *obj) {
                  create_dom_ptr<Json_string>(m_name.str, m_name.length));
   if (m_column_names.size() != 0) {
     String column_names_str;
-    print_derived_column_names(nullptr, &column_names_str, &m_column_names);
+    print_derived_column_names(*current_thd, &column_names_str, &m_column_names);
     obj->add_alias("cte_columns",
                    create_dom_ptr<Json_string>(column_names_str.ptr(),
                                                column_names_str.length()));
@@ -2398,7 +2398,7 @@ bool PT_with_clause::do_contextualize(Parse_context *pc) {
   return false;
 }
 
-void PT_with_clause::print(const THD *thd, String *str,
+void PT_with_clause::print(const THD &thd, String *str,
                            enum_query_type query_type) {
   size_t len1 = str->length();
   str->append("with ");
@@ -2417,7 +2417,7 @@ void PT_with_clause::print(const THD *thd, String *str,
     str->append(" ");
 }
 
-void PT_common_table_expr::print(const THD *thd, String *str,
+void PT_common_table_expr::print(const THD &thd, String *str,
                                  enum_query_type query_type) {
   size_t len = str->length();
   append_identifier(thd, str, m_name.str, m_name.length);
@@ -4385,7 +4385,7 @@ bool PT_table_factor_table_ident::do_contextualize(Parse_context *pc) {
 void PT_table_factor_table_ident::add_json_info(Json_object *obj) {
   String s;
 
-  print_table_ident(nullptr, table_ident, &s);
+  print_table_ident(*current_thd, table_ident, &s);
   obj->add_alias("table_ident",
                  create_dom_ptr<Json_string>(s.ptr(), s.length()));
 
@@ -4513,7 +4513,7 @@ void PT_joined_table_using::add_json_info(Json_object *obj) {
 bool PT_table_locking_clause::raise_error(THD &thd, const Table_ident *name,
                                           int error) {
   String s;
-  print_table_ident(&thd, name, &s);
+  print_table_ident(thd, name, &s);
   my_error(error, MYF(0), s.ptr());
   return true;
 }

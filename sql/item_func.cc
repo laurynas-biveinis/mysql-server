@@ -752,7 +752,7 @@ void Item_func::raise_temporal_overflow(const char *type_name) {
   char buf[256];
   String str(buf, sizeof(buf), system_charset_info);
   str.length(0);
-  print(&thd, &str, QT_NO_DATA_EXPANSION);
+  print(thd, &str, QT_NO_DATA_EXPANSION);
   str.append('\0');
   push_warning_printf(
       thd, Sql_condition::SL_WARNING, ER_TEMPORAL_FUNCTION_OVERFLOW,
@@ -762,7 +762,7 @@ void Item_func::raise_temporal_overflow(const char *type_name) {
   }
 }
 
-void Item_func::print(const THD *thd, String *str,
+void Item_func::print(const THD &thd, String *str,
                       enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -770,7 +770,7 @@ void Item_func::print(const THD *thd, String *str,
   str->append(')');
 }
 
-void Item_func::print_args(const THD *thd, String *str, uint from,
+void Item_func::print_args(const THD &thd, String *str, uint from,
                            enum_query_type query_type) const {
   for (uint i = from; i < arg_count; i++) {
     if (i != from) str->append(',');
@@ -797,7 +797,7 @@ uint64_t Item_func::hash(bool commutative_args) {
 
 uint64_t Item_func::hash() { return Item_func::hash(false); }
 
-void Item_func::print_op(const THD *thd, String *str,
+void Item_func::print_op(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append('(');
   for (uint i = 0; i < arg_count - 1; i++) {
@@ -1934,7 +1934,7 @@ bool Item_func_numhybrid::val_time(Time_val *time) {
   }
 }
 
-void Item_typecast_signed::print(const THD *thd, String *str,
+void Item_typecast_signed::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -1991,7 +1991,7 @@ longlong Item_typecast_signed::val_int() {
   return value;
 }
 
-void Item_typecast_unsigned::print(const THD *thd, String *str,
+void Item_typecast_unsigned::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -2085,7 +2085,7 @@ err:
   return dec;
 }
 
-void Item_typecast_decimal::print(const THD *thd, String *str,
+void Item_typecast_decimal::print(const THD &thd, String *str,
                                   enum_query_type query_type) const {
   const uint precision =
       my_decimal_length_to_precision(max_length, decimals, unsigned_flag);
@@ -2171,7 +2171,7 @@ my_decimal *Item_typecast_real::val_decimal(my_decimal *decimal_value) {
   return decimal_value;
 }
 
-void Item_typecast_real::print(const THD *thd, String *str,
+void Item_typecast_real::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -4262,7 +4262,7 @@ bool Item_rollup_group_item::val_json(Json_wrapper *result) {
   return res;
 }
 
-void Item_rollup_group_item::print(const THD *thd, String *str,
+void Item_rollup_group_item::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   if (query_type & QT_HIDE_ROLLUP_FUNCTIONS) {
     print_args(thd, str, 0, query_type);
@@ -4390,7 +4390,7 @@ longlong Item_func_locate::val_int() {
   return static_cast<longlong>(match.mb_len) + start_pos + 1;
 }
 
-void Item_func_locate::print(const THD *thd, String *str,
+void Item_func_locate::print(const THD &thd, String *str,
                              enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("locate("));
   args[1]->print(thd, str, query_type);
@@ -5165,7 +5165,7 @@ void Item_udf_func::cleanup() {
   Item_func::cleanup();
 }
 
-void Item_udf_func::print(const THD *thd, String *str,
+void Item_udf_func::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -5976,7 +5976,7 @@ longlong Item_func_benchmark::val_int() {
   return 0;
 }
 
-void Item_func_benchmark::print(const THD *thd, String *str,
+void Item_func_benchmark::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("benchmark("));
   args[0]->print(thd, str, query_type);
@@ -6649,7 +6649,7 @@ my_decimal *Item_func_set_user_var::val_decimal(my_decimal *val) {
 
 // just the assignment, for use in "SET @a:=5" type self-prints
 void Item_func_set_user_var::print_assignment(
-    const THD *thd, String *str, enum_query_type query_type) const {
+    const THD &thd, String *str, enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("@"));
   str->append(name);
   str->append(STRING_WITH_LEN(":="));
@@ -6657,7 +6657,7 @@ void Item_func_set_user_var::print_assignment(
 }
 
 // parenthesize assignment for use in "EXPLAIN EXTENDED SELECT (@e:=80)+5"
-void Item_func_set_user_var::print(const THD *thd, String *str,
+void Item_func_set_user_var::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("("));
   print_assignment(thd, str, query_type);
@@ -7160,7 +7160,7 @@ enum Item_result Item_func_get_user_var::result_type() const {
   return m_cached_result_type;
 }
 
-void Item_func_get_user_var::print(const THD *thd, String *str,
+void Item_func_get_user_var::print(const THD &thd, String *str,
                                    enum_query_type) const {
   str->append(STRING_WITH_LEN("(@"));
   append_identifier(thd, str, name.ptr(), name.length());
@@ -7248,7 +7248,7 @@ my_decimal *Item_user_var_as_out_param::val_decimal(my_decimal *) {
   return nullptr;
 }
 
-void Item_user_var_as_out_param::print(const THD *thd, String *str,
+void Item_user_var_as_out_param::print(const THD &thd, String *str,
                                        enum_query_type) const {
   str->append('@');
   append_identifier(thd, str, name.ptr(), name.length());
@@ -7305,7 +7305,7 @@ bool Item_func_get_system_var::resolve_type(THD &) {
   return false;
 }
 
-void Item_func_get_system_var::print(const THD *, String *str,
+void Item_func_get_system_var::print(const THD &, String *str,
                                      enum_query_type) const {
   str->append(item_name);
 }
@@ -8049,7 +8049,7 @@ double Item_func_match::val_real() {
   return ft_handler->please->find_relevance(ft_handler, table->record[0], 0);
 }
 
-void Item_func_match::print(const THD *thd, String *str,
+void Item_func_match::print(const THD &thd, String *str,
                             enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("(match "));
   print_args(thd, str, 0, query_type);
@@ -8316,10 +8316,10 @@ const char *Item_func_sp::func_name() const {
 
   qname.length(0);
   if (m_name->m_explicit_name) {
-    append_identifier(&thd, &qname, m_name->m_db.str, m_name->m_db.length);
+    append_identifier(thd, &qname, m_name->m_db.str, m_name->m_db.length);
     qname.append('.');
   }
-  append_identifier(&thd, &qname, m_name->m_name.str, m_name->m_name.length);
+  append_identifier(thd, &qname, m_name->m_name.str, m_name->m_name.length);
   return qname.ptr();
 }
 

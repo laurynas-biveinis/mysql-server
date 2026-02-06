@@ -609,7 +609,7 @@ class Item_func_trim : public Item_str_func {
     }
     return nullptr;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -788,7 +788,7 @@ class Item_func_make_set final : public Item_str_func {
   bool resolve_type(THD &) override;
   const char *func_name() const override { return "make_set"; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -806,7 +806,7 @@ class Item_func_format final : public Item_str_ascii_func {
   String *val_str_ascii(String *) override;
   bool resolve_type(THD &thd) override;
   const char *func_name() const override { return "format"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -1075,7 +1075,7 @@ class Item_typecast_char final : public Item_charset_conversion {
   enum Functype functype() const override { return TYPECAST_FUNC; }
   bool eq_specific(const Item *item) const override;
   const char *func_name() const override { return "cast_as_char"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -1147,7 +1147,7 @@ class Item_func_conv_charset final : public Item_charset_conversion {
     assert(args[0]->fixed);
   }
   const char *func_name() const override { return "convert"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool eq_specific(const Item *item) const override;
 };
@@ -1168,7 +1168,7 @@ class Item_func_set_collation final : public Item_str_func {
   bool eq(const Item *item) const override;
   const char *func_name() const override { return "collate"; }
   enum Functype functype() const override { return COLLATE_FUNC; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Item_field *field_for_view_update() override {
     /* this function is transparent for view updating */
@@ -1238,7 +1238,7 @@ class Item_func_weight_string final : public Item_str_func {
   bool eq_specific(const Item *item) const override;
   String *val_str(String *) override;
   bool resolve_type(THD &) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 

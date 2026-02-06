@@ -6203,7 +6203,7 @@ Field::geometry_type Item_typecast_point::get_geometry_type() const {
   return Field::GEOM_POINT;
 }
 
-void Item_typecast_point::print(const THD *thd, String *str,
+void Item_typecast_point::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -6331,7 +6331,7 @@ Field::geometry_type Item_typecast_linestring::get_geometry_type() const {
   return Field::GEOM_LINESTRING;
 }
 
-void Item_typecast_linestring::print(const THD *thd, String *str,
+void Item_typecast_linestring::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -6556,7 +6556,7 @@ Field::geometry_type Item_typecast_polygon::get_geometry_type() const {
   return Field::GEOM_POLYGON;
 }
 
-void Item_typecast_polygon::print(const THD *thd, String *str,
+void Item_typecast_polygon::print(const THD &thd, String *str,
                                   enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -6657,7 +6657,7 @@ Field::geometry_type Item_typecast_multipoint::get_geometry_type() const {
   return Field::GEOM_MULTIPOINT;
 }
 
-void Item_typecast_multipoint::print(const THD *thd, String *str,
+void Item_typecast_multipoint::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -6801,7 +6801,7 @@ Field::geometry_type Item_typecast_multilinestring::get_geometry_type() const {
   return Field::GEOM_MULTILINESTRING;
 }
 
-void Item_typecast_multilinestring::print(const THD *thd, String *str,
+void Item_typecast_multilinestring::print(const THD &thd, String *str,
                                           enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -6966,7 +6966,7 @@ Field::geometry_type Item_typecast_multipolygon::get_geometry_type() const {
   return Field::GEOM_MULTIPOLYGON;
 }
 
-void Item_typecast_multipolygon::print(const THD *thd, String *str,
+void Item_typecast_multipolygon::print(const THD &thd, String *str,
                                        enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -7028,7 +7028,7 @@ Field::geometry_type Item_typecast_geometrycollection::get_geometry_type()
   return Field::GEOM_GEOMETRYCOLLECTION;
 }
 
-void Item_typecast_geometrycollection::print(const THD *thd, String *str,
+void Item_typecast_geometrycollection::print(const THD &thd, String *str,
                                              enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);

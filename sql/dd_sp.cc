@@ -326,7 +326,7 @@ void prepare_params_string_from_dd_routine(THD &thd, const dd::Routine *routine,
     String param_str(NAME_LEN + 1);
     auto sql_mode = thd.variables.sql_mode;
     thd.variables.sql_mode = routine->sql_mode();
-    append_identifier(&thd, &param_str, param->name().c_str(),
+    append_identifier(thd, &param_str, param->name().c_str(),
                       param->name().length());
     thd.variables.sql_mode = sql_mode;
     params_ss << param_str.ptr() << " ";

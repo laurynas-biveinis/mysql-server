@@ -420,7 +420,7 @@ Opt_trace_struct &Opt_trace_struct::do_add(const char *key, const Item *item) {
   str.length(0);
   if (item != nullptr) {
     // QT_TO_SYSTEM_CHARSET because trace must be in UTF8
-    item->print(current_thd, &str,
+    item->print(*current_thd, &str,
                 enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                                 QT_NO_DEFAULT_DB));
     /* needs escaping */
@@ -437,7 +437,7 @@ Opt_trace_struct &Opt_trace_struct::do_add(const char *key,
 Opt_trace_struct &Opt_trace_struct::do_add_utf8_table(const Table_ref *tl) {
   if (tl != nullptr) {
     StringBuffer<32> str;
-    tl->print(current_thd, &str,
+    tl->print(*current_thd, &str,
               enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                               QT_NO_DEFAULT_DB | QT_DERIVED_TABLE_ONLY_ALIAS));
     return do_add("table", str.ptr(), str.length(), true);

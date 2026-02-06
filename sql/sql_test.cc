@@ -98,7 +98,7 @@ void print_where(const THD *thd, const Item *cond, const char *info,
   char buff[256];
   String str(buff, sizeof(buff), system_charset_info);
   str.length(0);
-  if (cond) cond->print(thd, &str, query_type);
+  if (cond) cond->print(*thd, &str, query_type);
   str.append('\0');
 
   DBUG_LOCK_FILE;

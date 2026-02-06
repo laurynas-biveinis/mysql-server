@@ -131,7 +131,7 @@ Opt_hints *Opt_hints::find_by_name(const LEX_CSTRING *name_arg,
   return nullptr;
 }
 
-void Opt_hints::print(const THD *thd, String *str, enum_query_type query_type) {
+void Opt_hints::print(const THD &thd, String *str, enum_query_type query_type) {
   for (uint i = 0; i < MAX_HINT_ENUM; i++) {
     if (opt_hint_info[i].irregular_hint) continue;
     const opt_hints_enum hint = static_cast<opt_hints_enum>(i);
@@ -144,14 +144,14 @@ void Opt_hints::print(const THD *thd, String *str, enum_query_type query_type) {
         (is_resolved(hint) || query_type == QT_NORMALIZED_FORMAT)) {
       append_hint_type(str, hint);
       str->append(STRING_WITH_LEN("("));
-      append_name(*thd, str);
+      append_name(thd, str);
       if (!opt_hint_info[i].switch_hint)
-        get_complex_hints(hint)->append_args(*thd, str);
+        get_complex_hints(hint)->append_args(thd, str);
       str->append(STRING_WITH_LEN(") "));
     }
   }
 
-  print_irregular_hints(*thd, str);
+  print_irregular_hints(thd, str);
 
   for (uint i = 0; i < child_array.size(); i++)
     child_array[i]->print(thd, str, query_type);
@@ -197,7 +197,7 @@ PT_hint *Opt_hints_global::get_complex_hints(opt_hints_enum type) {
 }
 
 void Opt_hints_global::print_irregular_hints(const THD &thd, String *str) {
-  if (sys_var_hint) sys_var_hint->print(&thd, str);
+  if (sys_var_hint) sys_var_hint->print(thd, str);
 }
 
 Opt_hints_qb::Opt_hints_qb(Opt_hints *opt_hints_arg, MEM_ROOT *mem_root_arg,
@@ -1379,10 +1379,10 @@ void Sys_var_hint::restore_vars(THD &thd) {
   thd.pop_internal_handler();
 }
 
-void Sys_var_hint::print(const THD *thd, String *str) {
+void Sys_var_hint::print(const THD &thd, String *str) {
   for (uint i = 0; i < var_list.size(); i++) {
     Hint_set_var *hint_var = var_list[i];
-    if (hint_var->save_value) print_hint_from_var(*thd, str, hint_var->var);
+    if (hint_var->save_value) print_hint_from_var(thd, str, hint_var->var);
   }
 }
 
@@ -1464,12 +1464,12 @@ bool hint_table_state(const THD &thd, const Table_ref *table_list,
 void append_table_name(const THD &thd, String *str, const LEX_CSTRING *qb_name,
                        const LEX_CSTRING *table_name) {
   /* Append table name */
-  append_identifier(&thd, str, table_name->str, table_name->length);
+  append_identifier(thd, str, table_name->str, table_name->length);
 
   /* Append QB name */
   if (qb_name && qb_name->length > 0) {
     str->append(STRING_WITH_LEN("@"));
-    append_identifier(&thd, str, qb_name->str, qb_name->length);
+    append_identifier(thd, str, qb_name->str, qb_name->length);
   }
 }
 

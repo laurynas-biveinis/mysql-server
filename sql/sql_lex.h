@@ -520,7 +520,7 @@ class Index_hint {
     key_name.length = length;
   }
 
-  void print(const THD *thd, String *str);
+  void print(const THD &thd, String *str);
 };
 
 /*
@@ -1004,7 +1004,7 @@ class Query_expression {
   */
   void destroy();
 
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
   bool accept(Select_lex_visitor *visitor);
 
   /**
@@ -1560,7 +1560,7 @@ class Query_block : public Query_term {
 
   /// Setup the array containing references to base items
   bool setup_base_ref_items(THD &thd);
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the Query_block object.
@@ -1569,7 +1569,7 @@ class Query_block : public Query_term {
     @param      query_type   Options to print out string output
     @param[out] str          String of output.
   */
-  void print_query_block(const THD *thd, String *str,
+  void print_query_block(const THD &thd, String *str,
                          enum_query_type query_type);
 
   /**
@@ -1579,7 +1579,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_update(const THD *thd, String *str, enum_query_type query_type);
+  void print_update(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the DELETE statement.
@@ -1588,7 +1588,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_delete(const THD *thd, String *str, enum_query_type query_type);
+  void print_delete(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of the INSERT statement.
@@ -1597,7 +1597,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_insert(const THD *thd, String *str, enum_query_type query_type);
+  void print_insert(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print detail of Hints.
@@ -1606,7 +1606,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_hints(const THD *thd, String *str, enum_query_type query_type);
+  void print_hints(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print error.
@@ -1617,7 +1617,7 @@ class Query_block : public Query_term {
     @retval false   If there is no error
     @retval true    else
   */
-  bool print_error(const THD *thd, String *str);
+  bool print_error(const THD &thd, String *str);
 
   /**
     Print select options.
@@ -1655,7 +1655,7 @@ class Query_block : public Query_term {
     @param      table_list   Table_ref object
     @param      query_type   Options to print out string output
   */
-  void print_table_references(const THD *thd, String *str,
+  void print_table_references(const THD &thd, String *str,
                               Table_ref *table_list,
                               enum_query_type query_type);
 
@@ -1666,7 +1666,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_item_list(const THD *thd, String *str, enum_query_type query_type);
+  void print_item_list(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print assignments list. Used in UPDATE and
@@ -1678,7 +1678,7 @@ class Query_block : public Query_term {
     @param      fields       List columns to be assigned.
     @param      values       List of values.
   */
-  void print_update_list(const THD *thd, String *str,
+  void print_update_list(const THD &thd, String *str,
                          enum_query_type query_type,
                          const mem_root_deque<Item *> &fields,
                          const mem_root_deque<Item *> &values);
@@ -1690,7 +1690,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_insert_fields(const THD *thd, String *str,
+  void print_insert_fields(const THD &thd, String *str,
                            enum_query_type query_type);
 
   /**
@@ -1703,7 +1703,7 @@ class Query_block : public Query_term {
     @param      prefix       Prefix to print before each row in value list
                              = nullptr: No prefix wanted
   */
-  void print_values(const THD *thd, String *str, enum_query_type query_type,
+  void print_values(const THD &thd, String *str, enum_query_type query_type,
                     const mem_root_deque<mem_root_deque<Item *> *> &values,
                     const char *prefix);
 
@@ -1714,7 +1714,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_from_clause(const THD *thd, String *str,
+  void print_from_clause(const THD &thd, String *str,
                          enum_query_type query_type);
 
   /**
@@ -1724,7 +1724,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_where_cond(const THD *thd, String *str,
+  void print_where_cond(const THD &thd, String *str,
                         enum_query_type query_type);
 
   /**
@@ -1734,7 +1734,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_group_by(const THD *thd, String *str, enum_query_type query_type);
+  void print_group_by(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print list of items in HAVING clause.
@@ -1743,7 +1743,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_having(const THD *thd, String *str, enum_query_type query_type);
+  void print_having(const THD &thd, String *str, enum_query_type query_type);
 
   /**
       Print list of items in QUALIFY clause.
@@ -1752,7 +1752,7 @@ class Query_block : public Query_term {
       @param[out] str          String of output
       @param      query_type   Options to print out string output
     */
-  void print_qualify(const THD *thd, String *str,
+  void print_qualify(const THD &thd, String *str,
                      enum_query_type query_type) const;
 
   /**
@@ -1762,7 +1762,7 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_windows(const THD *thd, String *str, enum_query_type query_type);
+  void print_windows(const THD &thd, String *str, enum_query_type query_type);
 
   /**
     Print list of items in ORDER BY clause.
@@ -1771,10 +1771,10 @@ class Query_block : public Query_term {
     @param[out] str          String of output
     @param      query_type   Options to print out string output
   */
-  void print_order_by(const THD *thd, String *str,
+  void print_order_by(const THD &thd, String *str,
                       enum_query_type query_type) const;
 
-  void print_limit(const THD *thd, String *str,
+  void print_limit(const THD &thd, String *str,
                    enum_query_type query_type) const;
   bool save_properties(THD &thd);
 
@@ -5157,11 +5157,11 @@ extern void trim_whitespace(const CHARSET_INFO *cs, LEX_STRING *str);
 extern bool is_lex_native_function(const LEX_STRING *name);
 
 bool is_keyword(const char *name, size_t len);
-bool db_is_default_db(const char *db, size_t db_len, const THD *thd);
+bool db_is_default_db(const char *db, size_t db_len, const THD &thd);
 
 bool check_select_for_locking_clause(THD *);
 
-void print_derived_column_names(const THD *thd, String *str,
+void print_derived_column_names(const THD &thd, String *str,
                                 const Create_col_name_list *column_names);
 
 /**

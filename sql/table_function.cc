@@ -659,7 +659,7 @@ void print_on_empty_or_error(const THD *thd, String *str,
       break;
     case Json_on_response_type::DEFAULT:
       str->append(STRING_WITH_LEN(" default "));
-      default_string->print(thd, str, query_type);
+      default_string->print(*thd, str, query_type);
       break;
     case Json_on_response_type::IMPLICIT:
       // Nothing to print when the clause was implicit.
@@ -706,7 +706,7 @@ static bool print_json_table_column_type(const Field *field, String *str) {
 static bool print_nested_path(const THD &thd, const TABLE *table,
                               const Json_table_column *col,
                               enum_query_type query_type, String *str) {
-  col->m_path_string->print(&thd, str, query_type);
+  col->m_path_string->print(thd, str, query_type);
   if (str->append(STRING_WITH_LEN(" columns ("))) return true;
   bool first = true;
   for (const Json_table_column &jtc : *col->m_nested_columns) {
@@ -715,13 +715,13 @@ static bool print_nested_path(const THD &thd, const TABLE *table,
 
     switch (jtc.m_jtc_type) {
       case enum_jt_column::JTC_ORDINALITY: {
-        append_identifier(&thd, str, jtc.field_name, strlen(jtc.field_name));
+        append_identifier(thd, str, jtc.field_name, strlen(jtc.field_name));
         if (str->append(STRING_WITH_LEN(" for ordinality"))) return true;
         break;
       }
       case enum_jt_column::JTC_EXISTS:
       case enum_jt_column::JTC_PATH: {
-        append_identifier(&thd, str, jtc.field_name, strlen(jtc.field_name));
+        append_identifier(thd, str, jtc.field_name, strlen(jtc.field_name));
         if (str->append(' ')) return true;
         if (table == nullptr) {
           if (str->append(STRING_WITH_LEN("<column type not resolved yet>"))) {
@@ -735,7 +735,7 @@ static bool print_nested_path(const THD &thd, const TABLE *table,
           if (str->append(STRING_WITH_LEN(" exists"))) return true;
         }
         if (str->append(STRING_WITH_LEN(" path "))) return true;
-        jtc.m_path_string->print(&thd, str, query_type);
+        jtc.m_path_string->print(thd, str, query_type);
         if (jtc.m_jtc_type == enum_jt_column::JTC_EXISTS) break;
         // ON EMPTY
         print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/true,
@@ -759,7 +759,7 @@ static bool print_nested_path(const THD &thd, const TABLE *table,
 bool Table_function_json::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   if (str->append(STRING_WITH_LEN("json_table("))) return true;
-  source->print(&thd, str, query_type);
+  source->print(thd, str, query_type);
   return (str->append(STRING_WITH_LEN(", ")) ||
           print_nested_path(thd, table, m_columns->head(), query_type, str) ||
           str->append(')'));

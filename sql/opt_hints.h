@@ -310,7 +310,7 @@ class Opt_hints {
     @param query_type       If query type is QT_NORMALIZED_FORMAT,
                             un-resolved hints will also be printed
   */
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
   /**
     Check if there are any unresolved hint objects and
     print warnings for them.
@@ -411,7 +411,7 @@ class Opt_hints_qb : public Opt_hints {
   void append_qb_hint(const THD &thd, String *str) {
     if (get_name()) {
       str->append(STRING_WITH_LEN("QB_NAME("));
-      append_identifier(&thd, str, get_name()->str, get_name()->length);
+      append_identifier(thd, str, get_name()->str, get_name()->length);
       str->append(STRING_WITH_LEN(") "));
     }
   }
@@ -423,7 +423,7 @@ class Opt_hints_qb : public Opt_hints {
   */
   void append_name(const THD &thd, String *str) override {
     str->append(STRING_WITH_LEN("@"));
-    append_identifier(&thd, str, get_print_name()->str,
+    append_identifier(thd, str, get_print_name()->str,
                       get_print_name()->length);
   }
 
@@ -586,7 +586,7 @@ class Opt_hints_table : public Opt_hints {
     @param str   pointer to String object
   */
   void append_name(const THD &thd, String *str) override {
-    append_identifier(&thd, str, get_name()->str, get_name()->length);
+    append_identifier(thd, str, get_name()->str, get_name()->length);
     get_parent()->append_name(thd, str);
   }
   /**
@@ -671,7 +671,7 @@ class Opt_hints_key : public Opt_hints {
   void append_name(const THD &thd, String *str) override {
     get_parent()->append_name(thd, str);
     str->append(' ');
-    append_identifier(&thd, str, get_name()->str, get_name()->length);
+    append_identifier(thd, str, get_name()->str, get_name()->length);
   }
   /**
     Ignore printing of the object since parent complex hint has
@@ -733,7 +733,7 @@ class Sys_var_hint {
     @param thd   Thread handle
     @param str   Pointer to string object
   */
-  void print(const THD *thd, String *str);
+  void print(const THD &thd, String *str);
 };
 
 /**

@@ -2939,7 +2939,7 @@ static int binlog_savepoint_set(handlerton *, THD &thd, void *sv) {
   if (log_query.append(STRING_WITH_LEN("SAVEPOINT ")))
     return error;
   else
-    append_identifier(&thd, &log_query, thd.lex->ident.str,
+    append_identifier(thd, &log_query, thd.lex->ident.str,
                       thd.lex->ident.length);
 
   const auto errcode = query_error_code(thd, thd.killed == THD::NOT_KILLED);
@@ -3000,7 +3000,7 @@ static int binlog_savepoint_rollback(handlerton *, THD &thd, void *sv) {
         quote the identifier properly so as to prevent any SQL
         injection on the slave.
       */
-      append_identifier(&thd, &log_query, thd.lex->ident.str,
+      append_identifier(thd, &log_query, thd.lex->ident.str,
                         thd.lex->ident.length);
     }
 

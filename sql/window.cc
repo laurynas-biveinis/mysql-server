@@ -1434,7 +1434,7 @@ void Window::reset_execution_state(Reset_level level) {
   m_row_has_fields_in_out_table = 0;
 }
 
-void Window::print_border(const THD *thd, String *str, PT_border *border,
+void Window::print_border(const THD &thd, String *str, PT_border *border,
                           enum_query_type qt) const {
   const PT_border &b = *border;
   switch (b.m_border_type) {
@@ -1465,7 +1465,7 @@ void Window::print_border(const THD *thd, String *str, PT_border *border,
   }
 }
 
-void Window::print_frame(const THD *thd, String *str,
+void Window::print_frame(const THD &thd, String *str,
                          enum_query_type qt) const {
   const PT_frame &f = *m_frame;
   str->append(f.m_query_expression == WFU_ROWS
@@ -1478,7 +1478,7 @@ void Window::print_frame(const THD *thd, String *str,
   print_border(thd, str, f.m_to, qt);
 }
 
-void Window::print(const THD *thd, String *str, enum_query_type qt,
+void Window::print(const THD &thd, String *str, enum_query_type qt,
                    bool expand_definition) const {
   if (m_name != nullptr && !expand_definition) {
     append_identifier(thd, str, m_name->item_name.ptr(),

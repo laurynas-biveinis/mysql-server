@@ -478,7 +478,7 @@ void Item_sum::mark_as_sum_func(Query_block *cur_query_block) {
   set_aggregation();
 }
 
-void Item_sum::print(const THD *thd, String *str,
+void Item_sum::print(const THD &thd, String *str,
                      enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -4043,7 +4043,7 @@ void Item_udf_sum::cleanup() {
   Item_sum::cleanup();
 }
 
-void Item_udf_sum::print(const THD *thd, String *str,
+void Item_udf_sum::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -4824,7 +4824,7 @@ String *Item_func_group_concat::val_str(String *) {
   return &result;
 }
 
-void Item_func_group_concat::print(const THD *thd, String *str,
+void Item_func_group_concat::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("group_concat("));
   if (distinct) str->append(STRING_WITH_LEN("distinct "));
@@ -6022,7 +6022,7 @@ bool Item_sum_json::do_itemize(Parse_context *pc, Item **res) {
   return super::do_itemize(pc, res);
 }
 
-void Item_sum_json::print(const THD *thd, String *str,
+void Item_sum_json::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -6660,7 +6660,7 @@ bool Item_rollup_sum_switcher::is_null() {
   return current_arg()->is_null();
 }
 
-void Item_rollup_sum_switcher::print(const THD *thd, String *str,
+void Item_rollup_sum_switcher::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   if (query_type & QT_HIDE_ROLLUP_FUNCTIONS) {
     master()->print(thd, str, query_type);

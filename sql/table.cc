@@ -2591,7 +2591,7 @@ void Value_generator::print_expr(THD &thd, String *out) {
   // Printing db and table name is useless
   auto flags = enum_query_type(QT_NO_DB | QT_NO_TABLE | QT_FORCE_INTRODUCERS);
   if (expr_item != nullptr) {
-    expr_item->print(&thd, out, flags);
+    expr_item->print(thd, out, flags);
   } else if (expr_str.str != nullptr && expr_str.length > 0) {
     // Fall back to serialized expression if the Item tree hasn't been unpacked
     out->append(expr_str.str, expr_str.length);

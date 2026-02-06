@@ -498,7 +498,7 @@ longlong Item_func_not::val_int() {
   higher than the precedence of NOT.
 */
 
-void Item_func_not::print(const THD *thd, String *str,
+void Item_func_not::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append('(');
   Item_func::print(thd, str, query_type);
@@ -548,7 +548,7 @@ bool Item_func_not_all::empty_underlying_subquery() {
          (test_sub_item != nullptr && !test_sub_item->has_values());
 }
 
-void Item_func_not_all::print(const THD *thd, String *str,
+void Item_func_not_all::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   if (show)
     Item_func::print(thd, str, query_type);
@@ -2341,7 +2341,7 @@ bool Item_func_truth::resolve_type(THD &thd) {
   return Item_bool_func::resolve_type(thd);
 }
 
-void Item_func_truth::print(const THD *thd, String *str,
+void Item_func_truth::print(const THD &thd, String *str,
                             enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -2481,7 +2481,7 @@ bool Item_in_optimizer::split_sum_func(THD &thd, Ref_item_array ref_item_array,
   return false;
 }
 
-void Item_in_optimizer::print(const THD *thd, String *str,
+void Item_in_optimizer::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3156,7 +3156,7 @@ void Item_func_interval::update_used_tables() {
   @param query_type        Query type
 */
 
-void Item_func_interval::print(const THD *thd, String *str,
+void Item_func_interval::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(func_name());
   print_args(thd, str, 0, query_type);
@@ -3661,7 +3661,7 @@ longlong Item_func_between::val_int() {  // ANSI BETWEEN
   return (longlong)(!null_value && negated);
 }
 
-void Item_func_between::print(const THD *thd, String *str,
+void Item_func_between::print(const THD &thd, String *str,
                               enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -4501,7 +4501,7 @@ TYPELIB *Item_func_case::get_typelib() const {
     Fix this so that it prints the whole CASE expression
 */
 
-void Item_func_case::print(const THD *thd, String *str,
+void Item_func_case::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("(case "));
   if (first_expr_num != -1) {
@@ -5805,7 +5805,7 @@ void Item_func_in::update_used_tables() {
   update_not_null_tables();
 }
 
-void Item_func_in::print(const THD *thd, String *str,
+void Item_func_in::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -6405,7 +6405,7 @@ void Item_cond::update_used_tables() {
   }
 }
 
-void Item_cond::print(const THD *thd, String *str,
+void Item_cond::print(const THD &thd, String *str,
                       enum_query_type query_type) const {
   str->append('(');
   bool first = true;
@@ -6709,7 +6709,7 @@ longlong Item_func_isnull::val_int() {
   return args[0]->is_null() ? 1 : 0;
 }
 
-void Item_func_isnull::print(const THD *thd, String *str,
+void Item_func_isnull::print(const THD &thd, String *str,
                              enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -6772,7 +6772,7 @@ longlong Item_func_isnotnull::val_int() {
   return args[0]->is_null() ? 0 : 1;
 }
 
-void Item_func_isnotnull::print(const THD *thd, String *str,
+void Item_func_isnotnull::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -7001,7 +7001,7 @@ bool Item_func_like::eval_escape_clause(THD &thd) {
   return false;
 }
 
-void Item_func_like::print(const THD *thd, String *str,
+void Item_func_like::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -7591,7 +7591,7 @@ bool Item_multi_eq::walk(Item_processor processor, enum_walk walk, uchar *arg) {
   return (walk & enum_walk::POSTFIX) && (this->*processor)(arg);
 }
 
-void Item_multi_eq::print(const THD *thd, String *str,
+void Item_multi_eq::print(const THD &thd, String *str,
                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -7706,7 +7706,7 @@ table_map Item_func_trig_cond::get_inner_tables() const {
   return inner_tables;
 }
 
-void Item_func_trig_cond::print(const THD *thd, String *str,
+void Item_func_trig_cond::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   /*
     Print:

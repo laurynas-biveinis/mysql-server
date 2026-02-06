@@ -779,7 +779,7 @@ bool Prepared_statement::insert_parameters(
     }
     if (m_with_log) {
       String str;
-      const String *val = param->query_val_str(&thd, &str);
+      const String *val = param->query_val_str(thd, &str);
       if (val == nullptr) return true;
       if (param->convert_value()) return true; /* out of memory */
 
@@ -915,7 +915,7 @@ bool Prepared_statement::insert_parameters_from_vars(THD &thd,
       }
 
       if (param->set_from_user_var(&thd, entry)) goto error;
-      const String *val = param->query_val_str(&thd, &buf);
+      const String *val = param->query_val_str(thd, &buf);
       if (val == nullptr) goto error;
 
       if (param->convert_value()) goto error;

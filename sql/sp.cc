@@ -2453,10 +2453,10 @@ static bool create_stored_procedure_and_function_string(
     assert(false);
   if (if_not_exists) buf->append(STRING_WITH_LEN("IF NOT EXISTS "));
   if (dblen > 0) {
-    append_identifier(&thd, buf, db, dblen);
+    append_identifier(thd, buf, db, dblen);
     buf->append('.');
   }
-  append_identifier(&thd, buf, name, namelen);
+  append_identifier(thd, buf, name, namelen);
   buf->append('(');
   buf->append(params, paramslen, system_charset_info);
   buf->append(')');
@@ -2497,13 +2497,13 @@ static bool create_stored_procedure_and_function_string(
       else
         buf->append(", ");
       if (import.m_db.length > 0) {
-        append_identifier(&thd, buf, import.m_db.str, import.m_db.length);
+        append_identifier(thd, buf, import.m_db.str, import.m_db.length);
         buf->append('.');
       }
-      append_identifier(&thd, buf, import.m_name.str, import.m_name.length);
+      append_identifier(thd, buf, import.m_name.str, import.m_name.length);
       if (import.m_alias.length > 0) {
         buf->append(" AS ");
-        append_identifier(&thd, buf, import.m_alias.str, import.m_alias.length);
+        append_identifier(thd, buf, import.m_alias.str, import.m_alias.length);
       }
       if (is_import_missing(thd, import)) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_LIBRARY_INVALID,
@@ -2570,10 +2570,10 @@ static bool create_library_string(THD &thd, String *buf, const char *db,
   buf->append(STRING_WITH_LEN("CREATE LIBRARY "));
   if (if_not_exists) buf->append(STRING_WITH_LEN("IF NOT EXISTS "));
   if (dblen > 0) {
-    append_identifier(&thd, buf, db, dblen);
+    append_identifier(thd, buf, db, dblen);
     buf->append('.');
   }
-  append_identifier(&thd, buf, name, namelen);
+  append_identifier(thd, buf, name, namelen);
   buf->append('\n');
   if (chistics->comment.length) {
     buf->append(STRING_WITH_LEN("    COMMENT "));

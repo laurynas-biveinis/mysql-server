@@ -401,7 +401,7 @@ class Item_func_true : public Item_func_bool_const {
   const char *func_name() const override { return "true"; }
   bool val_bool() override { return true; }
   longlong val_int() override { return 1; }
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append("true");
   }
   uint64 hash() override { return HashCString("func_true"); }
@@ -417,7 +417,7 @@ class Item_func_false : public Item_func_bool_const {
   const char *func_name() const override { return "false"; }
   bool val_bool() override { return false; }
   longlong val_int() override { return 0; }
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append("false");
   }
   uint64 hash() override { return HashCString("func_false"); }
@@ -434,7 +434,7 @@ class Item_func_truth final : public Item_bool_func {
  public:
   longlong val_int() override;
   bool resolve_type(THD &) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Item *truth_transformer(THD &, Bool_test test) override {
     truth_test = super::bool_transform[truth_test][test];
@@ -531,7 +531,7 @@ class Item_in_optimizer final : public Item_bool_func {
                          Query_block *removed_query_block) override;
   bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool is_null() override;
@@ -696,7 +696,7 @@ class Item_bool_func2 : public Item_bool_func {
   virtual enum Functype rev_functype() const { return UNKNOWN_FUNC; }
   bool have_rev_func() const override { return rev_functype() != UNKNOWN_FUNC; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print_op(thd, str, query_type);
   }
@@ -795,7 +795,7 @@ class Item_func_not : public Item_bool_func {
   enum Functype functype() const override { return NOT_FUNC; }
   const char *func_name() const override { return "not"; }
   Item *truth_transformer(THD &, Bool_test) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   float get_filtering_effect(THD &thd, table_map filter_for_table,
@@ -823,7 +823,7 @@ class Item_func_match_predicate final : public Item_bool_func {
   longlong val_int() override;
   enum Functype functype() const override { return MATCH_FUNC; }
   const char *func_name() const override { return "match"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     args[0]->print(thd, str, query_type);
   }
@@ -959,7 +959,7 @@ class Item_func_trig_cond final : public Item_bool_func {
   enum enum_trig_type get_trig_type() const { return trig_type; }
   bool *get_trig_var() { return trig_var; }
   enum_trig_type get_trig_type() { return trig_type; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   plan_idx idx() const { return m_idx; }
@@ -990,7 +990,7 @@ class Item_func_not_all : public Item_func_not {
   longlong val_int() override;
   enum Functype functype() const override { return NOT_ALL_FUNC; }
   const char *func_name() const override { return "<not>"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void set_sum_test(Item_sum_hybrid *item) { test_sum_item = item; }
   void set_sub_test(Item_maxmin_subselect *item) { test_sub_item = item; }
@@ -1405,7 +1405,7 @@ class Item_func_between final : public Item_func_opt_neg {
   void fix_after_pullout(Query_block *parent_query_block,
                          Query_block *removed_query_block) override;
   bool resolve_type(THD &) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool is_bool_func() const override { return true; }
@@ -1441,7 +1441,7 @@ class Item_func_strcmp final : public Item_bool_func2 {
   const char *func_name() const override { return "strcmp"; }
   enum Functype functype() const override { return STRCMP_FUNC; }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -1482,7 +1482,7 @@ class Item_func_interval final : public Item_int_func {
   bool resolve_type(THD &) override;
   const char *func_name() const override { return "interval"; }
   uint decimal_precision() const override { return 2; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   void update_used_tables() override;
 
@@ -1662,7 +1662,7 @@ class Item_func_nullif final : public Item_bool_func2 {
   // No, we should NOT inherit from Item_bool_func2
   uint decimal_precision() const override { return Item::decimal_precision(); }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -2162,7 +2162,7 @@ class Item_func_case final : public Item_func {
   TYPELIB *get_typelib() const override;
   enum Item_result result_type() const override { return cached_result_type; }
   const char *func_name() const override { return "case"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   Item *find_item(String *str);
@@ -2241,7 +2241,7 @@ class Item_func_in final : public Item_func_opt_neg {
   bool populate_bisection(THD &thd);
   void cleanup() override;
   optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   enum Functype functype() const override { return IN_FUNC; }
@@ -2412,7 +2412,7 @@ class Item_func_isnull : public Item_bool_func {
                              double rows_in_table) override;
   optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
   Item *truth_transformer(THD &, Bool_test test) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   const CHARSET_INFO *compare_collation() const override {
@@ -2447,7 +2447,7 @@ class Item_is_not_null_test final : public Item_func_isnull {
   table_map get_initial_pseudo_tables() const override {
     return RAND_TABLE_BIT;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_bool_func::print(thd, str, query_type);
   }
@@ -2469,7 +2469,7 @@ class Item_func_isnotnull final : public Item_bool_func {
   const char *func_name() const override { return "isnotnull"; }
   optimize_type select_optimize(const THD &) override { return OPTIMIZE_NULL; }
   Item *truth_transformer(THD &, Bool_test test) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   const CHARSET_INFO *compare_collation() const override {
@@ -2518,7 +2518,7 @@ class Item_func_like final : public Item_bool_func2 {
   Item *replace_scalar_subquery(uchar *) override;
   // Overridden because Item_bool_func2::print() doesn't print the ESCAPE
   // clause.
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   /**
@@ -2608,7 +2608,7 @@ class Item_cond : public Item_bool_func {
   bool eq(const Item *item) const override;
   table_map used_tables() const override { return used_tables_cache; }
   void update_used_tables() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
@@ -2827,7 +2827,7 @@ class Item_multi_eq final : public Item_bool_func {
   bool fix_fields(THD &thd, Item **ref) override;
   void update_used_tables() override;
   bool walk(Item_processor processor, enum_walk walk, uchar *arg) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64 hash() override;
   bool eq_specific(const Item *item) const override;

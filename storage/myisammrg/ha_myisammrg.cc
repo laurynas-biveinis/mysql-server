@@ -1389,10 +1389,10 @@ void ha_myisammrg::append_create_info(String *packet) {
     /* Report database for mapped table if it isn't in current database */
     if (db.length &&
         (db_length != db.length || strncmp(current_db, db.str, db.length))) {
-      append_identifier(&thd, packet, db.str, db.length);
+      append_identifier(thd, packet, db.str, db.length);
       packet->append('.');
     }
-    append_identifier(&thd, packet, open_table->table_name,
+    append_identifier(thd, packet, open_table->table_name,
                       open_table->table_name_length);
     if (&open_table->next_global == children_last_l) break;
   }

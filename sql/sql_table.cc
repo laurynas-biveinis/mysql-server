@@ -1941,11 +1941,11 @@ static void append_table_ident(const THD &thd, String *to,
   //  Don't write the database name if it is the current one.
   if (thd.db().str == nullptr || strcmp(table->db, thd.db().str) != 0 ||
       force_db) {
-    append_identifier(&thd, to, table->db, table->db_length,
+    append_identifier(thd, to, table->db, table->db_length,
                       system_charset_info, thd.charset());
     to->append(".");
   }
-  append_identifier(&thd, to, table->table_name, table->table_name_length,
+  append_identifier(thd, to, table->table_name, table->table_name_length,
                     system_charset_info, thd.charset());
 }
 
@@ -3423,7 +3423,7 @@ bool mysql_rm_table_no_locks(THD &thd, Table_ref *tables, bool if_exists,
             built_query.set_charset(system_charset_info);
             built_query.append("DROP TABLE IF EXISTS ");
 
-            append_identifier(&thd, &built_query, table->table_name,
+            append_identifier(thd, &built_query, table->table_name,
                               table->table_name_length, system_charset_info,
                               thd.charset());
 
@@ -5392,7 +5392,7 @@ static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
       auto flags =
           enum_query_type(QT_NO_DB | QT_NO_TABLE | QT_FORCE_INTRODUCERS);
       String out;
-      expression->print(&thd, &out, flags);
+      expression->print(thd, &out, flags);
 
       // Append a NULL-terminator, since Item::print does not necessarily add
       // one.

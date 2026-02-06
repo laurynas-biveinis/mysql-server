@@ -423,7 +423,7 @@ bool Trigger::create_full_trigger_definition(
   append_definer(thd, full_trg_definition, get_definer_user(),
                  get_definer_host());
   ret |= full_trg_definition->append(STRING_WITH_LEN("TRIGGER "));
-  append_identifier(&thd, full_trg_definition, get_trigger_name().str,
+  append_identifier(thd, full_trg_definition, get_trigger_name().str,
                     get_trigger_name().length);
   ret |= full_trg_definition->append(' ');
   ret |= full_trg_definition->append(get_action_time_as_string().str,
@@ -432,7 +432,7 @@ bool Trigger::create_full_trigger_definition(
   ret |= full_trg_definition->append(get_event_as_string().str,
                                      get_event_as_string().length);
   ret |= full_trg_definition->append(STRING_WITH_LEN(" ON "));
-  append_identifier(&thd, full_trg_definition, get_subject_table_name().str,
+  append_identifier(thd, full_trg_definition, get_subject_table_name().str,
                     get_subject_table_name().length);
   ret |= full_trg_definition->append(STRING_WITH_LEN(" FOR EACH ROW "));
   ret |= full_trg_definition->append(get_definition().str,

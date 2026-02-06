@@ -757,16 +757,16 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     /* Test if user supplied a db (ie: we did not use thd.db) */
     if (views->db && views->db[0] &&
         (thd.db().str == nullptr || strcmp(views->db, thd.db().str))) {
-      append_identifier(&thd, &buff, views->db, views->db_length);
+      append_identifier(thd, &buff, views->db, views->db_length);
       buff.append('.');
     }
-    append_identifier(&thd, &buff, views->table_name, views->table_name_length);
+    append_identifier(thd, &buff, views->table_name, views->table_name_length);
     if ((lex->create_view_type != enum_view_type::JSON_DUALITY_VIEW) &&
         view->derived_column_names()) {
       int i = 0;
       for (auto name : *view->derived_column_names()) {
         buff.append(i++ ? ", " : "(");
-        append_identifier(&thd, &buff, name.str, name.length);
+        append_identifier(thd, &buff, name.str, name.length);
       }
       buff.append(')');
     }
@@ -980,10 +980,10 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
     Sql_mode_parse_guard parse_guard(thd);
 
     lex->unit->print(
-        &thd, &view_query,
+        thd, &view_query,
         enum_query_type(QT_TO_ARGUMENT_CHARSET | QT_HIDE_ROLLUP_FUNCTIONS));
     lex->unit->print(
-        &thd, &is_query,
+        thd, &is_query,
         enum_query_type(QT_TO_SYSTEM_CHARSET | QT_WITHOUT_INTRODUCERS));
   }
   DBUG_PRINT("info",

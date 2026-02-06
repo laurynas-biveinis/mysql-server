@@ -3095,7 +3095,10 @@ int Query_log_event::pack_info(Protocol *protocol) {
   // Add use `DB` to the string if required
   if (!(common_header->flags & LOG_EVENT_SUPPRESS_USE_F) && db && db_len) {
     str_buf.append("use ");
-    append_identifier(this->thd, &str_buf, db, db_len);
+    if (this->thd != nullptr)
+      append_identifier(*this->thd, &str_buf, db, db_len);
+    else
+      append_identifier_with_backtick(&str_buf, db, db_len);
     str_buf.append("; ");
   }
   // Add the query to the string
@@ -7506,10 +7509,10 @@ const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
 
     for (Item *item : cmd->m_opt_fields_or_vars) {
       if (item->type() == Item::FIELD_ITEM || item->type() == Item::REF_ITEM)
-        append_identifier(&thd, &str, item->item_name.ptr(),
+        append_identifier(thd, &str, item->item_name.ptr(),
                           strlen(item->item_name.ptr()));
       else
-        item->print(&thd, &str, QT_ORDINARY);
+        item->print(thd, &str, QT_ORDINARY);
       str.append(", ");
     }
     // remove the last ", "
@@ -7525,7 +7528,7 @@ const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
     for (Item *item : cmd->m_opt_set_fields) {
       String *s = ls++;
 
-      append_identifier(&thd, &str, item->item_name.ptr(),
+      append_identifier(thd, &str, item->item_name.ptr(),
                         strlen(item->item_name.ptr()));
       str.append(*s);
       str.append(", ");

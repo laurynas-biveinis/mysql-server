@@ -632,7 +632,7 @@ Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
   // specified for the parameter.
   // The flag QT_TO_ARGUMENT_CHARSET is required for printing character string
   // literals with correct character set introducer.
-  item->print(&thd, &str_buf,
+  item->print(thd, &str_buf,
               enum_query_type(QT_NO_DATA_EXPANSION | QT_TO_ARGUMENT_CHARSET));
   str_buf.append('\0');
 

@@ -1899,7 +1899,7 @@ void set_var::print_short(const THD &thd, String *str) {
     if (m_var_tracker.cached_is_sensitive()) {
       str->append(STRING_WITH_LEN("<REDACTED>"));
     } else {
-      value->print(&thd, str, QT_ORDINARY);
+      value->print(thd, str, QT_ORDINARY);
     }
   } else
     str->append(STRING_WITH_LEN("DEFAULT"));
@@ -1999,7 +1999,7 @@ int set_var_user::update(THD &thd) {
 }
 
 bool set_var_user::print(const THD &thd, String *str) {
-  user_var_item->print_assignment(&thd, str, QT_ORDINARY);
+  user_var_item->print_assignment(thd, str, QT_ORDINARY);
   return true;
 }
 
@@ -2072,10 +2072,10 @@ int set_var_password::update(THD &thd) {
 bool set_var_password::print(const THD &thd, String *str) {
   if (user->user.str != nullptr && user->user.length > 0) {
     str->append(STRING_WITH_LEN("PASSWORD FOR "));
-    append_identifier(&thd, str, user->user.str, user->user.length);
+    append_identifier(thd, str, user->user.str, user->user.length);
     if (user->host.str != nullptr && user->host.length > 0) {
       str->append(STRING_WITH_LEN("@"));
-      append_identifier(&thd, str, user->host.str, user->host.length);
+      append_identifier(thd, str, user->host.str, user->host.length);
     }
     str->append(STRING_WITH_LEN("="));
   } else

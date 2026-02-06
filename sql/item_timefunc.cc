@@ -839,7 +839,7 @@ bool Item_temporal_func::check_precision() {
 
 */
 
-void Item_temporal_func::print(const THD *thd, String *str,
+void Item_temporal_func::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -1047,7 +1047,7 @@ bool Item_date_literal::eq_specific(const Item *item) const {
       down_cast<const Item_date_literal *>(item)->cached_time);
 }
 
-void Item_date_literal::print(const THD *, String *str, enum_query_type) const {
+void Item_date_literal::print(const THD &, String *str, enum_query_type) const {
   str->append("DATE'");
   str->append(cached_time.cptr());
   str->append('\'');
@@ -1063,7 +1063,7 @@ bool Item_datetime_literal::eq_specific(const Item *item) const {
       down_cast<const Item_datetime_literal *>(item)->cached_time);
 }
 
-void Item_datetime_literal::print(const THD *, String *str,
+void Item_datetime_literal::print(const THD &, String *str,
                                   enum_query_type) const {
   str->append("TIMESTAMP'");
   str->append(cached_time.cptr());
@@ -1080,7 +1080,7 @@ bool Item_time_literal::eq_specific(const Item *item) const {
          0;
 }
 
-void Item_time_literal::print(const THD *, String *str, enum_query_type) const {
+void Item_time_literal::print(const THD &, String *str, enum_query_type) const {
   StringBuffer<STRING_BUFFER_USUAL_SIZE> buffer;
   str->append("TIME'");
   String *const s = const_cast<Item_time_literal *>(this)->val_str(&buffer);
@@ -1109,7 +1109,7 @@ bool Item_func_at_time_zone::resolve_type(THD &thd) {
   return set_time_zone(thd);
 }
 
-void Item_func_at_time_zone::print(const THD *thd, String *str,
+void Item_func_at_time_zone::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   args[0]->print(thd, str, query_type);
   str->append(" AT TIME ZONE '+00:00'");
@@ -1821,7 +1821,7 @@ bool Item_typecast_year::resolve_type(THD &thd) {
   return false;
 }
 
-void Item_typecast_year::print(const THD *thd, String *str,
+void Item_typecast_year::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -2939,7 +2939,7 @@ const char *interval_names[] = {"year",
                                 "minute_microsecond",
                                 "second_microsecond"};
 
-void Item_date_add_interval::print(const THD *thd, String *str,
+void Item_date_add_interval::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -2957,7 +2957,7 @@ void Item_date_add_interval::add_json_info(Json_object *obj) {
   obj->add_alias("subtract", create_dom_ptr<Json_boolean>(m_subtract));
 }
 
-void Item_extract::print(const THD *thd, String *str,
+void Item_extract::print(const THD &thd, String *str,
                          enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("extract("));
   str->append(interval_names[int_type]);
@@ -3167,7 +3167,7 @@ bool Item_extract::eq_specific(const Item *item) const {
   return true;
 }
 
-void Item_typecast_datetime::print(const THD *thd, String *str,
+void Item_typecast_datetime::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3209,7 +3209,7 @@ bool Item_typecast_datetime::val_datetime(Datetime_val *dt,
                                       thd->is_fsp_truncate_mode())));
 }
 
-void Item_typecast_time::print(const THD *thd, String *str,
+void Item_typecast_time::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3225,7 +3225,7 @@ bool Item_typecast_time::val_time(Time_val *time) {
   return false;
 }
 
-void Item_typecast_date::print(const THD *thd, String *str,
+void Item_typecast_date::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -3471,7 +3471,7 @@ bool Item_func_add_time::eval_time(Time_val *time) {
   return false;
 }
 
-void Item_func_add_time::print(const THD *thd, String *str,
+void Item_func_add_time::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   if (m_datetime) {
     assert(!m_subtract);
@@ -3780,7 +3780,7 @@ null_date:
   return 0;
 }
 
-void Item_func_timestamp_diff::print(const THD *thd, String *str,
+void Item_func_timestamp_diff::print(const THD &thd, String *str,
                                      enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3851,7 +3851,7 @@ String *Item_func_get_format::val_str_ascii(String *str) {
   return nullptr;
 }
 
-void Item_func_get_format::print(const THD *thd, String *str,
+void Item_func_get_format::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');

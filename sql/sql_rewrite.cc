@@ -1419,7 +1419,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
         while ((column = column_iter++)) {
           if (column->rights & priv) {
             comma_maybe(&cols, &comma_inner);
-            append_identifier(&m_thd, &cols, column->column.ptr(),
+            append_identifier(m_thd, &cols, column->column.ptr(),
                               column->column.length());
           }
         }
@@ -1475,13 +1475,13 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     user_name = get_current_user(m_thd, tmp_user_name);
     if (user_name) append_auth_id(m_thd, user_name, comma, &rlb);
   } else if (first_table) {
-    append_identifier(&m_thd, &rlb, first_table->db, strlen(first_table->db));
+    append_identifier(m_thd, &rlb, first_table->db, strlen(first_table->db));
     rlb.append(STRING_WITH_LEN("."));
-    append_identifier(&m_thd, &rlb, first_table->table_name,
+    append_identifier(m_thd, &rlb, first_table->table_name,
                       strlen(first_table->table_name));
   } else {
     if (lex->current_query_block()->db)
-      append_identifier(&m_thd, &rlb, lex->current_query_block()->db,
+      append_identifier(m_thd, &rlb, lex->current_query_block()->db,
                         strlen(lex->current_query_block()->db));
     else
       rlb.append("*");

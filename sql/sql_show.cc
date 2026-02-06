@@ -1347,7 +1347,7 @@ bool mysqld_show_create_db(THD &thd, char *dbname,
   buffer.append(STRING_WITH_LEN("CREATE DATABASE "));
   if (create_options & HA_LEX_CREATE_IF_NOT_EXISTS)
     buffer.append(STRING_WITH_LEN("/*!32312 IF NOT EXISTS*/ "));
-  append_identifier(&thd, &buffer, orig_dbname, strlen(orig_dbname));
+  append_identifier(thd, &buffer, orig_dbname, strlen(orig_dbname));
 
   if (create.default_table_charset) {
     buffer.append(STRING_WITH_LEN(" /*!40100"));
@@ -1519,11 +1519,9 @@ void append_identifier_with_backtick(String *packet, const char *name,
   @param to_cs                 Charset information about the target string
 */
 
-void append_identifier(const THD *thd, String *packet, const char *name,
+void append_identifier(const THD &thd, String *packet, const char *name,
                        size_t length, const CHARSET_INFO *from_cs,
                        const CHARSET_INFO *to_cs) {
-  if (thd == nullptr)
-    return append_identifier_with_backtick(packet, name, length);
   const char *name_end;
   char quote_char;
   int q;
@@ -1547,7 +1545,7 @@ void append_identifier(const THD *thd, String *packet, const char *name,
     cs_info = to_cs;
   }
 
-  q = get_quote_char_for_identifier(thd, to_name, to_length);
+  q = get_quote_char_for_identifier(&thd, to_name, to_length);
 
   if (q == EOF) {
     packet->append(to_name, to_length, packet->charset());
@@ -1873,7 +1871,7 @@ static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
   for (const dd::Foreign_key *fk : table_obj->foreign_keys()) {
     packet->append(STRING_WITH_LEN(",\n  "));
     packet->append(STRING_WITH_LEN("CONSTRAINT "));
-    append_identifier(&thd, packet, fk->name().c_str(), fk->name().length());
+    append_identifier(thd, packet, fk->name().c_str(), fk->name().length());
     packet->append(STRING_WITH_LEN(" FOREIGN KEY ("));
 
     bool first = true;
@@ -1882,7 +1880,7 @@ static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
         packet->append(STRING_WITH_LEN(", "));
       else
         first = false;
-      append_identifier(&thd, packet, fk_el->column().name().c_str(),
+      append_identifier(thd, packet, fk_el->column().name().c_str(),
                         fk_el->column().name().length());
     }
 
@@ -1890,11 +1888,11 @@ static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
 
     if (my_strcasecmp(table_alias_charset, db->str,
                       fk->referenced_table_schema_name().c_str())) {
-      append_identifier(&thd, packet, fk->referenced_table_schema_name().c_str(),
+      append_identifier(thd, packet, fk->referenced_table_schema_name().c_str(),
                         fk->referenced_table_schema_name().length());
       packet->append('.');
     }
-    append_identifier(&thd, packet, fk->referenced_table_name().c_str(),
+    append_identifier(thd, packet, fk->referenced_table_name().c_str(),
                       fk->referenced_table_name().length());
     packet->append(STRING_WITH_LEN(" ("));
 
@@ -1904,7 +1902,7 @@ static void print_foreign_key_info(THD &thd, const LEX_CSTRING *db,
         packet->append(STRING_WITH_LEN(", "));
       else
         first = false;
-      append_identifier(&thd, packet, fk_el->referenced_column_name().c_str(),
+      append_identifier(thd, packet, fk_el->referenced_column_name().c_str(),
                         fk_el->referenced_column_name().length());
     }
     packet->append(")");
@@ -2414,12 +2412,12 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
       table_list->schema_table ? &INFORMATION_SCHEMA_NAME : &table->s->db;
   if (show_database) {
     if (!thd.db().str || strcmp(db->str, thd.db().str)) {
-      append_identifier(&thd, packet, db->str, db->length);
+      append_identifier(thd, packet, db->str, db->length);
       packet->append(STRING_WITH_LEN("."));
     }
   }
 
-  append_identifier(&thd, packet, alias, strlen(alias));
+  append_identifier(thd, packet, alias, strlen(alias));
   packet->append(STRING_WITH_LEN(" (\n"));
   /*
     We need this to get default values from the table
@@ -2472,7 +2470,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
     if (ptr != first_field) packet->append(STRING_WITH_LEN(",\n"));
 
     packet->append(STRING_WITH_LEN("  "));
-    append_identifier(&thd, packet, field->field_name,
+    append_identifier(thd, packet, field->field_name,
                       strlen(field->field_name));
     packet->append(' ');
     // check for surprises from the previous call to Field::sql_type()
@@ -2704,7 +2702,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN("KEY "));
 
     if (!found_primary)
-      append_identifier(&thd, packet, key_info->name, strlen(key_info->name));
+      append_identifier(thd, packet, key_info->name, strlen(key_info->name));
 
     packet->append(STRING_WITH_LEN(" ("));
 
@@ -2724,7 +2722,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
           packet->append(s);
           packet->append(")");
         } else {
-          append_identifier(&thd, packet, key_part->field->field_name,
+          append_identifier(thd, packet, key_part->field->field_name,
                             strlen(key_part->field->field_name));
         }
       }
@@ -2744,7 +2742,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
     if (key_info->parser) {
       LEX_CSTRING *parser_name = plugin_name(key_info->parser);
       packet->append(STRING_WITH_LEN(" /*!50100 WITH PARSER "));
-      append_identifier(&thd, packet, parser_name->str, parser_name->length);
+      append_identifier(thd, packet, parser_name->str, parser_name->length);
       packet->append(STRING_WITH_LEN(" */ "));
     }
   }
@@ -2759,7 +2757,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
   if (table->table_check_constraint_list != nullptr) {
     for (auto &cc : *table->table_check_constraint_list) {
       packet->append(STRING_WITH_LEN(",\n  CONSTRAINT "));
-      append_identifier(&thd, packet, cc.name().str, cc.name().length);
+      append_identifier(thd, packet, cc.name().str, cc.name().length);
 
       packet->append(STRING_WITH_LEN(" CHECK ("));
       packet->append(cc.expr_str().str, cc.expr_str().length,
@@ -2817,7 +2815,7 @@ bool store_create_info(THD &thd, Table_ref *table_list, String *packet,
       packet->append(STRING_WITH_LEN(" /*!50100"));
       if (show_tablespace) {
         packet->append(STRING_WITH_LEN(" TABLESPACE "));
-        append_identifier(&thd, packet, share->tablespace,
+        append_identifier(thd, packet, share->tablespace,
                           strlen(share->tablespace));
       }
 
@@ -3249,9 +3247,9 @@ void append_definer(const THD &thd, String *buffer,
                     const LEX_CSTRING &definer_user,
                     const LEX_CSTRING &definer_host) {
   buffer->append(STRING_WITH_LEN("DEFINER="));
-  append_identifier(&thd, buffer, definer_user.str, definer_user.length);
+  append_identifier(thd, buffer, definer_user.str, definer_user.length);
   buffer->append('@');
-  append_identifier(&thd, buffer, definer_host.str, definer_host.length);
+  append_identifier(thd, buffer, definer_host.str, definer_host.length);
   buffer->append(' ');
 }
 
@@ -3272,13 +3270,13 @@ static void view_store_create_info(const THD &thd, Table_ref *table,
   }
   buff->append(STRING_WITH_LEN("VIEW "));
   if (!compact_view_name) {
-    append_identifier(&thd, buff, table->db, table->db_length);
+    append_identifier(thd, buff, table->db, table->db_length);
     buff->append('.');
   }
-  append_identifier(&thd, buff, table->table_name, table->table_name_length);
+  append_identifier(thd, buff, table->table_name, table->table_name_length);
 
   if (!table->is_json_duality_view())
-    print_derived_column_names(&thd, buff, table->derived_column_names());
+    print_derived_column_names(thd, buff, table->derived_column_names());
 
   buff->append(STRING_WITH_LEN(" AS "));
 
@@ -3290,7 +3288,7 @@ static void view_store_create_info(const THD &thd, Table_ref *table,
     database.
   */
   table->view_query()->unit->print(
-      &thd, buff,
+      thd, buff,
       enum_query_type(QT_TO_ARGUMENT_CHARSET | QT_NO_DEFAULT_DB |
                       QT_HIDE_ROLLUP_FUNCTIONS));
 

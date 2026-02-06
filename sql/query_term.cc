@@ -50,7 +50,7 @@
 #include "sql/table.h"
 #include "template_utils.h"
 
-void Query_term::print_order(const THD *thd, String *str, ORDER *order,
+void Query_term::print_order(const THD &thd, String *str, ORDER *order,
                              enum_query_type query_type) {
   for (; order; order = order->next) {
     unwrap_rollup_group(*order->item)
@@ -1030,18 +1030,18 @@ void Query_block::qbPrint(int level, std::ostringstream &buf) const {
   String buffer;
   if (order_list.elements) {
     buffer.append(STRING_WITH_LEN("order by "));
-    print_order(current_thd, &buffer, query_block()->order_list.first,
+    print_order(*current_thd, &buffer, query_block()->order_list.first,
                 QT_ORDINARY);
     buffer.append(STRING_WITH_LEN(" "));
   }
 
   if (select_limit != nullptr) {
     buffer.append(STRING_WITH_LEN(" limit "));
-    select_limit->print(current_thd, &buffer, QT_ORDINARY);
+    select_limit->print(*current_thd, &buffer, QT_ORDINARY);
     if (offset_limit != nullptr) {
       buffer.append(',');
       buffer.append(STRING_WITH_LEN(" offset "));
-      offset_limit->print(current_thd, &buffer, QT_ORDINARY);
+      offset_limit->print(*current_thd, &buffer, QT_ORDINARY);
     }
   }
   if (buffer.length() > 0) {

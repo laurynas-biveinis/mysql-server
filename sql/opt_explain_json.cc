@@ -1214,7 +1214,7 @@ class window_ctx : public join_ctx {
         for (; ord != nullptr; ord = ord->next) {
           String str;
           (*ord->item)
-              ->print_for_order(current_thd, &str,
+              ->print_for_order(*current_thd, &str,
                                 (enum_query_type)(QT_NO_DB | QT_NO_TABLE),
                                 ord->used_alias);
           if (ord->direction == ORDER_DESC)

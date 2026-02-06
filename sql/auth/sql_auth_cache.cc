@@ -743,9 +743,9 @@ void append_auth_id(const THD &thd, ACL_USER *acl_user, String *str) {
 */
 void append_auth_id_string(const THD &thd, const char *user, size_t user_len,
                            const char *host, size_t host_len, String *str) {
-  append_identifier(&thd, str, user, user_len);
+  append_identifier(thd, str, user, user_len);
   str->append(STRING_WITH_LEN("@"));
-  append_identifier(&thd, str, host, host_len);
+  append_identifier(thd, str, host, host_len);
 }
 
 /**

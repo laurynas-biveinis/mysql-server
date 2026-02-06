@@ -555,12 +555,12 @@ class Item_func : public Item_result_field {
   bool set_arguments(mem_root_deque<Item *> *list, bool context_free);
   bool split_sum_func(THD &thd, Ref_item_array ref_item_array,
                       mem_root_deque<Item *> *fields) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   uint64_t hash() override;
-  void print_op(const THD *thd, String *str, enum_query_type query_type) const;
-  void print_args(const THD *thd, String *str, uint from,
+  void print_op(const THD &thd, String *str, enum_query_type query_type) const;
+  void print_args(const THD &thd, String *str, uint from,
                   enum_query_type query_type) const;
   virtual void fix_num_length_and_dec();
   virtual bool is_deprecated() const { return false; }
@@ -1019,7 +1019,7 @@ class Item_num_op : public Item_func_numhybrid {
 
   virtual void result_precision() = 0;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     print_op(thd, str, query_type);
   }
@@ -1138,7 +1138,7 @@ class Item_typecast_signed final : public Item_int_func {
   const char *func_name() const override { return "cast_as_signed"; }
   longlong val_int() override;
   bool resolve_type(THD &thd) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   enum Functype functype() const override { return TYPECAST_FUNC; }
 };
@@ -1151,7 +1151,7 @@ class Item_typecast_unsigned final : public Item_int_func {
   const char *func_name() const override { return "cast_as_unsigned"; }
   longlong val_int() override;
   bool resolve_type(THD &thd) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   enum Functype functype() const override { return TYPECAST_FUNC; }
 };
@@ -1185,7 +1185,7 @@ class Item_typecast_decimal final : public Item_func {
   }
   const char *func_name() const override { return "cast_as_decimal"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
 };
@@ -1223,7 +1223,7 @@ class Item_typecast_real final : public Item_func {
   }
   const char *func_name() const override { return "cast_as_real"; }
   enum Functype functype() const override { return TYPECAST_FUNC; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -1802,7 +1802,7 @@ class Item_rollup_group_item final : public Item_func {
     return m_current_rollup_level <= m_min_rollup_level;
   }
   enum Functype functype() const override { return ROLLUP_GROUP_ITEM_FUNC; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool eq_specific(const Item *item) const override;
@@ -1907,7 +1907,7 @@ class Item_func_locate : public Item_int_func {
   const char *func_name() const override { return "locate"; }
   longlong val_int() override;
   bool resolve_type(THD &thd) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 };
 
@@ -2015,7 +2015,7 @@ class Item_func_bit : public Item_func {
   double val_real() override;
   my_decimal *val_decimal(my_decimal *decimal_value) override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     print_op(thd, str, query_type);
   }
@@ -2178,7 +2178,7 @@ class Item_func_bit_neg final : public Item_func_bit {
  public:
   Item_func_bit_neg(const POS &pos, Item *a) : Item_func_bit(pos, a) {}
   const char *func_name() const override { return "~"; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -2241,7 +2241,7 @@ class Item_func_benchmark final : public Item_int_func {
     set_nullable(true);
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -2308,7 +2308,7 @@ class Item_udf_func : public Item_func {
   bool fix_fields(THD &thd, Item **ref) override;
   void cleanup() override;
   Item_result result_type() const override { return udf.result_type(); }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool check_function_as_value_generator(uchar *checker_args) override {
     Check_function_as_value_generator_parameters *func_arg =
@@ -3396,10 +3396,10 @@ class Item_func_set_user_var : public Item_var_func {
   enum Item_result result_type() const override { return cached_result_type; }
   bool fix_fields(THD &thd, Item **ref) override;
   bool resolve_type(THD &) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
-  void print_assignment(const THD *thd, String *str,
+  void print_assignment(const THD &thd, String *str,
                         enum_query_type query_type) const;
   const char *func_name() const override { return "set_user_var"; }
 
@@ -3443,7 +3443,7 @@ class Item_func_get_user_var : public Item_var_func,
   bool propagate_type(THD &thd, const Type_properties &type) override;
   void cleanup() override;
   void update_used_tables() override {}  // Keep existing used tables
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   enum Item_result result_type() const override;
@@ -3502,7 +3502,7 @@ class Item_user_var_as_out_param : public Item {
   }
   /* fix_fields() binds variable name with its entry structure */
   bool fix_fields(THD &thd, Item **ref) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   void set_null_value(const CHARSET_INFO *cs);
@@ -3571,7 +3571,7 @@ class Item_func_get_system_var final : public Item_var_func {
     return INNER_TABLE_BIT;
   }
   bool resolve_type(THD &) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool is_non_const_over_literals(uchar *) override { return true; }
@@ -3675,7 +3675,7 @@ class Item_func_match final : public Item_real_func {
     return val_real() != 0.0;
   }
   double val_real() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool fix_index(const THD &thd);

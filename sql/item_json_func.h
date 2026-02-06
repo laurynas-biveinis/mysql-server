@@ -507,7 +507,7 @@ class Item_typecast_json final : public Item_json_func {
     return args[0]->propagate_type(thd, MYSQL_TYPE_JSON, false, true);
   }
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_json"; }
   const char *cast_type() const { return "json"; }
@@ -806,7 +806,7 @@ class Item_func_json_duality_object final : public Item_func_json_row_object {
   bool resolve_type(THD &thd) override;
   bool val_json(Json_wrapper *wr) override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool set_json_arrayagg_keys(THD &thd);
@@ -1090,7 +1090,7 @@ class Item_func_array_cast final : public Item_func {
   enum Functype functype() const override { return TYPECAST_FUNC; }
   bool returns_array() const override { return true; }
   bool val_json(Json_wrapper *wr) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   enum Item_result result_type() const override;
   bool resolve_type(THD &) override;
@@ -1163,7 +1163,7 @@ class Item_func_member_of : public Item_bool_func {
   bool gc_subst_analyzer(uchar **) override { return true; }
   optimize_type select_optimize(const THD &) override { return OPTIMIZE_KEY; }
   longlong val_int() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Item *key_item() const override { return args[1]; }
   enum_const_item_cache can_cache_json_arg(Item *arg) override {
@@ -1193,7 +1193,7 @@ class Item_func_json_value final : public Item_func {
   enum Item_result result_type() const override;
   bool resolve_type(THD &) override;
   bool fix_fields(THD &thd, Item **ref) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool eq_specific(const Item *item) const override;
   bool val_json(Json_wrapper *wr) override;

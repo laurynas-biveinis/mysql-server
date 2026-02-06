@@ -1957,7 +1957,7 @@ static const char *trim_func_name(Item_func_trim::TRIM_MODE mode) {
   return nullptr;
 }
 
-void Item_func_trim::print(const THD *thd, String *str,
+void Item_func_trim::print(const THD &thd, String *str,
                            enum_query_type query_type) const {
   str->append(trim_func_name(m_trim_mode));
   str->append('(');
@@ -2395,7 +2395,7 @@ String *Item_func_format::val_str_ascii(String *str) {
   return str;
 }
 
-void Item_func_format::print(const THD *thd, String *str,
+void Item_func_format::print(const THD &thd, String *str,
                              enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("format("));
   args[0]->print(thd, str, query_type);
@@ -2529,7 +2529,7 @@ String *Item_func_make_set::val_str(String *str) {
   return &tmp_str;
 }
 
-void Item_func_make_set::print(const THD *thd, String *str,
+void Item_func_make_set::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("make_set("));
   args[0]->print(thd, str, query_type);
@@ -3118,7 +3118,7 @@ bool Item_func_conv_charset::eq_specific(const Item *item) const {
   return collation.collation == item_func_cc->collation.collation;
 }
 
-void Item_func_conv_charset::print(const THD *thd, String *str,
+void Item_func_conv_charset::print(const THD &thd, String *str,
                                    enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("convert("));
   args[0]->print(thd, str, query_type);
@@ -3189,7 +3189,7 @@ bool Item_func_set_collation::eq(const Item *item) const {
          args[0]->eq(item_func_sc->args[0]);
 }
 
-void Item_func_set_collation::print(const THD *thd, String *str,
+void Item_func_set_collation::print(const THD &thd, String *str,
                                     enum_query_type query_type) const {
   str->append('(');
   args[0]->print(thd, str, query_type);
@@ -3236,7 +3236,7 @@ bool Item_func_weight_string::do_itemize(Parse_context *pc, Item **res) {
   return super::do_itemize(pc, res);
 }
 
-void Item_func_weight_string::print(const THD *thd, String *str,
+void Item_func_weight_string::print(const THD &thd, String *str,
                                     enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3457,7 +3457,7 @@ err:
   char buf[256];
   String err(buf, sizeof(buf), system_charset_info);
   err.length(0);
-  args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
+  args[0]->print(*current_thd, &err, QT_NO_DATA_EXPANSION);
   push_warning_printf(*current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
                       ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
@@ -3504,7 +3504,7 @@ bool Item_typecast_char::eq_specific(const Item *item) const {
   return true;
 }
 
-void Item_typecast_char::print(const THD *thd, String *str,
+void Item_typecast_char::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);

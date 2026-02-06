@@ -167,7 +167,7 @@ class Explain {
     Lazy_condition(Item *condition_arg) : condition(condition_arg) {}
     bool eval(String *ret) override {
       ret->length(0);
-      if (condition) condition->print(current_thd, ret, cond_print_flags);
+      if (condition) condition->print(*current_thd, ret, cond_print_flags);
       return false;
     }
   };
@@ -998,7 +998,7 @@ bool Explain_table_base::explain_extra_common(int range_scan_type, uint keyno) {
       table->file->pushed_idx_cond) {
     StringBuffer<160> buff(cs);
     if (fmt->is_hierarchical() && can_print_clauses()) {
-      table->file->pushed_idx_cond->print(explain_thd, &buff, cond_print_flags);
+      table->file->pushed_idx_cond->print(*explain_thd, &buff, cond_print_flags);
     }
     if (push_extra(ET_USING_INDEX_CONDITION, buff))
       return true; /* purecov: inspected */
@@ -1083,7 +1083,7 @@ bool Explain_table_base::explain_extra_common(int range_scan_type, uint keyno) {
     if (pushed_cond) {
       StringBuffer<64> buff(cs);
       if (can_print_clauses())
-        pushed_cond->print(explain_thd, &buff, cond_print_flags);
+        pushed_cond->print(*explain_thd, &buff, cond_print_flags);
       if (push_extra(ET_USING_PUSHED_CONDITION, buff)) return true;
     }
     if (((range_scan_type >= 0 && is_reverse_sorted_range(range_scan_path)) ||
@@ -1999,7 +1999,7 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
     if (!other && !is_explain_into) {
       StringBuffer<1024> str;
       query_thd->lex->unit->print(
-          explain_thd, &str,
+          *explain_thd, &str,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                           QT_NO_DATA_EXPANSION));
       str.append('\0');
@@ -2212,10 +2212,10 @@ void print_query_for_explain(const THD *query_thd, Query_expression *unit,
       eqt = enum_query_type(eqt | QT_NO_DATA_EXPANSION);
 
     if (unit != nullptr) {
-      unit->print(query_thd, str, eqt);
+      unit->print(*query_thd, str, eqt);
     } else if (query_thd->query_plan.get_command() == SQLCOM_INSERT ||
                query_thd->query_plan.get_command() == SQLCOM_REPLACE) {
-      query_thd->lex->query_block->print(query_thd, str, eqt);
+      query_thd->lex->query_block->print(*query_thd, str, eqt);
     }
   }
 }

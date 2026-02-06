@@ -183,7 +183,7 @@ void PT_hint::print_warn(THD &thd, uint err_code,
   /* ER_WARN_UNKNOWN_QB_NAME with two arguments */
   if (err_code == ER_WARN_UNKNOWN_QB_NAME) {
     String qb_name_str;
-    append_identifier(&thd, &qb_name_str, qb_name_arg->str, qb_name_arg->length);
+    append_identifier(thd, &qb_name_str, qb_name_arg->str, qb_name_arg->length);
     push_warning_printf(thd, Sql_condition::SL_WARNING, err_code,
                         ER_THD(thd, ER_WARN_UNKNOWN_QB_NAME),
                         qb_name_str.c_ptr_safe(), str.c_ptr_safe());
@@ -195,18 +195,18 @@ void PT_hint::print_warn(THD &thd, uint err_code,
 
   /* Append table name */
   if (table_name_arg && table_name_arg->length > 0)
-    append_identifier(&thd, &str, table_name_arg->str, table_name_arg->length);
+    append_identifier(thd, &str, table_name_arg->str, table_name_arg->length);
 
   /* Append QB name */
   if (qb_name_arg && qb_name_arg->length > 0) {
     str.append(STRING_WITH_LEN("@"));
-    append_identifier(&thd, &str, qb_name_arg->str, qb_name_arg->length);
+    append_identifier(thd, &str, qb_name_arg->str, qb_name_arg->length);
   }
 
   /* Append key name */
   if (key_name_arg && key_name_arg->length > 0) {
     str.append(' ');
-    append_identifier(&thd, &str, key_name_arg->str, key_name_arg->length);
+    append_identifier(thd, &str, key_name_arg->str, key_name_arg->length);
   }
 
   /* Append additional hint arguments if they exist */
@@ -404,7 +404,7 @@ void PT_key_level_hint::append_args(const THD &thd, String *str) const {
     for (uint i = 0; i < key_list.size(); i++) {
       const auto *key_name = &key_list.at(i);
       str->append(STRING_WITH_LEN(" "));
-      append_identifier(&thd, str, key_name->str, key_name->length);
+      append_identifier(thd, str, key_name->str, key_name->length);
       if (i < key_list.size() - 1) {
         str->append(STRING_WITH_LEN(","));
       }

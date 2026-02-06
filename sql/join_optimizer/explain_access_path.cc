@@ -1131,7 +1131,7 @@ class ColumnNameCollector {
     String column_name;
     const ulonglong save_bits = current_thd->variables.option_bits;
     current_thd->variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
-    field_item->print(current_thd, &column_name, QT_ORDINARY);
+    field_item->print(*current_thd, &column_name, QT_ORDINARY);
     current_thd->variables.option_bits = save_bits;
     m_column_names.insert(to_string(column_name));
     return false;

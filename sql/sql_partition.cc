@@ -1735,7 +1735,7 @@ static bool append_field_list(THD &thd, String *str, List<char> field_list) {
   thd.variables.option_bits &= ~OPTION_QUOTE_SHOW_CREATE;
   while (i < num_fields) {
     const char *field_str = part_it++;
-    append_identifier(&thd, str, field_str, strlen(field_str));
+    append_identifier(thd, str, field_str, strlen(field_str));
     if (i != (num_fields - 1)) {
       if (str->append(',')) {
         thd.variables.option_bits = save_options;
@@ -1764,7 +1764,7 @@ static int add_part_field_list(File fptr, List<char> field_list) {
 
 static int add_ident_string(File fptr, const char *name) {
   String name_string("", 0, system_charset_info);
-  append_identifier(current_thd, &name_string, name, strlen(name));
+  append_identifier(*current_thd, &name_string, name, strlen(name));
   return add_string_object(fptr, &name_string);
 }
 
@@ -2369,7 +2369,7 @@ char *generate_partition_syntax(partition_info *part_info, uint *buf_length,
       // No point in including schema and table name for identifiers
       // since any columns must be in this table.
       part_info->part_expr->print(
-          current_thd, &tmp,
+          *current_thd, &tmp,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
       err += add_string_len(fptr, tmp.ptr(), tmp.length());
     } else {
@@ -2409,7 +2409,7 @@ char *generate_partition_syntax(partition_info *part_info, uint *buf_length,
         // No point in including schema and table name for identifiers
         // since any columns must be in this table.
         part_info->subpart_expr->print(
-            current_thd, &tmp,
+            *current_thd, &tmp,
             enum_query_type(QT_TO_SYSTEM_CHARSET | QT_NO_DB | QT_NO_TABLE));
         err += add_string_len(fptr, tmp.ptr(), tmp.length());
       } else {

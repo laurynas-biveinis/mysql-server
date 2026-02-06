@@ -930,9 +930,9 @@ bool roles_rename_authid(THD &thd, TABLE *edge_table, TABLE *defaults_table,
 
   if (ret) {
     String warning;
-    append_identifier(&thd, &warning, user_from->user.str,
+    append_identifier(thd, &warning, user_from->user.str,
                       user_from->user.length);
-    append_identifier(&thd, &warning, user_from->host.str,
+    append_identifier(thd, &warning, user_from->host.str,
                       user_from->host.length);
     LogErr(WARNING_LEVEL, ER_SQL_AUTHOR_DEFAULT_ROLES_FAIL, warning.c_ptr());
     ret = false;
@@ -1043,7 +1043,7 @@ void make_database_privilege_statement(THD &thd, ACL_USER *role,
         }
       }
       db.append(STRING_WITH_LEN(" ON "));
-      append_identifier(&thd, &db, db_name.c_str(), db_name.length());
+      append_identifier(thd, &db, db_name.c_str(), db_name.length());
       db.append(STRING_WITH_LEN(".* TO "));
       append_auth_id(thd, role, &db);
       if (want_access & GRANT_ACL)
@@ -1085,7 +1085,7 @@ void make_database_privilege_statement(THD &thd, ACL_USER *role,
         }
 
         db.append(STRING_WITH_LEN(" ON "));
-        append_identifier(&thd, &db, rl_itr.first.c_str(),
+        append_identifier(thd, &db, rl_itr.first.c_str(),
                           rl_itr.first.length());
         db.append(STRING_WITH_LEN(".* FROM "));
         append_auth_id(thd, acl_user, &db);
@@ -1362,7 +1362,7 @@ void make_table_privilege_statement(THD &thd, ACL_USER *role,
                   global.append(STRING_WITH_LEN(" ("));
                 } else
                   global.append(STRING_WITH_LEN(", "));
-                append_identifier(&thd, &global, col_it->first.c_str(),
+                append_identifier(thd, &global, col_it->first.c_str(),
                                   col_it->first.length());
               }
             }
@@ -1410,10 +1410,10 @@ void get_sp_access_map(
       Access_bitmask proc_access = grant_proc->privs;
       if (proc_access != 0) {
         String key;
-        append_identifier(current_thd, &key, grant_proc->db,
+        append_identifier(*current_thd, &key, grant_proc->db,
                           strlen(grant_proc->db));
         key.append(".");
-        append_identifier(current_thd, &key, grant_proc->tname,
+        append_identifier(*current_thd, &key, grant_proc->tname,
                           strlen(grant_proc->tname));
         (*sp_map)[std::string(key.c_ptr())] |= proc_access;
       }
@@ -1445,11 +1445,10 @@ void get_table_access_map(ACL_USER *acl_user, Table_access_map *table_map) {
       Access_bitmask table_access = grant_table->privs;
       if ((table_access | grant_table->cols) != 0) {
         String q_name;
-        const THD *thd = table_map->get_thd();
-        append_identifier(thd, &q_name, grant_table->db,
+        append_identifier(*current_thd, &q_name, grant_table->db,
                           strlen(grant_table->db));
         q_name.append(".");
-        append_identifier(thd, &q_name, grant_table->tname,
+        append_identifier(*current_thd, &q_name, grant_table->tname,
                           strlen(grant_table->tname));
         Grant_table_aggregate agg = (*table_map)[std::string(q_name.c_ptr())];
         // cols is an ACL of all privileges found as column privileges in the
@@ -6344,10 +6343,10 @@ void func_current_role(const THD &thd, String *active_role) {
     } else {
       first = false;
     }
-    append_identifier(&thd, active_role, rid.first.user().c_str(),
+    append_identifier(thd, active_role, rid.first.user().c_str(),
                       rid.first.user().length());
     active_role->append("@");
-    append_identifier(&thd, active_role, rid.first.host().c_str(),
+    append_identifier(thd, active_role, rid.first.host().c_str(),
                       rid.first.host().length());
   }
   return;

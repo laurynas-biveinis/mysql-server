@@ -303,7 +303,7 @@ class PT_common_table_expr : public Parse_tree_node {
   bool is(const Common_table_expr *other) const {
     return other == &m_postparse;
   }
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
   bool do_contextualize(Parse_context *pc) override;
 
  protected:
@@ -396,7 +396,7 @@ class PT_with_clause : public Parse_tree_node {
   void leave_parsing_definition(const Table_ref *old) {
     m_most_inner_in_parsing = old;
   }
-  void print(const THD *thd, String *str, enum_query_type query_type);
+  void print(const THD &thd, String *str, enum_query_type query_type);
 
  protected:
   void add_json_info(Json_object *obj) override {

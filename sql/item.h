@@ -2501,7 +2501,7 @@ class Item : public Parse_tree_node {
     query and why they should be generated from the Item-tree, @see
     mysql_register_view().
   */
-  virtual void print(const THD *, String *str, enum_query_type) const {
+  virtual void print(const THD &, String *str, enum_query_type) const {
     str->append(full_name());
   }
 
@@ -2515,7 +2515,7 @@ class Item : public Parse_tree_node {
   */
   virtual uint64_t hash() { return 0; }
 
-  void print_item_w_name(const THD *thd, String *,
+  void print_item_w_name(const THD &thd, String *,
                          enum_query_type query_type) const;
   /**
      Prints the item when it's part of ORDER BY and GROUP BY.
@@ -2525,7 +2525,7 @@ class Item : public Parse_tree_node {
      @param  used_alias     The alias with which this item was referenced, or
                             nullptr if it was not referenced with an alias.
   */
-  void print_for_order(const THD *thd, String *str, enum_query_type query_type,
+  void print_for_order(const THD &thd, String *str, enum_query_type query_type,
                        const char *used_alias) const;
 
   /**
@@ -4053,7 +4053,7 @@ class Item_splocal final : public Item_sp_variable,
   const Item *this_item() const override;
   Item **this_item_addr(THD &thd, Item **) override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   uint64_t hash() override;
@@ -4098,7 +4098,7 @@ class Item_case_expr final : public Item_sp_variable {
     Item_case_expr can not occur in views, so here it is only for debug
     purposes.
   */
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   uint64_t hash() override;
@@ -4143,7 +4143,7 @@ class Item_name_const final : public Item {
   bool val_time(Time_val *time) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
   bool is_null() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   uint64_t hash() override;
@@ -4359,7 +4359,7 @@ class Item_ident : public Item {
   bool aggregate_check_group(uchar *arg) override;
   Bool3 local_column(const Query_block *sl) const override;
 
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     print(thd, str, query_type, db_name, table_name);
   }
@@ -4389,7 +4389,7 @@ class Item_ident : public Item {
     @param       db_name_arg    String to output as a column database name.
     @param       table_name_arg String to output as a column table name.
   */
-  void print(const THD *thd, String *str, enum_query_type query_type,
+  void print(const THD &thd, String *str, enum_query_type query_type,
              const char *db_name_arg, const char *table_name_arg) const;
 
   uint64_t hash(const char *db_name_arg, const char *table_name_arg);
@@ -4680,7 +4680,7 @@ class Item_field : public Item_ident {
   bool fix_outer_field(THD &thd, Field **field, Item_ident **ref_field,
                        bool *complete);
   Item *update_value_transformer(uchar *select_arg) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   bool is_outer_field() const override {
     assert(fixed);
@@ -4869,7 +4869,7 @@ class Item_null : public Item_basic_constant {
   Item *clone_item() const override { return new Item_null(item_name); }
   bool is_null() override { return true; }
 
-  void print(const THD *, String *str,
+  void print(const THD &, String *str,
              enum_query_type query_type) const override {
     str->append(query_type == QT_NORMALIZED_FORMAT ? "?" : "NULL");
   }
@@ -5134,7 +5134,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
   void copy_param_actual_type(Item_param *from);
   void reset();
 
-  const String *query_val_str(const THD *thd, String *str) const;
+  const String *query_val_str(const THD &thd, String *str) const;
 
   bool convert_value();
 
@@ -5143,7 +5143,7 @@ class Item_param final : public Item, private Settable_routine_parameter {
     evaluated during preparation.
   */
   table_map used_tables() const override { return INNER_TABLE_BIT; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool is_null() override {
@@ -5313,7 +5313,7 @@ class Item_int : public Item_num {
     return get_datetime_from_int(dt, flags);
   }
   Item *clone_item() const override { return new Item_int(this); }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   Item_num *neg() override {
@@ -5416,7 +5416,7 @@ class Item_uint : public Item_int {
   Item *clone_item() const override {
     return new Item_uint(item_name, value, max_length);
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   Item_num *neg() override;
@@ -5458,7 +5458,7 @@ class Item_decimal : public Item_num {
   Item *clone_item() const override {
     return new Item_decimal(item_name, &decimal_value, decimals, max_length);
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   Item_num *neg() override {
@@ -5551,7 +5551,7 @@ class Item_float : public Item_num {
     value = -value;
     return this;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool eq(const Item *item) const override;
@@ -5565,7 +5565,7 @@ class Item_func_pi : public Item_float {
       : Item_float(pos, null_name_string, M_PI, 6, 8),
         func_name(NAME_STRING("pi()")) {}
 
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append(func_name);
   }
 };
@@ -5722,7 +5722,7 @@ class Item_string : public Item_basic_constant {
     max_length = static_cast<uint32>(str_value.numchars() *
                                      collation.collation->mbmaxlen);
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool check_partition_func_processor(uchar *) override { return false; }
@@ -5790,7 +5790,7 @@ class Item_static_string_func : public Item_string {
       : Item_string(pos, null_name_string, str, length, cs, dv),
         func_name(name_par) {}
 
-  void print(const THD *, String *str, enum_query_type) const override {
+  void print(const THD &, String *str, enum_query_type) const override {
     str->append(func_name);
   }
   uint64_t hash() override;
@@ -5898,7 +5898,7 @@ class Item_hex_string : public Item_basic_constant {
     return INT_RESULT;
   }
   Item_result cast_to_int_type() const override { return INT_RESULT; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool eq(const Item *item) const override;
@@ -6169,7 +6169,7 @@ class Item_ref : public Item_ident {
     return false;
   }
   bool clean_up_after_removal(uchar *arg) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   void cleanup() override;
@@ -6475,7 +6475,7 @@ class Item_ref_null_helper final : public Item_ref {
   bool val_time(Time_val *time) override;
   bool val_date(Date_val *date, my_time_flags_t flags) override;
   bool val_datetime(Datetime_val *dt, my_time_flags_t flags) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   Ref_Type ref_type() const override { return NULL_HELPER_REF; }
   /*
@@ -6527,7 +6527,7 @@ class Item_temporal_with_ref : public Item_int_with_ref {
       : Item_int_with_ref(field_type_arg, i, ref_arg, unsigned_arg) {
     decimals = decimals_arg;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
 
   bool val_date(Date_val *, my_time_flags_t) override {
@@ -6669,7 +6669,7 @@ class Item_default_value final : public Item_field {
   bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   void cleanup() override { Item::cleanup(); }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   table_map used_tables() const override { return 0; }
@@ -6750,7 +6750,7 @@ class Item_insert_value final : public Item_field {
   bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   void cleanup() override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   /*
@@ -6840,7 +6840,7 @@ class Item_trigger_field final : public Item_field,
   bool fix_fields(THD &, Item **) override;
   void bind_fields() override;
   bool check_column_privileges(uchar *arg) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   table_map used_tables() const override { return INNER_TABLE_BIT; }
   Field *get_tmp_table_field() override { return nullptr; }
@@ -6961,7 +6961,7 @@ class Item_cache : public Item_basic_constant {
   static Item_cache *get_cache(const Item *item);
   static Item_cache *get_cache(const Item *item, const Item_result type);
   table_map used_tables() const override { return used_table_map; }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   uint64_t hash() override;
   bool eq_def(const Field *field) {
@@ -7460,7 +7460,7 @@ class Item_json final : public Item_basic_constant {
             const Item_name_string &name);
   ~Item_json() override;
   enum Type type() const override { return JSON_ITEM; }
-  void print(const THD *, String *str, enum_query_type) const override;
+  void print(const THD &, String *str, enum_query_type) const override;
   uint64_t hash() override;
   bool val_json(Json_wrapper *result) override;
   Item_result result_type() const override { return STRING_RESULT; }

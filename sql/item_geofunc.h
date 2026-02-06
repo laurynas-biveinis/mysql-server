@@ -910,7 +910,7 @@ class Item_func_spatial_collection : public Item_geometry_func {
     for (unsigned int i = 0; i < arg_count; ++i) {
       if (args[i]->fixed && args[i]->data_type() != MYSQL_TYPE_GEOMETRY) {
         String str;
-        args[i]->print(&thd, &str, QT_NO_DATA_EXPANSION);
+        args[i]->print(thd, &str, QT_NO_DATA_EXPANSION);
         str.append('\0');
         my_error(ER_ILLEGAL_VALUE_FOR_TYPE, MYF(0), "non geometric", str.ptr());
         return true;
@@ -953,7 +953,7 @@ class Item_func_spatial_mbr_rel : public Item_bool_func2 {
   }
 
   const char *func_name() const override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -979,7 +979,7 @@ class Item_func_spatial_relation : public Item_bool_func2 {
     set_nullable(true);
     return false;
   }
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override {
     Item_func::print(thd, str, query_type);
   }
@@ -1779,7 +1779,7 @@ class Item_typecast_geometry : public Item_geometry_func {
   Item_typecast_geometry(const POS &pos, Item *a)
       : Item_geometry_func(pos, a) {}
   String *val_str(String *str) override;
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override = 0;
   const char *func_name() const override = 0;
   enum Functype functype() const override { return TYPECAST_FUNC; }
@@ -1809,7 +1809,7 @@ class Item_typecast_point : public Item_typecast_geometry {
  public:
   Item_typecast_point(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_point"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1823,7 +1823,7 @@ class Item_typecast_linestring : public Item_typecast_geometry {
  public:
   Item_typecast_linestring(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_linestring"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1837,7 +1837,7 @@ class Item_typecast_polygon : public Item_typecast_geometry {
  public:
   Item_typecast_polygon(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_polygon"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1851,7 +1851,7 @@ class Item_typecast_multipoint : public Item_typecast_geometry {
  public:
   Item_typecast_multipoint(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multipoint"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1865,7 +1865,7 @@ class Item_typecast_multilinestring : public Item_typecast_geometry {
  public:
   Item_typecast_multilinestring(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multilinestring"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1879,7 +1879,7 @@ class Item_typecast_multipolygon : public Item_typecast_geometry {
  public:
   Item_typecast_multipolygon(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override { return "cast_as_multipolygon"; }
   Field::geometry_type get_geometry_type() const override;
@@ -1894,7 +1894,7 @@ class Item_typecast_geometrycollection : public Item_typecast_geometry {
  public:
   Item_typecast_geometrycollection(const POS &pos, Item *a)
       : Item_typecast_geometry(pos, a) {}
-  void print(const THD *thd, String *str,
+  void print(const THD &thd, String *str,
              enum_query_type query_type) const override;
   const char *func_name() const override {
     return "cast_as_geometrycollection";

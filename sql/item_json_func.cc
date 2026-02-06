@@ -1542,7 +1542,7 @@ bool Item_typecast_json::val_json(Json_wrapper *wr) {
   return false;
 }
 
-void Item_typecast_json::print(const THD *thd, String *str,
+void Item_typecast_json::print(const THD &thd, String *str,
                                enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -2644,7 +2644,7 @@ bool Item_func_json_duality_object::val_json(Json_wrapper *wr) {
   return false;
 }
 
-void Item_func_json_duality_object::print(const THD *thd, String *str,
+void Item_func_json_duality_object::print(const THD &thd, String *str,
                                           enum_query_type query_type) const {
   str->append(func_name());
   str->append('(');
@@ -3744,7 +3744,7 @@ static void print_cast_type(Cast_target cast_type, const Item *item,
   assert(false); /* purecov: deadcode */
 }
 
-void Item_func_array_cast::print(const THD *thd, String *str,
+void Item_func_array_cast::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("cast("));
   args[0]->print(thd, str, query_type);
@@ -4015,7 +4015,7 @@ longlong Item_func_member_of::val_int() {
   return false;
 }
 
-void Item_func_member_of::print(const THD *thd, String *str,
+void Item_func_member_of::print(const THD &thd, String *str,
                                 enum_query_type query_type) const {
   args[0]->print(thd, str, query_type);
   str->append(STRING_WITH_LEN(" member of ("));
@@ -4497,7 +4497,7 @@ bool Item_func_json_value::fix_fields(THD &thd, Item **ref) {
   return false;
 }
 
-void Item_func_json_value::print(const THD *thd, String *str,
+void Item_func_json_value::print(const THD &thd, String *str,
                                  enum_query_type query_type) const {
   str->append(STRING_WITH_LEN("json_value("));
   args[0]->print(thd, str, query_type);
@@ -4506,10 +4506,10 @@ void Item_func_json_value::print(const THD *thd, String *str,
   str->append(STRING_WITH_LEN(" returning "));
   print_cast_type(m_cast_target, this, str);
   // ON EMPTY
-  print_on_empty_or_error(thd, str, query_type, /*on_empty=*/true, m_on_empty,
+  print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/true, m_on_empty,
                           args[2]);
   // ON ERROR
-  print_on_empty_or_error(thd, str, query_type, /*on_empty=*/false, m_on_error,
+  print_on_empty_or_error(&thd, str, query_type, /*on_empty=*/false, m_on_error,
                           args[3]);
   str->append(')');
 }

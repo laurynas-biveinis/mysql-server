@@ -478,7 +478,7 @@ class Query_term {
     @param ord the ORDER to be printed
     @param query_type controls how printing happens
   */
-  static void print_order(const THD *thd, String *str, ORDER *ord,
+  static void print_order(const THD &thd, String *str, ORDER *ord,
                           enum_query_type query_type);
 
   // The next set of members his contains all that is needed to implement ORDER
