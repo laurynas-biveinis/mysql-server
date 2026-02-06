@@ -64,7 +64,7 @@ Protocol_local::Protocol_local(THD &thd, Ed_connection *ed_connection)
       m_current_row(nullptr),
       m_current_column(nullptr),
       m_send_metadata(false),
-      m_thd(&thd) {}
+      m_thd(thd) {}
 
 /**
   A helper function to add the current row to the current result

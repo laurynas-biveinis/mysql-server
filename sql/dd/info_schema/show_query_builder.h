@@ -249,7 +249,7 @@ class Select_lex_builder {
   const POS *m_pos;
 
   // Current thread
-  THD *m_thd;
+  THD &m_thd;
 
   // List of select_items for the query.
   PT_select_item_list *m_select_item_list;

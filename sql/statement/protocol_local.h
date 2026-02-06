@@ -196,7 +196,7 @@ class Protocol_local final : public Protocol {
   Ed_column *m_current_column;
   Ed_row *m_fields;
   bool m_send_metadata;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 #endif

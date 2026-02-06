@@ -5895,7 +5895,7 @@ class PT_jdv_name_value : public Parse_tree_node {
 class PT_jdv_name_value_list : public Parse_tree_node {
   typedef Parse_tree_node super;
 
-  THD *m_thd{nullptr};
+  THD &m_thd;
   PT_item_list *m_name_value_list{nullptr};
   Mem_root_array<LEX_STRING> m_name_list;
   Mem_root_array<uint> m_jdv_col_tags_list;
@@ -5903,19 +5903,19 @@ class PT_jdv_name_value_list : public Parse_tree_node {
  public:
   explicit PT_jdv_name_value_list(const POS &pos, THD &thd)
       : super(pos),
-        m_thd(&thd),
+        m_thd(thd),
         m_name_list(thd.mem_root),
         m_jdv_col_tags_list(thd.mem_root) {}
 
   bool push_back(PT_jdv_name_value *jdv_name_value) {
     if (m_name_value_list == nullptr) {
-      m_name_value_list = new (m_thd->mem_root) PT_item_list(m_pos);
+      m_name_value_list = new (m_thd.mem_root) PT_item_list(m_pos);
       if (m_name_value_list == nullptr) return true;
     }
 
-    Item_string *name = new (m_thd->mem_root)
+    Item_string *name = new (m_thd.mem_root)
         Item_string(jdv_name_value->name().str, jdv_name_value->name().length,
-                    m_thd->charset());
+                    m_thd.charset());
     if (name == nullptr) return true;
 
     return (m_name_value_list->push_back(name) ||

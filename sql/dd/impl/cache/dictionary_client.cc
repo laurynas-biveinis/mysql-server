@@ -622,16 +622,16 @@ void Dictionary_client::Auto_releaser::dump() const {
 
 class Timestamp_timezone_guard {
  public:
-  Timestamp_timezone_guard(THD &thd) : m_thd(&thd) {
-    m_tz = m_thd->variables.time_zone;
-    m_thd->variables.time_zone = my_tz_OFFSET0;
+  Timestamp_timezone_guard(THD &thd) : m_thd(thd) {
+    m_tz = m_thd.variables.time_zone;
+    m_thd.variables.time_zone = my_tz_OFFSET0;
   }
 
-  ~Timestamp_timezone_guard() { m_thd->variables.time_zone = m_tz; }
+  ~Timestamp_timezone_guard() { m_thd.variables.time_zone = m_tz; }
 
  private:
   ::Time_zone *m_tz;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 // Get a dictionary object.
