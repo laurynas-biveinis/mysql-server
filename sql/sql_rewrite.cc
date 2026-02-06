@@ -487,7 +487,7 @@ void mysql_rewrite_query_for_binlog(THD &thd) {
 }
 
 I_rewriter::I_rewriter(THD &thd, Consumer_type type)
-    : m_thd(&thd), m_consumer_type(type) {}
+    : m_thd(thd), m_consumer_type(type) {}
 
 I_rewriter::~I_rewriter() = default;
 /**
@@ -517,7 +517,7 @@ Rewriter_user::Rewriter_user(THD &thd, Consumer_type type)
                          Must be called through derived classes rewrite().
 */
 bool Rewriter_user::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   rewrite_users(lex, &rlb);
   rewrite_default_roles(lex, &rlb);
   rewrite_ssl_properties(lex, &rlb);
@@ -551,7 +551,7 @@ void Rewriter_user::rewrite_in_memory_user_application_user_metadata(
     String comment_text(lex->alter_user_comment_text.str,
                         lex->alter_user_comment_text.length,
                         system_charset_info);
-    append_query_string(m_thd, system_charset_info, &comment_text, str);
+    append_query_string(&m_thd, system_charset_info, &comment_text, str);
   }
 }
 
@@ -596,7 +596,7 @@ void Rewriter_user::append_auth_str(LEX_USER *user, String *str) const {
   String from_auth(user->first_factor_auth_info.auth.str,
                    user->first_factor_auth_info.auth.length,
                    system_charset_info);
-  append_query_string(m_thd, system_charset_info, &from_auth, str);
+  append_query_string(&m_thd, system_charset_info, &from_auth, str);
 }
 /**
   Append the SSL clause for users iff it is specified
@@ -765,13 +765,13 @@ void Rewriter_user::append_plugin_name(const LEX_USER *user,
     String from_plugin(user->first_factor_auth_info.plugin.str,
                        user->first_factor_auth_info.plugin.length,
                        system_charset_info);
-    append_query_string(m_thd, system_charset_info, &from_plugin, str);
+    append_query_string(&m_thd, system_charset_info, &from_plugin, str);
   } else {
     std::string default_plugin_name;
     authentication_policy::get_first_factor_default_plugin(default_plugin_name);
     String default_plugin(default_plugin_name.c_str(),
                           default_plugin_name.length(), system_charset_info);
-    append_query_string(m_thd, system_charset_info, &default_plugin, str);
+    append_query_string(&m_thd, system_charset_info, &default_plugin, str);
   }
 }
 
@@ -787,7 +787,7 @@ void Rewriter_user::append_mfa_plugin_name(const LEX_MFA *user,
     str->append(STRING_WITH_LEN(" WITH "));
     String from_plugin(user->plugin.str, user->plugin.length,
                        system_charset_info);
-    append_query_string(m_thd, system_charset_info, &from_plugin, str);
+    append_query_string(&m_thd, system_charset_info, &from_plugin, str);
   }
 }
 
@@ -806,7 +806,7 @@ void Rewriter_user::append_mfa_auth_str(const LEX_MFA *user,
   } else if (user->auth.length > 0) {
     str->append(STRING_WITH_LEN(" AS "));
     String auth_str(user->auth.str, user->auth.length, system_charset_info);
-    append_query_string(m_thd, system_charset_info, &auth_str, str);
+    append_query_string(&m_thd, system_charset_info, &auth_str, str);
   }
 }
 /**
@@ -853,7 +853,7 @@ void Rewriter_user::rewrite_users(LEX *lex, String *str) const {
   LEX_USER *user_name, *tmp_user_name;
   List_iterator<LEX_USER> user_list(lex->users_list);
   while ((tmp_user_name = user_list++)) {
-    if ((user_name = get_current_user(*m_thd, tmp_user_name))) {
+    if ((user_name = get_current_user(m_thd, tmp_user_name))) {
       append_user_auth_info(user_name, comma, str);
       comma = true;
     }
@@ -892,7 +892,7 @@ Rewriter_create_user::Rewriter_create_user(THD &thd, Consumer_type type)
   @retval        true    The query was rewritten.
 */
 bool Rewriter_create_user::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   rlb.append("CREATE USER ");
 
   if (lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS)
@@ -914,7 +914,7 @@ bool Rewriter_create_user::rewrite(String &rlb) const {
 */
 void Rewriter_create_user::append_user_auth_info(LEX_USER *user, bool comma,
                                                  String *str) const {
-  append_auth_id(*m_thd, user, comma, str);
+  append_auth_id(m_thd, user, comma, str);
   List_iterator<LEX_MFA> mfa_list(user->mfa_list);
   LEX_MFA *tmp_mfa;
   if (user->with_initial_auth) {
@@ -1000,7 +1000,7 @@ Rewriter_alter_user::Rewriter_alter_user(THD &thd, Consumer_type type)
   @retval        true    The query was rewritten.
 */
 bool Rewriter_alter_user::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   rlb.append("ALTER USER ");
 
   if (lex->drop_if_exists) rlb.append("IF EXISTS ");
@@ -1021,7 +1021,7 @@ bool Rewriter_alter_user::rewrite(String &rlb) const {
 */
 void Rewriter_alter_user::append_user_auth_info(LEX_USER *user, bool comma,
                                                 String *str) const {
-  append_auth_id(*m_thd, user, comma, str);
+  append_auth_id(m_thd, user, comma, str);
   if (user->first_factor_auth_info.uses_identified_by_clause ||
       user->first_factor_auth_info.uses_identified_with_clause ||
       user->first_factor_auth_info.uses_authentication_string_clause) {
@@ -1188,7 +1188,7 @@ void Rewriter_show_create_user::append_auth_str(LEX_USER *user,
       }
     }
   }
-  append_query_string(m_thd, system_charset_info, &from_auth, str);
+  append_query_string(&m_thd, system_charset_info, &from_auth, str);
 }
 /**
   Append the PASSWORD HISTORY clause for users
@@ -1220,7 +1220,7 @@ void Rewriter_show_create_user::rewrite_password_reuse(const LEX *lex,
 void Rewriter_show_create_user::append_user_auth_info(LEX_USER *user,
                                                       bool comma,
                                                       String *str) const {
-  append_auth_id_identifier(*m_thd, user, comma, str);
+  append_auth_id_identifier(m_thd, user, comma, str);
   List_iterator<LEX_MFA> mfa_list(user->mfa_list);
   LEX_MFA *tmp_mfa;
   bool is_passwordless = false;
@@ -1233,7 +1233,7 @@ void Rewriter_show_create_user::append_user_auth_info(LEX_USER *user,
       str->append(STRING_WITH_LEN(" INITIAL AUTHENTICATION"));
     }
   }
-  assert(m_thd->lex->contains_plaintext_password == false);
+  assert(m_thd.lex->contains_plaintext_password == false);
   str->append(STRING_WITH_LEN(" IDENTIFIED"));
   append_plugin_name(user, str);
   if (user->first_factor_auth_info.auth.length > 0) {
@@ -1250,12 +1250,12 @@ void Rewriter_show_create_user::append_user_auth_info(LEX_USER *user,
       str->append(STRING_WITH_LEN(" AND IDENTIFIED WITH "));
       String plugin_str(tmp_mfa->plugin.str, tmp_mfa->plugin.length,
                         system_charset_info);
-      append_query_string(m_thd, system_charset_info, &plugin_str, str);
+      append_query_string(&m_thd, system_charset_info, &plugin_str, str);
       if (tmp_mfa->auth.length > 0) {
         str->append(STRING_WITH_LEN(" AS "));
         String auth_str(tmp_mfa->auth.str, tmp_mfa->auth.length,
                         system_charset_info);
-        append_query_string(m_thd, system_charset_info, &auth_str, str);
+        append_query_string(&m_thd, system_charset_info, &auth_str, str);
       }
     }
   }
@@ -1274,7 +1274,7 @@ Rewriter_set::Rewriter_set(THD &thd, Consumer_type type)
 */
 bool Rewriter_set::rewrite(String &rlb) const {
   String local_rlb;
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   List_iterator_fast<set_var_base> it(lex->var_list);
   set_var_base *var;
   bool comma = false;
@@ -1283,7 +1283,7 @@ bool Rewriter_set::rewrite(String &rlb) const {
 
   while ((var = it++)) {
     comma_maybe(&local_rlb, &comma);
-    if (var->print(*m_thd, &local_rlb) == false) {
+    if (var->print(m_thd, &local_rlb) == false) {
       return false;
     }
   }
@@ -1338,13 +1338,13 @@ bool Rewriter_set_password::rewrite(String &rlb) const {
       ALTER USER '<user>'@'<host>' IDENTIFIED WITH '<plugin>' AS '<HASH>'
     */
     rlb.append(STRING_WITH_LEN("ALTER USER "));
-    append_query_string(m_thd, system_charset_info, &current_user, &rlb);
+    append_query_string(&m_thd, system_charset_info, &current_user, &rlb);
     rlb.append(STRING_WITH_LEN("@"));
-    append_query_string(m_thd, system_charset_info, &current_host, &rlb);
+    append_query_string(&m_thd, system_charset_info, &current_host, &rlb);
     rlb.append(STRING_WITH_LEN(" IDENTIFIED WITH '"));
     rlb.append(user->first_factor_auth_info.plugin.str);
     rlb.append(STRING_WITH_LEN("' AS "));
-    append_query_string(m_thd, system_charset_info, &auth_str, &rlb);
+    append_query_string(&m_thd, system_charset_info, &auth_str, &rlb);
     if (user->retain_current_password)
       rlb.append(STRING_WITH_LEN(" RETAIN CURRENT PASSWORD"));
     ret_val = true;
@@ -1369,7 +1369,7 @@ Rewriter_grant::Rewriter_grant(THD &thd, Consumer_type type,
   @retval        true    the query was rewritten
 */
 bool Rewriter_grant::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
 
   Table_ref *first_table = lex->query_block->get_table_list();
   bool proxy_grant = lex->type == TYPE_ENUM_PROXY;
@@ -1419,7 +1419,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
         while ((column = column_iter++)) {
           if (column->rights & priv) {
             comma_maybe(&cols, &comma_inner);
-            append_identifier(m_thd, &cols, column->column.ptr(),
+            append_identifier(&m_thd, &cols, column->column.ptr(),
                               column->column.length());
           }
         }
@@ -1472,16 +1472,16 @@ bool Rewriter_grant::rewrite(String &rlb) const {
   if (proxy_grant) {
     bool comma = false;
     tmp_user_name = user_list++;
-    user_name = get_current_user(*m_thd, tmp_user_name);
-    if (user_name) append_auth_id(*m_thd, user_name, comma, &rlb);
+    user_name = get_current_user(m_thd, tmp_user_name);
+    if (user_name) append_auth_id(m_thd, user_name, comma, &rlb);
   } else if (first_table) {
-    append_identifier(m_thd, &rlb, first_table->db, strlen(first_table->db));
+    append_identifier(&m_thd, &rlb, first_table->db, strlen(first_table->db));
     rlb.append(STRING_WITH_LEN("."));
-    append_identifier(m_thd, &rlb, first_table->table_name,
+    append_identifier(&m_thd, &rlb, first_table->table_name,
                       strlen(first_table->table_name));
   } else {
     if (lex->current_query_block()->db)
-      append_identifier(m_thd, &rlb, lex->current_query_block()->db,
+      append_identifier(&m_thd, &rlb, lex->current_query_block()->db,
                         strlen(lex->current_query_block()->db));
     else
       rlb.append("*");
@@ -1490,7 +1490,7 @@ bool Rewriter_grant::rewrite(String &rlb) const {
 
   rlb.append(STRING_WITH_LEN(" TO "));
 
-  append_authids(m_thd, user_list);
+  append_authids(&m_thd, user_list);
   if (lex->grant & GRANT_ACL) {
     rlb.append(STRING_WITH_LEN(" WITH GRANT OPTION"));
   }
@@ -1507,9 +1507,9 @@ bool Rewriter_grant::rewrite(String &rlb) const {
     if (grant_params->grant_as_provided ||
         (m_consumer_type == Consumer_type::BINLOG && grant_as &&
          grant_as->grant_as_used)) {
-      if ((user_name = get_current_user(*m_thd, grant_as->user))) {
+      if ((user_name = get_current_user(m_thd, grant_as->user))) {
         rlb.append(STRING_WITH_LEN(" AS "));
-        append_auth_id(*m_thd, user_name, false, &rlb);
+        append_auth_id(m_thd, user_name, false, &rlb);
         rlb.append(STRING_WITH_LEN(" WITH ROLE "));
         switch (grant_as->role_type) {
           case role_enum::ROLE_DEFAULT:
@@ -1520,12 +1520,12 @@ bool Rewriter_grant::rewrite(String &rlb) const {
             if (grant_as->role_list) {
               rlb.append(STRING_WITH_LEN(" EXCEPT "));
               List_iterator<LEX_USER> role_list(*grant_as->role_list);
-              append_authids(m_thd, role_list);
+              append_authids(&m_thd, role_list);
             }
             break;
           case role_enum::ROLE_NAME: {
             List_iterator<LEX_USER> role_list(*grant_as->role_list);
-            append_authids(m_thd, role_list);
+            append_authids(&m_thd, role_list);
           } break;
           case role_enum::ROLE_NONE:
             rlb.append(STRING_WITH_LEN("NONE"));
@@ -1554,7 +1554,7 @@ Rewriter_change_replication_source::Rewriter_change_replication_source(
   @retval        false   otherwise
 */
 bool Rewriter_change_replication_source::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   rlb.append(STRING_WITH_LEN("CHANGE REPLICATION SOURCE TO "));
   bool comma = false;
   comma = append_str(&rlb, comma, "SOURCE_BIND =", lex->mi.bind_addr);
@@ -1687,7 +1687,7 @@ Rewriter_replica_start::Rewriter_replica_start(THD &thd, Consumer_type type)
   @retval        true    The query was rewritten.
 */
 bool Rewriter_replica_start::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
 
   rlb.append(STRING_WITH_LEN("START REPLICA"));
 
@@ -1780,7 +1780,7 @@ void Rewriter_server_option::mysql_rewrite_server_options(const LEX *lex,
   @retval        false   otherwise
 */
 bool Rewriter_create_server::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
 
   if (!lex->server_options.get_password()) return false;
 
@@ -1809,7 +1809,7 @@ Rewriter_alter_server::Rewriter_alter_server(THD &thd, Consumer_type type)
   @retval        false   otherwise
 */
 bool Rewriter_alter_server::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
 
   if (!lex->server_options.get_password()) return false;
 
@@ -1834,7 +1834,7 @@ Rewriter_prepare::Rewriter_prepare(THD &thd, Consumer_type type)
   @retval        false   otherwise
 */
 bool Rewriter_prepare::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
 
   if (lex->prepared_stmt_code_is_varref) return false;
 
@@ -1856,8 +1856,8 @@ Rewriter_clone::Rewriter_clone(THD &thd, Consumer_type type)
   @retval        false   otherwise
 */
 bool Rewriter_clone::rewrite(String &rlb) const {
-  auto clone_cmd = dynamic_cast<Sql_cmd_clone *>(m_thd->lex->m_sql_cmd);
-  return (clone_cmd->rewrite(*m_thd, rlb));
+  auto clone_cmd = dynamic_cast<Sql_cmd_clone *>(m_thd.lex->m_sql_cmd);
+  return (clone_cmd->rewrite(m_thd, rlb));
 }
 
 Rewriter_start_group_replication::Rewriter_start_group_replication(
@@ -1872,7 +1872,7 @@ Rewriter_start_group_replication::Rewriter_start_group_replication(
   @retval true  the query is rewritten
 */
 bool Rewriter_start_group_replication::rewrite(String &rlb) const {
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   bool comma = false;
 
   rlb.append(STRING_WITH_LEN("START GROUP_REPLICATION"));
@@ -1915,9 +1915,9 @@ Rewriter_select_query::Rewriter_select_query(THD &thd, Consumer_type type)
   @retval true the query is rewritten
 */
 bool Rewriter_select_query::rewrite(String &rlb) const {
-  assert(m_thd->lex->export_result_to_object_storage());
-  assert(m_thd->query().length);
-  String original_query_str(m_thd->query().str, m_thd->query().length,
+  assert(m_thd.lex->export_result_to_object_storage());
+  assert(m_thd.query().length);
+  String original_query_str(m_thd.query().str, m_thd.query().length,
                             system_charset_info);
   redact_external_metadata(original_query_str, rlb);
   return true;
@@ -1935,7 +1935,7 @@ Rewriter_create_procedure::Rewriter_create_procedure(THD &thd,
   @retval true the query is rewritten
 */
 bool Rewriter_create_procedure::rewrite(String &rlb) const {
-  String original_query_str(m_thd->query().str, m_thd->query().length,
+  String original_query_str(m_thd.query().str, m_thd.query().length,
                             system_charset_info);
   redact_external_metadata(original_query_str, rlb);
   return true;
@@ -1952,7 +1952,7 @@ Rewriter_create_table::Rewriter_create_table(THD &thd, Consumer_type type)
   @retval true the query is rewritten
 */
 bool Rewriter_create_table::rewrite(String &rlb) const {
-  String original_query_str(m_thd->query().str, m_thd->query().length,
+  String original_query_str(m_thd.query().str, m_thd.query().length,
                             system_charset_info);
   redact_external_metadata(original_query_str, rlb);
   return true;
@@ -1978,7 +1978,7 @@ Rewriter_create_external_table::Rewriter_create_external_table(
 */
 bool Rewriter_create_external_table::rewrite(String &rlb) const {
   DBUG_TRACE;
-  auto &thd = *m_thd;
+  auto &thd = m_thd;
   LEX *lex = thd.lex;
 
   // Ensure we have a valid create_info
@@ -2083,7 +2083,7 @@ Rewriter_alter_table::Rewriter_alter_table(THD &thd, Consumer_type type)
   @retval true the query is rewritten
 */
 bool Rewriter_alter_table::rewrite(String &rlb) const {
-  String original_query_str(m_thd->query().str, m_thd->query().length,
+  String original_query_str(m_thd.query().str, m_thd.query().length,
                             system_charset_info);
   redact_external_metadata(original_query_str, rlb);
   return true;

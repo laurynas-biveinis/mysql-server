@@ -142,7 +142,7 @@ class I_rewriter {
   virtual bool rewrite(String &rlb) const = 0;
 
  protected:
-  THD *const m_thd;
+  THD &m_thd;
   Consumer_type m_consumer_type;
 };
 /**
