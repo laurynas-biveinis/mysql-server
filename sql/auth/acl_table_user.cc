@@ -462,7 +462,7 @@ Acl_table_user_writer_status::Acl_table_user_writer_status()
   methods
 */
 Acl_table_user_writer::Acl_table_user_writer(
-    THD *thd, TABLE *table, LEX_USER *combo, Access_bitmask rights,
+    THD &thd, TABLE *table, LEX_USER *combo, Access_bitmask rights,
     bool revoke_grant, bool can_create_user,
     Pod_user_what_to_update what_to_update,
     Restrictions *restrictions = nullptr, I_multi_factor_auth *mfa = nullptr)
@@ -497,12 +497,12 @@ Acl_table_user_writer_status Acl_table_user_writer::driver() {
   bool builtin_plugin = false;
   const bool update_password = (m_what_to_update.m_what & PLUGIN_ATTR);
   Table_op_error_code error;
-  LEX *lex = m_thd->lex;
+  LEX *lex = m_thd.lex;
   Acl_table_user_writer_status return_value;
   Acl_table_user_writer_status err_return_value;
 
   DBUG_TRACE;
-  assert(assert_acl_cache_write_lock(*m_thd));
+  assert(assert_acl_cache_write_lock(m_thd));
 
   /* Setup the table for writing */
   if (setup_table(error, builtin_plugin)) {
@@ -585,7 +585,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
     case Acl_table_operation::OP_INSERT:
     case Acl_table_operation::OP_UPDATE: {
       uchar user_key[MAX_KEY_LENGTH];
-      Acl_table_intact table_intact(*m_thd);
+      Acl_table_intact table_intact(m_thd);
       LEX_CSTRING old_plugin;
       error = consts::CRITICAL_ERROR;
       builtin_plugin = false;
@@ -620,7 +620,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
         */
         if (m_revoke_grant) {
           const bool ret = report_missing_user_grant_message(
-              *m_thd, false, m_combo->user.str, m_combo->host.str, nullptr,
+              m_thd, false, m_combo->user.str, m_combo->host.str, nullptr,
               ER_NONEXISTING_GRANT);
           /*
             Return 1 as an indication that expected error occurred during
@@ -630,7 +630,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
           return ret;
         }
 
-        if (m_thd->lex->sql_command == SQLCOM_ALTER_USER) {
+        if (m_thd.lex->sql_command == SQLCOM_ALTER_USER) {
           /* Entry should have existsed since this is ALTER USER */
           error = 1;
           return true;
@@ -657,7 +657,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
           error = 1;
           return true;
         }
-        if (m_thd->lex->sql_command == SQLCOM_GRANT) {
+        if (m_thd.lex->sql_command == SQLCOM_GRANT) {
           my_error(ER_PASSWORD_NO_MATCH, MYF(0), m_combo->user.str,
                    m_combo->host.str);
           error = 1;
@@ -686,7 +686,7 @@ bool Acl_table_user_writer::setup_table(int &error, bool &builtin_plugin) {
         /* 1. resolve plugins in the LEX_USER struct if needed */
         /* Get old plugin value from storage. */
         old_plugin.str = get_field(
-            m_thd->mem_root, m_table->field[m_table_schema->plugin_idx()]);
+            m_thd.mem_root, m_table->field[m_table_schema->plugin_idx()]);
 
         if (old_plugin.str == nullptr || *old_plugin.str == '\0') {
           my_error(ER_PASSWORD_NO_MATCH, MYF(0));
@@ -819,7 +819,7 @@ bool Acl_table_user_writer::update_authentication_info(
           00:00:00.
         */
         return_value.password_change_timestamp =
-            m_thd->query_start_timeval_trunc(0);
+            m_thd.query_start_timeval_trunc(0);
         m_table->field[m_table_schema->password_last_changed_idx()]
             ->store_timestamp(&return_value.password_change_timestamp);
         m_table->field[m_table_schema->password_last_changed_idx()]
@@ -897,7 +897,7 @@ bool Acl_table_user_writer::update_privileges(
 */
 bool Acl_table_user_writer::update_ssl_properties() {
   if (m_what_to_update.m_what & SSL_ATTR) {
-    LEX *lex = m_thd->lex;
+    LEX *lex = m_thd.lex;
     if (m_table->s->fields >= m_table_schema->x509_subject_idx()) {
       switch (lex->ssl_type) {
         case SSL_TYPE_ANY: {
@@ -974,7 +974,7 @@ bool Acl_table_user_writer::update_ssl_properties() {
 */
 bool Acl_table_user_writer::update_user_resources() {
   if (m_what_to_update.m_what & RESOURCE_ATTR) {
-    const USER_RESOURCES mqh = m_thd->lex->mqh;
+    const USER_RESOURCES mqh = m_thd.lex->mqh;
     if (mqh.specified_limits & USER_RESOURCES::QUERIES_PER_HOUR)
       m_table->field[m_table_schema->max_questions_idx()]->store(
           (longlong)mqh.questions, true);
@@ -989,8 +989,8 @@ bool Acl_table_user_writer::update_user_resources() {
       m_table->field[m_table_schema->max_user_connections_idx()]->store(
           (longlong)mqh.user_conn, true);
   }
-  mqh_used = mqh_used || m_thd->lex->mqh.questions || m_thd->lex->mqh.updates ||
-             m_thd->lex->mqh.conn_per_hour;
+  mqh_used = mqh_used || m_thd.lex->mqh.questions || m_thd.lex->mqh.updates ||
+             m_thd.lex->mqh.conn_per_hour;
   return false;
 }
 
@@ -1183,7 +1183,7 @@ bool Acl_table_user_writer::update_user_attributes(
     if (m_table->s->fields >= m_table_schema->user_attributes_idx()) {
       Auth_id auth_id(m_combo->user, m_combo->host);
       Acl_user_attributes user_attributes(
-          m_thd->mem_root,
+          m_thd.mem_root,
           !(m_what_to_update.m_user_attributes & USER_ATTRIBUTE_RESTRICTIONS),
           auth_id, m_restrictions, m_mfa);
       if (m_operation == Acl_table_operation::OP_UPDATE &&
@@ -1324,7 +1324,7 @@ Access_bitmask Acl_table_user_writer::get_user_privileges() {
 */
 std::string Acl_table_user_writer::get_current_credentials() {
   const char *current_password =
-      get_field(m_thd->mem_root,
+      get_field(m_thd.mem_root,
                 m_table->field[m_table_schema->authentication_string_idx()]);
   std::string retval(current_password ? current_password : "",
                      current_password ? strlen(current_password) : 0);
@@ -1337,7 +1337,7 @@ std::string Acl_table_user_writer::get_current_credentials() {
   @param [in] thd    Handle to THD object. Must be non-null
   @param [in] table  mysql.user table handle. Must be non-null
 */
-Acl_table_user_reader::Acl_table_user_reader(THD *thd, TABLE *table)
+Acl_table_user_reader::Acl_table_user_reader(THD &thd, TABLE *table)
     : Acl_table(thd, table, acl_table::Acl_table_operation::OP_READ),
       m_restrictions(new Restrictions) {}
 
@@ -1376,7 +1376,7 @@ Acl_table_op_status Acl_table_user_reader::finish_operation(
 */
 bool Acl_table_user_reader::setup_table(bool &is_old_db_layout) {
   DBUG_TRACE;
-  m_iterator = init_table_iterator(*m_thd, m_table,
+  m_iterator = init_table_iterator(m_thd, m_table,
                                    /*ignore_not_found_rows=*/false,
                                    /*count_examined_rows=*/false);
   if (m_iterator == nullptr) return true;
@@ -1943,7 +1943,7 @@ void Acl_table_user_reader::add_row_to_acl_users(ACL_USER &user) {
                     &user.user_resource, user.access, user.plugin, auth,
                     second_auth, user.password_last_changed, password_life,
                     false, *m_restrictions, password_life.failed_login_attempts,
-                    password_life.password_lock_time, user.m_mfa, *m_thd);
+                    password_life.password_lock_time, user.m_mfa, m_thd);
 }
 
 /**
@@ -2079,7 +2079,7 @@ int replace_user_table(THD &thd, TABLE *table, LEX_USER *combo,
                        Restrictions *restrictions /*= nullptr*/,
                        I_multi_factor_auth *mfa /*= nullptr*/) {
   acl_table::Acl_table_user_writer user_table(
-      &thd, table, combo, rights, revoke_grant, can_create_user, what_to_update,
+      thd, table, combo, rights, revoke_grant, can_create_user, what_to_update,
       restrictions, mfa);
 
   auto *lex = thd.lex;
@@ -2166,7 +2166,7 @@ int replace_user_table(THD &thd, TABLE *table, LEX_USER *combo,
     @retval false All well.
 */
 bool read_user_table(THD &thd, TABLE *table) {
-  acl_table::Acl_table_user_reader acl_table_user_reader(&thd, table);
+  acl_table::Acl_table_user_reader acl_table_user_reader(thd, table);
   DBUG_TRACE;
 
   if (acl_table_user_reader.driver()) return true;
