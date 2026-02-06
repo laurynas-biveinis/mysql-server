@@ -590,19 +590,18 @@ class Thd_backup_and_restore {
     @param[in] new_thd       The thd to attach to.
    */
 
-  Thd_backup_and_restore(THD *backup_thd, THD *new_thd)
+  Thd_backup_and_restore(THD &backup_thd, THD &new_thd)
       : m_backup_thd(backup_thd),
         m_new_thd(new_thd),
-        m_new_thd_old_real_id(new_thd->real_id),
-        m_new_thd_old_thread_stack(new_thd->thread_stack) {
-    assert(m_backup_thd != nullptr && m_new_thd != nullptr);
+        m_new_thd_old_real_id(new_thd.real_id),
+        m_new_thd_old_thread_stack(new_thd.thread_stack) {
     // Reset the state of the current thd.
-    m_backup_thd->restore_globals();
+    m_backup_thd.restore_globals();
 
-    m_new_thd->thread_stack = m_backup_thd->thread_stack;
-    m_new_thd->store_globals();
+    m_new_thd.thread_stack = m_backup_thd.thread_stack;
+    m_new_thd.store_globals();
 #ifdef HAVE_PSI_THREAD_INTERFACE
-    PSI_THREAD_CALL(set_mem_cnt_THD)(m_new_thd, &m_backup_cnt_thd);
+    PSI_THREAD_CALL(set_mem_cnt_THD)(&m_new_thd, &m_backup_cnt_thd);
 #endif
   }
 
@@ -614,20 +613,20 @@ class Thd_backup_and_restore {
       Restore the global variables of the thd we previously attached to,
       to its original state. In other words, detach the m_new_thd.
     */
-    m_new_thd->restore_globals();
-    m_new_thd->real_id = m_new_thd_old_real_id;
-    m_new_thd->thread_stack = m_new_thd_old_thread_stack;
+    m_new_thd.restore_globals();
+    m_new_thd.real_id = m_new_thd_old_real_id;
+    m_new_thd.thread_stack = m_new_thd_old_thread_stack;
 
     // Reset the global variables to the original state.
-    m_backup_thd->store_globals();
+    m_backup_thd.store_globals();
 #ifdef HAVE_PSI_THREAD_INTERFACE
     PSI_THREAD_CALL(set_mem_cnt_THD)(m_backup_cnt_thd, &m_dummy_cnt_thd);
 #endif
   }
 
  private:
-  THD *m_backup_thd;
-  THD *m_new_thd;
+  THD &m_backup_thd;
+  THD &m_new_thd;
   THD *m_backup_cnt_thd;
   THD *m_dummy_cnt_thd;
   my_thread_t m_new_thd_old_real_id;
@@ -7508,7 +7507,7 @@ int MYSQL_BIN_LOG::process_flush_stage_queue(my_off_t *total_bytes_var,
   assign_automatic_gtids_to_flush_group(first_seen);
   /* Flush thread caches to binary log. */
   for (THD *head = first_seen; head; head = head->next_to_commit) {
-    Thd_backup_and_restore switch_thd(current_thd, head);
+    Thd_backup_and_restore switch_thd(*current_thd, *head);
     const auto [error, flushed_bytes] = flush_thread_caches(*head);
     total_bytes += flushed_bytes;
     if (flush_error == 1) flush_error = error;
@@ -7581,7 +7580,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD &thd, THD *first) {
       COMMIT_ERROR at this moment.
     */
     assert(head->commit_error != THD::CE_COMMIT_ERROR);
-    Thd_backup_and_restore switch_thd(&thd, head);
+    Thd_backup_and_restore switch_thd(thd, *head);
     bool all = head->get_transaction()->m_flags.real_commit;
     assert(!head->get_transaction()->m_flags.commit_low ||
            head->get_transaction()->m_flags.ready_preempt);
@@ -7598,7 +7597,7 @@ void MYSQL_BIN_LOG::process_commit_stage_queue(THD &thd, THD *first) {
   gtid_state->update_commit_group(*first);
 
   for (THD *head = first; head; head = head->next_to_commit) {
-    Thd_backup_and_restore switch_thd(&thd, head);
+    Thd_backup_and_restore switch_thd(thd, *head);
     auto all = head->get_transaction()->m_flags.real_commit;
     // Mark transaction as prepared in TC, if applicable
     trx_coordinator::set_prepared_in_tc_in_engines(*head, all);
@@ -7628,7 +7627,7 @@ void MYSQL_BIN_LOG::process_after_commit_stage_queue(THD &thd, THD *first) {
               if and be the only after_commit invocation left in the
               code.
       */
-      Thd_backup_and_restore switch_thd(&thd, head);
+      Thd_backup_and_restore switch_thd(thd, *head);
       bool all = head->get_transaction()->m_flags.real_commit;
       (void)RUN_HOOK(transaction, after_commit, (head, all));
       /*
