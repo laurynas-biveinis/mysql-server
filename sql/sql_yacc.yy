@@ -10748,14 +10748,14 @@ simple_expr:
             Item_string *path=
               NEW_PTN Item_string(@3, $3.str, $3.length,
                                   YYTHD->variables.collation_connection);
-            $$= NEW_PTN Item_func_json_extract(YYTHD, @$, $1, path);
+            $$= NEW_PTN Item_func_json_extract(*YYTHD, @$, $1, path);
           }
          | simple_ident JSON_UNQUOTED_SEPARATOR_SYM TEXT_STRING_literal
           {
             Item_string *path=
               NEW_PTN Item_string(@3, $3.str, $3.length,
                                   YYTHD->variables.collation_connection);
-            Item *extr= NEW_PTN Item_func_json_extract(YYTHD, @$, $1, path);
+            Item *extr= NEW_PTN Item_func_json_extract(*YYTHD, @$, $1, path);
             $$= NEW_PTN Item_func_json_unquote(@$, extr);
           }
         ;
@@ -10831,7 +10831,7 @@ function_call_keyword:
               MYSQL_YYABORT;
             }
 
-            $$= NEW_PTN Item_func_json_duality_object(thd, @$, $3, $4);
+            $$= NEW_PTN Item_func_json_duality_object(*thd, @$, $3, $4);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }

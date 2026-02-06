@@ -60,7 +60,7 @@ Multi_factor_auth_list::~Multi_factor_auth_list() { m_factor.clear(); }
     @retval false Success ALTER USER can proceed further
     @retval true  Failure report error for ALTER USER
 */
-bool Multi_factor_auth_list::is_alter_allowed(THD *thd, LEX_USER *user) {
+bool Multi_factor_auth_list::is_alter_allowed(THD &thd, LEX_USER *user) {
   List<LEX_MFA> &list = user->mfa_list;
   List_iterator<LEX_MFA> lex_mfa_list(list);
   LEX_MFA *new_factor = nullptr;
@@ -108,7 +108,7 @@ bool Multi_factor_auth_list::is_alter_allowed(THD *thd, LEX_USER *user) {
             be allowed to perform ADD/DROP operations.
           */
           if (acl_mfa_info->is_passwordless()) {
-            auto s = acl_mfa_info->get_command_string(thd->lex->sql_command);
+            auto s = acl_mfa_info->get_command_string(thd.lex->sql_command);
             s.append("... ADD ");
             my_error(ER_INVALID_MFA_OPERATIONS_FOR_PASSWORDLESS_USER, MYF(0),
                      s.c_str(), user->user.str, user->host.str);
@@ -139,12 +139,12 @@ bool Multi_factor_auth_list::is_alter_allowed(THD *thd, LEX_USER *user) {
             privilege.
           */
           if (acl_mfa_info->is_passwordless()) {
-            bool priv_exist = thd->security_context()
+            bool priv_exist = thd.security_context()
                                   ->has_global_grant(STRING_WITH_LEN(
                                       "PASSWORDLESS_USER_ADMIN"))
                                   .first;
             if (!(priv_exist && new_factor->modify_factor)) {
-              auto s = acl_mfa_info->get_command_string(thd->lex->sql_command);
+              auto s = acl_mfa_info->get_command_string(thd.lex->sql_command);
               if (new_factor->add_factor)
                 s.append("... ADD ");
               else if (new_factor->drop_factor)
@@ -316,9 +316,9 @@ void Multi_factor_auth_list::alter_mfa(I_multi_factor_auth *m) {
     @retval true  Failure (authentication policy is vioalted)
 */
 bool Multi_factor_auth_list::validate_against_authentication_policy(
-    THD *thd, const authentication_policy::Factors &policy_factors) {
+    THD &thd, const authentication_policy::Factors &policy_factors) {
   bool policy_priv_exist =
-      thd->security_context()
+      thd.security_context()
           ->has_global_grant(STRING_WITH_LEN("AUTHENTICATION_POLICY_ADMIN"))
           .first;
   uint nth_factor = 1;
@@ -348,8 +348,8 @@ bool Multi_factor_auth_list::validate_against_authentication_policy(
 error:
   if (policy_priv_exist) {
     push_warning_printf(
-        *thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
-        ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
+        thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
+        ER_THD(thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
     return false;
   }
   my_error(ER_AUTHENTICATION_POLICY_MISMATCH, MYF(0), nth_factor);
@@ -383,7 +383,7 @@ void Multi_factor_auth_list::sort_mfa() {
     @retval true  Failure
 */
 bool Multi_factor_auth_list::validate_plugins_in_auth_chain(
-    THD *thd, const authentication_policy::Factors &policy_factors) {
+    THD &thd, const authentication_policy::Factors &policy_factors) {
   for (auto m : m_factor) {
     if (m->validate_plugins_in_auth_chain(thd, policy_factors)) return true;
   }
@@ -447,7 +447,7 @@ bool Multi_factor_auth_list::deserialize(uint nth_factor, Json_dom *mfa_dom) {
     @retval false Success
     @retval true  Failure
 */
-bool Multi_factor_auth_list::init_registration(THD *thd, uint nth_factor) {
+bool Multi_factor_auth_list::init_registration(THD &thd, uint nth_factor) {
   for (auto m : m_factor) {
     if (m->init_registration(thd, nth_factor)) return true;
   }
@@ -465,7 +465,7 @@ bool Multi_factor_auth_list::init_registration(THD *thd, uint nth_factor) {
     @retval false Success
     @retval true  Failure
 */
-bool Multi_factor_auth_list::finish_registration(THD *thd, LEX_USER *user_name,
+bool Multi_factor_auth_list::finish_registration(THD &thd, LEX_USER *user_name,
                                                  uint nth_factor) {
   for (auto m : m_factor) {
     if (m->finish_registration(thd, user_name, nth_factor)) return true;
@@ -495,7 +495,7 @@ bool Multi_factor_auth_list::is_passwordless() {
   @param [in]       thd        Connection handler
   @param [in]       user_name  Handler to LEX_USER
 */
-void Multi_factor_auth_list::get_info_for_query_rewrite(THD *thd,
+void Multi_factor_auth_list::get_info_for_query_rewrite(THD &thd,
                                                         LEX_USER *user_name) {
   for (auto m : m_factor) {
     m->get_info_for_query_rewrite(thd, user_name);
@@ -564,7 +564,7 @@ Multi_factor_auth_info::Multi_factor_auth_info(MEM_ROOT *mem_root, LEX_MFA *m)
     @retval true  Failure
 */
 bool Multi_factor_auth_info::validate_plugins_in_auth_chain(
-    THD *thd, const authentication_policy::Factors &policy_factors) {
+    THD &thd, const authentication_policy::Factors &policy_factors) {
   if (is_identified_by() && !is_identified_with()) {
     if (policy_factors.size() < get_nth_factor()) return true;
     auto policy_factor = policy_factors[get_nth_factor() - 1];
@@ -609,7 +609,7 @@ bool Multi_factor_auth_info::validate_plugins_in_auth_chain(
         */
         my_error(ER_INVALID_MFA_PLUGIN_SPECIFIED, MYF(0), get_plugin_str(),
                  m_multi_factor_auth->nth_factor,
-                 get_command_string(thd->lex->sql_command).c_str());
+                 get_command_string(thd.lex->sql_command).c_str());
         plugin_unlock(nullptr, plugin);
         return (true);
       }
@@ -621,7 +621,7 @@ bool Multi_factor_auth_info::validate_plugins_in_auth_chain(
         IDENTIFIED BY not allowed for plugins which require registration
       */
       my_error(ER_IDENTIFIED_BY_UNSUPPORTED, MYF(0),
-               get_command_string(thd->lex->sql_command).c_str(),
+               get_command_string(thd.lex->sql_command).c_str(),
                get_plugin_str());
       plugin_unlock(nullptr, plugin);
       return (true);
@@ -636,9 +636,9 @@ bool Multi_factor_auth_info::validate_plugins_in_auth_chain(
     const char *password = nullptr;
     std::string gen_password;
     if (m_multi_factor_auth->has_password_generator) {
-      thd->m_disable_password_validation = true;
+      thd.m_disable_password_validation = true;
       generate_random_password(&gen_password,
-                               thd->variables.generated_random_password_length);
+                               thd.variables.generated_random_password_length);
       inbuf = gen_password.c_str();
       inbuflen = gen_password.length();
       set_generated_password(gen_password.c_str(), gen_password.length());
@@ -815,7 +815,7 @@ bool Multi_factor_auth_info::deserialize(uint nth_factor, Json_dom *mfa_dom) {
     @retval false Success
     @retval true  Failure
 */
-bool Multi_factor_auth_info::init_registration(THD *thd, uint nth_factor) {
+bool Multi_factor_auth_info::init_registration(THD &thd, uint nth_factor) {
   /* check if we are registerting correct multi-factor authentication method */
   if (get_nth_factor() != nth_factor) return false;
 
@@ -872,8 +872,8 @@ bool Multi_factor_auth_info::init_registration(THD *thd, uint nth_factor) {
   srv_registry->release(h_reg_svc);
 
   /* `user name` + '@' + `host name` */
-  Auth_id id(thd->security_context()->priv_user().str,
-             thd->security_context()->priv_host().str);
+  Auth_id id(thd.security_context()->priv_user().str,
+             thd.security_context()->priv_host().str);
   const std::string user_str = id.auth_str();
   size_t user_str_len = user_str.length();
 
@@ -930,7 +930,7 @@ bool Multi_factor_auth_info::init_registration(THD *thd, uint nth_factor) {
   @retval false Success
   @retval true  Failure
 */
-bool Multi_factor_auth_info::finish_registration(THD *thd, LEX_USER *user_name,
+bool Multi_factor_auth_info::finish_registration(THD &thd, LEX_USER *user_name,
                                                  uint nth_factor) {
   if (get_nth_factor() != nth_factor) return false;
   plugin_ref plugin = my_plugin_lock_by_name(nullptr, plugin_name(),
@@ -1025,10 +1025,10 @@ bool Multi_factor_auth_info::finish_registration(THD *thd, LEX_USER *user_name,
       authentication_string: <fido credentials>
       user_attributes: NULL
     */
-    lex_string_strmake(thd->mem_root, &user_name->first_factor_auth_info.plugin,
+    lex_string_strmake(thd.mem_root, &user_name->first_factor_auth_info.plugin,
                        reinterpret_cast<const char *>(get_plugin_str()),
                        get_plugin_str_len());
-    lex_string_strmake(thd->mem_root, &user_name->first_factor_auth_info.auth,
+    lex_string_strmake(thd.mem_root, &user_name->first_factor_auth_info.auth,
                        reinterpret_cast<const char *>(outbuf), outbuflen);
   } else {
     set_auth_str(reinterpret_cast<const char *>(outbuf), outbuflen);
@@ -1048,7 +1048,7 @@ bool Multi_factor_auth_info::finish_registration(THD *thd, LEX_USER *user_name,
   @param [in]  thd        connection handler
   @param [in]  user_name  Handler to LEX_USER
 */
-void Multi_factor_auth_info::get_info_for_query_rewrite(THD *thd,
+void Multi_factor_auth_info::get_info_for_query_rewrite(THD &thd,
                                                         LEX_USER *user_name) {
   List_iterator<LEX_MFA> mfa_list_it(user_name->mfa_list);
   LEX_MFA *tmp_mfa = nullptr;
@@ -1057,9 +1057,9 @@ void Multi_factor_auth_info::get_info_for_query_rewrite(THD *thd,
   }
   /* SHOW CREATE USER mfa list is empty */
   if (tmp_mfa == nullptr) {
-    if (thd->lex->sql_command == SQLCOM_CREATE_USER ||
-        thd->lex->sql_command == SQLCOM_SHOW_CREATE_USER) {
-      LEX_MFA *lm = (LEX_MFA *)thd->alloc(sizeof(LEX_MFA));
+    if (thd.lex->sql_command == SQLCOM_CREATE_USER ||
+        thd.lex->sql_command == SQLCOM_SHOW_CREATE_USER) {
+      LEX_MFA *lm = (LEX_MFA *)thd.alloc(sizeof(LEX_MFA));
       lm->reset();
       lm->plugin.str = get_plugin_str();
       lm->plugin.length = get_plugin_str_len();
@@ -1073,7 +1073,7 @@ void Multi_factor_auth_info::get_info_for_query_rewrite(THD *thd,
     }
   } else {
     if (!tmp_mfa->plugin.length)
-      lex_string_strmake(thd->mem_root, &tmp_mfa->plugin,
+      lex_string_strmake(thd.mem_root, &tmp_mfa->plugin,
                          reinterpret_cast<const char *>(get_plugin_str()),
                          get_plugin_str_len());
     if (!tmp_mfa->auth.length) {
@@ -1082,11 +1082,11 @@ void Multi_factor_auth_info::get_info_for_query_rewrite(THD *thd,
         first factor.
       */
       if (is_passwordless()) {
-        lex_string_strmake(thd->mem_root, &tmp_mfa->auth,
+        lex_string_strmake(thd.mem_root, &tmp_mfa->auth,
                            user_name->first_factor_auth_info.auth.str,
                            user_name->first_factor_auth_info.auth.length);
       } else {
-        lex_string_strmake(thd->mem_root, &tmp_mfa->auth, get_auth_str(),
+        lex_string_strmake(thd.mem_root, &tmp_mfa->auth, get_auth_str(),
                            get_auth_str_len());
       }
     }

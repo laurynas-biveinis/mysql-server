@@ -116,7 +116,7 @@ class Json_path_cache {
   Mem_root_array<Path_cell> m_arg_idx_to_vector_idx;
 
  public:
-  Json_path_cache(THD *thd, uint size);
+  Json_path_cache(THD &thd, uint size);
   ~Json_path_cache();
 
   /**
@@ -135,7 +135,7 @@ class Json_path_cache {
 
     @returns false on success (valid path or NULL), true on error
   */
-  bool parse_and_cache_path(const THD *thd, Item **args, uint arg_idx,
+  bool parse_and_cache_path(const THD &thd, Item **args, uint arg_idx,
                             bool forbid_wildcards);
 
   /**
@@ -186,7 +186,7 @@ class Item_json_func : public Item_func {
     @param parent_args  arguments to forward to Item_func's constructor
   */
   template <typename... Args>
-  Item_json_func(THD *thd, Args &&...parent_args)
+  Item_json_func(THD &thd, Args &&...parent_args)
       : Item_func(std::forward<Args>(parent_args)...),
         m_path_cache(thd, arg_count) {
     set_data_type_json();
@@ -370,7 +370,7 @@ class Item_func_json_schema_valid final : public Item_bool_func {
 */
 class Item_func_json_schema_validation_report final : public Item_json_func {
  public:
-  Item_func_json_schema_validation_report(THD *thd, const POS &pos,
+  Item_func_json_schema_validation_report(THD &thd, const POS &pos,
                                           PT_item_list *a);
   ~Item_func_json_schema_validation_report() override;
 
@@ -407,7 +407,7 @@ class Item_func_json_contains final : public Item_int_func {
   Json_path_cache m_path_cache;
 
  public:
-  Item_func_json_contains(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_contains(THD &thd, const POS &pos, PT_item_list *a)
       : Item_int_func(pos, a), m_path_cache(thd, arg_count) {}
 
   const char *func_name() const override { return "json_contains"; }
@@ -446,7 +446,7 @@ class Item_func_json_contains_path final : public Item_int_func {
   Json_path_cache m_path_cache;
 
  public:
-  Item_func_json_contains_path(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_contains_path(THD &thd, const POS &pos, PT_item_list *a)
       : Item_int_func(pos, a),
         m_cached_ooa(ooa_uninitialized),
         m_path_cache(thd, arg_count) {}
@@ -498,7 +498,7 @@ class Item_typecast_json final : public Item_json_func {
   typedef Item_json_func super;
 
  public:
-  Item_typecast_json(THD *thd, const POS &pos, Item *a)
+  Item_typecast_json(THD &thd, const POS &pos, Item *a)
       : Item_json_func(thd, pos, a) {}
 
   bool resolve_type(THD &thd) override {
@@ -566,10 +566,10 @@ class Item_func_json_keys : public Item_json_func {
   String m_doc_value;
 
  public:
-  Item_func_json_keys(THD *thd, const POS &pos, Item *a)
+  Item_func_json_keys(THD &thd, const POS &pos, Item *a)
       : Item_json_func(thd, pos, a) {}
 
-  Item_func_json_keys(THD *thd, const POS &pos, Item *a, Item *b)
+  Item_func_json_keys(THD &thd, const POS &pos, Item *a, Item *b)
       : Item_json_func(thd, pos, a, b) {}
 
   const char *func_name() const override { return "json_keys"; }
@@ -592,10 +592,10 @@ class Item_func_json_extract final : public Item_json_func {
   String m_doc_value;
 
  public:
-  Item_func_json_extract(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_extract(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
-  Item_func_json_extract(THD *thd, const POS &pos, Item *a, Item *b)
+  Item_func_json_extract(THD &thd, const POS &pos, Item *a, Item *b)
       : Item_json_func(thd, pos, a, b) {}
 
   const char *func_name() const override { return "json_extract"; }
@@ -646,7 +646,7 @@ class Item_func_modify_json_in_path : public Item_json_func {
 */
 class Item_func_json_array_append final : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_array_append(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_array_append(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_array_append"; }
@@ -659,7 +659,7 @@ class Item_func_json_array_append final : public Item_func_modify_json_in_path {
 */
 class Item_func_json_insert : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_insert(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_insert(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_insert"; }
@@ -672,7 +672,7 @@ class Item_func_json_insert : public Item_func_modify_json_in_path {
 */
 class Item_func_json_array_insert final : public Item_func_modify_json_in_path {
  public:
-  Item_func_json_array_insert(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_array_insert(THD &thd, const POS &pos, PT_item_list *a)
       : Item_func_modify_json_in_path(thd, pos, a) {}
 
   const char *func_name() const override { return "json_array_insert"; }
@@ -756,7 +756,7 @@ class Item_func_json_row_object : public Item_json_func {
   String tmp_key_value;
 
  public:
-  Item_func_json_row_object(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_row_object(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {
     // Does not return NULL on NULL input. If a key argument is NULL, an error
     // is raised. If a value argument is NULL, it is interpreted as the JSON
@@ -764,7 +764,7 @@ class Item_func_json_row_object : public Item_json_func {
     null_on_null = false;
   }
 
-  Item_func_json_row_object(THD *thd, mem_root_deque<Item *> *list)
+  Item_func_json_row_object(THD &thd, mem_root_deque<Item *> *list)
       : Item_json_func(thd, list) {
     // Does not return NULL on NULL input. If a key argument is NULL, an error
     // is raised. If a value argument is NULL, it is interpreted as the JSON
@@ -797,7 +797,7 @@ class Item_func_json_duality_object final : public Item_func_json_row_object {
   bool get_inject_object_hash() const { return m_inject_object_hash; }
 
  public:
-  Item_func_json_duality_object(THD *thd, const POS &pos, int table_tags,
+  Item_func_json_duality_object(THD &thd, const POS &pos, int table_tags,
                                 PT_jdv_name_value_list *jdv_name_value_list);
 
   const char *func_name() const override { return "json_duality_object"; }
@@ -892,7 +892,7 @@ class Item_func_json_remove : public Item_json_func {
 */
 class Item_func_json_merge_preserve : public Item_json_func {
  public:
-  Item_func_json_merge_preserve(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_merge_preserve(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
   const char *func_name() const override { return "json_merge_preserve"; }
@@ -912,7 +912,7 @@ class Item_func_json_merge_preserve : public Item_json_func {
 */
 class Item_func_json_merge : public Item_func_json_merge_preserve {
  public:
-  Item_func_json_merge(THD *thd, const POS &pos, PT_item_list *a);
+  Item_func_json_merge(THD &thd, const POS &pos, PT_item_list *a);
 
   bool is_deprecated() const override { return true; }
 };
@@ -922,7 +922,7 @@ class Item_func_json_merge : public Item_func_json_merge_preserve {
 */
 class Item_func_json_merge_patch : public Item_json_func {
  public:
-  Item_func_json_merge_patch(THD *thd, const POS &pos, PT_item_list *a)
+  Item_func_json_merge_patch(THD &thd, const POS &pos, PT_item_list *a)
       : Item_json_func(thd, pos, a) {}
 
   const char *func_name() const override { return "json_merge_patch"; }

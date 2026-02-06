@@ -350,7 +350,7 @@ bool Regular_statement_handle::execute(Server_runnable *server_runnable) {
 
     Prepared_statement stmt(m_thd);
     while (true) {
-      error = stmt.execute_server_runnable(&m_thd, server_runnable);
+      error = stmt.execute_server_runnable(m_thd, server_runnable);
       DEBUG_SYNC(&m_thd, "regular_statement_execute_after");
 
       /*
@@ -595,7 +595,7 @@ bool Prepared_statement_handle::internal_prepare() {
       MYSQL_CREATE_PS(m_stmt, m_stmt->id(), m_thd.m_statement_psi,
                       m_stmt->name().str, m_stmt->name().length, nullptr, 0);
 
-  if (m_stmt->prepare(&m_thd, m_query.c_str(), m_query.length(), nullptr)) {
+  if (m_stmt->prepare(m_thd, m_query.c_str(), m_query.length(), nullptr)) {
     internal_close();
 
     m_thd.set_secondary_engine_optimization(saved_secondary_engine);
@@ -714,9 +714,9 @@ bool Prepared_statement_handle::internal_execute() {
   // If no error happened while setting the parameters, execute statement.
   bool rc =
       m_stmt->set_parameters(
-          &m_thd, &expanded_query, m_bound_new_parameter_types, m_parameters,
+          m_thd, &expanded_query, m_bound_new_parameter_types, m_parameters,
           Prepared_statement::enum_param_pack_type::UNPACKED) ||
-      m_stmt->execute_loop(&m_thd, &expanded_query, enable_cursor());
+      m_stmt->execute_loop(m_thd, &expanded_query, enable_cursor());
   m_bound_new_parameter_types = false;
   if (!is_cursor_open()) send_statement_status();
 
@@ -830,7 +830,7 @@ bool Prepared_statement_handle::internal_close() {
   // Close the cursor if open.
   internal_reset(false);
 
-  m_stmt->deallocate(&m_thd);
+  m_stmt->deallocate(m_thd);
   query_logger.general_log_print(m_thd, m_thd.get_command(), NullS);
 
   if (m_thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)

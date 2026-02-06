@@ -556,14 +556,14 @@ static enum_one_or_all_type parse_and_cache_ooa(
 
 /** Json_path_cache */
 
-Json_path_cache::Json_path_cache(THD *thd, uint size)
-    : m_paths(key_memory_JSON), m_arg_idx_to_vector_idx(thd->mem_root, size) {
+Json_path_cache::Json_path_cache(THD &thd, uint size)
+    : m_paths(key_memory_JSON), m_arg_idx_to_vector_idx(thd.mem_root, size) {
   reset_cache();
 }
 
 Json_path_cache::~Json_path_cache() = default;
 
-bool Json_path_cache::parse_and_cache_path(const THD *thd, Item **args,
+bool Json_path_cache::parse_and_cache_path(const THD &thd, Item **args,
                                            uint arg_idx,
                                            bool forbid_wildcards) {
   Item *arg = args[arg_idx];
@@ -588,7 +588,7 @@ bool Json_path_cache::parse_and_cache_path(const THD *thd, Item **args,
   }
 
   const String *path_value = arg->val_str(&m_path_value);
-  if (thd->is_error()) return true;
+  if (thd.is_error()) return true;
   if (arg->null_value) {
     cell.m_status = enum_path_status::OK_NULL;
     return false;
@@ -791,7 +791,7 @@ void Item_func_json_schema_validation_report::cleanup() {
 }
 
 Item_func_json_schema_validation_report::
-    Item_func_json_schema_validation_report(THD *thd, const POS &pos,
+    Item_func_json_schema_validation_report(THD &thd, const POS &pos,
                                             PT_item_list *a)
     : Item_json_func(thd, pos, a) {}
 
@@ -873,7 +873,7 @@ longlong Item_func_json_contains::val_int() {
 
     if (arg_count == 3) {
       // path is specified
-      if (m_path_cache.parse_and_cache_path(thd, args, 2, true))
+      if (m_path_cache.parse_and_cache_path(*thd, args, 2, true))
         return error_int();
       const Json_path *path = m_path_cache.get_path(2);
       if (path == nullptr) {
@@ -953,7 +953,7 @@ longlong Item_func_json_contains_path::val_int() {
 
     // the remaining args are paths
     for (uint32 i = 2; i < arg_count; ++i) {
-      if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+      if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
         return error_int();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1610,7 +1610,7 @@ bool Item_func_json_keys::val_json(Json_wrapper *wr) {
     }
 
     if (arg_count > 1) {
-      if (m_path_cache.parse_and_cache_path(current_thd, args, 1, true))
+      if (m_path_cache.parse_and_cache_path(*current_thd, args, 1, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(1);
       if (path == nullptr) {
@@ -1678,7 +1678,7 @@ bool Item_func_json_extract::val_json(Json_wrapper *wr) {
     const THD *const thd = current_thd;
 
     for (uint32 i = 1; i < arg_count; ++i) {
-      if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+      if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1829,7 +1829,7 @@ bool Item_func_json_array_append::val_json(Json_wrapper *wr) {
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -1915,7 +1915,7 @@ bool Item_func_json_insert::val_json(Json_wrapper *wr) {
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -2039,7 +2039,7 @@ bool Item_func_json_array_insert::val_json(Json_wrapper *wr) {
       Json_dom *doc = docw.to_dom();
       if (!doc) return error_json(); /* purecov: inspected */
 
-      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
         return error_json();
       const Json_path *path = m_path_cache.get_path(i);
       if (path == nullptr) {
@@ -2198,7 +2198,7 @@ bool Item_func_json_set_replace::val_json(Json_wrapper *wr) {
     }
 
     for (uint32 i = 1; i < arg_count; i += 2) {
-      if (m_path_cache.parse_and_cache_path(&thd, args, i, true))
+      if (m_path_cache.parse_and_cache_path(thd, args, i, true))
         return error_json();
       const Json_path *current_path = m_path_cache.get_path(i);
       if (current_path == nullptr) goto return_null;
@@ -2481,7 +2481,7 @@ bool Item_func_json_row_object::val_json(Json_wrapper *wr) {
 }
 
 Item_func_json_duality_object::Item_func_json_duality_object(
-    THD *thd, const POS &pos, int table_tags,
+    THD &thd, const POS &pos, int table_tags,
     PT_jdv_name_value_list *jdv_name_value_list)
     : super(thd, pos, jdv_name_value_list->name_value_list()),
       m_jdv_name_value_list(jdv_name_value_list) {
@@ -2899,7 +2899,7 @@ bool Item_func_json_search::val_json(Json_wrapper *wr) {
 
       // validate the user-supplied path expressions
       for (uint32 i = 4; i < arg_count; ++i) {
-        if (m_path_cache.parse_and_cache_path(thd, args, i, false))
+        if (m_path_cache.parse_and_cache_path(*thd, args, i, false))
           return error_json();
         if (m_path_cache.get_path(i) == nullptr) {
           null_value = true;
@@ -3035,7 +3035,7 @@ bool Item_func_json_remove::val_json(Json_wrapper *wr) {
 
     const THD *const thd = current_thd;
     for (uint path_idx = 0; path_idx < path_count; ++path_idx) {
-      if (m_path_cache.parse_and_cache_path(thd, args, path_idx + 1, true))
+      if (m_path_cache.parse_and_cache_path(*thd, args, path_idx + 1, true))
         return error_json();
       if (m_path_cache.get_path(path_idx + 1) == nullptr) {
         if (binary_diffs) disable_binary_diffs(m_partial_update_column);
@@ -3129,10 +3129,10 @@ bool Item_func_json_remove::val_json(Json_wrapper *wr) {
   return false;
 }
 
-Item_func_json_merge::Item_func_json_merge(THD *thd, const POS &pos,
+Item_func_json_merge::Item_func_json_merge(THD &thd, const POS &pos,
                                            PT_item_list *a)
     : Item_func_json_merge_preserve(thd, pos, a) {
-  push_deprecated_warn(thd, "JSON_MERGE",
+  push_deprecated_warn(&thd, "JSON_MERGE",
                        "JSON_MERGE_PRESERVE/JSON_MERGE_PATCH");
 }
 

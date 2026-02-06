@@ -89,7 +89,7 @@ bool Ed_connection::execute_direct(Server_runnable *server_runnable) {
   m_thd.push_diagnostics_area(&m_diagnostics_area);
 
   Prepared_statement stmt(m_thd);
-  bool rc = stmt.execute_server_runnable(&m_thd, server_runnable);
+  bool rc = stmt.execute_server_runnable(m_thd, server_runnable);
   m_thd.send_statement_status();
 
   m_thd.pop_protocol();

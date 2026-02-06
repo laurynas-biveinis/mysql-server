@@ -53,19 +53,19 @@ class I_multi_factor_auth {
     Helper methods to verify and update ALTER USER sql
     when altering Multi factor authentication methods.
   */
-  virtual bool is_alter_allowed(THD *, LEX_USER *) { return false; }
+  virtual bool is_alter_allowed(THD &, LEX_USER *) { return false; }
   virtual void alter_mfa(I_multi_factor_auth *) {}
   /**
     Helper method to validate Multi factor authentication methods.
   */
   virtual bool validate_plugins_in_auth_chain(
-      THD *thd, const authentication_policy::Factors &policy_factors) = 0;
+      THD &thd, const authentication_policy::Factors &policy_factors) = 0;
   /**
     Helper method to validate Multi factor authentication methods are
     correct compared to authentication policy.
   */
   virtual bool validate_against_authentication_policy(
-      THD *, const authentication_policy::Factors &) {
+      THD &, const authentication_policy::Factors &) {
     return false;
   }
   /**
@@ -83,14 +83,14 @@ class I_multi_factor_auth {
   /**
     Helper methods to do registration step.
   */
-  virtual bool init_registration(THD *, uint) = 0;
-  virtual bool finish_registration(THD *, LEX_USER *, uint) = 0;
+  virtual bool init_registration(THD &, uint) = 0;
+  virtual bool finish_registration(THD &, LEX_USER *, uint) = 0;
   virtual bool is_passwordless() = 0;
 
   /**
     Fill needed info in LEX_USER::mfa_list for query rewrite
   */
-  virtual void get_info_for_query_rewrite(THD *, LEX_USER *) = 0;
+  virtual void get_info_for_query_rewrite(THD &, LEX_USER *) = 0;
   /**
     Fill in generated passwords from respective Multi factor authentication
     methods
@@ -126,20 +126,20 @@ class Multi_factor_auth_list : public I_multi_factor_auth {
   ~Multi_factor_auth_list() override;
   my_vector<I_multi_factor_auth *> &get_mfa_list();
   size_t get_mfa_list_size();
-  bool is_alter_allowed(THD *, LEX_USER *) override;
+  bool is_alter_allowed(THD &, LEX_USER *) override;
   void alter_mfa(I_multi_factor_auth *) override;
   bool validate_plugins_in_auth_chain(
-      THD *thd, const authentication_policy::Factors &policy_factors) override;
+      THD &thd, const authentication_policy::Factors &policy_factors) override;
   bool validate_against_authentication_policy(
-      THD *thd, const authentication_policy::Factors &policy_factors) override;
+      THD &thd, const authentication_policy::Factors &policy_factors) override;
   bool update_user_attributes() override;
   void add_factor(I_multi_factor_auth *m) override;
   bool serialize(Json_array &mfa_arr) override;
   bool deserialize(uint f, Json_dom *mfa_dom) override;
-  bool init_registration(THD *, uint) override;
-  bool finish_registration(THD *, LEX_USER *, uint) override;
+  bool init_registration(THD &, uint) override;
+  bool finish_registration(THD &, LEX_USER *, uint) override;
   bool is_passwordless() override;
-  void get_info_for_query_rewrite(THD *, LEX_USER *) override;
+  void get_info_for_query_rewrite(THD &, LEX_USER *) override;
   void get_generated_passwords(Userhostpassword_list &gp, const char *u,
                                const char *h) override;
   void get_server_challenge_info(server_challenge_info_vector &sc) override;
@@ -168,17 +168,17 @@ class Multi_factor_auth_info : public I_multi_factor_auth {
   ~Multi_factor_auth_info() override {}
   /* validate Multi factor authentication plugins during ACL DDL */
   bool validate_plugins_in_auth_chain(
-      THD *thd, const authentication_policy::Factors &policy_factors) override;
+      THD &thd, const authentication_policy::Factors &policy_factors) override;
   /* update user attributes */
   bool update_user_attributes() override;
   /* construct json object out of user attributes column */
   bool serialize(Json_array &mfa_arr) override;
   bool deserialize(uint f, Json_dom *mfa_dom) override;
   /* helper methods to do registration */
-  bool init_registration(THD *, uint) override;
-  bool finish_registration(THD *, LEX_USER *, uint) override;
+  bool init_registration(THD &, uint) override;
+  bool finish_registration(THD &, LEX_USER *, uint) override;
   bool is_passwordless() override;
-  void get_info_for_query_rewrite(THD *, LEX_USER *) override;
+  void get_info_for_query_rewrite(THD &, LEX_USER *) override;
   void get_generated_passwords(Userhostpassword_list &gp, const char *u,
                                const char *h) override;
   void get_server_challenge_info(server_challenge_info_vector &sc) override;

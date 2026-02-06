@@ -507,18 +507,18 @@ class Item_func_as_geojson : public Item_json_func {
   uint32 m_geometry_srid;
 
  public:
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry)
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry)
       : Item_json_func(thd, pos, geometry),
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry,
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry,
                        Item *maxdecimaldigits)
       : Item_json_func(thd, pos, geometry, maxdecimaldigits),
         m_add_bounding_box(false),
         m_add_short_crs_urn(false),
         m_add_long_crs_urn(false) {}
-  Item_func_as_geojson(THD *thd, const POS &pos, Item *geometry,
+  Item_func_as_geojson(THD &thd, const POS &pos, Item *geometry,
                        Item *maxdecimaldigits, Item *options)
       : Item_json_func(thd, pos, geometry, maxdecimaldigits, options),
         m_add_bounding_box(false),

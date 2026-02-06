@@ -179,7 +179,7 @@ class Instantiator_with_thd {
   static const uint Max_argcount = Max_argc;
 
   Item *instantiate(THD *thd, const POS &pos, PT_item_list *args) {
-    return new (thd->mem_root) Function_class(thd, pos, args);
+    return new (thd->mem_root) Function_class(*thd, pos, args);
   }
 };
 
@@ -236,7 +236,7 @@ class List_instantiator_with_thd {
   static const uint Max_argcount = Max_argc;
 
   Item *instantiate(THD *thd, const POS &pos, PT_item_list *args) {
-    return new (thd->mem_root) Function_class(thd, pos, args);
+    return new (thd->mem_root) Function_class(*thd, pos, args);
   }
 };
 
@@ -422,13 +422,13 @@ class Instantiator_with_thd<Function_class, 1, 3> {
   Item *instantiate(THD *thd, const POS &pos, PT_item_list *args) {
     switch (args->elements()) {
       case 1:
-        return new (thd->mem_root) Function_class(thd, pos, (*args)[0]);
+        return new (thd->mem_root) Function_class(*thd, pos, (*args)[0]);
       case 2:
         return new (thd->mem_root)
-            Function_class(thd, pos, (*args)[0], (*args)[1]);
+            Function_class(*thd, pos, (*args)[0], (*args)[1]);
       case 3:
         return new (thd->mem_root)
-            Function_class(thd, pos, (*args)[0], (*args)[1], (*args)[2]);
+            Function_class(*thd, pos, (*args)[0], (*args)[1], (*args)[2]);
       default:
         assert(false);
         return nullptr;
@@ -451,10 +451,10 @@ class Instantiator_with_thd<Function_class, 1, 2> {
   Item *instantiate(THD *thd, const POS &pos, PT_item_list *args) {
     switch (args->elements()) {
       case 1:
-        return new (thd->mem_root) Function_class(thd, pos, (*args)[0]);
+        return new (thd->mem_root) Function_class(*thd, pos, (*args)[0]);
       case 2:
         return new (thd->mem_root)
-            Function_class(thd, pos, (*args)[0], (*args)[1]);
+            Function_class(*thd, pos, (*args)[0], (*args)[1]);
       default:
         assert(false);
         return nullptr;
@@ -977,7 +977,7 @@ class Json_length_instantiator {
     } else {
       assert(args->elements() == 2);
       auto arg = new (thd->mem_root)
-          Item_func_json_extract(thd, pos, (*args)[0], (*args)[1]);
+          Item_func_json_extract(*thd, pos, (*args)[0], (*args)[1]);
       if (arg == nullptr) return nullptr;
       return new (thd->mem_root) Item_func_json_length(pos, arg);
     }
@@ -2109,7 +2109,7 @@ Item *create_func_cast(THD &thd, const POS &pos, Item *arg,
       return new (thd.mem_root) Item_typecast_char(pos, arg, length, cs);
     }
     case ITEM_CAST_JSON:
-      return new (thd.mem_root) Item_typecast_json(&thd, pos, arg);
+      return new (thd.mem_root) Item_typecast_json(thd, pos, arg);
     case ITEM_CAST_FLOAT:
       return new (thd.mem_root) Item_typecast_real(
           pos, arg, /*as_double=*/(length > PRECISION_FOR_FLOAT));

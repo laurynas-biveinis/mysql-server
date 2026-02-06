@@ -337,7 +337,7 @@ bool mysql_show_create_user(THD &thd, LEX_USER *user_name,
 
   /* fill in details related to MFA methods */
   if (acl_user->m_mfa)
-    acl_user->m_mfa->get_info_for_query_rewrite(&thd, user_name);
+    acl_user->m_mfa->get_info_for_query_rewrite(thd, user_name);
   /* make a copy of user resources, ssl and password expire attributes */
   tmp_user_resource = lex->mqh;
   lex->mqh = acl_user->user_resource;
@@ -1981,7 +1981,7 @@ bool set_and_validate_user_attributes(
 
     if (user_exists) {
       if (acl_user->m_mfa) {
-        if (acl_user->m_mfa->is_alter_allowed(&thd, Str)) return true;
+        if (acl_user->m_mfa->is_alter_allowed(thd, Str)) return true;
         /*
           copy attributes from in memory copy of ACL_USER::m_mfa to new Multi
           factor authentication method interface.
@@ -1990,7 +1990,7 @@ bool set_and_validate_user_attributes(
       } else {
         MEM_ROOT mr(PSI_NOT_INSTRUMENTED, 256);
         I_multi_factor_auth *tmp = new (&mr) Multi_factor_auth_list(&mr);
-        if (tmp->is_alter_allowed(&thd, Str)) {
+        if (tmp->is_alter_allowed(thd, Str)) {
           mr.Clear();
           return true;
         }
@@ -2000,16 +2000,16 @@ bool set_and_validate_user_attributes(
       while ((tmp_lex_mfa = mfa_list_it++)) {
         if (tmp_lex_mfa->init_registration) {
           /* initiate registration step */
-          if (mfa->init_registration(&thd, tmp_lex_mfa->nth_factor)) return true;
+          if (mfa->init_registration(thd, tmp_lex_mfa->nth_factor)) return true;
           break;
         } else if (tmp_lex_mfa->finish_registration) {
           /* finish registration step */
-          if (mfa->finish_registration(&thd, Str, tmp_lex_mfa->nth_factor))
+          if (mfa->finish_registration(thd, Str, tmp_lex_mfa->nth_factor))
             return true;
         }
         if (mfa->is_passwordless()) {
           /* save auth string in LEX_USER::mfa_list before replacing */
-          mfa->get_info_for_query_rewrite(&thd, Str);
+          mfa->get_info_for_query_rewrite(thd, Str);
           /*
             On replica, ALTER USER ... FINISH REGISTRATION is converted to
             ALTER USER .. MODIFY 2 FACTOR IDENTIFIED WITH ..., thus copy
@@ -2032,19 +2032,19 @@ bool set_and_validate_user_attributes(
     }
     if (mfa) {
       /* validate auth plugins in Multi factor authentication methods */
-      if (mfa->validate_plugins_in_auth_chain(&thd, policy_factors)) return true;
+      if (mfa->validate_plugins_in_auth_chain(thd, policy_factors)) return true;
       /*
         Once alter is done check that new mfa methods are inline with
         authentication policy.
       */
       if (command == SQLCOM_ALTER_USER &&
-          mfa->validate_against_authentication_policy(&thd, policy_factors))
+          mfa->validate_against_authentication_policy(thd, policy_factors))
         return true;
       /*
         Fill in details related to Multi factor authentication methods into
         LEX_USER::mfa_list, to be consumed by query rewrite methods.
       */
-      mfa->get_info_for_query_rewrite(&thd, Str);
+      mfa->get_info_for_query_rewrite(thd, Str);
     }
     *i_mfa = mfa;
     /* update MFA details in user attributes */
