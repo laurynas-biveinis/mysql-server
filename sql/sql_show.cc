@@ -3360,17 +3360,17 @@ class List_process_list : public Do_THD_Impl {
   const char *m_user;
   Thread_info_array *m_thread_infos;
   /* THD of connected client. */
-  THD *m_client_thd;
+  THD &m_client_thd;
   size_t m_max_query_length;
 
  public:
   List_process_list(const char *user_value, Thread_info_array *thread_infos,
-                    THD *thd_value, size_t max_query_length)
+                    THD &thd_value, size_t max_query_length)
       : m_user(user_value),
         m_thread_infos(thread_infos),
         m_client_thd(thd_value),
         m_max_query_length(max_query_length) {
-    push_deprecated_warn(m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
+    push_deprecated_warn(&m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
                          "performance_schema.processlist");
 
     deprecated_use_i_s_processlist_last_timestamp = my_micro_time();
@@ -3408,17 +3408,17 @@ class List_process_list : public Do_THD_Impl {
           if (inspect_thd->sp_runtime_ctx != nullptr &&
               (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
-            DEBUG_SYNC(m_client_thd, "after_reading_security_context");
+            DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
 
-      thd_info = new (m_client_thd->mem_root) thread_info;
+      thd_info = new (m_client_thd.mem_root) thread_info;
 
       /* ID */
       thd_info->thread_id = inspect_thd->thread_id();
 
       /* USER */
       if (inspect_sctx_user.str)
-        thd_info->user = m_client_thd->mem_strdup(inspect_sctx_user.str);
+        thd_info->user = m_client_thd.mem_strdup(inspect_sctx_user.str);
       else if (inspect_thd->system_thread)
         thd_info->user = "system user";
       else
@@ -3427,15 +3427,15 @@ class List_process_list : public Do_THD_Impl {
       /* HOST */
       if (inspect_thd->peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
-          m_client_thd->security_context()->host_or_ip().str[0]) {
+          m_client_thd.security_context()->host_or_ip().str[0]) {
         char *host =
-            static_cast<char *>(m_client_thd->alloc(HOST_AND_PORT_LENGTH + 1));
+            static_cast<char *>(m_client_thd.alloc(HOST_AND_PORT_LENGTH + 1));
         if (host)
           snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
                    inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
         thd_info->host = host;
       } else
-        thd_info->host = m_client_thd->mem_strdup(
+        thd_info->host = m_client_thd.mem_strdup(
             inspect_sctx_host_or_ip.str[0] ? inspect_sctx_host_or_ip.str
             : inspect_sctx_host.length     ? inspect_sctx_host.str
                                            : "");
@@ -3444,13 +3444,13 @@ class List_process_list : public Do_THD_Impl {
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
       if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
           inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
-        DEBUG_SYNC(m_client_thd,
+        DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
     /* DB */
     mysql_mutex_lock(&inspect_thd->LOCK_thd_data);
     const char *db = inspect_thd->db().str;
-    if (db) thd_info->db = m_client_thd->mem_strdup(db);
+    if (db) thd_info->db = m_client_thd.mem_strdup(db);
 
     /* COMMAND */
     if (inspect_thd->killed == THD::KILL_CONNECTION)
@@ -3458,7 +3458,7 @@ class List_process_list : public Do_THD_Impl {
     thd_info->command = (int)inspect_thd->get_command();  // Used for !killed.
 
     /* STATE */
-    thd_info->state_info = thread_state_info(*m_client_thd, inspect_thd);
+    thd_info->state_info = thread_state_info(m_client_thd, inspect_thd);
 
     mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
 
@@ -3499,7 +3499,7 @@ class List_process_list : public Do_THD_Impl {
       /* If we managed to create query info, set a copy on thd_info. */
       if (query_str) {
         const size_t width = min<size_t>(m_max_query_length, query_length);
-        const char *q = m_client_thd->strmake(query_str, width);
+        const char *q = m_client_thd.strmake(query_str, width);
         /* Safety: in case strmake failed, we set length to 0. */
         thd_info->query_string =
             CSET_STRING(q, q ? width : 0, inspect_thd->charset());
@@ -3554,7 +3554,7 @@ void mysqld_list_processes(THD &thd, const char *user, bool verbose,
 
   if (!thd.killed) {
     thread_infos.reserve(Global_THD_manager::get_instance()->get_thd_count());
-    List_process_list list_process_list(user, &thread_infos, &thd,
+    List_process_list list_process_list(user, &thread_infos, thd,
                                         max_query_length);
     Global_THD_manager::get_instance()->do_for_all_thd_copy(&list_process_list);
   }
@@ -3606,14 +3606,14 @@ void mysqld_list_processes(THD &thd, const char *user, bool verbose,
 class Fill_process_list : public Do_THD_Impl {
  private:
   /* THD of connected client. */
-  THD *m_client_thd;
+  THD &m_client_thd;
   /* Information of each process is added as records into this table. */
   Table_ref *m_tables;
 
  public:
-  Fill_process_list(THD *thd_value, Table_ref *tables_value)
+  Fill_process_list(THD &thd_value, Table_ref *tables_value)
       : m_client_thd(thd_value), m_tables(tables_value) {
-    push_deprecated_warn(m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
+    push_deprecated_warn(&m_client_thd, "INFORMATION_SCHEMA.PROCESSLIST",
                          "performance_schema.processlist");
 
     deprecated_use_i_s_processlist_last_timestamp = my_micro_time();
@@ -3622,7 +3622,7 @@ class Fill_process_list : public Do_THD_Impl {
 
   ~Fill_process_list() override {
     DBUG_EXECUTE_IF("test_fill_proc_with_x_root",
-                    { DEBUG_SYNC(m_client_thd, "fill_proc_list_ended"); });
+                    { DEBUG_SYNC(&m_client_thd, "fill_proc_list_ended"); });
   }
 
   void operator()(THD *inspect_thd) override {
@@ -3641,9 +3641,9 @@ class Fill_process_list : public Do_THD_Impl {
       const LEX_CSTRING inspect_sctx_host_or_ip = inspect_sctx->host_or_ip();
 
       const char *client_priv_user =
-          m_client_thd->security_context()->priv_user().str;
+          m_client_thd.security_context()->priv_user().str;
       const char *user =
-          m_client_thd->security_context()->check_access(PROCESS_ACL)
+          m_client_thd.security_context()->check_access(PROCESS_ACL)
               ? NullS
               : client_priv_user;
 
@@ -3664,13 +3664,13 @@ class Fill_process_list : public Do_THD_Impl {
           if (inspect_thd->sp_runtime_ctx != nullptr &&
               (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
-            DEBUG_SYNC(m_client_thd, "after_reading_security_context");
+            DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
 
       DBUG_EXECUTE_IF(
           "test_fill_proc_with_x_root",
           if (0 == strcmp(inspect_sctx_user.str, "x_root")) {
-            DEBUG_SYNC(m_client_thd, "fill_proc_list_with_x_root");
+            DEBUG_SYNC(&m_client_thd, "fill_proc_list_with_x_root");
           });
 
       table = m_tables->table;
@@ -3691,7 +3691,7 @@ class Fill_process_list : public Do_THD_Impl {
       /* HOST */
       if (inspect_thd->peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
-          m_client_thd->security_context()->host_or_ip().str[0]) {
+          m_client_thd.security_context()->host_or_ip().str[0]) {
         char host[HOST_AND_PORT_LENGTH + 1];
         snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
                  inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
@@ -3705,7 +3705,7 @@ class Fill_process_list : public Do_THD_Impl {
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
       if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
           inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
-        DEBUG_SYNC(m_client_thd,
+        DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
 
@@ -3728,7 +3728,7 @@ class Fill_process_list : public Do_THD_Impl {
     }
 
     /* STATE */
-    val = thread_state_info(*m_client_thd, inspect_thd);
+    val = thread_state_info(m_client_thd, inspect_thd);
     if (val) {
       table->field[6]->store(val, strlen(val), system_charset_info);
       table->field[6]->set_notnull();
@@ -3787,14 +3787,14 @@ class Fill_process_list : public Do_THD_Impl {
     else
       table->field[5]->store(0, false);
 
-    schema_table_store_record(*m_client_thd, table);
+    schema_table_store_record(m_client_thd, table);
   }
 };
 
 static int fill_schema_processlist(THD *thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
-  Fill_process_list fill_process_list(thd, tables);
+  Fill_process_list fill_process_list(*thd, tables);
   if (!thd->killed) {
     Global_THD_manager::get_instance()->do_for_all_thd_copy(&fill_process_list);
   }
