@@ -103,7 +103,7 @@ static void bootstrap_log_error(const char *message) {
 }
 
 struct handle_bootstrap_args {
-  THD *m_thd;
+  THD &m_thd;
   bootstrap_functor m_bootstrap_handler;
   const char *m_file_name;
   MYSQL_FILE *m_file;
@@ -116,7 +116,7 @@ static int process_iterator(THD &thd, Command_iterator *it,
 static bool handle_bootstrap_impl(handle_bootstrap_args *args) {
   DBUG_TRACE;
 
-  auto &thd = *args->m_thd;
+  auto &thd = args->m_thd;
   int rc;
   char stack_start;
 
@@ -311,7 +311,7 @@ extern "C" {
 static void *handle_bootstrap(void *arg) {
   handle_bootstrap_args *args;
   args = reinterpret_cast<handle_bootstrap_args *>(arg);
-  THD *thd = args->m_thd;
+  auto *thd = &args->m_thd;
 
   mysql_thread_set_psi_id(thd->thread_id());
 
@@ -378,12 +378,7 @@ bool run_bootstrap_thread(const char *file_name, MYSQL_FILE *file,
 
   thd->set_new_thread_id();
 
-  handle_bootstrap_args args;
-
-  args.m_thd = thd;
-  args.m_bootstrap_handler = boot_handler;
-  args.m_file_name = file_name;
-  args.m_file = file;
+  handle_bootstrap_args args{*thd, boot_handler, file_name, file, false};
 
   // Set server default sql_mode irrespective of mysqld server command line
   // argument.

@@ -106,19 +106,19 @@ class Service_visitor : public Select_lex_visitor {
   @see mysql_parser_visit_tree
 */
 class Plugin_error_handler : public Internal_error_handler {
-  THD *m_thd;
+  THD &m_thd;
   const char *m_message;
   const sql_condition_handler_function m_handle_error;
   void *m_state;
 
  public:
-  Plugin_error_handler(THD *thd, sql_condition_handler_function handle_error,
+  Plugin_error_handler(THD &thd, sql_condition_handler_function handle_error,
                        void *state)
       : m_thd(thd),
         m_message(nullptr),
         m_handle_error(handle_error),
         m_state(state) {
-    if (handle_error != nullptr) thd->push_internal_handler(this);
+    if (handle_error != nullptr) thd.push_internal_handler(this);
   }
 
   bool handle_condition(THD &, uint sql_errno_u, const char *sqlstate,
@@ -133,7 +133,7 @@ class Plugin_error_handler : public Internal_error_handler {
   const char *get_message() { return m_message; }
 
   ~Plugin_error_handler() override {
-    if (m_handle_error != nullptr) m_thd->pop_internal_handler();
+    if (m_handle_error != nullptr) m_thd.pop_internal_handler();
   }
 };
 
@@ -264,7 +264,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
     thd->lex->context_analysis_only |= CONTEXT_ANALYSIS_ONLY_PREPARE;
   }
 
-  const Plugin_error_handler error_handler(thd, handle_condition,
+  const Plugin_error_handler error_handler(*thd, handle_condition,
                                            condition_handler_state);
 
   const int parse_status = parse_sql(*thd, &parser_state, nullptr);

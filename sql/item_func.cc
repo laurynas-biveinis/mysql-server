@@ -5179,18 +5179,18 @@ void Item_udf_func::print(const THD *thd, String *str,
 // RAII class to handle THD::in_loadable_function state.
 class THD_in_loadable_function_handler {
  public:
-  THD_in_loadable_function_handler() {
-    m_thd = current_thd;
-    m_saved_thd_in_loadable_function = m_thd->in_loadable_function;
-    m_thd->in_loadable_function = true;
+  THD_in_loadable_function_handler()
+      : m_thd(*current_thd),
+        m_saved_thd_in_loadable_function(m_thd.in_loadable_function) {
+    m_thd.in_loadable_function = true;
   }
 
   ~THD_in_loadable_function_handler() {
-    m_thd->in_loadable_function = m_saved_thd_in_loadable_function;
+    m_thd.in_loadable_function = m_saved_thd_in_loadable_function;
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   bool m_saved_thd_in_loadable_function;
 };
 
