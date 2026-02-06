@@ -129,15 +129,15 @@ class Foreign_key_chain {
 class No_fk_checks_guard {
  public:
   explicit No_fk_checks_guard(THD &thd)
-      : m_thd(&thd), m_saved_bits(thd.variables.option_bits) {
-    m_thd->variables.option_bits |= OPTION_NO_FOREIGN_KEY_CHECKS;
+      : m_thd(thd), m_saved_bits(thd.variables.option_bits) {
+    m_thd.variables.option_bits |= OPTION_NO_FOREIGN_KEY_CHECKS;
   }
-  ~No_fk_checks_guard() { m_thd->variables.option_bits = m_saved_bits; }
+  ~No_fk_checks_guard() { m_thd.variables.option_bits = m_saved_bits; }
   No_fk_checks_guard(const No_fk_checks_guard &) = delete;
   No_fk_checks_guard &operator=(const No_fk_checks_guard &) = delete;
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   ulonglong m_saved_bits;
 };
 
