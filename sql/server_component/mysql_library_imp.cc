@@ -52,7 +52,7 @@ static auto acquire_library(THD &thd, std::string_view schema,
 }
 
 class Mysql_library {
-  THD *m_thd;
+  THD &m_thd;
   bool m_exists{false};
   bool m_is_binary{false};
   std::string_view m_body;
@@ -63,7 +63,7 @@ class Mysql_library {
   Mysql_library(THD &thd, std::string_view schema,
                 std::string_view library_name,
                 [[maybe_unused]] std::string_view version)
-      : m_thd{&thd} {
+      : m_thd{thd} {
     // Lock the library.
     auto mdl_key = MDL_key{};
     dd::Library::create_mdl_key(schema.data(), library_name.data(), &mdl_key);
@@ -99,7 +99,7 @@ class Mysql_library {
   ~Mysql_library() {
     // The libraries that do not exist, are not locked.
     assert(!m_exists || m_lock);
-    if (m_lock) m_thd->mdl_context.release_lock(m_lock);
+    if (m_lock) m_thd.mdl_context.release_lock(m_lock);
     m_lock = nullptr;
   }
 
