@@ -804,7 +804,7 @@ bool Prepared_statement_handle::internal_reset(bool invalidate_params) {
 
   m_stmt->m_arena.set_state(Query_arena::STMT_PREPARED);
 
-  query_logger.general_log_print(&m_thd, m_thd.get_command(), NullS);
+  query_logger.general_log_print(m_thd, m_thd.get_command(), NullS);
 
   return false;
 }
@@ -831,7 +831,7 @@ bool Prepared_statement_handle::internal_close() {
   internal_reset(false);
 
   m_stmt->deallocate(&m_thd);
-  query_logger.general_log_print(&m_thd, m_thd.get_command(), NullS);
+  query_logger.general_log_print(m_thd, m_thd.get_command(), NullS);
 
   if (m_thd.session_tracker.get_tracker(SESSION_STATE_CHANGE_TRACKER)
           ->is_enabled())

@@ -956,7 +956,7 @@ bool com_binlog_dump(THD &thd, char *packet, size_t packet_length) {
 
   kill_zombie_dump_threads(thd);
 
-  query_logger.general_log_print(&thd, thd.get_command(), "Log: '%s'  Pos: %ld",
+  query_logger.general_log_print(thd, thd.get_command(), "Log: '%s'  Pos: %ld",
                                  packet + 10, (long)pos);
   mysql_binlog_send(&thd, thd.mem_strdup(packet + 10), (my_off_t)pos, nullptr,
                     flags);
@@ -1025,7 +1025,7 @@ bool com_binlog_dump_gtid(THD &thd, char *packet, size_t packet_length) {
                       thd.server_id, name, pos, gtid_string));
 
   kill_zombie_dump_threads(thd);
-  query_logger.general_log_print(&thd, thd.get_command(),
+  query_logger.general_log_print(thd, thd.get_command(),
                                  "Log: '%s' Pos: %" PRIu64 " GTIDs: '%s'", name,
                                  pos, gtid_string);
   my_free(gtid_string);

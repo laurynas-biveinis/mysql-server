@@ -1299,7 +1299,7 @@ bool mysqld_show_create_db(THD &thd, char *dbname,
     my_error(ER_DBACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
              sctx->host_or_ip().str, dbname);
     query_logger.general_log_print(
-        &thd, COM_INIT_DB, ER_DEFAULT(ER_DBACCESS_DENIED_ERROR),
+        thd, COM_INIT_DB, ER_DEFAULT(ER_DBACCESS_DENIED_ERROR),
         sctx->priv_user().str, sctx->host_or_ip().str, dbname);
     return true;
   }

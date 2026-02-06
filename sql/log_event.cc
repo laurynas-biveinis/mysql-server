@@ -4728,10 +4728,10 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
         parsed statement is the same as the raw one.
       */
       if (opt_general_log_raw || thd->rewritten_query().length() == 0)
-        query_logger.general_log_write(thd, COM_QUERY, thd->query().str,
+        query_logger.general_log_write(*thd, COM_QUERY, thd->query().str,
                                        thd->query().length);
       else
-        query_logger.general_log_write(thd, COM_QUERY,
+        query_logger.general_log_write(*thd, COM_QUERY,
                                        thd->rewritten_query().ptr(),
                                        thd->rewritten_query().length());
     }
@@ -6004,7 +6004,7 @@ int Xid_apply_log_event::do_apply_event_worker(Slave_worker *w) {
   Slave_committed_queue *coordinator_gaq = w->c_rli->gaq;
 
   /* For a slave Xid_log_event is COMMIT */
-  query_logger.general_log_print(thd, COM_QUERY,
+  query_logger.general_log_print(*thd, COM_QUERY,
                                  "COMMIT /* implicit, from Xid_log_event */");
 
   DBUG_PRINT(
@@ -6094,7 +6094,7 @@ int Xid_apply_log_event::do_apply_event(Relay_log_info const *rli) {
   Relay_log_info *rli_ptr = const_cast<Relay_log_info *>(rli);
 
   /* For a slave Xid_log_event is COMMIT */
-  query_logger.general_log_print(thd, COM_QUERY,
+  query_logger.general_log_print(*thd, COM_QUERY,
                                  "COMMIT /* implicit, from Xid_log_event */");
 
   mysql_mutex_lock(&rli_ptr->data_lock);

@@ -1022,7 +1022,7 @@ bool sp_instr_stmt::execute(THD &thd, uint *nextp) {
   if (need_subst && subst_spvars(thd, this, m_query)) return true;
 
   if (unlikely((thd.variables.option_bits & OPTION_LOG_OFF) == 0))
-    query_logger.general_log_write(&thd, COM_QUERY, thd.query().str,
+    query_logger.general_log_write(thd, COM_QUERY, thd.query().str,
                                    thd.query().length);
 
   rc = validate_lex_and_execute_core(thd, nextp, false);

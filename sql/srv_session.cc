@@ -972,7 +972,7 @@ bool Srv_session::attach() {
     PSI_THREAD_CALL(notify_session_connect)(m_thd->get_psi());
 #endif /* HAVE_PSI_THREAD_INTERFACE */
 
-    query_logger.general_log_print(m_thd, COM_CONNECT, NullS);
+    query_logger.general_log_print(*m_thd, COM_CONNECT, NullS);
   }
 
   return false;
@@ -1058,7 +1058,7 @@ bool Srv_session::close() {
     Log to general log must happen before release_resources() as
     current_thd will be different then.
   */
-  query_logger.general_log_print(m_thd, COM_QUIT, NullS);
+  query_logger.general_log_print(*m_thd, COM_QUIT, NullS);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   PSI_THREAD_CALL(notify_session_disconnect)(m_thd->get_psi());

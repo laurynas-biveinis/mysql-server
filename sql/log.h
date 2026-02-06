@@ -179,7 +179,7 @@ class Log_event_handler {
 
      @return true if error, false otherwise.
   */
-  virtual bool log_slow(THD *thd, ulonglong current_utime,
+  virtual bool log_slow(THD &thd, ulonglong current_utime,
                         ulonglong query_start_arg, const char *user_host,
                         size_t user_host_len, ulonglong query_utime,
                         ulonglong lock_utime, bool is_command,
@@ -213,7 +213,7 @@ class Log_event_handler {
      @retval  false   OK
      @retval  true    error occurred
   */
-  virtual bool log_general(THD *thd, ulonglong event_utime,
+  virtual bool log_general(THD &thd, ulonglong event_utime,
                            const char *user_host, size_t user_host_len,
                            my_thread_id thread_id, const char *command_type,
                            size_t command_type_len, const char *sql_text,
@@ -225,13 +225,13 @@ class Log_event_handler {
 class Log_to_csv_event_handler : public Log_event_handler {
  public:
   /** @see Log_event_handler::log_slow(). */
-  bool log_slow(THD *thd, ulonglong current_utime, ulonglong query_start_arg,
+  bool log_slow(THD &thd, ulonglong current_utime, ulonglong query_start_arg,
                 const char *user_host, size_t user_host_len,
                 ulonglong query_utime, ulonglong lock_utime, bool is_command,
                 const char *sql_text, size_t sql_text_len) override;
 
   /** @see Log_event_handler::log_general(). */
-  bool log_general(THD *thd, ulonglong event_utime, const char *user_host,
+  bool log_general(THD &thd, ulonglong event_utime, const char *user_host,
                    size_t user_host_len, my_thread_id thread_id,
                    const char *command_type, size_t command_type_len,
                    const char *sql_text, size_t sql_text_len,
@@ -246,7 +246,7 @@ class Log_to_csv_event_handler : public Log_event_handler {
 
      @return true if table could not be opened, false otherwise.
   */
-  bool activate_log(THD *thd, enum_log_table_type log_type);
+  bool activate_log(THD &thd, enum_log_table_type log_type);
 
   friend class Query_logger;
 };
@@ -342,7 +342,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool slow_log_write(THD *thd, const char *query, size_t query_length,
+  bool slow_log_write(THD &thd, const char *query, size_t query_length,
                       bool aggregate, ulonglong lock_usec, ulonglong exec_usec);
 
   /**
@@ -355,7 +355,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool general_log_print(THD *thd, enum_server_command command,
+  bool general_log_print(THD &thd, enum_server_command command,
                          const char *format, ...)
       MY_ATTRIBUTE((format(printf, 4, 5)));
 
@@ -369,7 +369,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool general_log_write(THD *thd, enum_server_command command,
+  bool general_log_write(THD &thd, enum_server_command command,
                          const char *query, size_t query_length);
 
   /**
@@ -389,7 +389,7 @@ class Query_logger {
 
      @return true if error, false otherwise.
   */
-  bool activate_log_handler(THD *thd, enum_log_table_type log_type);
+  bool activate_log_handler(THD &thd, enum_log_table_type log_type);
 
   /**
      Close file log for the given log type.

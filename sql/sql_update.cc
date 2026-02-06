@@ -1055,7 +1055,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
       }
 
       if (!error && has_after_triggers &&
-          table->triggers->process_triggers(&thd, TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(thd, TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true)) {
         error = 1;
         break;
@@ -2625,7 +2625,7 @@ bool UpdateRowsIterator::DoImmediateUpdatesAndBufferRowIds(
         }
       }
       if (!error && table->triggers &&
-          table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true))
         return true;
     } else {
@@ -2820,7 +2820,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
         goto err;
 
       if (table->triggers) {
-        bool rc = table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+        bool rc = table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                                     TRG_ACTION_BEFORE, true);
 
         // Trigger might have changed dependencies of generated columns
@@ -2912,7 +2912,7 @@ bool UpdateRowsIterator::DoDelayedUpdates(bool *trans_safe,
       }
 
       if (!local_error && table->triggers &&
-          table->triggers->process_triggers(thd(), TRG_EVENT_UPDATE,
+          table->triggers->process_triggers(*thd(), TRG_EVENT_UPDATE,
                                             TRG_ACTION_AFTER, true))
         goto err;
     }

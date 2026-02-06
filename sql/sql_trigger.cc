@@ -450,7 +450,7 @@ bool Sql_cmd_create_trigger::execute(THD &thd) {
 
   bool trigger_already_exists = false;
   bool result = table->triggers->create_trigger(
-      &thd, &stmt_query,
+      thd, &stmt_query,
       thd.lex->create_info->options & HA_LEX_CREATE_IF_NOT_EXISTS,
       trigger_already_exists);
 

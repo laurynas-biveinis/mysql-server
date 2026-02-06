@@ -1899,7 +1899,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
 
       const LEX_CSTRING tmp_cstr = {tmp.str, tmp.length};
       if (!mysql_change_db(thd, tmp_cstr, false)) {
-        query_logger.general_log_write(&thd, command, thd.db().str,
+        query_logger.general_log_write(thd, command, thd.db().str,
                                        thd.db().length);
         my_ok(thd);
       }
@@ -2109,7 +2109,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       const char *packet_end = thd.query().str + thd.query().length;
 
       if (opt_general_log_raw)
-        query_logger.general_log_write(&thd, command, thd.query().str,
+        query_logger.general_log_write(thd, command, thd.query().str,
                                        thd.query().length);
 
       DBUG_PRINT("query", ("%-.4096s", thd.query().str));
@@ -2308,7 +2308,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
         break;
       // Don't count end \0
       thd.set_query(fields, com_data->com_field_list.query_length - 1);
-      query_logger.general_log_print(&thd, command, "%s %s",
+      query_logger.general_log_print(thd, command, "%s %s",
                                      table_list.table_name, fields);
       if (open_temporary_tables(thd, &table_list)) break;
       if (check_table_access(thd, SELECT_ACL, &table_list, true, UINT_MAX,
@@ -2342,7 +2342,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       /* Prevent results of the form, "n>0 rows sent, 0 bytes sent" */
       thd.set_sent_row_count(0);
       /* We don't calculate statistics for this command */
-      query_logger.general_log_print(&thd, command, NullS);
+      query_logger.general_log_print(thd, command, NullS);
       // Don't give 'abort' message
       // TODO: access of protocol_classic should be removed
       if (thd.is_classic_protocol())
@@ -2370,7 +2370,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       char buff[250];
       const size_t buff_len = sizeof(buff);
 
-      query_logger.general_log_print(&thd, command, NullS);
+      query_logger.general_log_print(thd, command, NullS);
       thd.status_var.com_stat[SQLCOM_SHOW_STATUS]++;
       global_aggregated_stats.get_shard(thd.thread_id())
           .com_stat[SQLCOM_SHOW_STATUS]++;
@@ -2434,7 +2434,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       thd.status_var.com_other++;
       global_aggregated_stats.get_shard(thd.thread_id()).com_other++;
       if (check_global_access(thd, SUPER_ACL)) break; /* purecov: inspected */
-      query_logger.general_log_print(&thd, command, NullS);
+      query_logger.general_log_print(thd, command, NullS);
       my_eof(thd);
 #ifdef WITH_LOCK_ORDER
       LO_dump();
@@ -2572,7 +2572,7 @@ bool shutdown(THD &thd, enum mysql_enum_shutdown_level level) {
          MYSQL_COMPILATION_COMMENT_SERVER);
 
   DBUG_PRINT("quit", ("Got shutdown command for level %u", level));
-  query_logger.general_log_print(&thd, COM_QUERY, NullS);
+  query_logger.general_log_print(thd, COM_QUERY, NullS);
   kill_mysql();
   res = true;
 
@@ -5371,11 +5371,11 @@ void dispatch_sql_command(THD &thd, Parser_state *parser_state, bool is_retry) {
 
     if (!(opt_general_log_raw || thd.slave_thread || is_retry)) {
       if (thd.rewritten_query().length())
-        query_logger.general_log_write(&thd, COM_QUERY,
+        query_logger.general_log_write(thd, COM_QUERY,
                                        thd.rewritten_query().ptr(),
                                        thd.rewritten_query().length());
       else {
-        query_logger.general_log_write(&thd, COM_QUERY, thd.query().str, qlen);
+        query_logger.general_log_write(thd, COM_QUERY, thd.query().str, qlen);
       }
     }
   }

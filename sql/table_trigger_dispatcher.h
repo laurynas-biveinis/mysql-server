@@ -69,7 +69,7 @@ class Table_trigger_dispatcher : public Table_trigger_field_support {
  public:
   static Table_trigger_dispatcher *create(TABLE *subject_table);
 
-  bool finalize_load(THD *thd);
+  bool finalize_load(THD &thd);
 
  private:
   Table_trigger_dispatcher(TABLE *subject_table);
@@ -118,10 +118,10 @@ class Table_trigger_dispatcher : public Table_trigger_field_support {
       @retval false Success
       @retval true  Failure
   */
-  bool create_trigger(THD *thd, String *binlog_create_trigger_stmt,
+  bool create_trigger(THD &thd, String *binlog_create_trigger_stmt,
                       bool if_not_exists, bool &already_exists);
 
-  bool process_triggers(THD *thd, enum_trigger_event_type event,
+  bool process_triggers(THD &thd, enum_trigger_event_type event,
                         enum_trigger_action_time_type action_time,
                         bool old_row_is_record1);
 
@@ -156,17 +156,17 @@ class Table_trigger_dispatcher : public Table_trigger_field_support {
 
   bool mark_fields(enum_trigger_event_type event);
 
-  bool add_tables_and_routines_for_triggers(THD *thd,
+  bool add_tables_and_routines_for_triggers(THD &thd,
                                             Query_tables_list *prelocking_ctx,
                                             Table_ref *table_list);
 
-  void enable_fields_temporary_nullability(THD *thd);
+  void enable_fields_temporary_nullability(THD &thd);
   void disable_fields_temporary_nullability();
   void reset_field_nulls();
 
-  void print_upgrade_warnings(THD *thd);
+  void print_upgrade_warnings(THD &thd);
 
-  void parse_triggers(THD *thd, List<Trigger> *triggers, bool is_upgrade);
+  void parse_triggers(THD &thd, List<Trigger> *triggers, bool is_upgrade);
 
   /**
     Check whether we have finalized loading of triggers for the table

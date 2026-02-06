@@ -116,7 +116,7 @@ bool DeleteCurrentRowAndProcessTriggers(THD &thd, TABLE *table,
                                         bool invoke_after_triggers,
                                         ha_rows *deleted_rows) {
   if (invoke_before_triggers) {
-    if (table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
+    if (table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
                                           TRG_ACTION_BEFORE,
                                           /*old_row_is_record1=*/false)) {
       return true;
@@ -145,7 +145,7 @@ bool DeleteCurrentRowAndProcessTriggers(THD &thd, TABLE *table,
   ++*deleted_rows;
 
   if (invoke_after_triggers) {
-    if (table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
+    if (table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
                                           TRG_ACTION_AFTER,
                                           /*old_row_is_record1=*/false)) {
       return true;

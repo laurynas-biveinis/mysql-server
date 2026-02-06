@@ -1262,7 +1262,7 @@ static bool mysql_admin_table(
       */
       if (operator_func == &handler::ha_check &&
           (check_opt->sql_flags & TT_FOR_UPGRADE) && table->table->triggers) {
-        table->table->triggers->print_upgrade_warnings(thd);
+        table->table->triggers->print_upgrade_warnings(*thd);
       }
 
     send_result:

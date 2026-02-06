@@ -74,7 +74,7 @@ bool Sql_cmd_restart_server::execute(THD &thd) {
   // RESTART shall not be binlogged.
   thd.lex->no_write_to_binlog = true;
 
-  query_logger.general_log_print(&thd, COM_QUERY, NullS);
+  query_logger.general_log_print(thd, COM_QUERY, NullS);
 
   if (signal_restart_server()) {
     my_error(ER_RESTART_SERVER_FAILED, MYF(0), "Restart server failed");

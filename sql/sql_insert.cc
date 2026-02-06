@@ -2070,7 +2070,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
 
         // Execute the 'AFTER, ON UPDATE' trigger
         trg_error = (table->triggers &&
-                     table->triggers->process_triggers(&thd, TRG_EVENT_UPDATE,
+                     table->triggers->process_triggers(thd, TRG_EVENT_UPDATE,
                                                        TRG_ACTION_AFTER, true));
         goto ok_or_after_trg_err;
       } else /* DUP_REPLACE */
@@ -2142,7 +2142,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
           goto after_trg_n_copied_inc;
         } else {
           if (table->triggers &&
-              table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
+              table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
                                                 TRG_ACTION_BEFORE, true))
             goto before_trg_err;
 
@@ -2161,7 +2161,7 @@ bool write_record(THD &thd, TABLE *table, COPY_INFO *info, COPY_INFO *update) {
             thd.get_transaction()->mark_modified_non_trans_table(
                 Transaction_ctx::STMT);
           if (table->triggers &&
-              table->triggers->process_triggers(&thd, TRG_EVENT_DELETE,
+              table->triggers->process_triggers(thd, TRG_EVENT_DELETE,
                                                 TRG_ACTION_AFTER, true)) {
             trg_error = 1;
             goto ok_or_after_trg_err;
@@ -2210,7 +2210,7 @@ after_trg_n_copied_inc:
       table->file->insert_id_for_cur_row);
   trg_error =
       (table->triggers && table->triggers->process_triggers(
-                              &thd, TRG_EVENT_INSERT, TRG_ACTION_AFTER, true));
+                              thd, TRG_EVENT_INSERT, TRG_ACTION_AFTER, true));
 
 ok_or_after_trg_err:
   if (key) my_safe_afree(key, table->s->max_unique_length, MAX_KEY_LENGTH);

@@ -599,7 +599,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   EXPECT_EQ(0U, table_cache->loaded_triggers_tables());
 
   table_cache->unlock();
-  table_1->triggers->finalize_load(thd);
+  table_1->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_1->triggers->has_load_been_finalized());
   table_cache->lock();
 
@@ -765,7 +765,7 @@ TEST_F(TableCacheSingleCacheTest, CacheGetAndReleaseWithTriggers) {
   // Simulate trigger loading for the second TABLE object.
   EXPECT_EQ(1U, table_cache->loaded_triggers_tables());
   table_cache->unlock();
-  table_2->triggers->finalize_load(thd);
+  table_2->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_2->triggers->has_load_been_finalized());
   table_cache->lock();
   // Counter of TABLEs with fully-loaded triggers should have been
@@ -858,8 +858,8 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Simulate loading of triggers for 2 instances.
   table_cache->unlock();
-  table_1->triggers->finalize_load(thd);
-  table_2->triggers->finalize_load(thd);
+  table_1->triggers->finalize_load(*thd);
+  table_2->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_1->triggers->has_load_been_finalized());
   EXPECT_TRUE(table_2->triggers->has_load_been_finalized());
   table_cache->lock();
@@ -886,7 +886,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Simulate loading triggers for table for share_2.
   table_cache->unlock();
-  table_4->triggers->finalize_load(thd);
+  table_4->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_4->triggers->has_load_been_finalized());
   table_cache->lock();
 
@@ -938,7 +938,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
   EXPECT_FALSE(table_6->triggers->has_load_been_finalized());
 
   table_cache->unlock();
-  table_3->triggers->finalize_load(thd);
+  table_3->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_3->triggers->has_load_been_finalized());
   table_cache->lock();
 
@@ -987,7 +987,7 @@ TEST_F(TableCacheSingleCacheTest, CacheOverflowWithTriggers) {
 
   // Simulate loading of triggers for this last table.
   table_cache->unlock();
-  table_5->triggers->finalize_load(thd);
+  table_5->triggers->finalize_load(*thd);
   EXPECT_TRUE(table_5->triggers->has_load_been_finalized());
   table_cache->lock();
 

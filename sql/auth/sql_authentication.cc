@@ -1614,7 +1614,7 @@ static void cannot_proxy_error(THD &thd, const MPVIO_EXT &mpvio,
   my_error(client_error, MYF(0), mpvio.auth_info.user_name,
            mpvio.auth_info.host_or_ip, mpvio.auth_info.authenticated_as);
   query_logger.general_log_print(
-      &thd, COM_CONNECT, ER_DEFAULT_NONCONST(client_error),
+      thd, COM_CONNECT, ER_DEFAULT_NONCONST(client_error),
       mpvio.auth_info.user_name, mpvio.auth_info.host_or_ip);
   LogErr(INFORMATION_LEVEL, server_error, mpvio.auth_info.user_name,
          mpvio.auth_info.host_or_ip, mpvio.auth_info.authenticated_as);
@@ -1636,7 +1636,7 @@ static void login_failed_error(THD &thd, MPVIO_EXT *mpvio, int passwd_used) {
     my_error(ER_ACCESS_DENIED_NO_PASSWORD_ERROR, MYF(0),
              mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip);
     query_logger.general_log_print(
-        &thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_NO_PASSWORD_ERROR),
+        thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_NO_PASSWORD_ERROR),
         mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip);
     /*
       Log access denied messages to the error log when log_error_verbosity = 3
@@ -1650,7 +1650,7 @@ static void login_failed_error(THD &thd, MPVIO_EXT *mpvio, int passwd_used) {
              mpvio->auth_info.host_or_ip,
              passwd_used ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
     query_logger.general_log_print(
-        &thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_ERROR),
+        thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_ERROR),
         mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip,
         passwd_used ? ER_DEFAULT(ER_YES) : ER_DEFAULT(ER_NO));
     /*
@@ -2352,7 +2352,7 @@ static bool find_mpvio_user(THD &thd, MPVIO_EXT *mpvio) {
   if (!(mpvio->protocol->has_client_capability(CLIENT_PLUGIN_AUTH))) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return true;
   }
@@ -2724,7 +2724,7 @@ static bool parse_com_change_user_packet(THD &thd, MPVIO_EXT *mpvio,
   if (!protocol->has_client_capability(CLIENT_PLUGIN_AUTH)) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return true;
   }
@@ -3272,7 +3272,7 @@ skip_to_ssl:
   if (!(protocol->has_client_capability(CLIENT_PLUGIN_AUTH))) {
     /* client is too old */
     my_error(ER_NOT_SUPPORTED_AUTH_MODE, MYF(0));
-    query_logger.general_log_print(&thd, COM_CONNECT, "%s",
+    query_logger.general_log_print(thd, COM_CONNECT, "%s",
                                    ER_DEFAULT(ER_NOT_SUPPORTED_AUTH_MODE));
     return packet_error;
   }
@@ -3862,11 +3862,11 @@ void acl_log_connect(const char *user, const char *host, const char *auth_as,
   get_vio_type_name(thd.get_vio_type(), &vio_name_str, &len);
 
   if (strcmp(auth_as, user) && (PROXY_FLAG != *auth_as)) {
-    query_logger.general_log_print(&thd, command, "%s@%s as %s on %s using %s",
+    query_logger.general_log_print(thd, command, "%s@%s as %s on %s using %s",
                                    user, host, auth_as, db ? db : "",
                                    vio_name_str);
   } else {
-    query_logger.general_log_print(&thd, command, "%s@%s on %s using %s", user,
+    query_logger.general_log_print(thd, command, "%s@%s on %s using %s", user,
                                    host, db ? db : "", vio_name_str);
   }
 }
@@ -4372,7 +4372,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
 
         my_error(ER_MUST_CHANGE_PASSWORD_LOGIN, MYF(0));
         query_logger.general_log_print(
-            &thd, COM_CONNECT, "%s", ER_DEFAULT(ER_MUST_CHANGE_PASSWORD_LOGIN));
+            thd, COM_CONNECT, "%s", ER_DEFAULT(ER_MUST_CHANGE_PASSWORD_LOGIN));
         LogErr(INFORMATION_LEVEL, ER_ACCOUNT_WITH_EXPIRED_PASSWORD,
                mpvio.acl_user->user, mpvio.auth_info.host_or_ip);
 

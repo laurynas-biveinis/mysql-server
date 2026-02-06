@@ -269,11 +269,11 @@ void log_execute_line(THD &thd) {
   if (thd.sp_runtime_ctx != nullptr) return;
 
   if (thd.rewritten_query().length())
-    query_logger.general_log_write(&thd, COM_STMT_EXECUTE,
+    query_logger.general_log_write(thd, COM_STMT_EXECUTE,
                                    thd.rewritten_query().ptr(),
                                    thd.rewritten_query().length());
   else
-    query_logger.general_log_write(&thd, COM_STMT_EXECUTE, thd.query().str,
+    query_logger.general_log_write(thd, COM_STMT_EXECUTE, thd.query().str,
                                    thd.query().length);
 }
 
@@ -2021,7 +2021,7 @@ void mysqld_stmt_reset(THD &thd, Prepared_statement *stmt) {
 
   stmt->m_arena.set_state(Query_arena::STMT_PREPARED);
 
-  query_logger.general_log_print(&thd, thd.get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 
   my_ok(thd);
 }
@@ -2049,7 +2049,7 @@ void mysqld_stmt_close(THD &thd, Prepared_statement *stmt) {
 
   MYSQL_DESTROY_PS(stmt->m_prepared_stmt);
   stmt->deallocate(&thd);
-  query_logger.general_log_print(&thd, thd.get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 
   thd.m_digest = nullptr;
 }
@@ -2127,7 +2127,7 @@ void mysql_stmt_get_longdata(THD &thd, Prepared_statement *stmt,
   }
   thd.pop_diagnostics_area();
 
-  query_logger.general_log_print(&thd, thd.get_command(), NullS);
+  query_logger.general_log_print(thd, thd.get_command(), NullS);
 }
 
 /***************************************************************************
@@ -2769,12 +2769,12 @@ bool Prepared_statement::prepare(THD *thd, const char *query_str,
     */
     if (thd->sp_runtime_ctx == nullptr) {
       if (thd->rewritten_query().length())
-        query_logger.general_log_write(thd, COM_STMT_PREPARE,
+        query_logger.general_log_write(*thd, COM_STMT_PREPARE,
                                        thd->rewritten_query().ptr(),
                                        thd->rewritten_query().length());
       else
         query_logger.general_log_write(
-            thd, COM_STMT_PREPARE, m_query_string.str, m_query_string.length);
+            *thd, COM_STMT_PREPARE, m_query_string.str, m_query_string.length);
 
       /* audit plugins can return an error */
       error |= thd->is_error();

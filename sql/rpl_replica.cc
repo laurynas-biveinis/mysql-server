@@ -8505,7 +8505,7 @@ int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
                mi->get_io_rpl_log_name(),
                llstr(mi->get_master_log_pos(), llbuff));
     } else {
-      query_logger.general_log_print(&thd, COM_CONNECT_OUT, "%s@%s:%d",
+      query_logger.general_log_print(thd, COM_CONNECT_OUT, "%s@%s:%d",
                                      mi->get_user(), tmp_host, tmp_port);
     }
 

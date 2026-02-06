@@ -3519,7 +3519,7 @@ table_found:
       thd.status_var.table_open_cache_triggers_misses++;
       DBUG_PRINT("info", ("table_open_cache_triggers_misses: %llu",
                           thd.status_var.table_open_cache_triggers_misses));
-      if (table->triggers->finalize_load(&thd)) return true;
+      if (table->triggers->finalize_load(thd)) return true;
     }
   }
 
@@ -6468,7 +6468,7 @@ bool DML_prelocking_strategy::handle_table(THD &thd,
       *need_prelocking = true;
 
       if (table_list->table->triggers->add_tables_and_routines_for_triggers(
-              &thd, prelocking_ctx, table_list))
+              thd, prelocking_ctx, table_list))
         return true;
     }
 
@@ -10098,7 +10098,7 @@ inline bool call_before_insert_triggers(THD &thd, TABLE *table,
     }
   }
 
-  return table->triggers->process_triggers(&thd, event, TRG_ACTION_BEFORE, true);
+  return table->triggers->process_triggers(thd, event, TRG_ACTION_BEFORE, true);
 }
 
 /**
@@ -10187,7 +10187,7 @@ bool fill_record_n_invoke_before_triggers(
   if (tc != nullptr) {
     bool rc;
 
-    table->triggers->enable_fields_temporary_nullability(&thd);
+    table->triggers->enable_fields_temporary_nullability(thd);
     if (command_can_invoke_insert_triggers(event, thd.lex->sql_command)) {
       assert(num_fields);
 
@@ -10213,7 +10213,7 @@ bool fill_record_n_invoke_before_triggers(
       if (!rc) {
         rc = fill_function_defaults();
         if (!rc)
-          rc = table->triggers->process_triggers(&thd, event, TRG_ACTION_BEFORE,
+          rc = table->triggers->process_triggers(thd, event, TRG_ACTION_BEFORE,
                                                  true);
         // For UPDATE operation, check if row is updated by the triggers.
         if (!rc &&
@@ -10403,7 +10403,7 @@ bool fill_record_n_invoke_before_triggers(THD &thd, Field **ptr,
     assert(command_can_invoke_insert_triggers(event, thd.lex->sql_command));
     assert(num_fields);
 
-    table->triggers->enable_fields_temporary_nullability(&thd);
+    table->triggers->enable_fields_temporary_nullability(thd);
 
     MY_BITMAP insert_into_fields_bitmap;
     bitmap_init(&insert_into_fields_bitmap, nullptr, num_fields);
