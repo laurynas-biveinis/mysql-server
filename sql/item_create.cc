@@ -1024,13 +1024,13 @@ class Function_factory : public Create_func {
  public:
   static Function_factory<Instantiator_fn> s_singleton;
 
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING function_name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING function_name,
                     PT_item_list *item_list) override {
-    if (check_argcount_bounds(thd, function_name, item_list,
+    if (check_argcount_bounds(&thd, function_name, item_list,
                               m_instantiator.Min_argcount,
                               m_instantiator.Max_argcount))
       return nullptr;
-    return m_instantiator.instantiate(thd, pos, item_list);
+    return m_instantiator.instantiate(&thd, pos, item_list);
   }
 
  private:
@@ -1047,9 +1047,9 @@ class Odd_argcount_function_factory : public Create_func {
  public:
   static Odd_argcount_function_factory<Instantiator_fn> s_singleton;
 
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING function_name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING function_name,
                     PT_item_list *item_list) override {
-    if (check_argcount_bounds(thd, function_name, item_list,
+    if (check_argcount_bounds(&thd, function_name, item_list,
                               m_instantiator.Min_argcount,
                               m_instantiator.Max_argcount))
       return nullptr;
@@ -1057,7 +1057,7 @@ class Odd_argcount_function_factory : public Create_func {
       my_error(ER_WRONG_PARAMCOUNT_TO_NATIVE_FCT, MYF(0), function_name.str);
       return nullptr;
     }
-    return m_instantiator.instantiate(thd, pos, item_list);
+    return m_instantiator.instantiate(&thd, pos, item_list);
   }
 
  private:
@@ -1074,9 +1074,9 @@ class Even_argcount_function_factory : public Create_func {
  public:
   static Even_argcount_function_factory<Instantiator_fn> s_singleton;
 
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING function_name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING function_name,
                     PT_item_list *item_list) override {
-    if (check_argcount_bounds(thd, function_name, item_list,
+    if (check_argcount_bounds(&thd, function_name, item_list,
                               m_instantiator.Min_argcount,
                               m_instantiator.Max_argcount))
       return nullptr;
@@ -1084,7 +1084,7 @@ class Even_argcount_function_factory : public Create_func {
       my_error(ER_WRONG_PARAMCOUNT_TO_NATIVE_FCT, MYF(0), function_name.str);
       return nullptr;
     }
-    return m_instantiator.instantiate(thd, pos, item_list);
+    return m_instantiator.instantiate(&thd, pos, item_list);
   }
 
  private:
@@ -1107,19 +1107,19 @@ class Internal_function_factory : public Create_func {
  public:
   static Internal_function_factory<Instantiator_fn> s_singleton;
 
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING function_name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING function_name,
                     PT_item_list *item_list) override {
-    if (!thd->parsing_system_view && !thd->is_dd_system_thread() &&
+    if (!thd.parsing_system_view && !thd.is_dd_system_thread() &&
         DBUG_EVALUATE_IF("skip_dd_table_access_check", false, true)) {
       my_error(ER_NO_ACCESS_TO_NATIVE_FCT, MYF(0), function_name.str);
       return nullptr;
     }
 
-    if (check_argcount_bounds(thd, function_name, item_list,
+    if (check_argcount_bounds(&thd, function_name, item_list,
                               m_instantiator.Min_argcount,
                               m_instantiator.Max_argcount))
       return nullptr;
-    return m_instantiator.instantiate(thd, pos, item_list);
+    return m_instantiator.instantiate(&thd, pos, item_list);
   }
 
  private:
@@ -1138,7 +1138,7 @@ Internal_function_factory<Instantiator_fn>
 */
 class Create_sp_func : public Create_qfunc {
  public:
-  Item *create(THD *thd, const POS &pos, LEX_STRING db, LEX_STRING name,
+  Item *create(THD &thd, const POS &pos, LEX_STRING db, LEX_STRING name,
                bool use_explicit_name, PT_item_list *item_list) override;
 
   static Create_sp_func s_singleton;
@@ -1150,21 +1150,21 @@ class Create_sp_func : public Create_qfunc {
   ~Create_sp_func() override = default;
 };
 
-Item *Create_qfunc::create_func(THD *thd, const POS &pos, LEX_STRING name,
+Item *Create_qfunc::create_func(THD &thd, const POS &pos, LEX_STRING name,
                                 PT_item_list *item_list) {
   return create(thd, pos, NULL_STR, name, false, item_list);
 }
 
 Create_udf_func Create_udf_func::s_singleton;
 
-Item *Create_udf_func::create_func(THD *thd, const POS &pos, LEX_STRING name,
+Item *Create_udf_func::create_func(THD &thd, const POS &pos, LEX_STRING name,
                                    PT_item_list *item_list) {
   udf_func *udf = find_udf(name.str, name.length);
   assert(udf);
   return create(thd, pos, udf, item_list);
 }
 
-Item *Create_udf_func::create(THD *thd, const POS &pos, udf_func *udf,
+Item *Create_udf_func::create(THD &thd, const POS &pos, udf_func *udf,
                               PT_item_list *item_list) {
   DBUG_TRACE;
 
@@ -1175,27 +1175,27 @@ Item *Create_udf_func::create(THD *thd, const POS &pos, udf_func *udf,
   switch (udf->returns) {
     case STRING_RESULT:
       if (udf->type == UDFTYPE_FUNCTION)
-        func = new (thd->mem_root) Item_func_udf_str(pos, udf, item_list);
+        func = new (thd.mem_root) Item_func_udf_str(pos, udf, item_list);
       else
-        func = new (thd->mem_root) Item_sum_udf_str(pos, udf, item_list);
+        func = new (thd.mem_root) Item_sum_udf_str(pos, udf, item_list);
       break;
     case REAL_RESULT:
       if (udf->type == UDFTYPE_FUNCTION)
-        func = new (thd->mem_root) Item_func_udf_float(pos, udf, item_list);
+        func = new (thd.mem_root) Item_func_udf_float(pos, udf, item_list);
       else
-        func = new (thd->mem_root) Item_sum_udf_float(pos, udf, item_list);
+        func = new (thd.mem_root) Item_sum_udf_float(pos, udf, item_list);
       break;
     case INT_RESULT:
       if (udf->type == UDFTYPE_FUNCTION)
-        func = new (thd->mem_root) Item_func_udf_int(pos, udf, item_list);
+        func = new (thd.mem_root) Item_func_udf_int(pos, udf, item_list);
       else
-        func = new (thd->mem_root) Item_sum_udf_int(pos, udf, item_list);
+        func = new (thd.mem_root) Item_sum_udf_int(pos, udf, item_list);
       break;
     case DECIMAL_RESULT:
       if (udf->type == UDFTYPE_FUNCTION)
-        func = new (thd->mem_root) Item_func_udf_decimal(pos, udf, item_list);
+        func = new (thd.mem_root) Item_func_udf_decimal(pos, udf, item_list);
       else
-        func = new (thd->mem_root) Item_sum_udf_decimal(pos, udf, item_list);
+        func = new (thd.mem_root) Item_sum_udf_decimal(pos, udf, item_list);
       break;
     default:
       my_error(ER_NOT_SUPPORTED_YET, MYF(0), "UDF return type");
@@ -1205,10 +1205,10 @@ Item *Create_udf_func::create(THD *thd, const POS &pos, udf_func *udf,
 
 Create_sp_func Create_sp_func::s_singleton;
 
-Item *Create_sp_func::create(THD *thd, const POS &pos, LEX_STRING db,
+Item *Create_sp_func::create(THD &thd, const POS &pos, LEX_STRING db,
                              LEX_STRING name, bool use_explicit_name,
                              PT_item_list *item_list) {
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Item_func_sp(pos, db, name, use_explicit_name, item_list);
 }
 
@@ -1819,7 +1819,7 @@ Create_qfunc *find_qualified_function_builder(THD &) {
   return &Create_sp_func::s_singleton;
 }
 
-Item *create_func_cast(THD *thd, const POS &pos, Item *a,
+Item *create_func_cast(THD &thd, const POS &pos, Item *a,
                        Cast_target cast_target, const CHARSET_INFO *cs) {
   Cast_type type;
   type.target = cast_target;
@@ -2074,62 +2074,62 @@ static bool validate_cast_type_and_extract_length(const THD &thd, Item *arg,
 }
 
 /// This function does not store the reference to `type`.
-Item *create_func_cast(THD *thd, const POS &pos, Item *arg,
+Item *create_func_cast(THD &thd, const POS &pos, Item *arg,
                        const Cast_type &type, bool as_array) {
   int64_t length = 0;
   unsigned precision = 0;
-  if (validate_cast_type_and_extract_length(*thd, arg, type, as_array, &length,
+  if (validate_cast_type_and_extract_length(thd, arg, type, as_array, &length,
                                             &precision))
     return nullptr;
 
   if (as_array) {
-    return new (thd->mem_root) Item_func_array_cast(
+    return new (thd.mem_root) Item_func_array_cast(
         pos, arg, type.target, length, precision, type.charset);
   }
 
   switch (type.target) {
     case ITEM_CAST_SIGNED_INT:
-      return new (thd->mem_root) Item_typecast_signed(pos, arg);
+      return new (thd.mem_root) Item_typecast_signed(pos, arg);
     case ITEM_CAST_UNSIGNED_INT:
-      return new (thd->mem_root) Item_typecast_unsigned(pos, arg);
+      return new (thd.mem_root) Item_typecast_unsigned(pos, arg);
     case ITEM_CAST_DATE:
-      return new (thd->mem_root) Item_typecast_date(pos, arg);
+      return new (thd.mem_root) Item_typecast_date(pos, arg);
     case ITEM_CAST_TIME:
-      return new (thd->mem_root) Item_typecast_time(pos, arg, precision);
+      return new (thd.mem_root) Item_typecast_time(pos, arg, precision);
     case ITEM_CAST_DATETIME:
-      return new (thd->mem_root) Item_typecast_datetime(pos, arg, precision);
+      return new (thd.mem_root) Item_typecast_datetime(pos, arg, precision);
     case ITEM_CAST_YEAR:
-      return new (thd->mem_root) Item_typecast_year(pos, arg);
+      return new (thd.mem_root) Item_typecast_year(pos, arg);
     case ITEM_CAST_DECIMAL:
-      return new (thd->mem_root)
+      return new (thd.mem_root)
           Item_typecast_decimal(pos, arg, length, precision);
     case ITEM_CAST_CHAR: {
       const CHARSET_INFO *cs = type.charset;
-      if (cs == nullptr) cs = thd->variables.collation_connection;
-      return new (thd->mem_root) Item_typecast_char(pos, arg, length, cs);
+      if (cs == nullptr) cs = thd.variables.collation_connection;
+      return new (thd.mem_root) Item_typecast_char(pos, arg, length, cs);
     }
     case ITEM_CAST_JSON:
-      return new (thd->mem_root) Item_typecast_json(thd, pos, arg);
+      return new (thd.mem_root) Item_typecast_json(&thd, pos, arg);
     case ITEM_CAST_FLOAT:
-      return new (thd->mem_root) Item_typecast_real(
+      return new (thd.mem_root) Item_typecast_real(
           pos, arg, /*as_double=*/(length > PRECISION_FOR_FLOAT));
     case ITEM_CAST_DOUBLE:
-      return new (thd->mem_root)
+      return new (thd.mem_root)
           Item_typecast_real(pos, arg, /*as_double=*/true);
     case ITEM_CAST_POINT:
-      return new (thd->mem_root) Item_typecast_point(pos, arg);
+      return new (thd.mem_root) Item_typecast_point(pos, arg);
     case ITEM_CAST_LINESTRING:
-      return new (thd->mem_root) Item_typecast_linestring(pos, arg);
+      return new (thd.mem_root) Item_typecast_linestring(pos, arg);
     case ITEM_CAST_POLYGON:
-      return new (thd->mem_root) Item_typecast_polygon(pos, arg);
+      return new (thd.mem_root) Item_typecast_polygon(pos, arg);
     case ITEM_CAST_MULTIPOINT:
-      return new (thd->mem_root) Item_typecast_multipoint(pos, arg);
+      return new (thd.mem_root) Item_typecast_multipoint(pos, arg);
     case ITEM_CAST_MULTILINESTRING:
-      return new (thd->mem_root) Item_typecast_multilinestring(pos, arg);
+      return new (thd.mem_root) Item_typecast_multilinestring(pos, arg);
     case ITEM_CAST_MULTIPOLYGON:
-      return new (thd->mem_root) Item_typecast_multipolygon(pos, arg);
+      return new (thd.mem_root) Item_typecast_multipolygon(pos, arg);
     case ITEM_CAST_GEOMETRYCOLLECTION:
-      return new (thd->mem_root) Item_typecast_geometrycollection(pos, arg);
+      return new (thd.mem_root) Item_typecast_geometrycollection(pos, arg);
   }
 
   /* purecov: begin deadcode */
@@ -2138,7 +2138,7 @@ Item *create_func_cast(THD *thd, const POS &pos, Item *arg,
   /* purecov: end */
 }
 
-Item *create_func_json_value(THD *thd, const POS &pos, Item *arg, Item *path,
+Item *create_func_json_value(THD &thd, const POS &pos, Item *arg, Item *path,
                              const Cast_type &cast_type,
                              Json_on_response_type on_empty_type,
                              Item *on_empty_default,
@@ -2146,17 +2146,17 @@ Item *create_func_json_value(THD *thd, const POS &pos, Item *arg, Item *path,
                              Item *on_error_default) {
   int64_t length = 0;
   unsigned precision = 0;
-  if (validate_cast_type_and_extract_length(*thd, arg, cast_type, false, &length,
+  if (validate_cast_type_and_extract_length(thd, arg, cast_type, false, &length,
                                             &precision))
     return nullptr;
 
   // Create dummy items for the default values, if they haven't been specified.
   if (on_empty_default == nullptr)
-    on_empty_default = new (thd->mem_root) Item_null;
+    on_empty_default = new (thd.mem_root) Item_null;
   if (on_error_default == nullptr)
-    on_error_default = new (thd->mem_root) Item_null;
+    on_error_default = new (thd.mem_root) Item_null;
 
-  return new (thd->mem_root) Item_func_json_value(
+  return new (thd.mem_root) Item_func_json_value(
       pos, arg, path, cast_type, length, precision, on_empty_type,
       on_empty_default, on_error_type, on_error_default);
 }
@@ -2172,50 +2172,50 @@ Item *create_func_json_value(THD *thd, const POS &pos, Item *arg, Item *path,
   @param send_error   Whether to generate an error on failure
 */
 
-Item *create_temporal_literal(THD *thd, const char *str, size_t length,
+Item *create_temporal_literal(THD &thd, const char *str, size_t length,
                               const CHARSET_INFO *cs, enum_field_types type,
                               bool send_error) {
   MYSQL_TIME_STATUS status;
   Datetime_val dt;
   Item *item = nullptr;
   my_time_flags_t flags = TIME_FUZZY_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_IN_DATE)
+  if (thd.variables.sql_mode & MODE_NO_ZERO_IN_DATE)
     flags |= TIME_NO_ZERO_IN_DATE;
-  if (thd->variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
+  if (thd.variables.sql_mode & MODE_NO_ZERO_DATE) flags |= TIME_NO_ZERO_DATE;
 
-  if (thd->variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
+  if (thd.variables.sql_mode & MODE_INVALID_DATES) flags |= TIME_INVALID_DATES;
 
   switch (type) {
     case MYSQL_TYPE_DATE:
     case MYSQL_TYPE_NEWDATE:
       if (!propagate_datetime_overflow(
-              *thd, &status.warnings,
+              thd, &status.warnings,
               str_to_datetime(cs, str, length, &dt, flags, &status)) &&
           dt.time_type == MYSQL_TIMESTAMP_DATE && status.warnings == 0) {
-        check_deprecated_datetime_format(thd, cs, status);
-        item = new (thd->mem_root) Item_date_literal(&dt);
+        check_deprecated_datetime_format(&thd, cs, status);
+        item = new (thd.mem_root) Item_date_literal(&dt);
       }
       break;
     case MYSQL_TYPE_DATETIME:
       if (!propagate_datetime_overflow(
-              *thd, &status.warnings,
+              thd, &status.warnings,
               str_to_datetime(cs, str, length, &dt, flags, &status)) &&
           (dt.time_type == MYSQL_TIMESTAMP_DATETIME ||
            dt.time_type == MYSQL_TIMESTAMP_DATETIME_TZ) &&
           !status.warnings) {
-        check_deprecated_datetime_format(thd, cs, status);
-        if (convert_time_zone_displacement(thd->time_zone(), &dt))
+        check_deprecated_datetime_format(&thd, cs, status);
+        if (convert_time_zone_displacement(thd.time_zone(), &dt))
           return nullptr;
-        item = new (thd->mem_root) Item_datetime_literal(
-            &dt, status.fractional_digits, thd->time_zone());
+        item = new (thd.mem_root) Item_datetime_literal(
+            &dt, status.fractional_digits, thd.time_zone());
       }
       break;
     case MYSQL_TYPE_TIME:
       if (!str_to_time(cs, str, length, &dt, 0, &status) &&
           dt.time_type == MYSQL_TIMESTAMP_TIME && status.warnings == 0) {
-        check_deprecated_datetime_format(thd, cs, status);
+        check_deprecated_datetime_format(&thd, cs, status);
         Time_val time = Time_val(dt);
-        item = new (thd->mem_root)
+        item = new (thd.mem_root)
             Item_time_literal(&time, status.fractional_digits);
       }
       break;
@@ -2229,7 +2229,7 @@ Item *create_temporal_literal(THD *thd, const char *str, size_t length,
     const char *typestr = (type == MYSQL_TYPE_DATE)   ? "DATE"
                           : (type == MYSQL_TYPE_TIME) ? "TIME"
                                                       : "DATETIME";
-    const ErrConvString err(str, length, thd->variables.character_set_client);
+    const ErrConvString err(str, length, thd.variables.character_set_client);
     my_error(ER_WRONG_VALUE, MYF(0), typestr, err.ptr());
   }
   return nullptr;

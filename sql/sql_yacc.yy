@@ -10691,13 +10691,13 @@ simple_expr:
         | BINARY_SYM simple_expr %prec NEG
           {
             push_deprecated_warn(YYTHD, "BINARY expr", "CAST");
-            $$= create_func_cast(YYTHD, @$, $2, ITEM_CAST_CHAR, &my_charset_bin);
+            $$= create_func_cast(*YYTHD, @$, $2, ITEM_CAST_CHAR, &my_charset_bin);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
         | CAST_SYM '(' expr AS cast_type opt_array_cast ')'
           {
-            $$= create_func_cast(YYTHD, @$, $3, $5, $6);
+            $$= create_func_cast(*YYTHD, @$, $3, $5, $6);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10712,7 +10712,7 @@ simple_expr:
             Cast_type cast_type{ITEM_CAST_DATETIME, nullptr, nullptr, $11};
             auto datetime_factor =
                 NEW_PTN Item_func_at_time_zone(@3, $3, $8.str, $7);
-            $$ = create_func_cast(YYTHD, @$, datetime_factor, cast_type, false);
+            $$ = create_func_cast(*YYTHD, @$, datetime_factor, cast_type, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10722,7 +10722,7 @@ simple_expr:
           }
         | CONVERT_SYM '(' expr ',' cast_type ')'
           {
-            $$= create_func_cast(YYTHD, @$, $3, $5, false);
+            $$= create_func_cast(*YYTHD, @$, $3, $5, false);
             if ($$ == nullptr)
               MYSQL_YYABORT;
           }
@@ -10838,7 +10838,7 @@ function_call_keyword:
         | JSON_VALUE_SYM '(' simple_expr ',' text_literal
           opt_returning_type opt_on_empty_or_error ')'
           {
-            $$= create_func_json_value(YYTHD, @3, $3, $5, $6,
+            $$= create_func_json_value(*YYTHD, @3, $3, $5, $6,
                                        $7.empty.type, $7.empty.default_string,
                                        $7.error.type, $7.error.default_string);
           }

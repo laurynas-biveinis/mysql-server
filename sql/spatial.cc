@@ -721,7 +721,7 @@ bool Geometry::is_well_formed(const char *from, size_t length,
 
   if (length < GEOM_HEADER_SIZE) return false;
 
-  is_well_formed = (wkb_scanner(current_thd, from + SRID_SIZE, &len, 0, true,
+  is_well_formed = (wkb_scanner(*current_thd, from + SRID_SIZE, &len, 0, true,
                                 &checker) != nullptr);
 
   return (is_well_formed && checker.is_well_formed() &&
@@ -792,9 +792,9 @@ static uint32 wkb_get_uint(const char *ptr, Geometry::wkbByteOrder bo) {
   @param handler the registered WKB_scanner_event_handler object to be notified.
   @return the next byte after last valid geometry just scanned, or NULL on error
  */
-const char *wkb_scanner(THD *thd, const char *wkb, uint32 *len, uint32 geotype,
+const char *wkb_scanner(THD &thd, const char *wkb, uint32 *len, uint32 geotype,
                         bool has_hdr, WKB_scanner_event_handler *handler) {
-  if (check_stack_overrun(*current_thd, STACK_MIN_SIZE, nullptr)) return nullptr;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return nullptr;
 
   Geometry::wkbType gt;
   const char *q = nullptr;
@@ -896,7 +896,7 @@ const char *wkb_scanner(THD *thd, const char *wkb, uint32 *len, uint32 geotype,
   object.
   @return the created Geometry object.
  */
-Geometry *Geometry::create_from_wkb(THD *thd, Geometry_buffer *buffer,
+Geometry *Geometry::create_from_wkb(THD &thd, Geometry_buffer *buffer,
                                     const char *wkb, uint32 len, String *res,
                                     bool init_stream) {
   uint32 geom_type;
@@ -968,7 +968,7 @@ bool Geometry::envelope(String *result) const {
       GeomColl_component_counter counter;
       uint32 wkb_len = get_data_size();
 
-      wkb_scanner(current_thd, get_cptr(), &wkb_len,
+      wkb_scanner(*current_thd, get_cptr(), &wkb_len,
                   Geometry::wkb_geometrycollection, false, &counter);
       // Non-empty nested geometry collections.
       if (counter.num > 0) return true;
@@ -1312,9 +1312,9 @@ bool Gis_point::init_from_wkt(Gis_read_stream *trs, String *wkb,
   function Items see portable little endian WKB data.
   This is true for all the init_from_wkb functions of all Geometry classes.
  */
-uint Gis_point::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_point::init_from_wkb(THD &thd, const char *wkb, uint len,
                               wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
   double x, y;
   if (len < POINT_DATA_SIZE || res->reserve(POINT_DATA_SIZE, 256)) return 0;
   x = wkb_get_double(wkb, bo);
@@ -1446,9 +1446,9 @@ out:
   return trs->check_next_symbol(')');
 }
 
-uint Gis_line_string::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_line_string::init_from_wkb(THD &thd, const char *wkb, uint len,
                                     wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_points, proper_length;
   const char *wkb_end;
@@ -2013,9 +2013,9 @@ bool Gis_polygon::init_from_wkt(Gis_read_stream *trs, String *wkb) {
   return trs->check_next_symbol(')');
 }
 
-uint Gis_polygon::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_polygon::init_from_wkb(THD &thd, const char *wkb, uint len,
                                 wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_linear_rings;
   const char *wkb_orig = wkb;
@@ -2364,9 +2364,9 @@ bool Gis_multi_point::init_from_wkt(Gis_read_stream *trs, String *wkb) {
   return trs->check_next_symbol(')');
 }
 
-uint Gis_multi_point::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_multi_point::init_from_wkb(THD &thd, const char *wkb, uint len,
                                     wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_points;
   uint proper_size;
@@ -2547,9 +2547,9 @@ bool Gis_multi_line_string::init_from_wkt(Gis_read_stream *trs, String *wkb) {
   return trs->check_next_symbol(')');
 }
 
-uint Gis_multi_line_string::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_multi_line_string::init_from_wkb(THD &thd, const char *wkb, uint len,
                                           wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_line_strings;
   const char *wkb_orig = wkb;
@@ -2815,9 +2815,9 @@ bool Gis_multi_polygon::init_from_wkt(Gis_read_stream *trs, String *wkb) {
   return trs->check_next_symbol(')');
 }
 
-uint Gis_multi_polygon::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_multi_polygon::init_from_wkb(THD &thd, const char *wkb, uint len,
                                       wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_poly;
   const char *wkb_orig = wkb;
@@ -3320,9 +3320,9 @@ bool Gis_geometry_collection::init_from_wkt(Gis_read_stream *trs, String *wkb) {
   return false;
 }
 
-uint Gis_geometry_collection::init_from_wkb(THD *thd, const char *wkb, uint len,
+uint Gis_geometry_collection::init_from_wkb(THD &thd, const char *wkb, uint len,
                                             wkbByteOrder bo, String *res) {
-  if (check_stack_overrun(*thd, STACK_MIN_SIZE, nullptr)) return 0;
+  if (check_stack_overrun(thd, STACK_MIN_SIZE, nullptr)) return 0;
 
   uint32 n_geom = 0;
   const char *wkb_orig = wkb;

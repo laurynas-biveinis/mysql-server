@@ -1071,7 +1071,7 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
 
   {
     initializer.set_expected_error(ER_TOO_BIG_PRECISION);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
@@ -1080,14 +1080,14 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
     type.length = buff;
     type.dec = nullptr;
     initializer.set_expected_error(ER_TOO_BIG_PRECISION);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
     type.length = nullptr;
     type.dec = "123456789012345678901234567890";
     initializer.set_expected_error(ER_TOO_BIG_SCALE);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 
   {
@@ -1096,7 +1096,7 @@ TEST_F(ItemTest, ItemDecimalTypecast) {
     type.length = buff;
     type.dec = buff;
     initializer.set_expected_error(ER_TOO_BIG_SCALE);
-    EXPECT_EQ(nullptr, create_func_cast(thd(), pos, nullptr, type, false));
+    EXPECT_EQ(nullptr, create_func_cast(*thd(), pos, nullptr, type, false));
   }
 }
 

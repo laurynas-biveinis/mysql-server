@@ -754,7 +754,7 @@ String *Item_func_geometry_from_wkb::val_str(String *str) {
   }
 
   Geometry_buffer buff;
-  Geometry *g = Geometry::create_from_wkb(current_thd, &buff, wkb->ptr(),
+  Geometry *g = Geometry::create_from_wkb(*current_thd, &buff, wkb->ptr(),
                                           wkb->length(), &temp, true);
   if (g == nullptr) {
     my_error(ER_GIS_INVALID_DATA, MYF(0), func_name());
@@ -3809,7 +3809,7 @@ bool geometry_collection_centroid(const Geometry *geom,
     components of lower dimensions weighs nothing in comparison.
    */
   wkb_len0 = wkb_len;
-  wkb_scanner(current_thd, wkb_start, &wkb_len,
+  wkb_scanner(*current_thd, wkb_start, &wkb_len,
               Geometry::wkb_geometrycollection, false, &plgn_grouper);
   if (mplgn.size() > 0) {
     if (mplgn.normalize_ring_order() == nullptr) return true;
@@ -3819,7 +3819,7 @@ bool geometry_collection_centroid(const Geometry *geom,
     typename BG_models<Coordsys>::Multilinestring mls;
     wkb_len = wkb_len0;
     Geometry_grouper<typename BG_models<Coordsys>::Linestring> ls_grouper(&mls);
-    wkb_scanner(current_thd, wkb_start, &wkb_len,
+    wkb_scanner(*current_thd, wkb_start, &wkb_len,
                 Geometry::wkb_geometrycollection, false, &ls_grouper);
     if (mls.size() > 0)
       boost::geometry::centroid(mls, *respt);
@@ -3827,7 +3827,7 @@ bool geometry_collection_centroid(const Geometry *geom,
       typename BG_models<Coordsys>::Multipoint mpts;
       wkb_len = wkb_len0;
       Geometry_grouper<typename BG_models<Coordsys>::Point> pt_grouper(&mpts);
-      wkb_scanner(current_thd, wkb_start, &wkb_len,
+      wkb_scanner(*current_thd, wkb_start, &wkb_len,
                   Geometry::wkb_geometrycollection, false, &pt_grouper);
       if (mpts.size() > 0)
         boost::geometry::centroid(mpts, *respt);
@@ -3976,7 +3976,7 @@ bool Item_func_convex_hull::bg_convex_hull(const Geometry *geom,
       Point_accumulator pt_acc(&mpts);
       const char *wkb_start = geom->get_cptr();
       uint32 wkb_len = geom->get_data_size();
-      wkb_scanner(current_thd, wkb_start, &wkb_len, geotype, false, &pt_acc);
+      wkb_scanner(*current_thd, wkb_start, &wkb_len, geotype, false, &pt_acc);
       bool isdone = true;
       if (mpts.size() == 0) return (null_value = true);
 

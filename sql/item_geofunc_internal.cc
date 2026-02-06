@@ -235,7 +235,7 @@ bool is_empty_geocollection(const Geometry *g) {
 
   Is_empty_geometry checker;
   uint32 len = g->get_data_size();
-  wkb_scanner(current_thd, g->get_cptr(), &len,
+  wkb_scanner(*current_thd, g->get_cptr(), &len,
               Geometry::wkb_geometrycollection, false, &checker);
   return checker.is_empty;
 }
@@ -252,7 +252,7 @@ bool is_empty_geocollection(const String &wkbres) {
 
   Is_empty_geometry checker;
   uint32 len = static_cast<uint32>(wkbres.length()) - GEOM_HEADER_SIZE;
-  wkb_scanner(current_thd, wkbres.ptr() + GEOM_HEADER_SIZE, &len,
+  wkb_scanner(*current_thd, wkbres.ptr() + GEOM_HEADER_SIZE, &len,
               Geometry::wkb_geometrycollection, false, &checker);
   return checker.is_empty;
 }

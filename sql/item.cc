@@ -9847,7 +9847,7 @@ bool resolve_const_item(THD &thd, Item **ref, Item *comp_item) {
         const enum_field_types type = item->data_type() == MYSQL_TYPE_TIMESTAMP
                                           ? MYSQL_TYPE_DATETIME
                                           : item->data_type();
-        new_item = create_temporal_literal(&thd, result->ptr(), result->length(),
+        new_item = create_temporal_literal(thd, result->ptr(), result->length(),
                                            result->charset(), type, true);
       } else {
         const size_t length = result->length();

@@ -96,12 +96,12 @@ class Create_func {
     In particular, the following members/methods can be set/called,
     depending on the function called and the function possible side effects.
     <ul>
-      <li><code>thd->lex->binlog_row_based_if_mixed</code></li>
-      <li><code>thd->lex->current_context()</code></li>
-      <li><code>thd->lex->safe_to_cache_query</code></li>
-      <li><code>thd->lex->uncacheable(UNCACHEABLE_SIDEEFFECT)</code></li>
-      <li><code>thd->lex->uncacheable(UNCACHEABLE_RAND)</code></li>
-      <li><code>thd->lex->add_time_zone_tables_to_query_tables(thd)</code></li>
+      <li><code>thd.lex->binlog_row_based_if_mixed</code></li>
+      <li><code>thd.lex->current_context()</code></li>
+      <li><code>thd.lex->safe_to_cache_query</code></li>
+      <li><code>thd.lex->uncacheable(UNCACHEABLE_SIDEEFFECT)</code></li>
+      <li><code>thd.lex->uncacheable(UNCACHEABLE_RAND)</code></li>
+      <li><code>thd.lex->add_time_zone_tables_to_query_tables(thd)</code></li>
     </ul>
     @param thd The current thread
     @param pos The parser position
@@ -109,7 +109,7 @@ class Create_func {
     @param item_list The list of arguments to the function, can be NULL
     @return An item representing the parsed function call, or NULL
   */
-  virtual Item *create_func(THD *thd, const POS &pos, LEX_STRING name,
+  virtual Item *create_func(THD &thd, const POS &pos, LEX_STRING name,
                             PT_item_list *item_list) = 0;
 
  protected:
@@ -134,7 +134,7 @@ class Create_qfunc : public Create_func {
     @param item_list The list of arguments to the function, can be NULL
     @return An item representing the parsed function call
   */
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING name,
                     PT_item_list *item_list) override;
 
   /**
@@ -147,7 +147,7 @@ class Create_qfunc : public Create_func {
     @param item_list The list of arguments to the function, can be NULL
     @return An item representing the parsed function call
   */
-  virtual Item *create(THD *thd, const POS &pos, LEX_STRING db, LEX_STRING name,
+  virtual Item *create(THD &thd, const POS &pos, LEX_STRING db, LEX_STRING name,
                        bool use_explicit_name, PT_item_list *item_list) = 0;
 
  protected:
@@ -178,7 +178,7 @@ extern Create_qfunc *find_qualified_function_builder(THD &thd);
 
 class Create_udf_func : public Create_func {
  public:
-  Item *create_func(THD *thd, const POS &pos, LEX_STRING name,
+  Item *create_func(THD &thd, const POS &pos, LEX_STRING name,
                     PT_item_list *item_list) override;
 
   /**
@@ -189,7 +189,7 @@ class Create_udf_func : public Create_func {
     @param item_list The list of arguments to the function, can be NULL
     @return An item representing the parsed function call
   */
-  Item *create(THD *thd, const POS &pos, udf_func *fct,
+  Item *create(THD &thd, const POS &pos, udf_func *fct,
                PT_item_list *item_list);
 
   /** Singleton. */
@@ -210,10 +210,10 @@ class Create_udf_func : public Create_func {
   @param type the type casted into
   @param as_array Cast to array
 */
-Item *create_func_cast(THD *thd, const POS &pos, Item *arg,
+Item *create_func_cast(THD &thd, const POS &pos, Item *arg,
                        const Cast_type &type, bool as_array);
 
-Item *create_func_cast(THD *thd, const POS &pos, Item *a,
+Item *create_func_cast(THD &thd, const POS &pos, Item *a,
                        Cast_target cast_target, const CHARSET_INFO *cs_arg);
 
 /**
@@ -230,14 +230,14 @@ Item *create_func_cast(THD *thd, const POS &pos, Item *a,
   @param on_error_default  the default value specified in ON ERROR, if any
   @return an Item on success, or nullptr on error
 */
-Item *create_func_json_value(THD *thd, const POS &pos, Item *arg, Item *path,
+Item *create_func_json_value(THD &thd, const POS &pos, Item *arg, Item *path,
                              const Cast_type &type,
                              Json_on_response_type on_empty_type,
                              Item *on_empty_default,
                              Json_on_response_type on_error_type,
                              Item *on_error_default);
 
-Item *create_temporal_literal(THD *thd, const char *str, size_t length,
+Item *create_temporal_literal(THD &thd, const char *str, size_t length,
                               const CHARSET_INFO *cs, enum_field_types type,
                               bool send_error);
 
