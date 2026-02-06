@@ -46,7 +46,7 @@ namespace dd {
 class DD_kill_immunizer {
  public:
   DD_kill_immunizer(THD &thd)
-      : m_thd(&thd), m_killed_state(THD::NOT_KILLED), m_is_active(true) {
+      : m_thd(thd), m_killed_state(THD::NOT_KILLED), m_is_active(true) {
     MUTEX_LOCK(thd_data_lock, &thd.LOCK_thd_data);
 
     // If DD_kill_immunizer is initialized as part of nested Transaction_ro's
@@ -66,11 +66,11 @@ class DD_kill_immunizer {
     // Set killed state of THD as NOT_KILLED.
     thd.killed = THD::NOT_KILLED;
     // No OOM error while immunizer is active.
-    m_thd->m_mem_cnt.no_error_mode();
+    m_thd.m_mem_cnt.no_error_mode();
   }
 
   ~DD_kill_immunizer() {
-    MUTEX_LOCK(thd_data_lock, &m_thd->LOCK_thd_data);
+    MUTEX_LOCK(thd_data_lock, &m_thd.LOCK_thd_data);
 
     /*
       Current instance is of top level kill immunizer, set kill immune mode to
@@ -78,11 +78,11 @@ class DD_kill_immunizer {
     */
     if (m_saved_kill_immunizer == nullptr) {
       m_is_active = false;
-      m_thd->m_mem_cnt.restore_mode();
+      m_thd.m_mem_cnt.restore_mode();
     } else
       // Set kill_immunizer of THD to parent. We must do it before calling awake
       // to transfer the kill state to parent kill_immunizer.
-      m_thd->kill_immunizer = m_saved_kill_immunizer;
+      m_thd.kill_immunizer = m_saved_kill_immunizer;
 
     // If there were any concurrent kill operations in kill immune mode, call
     // THD::awake() with the m_killed_state. This will either propagate the
@@ -91,12 +91,12 @@ class DD_kill_immunizer {
     // level kill immunizer just reset THD::killed state else we need not have
     // to do anything.
     if (m_killed_state)
-      m_thd->awake(m_killed_state);
+      m_thd.awake(m_killed_state);
     else if (m_saved_kill_immunizer == nullptr)
-      m_thd->killed = m_saved_killed_state;
+      m_thd.killed = m_saved_killed_state;
 
     // Reset kill_immunizer of THD.
-    m_thd->kill_immunizer = m_saved_kill_immunizer;
+    m_thd.kill_immunizer = m_saved_kill_immunizer;
   }
 
   /*
@@ -106,13 +106,13 @@ class DD_kill_immunizer {
 
   // Save kill state set while kill immune mode is active.
   void save_killed_state(THD::killed_state state) {
-    mysql_mutex_assert_owner(&m_thd->LOCK_thd_data);
+    mysql_mutex_assert_owner(&m_thd.LOCK_thd_data);
 
     if (m_killed_state == THD::NOT_KILLED) m_killed_state = state;
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
 
   // When kill_immunizer is set(i.e. operation on DD tables is in progress) to
   // THD then there might be some concurrent KILL operations. The KILL state
