@@ -146,24 +146,24 @@ bool validate_tablespace_name(ts_command_type ts_cmd,
 
 namespace {
 class Rollback_guard {
-  THD *m_thd;
+  THD &m_thd;
   bool m_disabled = false;
 
  public:
   handlerton *m_hton = nullptr;
 
-  explicit Rollback_guard(THD &thd) : m_thd{&thd} {}
+  explicit Rollback_guard(THD &thd) : m_thd{thd} {}
   ~Rollback_guard() {
     if (m_disabled) {
       return;
     }
-    trans_rollback_stmt(*m_thd);
+    trans_rollback_stmt(m_thd);
     // Full rollback in case we have THD::transaction_rollback_request.
-    trans_rollback(*m_thd);
+    trans_rollback(m_thd);
 
     if (m_hton != nullptr && ddl_is_atomic(m_hton) &&
         m_hton->post_ddl != nullptr) {
-      m_hton->post_ddl(m_thd);
+      m_hton->post_ddl(&m_thd);
     }
   }
   void disable() { m_disabled = true; }
