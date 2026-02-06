@@ -124,11 +124,11 @@ bool mdl_lock_schema(THD &thd, const char *schema_name,
 }
 
 bool Schema_MDL_locker::ensure_locked(const char *schema_name) {
-  return mdl_lock_schema(*m_thd, schema_name, MDL_EXPLICIT, &m_ticket);
+  return mdl_lock_schema(m_thd, schema_name, MDL_EXPLICIT, &m_ticket);
 }
 
 Schema_MDL_locker::~Schema_MDL_locker() {
-  if (m_ticket) m_thd->mdl_context.release_lock(m_ticket);
+  if (m_ticket) m_thd.mdl_context.release_lock(m_ticket);
 }
 
 }  // namespace dd

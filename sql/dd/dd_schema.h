@@ -85,11 +85,11 @@ bool mdl_lock_schema(THD &thd, const char *schema_name,
 
 class Schema_MDL_locker {
  private:
-  THD *m_thd;            // Thread context.
+  THD &m_thd;            // Thread context.
   MDL_ticket *m_ticket;  // MDL ticket.
 
  public:
-  Schema_MDL_locker(THD &thd) : m_thd(&thd), m_ticket(nullptr) {}
+  Schema_MDL_locker(THD &thd) : m_thd(thd), m_ticket(nullptr) {}
 
   /**
     Make sure we have an IX meta data lock on the schema name.
