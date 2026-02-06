@@ -2234,7 +2234,7 @@ static bool is_autocommit_off(const THD &thd) {
 }
 
 static bool monitor_io_replica_killed(THD &thd, Master_info *mi) {
-  return Source_IO_monitor::get_instance()->is_monitor_killed(&thd, mi);
+  return Source_IO_monitor::get_instance()->is_monitor_killed(thd, mi);
 }
 
 static bool io_slave_killed(THD &thd, Master_info *mi) {

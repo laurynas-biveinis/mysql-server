@@ -110,7 +110,7 @@ class TestFunc1 : public Do_THD_Impl {
   TestFunc1() : cnt(0) {}
   int get_count() { return cnt; }
   void reset_count() { cnt = 0; }
-  void operator()(THD *) override { cnt = cnt + 1; }
+  void operator()(THD &) override { cnt = cnt + 1; }
 };
 
 TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
@@ -145,8 +145,8 @@ TEST_F(ThreadManagerTest, TestTHDCopyDoFunc) {
 class TestFunc2 : public Find_THD_Impl {
  public:
   TestFunc2() : search_value(0) {}
-  bool operator()(THD *thd) override {
-    if (thd->server_id == search_value) {
+  bool operator()(THD &thd) override {
+    if (thd.server_id == search_value) {
       return true;
     }
     return false;
@@ -164,8 +164,8 @@ class TestFunc2 : public Find_THD_Impl {
 class TestFunc3 : public Do_THD_Impl {
  public:
   TestFunc3() : count(0) {}
-  void operator()(THD *thd) override {
-    if (thd->server_id <= 2) {
+  void operator()(THD &thd) override {
+    if (thd.server_id <= 2) {
       count++;
     }
   }

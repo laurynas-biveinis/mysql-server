@@ -6624,8 +6624,8 @@ class Kill_non_super_conn : public Do_THD_Impl {
     m_is_client_regular_user = !m_client_thd.is_system_user();
   }
 
-  void operator()(THD *thd_to_kill) override {
-    mysql_mutex_lock(&thd_to_kill->LOCK_thd_data);
+  void operator()(THD &thd_to_kill) override {
+    mysql_mutex_lock(&thd_to_kill.LOCK_thd_data);
 
     /* Kill only if non-privileged thread and non slave thread.
        If an account has not yet been assigned to the security context of the
@@ -6639,13 +6639,13 @@ class Kill_non_super_conn : public Do_THD_Impl {
        but not CONNECTION_ADMIN privilege.
     */
     const bool has_higher_privilege =
-        m_is_client_regular_user && thd_to_kill->is_system_user();
-    if (!thd_to_kill->is_connection_admin() &&
-        thd_to_kill->killed != THD::KILL_CONNECTION &&
-        !thd_to_kill->slave_thread && !has_higher_privilege)
-      thd_to_kill->awake(THD::KILL_CONNECTION);
+        m_is_client_regular_user && thd_to_kill.is_system_user();
+    if (!thd_to_kill.is_connection_admin() &&
+        thd_to_kill.killed != THD::KILL_CONNECTION &&
+        !thd_to_kill.slave_thread && !has_higher_privilege)
+      thd_to_kill.awake(THD::KILL_CONNECTION);
 
-    mysql_mutex_unlock(&thd_to_kill->LOCK_thd_data);
+    mysql_mutex_unlock(&thd_to_kill.LOCK_thd_data);
   }
 };
 

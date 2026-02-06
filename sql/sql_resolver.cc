@@ -6728,7 +6728,7 @@ bool Query_block::transform_grouped_to_derived(THD &thd, bool *break_off) {
     slave = nullptr;
     // The new derived table takes over WHERE and HAVING from this query block
     Query_expression *new_slu = parent_lex->create_query_expr_and_block(
-        &thd, this, m_where_cond, m_having_cond, CTX_DERIVED);
+        thd, this, m_where_cond, m_having_cond, CTX_DERIVED);
     if (new_slu == nullptr) return true;
     new_derived = new_slu->first_query_block();
 

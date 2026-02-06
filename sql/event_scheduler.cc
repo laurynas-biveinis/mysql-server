@@ -800,8 +800,8 @@ end:
 class Is_worker : public Do_THD_Impl {
  public:
   Is_worker() : m_count(0) {}
-  void operator()(THD *thd) override {
-    if (thd->system_thread == SYSTEM_THREAD_EVENT_WORKER) m_count++;
+  void operator()(THD &thd) override {
+    if (thd.system_thread == SYSTEM_THREAD_EVENT_WORKER) m_count++;
     return;
   }
   int get_count() { return m_count; }

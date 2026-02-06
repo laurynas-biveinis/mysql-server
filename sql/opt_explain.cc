@@ -2400,7 +2400,7 @@ bool mysql_explain_query_expression(THD &explain_thd, const THD &query_thd,
     res = explain_query_specification(explain_thd, query_thd,
                                       unit->query_term(), CTX_JOIN);
   else
-    res = unit->explain(&explain_thd, &query_thd);
+    res = unit->explain(explain_thd, query_thd);
   assert(res || !explain_thd.is_error());
   res |= explain_thd.is_error();
   return res;
@@ -2422,10 +2422,10 @@ class Find_thd_query_lock : public Find_THD_Impl {
   ~Find_thd_query_lock() override {
     if (m_thd) m_thd->unlock_query_plan();
   }
-  bool operator()(THD *thd) override {
-    if (thd->thread_id() == m_id) {
-      thd->lock_query_plan();
-      m_thd = thd;
+  bool operator()(THD &thd) override {
+    if (thd.thread_id() == m_id) {
+      thd.lock_query_plan();
+      m_thd = &thd;
       return true;
     }
     return false;

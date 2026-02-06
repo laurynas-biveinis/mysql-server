@@ -3331,18 +3331,18 @@ class thread_info_compare {
   }
 };
 
-static const char *thread_state_info(THD &invoking_thd, THD *inspected_thd) {
+static const char *thread_state_info(THD &invoking_thd, THD &inspected_thd) {
   DBUG_TRACE;
-  if (inspected_thd->get_protocol_rw_status()) {
-    if (inspected_thd->get_protocol_rw_status() == 2)
+  if (inspected_thd.get_protocol_rw_status()) {
+    if (inspected_thd.get_protocol_rw_status() == 2)
       return "Sending to client";
-    if (inspected_thd->get_command() == COM_SLEEP) return "";
+    if (inspected_thd.get_command() == COM_SLEEP) return "";
     return "Receiving from client";
   } else {
-    MUTEX_LOCK(lock, &inspected_thd->LOCK_current_cond);
-    const char *proc_info = inspected_thd->proc_info_session(invoking_thd);
+    MUTEX_LOCK(lock, &inspected_thd.LOCK_current_cond);
+    const char *proc_info = inspected_thd.proc_info_session(invoking_thd);
     if (proc_info) return proc_info;
-    if (inspected_thd->current_cond.load()) return "Waiting on cond";
+    if (inspected_thd.current_cond.load()) return "Waiting on cond";
     return nullptr;
   }
 }
@@ -3375,15 +3375,15 @@ class List_process_list : public Do_THD_Impl {
     deprecated_use_i_s_processlist_count++;
   }
 
-  void operator()(THD *inspect_thd) override {
+  void operator()(THD &inspect_thd) override {
     DBUG_TRACE;
 
     thread_info *thd_info = nullptr;
 
     {
-      MUTEX_LOCK(grd_secctx, &inspect_thd->LOCK_thd_security_ctx);
+      MUTEX_LOCK(grd_secctx, &inspect_thd.LOCK_thd_security_ctx);
 
-      Security_context *inspect_sctx = inspect_thd->security_context();
+      Security_context *inspect_sctx = inspect_thd.security_context();
 
       const LEX_CSTRING inspect_sctx_user = inspect_sctx->user();
       const LEX_CSTRING inspect_sctx_host = inspect_sctx->host();
@@ -3395,16 +3395,16 @@ class List_process_list : public Do_THD_Impl {
         may get a value that is slightly outdated, but we will not get a crash
         due to reading invalid memory at least.
       */
-      if (!inspect_thd->is_connected(true) ||
-          (m_user && (inspect_thd->system_thread || !inspect_sctx_user.str ||
+      if (!inspect_thd.is_connected(true) ||
+          (m_user && (inspect_thd.system_thread || !inspect_sctx_user.str ||
                       strcmp(inspect_sctx_user.str, m_user)))) {
         return;
       }
 
       DBUG_EXECUTE_IF(
           "enable_debug_sync_after_reading_sp_sctx",
-          if (inspect_thd->sp_runtime_ctx != nullptr &&
-              (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
+          if (inspect_thd.sp_runtime_ctx != nullptr &&
+              (strcmp(inspect_thd.sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
             DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
@@ -3412,25 +3412,25 @@ class List_process_list : public Do_THD_Impl {
       thd_info = new (m_client_thd.mem_root) thread_info;
 
       /* ID */
-      thd_info->thread_id = inspect_thd->thread_id();
+      thd_info->thread_id = inspect_thd.thread_id();
 
       /* USER */
       if (inspect_sctx_user.str)
         thd_info->user = m_client_thd.mem_strdup(inspect_sctx_user.str);
-      else if (inspect_thd->system_thread)
+      else if (inspect_thd.system_thread)
         thd_info->user = "system user";
       else
         thd_info->user = "unauthenticated user";
 
       /* HOST */
-      if (inspect_thd->peer_port &&
+      if (inspect_thd.peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
           m_client_thd.security_context()->host_or_ip().str[0]) {
         char *host =
             static_cast<char *>(m_client_thd.alloc(HOST_AND_PORT_LENGTH + 1));
         if (host)
           snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
-                   inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
+                   inspect_sctx_host_or_ip.str, inspect_thd.peer_port);
         thd_info->host = host;
       } else
         thd_info->host = m_client_thd.mem_strdup(
@@ -3440,36 +3440,36 @@ class List_process_list : public Do_THD_Impl {
     }  // We've copied the security context, so release the lock.
 
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
-      if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
-          inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
+      if (inspect_thd.get_command() == COM_BINLOG_DUMP ||
+          inspect_thd.get_command() == COM_BINLOG_DUMP_GTID)
         DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
     /* DB */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_data);
-    const char *db = inspect_thd->db().str;
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_data);
+    const char *db = inspect_thd.db().str;
     if (db) thd_info->db = m_client_thd.mem_strdup(db);
 
     /* COMMAND */
-    if (inspect_thd->killed == THD::KILL_CONNECTION)
+    if (inspect_thd.killed == THD::KILL_CONNECTION)
       thd_info->proc_info = "Killed";
-    thd_info->command = (int)inspect_thd->get_command();  // Used for !killed.
+    thd_info->command = (int)inspect_thd.get_command();  // Used for !killed.
 
     /* STATE */
     thd_info->state_info = thread_state_info(m_client_thd, inspect_thd);
 
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_data);
 
     /* INFO */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_query);
     {
       const char *query_str = nullptr;
       size_t query_length = 0;
 
       /* If a rewritten query exists, use that. */
-      if (inspect_thd->rewritten_query().length() > 0) {
-        query_length = inspect_thd->rewritten_query().length();
-        query_str = inspect_thd->rewritten_query().ptr();
+      if (inspect_thd.rewritten_query().length() > 0) {
+        query_length = inspect_thd.rewritten_query().length();
+        query_str = inspect_thd.rewritten_query().ptr();
       }
       /*
         Otherwise, use the original query. If the query contains password in
@@ -3478,14 +3478,14 @@ class List_process_list : public Do_THD_Impl {
         rewrite is done and in such case we should not display the plain text
         password.
       */
-      else if (inspect_thd->safe_to_display()) {
-        query_length = inspect_thd->query().length;
-        query_str = inspect_thd->query().str;
+      else if (inspect_thd.safe_to_display()) {
+        query_length = inspect_thd.query().length;
+        query_str = inspect_thd.query().str;
       }
 
       /* In the stand-alone server, add "PLUGIN" as needed. */
       String buf;
-      if (inspect_thd->is_a_srv_session()) {
+      if (inspect_thd.is_a_srv_session()) {
         buf.append(query_length ? "PLUGIN: " : "PLUGIN");
 
         if (query_length) buf.append(query_str, query_length);
@@ -3500,13 +3500,13 @@ class List_process_list : public Do_THD_Impl {
         const char *q = m_client_thd.strmake(query_str, width);
         /* Safety: in case strmake failed, we set length to 0. */
         thd_info->query_string =
-            CSET_STRING(q, q ? width : 0, inspect_thd->charset());
+            CSET_STRING(q, q ? width : 0, inspect_thd.charset());
       }
     }
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_query);
 
     /* MYSQL_TIME */
-    thd_info->start_time_in_secs = inspect_thd->query_start_in_secs();
+    thd_info->start_time_in_secs = inspect_thd.query_start_in_secs();
 
     m_thread_infos->push_back(thd_info);
   }
@@ -3623,16 +3623,16 @@ class Fill_process_list : public Do_THD_Impl {
                     { DEBUG_SYNC(&m_client_thd, "fill_proc_list_ended"); });
   }
 
-  void operator()(THD *inspect_thd) override {
+  void operator()(THD &inspect_thd) override {
     DBUG_TRACE;
 
     TABLE *table;
     const char *val = nullptr;
 
     {
-      MUTEX_LOCK(grd_secctx, &inspect_thd->LOCK_thd_security_ctx);
+      MUTEX_LOCK(grd_secctx, &inspect_thd.LOCK_thd_security_ctx);
 
-      Security_context *inspect_sctx = inspect_thd->security_context();
+      Security_context *inspect_sctx = inspect_thd.security_context();
 
       const LEX_CSTRING inspect_sctx_user = inspect_sctx->user();
       const LEX_CSTRING inspect_sctx_host = inspect_sctx->host();
@@ -3651,16 +3651,16 @@ class Fill_process_list : public Do_THD_Impl {
         may get a value that is slightly outdated, but we will not get a crash
         due to reading invalid memory at least.
       */
-      if (!inspect_thd->is_connected(true) ||
-          (user && (inspect_thd->system_thread || !inspect_sctx_user.str ||
+      if (!inspect_thd.is_connected(true) ||
+          (user && (inspect_thd.system_thread || !inspect_sctx_user.str ||
                     strcmp(inspect_sctx_user.str, user)))) {
         return;
       }
 
       DBUG_EXECUTE_IF(
           "enable_debug_sync_after_reading_sp_sctx",
-          if (inspect_thd->sp_runtime_ctx != nullptr &&
-              (strcmp(inspect_thd->sp_runtime_ctx->sp->m_name.str, "proc") ==
+          if (inspect_thd.sp_runtime_ctx != nullptr &&
+              (strcmp(inspect_thd.sp_runtime_ctx->sp->m_name.str, "proc") ==
                0)) {
             DEBUG_SYNC(&m_client_thd, "after_reading_security_context");
           });
@@ -3675,24 +3675,24 @@ class Fill_process_list : public Do_THD_Impl {
       restore_record(table, s->default_values);
 
       /* ID */
-      table->field[0]->store((ulonglong)inspect_thd->thread_id(), true);
+      table->field[0]->store((ulonglong)inspect_thd.thread_id(), true);
 
       /* USER */
       if (inspect_sctx_user.str)
         val = inspect_sctx_user.str;
-      else if (inspect_thd->system_thread)
+      else if (inspect_thd.system_thread)
         val = "system user";
       else
         val = "unauthenticated user";
       table->field[1]->store(val, strlen(val), system_charset_info);
 
       /* HOST */
-      if (inspect_thd->peer_port &&
+      if (inspect_thd.peer_port &&
           (inspect_sctx_host.length || inspect_sctx->ip().length) &&
           m_client_thd.security_context()->host_or_ip().str[0]) {
         char host[HOST_AND_PORT_LENGTH + 1];
         snprintf(host, HOST_AND_PORT_LENGTH + 1, "%s:%u",
-                 inspect_sctx_host_or_ip.str, inspect_thd->peer_port);
+                 inspect_sctx_host_or_ip.str, inspect_thd.peer_port);
         table->field[2]->store(host, strlen(host), system_charset_info);
       } else
         table->field[2]->store(inspect_sctx_host_or_ip.str,
@@ -3701,27 +3701,27 @@ class Fill_process_list : public Do_THD_Impl {
     }  // We've copied the security context, so release the lock.
 
     DBUG_EXECUTE_IF("processlist_acquiring_dump_threads_LOCK_thd_data", {
-      if (inspect_thd->get_command() == COM_BINLOG_DUMP ||
-          inspect_thd->get_command() == COM_BINLOG_DUMP_GTID)
+      if (inspect_thd.get_command() == COM_BINLOG_DUMP ||
+          inspect_thd.get_command() == COM_BINLOG_DUMP_GTID)
         DEBUG_SYNC(&m_client_thd,
                    "processlist_after_LOCK_thd_list_before_LOCK_thd_data");
     });
 
     /* DB */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_data);
-    const char *db = inspect_thd->db().str;
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_data);
+    const char *db = inspect_thd.db().str;
     if (db) {
       table->field[3]->store(db, strlen(db), system_charset_info);
       table->field[3]->set_notnull();
     }
 
     /* COMMAND */
-    if (inspect_thd->killed == THD::KILL_CONNECTION) {
+    if (inspect_thd.killed == THD::KILL_CONNECTION) {
       val = "Killed";
       table->field[4]->store(val, strlen(val), system_charset_info);
     } else {
       const std::string &cn =
-          Command_names::str_session(inspect_thd->get_command());
+          Command_names::str_session(inspect_thd.get_command());
       table->field[4]->store(cn.c_str(), cn.length(), system_charset_info);
     }
 
@@ -3732,18 +3732,18 @@ class Fill_process_list : public Do_THD_Impl {
       table->field[6]->set_notnull();
     }
 
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_data);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_data);
 
     /* INFO */
-    mysql_mutex_lock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_lock(&inspect_thd.LOCK_thd_query);
     {
       const char *query_str = nullptr;
       size_t query_length = 0;
 
       /* If a rewritten query exists, use that. */
-      if (inspect_thd->rewritten_query().length() > 0) {
-        query_length = inspect_thd->rewritten_query().length();
-        query_str = inspect_thd->rewritten_query().ptr();
+      if (inspect_thd.rewritten_query().length() > 0) {
+        query_length = inspect_thd.rewritten_query().length();
+        query_str = inspect_thd.rewritten_query().ptr();
       }
       /*
         Otherwise, use the original query. If the query contains password in
@@ -3752,14 +3752,14 @@ class Fill_process_list : public Do_THD_Impl {
         rewrite is done and in such case we should not display the plain text
         password.
       */
-      else if (inspect_thd->safe_to_display()) {
-        query_length = inspect_thd->query().length;
-        query_str = inspect_thd->query().str;
+      else if (inspect_thd.safe_to_display()) {
+        query_length = inspect_thd.query().length;
+        query_str = inspect_thd.query().str;
       }
 
       /* In the stand-alone server, add "PLUGIN" as needed. */
       String buf;
-      if (inspect_thd->is_a_srv_session()) {
+      if (inspect_thd.is_a_srv_session()) {
         buf.append(query_length ? "PLUGIN: " : "PLUGIN");
 
         if (query_length) buf.append(query_str, query_length);
@@ -3771,16 +3771,16 @@ class Fill_process_list : public Do_THD_Impl {
       /* If we managed to create query info, set a copy on thd_info. */
       if (query_str) {
         const size_t width = min<size_t>(PROCESS_LIST_INFO_WIDTH, query_length);
-        table->field[7]->store(query_str, width, inspect_thd->charset());
+        table->field[7]->store(query_str, width, inspect_thd.charset());
         table->field[7]->set_notnull();
       }
     }
-    mysql_mutex_unlock(&inspect_thd->LOCK_thd_query);
+    mysql_mutex_unlock(&inspect_thd.LOCK_thd_query);
 
     /* MYSQL_TIME */
-    if (inspect_thd->query_start_in_secs())
+    if (inspect_thd.query_start_in_secs())
       table->field[5]->store((longlong)(my_micro_time() / 1000000 -
-                                        inspect_thd->query_start_in_secs()),
+                                        inspect_thd.query_start_in_secs()),
                              false);
     else
       table->field[5]->store(0, false);
@@ -4285,9 +4285,9 @@ const char *get_one_variable_ext(THD &running_thd, THD &target_thd,
 class Add_status : public Do_THD_Impl {
  public:
   Add_status(System_status_var *value) : m_stat_var(value) {}
-  void operator()(THD *thd) override {
-    if (!thd->status_var_aggregated)
-      add_to_status(m_stat_var, &thd->status_var);
+  void operator()(THD &thd) override {
+    if (!thd.status_var_aggregated)
+      add_to_status(m_stat_var, &thd.status_var);
   }
 
  private:

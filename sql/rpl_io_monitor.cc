@@ -183,11 +183,11 @@ Source_IO_monitor::~Source_IO_monitor() {
   mysql_cond_destroy(&m_run_cond);
 }
 
-bool Source_IO_monitor::is_monitor_killed(THD *thd, Master_info *) {
+bool Source_IO_monitor::is_monitor_killed(THD &thd, Master_info *) {
   DBUG_TRACE;
-  assert(m_monitor_thd == thd);
+  assert(m_monitor_thd == &thd);
 
-  return m_abort_monitor || connection_events_loop_aborted() || thd->killed;
+  return m_abort_monitor || connection_events_loop_aborted() || thd.killed;
 }
 
 bool Source_IO_monitor::launch_monitoring_process(PSI_thread_key thread_key) {
@@ -257,9 +257,9 @@ void Source_IO_monitor::source_monitor_handler() {
   mysql_cond_broadcast(&m_run_cond);
   mysql_mutex_unlock(&m_run_lock);
 
-  while (!is_monitor_killed(thd, nullptr) &&
+  while (!is_monitor_killed(*thd, nullptr) &&
          !is_group_replication_member_secondary()) {
-    sync_senders_details(thd);
+    sync_senders_details(*thd);
 
     THD_STAGE_INFO(thd, stage_rpl_failover_wait_before_next_fetch);
     set_timespec(&waittime, m_retry_monitor_wait);
@@ -336,7 +336,7 @@ std::tuple<bool, std::string> Source_IO_monitor::write_rows(
   return std::make_tuple(err_val, err_msg);
 }
 
-int Source_IO_monitor::connect_senders(THD *thd,
+int Source_IO_monitor::connect_senders(THD &thd,
                                        const std::string &channel_name) {
   std::vector<SENDER_CONN_MERGE_TUPLE> failover_table_detail_list{};
   std::vector<RPL_FAILOVER_SOURCE_TUPLE> source_conn_detail_list{};
@@ -434,9 +434,9 @@ int Source_IO_monitor::connect_senders(THD *thd,
     uint mi_port = mi->port;
     const std::string mi_network_namespace(mi->network_namespace_str());
 
-    THD_STAGE_INFO(thd, stage_connecting_to_source);
+    THD_STAGE_INFO(&thd, stage_connecting_to_source);
     Mysql_connection *conn =
-        new Mysql_connection(*thd, mi, host, port, mi_network_namespace);
+        new Mysql_connection(thd, mi, host, port, mi_network_namespace);
     if (!conn->is_connected()) {
       LogErr(WARNING_LEVEL, ER_RPL_ASYNC_CHANNEL_CANT_CONNECT, host.c_str(),
              port, "", channel.c_str());
@@ -450,7 +450,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
       3.3. Get group membership details for ONLINE, RECOVERING, UNREACHABLE
            members.
     */
-    THD_STAGE_INFO(thd, stage_rpl_failover_fetching_source_member_details);
+    THD_STAGE_INFO(&thd, stage_rpl_failover_fetching_source_member_details);
     std::vector<RPL_FAILOVER_SOURCE_TUPLE> group_membership_list{};
     int err{0};
     bool conn_member_needs_to_change{false}, conn_member_quorum_lost{false};
@@ -479,7 +479,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
       3.4. Store gathered membership details to
            replication_asynchronous_connection_failover table.
     */
-    THD_STAGE_INFO(thd, stage_rpl_failover_updating_source_member_details);
+    THD_STAGE_INFO(&thd, stage_rpl_failover_updating_source_member_details);
     if (!err && !group_membership_list.empty() &&
         !save_group_members(channel, managed_name, group_membership_list)) {
       /*
@@ -525,7 +525,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
           !error_host.compare(mi_host) && error_port == mi_port) {
         if (is_monitor_killed(thd, nullptr)) return 1;
 
-        bool restarted = restart_io_thread(*thd, channel_name, false);
+        bool restarted = restart_io_thread(thd, channel_name, false);
 
         if (restarted && conn_member_quorum_lost) {
           LogErr(ERROR_LEVEL, ER_RPL_ASYNC_CHANNEL_STOPPED_QUORUM_LOST,
@@ -577,14 +577,14 @@ int Source_IO_monitor::connect_senders(THD *thd,
   });
   if ((curr_highest_group_weight > curr_conn_weight) ||
       (curr_highest_weight_single_sender > curr_conn_weight)) {
-    restart_io_thread(*thd, channel_name, true);
+    restart_io_thread(thd, channel_name, true);
   }
 
   return 0;
 }
 
 bool Source_IO_monitor::check_connection_and_run_query(
-    THD *thd, Master_info *mi, RPL_FAILOVER_SOURCE_TUPLE &conn_detail) {
+    THD &thd, Master_info *mi, RPL_FAILOVER_SOURCE_TUPLE &conn_detail) {
   uint query_failed{1};
   uint port{0};
   std::string host{""};
@@ -593,7 +593,7 @@ bool Source_IO_monitor::check_connection_and_run_query(
       conn_detail;
 
   Mysql_connection *conn_single_server =
-      new Mysql_connection(*thd, mi, host, port, mi_network_namespace);
+      new Mysql_connection(thd, mi, host, port, mi_network_namespace);
   if (conn_single_server != nullptr && conn_single_server->is_connected())
     std::tie(query_failed, std::ignore) = execute_query(
         conn_single_server, enum_sql_query_tag::QUERY_SERVER_SELECT_ONE);
@@ -798,7 +798,7 @@ bool Source_IO_monitor::has_primary_lost_contact_with_majority() {
 
 std::tuple<int, bool, bool, std::tuple<std::string, std::string, uint>>
 Source_IO_monitor::get_online_members(
-    THD *thd, Master_info *mi, const Mysql_connection *conn,
+    THD &thd, Master_info *mi, const Mysql_connection *conn,
     SENDER_CONN_MERGE_TUPLE failover_table_detail,
     std::vector<RPL_FAILOVER_SOURCE_TUPLE> &group_membership_list,
     uint &curr_highest_group_weight, uint &curr_conn_weight) {
@@ -935,7 +935,7 @@ Source_IO_monitor::get_online_members(
                          conn_member_quorum_lost_details);
 }
 
-int Source_IO_monitor::sync_senders_details(THD *thd) {
+int Source_IO_monitor::sync_senders_details(THD &thd) {
   bool primary_lost_contact_with_majority =
       has_primary_lost_contact_with_majority();
 

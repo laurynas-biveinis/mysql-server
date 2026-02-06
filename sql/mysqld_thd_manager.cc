@@ -58,9 +58,9 @@ static inline int thd_partition(my_thread_id thread_id) {
   return thread_id % Global_THD_manager::NUM_PARTITIONS;
 }
 
-bool Find_thd_with_id::operator()(THD *thd) {
-  if (thd->get_command() == COM_DAEMON && !m_daemon_allowed) return false;
-  return (thd->thread_id() == m_thread_id);
+bool Find_thd_with_id::operator()(THD &thd) {
+  if (thd.get_command() == COM_DAEMON && !m_daemon_allowed) return false;
+  return (thd.thread_id() == m_thread_id);
 }
 
 /**
@@ -77,7 +77,7 @@ class Do_THD {
 
     @param thd THD of one element in global thread list
   */
-  void operator()(THD *thd) { m_impl->operator()(thd); }
+  void operator()(THD *thd) { m_impl->operator()(*thd); }
 
  private:
   Do_THD_Impl *m_impl;
@@ -91,7 +91,7 @@ class Find_THD {
  public:
   explicit Find_THD(Find_THD_Impl *impl) : m_impl(impl) {}
 
-  bool operator()(THD *thd) { return m_impl->operator()(thd); }
+  bool operator()(THD *thd) { return m_impl->operator()(*thd); }
 
  private:
   Find_THD_Impl *m_impl;
@@ -387,7 +387,7 @@ class Run_free_function : public Do_THD_Impl {
 
   Run_free_function(do_thd_impl *f, T arg) : m_func(f), m_arg(arg) {}
 
-  void operator()(THD *thd) override { (*m_func)(thd, m_arg); }
+  void operator()(THD &thd) override { (*m_func)(&thd, m_arg); }
 
  private:
   do_thd_impl *m_func;

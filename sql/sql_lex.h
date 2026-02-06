@@ -994,8 +994,8 @@ class Query_expression {
 
   bool ExecuteIteratorQuery(THD &thd);
   bool execute(THD &thd);
-  bool explain(THD *explain_thd, const THD *query_thd);
-  bool explain_query_term(THD *explain_thd, const THD *query_thd,
+  bool explain(THD &explain_thd, const THD &query_thd);
+  bool explain_query_term(THD &explain_thd, const THD &query_thd,
                           Query_term *qt);
   void cleanup(bool full);
   /**
@@ -4703,7 +4703,7 @@ struct LEX : public Query_tables_list {
   ///
   /// @returns              the new query expression, or nullptr on error.
   Query_expression *create_query_expr_and_block(
-      THD *thd, Query_block *current_query_block, Item *where_clause,
+      THD &thd, Query_block *current_query_block, Item *where_clause,
       Item *having_clause, enum_parsing_context ctx);
 
   inline bool is_ps_or_view_context_analysis() {

@@ -507,7 +507,7 @@ bool Trigger::parse(THD &thd, bool is_upgrade) {
   thd.m_statement_psi = nullptr;
 
   auto *creation_ctx = Trigger_creation_ctx::create(
-      &thd, m_db_name, m_subject_table_name, m_client_cs_name,
+      thd, m_db_name, m_subject_table_name, m_client_cs_name,
       m_connection_cl_name, m_db_cl_name);
   bool parse_error = false;
   if (creation_ctx != nullptr) parse_error = parse_sql(thd, &parser_state, creation_ctx);

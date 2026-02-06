@@ -627,6 +627,7 @@ DEFINE_BOOL_METHOD(mysql_component_sys_variable_imp::register_variable,
 
 const char *get_variable_value(THD *thd, sys_var *system_var, char *val_buf,
                                enum_var_type var_type, size_t *val_length) {
+  if (thd == nullptr) return nullptr;
   char show_var_buffer[sizeof(SHOW_VAR)];
   SHOW_VAR *show = (SHOW_VAR *)show_var_buffer;
   const CHARSET_INFO *fromcs;

@@ -52,7 +52,7 @@ void thd_unlock_thread_count();
 class Do_THD_Impl {
  public:
   virtual ~Do_THD_Impl() = default;
-  virtual void operator()(THD *) = 0;
+  virtual void operator()(THD &) = 0;
 };
 
 /**
@@ -73,7 +73,7 @@ class Find_THD_Impl {
       @retval true  for matching thd
               false otherwise
   */
-  virtual bool operator()(THD *thd) = 0;
+  virtual bool operator()(THD &thd) = 0;
 };
 
 /**
@@ -84,7 +84,7 @@ class Find_thd_with_id : public Find_THD_Impl {
  public:
   Find_thd_with_id(my_thread_id value, bool daemon_allowed = false)
       : m_thread_id(value), m_daemon_allowed(daemon_allowed) {}
-  bool operator()(THD *thd) override;
+  bool operator()(THD &thd) override;
 
   const my_thread_id m_thread_id;
   const bool m_daemon_allowed;

@@ -1570,7 +1570,7 @@ static bool check_binlog_row_image(sys_var *self [[maybe_unused]], THD *thd,
         (!var->is_global_persist() &&
          thd->variables.binlog_row_value_options != 0)) {
       push_warning_printf(
-          thd, Sql_condition::SL_WARNING,
+          *thd, Sql_condition::SL_WARNING,
           ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES,
           ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
           "binlog_row_image=FULL", "PARTIAL_JSON");
@@ -1793,7 +1793,7 @@ static bool check_storage_engine(sys_var *self, THD *thd, set_var *var) {
       lex_cstring_set(
           &se_name,
           pointer_cast<const char *>(
-              down_cast<Sys_var_plugin *>(self)->global_value_ptr(thd, {})));
+              down_cast<Sys_var_plugin *>(self)->global_value_ptr(*thd, {})));
     }
 
     plugin_ref plugin;
@@ -1828,7 +1828,7 @@ static bool check_charset(sys_var *, THD *thd, set_var *var) {
         return true;
       }
       warn_on_deprecated_charset(
-          thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
+          *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
           err.ptr());
     }
   } else  // INT_RESULT
@@ -1839,7 +1839,7 @@ static bool check_charset(sys_var *, THD *thd, set_var *var) {
       return true;
     }
     warn_on_deprecated_charset(
-        thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
+        *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr),
         static_cast<const CHARSET_INFO *>(var->save_result.ptr)->m_coll_name);
   }
   return false;
@@ -1988,7 +1988,7 @@ static bool check_collation_not_null(sys_var *self, THD *thd, set_var *var) {
   }
   if (var->save_result.ptr) {
     warn_on_deprecated_collation(
-        thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr));
+        *thd, static_cast<const CHARSET_INFO *>(var->save_result.ptr));
   }
 
   return check_not_null(self, thd, var);
@@ -2631,7 +2631,7 @@ static bool update_log_throttle_queries_not_using_indexes(sys_var *, THD *thd,
                                                           enum_var_type) {
   // Check if we should print a summary of any suppressed lines to the slow
   // log now since opt_log_throttle_queries_not_using_indexes was changed.
-  log_throttle_qni.flush(thd);
+  log_throttle_qni.flush(*thd);
   return false;
 }
 
@@ -3192,7 +3192,7 @@ static bool limit_parser_max_mem_size(sys_var *, THD *thd, set_var *var) {
     if (thd->security_context()->check_access(SUPER_ACL)) return false;
     var->save_result.ulonglong_value =
         global_system_variables.parser_max_mem_size;
-    return throw_bounds_warning(thd, "parser_max_mem_size",
+    return throw_bounds_warning(*thd, "parser_max_mem_size",
                                 true,  // fixed
                                 true,  // is_unsigned
                                 val);
@@ -5295,7 +5295,7 @@ static bool pre_autocommit(sys_var *self, THD *thd, set_var *var) {
       (thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
       var->save_result.ulonglong_value) {
     // Autocommit mode is about to be activated.
-    if (trans_commit_stmt(thd) || trans_commit(thd)) return true;
+    if (trans_commit_stmt(*thd) || trans_commit(*thd)) return true;
   }
   return false;
 }
@@ -5914,7 +5914,7 @@ static bool fix_general_log_state(sys_var *, THD *thd, enum_var_type) {
   if (!new_state) {
     query_logger.deactivate_log_handler(QUERY_LOG_GENERAL);
   } else {
-    res = query_logger.activate_log_handler(thd, QUERY_LOG_GENERAL);
+    res = query_logger.activate_log_handler(*thd, QUERY_LOG_GENERAL);
   }
 
   mysql_mutex_lock(&LOCK_global_system_variables);
@@ -5951,7 +5951,7 @@ static bool fix_slow_log_state(sys_var *, THD *thd, enum_var_type) {
   if (!new_state) {
     query_logger.deactivate_log_handler(QUERY_LOG_SLOW);
   } else {
-    res = query_logger.activate_log_handler(thd, QUERY_LOG_SLOW);
+    res = query_logger.activate_log_handler(*thd, QUERY_LOG_SLOW);
   }
 
   mysql_mutex_lock(&LOCK_global_system_variables);
@@ -5972,7 +5972,7 @@ static bool check_slow_log_extra(sys_var *, THD *thd, set_var *) {
   // If FILE is not one of the log-targets, succeed but warn!
   if (!(log_output_options & LOG_FILE))
     push_warning(
-        thd, Sql_condition::SL_WARNING,
+        *thd, Sql_condition::SL_WARNING,
         ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE,
         ER_THD(*thd, ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE));
 
@@ -6166,7 +6166,7 @@ static bool check_slave_skip_counter(sys_var *, THD *thd, set_var *var) {
   if (global_gtid_mode.get() == Gtid_mode::ON &&
       var->save_result.ulonglong_value > 0)
     push_warning(
-        thd, Sql_condition::SL_WARNING,
+        *thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
         ER_THD(*thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   return false;
@@ -6746,7 +6746,7 @@ static Sys_var_bool Sys_session_track_schema(
 
 static bool update_session_track_tx_info(sys_var *, THD *thd, enum_var_type) {
   DBUG_TRACE;
-  TX_TRACKER_GET(tst);
+  TX_TRACKER_GET(*thd, tst);
   return tst->update(*thd);
 }
 
@@ -6856,7 +6856,7 @@ static bool sysvar_check_authid_string(sys_var *, THD *thd, set_var *var) {
     var->save_result.string_value.str = const_cast<char *>("");
     var->save_result.string_value.length = 0;
   }
-  return check_authorization_id_string(thd, var->save_result.string_value);
+  return check_authorization_id_string(*thd, var->save_result.string_value);
 }
 
 static bool sysvar_update_mandatory_roles(sys_var *, THD *, enum_var_type) {

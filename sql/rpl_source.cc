@@ -1094,13 +1094,13 @@ String *get_replica_uuid(THD &thd, String *value) {
 class Find_zombie_dump_thread : public Find_THD_Impl {
  public:
   Find_zombie_dump_thread(String value) : m_replica_uuid(value) {}
-  bool operator()(THD *thd) override {
+  bool operator()(THD &thd) override {
     auto &cur_thd = *current_thd;
-    if (thd != &cur_thd && (thd->get_command() == COM_BINLOG_DUMP ||
-                            thd->get_command() == COM_BINLOG_DUMP_GTID)) {
+    if (&thd != &cur_thd && (thd.get_command() == COM_BINLOG_DUMP ||
+                              thd.get_command() == COM_BINLOG_DUMP_GTID)) {
       String tmp_uuid;
       bool is_zombie_thread = false;
-      get_replica_uuid(*thd, &tmp_uuid);
+      get_replica_uuid(thd, &tmp_uuid);
       if (m_replica_uuid.length()) {
         is_zombie_thread =
             (tmp_uuid.length() &&
@@ -1111,7 +1111,7 @@ class Find_zombie_dump_thread : public Find_THD_Impl {
           same && dump thread should not contain 'UUID'.
         */
         is_zombie_thread =
-            ((thd->server_id == cur_thd.server_id) && !tmp_uuid.length());
+            ((thd.server_id == cur_thd.server_id) && !tmp_uuid.length());
       }
       if (is_zombie_thread) return true;
     }

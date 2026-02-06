@@ -643,13 +643,13 @@ class Kill_binlog_dump : public Do_THD_Impl {
  public:
   Kill_binlog_dump() = default;
 
-  void operator()(THD *thd_to_kill) override {
-    if (thd_to_kill->get_command() == COM_BINLOG_DUMP ||
-        thd_to_kill->get_command() == COM_BINLOG_DUMP_GTID) {
-      assert(thd_to_kill != current_thd);
-      MUTEX_LOCK(thd_data_lock, &thd_to_kill->LOCK_thd_data);
-      thd_to_kill->duplicate_slave_id = true;
-      thd_to_kill->awake(THD::KILL_CONNECTION);
+  void operator()(THD &thd_to_kill) override {
+    if (thd_to_kill.get_command() == COM_BINLOG_DUMP ||
+        thd_to_kill.get_command() == COM_BINLOG_DUMP_GTID) {
+      assert(&thd_to_kill != current_thd);
+      MUTEX_LOCK(thd_data_lock, &thd_to_kill.LOCK_thd_data);
+      thd_to_kill.duplicate_slave_id = true;
+      thd_to_kill.awake(THD::KILL_CONNECTION);
     }
   }
 };

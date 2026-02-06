@@ -52,9 +52,9 @@
 #include "storage/perfschema/pfs_global.h"
 #include "storage/perfschema/pfs_visitor.h"
 
-bool Find_THD_variable::operator()(THD *thd) {
+bool Find_THD_variable::operator()(THD &thd) {
   // TODO: filter bg threads?
-  return (thd == m_unsafe_thd);
+  return (&thd == m_unsafe_thd);
 }
 
 template <class Var_type>

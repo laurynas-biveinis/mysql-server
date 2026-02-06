@@ -858,14 +858,14 @@ void Query_expression::create_access_paths(THD &thd) {
   }
 }
 
-bool Query_expression::explain_query_term(THD *explain_thd,
-                                          const THD *query_thd,
+bool Query_expression::explain_query_term(THD &explain_thd,
+                                          const THD &query_thd,
                                           Query_term *qt) {
-  Explain_format *fmt = explain_thd->lex->explain_format;
+  Explain_format *fmt = explain_thd.lex->explain_format;
   switch (qt->term_type()) {
     case QT_QUERY_BLOCK:
       if (fmt->begin_context(CTX_QUERY_SPEC)) return true;
-      if (explain_query_specification(*explain_thd, *query_thd, qt, CTX_JOIN))
+      if (explain_query_specification(explain_thd, query_thd, qt, CTX_JOIN))
         return true;
       if (fmt->end_context(CTX_QUERY_SPEC)) return true;
       break;
@@ -877,7 +877,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
           return true;
       }
       if (down_cast<Query_term_union *>(qt)->is_materialized() &&
-          explain_query_specification(*explain_thd, *query_thd, qt,
+          explain_query_specification(explain_thd, query_thd, qt,
                                       CTX_UNION_RESULT))
         return true;
       if (fmt->end_context(CTX_UNION)) return true;
@@ -889,7 +889,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
         if (explain_query_term(explain_thd, query_thd, qts->child(idx)))
           return true;
       }
-      if (explain_query_specification(*explain_thd, *query_thd, qt,
+      if (explain_query_specification(explain_thd, query_thd, qt,
                                       CTX_INTERSECT_RESULT))
         return true;
       if (fmt->end_context(CTX_INTERSECT)) return true;
@@ -901,7 +901,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
         if (explain_query_term(explain_thd, query_thd, qts->child(idx)))
           return true;
       }
-      if (explain_query_specification(*explain_thd, *query_thd, qt,
+      if (explain_query_specification(explain_thd, query_thd, qt,
                                       CTX_EXCEPT_RESULT))
         return true;
       if (fmt->end_context(CTX_EXCEPT)) return true;
@@ -911,7 +911,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
       Query_term_set_op *const qts = down_cast<Query_term_set_op *>(qt);
       if (explain_query_term(explain_thd, query_thd, qts->child(0)))
         return true;
-      if (explain_query_specification(*explain_thd, *query_thd, qt,
+      if (explain_query_specification(explain_thd, query_thd, qt,
                                       CTX_UNARY_RESULT))
         return true;
       if (fmt->end_context(CTX_UNARY)) return true;
@@ -930,13 +930,13 @@ bool Query_expression::explain_query_term(THD *explain_thd,
   @return false if success, true if error
 */
 
-bool Query_expression::explain(THD *explain_thd, const THD *query_thd) {
+bool Query_expression::explain(THD &explain_thd, const THD &query_thd) {
   DBUG_TRACE;
 
 #ifndef NDEBUG
-  Query_block *lex_select_save = query_thd->lex->current_query_block();
+  Query_block *lex_select_save = query_thd.lex->current_query_block();
 #endif
-  const bool other = (query_thd != explain_thd);
+  const bool other = (&query_thd != &explain_thd);
 
   assert(other || is_optimized() || outer_query_block()->is_empty_query() ||
          // @todo why is this necessary?

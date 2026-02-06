@@ -41,7 +41,7 @@ struct MEM_ROOT;
 
 class Trigger_creation_ctx : public Stored_program_creation_ctx {
  public:
-  static Trigger_creation_ctx *create(THD *thd, const LEX_CSTRING &db_name,
+  static Trigger_creation_ctx *create(THD &thd, const LEX_CSTRING &db_name,
                                       const LEX_CSTRING &table_name,
                                       const LEX_CSTRING &client_cs_name,
                                       const LEX_CSTRING &connection_cl_name,

@@ -1363,7 +1363,7 @@ class Sys_var_keycache : public Sys_var_ulonglong {
     */
     if (key_cache->in_init) return true;
 
-    return keycache_update(thd, key_cache, offset, new_value);
+    return keycache_update(&thd, key_cache, offset, new_value);
   }
   const uchar *global_value_ptr(THD &thd,
                                 std::string_view keycache_name) override {

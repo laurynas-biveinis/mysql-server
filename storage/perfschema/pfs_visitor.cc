@@ -91,7 +91,7 @@ class All_THD_visitor_adapter : public Do_THD_Impl {
   explicit All_THD_visitor_adapter(PFS_connection_visitor *visitor)
       : m_visitor(visitor) {}
 
-  void operator()(THD *thd) override { m_visitor->visit_THD(thd); }
+  void operator()(THD &thd) override { m_visitor->visit_THD(&thd); }
 
  private:
   PFS_connection_visitor *m_visitor;
@@ -158,17 +158,17 @@ class All_host_THD_visitor_adapter : public Do_THD_Impl {
   All_host_THD_visitor_adapter(PFS_connection_visitor *visitor, PFS_host *host)
       : m_visitor(visitor), m_host(host) {}
 
-  void operator()(THD *thd) override {
-    PFS_thread *pfs = get_pfs_from_THD(thd);
+  void operator()(THD &thd) override {
+    PFS_thread *pfs = get_pfs_from_THD(&thd);
     pfs = sanitize_thread(pfs);
     if (pfs != nullptr) {
       const PFS_account *account = sanitize_account(pfs->m_account);
       if (account != nullptr) {
         if (account->m_host == m_host) {
-          m_visitor->visit_THD(thd);
+          m_visitor->visit_THD(&thd);
         }
       } else if (pfs->m_host == m_host) {
-        m_visitor->visit_THD(thd);
+        m_visitor->visit_THD(&thd);
       }
     }
   }
@@ -230,17 +230,17 @@ class All_user_THD_visitor_adapter : public Do_THD_Impl {
   All_user_THD_visitor_adapter(PFS_connection_visitor *visitor, PFS_user *user)
       : m_visitor(visitor), m_user(user) {}
 
-  void operator()(THD *thd) override {
-    PFS_thread *pfs = get_pfs_from_THD(thd);
+  void operator()(THD &thd) override {
+    PFS_thread *pfs = get_pfs_from_THD(&thd);
     pfs = sanitize_thread(pfs);
     if (pfs != nullptr) {
       const PFS_account *account = sanitize_account(pfs->m_account);
       if (account != nullptr) {
         if (account->m_user == m_user) {
-          m_visitor->visit_THD(thd);
+          m_visitor->visit_THD(&thd);
         }
       } else if (pfs->m_user == m_user) {
-        m_visitor->visit_THD(thd);
+        m_visitor->visit_THD(&thd);
       }
     }
   }
@@ -303,12 +303,12 @@ class All_account_THD_visitor_adapter : public Do_THD_Impl {
                                   PFS_account *account)
       : m_visitor(visitor), m_account(account) {}
 
-  void operator()(THD *thd) override {
-    PFS_thread *pfs = get_pfs_from_THD(thd);
+  void operator()(THD &thd) override {
+    PFS_thread *pfs = get_pfs_from_THD(&thd);
     pfs = sanitize_thread(pfs);
     if (pfs != nullptr) {
       if (pfs->m_account == m_account) {
-        m_visitor->visit_THD(thd);
+        m_visitor->visit_THD(&thd);
       }
     }
   }

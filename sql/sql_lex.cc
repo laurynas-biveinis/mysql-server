@@ -606,7 +606,7 @@ Query_block *LEX::new_empty_query_block() {
 }
 
 Query_expression *LEX::create_query_expr_and_block(
-    THD *thd, Query_block *current_query_block, Item *where, Item *having,
+    THD &thd, Query_block *current_query_block, Item *where, Item *having,
     enum_parsing_context ctx) {
   if (current_query_block != nullptr &&
       current_query_block->nest_level >= MAX_SELECT_NESTING) {
@@ -614,11 +614,11 @@ Query_expression *LEX::create_query_expr_and_block(
     return nullptr;
   }
 
-  auto *const new_expression = new (thd->mem_root) Query_expression(ctx);
+  auto *const new_expression = new (thd.mem_root) Query_expression(ctx);
   if (new_expression == nullptr) return nullptr;
 
   auto *const new_query_block =
-      new (thd->mem_root) Query_block(thd->mem_root, where, having);
+      new (thd.mem_root) Query_block(thd.mem_root, where, having);
   if (new_query_block == nullptr) return nullptr;
 
   // Link the new query expression below the current query block, if any
@@ -661,7 +661,7 @@ Query_block *LEX::new_query(Query_block *curr_query_block) {
       curr_query_block != nullptr ? curr_query_block->parsing_place : CTX_NONE;
 
   Query_expression *const new_query_expression = create_query_expr_and_block(
-      thd, curr_query_block, nullptr, nullptr, parsing_place);
+      *thd, curr_query_block, nullptr, nullptr, parsing_place);
   if (new_query_expression == nullptr) return nullptr;
   Query_block *const new_query_block =
       new_query_expression->first_query_block();

@@ -344,7 +344,7 @@ bool sys_var::update(THD &thd, set_var *var) {
     before we have acquired any locks allows to invoke code which acquires other
     locks without introducing deadlocks.
   */
-  if (pre_update && pre_update(this, thd, var)) return true;
+  if (pre_update && pre_update(this, &thd, var)) return true;
 
   const enum_var_type type = var->type;
   if (type == OPT_GLOBAL || type == OPT_PERSIST || scope() == GLOBAL) {
@@ -768,23 +768,29 @@ bool System_variable_tracker::access_system_variable(
     Is_single_thread is_single_thread) const {
   switch (m_tag) {
     case STATIC:
-      if (thd) cache_metadata(*thd, m_static.m_static_var);
-      if (force_sensitive_variable_access !=
-              Force_sensitive_system_variable_access::YES &&
-          m_static.m_static_var->check_if_sensitive_in_context(
-              *thd, suppress_not_found_error == Suppress_not_found_error::YES))
-        return true;
+      if (thd) {
+        cache_metadata(*thd, m_static.m_static_var);
+        if (force_sensitive_variable_access !=
+                Force_sensitive_system_variable_access::YES &&
+            m_static.m_static_var->check_if_sensitive_in_context(
+                *thd,
+                suppress_not_found_error == Suppress_not_found_error::YES))
+          return true;
+      }
       if (f) {
         f(*this, m_static.m_static_var);
       }
       return false;
     case KEYCACHE:
-      if (thd) cache_metadata(*thd, m_keycache.m_keycache_var);
-      if (force_sensitive_variable_access !=
-              Force_sensitive_system_variable_access::YES &&
-          m_keycache.m_keycache_var->check_if_sensitive_in_context(
-              *thd, suppress_not_found_error == Suppress_not_found_error::YES))
-        return true;
+      if (thd) {
+        cache_metadata(*thd, m_keycache.m_keycache_var);
+        if (force_sensitive_variable_access !=
+                Force_sensitive_system_variable_access::YES &&
+            m_keycache.m_keycache_var->check_if_sensitive_in_context(
+                *thd,
+                suppress_not_found_error == Suppress_not_found_error::YES))
+          return true;
+      }
       if (f) {
         f(*this, m_keycache.m_keycache_var);
       }
@@ -799,12 +805,15 @@ bool System_variable_tracker::access_system_variable(
       auto wrapper = [this, thd, suppress_not_found_error,
                       force_sensitive_variable_access,
                       f](sys_var *var) -> bool {
-        if (thd) cache_metadata(*thd, var);
-        if (force_sensitive_variable_access !=
-                Force_sensitive_system_variable_access::YES &&
-            var->check_if_sensitive_in_context(
-                *thd, suppress_not_found_error == Suppress_not_found_error::YES))
-          return true;
+        if (thd) {
+          cache_metadata(*thd, var);
+          if (force_sensitive_variable_access !=
+                  Force_sensitive_system_variable_access::YES &&
+              var->check_if_sensitive_in_context(
+                  *thd,
+                  suppress_not_found_error == Suppress_not_found_error::YES))
+            return true;
+        }
         m_plugin.m_plugin_var_cache = var;
         if (f) {
           f(*this, var);
@@ -825,12 +834,15 @@ bool System_variable_tracker::access_system_variable(
       auto wrapper = [this, thd, suppress_not_found_error,
                       force_sensitive_variable_access,
                       f](sys_var *var) -> bool {
-        if (thd) cache_metadata(*thd, var);
-        if (force_sensitive_variable_access !=
-                Force_sensitive_system_variable_access::YES &&
-            var->check_if_sensitive_in_context(
-                *thd, suppress_not_found_error == Suppress_not_found_error::YES))
-          return true;
+        if (thd) {
+          cache_metadata(*thd, var);
+          if (force_sensitive_variable_access !=
+                  Force_sensitive_system_variable_access::YES &&
+              var->check_if_sensitive_in_context(
+                  *thd,
+                  suppress_not_found_error == Suppress_not_found_error::YES))
+            return true;
+        }
         m_component.m_component_var_cache = var;
         if (f) {
           f(*this, var);

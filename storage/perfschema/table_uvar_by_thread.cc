@@ -48,12 +48,12 @@ class Find_thd_user_var : public Find_THD_Impl {
  public:
   explicit Find_thd_user_var(THD *unsafe_thd) : m_unsafe_thd(unsafe_thd) {}
 
-  bool operator()(THD *thd) override {
-    if (thd != m_unsafe_thd) {
+  bool operator()(THD &thd) override {
+    if (&thd != m_unsafe_thd) {
       return false;
     }
 
-    if (thd->user_vars.empty()) {
+    if (thd.user_vars.empty()) {
       return false;
     }
 

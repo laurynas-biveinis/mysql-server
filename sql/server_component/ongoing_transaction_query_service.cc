@@ -39,12 +39,12 @@ class Get_running_transactions : public Do_THD_Impl {
    will either have an active query plan, or is in the middle of a
    multi-statement transaction.
   */
-  void operator()(THD *thd) override {
-    if (thd->is_killed() || thd->is_error()) return;
+  void operator()(THD &thd) override {
+    if (thd.is_killed() || thd.is_error()) return;
 
     {
-      MUTEX_LOCK(lock_thd_data, &thd->LOCK_thd_data);
-      if (thd->is_being_disposed()) return;
+      MUTEX_LOCK(lock_thd_data, &thd.LOCK_thd_data);
+      if (thd.is_being_disposed()) return;
     }
 
     /*
@@ -56,9 +56,9 @@ class Get_running_transactions : public Do_THD_Impl {
       when we're doing a sanity check on l->sql_command
       and when we're dereferencing l->m_sql_cmd.
     */
-    MUTEX_LOCK(lock_thd_data, &thd->LOCK_thd_query);
+    MUTEX_LOCK(lock_thd_data, &thd.LOCK_thd_query);
 
-    LEX *l = thd->lex;
+    LEX *l = thd.lex;
 
     /*
       In an ideal world, we might be able to just look at whether
@@ -133,7 +133,7 @@ class Get_running_transactions : public Do_THD_Impl {
          do not know which apply, and this renders the correct
          results).
     */
-    if (thd->is_attachable_transaction_active()) blocked_by_sql_command = -1;
+    if (thd.is_attachable_transaction_active()) blocked_by_sql_command = -1;
 
     /*
       Get command code set on the lex.
@@ -191,7 +191,7 @@ class Get_running_transactions : public Do_THD_Impl {
       This works to our advantage in certain corner cases as it
       extends our gaze.
     */
-    TX_TRACKER_GET(*thd, tst);
+    TX_TRACKER_GET(thd, tst);
     int blocked_by_trx_tracker =
         tst->get_trx_state() & (TX_EXPLICIT | TX_STMT_DML | TX_STMT_DDL);
 
@@ -200,7 +200,7 @@ class Get_running_transactions : public Do_THD_Impl {
       if we found a reason to.
     */
     if ((blocked_by_sql_command != 0) || (blocked_by_trx_tracker != 0)) {
-      thread_ids.push_back(thd->thread_id());
+      thread_ids.push_back(thd.thread_id());
     }
   }
 

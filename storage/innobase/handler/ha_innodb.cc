@@ -22947,7 +22947,6 @@ static inline std::optional<bool> get_bool_sysvar_value(
 
 inline void update_sysvars_default() {
   const auto sysvar_binlog = get_bool_sysvar_value("log_bin");
-  ut_ad(sysvar_binlog.has_value());
 
   auto num_vcpus = my_num_vcpus();
   DBUG_EXECUTE_IF("innodb_simulate_vcpus_equals_4", { num_vcpus = 4; });

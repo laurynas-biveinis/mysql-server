@@ -46,7 +46,7 @@
 struct CHARSET_INFO;
 
 Trigger_creation_ctx *Trigger_creation_ctx::create(
-    THD *thd, const LEX_CSTRING &db_name, const LEX_CSTRING &table_name,
+    THD &thd, const LEX_CSTRING &db_name, const LEX_CSTRING &table_name,
     const LEX_CSTRING &client_cs_name, const LEX_CSTRING &connection_cl_name,
     const LEX_CSTRING &db_cl_name) {
   const CHARSET_INFO *client_cs;
@@ -55,7 +55,7 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
 
   bool invalid_creation_ctx = false;
 
-  if (resolve_charset(client_cs_name.str, thd->variables.character_set_client,
+  if (resolve_charset(client_cs_name.str, thd.variables.character_set_client,
                       &client_cs)) {
     LogErr(WARNING_LEVEL, ER_TRIGGER_INVALID_VALUE, (const char *)db_name.str,
            (const char *)table_name.str, "character_set_client",
@@ -65,7 +65,7 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
   }
 
   if (resolve_collation(connection_cl_name.str,
-                        thd->variables.collation_connection, &connection_cl)) {
+                        thd.variables.collation_connection, &connection_cl)) {
     LogErr(WARNING_LEVEL, ER_TRIGGER_INVALID_VALUE, (const char *)db_name.str,
            (const char *)table_name.str, "collation_connection",
            (const char *)connection_cl_name.str);
@@ -83,8 +83,8 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
 
   if (invalid_creation_ctx) {
     push_warning_printf(
-        *thd, Sql_condition::SL_WARNING, ER_TRG_INVALID_CREATION_CTX,
-        ER_THD(*thd, ER_TRG_INVALID_CREATION_CTX), (const char *)db_name.str,
+        thd, Sql_condition::SL_WARNING, ER_TRG_INVALID_CREATION_CTX,
+        ER_THD(thd, ER_TRG_INVALID_CREATION_CTX), (const char *)db_name.str,
         (const char *)table_name.str);
   }
 
@@ -93,14 +93,14 @@ Trigger_creation_ctx *Trigger_creation_ctx::create(
     from the disk.
   */
 
-  if (db_cl == nullptr && get_default_db_collation(*thd, db_name.str, &db_cl)) {
-    assert(thd->is_error() || thd->killed);
+  if (db_cl == nullptr && get_default_db_collation(thd, db_name.str, &db_cl)) {
+    assert(thd.is_error() || thd.killed);
     return nullptr;
   }
 
-  db_cl = db_cl ? db_cl : thd->collation();
+  db_cl = db_cl ? db_cl : thd.collation();
 
-  return new (thd->mem_root)
+  return new (thd.mem_root)
       Trigger_creation_ctx(client_cs, connection_cl, db_cl);
 }
 
