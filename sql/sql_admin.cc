@@ -2101,7 +2101,7 @@ class Alter_instance_reload_tls : public Alter_instance {
       return true;
     }
 
-    Security_context *sctx = m_thd->security_context();
+    Security_context *sctx = m_thd.security_context();
     if (!sctx->has_global_grant(STRING_WITH_LEN("CONNECTION_ADMIN")).first) {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "CONNECTION_ADMIN");
       return true;
@@ -2127,9 +2127,9 @@ class Alter_instance_reload_tls : public Alter_instance {
     if (error != SSL_INITERR_NOERROR) {
       const char *error_text = sslGetErrString(error);
       if (force_) {
-        push_warning_printf(m_thd, Sql_condition::SL_WARNING,
+        push_warning_printf(&m_thd, Sql_condition::SL_WARNING,
                             ER_DA_SSL_LIBRARY_ERROR,
-                            ER_THD(m_thd, ER_DA_SSL_LIBRARY_ERROR), error_text);
+                            ER_THD(&m_thd, ER_DA_SSL_LIBRARY_ERROR), error_text);
         LogErr(WARNING_LEVEL, ER_SSL_LIBRARY_ERROR, sslGetErrString(error));
       } else {
         my_error(ER_DA_SSL_LIBRARY_ERROR, MYF(0), error_text);
@@ -2137,7 +2137,7 @@ class Alter_instance_reload_tls : public Alter_instance {
       }
     }
 
-    if (!res) my_ok(*m_thd);
+    if (!res) my_ok(m_thd);
     return res;
   }
   ~Alter_instance_reload_tls() override = default;

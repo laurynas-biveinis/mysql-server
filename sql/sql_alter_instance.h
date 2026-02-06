@@ -32,10 +32,10 @@ class THD;
 */
 class Alter_instance {
  protected:
-  THD *m_thd;
+  THD &m_thd;
 
  public:
-  explicit Alter_instance(THD &thd) : m_thd(&thd) {}
+  explicit Alter_instance(THD &thd) : m_thd(thd) {}
   virtual bool execute() = 0;
   bool log_to_binlog();
   virtual ~Alter_instance() = default;
