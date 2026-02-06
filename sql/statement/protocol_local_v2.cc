@@ -42,11 +42,11 @@ Result_set::Result_set(List<Row<value_t>> *rows_arg,
   if (m_rows != nullptr) m_row_iterator.init(*m_rows);
 }
 
-Protocol_local_v2::Protocol_local_v2(THD *thd,
+Protocol_local_v2::Protocol_local_v2(THD &thd,
                                      Statement_handle *execute_statement)
     : m_execute_statement(execute_statement),
       m_result_set_mem_root(key_memory_prepared_statement_main_mem_root,
-                            thd->variables.query_alloc_block_size),
+                            thd.variables.query_alloc_block_size),
       m_data_rows(nullptr),
       m_current_row(nullptr),
       m_current_column(nullptr),
@@ -266,7 +266,7 @@ bool Protocol_local_v2::has_client_capability(unsigned long capability) {
 
 bool Protocol_local_v2::connection_alive() const {
   // Returns true if user connection is bound.
-  return (m_thd->get_net()->vio != nullptr);
+  return (m_thd.get_net()->vio != nullptr);
 }
 
 void Protocol_local_v2::end_partial_result_set() { /* purecov: inspected */

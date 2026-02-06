@@ -345,7 +345,7 @@ class Protocol_local_v2 final : public Protocol {
   bool m_send_metadata;
   size_t m_column_count;
 
-  THD *m_thd;
+  THD &m_thd;
 
   // Max rows in resultset
   uint m_current_row_index = 0;
@@ -391,7 +391,7 @@ class Protocol_local_v2 final : public Protocol {
   }
 
  public:
-  Protocol_local_v2(THD *thd, Statement_handle *execute_statement);
+  Protocol_local_v2(THD &thd, Statement_handle *execute_statement);
   ~Protocol_local_v2() override { m_result_set_mem_root.Clear(); }
 
   int read_packet() override;

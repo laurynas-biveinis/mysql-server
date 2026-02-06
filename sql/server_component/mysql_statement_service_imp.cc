@@ -446,7 +446,7 @@ DEFINE_BOOL_METHOD(mysql_stmt_execute_imp::prepare,
   }
   try {
     statement =
-        new Prepared_statement_handle(current_thd, query.str, query.length);
+        new Prepared_statement_handle(*current_thd, query.str, query.length);
   } catch (...) {
     return MYSQL_FAILURE;
   }
@@ -517,7 +517,7 @@ DEFINE_BOOL_METHOD(mysql_stmt_execute_direct_imp::execute,
   Regular_statement_handle *statement = nullptr;
   try {
     statement =
-        new Regular_statement_handle(current_thd, query.str, query.length);
+        new Regular_statement_handle(*current_thd, query.str, query.length);
   } catch (...) {
     return MYSQL_FAILURE;
   }
