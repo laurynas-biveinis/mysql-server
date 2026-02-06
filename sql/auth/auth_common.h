@@ -985,7 +985,7 @@ class Security_context_factory {
     @param drop_policy                The policy for deleting the authid and
                                       revoke privileges
   */
-  Security_context_factory(THD *thd, std::string user, std::string host,
+  Security_context_factory(THD &thd, std::string user, std::string host,
                            Security_context_functor extend_user_profile,
                            Security_context_functor priv,
                            Security_context_functor static_priv,
@@ -1003,7 +1003,7 @@ class Security_context_factory {
  private:
   bool apply_pre_constructed_policies(Security_context *sctx);
 
-  THD *m_thd;
+  THD &m_thd;
   std::string m_user;
   std::string m_host;
   Security_context_functor m_user_profile;
@@ -1014,12 +1014,12 @@ class Security_context_factory {
 
 class Default_local_authid : public Create_authid<Default_local_authid> {
  public:
-  Default_local_authid(const THD *thd);
+  Default_local_authid(const THD &thd);
   bool precheck(Security_context *sctx);
   bool create(Security_context *sctx);
 
  private:
-  const THD *m_thd;
+  const THD &m_thd;
 };
 
 /**
@@ -1029,13 +1029,13 @@ class Default_local_authid : public Create_authid<Default_local_authid> {
 class Grant_temporary_dynamic_privileges
     : public Grant_privileges<Grant_temporary_dynamic_privileges> {
  public:
-  Grant_temporary_dynamic_privileges(const THD *thd,
+  Grant_temporary_dynamic_privileges(const THD &thd,
                                      std::vector<std::string> privs);
   bool precheck(Security_context *sctx);
   bool grant_privileges(Security_context *sctx);
 
  private:
-  const THD *m_thd;
+  const THD &m_thd;
   const std::vector<std::string> m_privs;
 };
 
@@ -1052,13 +1052,13 @@ class Drop_temporary_dynamic_privileges {
 class Grant_temporary_static_privileges
     : public Grant_privileges<Grant_temporary_static_privileges> {
  public:
-  Grant_temporary_static_privileges(const THD *thd, const Access_bitmask privs);
+  Grant_temporary_static_privileges(const THD &thd, const Access_bitmask privs);
   bool precheck(Security_context *sctx);
   bool grant_privileges(Security_context *sctx);
 
  private:
   /** THD handle */
-  const THD *m_thd;
+  const THD &m_thd;
 
   /** Privileges */
   const Access_bitmask m_privs;

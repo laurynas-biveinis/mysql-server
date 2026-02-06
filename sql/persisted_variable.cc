@@ -1017,9 +1017,9 @@ bool Persisted_variables_cache::set_persisted_options(
     lex_start(*thd);
     /* create security context for bootstrap auth id */
     Security_context_factory default_factory(
-        thd, "bootstrap", "localhost", Default_local_authid(thd),
-        Grant_temporary_dynamic_privileges(thd, priv_list),
-        Grant_temporary_static_privileges(thd, static_priv_list),
+        *thd, "bootstrap", "localhost", Default_local_authid(*thd),
+        Grant_temporary_dynamic_privileges(*thd, priv_list),
+        Grant_temporary_static_privileges(*thd, static_priv_list),
         Drop_temporary_dynamic_privileges(priv_list));
     ctx = default_factory.create();
     /* attach this auth id to current security_context */

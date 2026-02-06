@@ -7399,7 +7399,7 @@ void update_mandatory_roles(void) {
   get_global_acl_cache()->increase_version();
 }
 
-Default_local_authid::Default_local_authid(const THD *thd) : m_thd(thd) {}
+Default_local_authid::Default_local_authid(const THD &thd) : m_thd(thd) {}
 
 /**
  Check if the security context can be created as a local authid
@@ -7424,7 +7424,7 @@ bool Default_local_authid::create(Security_context *sctx [[maybe_unused]]) {
 }
 
 Grant_temporary_dynamic_privileges::Grant_temporary_dynamic_privileges(
-    const THD *thd, std::vector<std::string> privs)
+    const THD &thd, std::vector<std::string> privs)
     : m_thd(thd), m_privs(std::move(privs)) {}
 
 bool Grant_temporary_dynamic_privileges::precheck(Security_context *sctx
@@ -7451,7 +7451,7 @@ void Drop_temporary_dynamic_privileges::operator()(Security_context *sctx) {
 }
 
 Grant_temporary_static_privileges::Grant_temporary_static_privileges(
-    const THD *thd, Access_bitmask privs)
+    const THD &thd, Access_bitmask privs)
     : m_thd(thd), m_privs(privs) {}
 
 bool Grant_temporary_static_privileges::precheck(Security_context *sctx

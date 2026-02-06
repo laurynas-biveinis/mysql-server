@@ -49,9 +49,9 @@ THD *create_internal_thd_ctx(Sctx_ptr<Security_context> &ctx) {
   lex_start(*thd);
   /* create security context for internal THD */
   Security_context_factory default_factory(
-      thd, "sys_session", "localhost", Default_local_authid(thd),
-      Grant_temporary_dynamic_privileges(thd, priv_list),
-      Grant_temporary_static_privileges(thd, static_priv_list),
+      *thd, "sys_session", "localhost", Default_local_authid(*thd),
+      Grant_temporary_dynamic_privileges(*thd, priv_list),
+      Grant_temporary_static_privileges(*thd, static_priv_list),
       Drop_temporary_dynamic_privileges(priv_list));
   ctx = default_factory.create();
   /* attach this ctx to current security_context */
