@@ -5807,12 +5807,12 @@ class PT_load_table final : public Parse_tree_root {
 
 class PT_create_library_stmt final : public Parse_tree_root {
  public:
-  PT_create_library_stmt(const POS &pos, THD *thd, bool if_not_exists,
+  PT_create_library_stmt(const POS &pos, THD &thd, bool if_not_exists,
                          sp_name *lib_name, LEX_CSTRING comment,
                          LEX_CSTRING language, LEX_STRING lib_source,
                          bool is_binary)
       : Parse_tree_root(pos),
-        m_cmd(*thd, if_not_exists, lib_name, comment, language, lib_source,
+        m_cmd(thd, if_not_exists, lib_name, comment, language, lib_source,
               is_binary) {}
 
   Sql_cmd *make_cmd(THD &) override { return &m_cmd; }
@@ -5823,9 +5823,9 @@ class PT_create_library_stmt final : public Parse_tree_root {
 
 class PT_alter_library_stmt final : public Parse_tree_root {
  public:
-  PT_alter_library_stmt(const POS &pos, THD *thd, sp_name *name,
+  PT_alter_library_stmt(const POS &pos, THD &thd, sp_name *name,
                         LEX_STRING comment)
-      : Parse_tree_root(pos), m_cmd(*thd, name, comment) {}
+      : Parse_tree_root(pos), m_cmd(thd, name, comment) {}
 
   Sql_cmd *make_cmd(THD &) override { return &m_cmd; }
 
@@ -5949,7 +5949,7 @@ class PT_install_component final : public Parse_tree_root {
   List<PT_install_component_set_element> *m_set_elements;
 
  public:
-  PT_install_component(const POS &pos, THD *thd,
+  PT_install_component(const POS &pos, THD &thd,
                        Mem_root_array_YY<LEX_STRING> urns,
                        List<PT_install_component_set_element> *set_elements);
   Sql_cmd *make_cmd(THD &thd) override;

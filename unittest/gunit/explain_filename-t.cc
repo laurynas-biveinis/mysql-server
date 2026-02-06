@@ -77,7 +77,7 @@ class PartitionTest : public ::testing::Test {
 void test_1(const char *in, const char *exp, enum_explain_filename_mode mode) {
   char out[BUFLEN];
 
-  size_t len1 = explain_filename(nullptr, in, out, BUFLEN, mode);
+  size_t len1 = explain_filename(in, out, BUFLEN, mode);
 
   /* expected output and actual output must be same */
   bool pass = (strcmp(exp, out) == 0);

@@ -714,7 +714,7 @@ void System_variable::init(THD *target_thd, const SHOW_VAR *show_var,
 
   /* Get the value of the system variable. */
   const auto *const value =
-      get_one_variable_ext(&current_thread, target_thd, show_var, query_scope,
+      get_one_variable_ext(current_thread, *target_thd, show_var, query_scope,
                            show_var_type, nullptr, &m_charset, m_value_str,
                            &m_value_length);
 
@@ -1491,7 +1491,7 @@ void Status_variable::init(const SHOW_VAR *show_var, System_status_var *vars,
 
   /* Get the value of the status variable. */
   const char *value;
-  value = get_one_variable(current_thd, show_var, query_scope, m_type, vars,
+  value = get_one_variable(*current_thd, show_var, query_scope, m_type, vars,
                            &m_charset, m_value_str, &m_value_length);
   m_value_length = std::min(m_value_length, size_t{SHOW_VAR_FUNC_BUFF_SIZE});
 

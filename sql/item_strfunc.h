@@ -1032,10 +1032,10 @@ class Item_charset_conversion : public Item_str_func {
   }
 
  public:
-  Item_charset_conversion(THD *thd, Item *a, const CHARSET_INFO *cs_arg,
+  Item_charset_conversion(THD &thd, Item *a, const CHARSET_INFO *cs_arg,
                           bool cache_if_const)
       : Item_str_func(a), m_cast_cs(cs_arg) {
-    if (cache_if_const && args[0]->may_evaluate_const(*thd)) {
+    if (cache_if_const && args[0]->may_evaluate_const(thd)) {
       uint errors = 0;
       String tmp, *str = args[0]->val_str(&tmp);
       if (!str || str_value.copy(str->ptr(), str->length(), str->charset(),
@@ -1062,7 +1062,7 @@ class Item_typecast_char final : public Item_charset_conversion {
   void add_json_info(Json_object *obj) override;
 
  public:
-  Item_typecast_char(THD *thd, Item *a, longlong length_arg,
+  Item_typecast_char(THD &thd, Item *a, longlong length_arg,
                      const CHARSET_INFO *cs_arg)
       : Item_charset_conversion(thd, a, cs_arg, false) {
     m_cast_length = length_arg;
@@ -1141,7 +1141,7 @@ class Item_func_conv_charset final : public Item_charset_conversion {
     m_safe = false;
   }
 
-  Item_func_conv_charset(THD *thd, Item *a, const CHARSET_INFO *cs,
+  Item_func_conv_charset(THD &thd, Item *a, const CHARSET_INFO *cs,
                          bool cache_if_const)
       : Item_charset_conversion(thd, a, cs, cache_if_const) {
     assert(args[0]->fixed);

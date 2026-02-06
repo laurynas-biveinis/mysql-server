@@ -582,7 +582,7 @@ static char *add_identifier(THD *thd, char *to_p, const char *end_p,
     conv_name = conv_string;
   }
 
-  quote = thd ? get_quote_char_for_identifier(thd, conv_name, res - 1) : '`';
+  quote = thd ? get_quote_char_for_identifier(*thd, conv_name, res - 1) : '`';
 
   if (quote != EOF && (end_p - to_p > 2)) {
     *(to_p++) = (char)quote;
@@ -621,7 +621,7 @@ static char *add_identifier(THD *thd, char *to_p, const char *end_p,
   diagnostic, error etc. when it would be useful to know what a particular
   file [and directory] means. Such as SHOW ENGINE STATUS, error messages etc.
 
-   @param      thd          Thread handle
+   @param      thd          Thread handle, or nullptr for default behavior
    @param      from         Path name in my_charset_filename
                             Null terminated in my_charset_filename, normalized
                             to use '/' as directory separation character.
@@ -642,8 +642,9 @@ static char *add_identifier(THD *thd, char *to_p, const char *end_p,
    @retval     Length of returned string
 */
 
-size_t explain_filename(THD *thd, const char *from, char *to, size_t to_length,
-                        enum_explain_filename_mode explain_mode) {
+static size_t explain_filename_impl(THD *thd, const char *from, char *to,
+                                    size_t to_length,
+                                    enum_explain_filename_mode explain_mode) {
   char *to_p = to;
   char *end_p = to_p + to_length;
   const char *db_name = nullptr;
@@ -780,6 +781,16 @@ size_t explain_filename(THD *thd, const char *from, char *to, size_t to_length,
   }
   DBUG_PRINT("exit", ("to '%s'", to));
   return static_cast<size_t>(to_p - to);
+}
+
+size_t explain_filename(THD &thd, const char *from, char *to, size_t to_length,
+                        enum_explain_filename_mode explain_mode) {
+  return explain_filename_impl(&thd, from, to, to_length, explain_mode);
+}
+
+size_t explain_filename(const char *from, char *to, size_t to_length,
+                        enum_explain_filename_mode explain_mode) {
+  return explain_filename_impl(nullptr, from, to, to_length, explain_mode);
 }
 
 /*

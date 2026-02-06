@@ -206,7 +206,7 @@ static int get_utf8_config(THD &thd, std::string config_name,
     const CHARSET_INFO *fromcs;
 
     const char *value =
-        get_one_variable(&thd, &show, OPT_GLOBAL, SHOW_SYS, nullptr, &fromcs,
+        get_one_variable(thd, &show, OPT_GLOBAL, SHOW_SYS, nullptr, &fromcs,
                          val_buf, &val_length);
 
     uint dummy_err;

@@ -721,7 +721,7 @@ bool Session_sysvars_tracker::store(THD &thd, String &buf) {
       size_t val_length;
       const CHARSET_INFO *charset;
       const char *value =
-          get_one_variable(&thd, show, OPT_SESSION, show->type, nullptr,
+          get_one_variable(thd, show, OPT_SESSION, show->type, nullptr,
                            &charset, val_buf, &val_length);
 
       size_t length = net_length_size(node->m_sysvar_name.length) +

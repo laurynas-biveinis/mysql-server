@@ -124,13 +124,13 @@ bool make_schema_query_block(THD &thd, Query_block *sel,
 bool mysql_schema_table(THD &thd, LEX *lex, Table_ref *table_list);
 enum enum_schema_tables get_schema_table_idx(ST_SCHEMA_TABLE *schema_table);
 
-const char *get_one_variable(THD *thd, const SHOW_VAR *variable,
+const char *get_one_variable(THD &thd, const SHOW_VAR *variable,
                              enum_var_type value_type, SHOW_TYPE show_type,
                              System_status_var *status_var,
                              const CHARSET_INFO **charset, char *buff,
                              size_t *length, bool *is_null = nullptr);
 
-const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
+const char *get_one_variable_ext(THD &running_thd, THD &target_thd,
                                  const SHOW_VAR *variable,
                                  enum_var_type value_type, SHOW_TYPE show_type,
                                  System_status_var *status_var,
@@ -138,7 +138,7 @@ const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
                                  size_t *length, bool *is_null = nullptr);
 
 /* These functions were under INNODB_COMPATIBILITY_HOOKS */
-int get_quote_char_for_identifier(const THD *thd, const char *name,
+int get_quote_char_for_identifier(const THD &thd, const char *name,
                                   size_t length);
 
 void show_sql_type(enum_field_types type, bool is_array, uint metadata,

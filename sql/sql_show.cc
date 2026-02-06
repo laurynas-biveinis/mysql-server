@@ -1545,7 +1545,7 @@ void append_identifier(const THD &thd, String *packet, const char *name,
     cs_info = to_cs;
   }
 
-  q = get_quote_char_for_identifier(&thd, to_name, to_length);
+  q = get_quote_char_for_identifier(thd, to_name, to_length);
 
   if (q == EOF) {
     packet->append(to_name, to_length, packet->charset());
@@ -1605,12 +1605,12 @@ void append_identifier(const THD &thd, String *packet, const char *name,
     #	  Quote character
 */
 
-int get_quote_char_for_identifier(const THD *thd, const char *name,
+int get_quote_char_for_identifier(const THD &thd, const char *name,
                                   size_t length) {
   if (length && !is_keyword(name, length) && !require_quotes(name, length) &&
-      !(thd->variables.option_bits & OPTION_QUOTE_SHOW_CREATE))
+      !(thd.variables.option_bits & OPTION_QUOTE_SHOW_CREATE))
     return EOF;
-  if (thd->variables.sql_mode & MODE_ANSI_QUOTES) return '"';
+  if (thd.variables.sql_mode & MODE_ANSI_QUOTES) return '"';
   return '`';
 }
 
@@ -3964,7 +3964,7 @@ static bool get_recursive_status_var_inner(THD &thd, SHOW_VAR *list,
         ((mysql_show_var_func)(list->value))(&thd, &tmp, value);
 
       const auto *const ret = get_one_variable(
-          &thd, list, var_type, list->type,
+          thd, list, var_type, list->type,
           var_type == OPT_SESSION ? &thd.status_var : &global_status_var,
           charset, value, length);
       if (ret != value && *length != 0) memcpy(value, ret, *length + 1);
@@ -4083,7 +4083,7 @@ void remove_status_vars(SHOW_VAR *list) {
   @returns              Pointer to the value buffer.
 */
 
-const char *get_one_variable(THD *thd, const SHOW_VAR *variable,
+const char *get_one_variable(THD &thd, const SHOW_VAR *variable,
                              enum_var_type value_type, SHOW_TYPE show_type,
                              System_status_var *status_var,
                              const CHARSET_INFO **charset, char *buff,
@@ -4110,7 +4110,7 @@ const char *get_one_variable(THD *thd, const SHOW_VAR *variable,
   @returns               Pointer to the value buffer.
 */
 
-const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
+const char *get_one_variable_ext(THD &running_thd, THD &target_thd,
                                  const SHOW_VAR *variable,
                                  enum_var_type value_type, SHOW_TYPE show_type,
                                  System_status_var *status_var,
@@ -4123,8 +4123,8 @@ const char *get_one_variable_ext(THD *running_thd, THD *target_thd,
     sys_var *var = ((sys_var *)variable->value);
     show_type = var->show_type();
     value = pointer_cast<const char *>(
-        var->value_ptr(*running_thd, *target_thd, value_type, {}));
-    value_charset = var->charset(*target_thd);
+        var->value_ptr(running_thd, target_thd, value_type, {}));
+    value_charset = var->charset(target_thd);
   } else {
     value = variable->value;
     value_charset = system_charset_info;

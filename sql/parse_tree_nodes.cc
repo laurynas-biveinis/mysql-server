@@ -5709,15 +5709,15 @@ PT_base_index_option *make_index_secondary_engine_attribute(MEM_ROOT *mem_root,
 }
 
 PT_install_component::PT_install_component(
-    const POS &pos, THD *thd, const Mem_root_array_YY<LEX_STRING> urns,
+    const POS &pos, THD &thd, const Mem_root_array_YY<LEX_STRING> urns,
     List<PT_install_component_set_element> *set_elements)
     : Parse_tree_root(pos), m_urns(urns), m_set_elements(set_elements) {
   const char *prefix = "file://component_";
   const auto prefix_len = sizeof("file://component_") - 1;
 
   if (m_urns.size() == 1 &&
-      !thd->charset()->coll->strnncoll(
-          thd->charset(), pointer_cast<const uchar *>(m_urns[0].str),
+      !thd.charset()->coll->strnncoll(
+          thd.charset(), pointer_cast<const uchar *>(m_urns[0].str),
           m_urns[0].length, pointer_cast<const uchar *>(prefix), prefix_len,
           true)) {
     for (auto &elt : *m_set_elements) {

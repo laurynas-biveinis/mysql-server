@@ -14443,7 +14443,7 @@ Heartbeat_log_event_v2::Heartbeat_log_event_v2(
 */
 size_t my_strmov_quoted_identifier(THD *thd, char *buffer,
                                    const char *identifier, size_t length) {
-  int q = thd ? get_quote_char_for_identifier(thd, identifier, length) : '`';
+  int q = thd ? get_quote_char_for_identifier(*thd, identifier, length) : '`';
   return my_strmov_quoted_identifier_helper(q, buffer, identifier, length);
 }
 #else

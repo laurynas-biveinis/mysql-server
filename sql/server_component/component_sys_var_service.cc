@@ -657,7 +657,7 @@ const char *get_variable_value(THD *thd, sys_var *system_var, char *val_buf,
 
   mysql_mutex_lock(&LOCK_global_system_variables);
   const char *variable_value =
-      get_one_variable(thd, show, var_type, show->type, nullptr, &fromcs,
+      get_one_variable(*thd, show, var_type, show->type, nullptr, &fromcs,
                        variable_data_buffer, &out_variable_data_length);
 
   /*

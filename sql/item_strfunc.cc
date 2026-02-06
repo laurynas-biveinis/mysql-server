@@ -3230,7 +3230,7 @@ bool Item_func_weight_string::do_itemize(Parse_context *pc, Item **res) {
   if (as_binary) {
     if (args[0]->itemize(pc, &args[0])) return true;
     args[0] = new (pc->mem_root) Item_typecast_char(
-        current_thd, args[0], num_codepoints, &my_charset_bin);
+        *current_thd, args[0], num_codepoints, &my_charset_bin);
     if (args[0] == nullptr) return true;
   }
   return super::do_itemize(pc, res);

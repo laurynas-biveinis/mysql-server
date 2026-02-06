@@ -3059,7 +3059,7 @@ void innobase_register_trx(handlerton *hton, /* in: Innobase handlerton */
 void innobase_quote_identifier(FILE *file, trx_t *trx, const char *id) {
   const int q =
       trx != nullptr && trx->mysql_thd != nullptr
-          ? get_quote_char_for_identifier(trx->mysql_thd, id, strlen(id))
+          ? get_quote_char_for_identifier(*trx->mysql_thd, id, strlen(id))
           : '`';
 
   if (q == EOF) {
@@ -3102,8 +3102,10 @@ static char *innobase_convert_identifier(char *buf, ulint buflen,
   nz[idlen] = 0;
 
   s = nz2;
-  idlen =
-      explain_filename(thd, nz, nz2, sizeof nz2, EXPLAIN_PARTITIONS_AS_COMMENT);
+  idlen = thd ? explain_filename(*thd, nz, nz2, sizeof nz2,
+                                   EXPLAIN_PARTITIONS_AS_COMMENT)
+              : explain_filename(nz, nz2, sizeof nz2,
+                                 EXPLAIN_PARTITIONS_AS_COMMENT);
   if (idlen > buflen) {
     idlen = buflen;
   }

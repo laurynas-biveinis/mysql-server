@@ -117,7 +117,7 @@ bool mysql_create_table_no_lock(THD &thd, const char *db,
                                 Alter_info *alter_info, uint select_field_count,
                                 bool find_parent_keys, bool *is_trans,
                                 handlerton **post_ddl_ht);
-bool mysql_discard_or_import_tablespace(THD *thd, Table_ref *table_list);
+bool mysql_discard_or_import_tablespace(THD &thd, Table_ref *table_list);
 
 /**
   Helper class for keeping track for which tables we need to invalidate
@@ -145,7 +145,7 @@ class Foreign_key_parents_invalidator {
   // are added that we subsequently discover should only be invalidated and
   // not closed by the invalidate member function as they will be closed
   // elsewhere.
-  // See bool Query_result_create::send_eof(THD *thd) for an example.
+  // See bool Query_result_create::send_eof(THD &thd) for an example.
   // The mark_for_reopen_if_added member function updates the
   // corresponding Parent_map entry if necessary in this situation.
   void mark_for_reopen_if_added(const char *db_name, const char *table_name);
@@ -427,7 +427,7 @@ bool collect_fk_names_for_new_fks(THD &thd, const char *db_name,
 
   @retval Operation result. False if success.
 */
-[[nodiscard]] bool prepare_fk_parent_key(THD *thd, handlerton *hton,
+[[nodiscard]] bool prepare_fk_parent_key(THD &thd, handlerton *hton,
                                          const dd::Table *parent_table_def,
                                          const dd::Table *old_parent_table_def,
                                          const dd::Table *old_child_table_def,
@@ -597,7 +597,9 @@ bool mysql_prepare_create_table(
     const dd::Table *existing_fks_table, uint fk_max_generated_name_number,
     int select_field_count, bool find_parent_keys);
 
-size_t explain_filename(THD *thd, const char *from, char *to, size_t to_length,
+size_t explain_filename(THD &thd, const char *from, char *to, size_t to_length,
+                        enum_explain_filename_mode explain_mode);
+size_t explain_filename(const char *from, char *to, size_t to_length,
                         enum_explain_filename_mode explain_mode);
 
 extern MYSQL_PLUGIN_IMPORT const char *primary_key_name;

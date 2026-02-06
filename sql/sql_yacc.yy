@@ -8264,7 +8264,7 @@ alter_library_stmt:
 
             lex->sql_command= SQLCOM_ALTER_LIBRARY;
             lex->spname= $3;
-            $$ = NEW_PTN PT_alter_library_stmt(@$, YYTHD, $3, $5);
+            $$ = NEW_PTN PT_alter_library_stmt(@$, *YYTHD, $3, $5);
           }
         ;
 
@@ -18727,7 +18727,7 @@ create_library_stmt:
               MYSQL_YYABORT;
             }
             $$ = NEW_PTN
-              PT_create_library_stmt(@$, YYTHD, $3, $4, Lex->sp_chistics.comment,
+              PT_create_library_stmt(@$, *YYTHD, $3, $4, Lex->sp_chistics.comment,
                                      Lex->sp_chistics.language, $7,
                                      Lex->sp_chistics.is_binary);
           }
@@ -18897,7 +18897,7 @@ install_stmt:
           }
         | INSTALL_SYM COMPONENT_SYM TEXT_STRING_sys_list opt_install_set_value_list
           {
-            $$ = NEW_PTN PT_install_component(@$, YYTHD, $3, $4);
+            $$ = NEW_PTN PT_install_component(@$, *YYTHD, $3, $4);
           }
         ;
 
