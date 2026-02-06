@@ -3468,7 +3468,7 @@ class Lex_input_stream {
      @retval false OK
      @retval true  Error
   */
-  bool init(THD *thd, const char *buff, size_t length);
+  bool init(THD &thd, const char *buff, size_t length);
 
   void reset(const char *buff, size_t length);
 
@@ -3672,10 +3672,10 @@ class Lex_input_stream {
     return (uint)(m_body_utf8_ptr - m_body_utf8);
   }
 
-  void body_utf8_start(THD *thd, const char *begin_ptr);
+  void body_utf8_start(THD &thd, const char *begin_ptr);
   void body_utf8_append(const char *ptr);
   void body_utf8_append(const char *ptr, const char *end_ptr);
-  void body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
+  void body_utf8_append_literal(THD &thd, const LEX_STRING *txt,
                                 const CHARSET_INFO *txt_cs,
                                 const char *end_ptr);
 
@@ -5051,7 +5051,7 @@ class Parser_state {
      @retval false OK
      @retval true  Error
   */
-  bool init(THD *thd, const char *buff, size_t length) {
+  bool init(THD &thd, const char *buff, size_t length) {
     return m_lip.init(thd, buff, length);
   }
 

@@ -242,7 +242,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
       }
     }
     if (options & REFRESH_RELAY_LOG) {
-      if (flush_relay_logs_cmd(thd)) *write_to_binlog = -1;
+      if (flush_relay_logs_cmd(*thd)) *write_to_binlog = -1;
     }
     if (tmp_thd) {
       delete tmp_thd;
@@ -367,7 +367,7 @@ bool handle_reload_request(THD *thd, unsigned long options, Table_ref *tables,
   if (options & REFRESH_OPTIMIZER_COSTS) reload_optimizer_cost_constants();
   if (options & REFRESH_REPLICA) {
     tmp_write_to_binlog = 0;
-    if (reset_slave_cmd(thd)) {
+    if (reset_slave_cmd(*thd)) {
       /*NOTE: my_error() has been already called by reset_slave() */
       result = true;
     }

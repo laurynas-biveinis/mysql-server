@@ -1275,8 +1275,8 @@ uchar *net_store_data(uchar *to, const uchar *from, size_t length) {
   Protocol_classic functions
 *****************************************************************************/
 
-void Protocol_classic::init(THD *thd_arg) {
-  m_thd = thd_arg;
+void Protocol_classic::init(THD &thd_arg) {
+  m_thd = &thd_arg;
   packet = &m_thd->packet;
 #ifndef NDEBUG
   field_types = nullptr;

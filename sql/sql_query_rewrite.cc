@@ -72,7 +72,7 @@ void invoke_pre_parse_rewrite_plugins(THD &thd) {
     assert(rewritten_query.str != nullptr && rewritten_query.length > 0);
     raise_query_rewritten_note(thd, thd.query().str, rewritten_query.str);
     alloc_query(thd, rewritten_query.str, rewritten_query.length);
-    thd.m_parser_state->init(&thd, thd.query().str, thd.query().length);
+    thd.m_parser_state->init(thd, thd.query().str, thd.query().length);
     my_free(const_cast<char *>(rewritten_query.str));
   }
 

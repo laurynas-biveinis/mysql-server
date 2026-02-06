@@ -296,7 +296,7 @@ bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
     return false;
   }
 
-  if (strict || !is_engine_substitution_allowed(&thd)) {
+  if (strict || !is_engine_substitution_allowed(thd)) {
     my_error(ER_UNKNOWN_STORAGE_ENGINE, MYF(0), name.str);
     return true;
   }

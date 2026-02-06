@@ -193,20 +193,20 @@ void struct_replica_connection::reset() {
   the server is processing large multi-statement queries.
 */
 
-bool Lex_input_stream::init(THD *thd, const char *buff, size_t length) {
+bool Lex_input_stream::init(THD &thd, const char *buff, size_t length) {
   DBUG_EXECUTE_IF("bug42064_simulate_oom",
                   DBUG_SET("+d,simulate_out_of_memory"););
 
-  query_charset = thd->charset();
+  query_charset = thd.charset();
 
-  m_cpp_buf = (char *)thd->alloc(length + 1);
+  m_cpp_buf = (char *)thd.alloc(length + 1);
 
   DBUG_EXECUTE_IF("bug42064_simulate_oom",
                   DBUG_SET("-d,bug42064_simulate_oom"););
 
   if (m_cpp_buf == nullptr) return true;
 
-  m_thd = thd;
+  m_thd = &thd;
   reset(buff, length);
 
   return false;
@@ -273,15 +273,15 @@ void Lex_input_stream::reset(const char *buffer, size_t length) {
                     buffer.
 */
 
-void Lex_input_stream::body_utf8_start(THD *thd, const char *begin_ptr) {
+void Lex_input_stream::body_utf8_start(THD &thd, const char *begin_ptr) {
   assert(begin_ptr);
   assert(m_cpp_buf <= begin_ptr && begin_ptr <= m_cpp_buf + m_buf_length);
 
   const size_t body_utf8_length =
-      (m_buf_length / thd->variables.character_set_client->mbminlen) *
+      (m_buf_length / thd.variables.character_set_client->mbminlen) *
       my_charset_utf8mb3_bin.mbmaxlen;
 
-  m_body_utf8 = (char *)thd->alloc(body_utf8_length + 1);
+  m_body_utf8 = (char *)thd.alloc(body_utf8_length + 1);
   m_body_utf8_ptr = m_body_utf8;
   *m_body_utf8_ptr = 0;
 
@@ -350,7 +350,7 @@ void Lex_input_stream::body_utf8_append(const char *ptr) {
                   operation.
 */
 
-void Lex_input_stream::body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
+void Lex_input_stream::body_utf8_append_literal(THD &thd, const LEX_STRING *txt,
                                                 const CHARSET_INFO *txt_cs,
                                                 const char *end_ptr) {
   if (!m_cpp_utf8_processed_ptr) return;
@@ -358,8 +358,8 @@ void Lex_input_stream::body_utf8_append_literal(THD *thd, const LEX_STRING *txt,
   LEX_STRING utf_txt;
 
   if (!my_charset_same(txt_cs, &my_charset_utf8mb3_general_ci)) {
-    thd->convert_string(&utf_txt, &my_charset_utf8mb3_general_ci, txt->str,
-                        txt->length, txt_cs);
+    thd.convert_string(&utf_txt, &my_charset_utf8mb3_general_ci, txt->str,
+                       txt->length, txt_cs);
   } else {
     utf_txt.str = txt->str;
     utf_txt.length = txt->length;
@@ -1632,7 +1632,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);  // IDENT or IDENT_QUOTED
@@ -1737,7 +1737,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);
@@ -1777,7 +1777,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (IDENT_QUOTED);
@@ -1883,7 +1883,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
         lip->body_utf8_append(lip->m_cpp_text_start);
 
         lip->body_utf8_append_literal(
-            &thd, &yylval->lex_str,
+            thd, &yylval->lex_str,
             lip->m_underscore_cs ? lip->m_underscore_cs : cs,
             lip->m_cpp_text_end);
 
@@ -2132,7 +2132,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
 
         lip->body_utf8_append(lip->m_cpp_text_start);
 
-        lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
+        lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
                                       lip->m_cpp_text_end);
 
         return (result_state);
@@ -2165,7 +2165,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
             yylval->lex_str.length = text.length;
 
             lip->body_utf8_append(text.str);
-            lip->body_utf8_append_literal(&thd, &yylval->lex_str, cs,
+            lip->body_utf8_append_literal(thd, &yylval->lex_str, cs,
                                           text.str + text.length);
 
             return DOLLAR_QUOTED_STRING_SYM;  // $$ ... $$

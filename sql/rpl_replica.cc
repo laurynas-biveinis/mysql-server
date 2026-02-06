@@ -3460,13 +3460,13 @@ static bool show_slave_status_send_data(THD &thd, Master_info *mi,
     them either info_thd_lock or run_lock hold is required.
   */
   mysql_mutex_lock(&mi->info_thd_lock);
-  protocol->store(mi->info_thd ? mi->info_thd->proc_info_session(&thd) : "",
+  protocol->store(mi->info_thd ? mi->info_thd->proc_info_session(thd) : "",
                   &my_charset_bin);
   mysql_mutex_unlock(&mi->info_thd_lock);
 
   mysql_mutex_lock(&mi->rli->info_thd_lock);
   slave_sql_running_state = const_cast<char *>(
-      mi->rli->info_thd ? mi->rli->info_thd->proc_info_session(&thd) : "");
+      mi->rli->info_thd ? mi->rli->info_thd->proc_info_session(thd) : "");
   mysql_mutex_unlock(&mi->rli->info_thd_lock);
 
   mysql_mutex_lock(&mi->data_lock);
@@ -5310,7 +5310,7 @@ extern "C" void *handle_slave_io(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
     // save the instrumentation for IO thread in mi->info_thd
     struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-    thd_set_psi(mi->info_thd, psi);
+    thd_set_psi(*mi->info_thd, psi);
 #endif
     mysql_thread_set_psi_THD(thd);
 
@@ -5971,7 +5971,7 @@ static void *handle_slave_worker(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   // save the instrumentation for worker thread in w->info_thd
   psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(w->info_thd, psi);
+  thd_set_psi(*w->info_thd, psi);
 #endif
   mysql_thread_set_psi_THD(thd);
 
@@ -6947,7 +6947,7 @@ extern "C" void *handle_slave_sql(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
       // save the instrumentation for SQL thread in rli->info_thd
       struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-      thd_set_psi(rli->info_thd, psi);
+      thd_set_psi(*rli->info_thd, psi);
 #endif
       mysql_thread_set_psi_THD(thd);
 
@@ -8638,10 +8638,10 @@ int flush_relay_logs(Master_info *mi, THD *thd) {
    @retval            true             fail
    @retval            false            success
 */
-bool flush_relay_logs_cmd(THD *thd) {
+bool flush_relay_logs_cmd(THD &thd) {
   DBUG_TRACE;
   Master_info *mi = nullptr;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   bool error = false;
 
   channel_map.rdlock();
@@ -8670,7 +8670,7 @@ bool flush_relay_logs_cmd(THD *thd) {
           mi = it->second;
           already_processed.insert(std::make_pair(it->first, mi));
 
-          int flush_status = flush_relay_logs(mi, thd);
+          int flush_status = flush_relay_logs(mi, &thd);
           flush_was_deferred = (flush_status == -1);
           error = (flush_status == 1);
 
@@ -8682,10 +8682,10 @@ bool flush_relay_logs_cmd(THD *thd) {
     mi = channel_map.get_mi(lex->mi.channel);
 
     if (mi) {
-      error = (flush_relay_logs(mi, thd) == 1);
+      error = (flush_relay_logs(mi, &thd) == 1);
     } else {
-      if (thd->system_thread == SYSTEM_THREAD_SLAVE_SQL ||
-          thd->system_thread == SYSTEM_THREAD_SLAVE_WORKER) {
+      if (thd.system_thread == SYSTEM_THREAD_SLAVE_SQL ||
+          thd.system_thread == SYSTEM_THREAD_SLAVE_WORKER) {
         /*
           Log warning on SQL or worker threads.
         */
@@ -9073,7 +9073,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
   @retval     1    error
  */
 
-int reset_slave(THD *thd) {
+int reset_slave(THD &thd) {
   DBUG_TRACE;
 
   channel_map.assert_some_wrlock();
@@ -9081,10 +9081,10 @@ int reset_slave(THD *thd) {
   Master_info *mi = nullptr;
   int result = 0;
   mi_map::iterator it, gr_channel_map_it;
-  if (thd->lex->reset_replica_info.all) {
+  if (thd.lex->reset_replica_info.all) {
     /* First do reset_slave for default channel */
     mi = channel_map.get_default_channel_mi();
-    if (mi && reset_slave(thd, mi, thd->lex->reset_replica_info.all)) return 1;
+    if (mi && reset_slave(thd, mi, thd.lex->reset_replica_info.all)) return 1;
     /* Do while iteration for rest of the channels */
     it = channel_map.begin();
     while (it != channel_map.end()) {
@@ -9094,7 +9094,7 @@ int reset_slave(THD *thd) {
       }
       mi = it->second;
       assert(mi);
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       it = channel_map.begin();
     }
@@ -9112,7 +9112,7 @@ int reset_slave(THD *thd) {
                  "RESET REPLICA ALL FOR CHANNEL", mi->get_channel());
         return 1;
       }
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       gr_channel_map_it = channel_map.begin(GROUP_REPLICATION_CHANNEL);
     }
@@ -9121,7 +9121,7 @@ int reset_slave(THD *thd) {
     while (it != channel_map.end()) {
       mi = it->second;
       assert(mi);
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       it++;
     }
@@ -9140,7 +9140,7 @@ int reset_slave(THD *thd) {
                  "RESET REPLICA FOR CHANNEL", mi->get_channel());
         return 1;
       }
-      if ((result = reset_slave(thd, mi, thd->lex->reset_replica_info.all)))
+      if ((result = reset_slave(thd, mi, thd.lex->reset_replica_info.all)))
         break;
       gr_channel_map_it++;
     }
@@ -9167,7 +9167,7 @@ int reset_slave(THD *thd) {
   @retval 0   success
   @retval !=0 error
 */
-int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
+int reset_slave(THD &thd, Master_info *mi, bool reset_all) {
   int thread_mask = 0, error = 0;
   const char *errmsg = "Unknown error occurred while reseting replica";
   DBUG_TRACE;
@@ -9180,7 +9180,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
     options so that it can update 'mysql.slave_master_info' and
     'mysql.slave_relay_log_info' replication repository tables.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mi->channel_wrlock();
 
   lock_slave_threads(mi);
@@ -9195,10 +9195,10 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
     goto err;
   }
 
-  ha_reset_slave(*thd);
+  ha_reset_slave(thd);
 
   // delete relay logs, clear relay log coordinates
-  if ((error = mi->rli->purge_relay_logs(*thd, &errmsg,
+  if ((error = mi->rli->purge_relay_logs(thd, &errmsg,
                                          reset_all && !is_default_channel))) {
     my_error(ER_RELAY_LOG_FAIL, MYF(0), errmsg);
     error = ER_RELAY_LOG_FAIL;
@@ -9227,7 +9227,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
   }
   unlock_slave_threads(mi);
 
-  (void)RUN_HOOK(binlog_relay_io, after_reset_slave, (thd, mi));
+  (void)RUN_HOOK(binlog_relay_io, after_reset_slave, (&thd, mi));
 
   /*
      RESET REPLICA ALL deletes the channels(except default channel), so their mi
@@ -9255,7 +9255,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
               INFO_REPOSITORY_TABLE, INFO_REPOSITORY_TABLE,
               channel_map.get_default_channel(), &channel_map)) {
         error = ER_CONNECTION_METADATA;
-        my_message(ER_CONNECTION_METADATA, ER_THD(*thd, ER_CONNECTION_METADATA),
+        my_message(ER_CONNECTION_METADATA, ER_THD(thd, ER_CONNECTION_METADATA),
                    MYF(0));
       }
     }
@@ -9278,11 +9278,11 @@ err:
   @retval              false        OK
   @retval              true         not OK
 */
-bool reset_slave_cmd(THD *thd) {
+bool reset_slave_cmd(THD &thd) {
   DBUG_TRACE;
 
   Master_info *mi;
-  LEX *lex = thd->lex;
+  LEX *lex = thd.lex;
   bool res = true;  // default, an error
 
   channel_map.wrlock();
@@ -9313,7 +9313,7 @@ bool reset_slave_cmd(THD *thd) {
     }
 
     if (mi)
-      res = reset_slave(thd, mi, thd->lex->reset_replica_info.all);
+      res = reset_slave(thd, mi, thd.lex->reset_replica_info.all);
     else if (strcmp(channel_map.get_default_channel(), lex->mi.channel))
       my_error(ER_REPLICA_CHANNEL_DOES_NOT_EXIST, MYF(0), lex->mi.channel);
   }
@@ -10450,7 +10450,7 @@ static bool update_change_replication_source_options(
   @retval 0   success
   @retval !=0 error
 */
-int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
+int change_master(THD &thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs) {
   int error = 0;
 
@@ -10490,7 +10490,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
     'super_read_only' options so that it can update 'mysql.slave_master_info'
     replication repository tables.
   */
-  thd->set_skip_readonly_check();
+  thd.set_skip_readonly_check();
   mi->channel_wrlock();
   /*
     When we change replication source, we first decide which thread is running
@@ -10597,7 +10597,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
     need_relay_log_purge = false;
   }
 
-  THD_STAGE_INFO(thd, stage_changing_source);
+  THD_STAGE_INFO(&thd, stage_changing_source);
 
   int thread_mask_stopped_threads;
 
@@ -10617,7 +10617,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
   }
 
   std::tie(validation_error, mta_remove_worker_info) =
-      validate_change_replication_source_options(thd, lex_mi, mi, thread_mask);
+      validate_change_replication_source_options(&thd, lex_mi, mi, thread_mask);
 
   if (validation_error) {
     error = 1;
@@ -10641,7 +10641,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
   }
 
   if (update_change_replication_source_options(
-          thd, lex_mi, mi, have_both_receive_execute_option,
+          &thd, lex_mi, mi, have_both_receive_execute_option,
           have_execute_option, have_receive_option)) {
     error = 1;
     goto err;
@@ -10708,8 +10708,8 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
         purge_relay_log() assumes that we have run_lock and no slave threads
         are running.
       */
-      THD_STAGE_INFO(thd, stage_purging_old_relay_logs);
-      if (mi->rli->purge_relay_logs(*thd, &errmsg)) {
+      THD_STAGE_INFO(&thd, stage_purging_old_relay_logs);
+      if (mi->rli->purge_relay_logs(thd, &errmsg)) {
         error = ER_RELAY_LOG_FAIL;
         my_error(ER_RELAY_LOG_FAIL, MYF(0), errmsg);
         goto err;
@@ -10775,7 +10775,7 @@ int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
 
   } /* end 'if (thread_mask & REPLICA_SQL == 0)' */
 
-  log_invalid_position_warning(*thd, lex_mi, mi);
+  log_invalid_position_warning(thd, lex_mi, mi);
 
   if (mta_remove_worker_info)
     if (Rpl_info_factory::reset_workers(mi->rli)) {
@@ -11037,7 +11037,7 @@ bool change_master_cmd(THD &thd) {
   if (mi) {
     bool configure_filters = !Master_info::is_configured(mi);
 
-    if (!(res = change_master(&thd, mi, &thd.lex->mi))) {
+    if (!(res = change_master(thd, mi, &thd.lex->mi))) {
       /*
         If the channel was just created or not configured before this
         "CHANGE REPLICATION SOURCE", we need to configure rpl_filter for it.
@@ -11130,10 +11130,10 @@ static void group_replication_cleanup_after_clone() {
     Auto_THD thd;
 
     Master_info *mi = channel_map.get_mi("group_replication_applier");
-    if (nullptr != mi) reset_slave(thd.thd, mi, false);
+    if (nullptr != mi) reset_slave(*thd.thd, mi, false);
 
     mi = channel_map.get_mi("group_replication_recovery");
-    if (nullptr != mi) reset_slave(thd.thd, mi, false);
+    if (nullptr != mi) reset_slave(*thd.thd, mi, false);
   }
 }
 

@@ -1516,7 +1516,7 @@ bool Slave_worker::read_and_apply_events(my_off_t start_relay_pos,
   strcpy(file_name, start_event_relay_log_name);
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
-  PSI_thread *thread = thd_get_psi(rli->info_thd);
+  PSI_thread *thread = thd_get_psi(*rli->info_thd);
   Scope_guard guard([&] {
     if (thread != nullptr) PSI_THREAD_CALL(abort_telemetry)(thread);
   });
@@ -1981,7 +1981,7 @@ int slave_worker_exec_job_group(Slave_worker *worker, Relay_log_info *rli) {
   start_relay_pos = job_item->relay_pos;
   strcpy(start_event_relay_log_name, job_item->event_relay_log_name);
 
-  auto *const thread = thd_get_psi(&thd);
+  auto *const thread = thd_get_psi(thd);
 
   auto &applier_metrics = rli->get_applier_metrics();
   auto &worker_metrics = worker->get_worker_metrics();

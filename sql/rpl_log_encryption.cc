@@ -654,7 +654,7 @@ bool Rpl_encryption::rotate_master_key(Key_rotation_step step,
           if (mysql_bin_log.reencrypt_logs()) return true;
         }
         /* Rotate relay logs and re-encrypt previous existent relay logs. */
-        if (flush_relay_logs_cmd(current_thd)) goto err2;
+        if (flush_relay_logs_cmd(*current_thd)) goto err2;
         if (reencrypt_relay_logs()) return true;
       }
     }
@@ -732,7 +732,7 @@ err2:
 void Rpl_encryption::rotate_logs(THD &thd) {
   DBUG_TRACE;
   if ((mysql_bin_log.is_open() && mysql_bin_log.rotate_and_purge(thd, true)) ||
-      flush_relay_logs_cmd(&thd)) {
+      flush_relay_logs_cmd(thd)) {
     push_warning(thd, ER_RPL_ENCRYPTION_FAILED_TO_ROTATE_LOGS);
   }
 }

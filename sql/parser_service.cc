@@ -251,7 +251,7 @@ int mysql_parser_parse(MYSQL_THD thd, const MYSQL_LEX_STRING query,
     return 1;  // Fatal error flag set
 
   Parser_state parser_state;
-  if (parser_state.init(thd, query.str, query.length)) return 1;
+  if (parser_state.init(*thd, query.str, query.length)) return 1;
 
   parser_state.m_input.m_has_digest = true;
   parser_state.m_input.m_compute_digest = true;

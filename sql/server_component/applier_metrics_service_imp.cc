@@ -308,7 +308,7 @@ DEFINE_BOOL_METHOD(Applier_metrics_service_handler::get_worker_metrics,
 #ifdef HAVE_PSI_THREAD_INTERFACE
       mysql_mutex_lock(&worker->jobs_lock);
       if (worker->running_status == Slave_worker::RUNNING) {
-        PSI_thread *psi = thd_get_psi(worker->info_thd);
+        PSI_thread *psi = thd_get_psi(*worker->info_thd);
         if (psi != nullptr) {
           thread_id = PSI_THREAD_CALL(get_thread_internal_id)(psi);
           is_thread_id_available = true;

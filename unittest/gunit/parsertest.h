@@ -49,7 +49,7 @@ static Query_block *parse(const Server_initializer *initializer,
 
   THD *thd = initializer->thd();
 
-  state.init(thd, mutable_query, length);
+  state.init(*thd, mutable_query, length);
 
   /*
     This tricks the server to parse the query and then stop,

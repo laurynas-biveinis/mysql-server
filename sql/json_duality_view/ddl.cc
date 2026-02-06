@@ -514,7 +514,7 @@ class View_lex_handler {
       m_thd.lex = m_view_lex;
 
       Parser_state parser_state;
-      if (parser_state.init(&m_thd, m_view_ref->select_stmt.str,
+      if (parser_state.init(m_thd, m_view_ref->select_stmt.str,
                             m_view_ref->select_stmt.length))
         return nullptr;
 

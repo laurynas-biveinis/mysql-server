@@ -181,7 +181,7 @@ bool Sql_cmd_xa_prepare::trans_xa_prepare(THD &thd) {
     LogErr(WARNING_LEVEL, ER_TRX_GTID_COLLECT_REJECT);
 
   // Use old style prepare unless xa_detach_on_prepare==true
-  if (!is_xa_tran_detached_on_prepare(&thd)) {
+  if (!is_xa_tran_detached_on_prepare(thd)) {
     rollback_xa_tran.release();
     return thd.is_error();
   }

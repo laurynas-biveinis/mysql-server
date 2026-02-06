@@ -433,11 +433,11 @@ class ReplicaInitializer {
 bool start_slave_cmd(THD &thd);
 bool stop_slave_cmd(THD &thd);
 bool change_master_cmd(THD &thd);
-int change_master(THD *thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
+int change_master(THD &thd, Master_info *mi, LEX_SOURCE_INFO *lex_mi,
                   bool preserve_logs = false);
-bool reset_slave_cmd(THD *thd);
+bool reset_slave_cmd(THD &thd);
 bool show_slave_status_cmd(THD &thd);
-bool flush_relay_logs_cmd(THD *thd);
+bool flush_relay_logs_cmd(THD &thd);
 /**
   Re-encrypt previous relay logs with current master key for all slave channels.
 
@@ -446,8 +446,8 @@ bool flush_relay_logs_cmd(THD *thd);
 */
 bool reencrypt_relay_logs();
 int flush_relay_logs(Master_info *mi, THD *thd);
-int reset_slave(THD *thd, Master_info *mi, bool reset_all);
-int reset_slave(THD *thd);
+int reset_slave(THD &thd, Master_info *mi, bool reset_all);
+int reset_slave(THD &thd);
 int init_recovery(Master_info *mi);
 /**
   Call mi->init_info() and/or mi->rli->init_info(), which will read

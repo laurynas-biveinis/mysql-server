@@ -51,7 +51,7 @@ bool Statement_runnable::execute_server_code(THD &thd) {
   if (alloc_query(thd, m_sql_text.str, m_sql_text.length)) return true;
 
   Parser_state parser_state;
-  if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
+  if (parser_state.init(thd, thd.query().str, thd.query().length)) {
     // OOM
     return true; /* purecov: inspected */
   }

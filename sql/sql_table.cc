@@ -367,7 +367,7 @@ handlerton *get_viable_handlerton_for_create_like(THD &thd,
                                                   handlerton *source) {
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
-      {source, is_engine_substitution_allowed(&thd) || is_temp_table(ci)
+      {source, is_engine_substitution_allowed(thd) || is_temp_table(ci)
                    ? default_handlerton(thd, ci)
                    : nullptr});
 }
@@ -398,7 +398,7 @@ handlerton *get_viable_handlerton_for_alter(THD &thd, const HA_CREATE_INFO &ci,
   if (!is_engine_specified(ci) || ci.db_type == existing) return existing;
 
   const Handlerton_pair hp = {
-      ci.db_type, is_engine_substitution_allowed(&thd) ? existing : nullptr};
+      ci.db_type, is_engine_substitution_allowed(thd) ? existing : nullptr};
   assert(hp.requested != nullptr);
   auto viability = get_viability(*hp.requested, ci);
   if (viability.value) {
@@ -440,7 +440,7 @@ handlerton *get_viable_handlerton_for_create(THD &thd, const char *table_name,
   return get_viable_handlerton_for_create_impl(
       thd, table_name, ci,
       {requested_handlerton(thd, ci),
-       (is_engine_specified(ci) && is_engine_substitution_allowed(&thd))
+       (is_engine_specified(ci) && is_engine_substitution_allowed(thd))
            ? default_handlerton(thd, ci)
            : nullptr});
 }

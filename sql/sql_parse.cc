@@ -2121,7 +2121,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
       const LEX_CSTRING orig_query = thd.query();
 
       Parser_state parser_state;
-      if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
+      if (parser_state.init(thd, thd.query().str, thd.query().length)) {
         MYSQL_NOTIFY_STATEMENT_QUERY_ATTRIBUTES(thd.m_statement_psi, false);
         break;
       }
@@ -5499,7 +5499,7 @@ bool mysql_test_parse_for_slave(THD &thd) {
   assert(thd.slave_thread);
 
   Parser_state parser_state;
-  if (parser_state.init(&thd, thd.query().str, thd.query().length) == 0) {
+  if (parser_state.init(thd, thd.query().str, thd.query().length) == 0) {
     lex_start(thd);
     mysql_reset_thd_for_next_command(thd);
 
@@ -5751,7 +5751,7 @@ static bool reparse_common_table_expr(THD &thd, const char *text,
                                       size_t text_length, uint text_offset,
                                       PT_subquery **node) {
   Common_table_expr_parser_state parser_state;
-  parser_state.init(&thd, text, text_length);
+  parser_state.init(thd, text, text_length);
 
   auto *const old = thd.m_parser_state;
   thd.m_parser_state = &parser_state;

@@ -621,7 +621,7 @@ LEX *sp_lex_instr::parse_statement(THD &thd, sp_head *sp) {
 
   Parser_state parser_state;
 
-  if (parser_state.init(&thd, sql_query.c_ptr(), sql_query.length()))
+  if (parser_state.init(thd, sql_query.c_ptr(), sql_query.length()))
     return nullptr;
 
   // Create a new LEX and initialize it.

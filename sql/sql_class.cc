@@ -438,8 +438,8 @@ void THD::Transaction_state::restore(THD &thd) {
   thd.transaction_rollback_request = m_transaction_rollback_request;
 }
 
-THD::Attachable_trx::Attachable_trx(THD *thd, Attachable_trx *prev_trx)
-    : m_thd(thd),
+THD::Attachable_trx::Attachable_trx(THD &thd, Attachable_trx *prev_trx)
+    : m_thd(&thd),
       m_reset_lex(RESET_LEX),
       m_prev_attachable_trx(prev_trx),
       m_trx_state() {
@@ -577,11 +577,11 @@ THD::Attachable_trx::~Attachable_trx() {
   }
 }
 
-THD::Attachable_trx_rw::Attachable_trx_rw(THD *thd)
+THD::Attachable_trx_rw::Attachable_trx_rw(THD &thd)
     : Attachable_trx(thd, nullptr) {
   m_thd->tx_read_only = false;
   m_thd->lex->sql_command = SQLCOM_END;
-  thd->get_transaction()->xid_state()->set_state(XID_STATE::XA_NOTR);
+  thd.get_transaction()->xid_state()->set_state(XID_STATE::XA_NOTR);
 }
 
 void THD::enter_stage(const PSI_stage_info *new_stage,
@@ -868,8 +868,8 @@ THD::THD(bool enable_plugins)
 
   /* Protocol */
   m_protocol = protocol_text.get();  // Default protocol
-  protocol_text->init(this);
-  protocol_binary->init(this);
+  protocol_text->init(*this);
+  protocol_binary->init(*this);
   protocol_text->set_client_capabilities(0);  // minimalistic client
   store_cached_properties();
 
@@ -2321,7 +2321,7 @@ void THD::restore_backup_open_tables_state(Open_tables_backup *backup) {
 }
 
 void THD::begin_attachable_ro_transaction() {
-  m_attachable_trx = new Attachable_trx(this, m_attachable_trx);
+  m_attachable_trx = new Attachable_trx(*this, m_attachable_trx);
 }
 
 void THD::end_attachable_transaction() {
@@ -2335,7 +2335,7 @@ void THD::end_attachable_transaction() {
 void THD::begin_attachable_rw_transaction() {
   assert(!m_attachable_trx);
 
-  m_attachable_trx = new Attachable_trx_rw(this);
+  m_attachable_trx = new Attachable_trx_rw(*this);
 }
 
 /****************************************************************************

@@ -1120,7 +1120,7 @@ bool Event_job_data::execute(THD &thd, bool drop) {
   {
     Parser_state parser_state;
 
-    if (parser_state.init(&thd, thd.query().str, thd.query().length)) goto end;
+    if (parser_state.init(thd, thd.query().str, thd.query().length)) goto end;
 
     thd.m_digest = nullptr;
     thd.m_statement_psi = nullptr;

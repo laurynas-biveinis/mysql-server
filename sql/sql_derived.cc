@@ -639,7 +639,7 @@ Item *parse_expression(THD &thd, Item *item, Query_block *query_block,
   String str;
   if (copy_string(thd.mem_root, &str, &str_buf)) return nullptr;
   Derived_expr_parser_state parser_state;
-  parser_state.init(&thd, str.ptr(), str.length());
+  parser_state.init(thd, str.ptr(), str.length());
 
   // Native functions introduced for INFORMATION_SCHEMA system views are
   // allowed to be invoked from *only* INFORMATION_SCHEMA system views.

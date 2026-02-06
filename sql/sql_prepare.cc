@@ -212,7 +212,7 @@ class Query_fetch_protocol_binary final : public Query_result_send {
   Protocol_binary protocol;
 
  public:
-  explicit Query_fetch_protocol_binary(THD *thd)
+  explicit Query_fetch_protocol_binary(THD &thd)
       : Query_result_send(), protocol(thd) {}
   bool send_result_set_metadata(THD &thd, const mem_root_deque<Item *> &list,
                                 uint flags) override;
@@ -2488,7 +2488,7 @@ bool Prepared_statement::prepare(THD &thd, const char *query_str,
   thd.stmt_arena = &m_arena;
 
   Parser_state parser_state;
-  if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
+  if (parser_state.init(thd, thd.query().str, thd.query().length)) {
     stmt_backup.restore_thd(thd, this);
     stmt_backup.restore_rlb(thd);
     thd.swap_query_arena(arena_backup, &m_arena);
@@ -3728,7 +3728,7 @@ bool Prepared_statement::execute(THD &thd, String *expanded_query,
       m_active_protocol = thd.get_protocol();
     } else if (sql_cmd->may_use_cursor()) {
       if (thd.is_classic_protocol())
-        new_result = new (m_arena.mem_root) Query_fetch_protocol_binary(&thd);
+        new_result = new (m_arena.mem_root) Query_fetch_protocol_binary(thd);
       else
         new_result = new (m_arena.mem_root) Query_result_send();
       if (new_result == nullptr) return true;  // OOM

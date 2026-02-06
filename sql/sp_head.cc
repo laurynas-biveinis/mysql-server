@@ -1776,7 +1776,7 @@ void sp_head::init_sp_name(THD &thd, sp_name *spname) {
 void sp_head::set_body_start(THD &thd, const char *begin_ptr) {
   m_parser_data.set_body_start_ptr(begin_ptr);
 
-  thd.m_parser_state->m_lip.body_utf8_start(&thd, begin_ptr);
+  thd.m_parser_state->m_lip.body_utf8_start(thd, begin_ptr);
 }
 
 void sp_head::set_body_end(THD &thd) {

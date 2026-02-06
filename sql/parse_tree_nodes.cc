@@ -2721,7 +2721,7 @@ bool PT_column_def::do_contextualize(Table_ddl_parse_context *pc) {
   if (opt_column_constraint) {
     // FK specification at column level is supported from 9.0 version onwards.
     // If source node version is lesser than 9.0, then ignore FK specification.
-    if (!is_rpl_source_older(pc->thd, 90000)) {
+    if (!is_rpl_source_older(*pc->thd, 90000)) {
       PT_foreign_key_definition *fk_def =
           pointer_cast<PT_foreign_key_definition *>(opt_column_constraint);
       fk_def->set_column_name(field_ident);

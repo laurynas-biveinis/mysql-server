@@ -219,8 +219,8 @@ class thd_scheduler {
   ~thd_scheduler() = default;
 };
 
-PSI_thread *thd_get_psi(THD *thd);
-void thd_set_psi(THD *thd, PSI_thread *psi);
+PSI_thread *thd_get_psi(THD &thd);
+void thd_set_psi(THD &thd, PSI_thread *psi);
 
 /**
   Return @@session.terminology_use_previous for the current THD.
@@ -1541,8 +1541,8 @@ class THD : public MDL_context_owner,
 
     @return The "proc_info", also known as "stage", of this thread.
   */
-  const char *proc_info_session(THD *invoking_thd) const {
-    return proc_info(invoking_thd->variables);
+  const char *proc_info_session(THD &invoking_thd) const {
+    return proc_info(invoking_thd.variables);
   }
   void set_proc_info(const char *proc_info) { m_proc_info = proc_info; }
   PSI_stage_key get_current_stage_key() const { return m_current_stage_key; }
@@ -2106,7 +2106,7 @@ class THD : public MDL_context_owner,
   */
   class Attachable_trx {
    public:
-    Attachable_trx(THD *thd, Attachable_trx *prev_trx);
+    Attachable_trx(THD &thd, Attachable_trx *prev_trx);
     virtual ~Attachable_trx();
     Attachable_trx *get_prev_attachable_trx() const {
       return m_prev_attachable_trx;
@@ -2150,7 +2150,7 @@ class THD : public MDL_context_owner,
   class Attachable_trx_rw : public Attachable_trx {
    public:
     bool is_read_only() const override { return false; }
-    explicit Attachable_trx_rw(THD *thd);
+    explicit Attachable_trx_rw(THD &thd);
 
    private:
     Attachable_trx_rw(const Attachable_trx_rw &);
@@ -4982,8 +4982,8 @@ bool add_item_to_list(THD &thd, Item *item);
   @retval            false otherwise
 */
 
-inline bool is_engine_substitution_allowed(const THD *thd) {
-  return !(thd->variables.sql_mode & MODE_NO_ENGINE_SUBSTITUTION);
+inline bool is_engine_substitution_allowed(const THD &thd) {
+  return !(thd.variables.sql_mode & MODE_NO_ENGINE_SUBSTITUTION);
 }
 
 /**
@@ -5027,8 +5027,8 @@ inline void THD::set_connection_admin(bool connection_admin_flag) {
 /**
   Returns true if xa transactions are detached as part of executing XA PREPARE.
 */
-inline bool is_xa_tran_detached_on_prepare(const THD *thd) {
-  return thd->variables.xa_detach_on_prepare;
+inline bool is_xa_tran_detached_on_prepare(const THD &thd) {
+  return thd.variables.xa_detach_on_prepare;
 }
 
 /**
@@ -5039,10 +5039,10 @@ inline bool is_xa_tran_detached_on_prepare(const THD *thd) {
    @retval true     if source version is older
    @retval false    otherwise
  */
-inline bool is_rpl_source_older(const THD *thd, uint version) {
-  return thd->is_applier_thread() &&
-         (thd->variables.original_server_version == UNDEFINED_SERVER_VERSION ||
-          thd->variables.original_server_version < version);
+inline bool is_rpl_source_older(const THD &thd, uint version) {
+  return thd.is_applier_thread() &&
+         (thd.variables.original_server_version == UNDEFINED_SERVER_VERSION ||
+          thd.variables.original_server_version < version);
 }
 
 /**

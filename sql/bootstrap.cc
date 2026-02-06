@@ -254,7 +254,7 @@ static int process_iterator(THD &thd, Command_iterator *it,
 
     thd.set_time();
     Parser_state parser_state;
-    if (parser_state.init(&thd, thd.query().str, thd.query().length)) {
+    if (parser_state.init(thd, thd.query().str, thd.query().length)) {
       /* purecov: begin inspected */
       thd.send_statement_status();
       error = true;

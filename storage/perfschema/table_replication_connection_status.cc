@@ -158,7 +158,7 @@ bool PFS_index_rpl_connection_status_by_thread::match(Master_info *mi) {
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
     if (mi->slave_running == MYSQL_SLAVE_RUN_CONNECT) {
-      PSI_thread *psi = thd_get_psi(mi->info_thd);
+      PSI_thread *psi = thd_get_psi(*mi->info_thd);
       if (psi != nullptr) {
         row.thread_id = PSI_THREAD_CALL(get_thread_internal_id)(psi);
       }
@@ -332,7 +332,7 @@ int table_replication_connection_status::make_row(Master_info *mi) {
 
 #ifdef HAVE_PSI_THREAD_INTERFACE
   if (mi->slave_running == MYSQL_SLAVE_RUN_CONNECT) {
-    PSI_thread *psi = thd_get_psi(mi->info_thd);
+    PSI_thread *psi = thd_get_psi(*mi->info_thd);
     if (psi != nullptr) {
       m_row.thread_id = PSI_THREAD_CALL(get_thread_internal_id)(psi);
       m_row.thread_id_is_null = false;

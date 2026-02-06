@@ -260,7 +260,7 @@ static void *event_scheduler_thread(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   /* Update the thread instrumentation. */
   PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(thd, psi);
+  thd_set_psi(*thd, psi);
   PSI_THREAD_CALL(set_thread_account)
   (thd->security_context()->user().str, thd->security_context()->user().length,
    thd->security_context()->host_or_ip().str,
@@ -316,7 +316,7 @@ static void *event_worker_thread(void *arg) {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   /* Update the thread instrumentation. */
   PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(thd, psi);
+  thd_set_psi(*thd, psi);
   PSI_THREAD_CALL(set_thread_account)
   (thd->security_context()->user().str, thd->security_context()->user().length,
    thd->security_context()->host_or_ip().str,
@@ -365,7 +365,7 @@ void Event_worker_thread::run(THD &thd, Event_queue_element_for_exec *event) {
   mysql_thread_set_secondary_engine(false);
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-  auto *thread = thd_get_psi(&thd);
+  auto *thread = thd_get_psi(thd);
   if (thread != nullptr) {
     PSI_THREAD_CALL(detect_telemetry)(thread);
   }
@@ -427,7 +427,7 @@ end:
 #endif
 
 #ifdef HAVE_PSI_STATEMENT_INTERFACE
-  thread = thd_get_psi(&thd);
+  thread = thd_get_psi(thd);
   if (thread != nullptr) {
     PSI_THREAD_CALL(abort_telemetry)(thread);
   }

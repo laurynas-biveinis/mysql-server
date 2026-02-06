@@ -1346,7 +1346,7 @@ bool parse_view_definition(THD &thd, Table_ref *view_ref) {
 
   LEX_CSTRING current_db_name_saved = thd.db();
   Parser_state parser_state;
-  if ((result = parser_state.init(&thd, view_ref->select_stmt.str,
+  if ((result = parser_state.init(thd, view_ref->select_stmt.str,
                                   view_ref->select_stmt.length)))
     return true; /* purecov: inspected */
   /*

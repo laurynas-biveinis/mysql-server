@@ -596,7 +596,7 @@ class sp_inline_instr_stmt : public sp_inline_instr {
     });
 
     Parser_state parser_state;
-    if (parser_state.init(thd, sql_query.ptr(), sql_query.length())) {
+    if (parser_state.init(*thd, sql_query.ptr(), sql_query.length())) {
       return true;
     }
 
@@ -1180,7 +1180,7 @@ Item_singlerow_subselect *sp_inline_instr::create_and_inline_subquery(
   assert(sql_query.length() > 0);
 
   Parser_state parser_state;
-  if (parser_state.init(thd, sql_query.ptr(), sql_query.length())) {
+  if (parser_state.init(*thd, sql_query.ptr(), sql_query.length())) {
     return nullptr;
   }
   LEX *lex_orig = thd->lex;

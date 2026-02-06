@@ -965,7 +965,7 @@ bool parse(THD &thd, Item *statement_expr, String *statement_string) {
 
   // The lexer needs null-terminated strings, despite boasting the below
   // interface. Hence the use of c_ptr_safe().
-  if (ps.init(&thd, statement_string->c_ptr_safe(), statement_string->length()))
+  if (ps.init(thd, statement_string->c_ptr_safe(), statement_string->length()))
     return true;
 
   ps.m_lip.multi_statements = false;

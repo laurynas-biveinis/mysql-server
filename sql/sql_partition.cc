@@ -3923,7 +3923,7 @@ bool mysql_unpack_partition(THD &thd, char *part_buf, uint part_info_len,
   const Sql_mode_parse_guard parse_guard(thd);
 
   Partition_expr_parser_state parser_state;
-  if (parser_state.init(&thd, part_buf, part_info_len)) goto end;
+  if (parser_state.init(thd, part_buf, part_info_len)) goto end;
 
   if (init_lex_with_single_table(thd, table, &lex)) goto end;
 

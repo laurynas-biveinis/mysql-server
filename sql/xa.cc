@@ -560,7 +560,7 @@ bool applier_reset_xa_trans(THD &thd) {
   DBUG_TRACE;
   auto *const trn_ctx = thd.get_transaction();
 
-  if (!is_xa_tran_detached_on_prepare(&thd)) {
+  if (!is_xa_tran_detached_on_prepare(thd)) {
     auto *const xid_state = trn_ctx->xid_state();
 
     if (MDL_context_backup_manager::instance().create_backup(

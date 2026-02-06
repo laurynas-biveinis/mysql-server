@@ -480,7 +480,7 @@ bool Trigger::parse(THD &thd, bool is_upgrade) {
                          full_trigger_definition.length()))
     return true;
 
-  if (parser_state.init(&thd, m_full_trigger_definition.str,
+  if (parser_state.init(thd, m_full_trigger_definition.str,
                         m_full_trigger_definition.length)) {
     thd.variables.sql_mode = sql_mode_saved;
     return true;

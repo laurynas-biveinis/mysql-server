@@ -236,7 +236,7 @@ void Source_IO_monitor::source_monitor_handler() {
 #ifdef HAVE_PSI_THREAD_INTERFACE
   // save the instrumentation for IO thread in mi->info_thd
   struct PSI_thread *psi = PSI_THREAD_CALL(get_thread)();
-  thd_set_psi(thd, psi);
+  thd_set_psi(*thd, psi);
 #endif
   thd->thread_stack = (char *)&thd;  // remember where our stack is
 

@@ -376,7 +376,7 @@ int channel_create(const char *channel, Channel_creation_info *channel_info) {
       thd = create_surrogate_thread();
     }
 
-    if ((error = change_master(thd, mi, lex_mi,
+    if ((error = change_master(*thd, mi, lex_mi,
                                channel_info->preserve_relay_logs))) {
       goto err;
     }
@@ -676,7 +676,7 @@ int channel_purge_queue(const char *channel, bool reset_all) {
 
   bool thd_init = init_thread_context();
 
-  int error = reset_slave(current_thd, mi, reset_all);
+  int error = reset_slave(*current_thd, mi, reset_all);
 
   channel_map.unlock();
 

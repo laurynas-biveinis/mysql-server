@@ -1235,7 +1235,7 @@ bool invalid_sql(THD &thd, const char *dbname, const dd::String_type &sql) {
   auto *old = thd.m_parser_state;
   Parser_state parser_state;
 
-  if (parser_state.init(&thd, sql.c_str(), sql.size())) return true;
+  if (parser_state.init(thd, sql.c_str(), sql.size())) return true;
 
   auto old_db = thd.db();
   LEX lex, *lex_saved = thd.lex;

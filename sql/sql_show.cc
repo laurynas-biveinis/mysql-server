@@ -3340,7 +3340,7 @@ static const char *thread_state_info(THD &invoking_thd, THD *inspected_thd) {
     return "Receiving from client";
   } else {
     MUTEX_LOCK(lock, &inspected_thd->LOCK_current_cond);
-    const char *proc_info = inspected_thd->proc_info_session(&invoking_thd);
+    const char *proc_info = inspected_thd->proc_info_session(invoking_thd);
     if (proc_info) return proc_info;
     if (inspected_thd->current_cond.load()) return "Waiting on cond";
     return nullptr;
