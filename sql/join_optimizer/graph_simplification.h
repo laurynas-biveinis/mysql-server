@@ -210,7 +210,7 @@ class GraphSimplifier {
   SimplificationStep ConcretizeSimplificationStep(
       GraphSimplifier::ProposedSimplificationStep step);
 
-  THD *m_thd;
+  THD &m_thd;
   // Steps that we have applied so far, in chronological order.
   // Used so that we can undo them easily on UndoSimplificationStep().
   Mem_root_array<SimplificationStep> m_done_steps;

@@ -589,22 +589,22 @@ bool GraphIsJoinable(const JoinHypergraph &graph,
 }  // namespace
 
 GraphSimplifier::GraphSimplifier(THD &thd, JoinHypergraph *graph)
-    : m_thd(&thd),
-      m_done_steps(m_thd->mem_root),
-      m_undone_steps(m_thd->mem_root),
+    : m_thd(thd),
+      m_done_steps(m_thd.mem_root),
+      m_undone_steps(m_thd.mem_root),
       m_edge_metrics(Bounds_checked_array<EdgeMetrics>::Alloc(
-          m_thd->mem_root, graph->edges.size())),
+          m_thd.mem_root, graph->edges.size())),
       m_graph(graph),
-      m_cycles(FindJoinDependencies(graph->graph, m_thd->mem_root)),
-      m_cache(Bounds_checked_array<NeighborCache>::Alloc(m_thd->mem_root,
+      m_cycles(FindJoinDependencies(graph->graph, m_thd.mem_root)),
+      m_cache(Bounds_checked_array<NeighborCache>::Alloc(m_thd.mem_root,
                                                          graph->edges.size())),
       m_pq(CompareByBenefit(),
-           {Mem_root_allocator<NeighborCache *>{m_thd->mem_root}}) {
+           {Mem_root_allocator<NeighborCache *>{m_thd.mem_root}}) {
   for (size_t edge_idx = 0; edge_idx < graph->edges.size(); ++edge_idx) {
     m_edge_metrics[edge_idx].left = GetMetrics(
-        *m_thd, graph->graph.edges[edge_idx * 2].left, *graph, m_cycles);
+        m_thd, graph->graph.edges[edge_idx * 2].left, *graph, m_cycles);
     m_edge_metrics[edge_idx].right = GetMetrics(
-        *m_thd, graph->graph.edges[edge_idx * 2].right, *graph, m_cycles);
+        m_thd, graph->graph.edges[edge_idx * 2].right, *graph, m_cycles);
     m_cache[edge_idx].best_step.benefit = -HUGE_VAL;
   }
 
@@ -769,30 +769,30 @@ bool GraphSimplifier::EdgesAreNeighboring(
     // for overall quality of the simplifications.
     const RelationMetrics common = combine(e1l, e2l);
     cost_e1_before_e2 =
-        SimulateJoin(*m_thd, SimulateJoin(*m_thd, common, e1r, j1), e2r, j2).cost;
+        SimulateJoin(m_thd, SimulateJoin(m_thd, common, e1r, j1), e2r, j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(*m_thd, SimulateJoin(*m_thd, common, e2r, j2), e1r, j1).cost;
+        SimulateJoin(m_thd, SimulateJoin(m_thd, common, e2r, j2), e1r, j1).cost;
   } else if (IsSubset(e1.left, e2.right) || IsSubset(e2.right, e1.left)) {
     // Analogous to the case above, but e1's left meets e2's right.
     const RelationMetrics common = combine(e1l, e2r);
     cost_e1_before_e2 =
-        SimulateJoin(*m_thd, e2l, SimulateJoin(*m_thd, common, e1r, j1), j2).cost;
+        SimulateJoin(m_thd, e2l, SimulateJoin(m_thd, common, e1r, j1), j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(*m_thd, SimulateJoin(*m_thd, e2l, common, j2), e1r, j1).cost;
+        SimulateJoin(m_thd, SimulateJoin(m_thd, e2l, common, j2), e1r, j1).cost;
   } else if (IsSubset(e1.right, e2.right) || IsSubset(e2.right, e1.right)) {
     // Meets in their right endpoints.
     const RelationMetrics common = combine(e1r, e2r);
     cost_e1_before_e2 =
-        SimulateJoin(*m_thd, e2l, SimulateJoin(*m_thd, e1l, common, j1), j2).cost;
+        SimulateJoin(m_thd, e2l, SimulateJoin(m_thd, e1l, common, j1), j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(*m_thd, e1l, SimulateJoin(*m_thd, e2l, common, j2), j1).cost;
+        SimulateJoin(m_thd, e1l, SimulateJoin(m_thd, e2l, common, j2), j1).cost;
   } else if (IsSubset(e1.right, e2.left) || IsSubset(e2.left, e1.right)) {
     // e1's right meets e2's left.
     const RelationMetrics common = combine(e1r, e2l);
     cost_e1_before_e2 =
-        SimulateJoin(*m_thd, SimulateJoin(*m_thd, e1l, common, j1), e2r, j2).cost;
+        SimulateJoin(m_thd, SimulateJoin(m_thd, e1l, common, j1), e2r, j2).cost;
     cost_e2_before_e1 =
-        SimulateJoin(*m_thd, e1l, SimulateJoin(*m_thd, common, e2r, j2), j1).cost;
+        SimulateJoin(m_thd, e1l, SimulateJoin(m_thd, common, e2r, j2), j1).cost;
   } else {
     // Not neighboring.
     return false;
@@ -831,7 +831,7 @@ GraphSimplifier::ConcretizeSimplificationStep(
       IsSubset(e1.right, e2.left) || IsSubset(e2.left, e1.right)) {
     if (!Overlaps(e2.right, e1.left | e1.right)) {
       m_edge_metrics[step.after_edge_idx].left =
-          GetMetricsSingleJoin(*m_thd, e1.left, e1.right,
+          GetMetricsSingleJoin(m_thd, e1.left, e1.right,
                                m_edge_metrics[step.before_edge_idx].left.rows,
                                m_edge_metrics[step.before_edge_idx].right.rows,
                                *m_graph, m_graph->edges[step.before_edge_idx]);
@@ -843,14 +843,14 @@ GraphSimplifier::ConcretizeSimplificationStep(
       NodeMap nodes_to_add = (e1.left | e1.right) & ~e2.right;
       full_step.new_edge.left |= nodes_to_add;
       m_edge_metrics[step.after_edge_idx].left =
-          GetMetrics(*m_thd, full_step.new_edge.left, *m_graph, m_cycles);
+          GetMetrics(m_thd, full_step.new_edge.left, *m_graph, m_cycles);
     }
   } else {
     assert(IsSubset(e1.left, e2.right) || IsSubset(e2.right, e1.left) ||
            IsSubset(e1.right, e2.right) || IsSubset(e2.right, e1.right));
     if (!Overlaps(e2.left, e1.left | e1.right)) {
       m_edge_metrics[step.after_edge_idx].right =
-          GetMetricsSingleJoin(*m_thd, e1.left, e1.right,
+          GetMetricsSingleJoin(m_thd, e1.left, e1.right,
                                m_edge_metrics[step.before_edge_idx].left.rows,
                                m_edge_metrics[step.before_edge_idx].right.rows,
                                *m_graph, m_graph->edges[step.before_edge_idx]);
@@ -862,7 +862,7 @@ GraphSimplifier::ConcretizeSimplificationStep(
       NodeMap nodes_to_add = (e1.left | e1.right) & ~e2.left;
       full_step.new_edge.right |= nodes_to_add;
       m_edge_metrics[step.after_edge_idx].right =
-          GetMetrics(*m_thd, full_step.new_edge.right, *m_graph, m_cycles);
+          GetMetrics(m_thd, full_step.new_edge.right, *m_graph, m_cycles);
     }
   }
   assert(!Overlaps(full_step.new_edge.left, full_step.new_edge.right));
