@@ -5372,7 +5372,7 @@ GRANT_INFO *Field_iterator_table_ref::grant() {
 */
 
 Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
-    THD *thd, Table_ref *parent_table_ref) {
+    THD &thd, Table_ref *parent_table_ref) {
   Natural_join_column *nj_col;
   bool is_created = true;
   uint field_count = 0;
@@ -5383,15 +5383,15 @@ Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
     Field *tmp_field = table_field_it.field();
     assert(table_ref == tmp_field->table->pos_in_table_list);
     Item_field *tmp_item =
-        new Item_field(*thd, &table_ref->query_block->context, tmp_field);
+        new Item_field(thd, &table_ref->query_block->context, tmp_field);
     if (tmp_item == nullptr) return nullptr;
-    nj_col = new (thd->mem_root) Natural_join_column(tmp_item, table_ref);
+    nj_col = new (thd.mem_root) Natural_join_column(tmp_item, table_ref);
     field_count = table_ref->table->s->fields;
   } else if (field_it == &view_field_it) {
     /* The field belongs to a merge view or information schema table. */
     Field_translator *translated_field = view_field_it.field_translator();
     nj_col =
-        new (thd->mem_root) Natural_join_column(translated_field, table_ref);
+        new (thd.mem_root) Natural_join_column(translated_field, table_ref);
     field_count =
         table_ref->field_translation_end - table_ref->field_translation;
   } else {
@@ -5419,7 +5419,7 @@ Natural_join_column *Field_iterator_table_ref::get_or_create_column_ref(
     if (!add_table_ref->join_columns) {
       /* Create a list of natural join columns on demand. */
       if (!(add_table_ref->join_columns =
-                new (thd->mem_root) List<Natural_join_column>))
+                new (thd.mem_root) List<Natural_join_column>))
         return nullptr;
       add_table_ref->is_join_columns_complete = false;
     }

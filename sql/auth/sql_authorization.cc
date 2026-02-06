@@ -5676,20 +5676,20 @@ bool acl_check_proxy_grant_access(THD &thd, const char *host, const char *user,
 static const int GRANTEE_MAX_BUFF_LENGTH =
     USERNAME_LENGTH + 1 + HOSTNAME_LENGTH + 4 + 1;
 
-int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
+int fill_schema_user_privileges(THD &thd, Table_ref *tables, Item *) {
   int error = 0;
   ACL_USER *acl_user;
   Access_bitmask want_access;
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
-  const char *curr_host = thd->security_context()->priv_host_name();
+      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+  const char *curr_host = thd.security_context()->priv_host_name();
   DBUG_TRACE;
 
   if (!initialized) return 0;
 
-  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   for (acl_user = acl_users->begin(); acl_user != acl_users->end();
@@ -5699,7 +5699,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
     if (!(host = acl_user->host.get_host())) host = "";
 
     if (no_global_access &&
-        (strcmp(thd->security_context()->priv_user().str, user) ||
+        (strcmp(thd.security_context()->priv_user().str, user) ||
          my_strcasecmp(system_charset_info, curr_host, host)))
       continue;
 
@@ -5708,7 +5708,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
 
     strxmov(buff, "'", user, "'@'", host, "'", NullS);
     if (!(want_access & ~GRANT_ACL)) {
-      if (update_schema_privilege(*thd, table, buff, nullptr, nullptr, nullptr,
+      if (update_schema_privilege(thd, table, buff, nullptr, nullptr, nullptr,
                                   0, STRING_WITH_LEN("USAGE"), is_grantable)) {
         error = 1;
         goto err;
@@ -5720,7 +5720,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
       for (priv_id = 0, j = SELECT_ACL; j <= GLOBAL_ACLS; priv_id++, j <<= 1) {
         if (test_access & j) {
           if (update_schema_privilege(
-                  *thd, table, buff, nullptr, nullptr, nullptr, 0,
+                  thd, table, buff, nullptr, nullptr, nullptr, 0,
                   global_acls_vector[priv_id].c_str(),
                   global_acls_vector[priv_id].length(), is_grantable)) {
             error = 1;
@@ -5739,7 +5739,7 @@ int fill_schema_user_privileges(THD *thd, Table_ref *tables, Item *) {
         is_grantable = "YES";
       else
         is_grantable = "NO";
-      if (update_schema_privilege(*thd, table, buff, nullptr, nullptr, nullptr,
+      if (update_schema_privilege(thd, table, buff, nullptr, nullptr, nullptr,
                                   0, it->second.first.c_str(), str_len,
                                   is_grantable)) {
         error = 1;
@@ -5752,20 +5752,20 @@ err:
   return error;
 }
 
-int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
+int fill_schema_schema_privileges(THD &thd, Table_ref *tables, Item *) {
   int error = 0;
   ACL_DB *acl_db;
   Access_bitmask want_access;
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
-  const char *curr_host = thd->security_context()->priv_host_name();
+      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+  const char *curr_host = thd.security_context()->priv_host_name();
   DBUG_TRACE;
 
   if (!initialized) return 0;
 
-  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   for (acl_db = acl_dbs->begin(); acl_db != acl_dbs->end(); ++acl_db) {
@@ -5775,7 +5775,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
     if (!(host = acl_db->host.get_host())) host = "";
 
     if (no_global_access &&
-        (strcmp(thd->security_context()->priv_user().str, user) ||
+        (strcmp(thd.security_context()->priv_user().str, user) ||
          my_strcasecmp(system_charset_info, curr_host, host)))
       continue;
 
@@ -5786,7 +5786,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
       }
       strxmov(buff, "'", user, "'@'", host, "'", NullS);
       if (!(want_access & ~GRANT_ACL)) {
-        if (update_schema_privilege(*thd, table, buff, acl_db->db, nullptr,
+        if (update_schema_privilege(thd, table, buff, acl_db->db, nullptr,
                                     nullptr, 0, STRING_WITH_LEN("USAGE"),
                                     is_grantable)) {
           error = 1;
@@ -5799,7 +5799,7 @@ int fill_schema_schema_privileges(THD *thd, Table_ref *tables, Item *) {
         for (cnt = 0, j = SELECT_ACL; j <= DB_ACLS; cnt++, j <<= 1)
           if (test_access & j) {
             if (update_schema_privilege(
-                    *thd, table, buff, acl_db->db, nullptr, nullptr, 0,
+                    thd, table, buff, acl_db->db, nullptr, nullptr, 0,
                     global_acls_vector[cnt].c_str(),
                     global_acls_vector[cnt].length(), is_grantable)) {
               error = 1;
@@ -5814,16 +5814,16 @@ err:
   return error;
 }
 
-int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
+int fill_schema_table_privileges(THD &thd, Table_ref *tables, Item *) {
   int error = 0;
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
-  const char *curr_host = thd->security_context()->priv_host_name();
+      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+  const char *curr_host = thd.security_context()->priv_host_name();
   DBUG_TRACE;
 
-  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   if (column_priv_hash == nullptr) return error;
@@ -5835,7 +5835,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
     if (!(host = grant_table->host.get_host())) host = "";
 
     if (no_global_access &&
-        (strcmp(thd->security_context()->priv_user().str, user) ||
+        (strcmp(thd.security_context()->priv_user().str, user) ||
          my_strcasecmp(system_charset_info, curr_host, host)))
       continue;
 
@@ -5851,7 +5851,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
 
       strxmov(buff, "'", user, "'@'", host, "'", NullS);
       if (!test_access) {
-        if (update_schema_privilege(*thd, table, buff, grant_table->db,
+        if (update_schema_privilege(thd, table, buff, grant_table->db,
                                     grant_table->tname, nullptr, 0,
                                     STRING_WITH_LEN("USAGE"), is_grantable)) {
           error = 1;
@@ -5863,7 +5863,7 @@ int fill_schema_table_privileges(THD *thd, Table_ref *tables, Item *) {
         for (cnt = 0, j = SELECT_ACL; j <= TABLE_ACLS; cnt++, j <<= 1) {
           if (test_access & j) {
             if (update_schema_privilege(
-                    *thd, table, buff, grant_table->db, grant_table->tname,
+                    thd, table, buff, grant_table->db, grant_table->tname,
                     nullptr, 0, global_acls_vector[cnt].c_str(),
                     global_acls_vector[cnt].length(), is_grantable)) {
               error = 1;
@@ -5879,16 +5879,16 @@ err:
   return error;
 }
 
-int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
+int fill_schema_column_privileges(THD &thd, Table_ref *tables, Item *) {
   int error = 0;
   char buff[GRANTEE_MAX_BUFF_LENGTH];
   TABLE *table = tables->table;
   const bool no_global_access = check_access(
-      *thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
-  const char *curr_host = thd->security_context()->priv_host_name();
+      thd, SELECT_ACL, consts::mysql.c_str(), nullptr, nullptr, true, true);
+  const char *curr_host = thd.security_context()->priv_host_name();
   DBUG_TRACE;
 
-  Acl_cache_lock_guard acl_cache_lock(*thd, Acl_cache_lock_mode::READ_MODE);
+  Acl_cache_lock_guard acl_cache_lock(thd, Acl_cache_lock_mode::READ_MODE);
   if (!acl_cache_lock.lock()) return 1;
 
   if (column_priv_hash == nullptr) return error;
@@ -5900,7 +5900,7 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
     if (!(host = grant_table->host.get_host())) host = "";
 
     if (no_global_access &&
-        (strcmp(thd->security_context()->priv_user().str, user) ||
+        (strcmp(thd.security_context()->priv_user().str, user) ||
          my_strcasecmp(system_charset_info, curr_host, host)))
       continue;
 
@@ -5921,7 +5921,7 @@ int fill_schema_column_privileges(THD *thd, Table_ref *tables, Item *) {
               GRANT_COLUMN *grant_column = key_and_value_gt.second.get();
               if ((grant_column->rights & j) && (table_access & j)) {
                 if (update_schema_privilege(
-                        *thd, table, buff, grant_table->db, grant_table->tname,
+                        thd, table, buff, grant_table->db, grant_table->tname,
                         grant_column->column.data(),
                         grant_column->column.size(),
                         global_acls_vector[cnt].c_str(),

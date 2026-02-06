@@ -2830,7 +2830,7 @@ void alloc_and_copy_thd_dynamic_variables(THD &thd, bool global_lock) {
 
     if (v->version <= thd.variables.dynamic_variables_version ||
         !(var = intern_find_sys_var(v->key + 1, v->name_len)) ||
-        var->check_if_sensitive_in_context(&thd) ||
+        var->check_if_sensitive_in_context(thd) ||
         !(pi = var->cast_pluginvar()) ||
         v->key[0] != (pi->plugin_var->flags & PLUGIN_VAR_TYPEMASK))
       continue;

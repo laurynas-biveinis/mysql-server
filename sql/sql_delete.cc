@@ -270,10 +270,10 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
   const bool using_limit = limit != HA_POS_ERROR;
 
   if (limit == 0 && thd.lex->is_explain()) {
-    const Modification_plan plan(&thd, MT_DELETE, table, "LIMIT is zero", true,
+    const Modification_plan plan(thd, MT_DELETE, table, "LIMIT is zero", true,
                                  0);
     const bool err =
-        explain_single_table_modification(&thd, &thd, &plan, query_block);
+        explain_single_table_modification(thd, thd, &plan, query_block);
     return err;
   }
 
@@ -337,11 +337,11 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
     table->file->info(HA_STATUS_VARIABLE | HA_STATUS_NO_LOCK);
     ha_rows const maybe_deleted = table->file->stats.records;
 
-    const Modification_plan plan(&thd, MT_DELETE, table, "Deleting all rows",
+    const Modification_plan plan(thd, MT_DELETE, table, "Deleting all rows",
                                  false, maybe_deleted);
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(&thd, &thd, &plan, query_block);
+          explain_single_table_modification(thd, thd, &plan, query_block);
       return err;
     }
 
@@ -383,10 +383,10 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
       no_rows = true;
 
       if (lex->is_explain()) {
-        const Modification_plan plan(&thd, MT_DELETE, table, "Impossible WHERE",
+        const Modification_plan plan(thd, MT_DELETE, table, "Impossible WHERE",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
     }
@@ -404,11 +404,11 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
     if (table->all_partitions_pruned_away) {
       no_rows = true;
       if (lex->is_explain()) {
-        const Modification_plan plan(&thd, MT_DELETE, table,
+        const Modification_plan plan(thd, MT_DELETE, table,
                                      "No matching rows after partition pruning",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
       my_ok(thd, 0);
@@ -449,10 +449,10 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
 
     if (no_rows) {
       if (lex->is_explain()) {
-        const Modification_plan plan(&thd, MT_DELETE, table, "Impossible WHERE",
+        const Modification_plan plan(thd, MT_DELETE, table, "Impossible WHERE",
                                      true, 0);
         const bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
 
@@ -505,14 +505,14 @@ bool Sql_cmd_delete::delete_from_single_table(THD &thd) {
       delete_table_ref->fetch_number_of_rows();
       rows = table->file->stats.records;
     }
-    const Modification_plan plan(&thd, MT_DELETE, table, type, range_scan, conds,
+    const Modification_plan plan(thd, MT_DELETE, table, type, range_scan, conds,
                                  usable_index, limit, false, need_sort, false,
                                  rows);
     DEBUG_SYNC(&thd, "planned_single_delete");
 
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(&thd, &thd, &plan, query_block);
+          explain_single_table_modification(thd, thd, &plan, query_block);
       return err;
     }
 
@@ -945,10 +945,10 @@ bool Sql_cmd_delete::prepare_inner(THD &thd) {
 bool Sql_cmd_delete::execute_inner(THD &thd) {
   if (is_empty_query()) {
     if (lex->is_explain()) {
-      const Modification_plan plan(&thd, MT_DELETE, /*table_arg=*/nullptr,
+      const Modification_plan plan(thd, MT_DELETE, /*table_arg=*/nullptr,
                                    "No matching rows after partition pruning",
                                    true, 0);
-      return explain_single_table_modification(&thd, &thd, &plan,
+      return explain_single_table_modification(thd, thd, &plan,
                                                lex->query_block);
     }
     my_ok(thd);

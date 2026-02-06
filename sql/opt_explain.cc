@@ -1903,28 +1903,28 @@ static bool check_acl_for_explain(const Table_ref *table_list) {
   @return false if success, true if error
 */
 
-bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
+bool explain_single_table_modification(THD &explain_thd, const THD &query_thd,
                                        const Modification_plan *plan,
                                        Query_block *select) {
   DBUG_TRACE;
-  const bool other = (query_thd != explain_thd);
+  const bool other = (&query_thd != &explain_thd);
   bool ret;
   const bool is_explain_into =
-      explain_thd->lex->explain_format->is_explain_into();
+      explain_thd.lex->explain_format->is_explain_into();
 
-  if (query_thd->lex->query_block->get_table_list()->is_json_duality_view()) {
+  if (query_thd.lex->query_block->get_table_list()->is_json_duality_view()) {
     my_error(ER_JDV_OPERATION_NOT_SUPPORTED, MYF(0),
              "EXPLAIN for INSERT/UPDATE/DELETE");
     return true;
   }
 
-  if (explain_thd->lex->explain_format->is_iterator_based(*explain_thd,
-                                                          *query_thd)) {
+  if (explain_thd.lex->explain_format->is_iterator_based(explain_thd,
+                                                          query_thd)) {
     // These kinds of queries don't have a JOIN with an iterator tree.
-    return ExplainIterator(*explain_thd, *query_thd, nullptr);
+    return ExplainIterator(explain_thd, query_thd, nullptr);
   }
 
-  if (query_thd->lex->using_hypergraph_optimizer()) {
+  if (query_thd.lex->using_hypergraph_optimizer()) {
     my_error(ER_HYPERGRAPH_NOT_SUPPORTED_YET, MYF(0),
              "EXPLAIN with TRADITIONAL format");
     return true;
@@ -1941,21 +1941,21 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
     the top-level JOIN we have to prepare/initialize Query_result_send object
     manually.
   */
-  mem_root_deque<Item *> dummy(explain_thd->mem_root);
-  Query_result_send *result = new (explain_thd->mem_root) Query_result_send();
+  mem_root_deque<Item *> dummy(explain_thd.mem_root);
+  Query_result_send *result = new (explain_thd.mem_root) Query_result_send();
   if (result == nullptr) return true;
 
   if (is_explain_into) {
-    result = new (explain_thd->mem_root) Query_result_explain_into_var(
-        explain_thd->lex->unit, result,
-        explain_thd->lex->explain_format->explain_into_variable_name());
+    result = new (explain_thd.mem_root) Query_result_explain_into_var(
+        explain_thd.lex->unit, result,
+        explain_thd.lex->explain_format->explain_into_variable_name());
     if (result == nullptr) return true;
   }
 
-  if (result->prepare(*explain_thd, dummy, explain_thd->lex->unit))
+  if (result->prepare(explain_thd, dummy, explain_thd.lex->unit))
     return true; /* purecov: inspected */
 
-  explain_thd->lex->explain_format->send_headers(result);
+  explain_thd.lex->explain_format->send_headers(result);
 
   /*
     Optimize currently non-optimized subqueries when needed, but
@@ -1968,45 +1968,45 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
          unit = unit->next_query_expression()) {
       // Derived tables and const subqueries are already optimized
       if (!unit->is_optimized() &&
-          unit->optimize(*explain_thd, /*materialize_destination=*/nullptr,
+          unit->optimize(explain_thd, /*materialize_destination=*/nullptr,
                          /*finalize_access_paths=*/true))
         return true; /* purecov: inspected */
     }
   }
 
   if (!plan || plan->zero_result) {
-    ret = Explain_no_table(explain_thd, query_thd, select,
+    ret = Explain_no_table(&explain_thd, &query_thd, select,
                            plan ? plan->message : plan_not_ready[other],
                            CTX_JOIN, HA_POS_ERROR)
               .send();
   } else {
     // Check access rights for views
     if (other &&
-        check_acl_for_explain(query_thd->query_plan.get_lex()->query_tables))
+        check_acl_for_explain(query_thd.query_plan.get_lex()->query_tables))
       ret = true;
     else
-      ret = Explain_table(explain_thd, query_thd, select, plan->table,
+      ret = Explain_table(&explain_thd, &query_thd, select, plan->table,
                           plan->type, plan->range_scan, plan->condition,
                           plan->key, plan->limit, plan->need_tmp_table,
                           plan->need_sort, plan->mod_type,
                           plan->used_key_is_modified, plan->message)
                 .send() ||
-            explain_thd->is_error();
+            explain_thd.is_error();
   }
   if (ret)
-    result->abort_result_set(*explain_thd);
+    result->abort_result_set(explain_thd);
   else {
     if (!other && !is_explain_into) {
       StringBuffer<1024> str;
-      query_thd->lex->unit->print(
-          *explain_thd, &str,
+      query_thd.lex->unit->print(
+          explain_thd, &str,
           enum_query_type(QT_TO_SYSTEM_CHARSET | QT_SHOW_SELECT_NUMBER |
                           QT_NO_DATA_EXPANSION));
       str.append('\0');
-      push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
+      push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
     }
 
-    result->send_eof(*explain_thd);
+    result->send_eof(explain_thd);
   }
   return ret;
 }
@@ -2020,20 +2020,20 @@ bool explain_single_table_modification(THD *explain_thd, const THD *query_thd,
   @param ctx         current explain context
 */
 
-bool explain_query_specification(THD *explain_thd, const THD *query_thd,
+bool explain_query_specification(THD &explain_thd, const THD &query_thd,
                                  Query_term *query_term,
                                  enum_parsing_context ctx) {
   Query_block *query_block = query_term->query_block();
-  Opt_trace_context *const trace = &explain_thd->opt_trace;
+  Opt_trace_context *const trace = &explain_thd.opt_trace;
   const Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_exec(trace, "join_explain");
   trace_exec.add_select_number(query_block->select_number);
   const Opt_trace_array trace_steps(trace, "steps");
   JOIN *join = query_block->join;
-  const bool other = (query_thd != explain_thd);
+  const bool other = (&query_thd != &explain_thd);
 
   if (!join || join->get_plan_state() == JOIN::NO_PLAN)
-    return explain_no_table(*explain_thd, *query_thd, query_block,
+    return explain_no_table(explain_thd, query_thd, query_block,
                             plan_not_ready[other], ctx);
 
   THD::Query_plan const *query_plan = &join->thd->query_plan;
@@ -2042,13 +2042,13 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
   if (other && check_acl_for_explain(query_plan->get_lex()->query_tables))
     return true;
 
-  THD_STAGE_INFO(explain_thd, stage_explaining);
+  THD_STAGE_INFO(&explain_thd, stage_explaining);
 
   bool ret;
 
   switch (join->get_plan_state()) {
     case JOIN::ZERO_RESULT: {
-      ret = explain_no_table(*explain_thd, *query_thd, query_block,
+      ret = explain_no_table(explain_thd, query_thd, query_block,
                              join->zero_result_cause, ctx);
       break;
     }
@@ -2058,7 +2058,7 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
               query_block) {
         // INSERT/REPLACE SELECT ... FROM dual
         ret = Explain_table(
-                  explain_thd, query_thd, query_block,
+                  &explain_thd, &query_thd, query_block,
                   query_plan->get_lex()->insert_table_leaf->table, JT_UNKNOWN,
                   /*quick=*/nullptr, /*condition=*/nullptr, MAX_KEY,
                   HA_POS_ERROR, false, false,
@@ -2067,9 +2067,9 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
                        : MT_REPLACE),
                   false, nullptr)
                   .send() ||
-              explain_thd->is_error();
+              explain_thd.is_error();
       } else
-        ret = explain_no_table(*explain_thd, *query_thd, query_block,
+        ret = explain_no_table(explain_thd, query_thd, query_block,
                                "No tables used", CTX_JOIN);
 
       break;
@@ -2089,11 +2089,11 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
       const bool distinct = flags->get(ESC_DISTINCT, ESP_EXISTS);
 
       if (query_term->term_type() == QT_QUERY_BLOCK)
-        ret = Explain_join(explain_thd, query_thd, query_block, need_tmp_table,
-                           need_order, distinct)
+        ret = Explain_join(&explain_thd, &query_thd, query_block,
+                           need_tmp_table, need_order, distinct)
                   .send();
       else {
-        ret = Explain_setop_result(explain_thd, query_thd, query_block,
+        ret = Explain_setop_result(&explain_thd, &query_thd, query_block,
                                    query_term, ctx)
                   .send();
       }
@@ -2103,8 +2103,8 @@ bool explain_query_specification(THD *explain_thd, const THD *query_thd,
       assert(0); /* purecov: inspected */
       ret = true;
   }
-  assert(ret || !explain_thd->is_error());
-  ret |= explain_thd->is_error();
+  assert(ret || !explain_thd.is_error());
+  ret |= explain_thd.is_error();
   return ret;
 }
 
@@ -2185,18 +2185,18 @@ class Query_result_null : public Query_result_interceptor {
   against malformed queries, so skip calling this function if we have an error
   or if explaining other thread (see Explain::can_print_clauses()).
 */
-void print_query_for_explain(const THD *query_thd, Query_expression *unit,
+void print_query_for_explain(const THD &query_thd, Query_expression *unit,
                              String *str) {
   /* Only certain statements can be explained.  */
-  if (query_thd->query_plan.get_command() == SQLCOM_SELECT ||
-      query_thd->query_plan.get_command() == SQLCOM_INSERT_SELECT ||
-      query_thd->query_plan.get_command() == SQLCOM_REPLACE_SELECT ||
-      query_thd->query_plan.get_command() == SQLCOM_DELETE ||
-      query_thd->query_plan.get_command() == SQLCOM_DELETE_MULTI ||
-      query_thd->query_plan.get_command() == SQLCOM_UPDATE ||
-      query_thd->query_plan.get_command() == SQLCOM_UPDATE_MULTI ||
-      query_thd->query_plan.get_command() == SQLCOM_INSERT ||
-      query_thd->query_plan.get_command() == SQLCOM_REPLACE)  // (2)
+  if (query_thd.query_plan.get_command() == SQLCOM_SELECT ||
+      query_thd.query_plan.get_command() == SQLCOM_INSERT_SELECT ||
+      query_thd.query_plan.get_command() == SQLCOM_REPLACE_SELECT ||
+      query_thd.query_plan.get_command() == SQLCOM_DELETE ||
+      query_thd.query_plan.get_command() == SQLCOM_DELETE_MULTI ||
+      query_thd.query_plan.get_command() == SQLCOM_UPDATE ||
+      query_thd.query_plan.get_command() == SQLCOM_UPDATE_MULTI ||
+      query_thd.query_plan.get_command() == SQLCOM_INSERT ||
+      query_thd.query_plan.get_command() == SQLCOM_REPLACE)  // (2)
   {
     /*
       The warnings system requires input in utf8, see mysqld_show_warnings().
@@ -2208,14 +2208,14 @@ void print_query_for_explain(const THD *query_thd, Query_expression *unit,
     /**
       For DML statements use QT_NO_DATA_EXPANSION to avoid over-simplification.
     */
-    if (query_thd->query_plan.get_command() != SQLCOM_SELECT)
+    if (query_thd.query_plan.get_command() != SQLCOM_SELECT)
       eqt = enum_query_type(eqt | QT_NO_DATA_EXPANSION);
 
     if (unit != nullptr) {
-      unit->print(*query_thd, str, eqt);
-    } else if (query_thd->query_plan.get_command() == SQLCOM_INSERT ||
-               query_thd->query_plan.get_command() == SQLCOM_REPLACE) {
-      query_thd->lex->query_block->print(*query_thd, str, eqt);
+      unit->print(query_thd, str, eqt);
+    } else if (query_thd.query_plan.get_command() == SQLCOM_INSERT ||
+               query_thd.query_plan.get_command() == SQLCOM_REPLACE) {
+      query_thd.lex->query_block->print(query_thd, str, eqt);
     }
   }
 }
@@ -2251,18 +2251,18 @@ void print_query_for_explain(const THD *query_thd, Query_expression *unit,
   @return false if success, true if error
 */
 
-bool explain_query(THD *explain_thd, const THD *query_thd,
+bool explain_query(THD &explain_thd, const THD &query_thd,
                    Query_expression *unit) {
   DBUG_TRACE;
 
-  const bool other = (explain_thd != query_thd);
-  const bool secondary_engine = SecondaryEngineHandlerton(*query_thd) != nullptr;
+  const bool other = (&explain_thd != &query_thd);
+  const bool secondary_engine = SecondaryEngineHandlerton(query_thd) != nullptr;
 
-  LEX *lex = explain_thd->lex;
+  LEX *lex = explain_thd.lex;
 
   const bool is_explain_into = lex->explain_format->is_explain_into();
 
-  if (lex->explain_format->is_iterator_based(*explain_thd, *query_thd)) {
+  if (lex->explain_format->is_iterator_based(explain_thd, query_thd)) {
     if (lex->is_explain_analyze) {
       if (secondary_engine) {
         my_error(ER_NOT_SUPPORTED_YET, MYF(0),
@@ -2280,17 +2280,17 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
       // Run the query, but with the result suppressed.
       Query_result_null null_result;
       unit->set_query_result(&null_result);
-      explain_thd->running_explain_analyze = true;
-      unit->execute(*explain_thd);
-      explain_thd->running_explain_analyze = false;
+      explain_thd.running_explain_analyze = true;
+      unit->execute(explain_thd);
+      explain_thd.running_explain_analyze = false;
       unit->set_executed();
-      if (query_thd->is_error()) return true;
+      if (query_thd.is_error()) return true;
     }
     if (secondary_engine)
-      push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES,
+      push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES,
                    "Query is executed in secondary engine; the actual"
                    " query plan may diverge from the printed one");
-    return ExplainIterator(*explain_thd, *query_thd, unit);
+    return ExplainIterator(explain_thd, query_thd, unit);
   }
 
   // Non-iterator-based formats are not supported with EXPLAIN ANALYZE.
@@ -2310,10 +2310,10 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
   // offloaded to a secondary engine, so we return a fake plan with that
   // information.
   const bool fake_explain_for_secondary_engine =
-      query_thd->lex->using_hypergraph_optimizer() && secondary_engine &&
+      query_thd.lex->using_hypergraph_optimizer() && secondary_engine &&
       !lex->explain_format->is_hierarchical();
 
-  if (query_thd->lex->using_hypergraph_optimizer() &&
+  if (query_thd.lex->using_hypergraph_optimizer() &&
       !fake_explain_for_secondary_engine) {
     // With hypergraph, JSON is iterator-based. So it must be TRADITIONAL.
     my_error(ER_HYPERGRAPH_NOT_SUPPORTED_YET, MYF(0),
@@ -2329,52 +2329,52 @@ bool explain_query(THD *explain_thd, const THD *query_thd,
                          : unit->first_query_block()->query_result();
 
   if (other) {
-    if (!((explain_result = new (explain_thd->mem_root) Query_result_send())))
+    if (!((explain_result = new (explain_thd.mem_root) Query_result_send())))
       return true; /* purecov: inspected */
-    mem_root_deque<Item *> dummy(explain_thd->mem_root);
-    if (explain_result->prepare(*explain_thd, dummy, explain_thd->lex->unit))
+    mem_root_deque<Item *> dummy(explain_thd.mem_root);
+    if (explain_result->prepare(explain_thd, dummy, explain_thd.lex->unit))
       return true; /* purecov: inspected */
   } else {
     assert(unit->is_optimized());
     if (is_explain_into) {
       explain_result =
-          new (explain_thd->mem_root) Query_result_explain_into_var(
+          new (explain_thd.mem_root) Query_result_explain_into_var(
               unit, explain_result,
               lex->explain_format->explain_into_variable_name());
       if (explain_result == nullptr) return true;
     }
     if (explain_result->need_explain_interceptor()) {
-      explain_result = new (explain_thd->mem_root)
+      explain_result = new (explain_thd.mem_root)
           Query_result_explain(unit, explain_result);
       if (explain_result == nullptr) return true;
     }
   }
 
-  explain_thd->lex->explain_format->send_headers(explain_result);
+  explain_thd.lex->explain_format->send_headers(explain_result);
 
   // Reset OFFSET/LIMIT for EXPLAIN output
-  explain_thd->lex->unit->offset_limit_cnt = 0;
-  explain_thd->lex->unit->select_limit_cnt = 0;
+  explain_thd.lex->unit->offset_limit_cnt = 0;
+  explain_thd.lex->unit->select_limit_cnt = 0;
 
   const bool res =
       fake_explain_for_secondary_engine
-          ? Explain_secondary_engine(explain_thd, query_thd,
+          ? Explain_secondary_engine(&explain_thd, &query_thd,
                                      unit->first_query_block())
                 .send()
-          : mysql_explain_query_expression(*explain_thd, *query_thd, unit);
+          : mysql_explain_query_expression(explain_thd, query_thd, unit);
 
   // Skip this if applicable. See print_query_for_explain() comments.
   if (!res && !other && !is_explain_into) {
     StringBuffer<1024> str;
     print_query_for_explain(query_thd, unit, &str);
     str.append('\0');
-    push_warning(*explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
+    push_warning(explain_thd, Sql_condition::SL_NOTE, ER_YES, str.ptr());
   }
 
   if (res)
-    explain_result->abort_result_set(*explain_thd);
+    explain_result->abort_result_set(explain_thd);
   else
-    explain_result->send_eof(*explain_thd);
+    explain_result->send_eof(explain_thd);
 
   return res;
 }
@@ -2397,7 +2397,7 @@ bool mysql_explain_query_expression(THD &explain_thd, const THD &query_thd,
   DBUG_TRACE;
   auto res = false;
   if (unit->is_simple())
-    res = explain_query_specification(&explain_thd, &query_thd,
+    res = explain_query_specification(explain_thd, query_thd,
                                       unit->query_term(), CTX_JOIN);
   else
     res = unit->explain(&explain_thd, &query_thd);
@@ -2536,10 +2536,10 @@ bool Sql_cmd_explain_other_thread::execute(THD &thd) {
 
   if (qp->is_single_table_plan())
     res = explain_single_table_modification(
-        &thd, query_thd_ptr.get(), qp->get_modification_plan(),
+        thd, *query_thd_ptr, qp->get_modification_plan(),
         qp->get_lex()->unit->first_query_block());
   else
-    res = explain_query(&thd, query_thd_ptr.get(), qp->get_lex()->unit);
+    res = explain_query(thd, *query_thd_ptr, qp->get_lex()->unit);
 
 err:
   DEBUG_SYNC(&thd, "after_explain_other");
@@ -2583,11 +2583,11 @@ void Modification_plan::register_in_thd() {
 */
 
 Modification_plan::Modification_plan(
-    THD *thd_arg, enum_mod_type mt, TABLE *table_arg, enum join_type type_arg,
+    THD &thd_arg, enum_mod_type mt, TABLE *table_arg, enum join_type type_arg,
     AccessPath *range_scan_arg, Item *condition_arg, uint key_arg,
     ha_rows limit_arg, bool need_tmp_table_arg, bool need_sort_arg,
     bool used_key_is_modified_arg, ha_rows rows)
-    : thd(thd_arg),
+    : thd(&thd_arg),
       mod_type(mt),
       table(table_arg),
       type(type_arg),
@@ -2623,10 +2623,10 @@ Modification_plan::Modification_plan(
   @param rows       How many rows we plan to modify in the table.
 */
 
-Modification_plan::Modification_plan(THD *thd_arg, enum_mod_type mt,
+Modification_plan::Modification_plan(THD &thd_arg, enum_mod_type mt,
                                      TABLE *table_arg, const char *message_arg,
                                      bool zero_result_arg, ha_rows rows)
-    : thd(thd_arg),
+    : thd(&thd_arg),
       mod_type(mt),
       table(table_arg),
       key(MAX_KEY),

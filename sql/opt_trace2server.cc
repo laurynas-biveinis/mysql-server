@@ -477,7 +477,7 @@ void opt_trace_disable_if_no_tables_access(THD &thd, Table_ref *tbl) {
 
 }  // namespace
 
-int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
+int fill_optimizer_trace_info(THD &thd, Table_ref *tables, Item *) {
   TABLE *table = tables->table;
   Opt_trace_info info;
 
@@ -498,19 +498,19 @@ int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
     without optimizer trace, a highly privileged user must always inspect the
     body of such object before invoking it.
   */
-  if (!(thd->security_context()->check_access((GLOBAL_ACLS & ~GRANT_ACL),
+  if (!(thd.security_context()->check_access((GLOBAL_ACLS & ~GRANT_ACL),
                                               tables->get_db_name())) &&
-      (0 != strcmp(thd->m_main_security_ctx.priv_user().str,
-                   thd->security_context()->priv_user().str) ||
+      (0 != strcmp(thd.m_main_security_ctx.priv_user().str,
+                   thd.security_context()->priv_user().str) ||
        0 != my_strcasecmp(system_charset_info,
-                          thd->m_main_security_ctx.priv_host().str,
-                          thd->security_context()->priv_host().str)))
+                          thd.m_main_security_ctx.priv_host().str,
+                          thd.security_context()->priv_host().str)))
     return 0;
   /*
     The list must not change during the iterator's life time. This is ok as
     the life time is only the present block which cannot change the list.
   */
-  for (Opt_trace_iterator it(&thd->opt_trace); !it.at_end(); it.next()) {
+  for (Opt_trace_iterator it(&thd.opt_trace); !it.at_end(); it.next()) {
     it.get_value(&info);
     restore_record(table, s->default_values);
     /*
@@ -525,7 +525,7 @@ int fill_optimizer_trace_info(THD *thd, Table_ref *tables, Item *) {
                            system_charset_info);
     table->field[2]->store(info.missing_bytes, true);
     table->field[3]->store(info.missing_priv, true);
-    if (schema_table_store_record(*thd, table)) return 1;
+    if (schema_table_store_record(thd, table)) return 1;
   }
 
   return 0;

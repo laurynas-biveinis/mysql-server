@@ -8790,7 +8790,7 @@ static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
     const char *field_name_1;
     /* true if field_name_1 is a member of using_fields */
     bool is_using_column_1;
-    if (!(nj_col_1 = it_1.get_or_create_column_ref(&thd, leaf_1))) return true;
+    if (!(nj_col_1 = it_1.get_or_create_column_ref(thd, leaf_1))) return true;
     if (is_non_participant_column(it_1.field())) continue;
 
     field_name_1 = nj_col_1->name();
@@ -8811,7 +8811,7 @@ static bool mark_common_columns(THD &thd, Table_ref *table_ref_1,
     for (it_2.set(table_ref_2); !it_2.end_of_fields(); it_2.next()) {
       Natural_join_column *cur_nj_col_2;
       const char *cur_field_name_2;
-      if (!(cur_nj_col_2 = it_2.get_or_create_column_ref(&thd, leaf_2)))
+      if (!(cur_nj_col_2 = it_2.get_or_create_column_ref(thd, leaf_2)))
         return true;
       if (is_non_participant_column(it_2.field())) continue;
 

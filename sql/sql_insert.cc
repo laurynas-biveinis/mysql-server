@@ -508,10 +508,10 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
 
   if (table_list->is_json_duality_view()) {
     if (lex->is_explain()) {
-      auto plan = Modification_plan(&thd, MT_INSERT,
+      auto plan = Modification_plan(thd, MT_INSERT,
                                     jdv_root_base_table(table_list)->table,
                                     nullptr, false, 0);
-      return explain_single_table_modification(&thd, &thd, &plan, query_block);
+      return explain_single_table_modification(thd, thd, &plan, query_block);
     }
 
     return jdv::jdv_insert(&thd, table_list, insert_many_values);
@@ -559,13 +559,13 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
 
   {  // Statement plan is available within these braces
     const Modification_plan plan(
-        &thd, (lex->sql_command == SQLCOM_INSERT) ? MT_INSERT : MT_REPLACE,
+        thd, (lex->sql_command == SQLCOM_INSERT) ? MT_INSERT : MT_REPLACE,
         insert_table, nullptr, false, 0);
     DEBUG_SYNC(&thd, "planned_single_insert");
 
     if (lex->is_explain()) {
       const bool err =
-          explain_single_table_modification(&thd, &thd, &plan, query_block);
+          explain_single_table_modification(thd, thd, &plan, query_block);
       return err;
     }
 

@@ -852,10 +852,10 @@ void deinit_connection_delay_event() {
   @returns Always returns false.
 */
 
-int fill_failed_attempts_view(THD *thd, Table_ref *tables, Item *cond) {
+int fill_failed_attempts_view(THD &thd, Table_ref *tables, Item *cond) {
   if (connection_control::g_max_failed_connection_handler)
     connection_control::g_max_failed_connection_handler->fill_IS_table(
-        thd, tables, cond);
+        &thd, tables, cond);
   return false;
 }
 

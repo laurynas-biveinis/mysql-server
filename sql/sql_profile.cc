@@ -80,18 +80,18 @@ static const size_t MAX_QUERY_LENGTH = 300;
 /**
   Connects Information_Schema and Profiling.
 */
-int fill_query_profile_statistics_info(THD *thd [[maybe_unused]],
+int fill_query_profile_statistics_info(THD &thd [[maybe_unused]],
                                        Table_ref *tables [[maybe_unused]],
                                        Item *) {
 #if defined(ENABLED_PROFILING)
-  const char *old = thd->lex->sql_command == SQLCOM_SHOW_PROFILE
+  const char *old = thd.lex->sql_command == SQLCOM_SHOW_PROFILE
                         ? "SHOW PROFILE"
                         : "INFORMATION_SCHEMA.PROFILING";
 
-  assert(thd->lex->sql_command != SQLCOM_SHOW_PROFILES);
+  assert(thd.lex->sql_command != SQLCOM_SHOW_PROFILES);
 
-  push_deprecated_warn(thd, old, "Performance Schema");
-  return (thd->profiling->fill_statistics_info(thd, tables));
+  push_deprecated_warn(&thd, old, "Performance Schema");
+  return (thd.profiling->fill_statistics_info(&thd, tables));
 #else
   my_error(ER_FEATURE_DISABLED, MYF(0), "SHOW PROFILE", "enable-profiling");
   return (1);
@@ -124,8 +124,8 @@ ST_FIELD_INFO query_profile_statistics_info[] = {
     {"SOURCE_LINE", 20, MYSQL_TYPE_LONG, 0, true, "Source_line", 0},
     {nullptr, 0, MYSQL_TYPE_STRING, 0, true, nullptr, 0}};
 
-int make_profile_table_for_show(THD *thd, ST_SCHEMA_TABLE *schema_table) {
-  uint profile_options = thd->lex->profile_options;
+int make_profile_table_for_show(THD &thd, ST_SCHEMA_TABLE *schema_table) {
+  uint profile_options = thd.lex->profile_options;
   uint fields_include_condition_truth_values[] = {
       false,                                 /* Query_id */
       false,                                 /* Seq */
@@ -148,7 +148,7 @@ int make_profile_table_for_show(THD *thd, ST_SCHEMA_TABLE *schema_table) {
   };
 
   ST_FIELD_INFO *field_info;
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
   int i;
 
   for (i = 0; schema_table->fields_info[i].field_name != nullptr; i++) {
@@ -159,7 +159,7 @@ int make_profile_table_for_show(THD *thd, ST_SCHEMA_TABLE *schema_table) {
         new Item_field(context, NullS, NullS, field_info->field_name);
     if (field) {
       field->item_name.copy(field_info->old_name);
-      if (add_item_to_list(*thd, field)) return 1;
+      if (add_item_to_list(thd, field)) return 1;
     }
   }
   return 0;

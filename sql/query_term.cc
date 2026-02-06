@@ -836,7 +836,7 @@ bool Query_block::prepare_query_term(
 
   if (recursive_reference != nullptr) {  // Make tmp table known to query block:
     qe->derived_table->common_table_expr()->substitute_recursive_reference(
-        &thd, this);
+        thd, this);
   }
 
   if (prepare(thd, insert_field_list)) return true;

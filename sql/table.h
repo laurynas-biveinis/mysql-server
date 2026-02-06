@@ -2612,10 +2612,10 @@ struct ST_SCHEMA_TABLE {
   const char *table_name;
   ST_FIELD_INFO *fields_info;
   /* Fill table with data */
-  int (*fill_table)(THD *thd, Table_ref *tables, Item *cond);
+  int (*fill_table)(THD &thd, Table_ref *tables, Item *cond);
   /* Handle fields for old SHOW */
-  int (*old_format)(THD *thd, ST_SCHEMA_TABLE *schema_table);
-  int (*process_table)(THD *thd, Table_ref *tables, TABLE *table, bool res,
+  int (*old_format)(THD &thd, ST_SCHEMA_TABLE *schema_table);
+  int (*process_table)(THD &thd, Table_ref *tables, TABLE *table, bool res,
                        LEX_CSTRING db_name, LEX_CSTRING table_name);
   bool hidden;
 };
@@ -4338,7 +4338,7 @@ class Field_iterator_table_ref : public Field_iterator {
     return field_it->create_item(thd);
   }
   Field *field() override { return field_it->field(); }
-  Natural_join_column *get_or_create_column_ref(THD *thd,
+  Natural_join_column *get_or_create_column_ref(THD &thd,
                                                 Table_ref *parent_table_ref);
   Natural_join_column *get_natural_column_ref();
 };
@@ -4607,7 +4607,7 @@ class Common_table_expr {
   Common_table_expr(MEM_ROOT *mem_root)
       : references(mem_root), recursive(false), tmp_tables(mem_root) {}
   TABLE *clone_tmp_table(THD &thd, Table_ref *tl);
-  bool substitute_recursive_reference(THD *thd, Query_block *sl);
+  bool substitute_recursive_reference(THD &thd, Query_block *sl);
   /// Remove one table reference.
   void remove_table(Table_ref *tr);
   /// Empties the materialized CTE and informs all of its clones.

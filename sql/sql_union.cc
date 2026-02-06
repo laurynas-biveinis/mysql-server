@@ -865,7 +865,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
   switch (qt->term_type()) {
     case QT_QUERY_BLOCK:
       if (fmt->begin_context(CTX_QUERY_SPEC)) return true;
-      if (explain_query_specification(explain_thd, query_thd, qt, CTX_JOIN))
+      if (explain_query_specification(*explain_thd, *query_thd, qt, CTX_JOIN))
         return true;
       if (fmt->end_context(CTX_QUERY_SPEC)) return true;
       break;
@@ -877,7 +877,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
           return true;
       }
       if (down_cast<Query_term_union *>(qt)->is_materialized() &&
-          explain_query_specification(explain_thd, query_thd, qt,
+          explain_query_specification(*explain_thd, *query_thd, qt,
                                       CTX_UNION_RESULT))
         return true;
       if (fmt->end_context(CTX_UNION)) return true;
@@ -889,7 +889,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
         if (explain_query_term(explain_thd, query_thd, qts->child(idx)))
           return true;
       }
-      if (explain_query_specification(explain_thd, query_thd, qt,
+      if (explain_query_specification(*explain_thd, *query_thd, qt,
                                       CTX_INTERSECT_RESULT))
         return true;
       if (fmt->end_context(CTX_INTERSECT)) return true;
@@ -901,7 +901,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
         if (explain_query_term(explain_thd, query_thd, qts->child(idx)))
           return true;
       }
-      if (explain_query_specification(explain_thd, query_thd, qt,
+      if (explain_query_specification(*explain_thd, *query_thd, qt,
                                       CTX_EXCEPT_RESULT))
         return true;
       if (fmt->end_context(CTX_EXCEPT)) return true;
@@ -911,7 +911,7 @@ bool Query_expression::explain_query_term(THD *explain_thd,
       Query_term_set_op *const qts = down_cast<Query_term_set_op *>(qt);
       if (explain_query_term(explain_thd, query_thd, qts->child(0)))
         return true;
-      if (explain_query_specification(explain_thd, query_thd, qt,
+      if (explain_query_specification(*explain_thd, *query_thd, qt,
                                       CTX_UNARY_RESULT))
         return true;
       if (fmt->end_context(CTX_UNARY)) return true;

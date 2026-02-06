@@ -2229,7 +2229,7 @@ std::string PrintQueryPlan(THD &ethd, const THD &query_thd,
   // Skip this if applicable. See print_query_for_explain() comments.
   if (&ethd == &query_thd) {
     StringBuffer<1024> str;
-    print_query_for_explain(&query_thd, unit, &str);
+    print_query_for_explain(query_thd, unit, &str);
     if (!str.is_empty()) {
       if (AddMemberToObject<Json_string>(obj, "query", str.ptr(), str.length()))
         return "";

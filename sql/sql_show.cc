@@ -900,10 +900,10 @@ static bool show_plugins(THD *thd, plugin_ref plugin, void *arg) {
   return schema_table_store_record(*thd, table);
 }
 
-static int fill_plugins(THD *thd, Table_ref *tables, Item *) {
+static int fill_plugins(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
-  if (plugin_foreach_with_mask(thd, show_plugins, MYSQL_ANY_PLUGIN,
+  if (plugin_foreach_with_mask(&thd, show_plugins, MYSQL_ANY_PLUGIN,
                                ~PLUGIN_IS_FREED, tables->table))
     return 1;
 
@@ -3789,11 +3789,11 @@ class Fill_process_list : public Do_THD_Impl {
   }
 };
 
-static int fill_schema_processlist(THD *thd, Table_ref *tables, Item *) {
+static int fill_schema_processlist(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
 
-  Fill_process_list fill_process_list(*thd, tables);
-  if (!thd->killed) {
+  Fill_process_list fill_process_list(thd, tables);
+  if (!thd.killed) {
     Global_THD_manager::get_instance()->do_for_all_thd_copy(&fill_process_list);
   }
   return 0;
@@ -4398,7 +4398,7 @@ enum enum_schema_tables get_schema_table_idx(ST_SCHEMA_TABLE *schema_table) {
  * @param tables        Table to fill with data
  */
 
-static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
+static int show_temporary_tables(THD &thd, Table_ref *tables, Item *) {
   TABLE *table = tables->table;
   Query_block *lsel = tables->schema_query_block;
   ST_SCHEMA_TABLE *schema_table = tables->schema_table;
@@ -4409,8 +4409,8 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     This code is now only used for SHOW statements for temporary tables
     and not for any I_S queries.
   */
-  assert(thd->lex->sql_command == SQLCOM_SHOW_KEYS ||
-         thd->lex->sql_command == SQLCOM_SHOW_FIELDS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_KEYS ||
+         thd.lex->sql_command == SQLCOM_SHOW_FIELDS);
   assert(lsel && lsel->get_table_list());
 
   /*
@@ -4422,7 +4422,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     To avoid them we don't wait if conflicting metadata lock is
     encountered and skip table with emitting an appropriate warning.
   */
-  bool can_deadlock = thd->mdl_context.has_locks();
+  bool can_deadlock = thd.mdl_context.has_locks();
 
   /*
     We should not introduce deadlocks even if we already have some
@@ -4431,7 +4431,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     tables by using high-priority requests for shared metadata locks.
   */
   Open_tables_backup open_tables_state_backup;
-  thd->reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
+  thd.reset_n_backup_open_tables_state(&open_tables_state_backup, 0);
 
   /*
     When a view is opened its structures are allocated on a permanent
@@ -4446,18 +4446,18 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     Use temporary arena instead of statement permanent arena. Also make
     it active arena and save original one for successive restoring.
   */
-  Query_arena i_s_arena(thd->mem_root, Query_arena::STMT_REGULAR_EXECUTION);
-  Query_arena *old_arena = thd->stmt_arena;
-  thd->stmt_arena = &i_s_arena;
+  Query_arena i_s_arena(thd.mem_root, Query_arena::STMT_REGULAR_EXECUTION);
+  Query_arena *old_arena = thd.stmt_arena;
+  thd.stmt_arena = &i_s_arena;
   Query_arena backup_arena;
-  thd->swap_query_arena(i_s_arena, &backup_arena);
+  thd.swap_query_arena(i_s_arena, &backup_arena);
 
   /* Prepare temporary LEX. */
   LEX temp_lex;
   LEX *lex = &temp_lex;
-  LEX *old_lex = thd->lex;
-  thd->lex = lex;
-  lex_start(*thd);
+  LEX *old_lex = thd.lex;
+  thd.lex = lex;
+  lex_start(thd);
 
   /* Disable constant subquery evaluation as we won't be locking tables. */
   lex->context_analysis_only = CONTEXT_ANALYSIS_ONLY_VIEW;
@@ -4478,10 +4478,10 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     are passed to process_table() functions.
   */
   LEX_CSTRING db_name_lex_cstr, table_name_lex_cstr;
-  if (lex_string_strmake(thd->mem_root, &db_name_lex_cstr,
+  if (lex_string_strmake(thd.mem_root, &db_name_lex_cstr,
                          lsel->get_table_list()->db,
                          lsel->get_table_list()->db_length) ||
-      lex_string_strmake(thd->mem_root, &table_name_lex_cstr,
+      lex_string_strmake(thd.mem_root, &table_name_lex_cstr,
                          lsel->get_table_list()->table_name,
                          lsel->get_table_list()->table_name_length))
     goto end;
@@ -4491,7 +4491,7 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     temporary LEX. The latter is required to correctly open views and
     produce table describing their structure.
   */
-  if (make_table_list(*thd, lex->query_block, db_name_lex_cstr,
+  if (make_table_list(thd, lex->query_block, db_name_lex_cstr,
                       table_name_lex_cstr))
     goto end;
 
@@ -4502,13 +4502,13 @@ static int show_temporary_tables(THD *thd, Table_ref *tables, Item *) {
     Restore thd->temporary_tables to be able to process
     temporary tables (only for 'show index' & 'show columns').
   */
-  thd->temporary_tables = open_tables_state_backup.temporary_tables;
+  thd.temporary_tables = open_tables_state_backup.temporary_tables;
 
-  result = open_temporary_tables(*thd, table_list);
+  result = open_temporary_tables(thd, table_list);
 
   if (!result)
     result = open_tables_for_query(
-        *thd, table_list,
+        thd, table_list,
         MYSQL_OPEN_IGNORE_FLUSH | MYSQL_OPEN_FORCE_SHARED_HIGH_PRIO_MDL |
             (can_deadlock ? MYSQL_OPEN_FAIL_ON_MDL_CONFLICT : 0));
 
@@ -4534,25 +4534,25 @@ end:
   lex->cleanup(true);
 
   /* Restore original LEX value, statement's arena and THD arena values. */
-  lex_end(thd->lex);
+  lex_end(thd.lex);
 
   // Free items, before restoring backup_arena below.
   assert(i_s_arena.item_list() == nullptr);
-  thd->free_items();
+  thd.free_items();
 
   /*
     For safety reset list of open temporary tables before closing
     all tables open within this Open_tables_state.
   */
-  thd->temporary_tables = nullptr;
-  close_thread_tables(*thd);
+  thd.temporary_tables = nullptr;
+  close_thread_tables(thd);
 
-  thd->lex = old_lex;
+  thd.lex = old_lex;
 
-  thd->stmt_arena = old_arena;
-  thd->swap_query_arena(backup_arena, &i_s_arena);
+  thd.stmt_arena = old_arena;
+  thd.swap_query_arena(backup_arena, &i_s_arena);
 
-  thd->restore_backup_open_tables_state(&open_tables_state_backup);
+  thd.restore_backup_open_tables_state(&open_tables_state_backup);
 
   return result;
 }
@@ -4569,17 +4569,17 @@ end:
 #define TMP_TABLE_COLUMNS_COLUMN_COMMENT 8
 #define TMP_TABLE_COLUMNS_GENERATION_EXPRESSION 9
 
-static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
+static int get_schema_tmp_table_columns_record(THD &thd, Table_ref *tables,
                                                TABLE *table, bool res,
                                                LEX_CSTRING db_name,
                                                LEX_CSTRING table_name) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_FIELDS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_FIELDS);
 
   if (res) return res;
 
-  const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : nullptr;
+  const char *wild = thd.lex->wild ? thd.lex->wild->ptr() : nullptr;
   CHARSET_INFO *cs = system_charset_info;
   TABLE *show_table = tables->table;
   Field **ptr = show_table->field;
@@ -4593,7 +4593,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     show_gipk_in_create_table_and_information_schema is set to OFF.
   */
   if (table_has_generated_invisible_primary_key(show_table) &&
-      !thd->variables.show_gipk_in_create_table_and_information_schema) {
+      !thd.variables.show_gipk_in_create_table_and_information_schema) {
     /*
       Generated invisible primary key column is placed at the first position.
       So skip first column.
@@ -4647,7 +4647,7 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
         (const char *)pos, strlen((const char *)pos), cs);
 
     // COLUMN_DEFAULT
-    if (print_default_clause(*thd, field, &type, false, nullptr)) {
+    if (print_default_clause(thd, field, &type, false, nullptr)) {
       table->field[TMP_TABLE_COLUMNS_COLUMN_DEFAULT]->store(type.ptr(),
                                                             type.length(), cs);
       table->field[TMP_TABLE_COLUMNS_COLUMN_DEFAULT]->set_notnull();
@@ -4682,9 +4682,9 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
 
     // PRIVILEGES
     Access_bitmask col_access;
-    check_access(*thd, SELECT_ACL, db_name.str, &tables->grant.privilege,
+    check_access(thd, SELECT_ACL, db_name.str, &tables->grant.privilege,
                  nullptr, false, tables->schema_table != nullptr);
-    col_access = get_column_grant(*thd, &tables->grant, db_name.str,
+    col_access = get_column_grant(thd, &tables->grant, db_name.str,
                                   table_name.str, field->field_name) &
                  COL_ACLS;
     if (!tables->schema_table && !col_access) continue;
@@ -4706,13 +4706,13 @@ static int get_schema_tmp_table_columns_record(THD *thd, Table_ref *tables,
     if (field->gcol_info) {
       char buffer[128];
       String s(buffer, sizeof(buffer), system_charset_info);
-      field->gcol_info->print_expr(*thd, &s);
+      field->gcol_info->print_expr(thd, &s);
       table->field[TMP_TABLE_COLUMNS_GENERATION_EXPRESSION]->store(
           s.ptr(), s.length(), cs);
     } else
       table->field[TMP_TABLE_COLUMNS_GENERATION_EXPRESSION]->set_null();
 
-    if (schema_table_store_record(*thd, table)) return 1;
+    if (schema_table_store_record(thd, table)) return 1;
   }
 
   return 0;
@@ -4773,9 +4773,9 @@ static bool iter_schema_engines(THD *thd, plugin_ref plugin, void *ptable) {
   return false;
 }
 
-static int fill_schema_engines(THD *thd, Table_ref *tables, Item *) {
+static int fill_schema_engines(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
-  if (plugin_foreach_with_mask(thd, iter_schema_engines,
+  if (plugin_foreach_with_mask(&thd, iter_schema_engines,
                                MYSQL_STORAGE_ENGINE_PLUGIN, ~PLUGIN_IS_FREED,
                                tables->table))
     return 1;
@@ -4800,12 +4800,12 @@ static int fill_schema_engines(THD *thd, Table_ref *tables, Item *) {
 #define TMP_TABLE_KEYS_IS_VISIBLE 14
 #define TMP_TABLE_KEYS_EXPRESSION 15
 
-static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
+static int get_schema_tmp_table_keys_record(THD &thd, Table_ref *tables,
                                             TABLE *table, bool res, LEX_CSTRING,
                                             LEX_CSTRING table_name) {
   DBUG_TRACE;
 
-  assert(thd->lex->sql_command == SQLCOM_SHOW_KEYS);
+  assert(thd.lex->sql_command == SQLCOM_SHOW_KEYS);
 
   if (res) return res;
 
@@ -4823,7 +4823,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
     show_gipk_in_create_table_and_information_schema is set to OFF.
   */
   if (table_has_generated_invisible_primary_key(show_table) &&
-      !thd->variables.show_gipk_in_create_table_and_information_schema) {
+      !thd.variables.show_gipk_in_create_table_and_information_schema) {
     /*
       Primary key is always at the first position in the keys list. Skip
       printing primary key definition.
@@ -4965,7 +4965,7 @@ static int get_schema_tmp_table_keys_record(THD *thd, Table_ref *tables,
         table->field[TMP_TABLE_KEYS_EXPRESSION]->set_null();
       }
 
-      if (schema_table_store_record(*thd, table)) return 1;
+      if (schema_table_store_record(thd, table)) return 1;
     }
   }
   return res;
@@ -5013,14 +5013,14 @@ bool get_cs_converted_part_value_from_string(THD &thd, Item *item,
   return false;
 }
 
-static int fill_open_tables(THD *thd, Table_ref *tables, Item *) {
+static int fill_open_tables(THD &thd, Table_ref *tables, Item *) {
   DBUG_TRACE;
-  const char *wild = thd->lex->wild ? thd->lex->wild->ptr() : NullS;
+  const char *wild = thd.lex->wild ? thd.lex->wild->ptr() : NullS;
   TABLE *table = tables->table;
   CHARSET_INFO *cs = system_charset_info;
   OPEN_TABLE_LIST *open_list;
-  if (!(open_list = list_open_tables(*thd, thd->lex->query_block->db, wild)) &&
-      thd->is_fatal_error())
+  if (!(open_list = list_open_tables(thd, thd.lex->query_block->db, wild)) &&
+      thd.is_fatal_error())
     return 1;
 
   for (; open_list; open_list = open_list->next) {
@@ -5029,7 +5029,7 @@ static int fill_open_tables(THD *thd, Table_ref *tables, Item *) {
     table->field[1]->store(open_list->table, strlen(open_list->table), cs);
     table->field[2]->store((longlong)open_list->in_use, true);
     table->field[3]->store((longlong)open_list->locked, true);
-    if (schema_table_store_record(*thd, table)) return 1;
+    if (schema_table_store_record(thd, table)) return 1;
   }
   return 0;
 }
@@ -5253,23 +5253,23 @@ static TABLE *create_schema_table(THD &thd, Table_ref *table_list) {
    0	success
 */
 
-static int make_old_format(THD *thd, ST_SCHEMA_TABLE *schema_table) {
+static int make_old_format(THD &thd, ST_SCHEMA_TABLE *schema_table) {
   ST_FIELD_INFO *field_info = schema_table->fields_info;
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
   for (; field_info->field_name; field_info++) {
     if (field_info->old_name) {
       Item_field *field =
           new Item_field(context, NullS, NullS, field_info->field_name);
       if (field) {
         field->item_name.copy(field_info->old_name);
-        if (add_item_to_list(*thd, field)) return 1;
+        if (add_item_to_list(thd, field)) return 1;
       }
     }
   }
   return 0;
 }
 
-static int make_tmp_table_columns_format(THD *thd,
+static int make_tmp_table_columns_format(THD &thd,
                                          ST_SCHEMA_TABLE *schema_table) {
   int fields_arr[] = {
       TMP_TABLE_COLUMNS_COLUMN_NAME,    TMP_TABLE_COLUMNS_COLUMN_TYPE,
@@ -5279,11 +5279,11 @@ static int make_tmp_table_columns_format(THD *thd,
       TMP_TABLE_COLUMNS_COLUMN_COMMENT, -1};
   int *field_num = fields_arr;
   ST_FIELD_INFO *field_info;
-  Name_resolution_context *context = &thd->lex->query_block->context;
+  Name_resolution_context *context = &thd.lex->query_block->context;
 
   for (; *field_num >= 0; field_num++) {
     field_info = &schema_table->fields_info[*field_num];
-    if (!thd->lex->verbose && (*field_num == TMP_TABLE_COLUMNS_COLLATION_NAME ||
+    if (!thd.lex->verbose && (*field_num == TMP_TABLE_COLUMNS_COLLATION_NAME ||
                                *field_num == TMP_TABLE_COLUMNS_PRIVILEGES ||
                                *field_num == TMP_TABLE_COLUMNS_COLUMN_COMMENT))
       continue;
@@ -5291,7 +5291,7 @@ static int make_tmp_table_columns_format(THD *thd,
         new Item_field(context, NullS, NullS, field_info->field_name);
     if (field) {
       field->item_name.copy(field_info->old_name);
-      if (add_item_to_list(*thd, field)) return 1;
+      if (add_item_to_list(thd, field)) return 1;
     }
   }
   return 0;
@@ -5401,7 +5401,7 @@ bool make_schema_query_block(THD &thd, Query_block *sel,
   lex_string_strmake(thd.mem_root, &table, schema_table->table_name,
                      strlen(schema_table->table_name));
 
-  if (schema_table->old_format(&thd, schema_table)) { /* Handle old syntax */
+  if (schema_table->old_format(thd, schema_table)) { /* Handle old syntax */
     return true;
   }
 
@@ -5484,7 +5484,7 @@ bool do_fill_information_schema_table(THD &thd, Table_ref *table_list,
   thd.push_diagnostics_area(&tmp_da, false);
 
   const bool res =
-      table_list->schema_table->fill_table(&thd, table_list, condition);
+      table_list->schema_table->fill_table(thd, table_list, condition);
 
   thd.pop_diagnostics_area();
 

@@ -772,7 +772,7 @@ bool System_variable_tracker::access_system_variable(
       if (force_sensitive_variable_access !=
               Force_sensitive_system_variable_access::YES &&
           m_static.m_static_var->check_if_sensitive_in_context(
-              thd, suppress_not_found_error == Suppress_not_found_error::YES))
+              *thd, suppress_not_found_error == Suppress_not_found_error::YES))
         return true;
       if (f) {
         f(*this, m_static.m_static_var);
@@ -783,7 +783,7 @@ bool System_variable_tracker::access_system_variable(
       if (force_sensitive_variable_access !=
               Force_sensitive_system_variable_access::YES &&
           m_keycache.m_keycache_var->check_if_sensitive_in_context(
-              thd, suppress_not_found_error == Suppress_not_found_error::YES))
+              *thd, suppress_not_found_error == Suppress_not_found_error::YES))
         return true;
       if (f) {
         f(*this, m_keycache.m_keycache_var);
@@ -803,7 +803,7 @@ bool System_variable_tracker::access_system_variable(
         if (force_sensitive_variable_access !=
                 Force_sensitive_system_variable_access::YES &&
             var->check_if_sensitive_in_context(
-                thd, suppress_not_found_error == Suppress_not_found_error::YES))
+                *thd, suppress_not_found_error == Suppress_not_found_error::YES))
           return true;
         m_plugin.m_plugin_var_cache = var;
         if (f) {
@@ -829,7 +829,7 @@ bool System_variable_tracker::access_system_variable(
         if (force_sensitive_variable_access !=
                 Force_sensitive_system_variable_access::YES &&
             var->check_if_sensitive_in_context(
-                thd, suppress_not_found_error == Suppress_not_found_error::YES))
+                *thd, suppress_not_found_error == Suppress_not_found_error::YES))
           return true;
         m_component.m_component_var_cache = var;
         if (f) {
@@ -1362,9 +1362,9 @@ sys_var *intern_find_sys_var(const char *str, size_t length) {
   return find_dynamic_system_variable(name);
 }
 
-bool sys_var::check_if_sensitive_in_context(THD *thd,
+bool sys_var::check_if_sensitive_in_context(THD &thd,
                                             bool suppress_errors) const {
-  if (is_sensitive() && thd->security_context()
+  if (is_sensitive() && thd.security_context()
                                 ->has_global_grant(STRING_WITH_LEN(
                                     "SENSITIVE_VARIABLES_OBSERVER"))
                                 .first == false) {

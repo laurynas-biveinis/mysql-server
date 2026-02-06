@@ -41,8 +41,8 @@ class THD;
 typedef int64 query_id_t;
 
 extern ST_FIELD_INFO query_profile_statistics_info[];
-int fill_query_profile_statistics_info(THD *thd, Table_ref *tables, Item *);
-int make_profile_table_for_show(THD *thd, ST_SCHEMA_TABLE *schema_table);
+int fill_query_profile_statistics_info(THD &thd, Table_ref *tables, Item *);
+int make_profile_table_for_show(THD &thd, ST_SCHEMA_TABLE *schema_table);
 
 #define PROFILE_NONE (uint)0
 #define PROFILE_CPU (uint)(1 << 0)

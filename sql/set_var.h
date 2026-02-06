@@ -354,7 +354,7 @@ class sys_var {
 
   void save_default(THD &thd, set_var *var) { global_save_default(thd, var); }
 
-  bool check_if_sensitive_in_context(THD *, bool suppress_errors = true) const;
+  bool check_if_sensitive_in_context(THD &, bool suppress_errors = true) const;
 
  private:
   /**

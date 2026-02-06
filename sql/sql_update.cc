@@ -412,8 +412,8 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
   const bool using_limit = limit != HA_POS_ERROR;
 
   if (limit == 0 && thd.lex->is_explain()) {
-    Modification_plan plan(&thd, MT_UPDATE, table, "LIMIT is zero", true, 0);
-    bool err = explain_single_table_modification(&thd, &thd, &plan, query_block);
+    Modification_plan plan(thd, MT_UPDATE, table, "LIMIT is zero", true, 0);
+    bool err = explain_single_table_modification(thd, thd, &plan, query_block);
     return err;
   }
 
@@ -462,10 +462,10 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
     if (result == Item::COND_FALSE) {
       no_rows = true;  // Impossible WHERE
       if (thd.lex->is_explain()) {
-        Modification_plan plan(&thd, MT_UPDATE, table, "Impossible WHERE", true,
+        Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
     }
@@ -488,11 +488,11 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
       no_rows = true;
 
       if (thd.lex->is_explain()) {
-        Modification_plan plan(&thd, MT_UPDATE, table,
+        Modification_plan plan(thd, MT_UPDATE, table,
                                "No matching rows after partition pruning", true,
                                0);
         bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
       my_ok(thd);
@@ -541,10 +541,10 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
     }
     if (no_rows) {
       if (thd.lex->is_explain()) {
-        Modification_plan plan(&thd, MT_UPDATE, table, "Impossible WHERE", true,
+        Modification_plan plan(thd, MT_UPDATE, table, "Impossible WHERE", true,
                                0);
         bool err =
-            explain_single_table_modification(&thd, &thd, &plan, query_block);
+            explain_single_table_modification(thd, thd, &plan, query_block);
         return err;
       }
 
@@ -643,14 +643,14 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
       rows = table->file->stats.records;
     }
     DEBUG_SYNC(&thd, "before_single_update");
-    Modification_plan plan(&thd, MT_UPDATE, table, type, range_scan, conds,
+    Modification_plan plan(thd, MT_UPDATE, table, type, range_scan, conds,
                            used_index, limit,
                            (!using_filesort && (used_key_is_modified || order)),
                            using_filesort, used_key_is_modified, rows);
     DEBUG_SYNC(&thd, "planned_single_update");
     if (thd.lex->is_explain()) {
       bool err =
-          explain_single_table_modification(&thd, &thd, &plan, query_block);
+          explain_single_table_modification(thd, thd, &plan, query_block);
       return err;
     }
 
@@ -1894,10 +1894,10 @@ bool Sql_cmd_update::execute_inner(THD &thd) {
 
   if (is_empty_query()) {
     if (lex->is_explain()) {
-      Modification_plan plan(&thd, MT_UPDATE, /*table_arg=*/nullptr,
+      Modification_plan plan(thd, MT_UPDATE, /*table_arg=*/nullptr,
                              "No matching rows after partition pruning", true,
                              0);
-      return explain_single_table_modification(&thd, &thd, &plan,
+      return explain_single_table_modification(thd, thd, &plan,
                                                lex->query_block);
     }
     my_ok(thd);

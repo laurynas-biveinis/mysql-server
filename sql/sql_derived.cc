@@ -244,11 +244,11 @@ TABLE *Common_table_expr::clone_tmp_table(THD &thd, Table_ref *tl) {
 
    @returns true if error
 */
-bool Common_table_expr::substitute_recursive_reference(THD *thd,
+bool Common_table_expr::substitute_recursive_reference(THD &thd,
                                                        Query_block *sl) {
   Table_ref *tl = sl->recursive_reference;
   assert(tl != nullptr && tl->table == nullptr);
-  TABLE *t = clone_tmp_table(*thd, tl);
+  TABLE *t = clone_tmp_table(thd, tl);
   if (t == nullptr) return true; /* purecov: inspected */
   // Eliminate the dummy unit:
   tl->derived_query_expression()->exclude_tree();

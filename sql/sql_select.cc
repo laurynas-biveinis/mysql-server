@@ -1146,7 +1146,7 @@ bool Sql_cmd_dml::execute_inner(THD &thd) {
       }
     }
 
-    if (explain_query(&thd, &thd, unit)) return true; /* purecov: inspected */
+    if (explain_query(thd, thd, unit)) return true; /* purecov: inspected */
   } else {
     if (unit->execute(thd)) return true;
 
