@@ -1345,12 +1345,12 @@ char *auth_rsa_public_key_path;
 Rsa_authentication_keys *g_sha256_rsa_keys = nullptr;
 
 bool Thd_charset_adapter::init_client_charset(uint cs_number) {
-  if (thd_init_client_charset(*thd, cs_number)) return true;
-  thd->update_charset();
-  return thd->is_error();
+  if (thd_init_client_charset(thd, cs_number)) return true;
+  thd.update_charset();
+  return thd.is_error();
 }
 
-const CHARSET_INFO *Thd_charset_adapter::charset() { return thd->charset(); }
+const CHARSET_INFO *Thd_charset_adapter::charset() { return thd.charset(); }
 
 /**
   @brief Set key file path
@@ -4042,7 +4042,7 @@ int acl_authenticate(THD &thd, enum_server_command command) {
   int ret = 1;
   MPVIO_EXT mpvio;
   LEX_CSTRING auth_plugin_name = default_auth_plugin_name;
-  Thd_charset_adapter charset_adapter(&thd);
+  Thd_charset_adapter charset_adapter(thd);
 
   DBUG_TRACE;
   static_assert(MYSQL_USERNAME_LENGTH == USERNAME_LENGTH, "");
