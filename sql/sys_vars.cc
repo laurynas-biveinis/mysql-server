@@ -577,7 +577,7 @@ static bool performance_schema_show_processlist_update(sys_var *, THD *thd,
                                                        enum_var_type) {
   push_warning_printf(thd, Sql_condition::SL_WARNING,
                       ER_WARN_DEPRECATED_WITH_NOTE,
-                      ER_THD(thd, ER_WARN_DEPRECATED_WITH_NOTE),
+                      ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE),
                       "@@performance_schema_show_processlist",
                       "When it is removed, SHOW PROCESSLIST will always use the"
                       " performance schema implementation.");
@@ -1352,7 +1352,7 @@ static bool check_explicit_defaults_for_timestamp(sys_var *self, THD *thd,
     if (!var->save_result.ulonglong_value)
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_SYNTAX,
-                          ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                          ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                           self->name.str);
   }
   if (thd->in_sub_stmt) {
@@ -1507,7 +1507,7 @@ static bool binlog_format_check(sys_var *self, THD *thd, set_var *var) {
          thd->variables.binlog_row_value_options != 0)) {
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED,
-                          ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED),
+                          ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED),
                           "binlog_format=STATEMENT", "PARTIAL_JSON");
     }
   }
@@ -1572,7 +1572,7 @@ static bool check_binlog_row_image(sys_var *self [[maybe_unused]], THD *thd,
       push_warning_printf(
           thd, Sql_condition::SL_WARNING,
           ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES,
-          ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
+          ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
           "binlog_row_image=FULL", "PARTIAL_JSON");
     }
   }
@@ -1893,7 +1893,7 @@ static bool check_charset_db(sys_var *self, THD *thd, set_var *var) {
 static bool update_deprecated(sys_var *self, THD *thd, enum_var_type) {
   push_warning_printf(
       thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-      ER_THD(thd, ER_WARN_DEPRECATED_SYSVAR_UPDATE), self->name.str);
+      ER_THD(*thd, ER_WARN_DEPRECATED_SYSVAR_UPDATE), self->name.str);
   return false;
 }
 static Sys_var_struct<CHARSET_INFO, Get_csname> Sys_character_set_database(
@@ -2453,7 +2453,7 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
   if (strlen(var->save_result.string_value.str) < 1) {
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE,
-        ER_THD(thd, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE), self->name.str);
+        ER_THD(*thd, ER_EMPTY_PIPELINE_FOR_ERROR_LOG_SERVICE), self->name.str);
   } else if (ret != LOG_ERROR_STACK_SUCCESS) {
     int err_code = 0;
     switch (ret) {
@@ -2469,13 +2469,13 @@ static bool check_log_error_services(sys_var *self, THD *thd, set_var *var) {
       default:
         push_warning_printf(
             thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_LOG_SERVICE,
-            ER_THD(thd, ER_CANT_SET_ERROR_LOG_SERVICE), self->name.str,
+            ER_THD(*thd, ER_CANT_SET_ERROR_LOG_SERVICE), self->name.str,
             &((char *)var->save_result.string_value.str)[pos]);
         return true;
     }
 
     push_warning(thd, Sql_condition::SL_NOTE, err_code,
-                 ER_THD_NONCONST(thd, err_code));
+                 ER_THD_NONCONST(*thd, err_code));
     return false;
   }
 
@@ -2530,7 +2530,7 @@ static bool fix_log_error_services(sys_var *self [[maybe_unused]], THD *thd,
     if (pos < strlen(pipeline_config)) /* purecov: begin inspected */
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_CANT_START_ERROR_LOG_SERVICE,
-                          ER_THD(thd, ER_CANT_START_ERROR_LOG_SERVICE),
+                          ER_THD(*thd, ER_CANT_START_ERROR_LOG_SERVICE),
                           self->name.str, &((char *)pipeline_config)[pos]);
     ret = true; /* purecov: end */
   }
@@ -2569,7 +2569,7 @@ static bool check_log_error_suppression_list(sys_var *self, THD *thd,
            var->save_result.string_value.str, false)) < 0) {
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_CANT_SET_ERROR_SUPPRESSION_LIST,
-        ER_THD(thd, ER_CANT_SET_ERROR_SUPPRESSION_LIST), self->name.str,
+        ER_THD(*thd, ER_CANT_SET_ERROR_SUPPRESSION_LIST), self->name.str,
         &((char *)var->save_result.string_value.str)[-(i + 1)]);
     return true;
   }
@@ -2759,7 +2759,7 @@ static bool check_max_allowed_packet(sys_var *self, THD *thd, set_var *var) {
   val = var->save_result.ulonglong_value;
   if (val < (longlong)global_system_variables.net_buffer_length) {
     push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
-                        ER_THD(thd, WARN_OPTION_BELOW_LIMIT),
+                        ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
   return false;
@@ -3047,7 +3047,7 @@ static bool check_net_buffer_length(sys_var *self, THD *thd, set_var *var) {
   val = var->save_result.ulonglong_value;
   if (val > (longlong)global_system_variables.max_allowed_packet) {
     push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_BELOW_LIMIT,
-                        ER_THD(thd, WARN_OPTION_BELOW_LIMIT),
+                        ER_THD(*thd, WARN_OPTION_BELOW_LIMIT),
                         "max_allowed_packet", "net_buffer_length");
   }
   return false;
@@ -3565,7 +3565,7 @@ static void event_scheduler_restart(THD *thd) {
       */
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_EVENT_SET_VAR_ERROR,
-                          ER_THD(thd, ER_EVENT_SET_VAR_ERROR), evsched_errcode);
+                          ER_THD(*thd, ER_EVENT_SET_VAR_ERROR), evsched_errcode);
     }
   }
 }
@@ -4298,7 +4298,7 @@ bool Sys_var_gtid_mode::global_update(THD &thd, set_var *var) {
     push_warning(
         &thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
-        ER_THD(&thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
+        ER_THD(thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   }
 
   if (new_gtid_mode != Gtid_mode::ON && replicate_same_server_id &&
@@ -4593,7 +4593,7 @@ bool Sys_var_enforce_gtid_consistency::global_update(THD &thd, set_var *var) {
             &thd, Sql_condition::SL_WARNING,
             ER_ENFORCE_GTID_CONSISTENCY_WARN_WITH_ONGOING_GTID_VIOLATING_TX,
             ER_THD(
-                &thd,
+                thd,
                 ER_ENFORCE_GTID_CONSISTENCY_WARN_WITH_ONGOING_GTID_VIOLATING_TX));
       }
     }
@@ -4673,7 +4673,7 @@ static void check_sub_modes_of_strict_mode(sql_mode_t &sql_mode, THD *thd) {
        (strict_modes_set == 0))) {
     if (thd)
       push_warning(thd, Sql_condition::SL_WARNING, ER_SQL_MODE_MERGED,
-                   ER_THD(thd, ER_SQL_MODE_MERGED));
+                   ER_THD(*thd, ER_SQL_MODE_MERGED));
     else
       LogErr(WARNING_LEVEL, ER_SQL_MODE_MERGED_WITH_STRICT_MODE);
   }
@@ -4718,7 +4718,7 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
       */
       push_warning_printf(
           thd, Sql_condition::SL_WARNING, ER_WARN_REMOVED_SQL_MODE,
-          ER_THD(thd, ER_WARN_REMOVED_SQL_MODE),
+          ER_THD(*thd, ER_WARN_REMOVED_SQL_MODE),
           static_cast<uint>(candidate_mode & ~MODE_ALLOWED_MASK));
       // ignore obsolete mode flags in case this is an old mysqlbinlog:
       candidate_mode &= MODE_ALLOWED_MASK;
@@ -4732,7 +4732,7 @@ static bool check_sql_mode(sys_var *, THD *thd, set_var *var) {
   if (candidate_mode & MODE_PAD_CHAR_TO_FULL_LENGTH) {
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SQLMODE,
-        ER_THD(thd, ER_WARN_DEPRECATED_SQLMODE), "PAD_CHAR_TO_FULL_LENGTH");
+        ER_THD(*thd, ER_WARN_DEPRECATED_SQLMODE), "PAD_CHAR_TO_FULL_LENGTH");
   }
 
   var->save_result.ulonglong_value = candidate_mode;
@@ -5974,7 +5974,7 @@ static bool check_slow_log_extra(sys_var *, THD *thd, set_var *) {
     push_warning(
         thd, Sql_condition::SL_WARNING,
         ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE,
-        ER_THD(thd, ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE));
+        ER_THD(*thd, ER_SLOW_LOG_MODE_IGNORED_WHEN_NOT_LOGGING_TO_FILE));
 
   return false;
 }
@@ -6135,7 +6135,7 @@ static bool fix_replica_net_timeout(sys_var *, THD *thd, enum_var_type) {
     if (mi != nullptr && replica_net_timeout < mi->heartbeat_period)
       push_warning(thd, Sql_condition::SL_WARNING,
                    ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
-                   ER_THD(thd, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
+                   ER_THD(*thd, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
   }
 
   channel_map.unlock();
@@ -6168,7 +6168,7 @@ static bool check_slave_skip_counter(sys_var *, THD *thd, set_var *var) {
     push_warning(
         thd, Sql_condition::SL_WARNING,
         ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON,
-        ER_THD(thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
+        ER_THD(*thd, ER_SQL_REPLICA_SKIP_COUNTER_USED_WITH_GTID_MODE_ON));
   return false;
 }
 
@@ -6970,13 +6970,13 @@ static bool check_binlog_row_value_options(sys_var *self, THD *thd,
         case ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED:
           push_warning_printf(
               thd, Sql_condition::SL_WARNING, code,
-              ER_THD(thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED), msg,
+              ER_THD(*thd, ER_WARN_BINLOG_PARTIAL_UPDATES_DISABLED), msg,
               "PARTIAL_JSON");
           break;
         case ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES:
           push_warning_printf(
               thd, Sql_condition::SL_WARNING, code,
-              ER_THD(thd,
+              ER_THD(*thd,
                      ER_WARN_BINLOG_PARTIAL_UPDATES_SUGGESTS_PARTIAL_IMAGES),
               msg, "PARTIAL_JSON");
           break;
@@ -7629,13 +7629,13 @@ bool restrict_fk_on_non_standard_key_check(sys_var *self, THD *thd,
   if (setv->save_result.ulonglong_value == 0)
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_WITH_NOTE,
-        ER_THD(thd, ER_WARN_DEPRECATED_WITH_NOTE), self->name.str,
+        ER_THD(*thd, ER_WARN_DEPRECATED_WITH_NOTE), self->name.str,
         "Foreign key referring to non-unique or partial keys "
         "is unsafe and may break replication.");
   else
     push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         self->name.str);
   return false;
 }

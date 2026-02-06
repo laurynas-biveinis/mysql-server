@@ -5970,7 +5970,7 @@ static bool set_non_locking_read_for_ACL_table(THD &thd, Table_ref *tl,
         !(tl->referencing_view && tl->referencing_view->is_system_view))
       push_warning(&thd, Sql_condition::SL_WARNING,
                    WARN_UNSUPPORTED_ACL_TABLES_READ,
-                   ER_THD(&thd, WARN_UNSUPPORTED_ACL_TABLES_READ));
+                   ER_THD(thd, WARN_UNSUPPORTED_ACL_TABLES_READ));
   }
 
   return false;
@@ -6235,7 +6235,7 @@ restart:
   if (thd.timer && some_routine_modifies_data) {
     reset_statement_timer(thd);
     push_warning(&thd, Sql_condition::SL_NOTE, ER_NON_RO_SELECT_DISABLE_TIMER,
-                 ER_THD(&thd, ER_NON_RO_SELECT_DISABLE_TIMER));
+                 ER_THD(thd, ER_NON_RO_SELECT_DISABLE_TIMER));
   }
 
   for (tables = *start; tables; tables = tables->next_global) {

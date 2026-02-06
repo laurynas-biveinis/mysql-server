@@ -173,7 +173,7 @@ void Opt_hints::print_warn_unresolved(THD &thd) {
       append_hint_type(&hint_type_str, static_cast<opt_hints_enum>(i));
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-          ER_THD(&thd, ER_UNRESOLVED_HINT_NAME), hint_name_str.c_ptr_safe(),
+          ER_THD(thd, ER_UNRESOLVED_HINT_NAME), hint_name_str.c_ptr_safe(),
           hint_type_str.c_ptr_safe());
       get_parent()->set_unresolved(static_cast<opt_hints_enum>(i));
     }
@@ -303,7 +303,7 @@ static void print_join_order_warn(THD &thd, opt_hints_enum type,
   append_table_name(thd, &hint_name_str, &hint_table->opt_query_block,
                     &hint_table->table);
   push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-                      ER_THD(&thd, ER_UNRESOLVED_HINT_NAME),
+                      ER_THD(thd, ER_UNRESOLVED_HINT_NAME),
                       hint_name_str.c_ptr_safe(), hint_type_str.c_ptr_safe());
 }
 
@@ -691,7 +691,7 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
           conflicting_hint = true;
           push_warning_printf(&thd, Sql_condition::SL_WARNING,
                               ER_WARN_UNSUPPORTED_HINT,
-                              ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
+                              ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
                               "hypergraph: first table in join order cannot be "
                               "semijoin/antijoin nest");
           continue;
@@ -869,7 +869,7 @@ const mem_root_deque<Table_ref *> *Opt_hints_qb::sort_tables_in_join_order(
       if (!IsSubset(outer_table_map, prior_map)) {
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_UNSUPPORTED_HINT,
-                            ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
+                            ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
                             "hypergraph: semijoin/antijoin table precedes a"
                             " table which it depends on");
         return &join_list;
@@ -1315,7 +1315,7 @@ bool Sys_var_hint::add_var(THD &thd, const System_variable_tracker &var_tracker,
       print_hint_specified(&str, existent_name, sys_var_value);
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_WARN_CONFLICTING_HINT,
-          ER_THD(&thd, ER_WARN_CONFLICTING_HINT), str.c_ptr_safe());
+          ER_THD(thd, ER_WARN_CONFLICTING_HINT), str.c_ptr_safe());
       return false;
     }
   }

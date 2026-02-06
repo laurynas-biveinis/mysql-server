@@ -537,7 +537,7 @@ CHARSET_INFO *warn_on_deprecated_user_defined_collation(
   if (collation && !(collation->state & MY_CS_COMPILED)) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
-                        ER_THD(&thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
+                        ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
                         collation->m_coll_name);
   }
   return collation;
@@ -3071,7 +3071,7 @@ source_def:
             {
               push_warning(YYTHD, Sql_condition::SL_WARNING,
                            ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX,
-                           ER_THD(YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
+                           ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MAX));
             }
             if (Lex->mi.heartbeat_period < 0.001)
             {
@@ -3079,7 +3079,7 @@ source_def:
               {
                 push_warning(YYTHD, Sql_condition::SL_WARNING,
                              ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN,
-                             ER_THD(YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN));
+                             ER_THD(*YYTHD, ER_REPLICA_HEARTBEAT_VALUE_OUT_OF_RANGE_MIN));
                 Lex->mi.heartbeat_period= 0.0;
               }
               Lex->mi.heartbeat_opt=  LEX_SOURCE_INFO::LEX_MI_DISABLE;
@@ -7225,7 +7225,7 @@ type:
             {
               push_warning(YYTHD, Sql_condition::SL_WARNING,
                            ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                           ER_THD(YYTHD, ER_WARN_DEPRECATED_YEAR_UNSIGNED));
+                           ER_THD(*YYTHD, ER_WARN_DEPRECATED_YEAR_UNSIGNED));
             }
             // We can ignore field length and UNSIGNED/ZEROFILL attributes here.
             $$= NEW_PTN PT_year_type(@$);
@@ -7453,7 +7453,7 @@ field_option:
             $$ = ZEROFILL_FLAG;
             push_warning(YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_ZEROFILL));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_ZEROFILL));
           }
         ;
 
@@ -11835,7 +11835,7 @@ in_expression_user_variable_assignment:
           {
             push_warning(YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_USER_SET_EXPR));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_USER_SET_EXPR));
             $$ = NEW_PTN PTI_variable_aux_set_var(@$, $2, $4);
           }
         ;
@@ -12383,7 +12383,7 @@ derived_table:
             */
             if ($2.str == nullptr)
               my_message(ER_DERIVED_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
 
             $$= NEW_PTN PT_derived_table(@$, false, $1, $2, &$3);
           }
@@ -12391,7 +12391,7 @@ derived_table:
           {
             if ($3.str == nullptr)
               my_message(ER_DERIVED_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_DERIVED_MUST_HAVE_ALIAS), MYF(0));
 
             $$= NEW_PTN PT_derived_table(@$, true, $2, $3, &$4);
           }
@@ -12405,7 +12405,7 @@ table_function:
             if ($8 == NULL_CSTR)
             {
               my_message(ER_TF_MUST_HAVE_ALIAS,
-                         ER_THD(YYTHD, ER_TF_MUST_HAVE_ALIAS), MYF(0));
+                         ER_THD(*YYTHD, ER_TF_MUST_HAVE_ALIAS), MYF(0));
               MYSQL_YYABORT;
             }
 
@@ -12500,7 +12500,7 @@ opt_on_empty_or_error_json_table:
           {
             push_warning(
               YYTHD, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-              ER_THD(YYTHD, ER_WARN_DEPRECATED_JSON_TABLE_ON_ERROR_ON_EMPTY));
+              ER_THD(*YYTHD, ER_WARN_DEPRECATED_JSON_TABLE_ON_ERROR_ON_EMPTY));
             $$.error = $1;
             $$.empty = $2;
           }
@@ -13674,7 +13674,7 @@ insert_lock_option:
 
           push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
-                              ER_THD(YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
+                              ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "INSERT DELAYED", "INSERT");
         }
         | HIGH_PRIORITY { $$= TL_WRITE; }
@@ -13688,7 +13688,7 @@ replace_lock_option:
 
           push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
                               ER_WARN_LEGACY_SYNTAX_CONVERTED,
-                              ER_THD(YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
+                              ER_THD(*YYTHD, ER_WARN_LEGACY_SYNTAX_CONVERTED),
                               "REPLACE DELAYED", "REPLACE");
         }
         ;
@@ -14214,7 +14214,7 @@ show_profiles_stmt:
           {
             push_warning_printf(YYTHD, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_SYNTAX,
-                                ER_THD(YYTHD, ER_WARN_DEPRECATED_SYNTAX),
+                                ER_THD(*YYTHD, ER_WARN_DEPRECATED_SYNTAX),
                                 "SHOW PROFILES", "Performance Schema");
             $$ = NEW_PTN PT_show_profiles(@$);
           }
@@ -16034,7 +16034,7 @@ ident_keywords_unambiguous:
             THD *thd= YYTHD;
             push_warning_printf(thd, Sql_condition::SL_WARNING,
                                 ER_WARN_DEPRECATED_IDENT,
-                                ER_THD(thd, ER_WARN_DEPRECATED_IDENT), "FULL");
+                                ER_THD(*thd, ER_WARN_DEPRECATED_IDENT), "FULL");
           }
         | GENERAL
         | GENERATE_SYM
@@ -17988,7 +17988,7 @@ query_spec_option:
         | SQL_CALC_FOUND_ROWS {
             push_warning(YYTHD, Sql_condition::SL_WARNING,
                          ER_WARN_DEPRECATED_SYNTAX,
-                         ER_THD(YYTHD, ER_WARN_DEPRECATED_SQL_CALC_FOUND_ROWS));
+                         ER_THD(*YYTHD, ER_WARN_DEPRECATED_SQL_CALC_FOUND_ROWS));
             $$= OPTION_FOUND_ROWS;
           }
         | ALL                 { $$= SELECT_ALL; }
@@ -18591,7 +18591,7 @@ sf_tail:
               push_warning_printf(thd,
                                   Sql_condition::SL_NOTE,
                                   ER_NATIVE_FCT_NAME_COLLISION,
-                                  ER_THD(thd, ER_NATIVE_FCT_NAME_COLLISION),
+                                  ER_THD(*thd, ER_NATIVE_FCT_NAME_COLLISION),
                                   sp->m_name.str);
             }
           }

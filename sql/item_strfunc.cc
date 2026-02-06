@@ -266,7 +266,7 @@ String *Item_func_sha2::val_str_ascii(String *str) {
         push_warning_printf(
             current_thd, Sql_condition::SL_WARNING,
             ER_WRONG_PARAMETERS_TO_NATIVE_FCT,
-            ER_THD(current_thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
+            ER_THD(*current_thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
       null_value = true;
       return nullptr;
   }
@@ -331,7 +331,7 @@ bool Item_func_sha2::resolve_type(THD &thd) {
       set_data_type_string(SHA256_DIGEST_LENGTH * 2, default_charset());
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_WRONG_PARAMETERS_TO_NATIVE_FCT,
-          ER_THD(&thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
+          ER_THD(thd, ER_WRONG_PARAMETERS_TO_NATIVE_FCT), "sha2");
   }
 
   CHARSET_INFO *cs = get_checksum_charset(args[0]->collation.collation->csname);
@@ -507,7 +507,7 @@ class iv_argument {
     } else {
       if (arg_count == 3) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                            ER_THD(thd, WARN_OPTION_IGNORED), "IV");
+                            ER_THD(*thd, WARN_OPTION_IGNORED), "IV");
       }
     }
     return iv_str;
@@ -572,7 +572,7 @@ String *Item_func_aes_encrypt::val_str(String *str) {
   const auto key_size = key->length();
   if ((key_size > rkey_size) && kdf_options.empty()) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_AES_KEY_SIZE,
-                        ER_THD(&thd, WARN_AES_KEY_SIZE), rkey_size);
+                        ER_THD(thd, WARN_AES_KEY_SIZE), rkey_size);
   }
   if (tmp_value.alloc(aes_length)) return error_str();
 
@@ -1559,7 +1559,7 @@ String *Item_str_func::push_packet_overflow_warning(THD &thd,
                                                     const char *func) {
   push_warning_printf(&thd, Sql_condition::SL_WARNING,
                       ER_WARN_ALLOWED_PACKET_OVERFLOWED,
-                      ER_THD(&thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED), func,
+                      ER_THD(thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED), func,
                       thd.variables.max_allowed_packet);
   assert(is_nullable());
   return error_str();
@@ -2272,7 +2272,7 @@ MY_LOCALE *Item_func_format::get_locale(Item *) {
   if (!locale_name || !(lc = my_locale_by_name(&thd, locale_name->ptr(),
                                                locale_name->length()))) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_LOCALE,
-                        ER_THD(&thd, ER_UNKNOWN_LOCALE),
+                        ER_THD(thd, ER_UNKNOWN_LOCALE),
                         locale_name ? locale_name->c_ptr_safe() : "NULL");
     lc = &my_locale_en_US;
   }
@@ -3099,7 +3099,7 @@ String *Item_func_conv::val_str(String *str) {
       const ErrConvString err_str(res);
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_TRUNCATED_WRONG_VALUE,
-                          ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE),
+                          ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE),
                           "DECIMAL", err_str.ptr());
     }
   }
@@ -3460,7 +3460,7 @@ err:
   args[0]->print(current_thd, &err, QT_NO_DATA_EXPANSION);
   push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
-                      ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
+                      ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE), "string",
                       err.c_ptr_safe(), func_name());
 
   return nullptr;
@@ -3580,7 +3580,7 @@ String *Item_charset_conversion::val_str(String *str) {
       const ErrConvString err(res);
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), char_type, err.ptr());
+          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), char_type, err.ptr());
       res->length(length);
     } else if (m_cast_cs == &my_charset_bin &&
                res->length() < static_cast<ulonglong>(m_cast_length)) {
@@ -4079,7 +4079,7 @@ longlong Item_func_uncompressed_length::val_int() {
   */
   if (res->length() <= 4) {
     push_warning(current_thd, Sql_condition::SL_WARNING, ER_ZLIB_Z_DATA_ERROR,
-                 ER_THD(current_thd, ER_ZLIB_Z_DATA_ERROR));
+                 ER_THD(*current_thd, ER_ZLIB_Z_DATA_ERROR));
     return 0;
   }
 
@@ -4144,8 +4144,8 @@ String *Item_func_compress::val_str(String *str) {
                       res->length())) != Z_OK) {
     code = err == Z_MEM_ERROR ? ER_ZLIB_Z_MEM_ERROR : ER_ZLIB_Z_BUF_ERROR;
     push_warning(current_thd, Sql_condition::SL_WARNING, code,
-                 err == Z_MEM_ERROR ? ER_THD(current_thd, ER_ZLIB_Z_MEM_ERROR)
-                                    : ER_THD(current_thd, ER_ZLIB_Z_BUF_ERROR));
+                 err == Z_MEM_ERROR ? ER_THD(*current_thd, ER_ZLIB_Z_MEM_ERROR)
+                                    : ER_THD(*current_thd, ER_ZLIB_Z_BUF_ERROR));
     null_value = true;
     return nullptr;
   }
@@ -4268,7 +4268,7 @@ String *Item_func_uncompress::val_str(String *str) {
   /* If length is less than 4 bytes, data is corrupt */
   if (res->length() <= 4) {
     push_warning(current_thd, Sql_condition::SL_WARNING, ER_ZLIB_Z_DATA_ERROR,
-                 ER_THD(current_thd, ER_ZLIB_Z_DATA_ERROR));
+                 ER_THD(*current_thd, ER_ZLIB_Z_DATA_ERROR));
     goto err;
   }
 
@@ -4277,7 +4277,7 @@ String *Item_func_uncompress::val_str(String *str) {
   if (new_size > current_thd->variables.max_allowed_packet) {
     push_warning_printf(
         current_thd, Sql_condition::SL_WARNING, ER_TOO_BIG_FOR_UNCOMPRESS,
-        ER_THD(current_thd, ER_TOO_BIG_FOR_UNCOMPRESS),
+        ER_THD(*current_thd, ER_TOO_BIG_FOR_UNCOMPRESS),
         static_cast<int>(current_thd->variables.max_allowed_packet));
     goto err;
   }
@@ -4294,10 +4294,10 @@ String *Item_func_uncompress::val_str(String *str) {
                                : ((err == Z_MEM_ERROR) ? ER_ZLIB_Z_MEM_ERROR
                                                        : ER_ZLIB_Z_DATA_ERROR));
   push_warning(current_thd, Sql_condition::SL_WARNING, code,
-               err == Z_BUF_ERROR ? ER_THD(current_thd, ER_ZLIB_Z_BUF_ERROR)
+               err == Z_BUF_ERROR ? ER_THD(*current_thd, ER_ZLIB_Z_BUF_ERROR)
                : (err == Z_MEM_ERROR)
-                   ? ER_THD(current_thd, ER_ZLIB_Z_MEM_ERROR)
-                   : ER_THD(current_thd, ER_ZLIB_Z_DATA_ERROR));
+                   ? ER_THD(*current_thd, ER_ZLIB_Z_MEM_ERROR)
+                   : ER_THD(*current_thd, ER_ZLIB_Z_DATA_ERROR));
 
 err:
   null_value = true;
@@ -5611,7 +5611,7 @@ String *Item_func_internal_get_mandatory_roles_json::val_str(String *str) {
   if (is_acl_inited() && lock_and_get_mandatory_roles(&mandatory_roles)) {
     push_warning(current_thd, Sql_condition::SL_WARNING,
                  ER_FAILED_TO_FETCH_MANDATORY_ROLE_LIST,
-                 ER_THD(current_thd, ER_FAILED_TO_FETCH_MANDATORY_ROLE_LIST));
+                 ER_THD(*current_thd, ER_FAILED_TO_FETCH_MANDATORY_ROLE_LIST));
     /*
       mandatory_roles list would be empty when we are here. And we return
       string '[]' from this function.

@@ -1012,7 +1012,7 @@ Internal_error_handler *THD::pop_internal_handler() {
 }
 
 void THD::raise_error(uint sql_errno) {
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_ERROR, msg);
 }
 
@@ -1021,7 +1021,7 @@ void THD::raise_error_printf(uint sql_errno, ...) {
   char ebuff[MYSQL_ERRMSG_SIZE];
   DBUG_TRACE;
   DBUG_PRINT("my", ("nr: %d  errno: %d", sql_errno, errno));
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1029,7 +1029,7 @@ void THD::raise_error_printf(uint sql_errno, ...) {
 }
 
 void THD::raise_warning(uint sql_errno) {
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_WARNING, msg);
 }
 
@@ -1038,7 +1038,7 @@ void THD::raise_warning_printf(uint sql_errno, ...) {
   char ebuff[MYSQL_ERRMSG_SIZE];
   DBUG_TRACE;
   DBUG_PRINT("enter", ("warning: %u", sql_errno));
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1049,7 +1049,7 @@ void THD::raise_note(uint sql_errno) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("code: %d", sql_errno));
   if (!(variables.option_bits & OPTION_SQL_NOTES)) return;
-  const char *msg = ER_THD_NONCONST(this, sql_errno);
+  const char *msg = ER_THD_NONCONST(*this, sql_errno);
   (void)raise_condition(sql_errno, nullptr, Sql_condition::SL_NOTE, msg);
 }
 
@@ -1059,7 +1059,7 @@ void THD::raise_note_printf(uint sql_errno, ...) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("code: %u", sql_errno));
   if (!(variables.option_bits & OPTION_SQL_NOTES)) return;
-  const char *format = ER_THD_NONCONST(this, sql_errno);
+  const char *format = ER_THD_NONCONST(*this, sql_errno);
   va_start(args, sql_errno);
   vsnprintf(ebuff, sizeof(ebuff), format, args);
   va_end(args);
@@ -1091,7 +1091,7 @@ Sql_condition *THD::raise_condition(uint sql_errno, const char *sqlstate,
   assert(sql_errno != 0);
   if (sql_errno == 0) /* Safety in release build */
     sql_errno = ER_UNKNOWN_ERROR;
-  if (msg == nullptr) msg = ER_THD_NONCONST(this, sql_errno);
+  if (msg == nullptr) msg = ER_THD_NONCONST(*this, sql_errno);
   if (sqlstate == nullptr) sqlstate = mysql_errno_to_sqlstate(sql_errno);
 
   if (fatal_error) {
@@ -1981,7 +1981,7 @@ bool THD::convert_string(LEX_STRING *to, const CHARSET_INFO *to_cs,
     } else {
       push_warning_printf(this, Sql_condition::SL_WARNING,
                           ER_INVALID_CHARACTER_STRING,
-                          ER_THD(this, ER_CANNOT_CONVERT_STRING),
+                          ER_THD(*this, ER_CANNOT_CONVERT_STRING),
                           printable_buff, from_cs->csname, to_cs->csname);
     }
   }
@@ -2859,7 +2859,7 @@ void THD::syntax_error(int mysql_errno, ...) {
   va_list args;
   va_start(args, mysql_errno);
   vsyntax_error_at(m_parser_state->m_lip.get_tok_start(),
-                   ER_THD_NONCONST(this, mysql_errno), args);
+                   ER_THD_NONCONST(*this, mysql_errno), args);
   va_end(args);
 }
 
@@ -2904,7 +2904,7 @@ void THD::syntax_error_at(const POS &location, const char *format, ...) {
 void THD::syntax_error_at(const POS &location, int mysql_errno, ...) {
   va_list args;
   va_start(args, mysql_errno);
-  vsyntax_error_at(location, ER_THD_NONCONST(this, mysql_errno), args);
+  vsyntax_error_at(location, ER_THD_NONCONST(*this, mysql_errno), args);
   va_end(args);
 }
 
@@ -2944,7 +2944,7 @@ void THD::vsyntax_error_at(const char *pos_in_lexer_raw_buffer,
   const char *pos = pos_in_lexer_raw_buffer ? pos_in_lexer_raw_buffer : "";
   const ErrConvString err(pos, strlen(pos), variables.character_set_client);
   (void)vsnprintf(buff, sizeof(buff), format, args);
-  my_printf_error(ER_PARSE_ERROR, ER_THD(this, ER_PARSE_ERROR), MYF(0), buff,
+  my_printf_error(ER_PARSE_ERROR, ER_THD(*this, ER_PARSE_ERROR), MYF(0), buff,
                   err.ptr(), lineno);
 }
 

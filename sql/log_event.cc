@@ -4278,7 +4278,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
 
   if (is_invalid_db_name || len_error) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Invalid database name in Query event.");
     thd->is_slave_error = true;
     goto end;
@@ -4455,7 +4455,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
           */
           if (!thd->variables.character_set_client->state_maps) {
             rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                        ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                        ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                         "character_set cannot be parsed");
             thd->is_slave_error = true;
             goto end;
@@ -4659,7 +4659,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
           message.append(thd->query().str);
           message.append("'");
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR), message.c_ptr());
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR), message.c_ptr());
           thd->is_slave_error = true;
           goto end;
         }
@@ -4707,7 +4707,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
             *thd, const_cast<Relay_log_info *>(rli)); /* Can ignore query */
       else {
         rli->report(ERROR_LEVEL, ER_ERROR_ON_SOURCE,
-                    ER_THD(thd, ER_ERROR_ON_SOURCE), expected_error,
+                    ER_THD(*thd, ER_ERROR_ON_SOURCE), expected_error,
                     thd->query().str);
         thd->is_slave_error = true;
       }
@@ -4791,8 +4791,8 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
       if (!ignored_error_code(ER_INCONSISTENT_ERROR)) {
         rli->report(
             ERROR_LEVEL, ER_INCONSISTENT_ERROR,
-            ER_THD(thd, ER_INCONSISTENT_ERROR),
-            ER_THD_NONCONST(thd, expected_error), expected_error,
+            ER_THD(*thd, ER_INCONSISTENT_ERROR),
+            ER_THD_NONCONST(*thd, expected_error), expected_error,
             (actual_error ? thd->get_stmt_da()->message_text() : "no error"),
             actual_error, print_slave_db_safe(db), query_arg);
         thd->is_slave_error = true;
@@ -4805,7 +4805,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
             " error is thrown. "
             "The expected error was %s with, Error_code: %d. "
             "The actual error is %s with ",
-            ER_THD_NONCONST(thd, expected_error), expected_error,
+            ER_THD_NONCONST(*thd, expected_error), expected_error,
             thd->get_stmt_da()->message_text());
         clear_all_errors(*thd, const_cast<Relay_log_info *>(rli));
       }
@@ -6656,7 +6656,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
 
   if (!(charset = get_charset(charset_number, MYF(MY_WME)))) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Invalid character set for User var event");
     return 1;
   }
@@ -6676,7 +6676,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case REAL_RESULT:
         if (val_len != 8) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -6688,7 +6688,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case INT_RESULT:
         if (val_len != 8) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -6700,7 +6700,7 @@ int User_var_log_event::do_apply_event(Relay_log_info const *rli) {
       case DECIMAL_RESULT: {
         if (val_len < 3) {
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                      ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                       "Invalid variable length at User var event");
           return 1;
         }
@@ -7371,7 +7371,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
   /* Replace filename and LOCAL keyword in query before executing it */
   if (buf == nullptr) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR), "Not enough memory");
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "Not enough memory");
     return 1;
   }
 
@@ -9682,7 +9682,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
 
       if (thd->slave_thread) {
         rli->report(ERROR_LEVEL, applier_error,
-                    ER_THD_NONCONST(thd, applier_error), buf);
+                    ER_THD_NONCONST(*thd, applier_error), buf);
         thd->is_slave_error = true;
         const_cast<Relay_log_info *>(rli)->slave_close_thread_tables(*thd);
       } else {
@@ -9690,7 +9690,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
         */
-        my_printf_error(applier_error, ER_THD_NONCONST(thd, applier_error),
+        my_printf_error(applier_error, ER_THD_NONCONST(*thd, applier_error),
                         MYF(0), buf);
       }
       return applier_error;
@@ -9770,7 +9770,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     }
     if (privilege_missing != nullptr) {
       rli->report(ERROR_LEVEL, ER_TABLEACCESS_DENIED_ERROR,
-                  ER_THD(thd, ER_TABLEACCESS_DENIED_ERROR), privilege_missing,
+                  ER_THD(*thd, ER_TABLEACCESS_DENIED_ERROR), privilege_missing,
                   security_context.get_username().data(),
                   security_context.get_hostname().data(),
                   table->s->table_name.str);
@@ -10840,14 +10840,14 @@ int Table_map_log_event::do_apply_event(Relay_log_info const *rli) {
     if (tblmap_status == FILTERED_WITH_XA_ACTIVE) {
       if (thd->slave_thread)
         rli->report(ERROR_LEVEL, ER_XA_REPLICATION_FILTERS, "%s",
-                    ER_THD(thd, ER_XA_REPLICATION_FILTERS));
+                    ER_THD(*thd, ER_XA_REPLICATION_FILTERS));
       else
         /*
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
          */
         my_printf_error(ER_XA_REPLICATION_FILTERS, "%s", MYF(0),
-                        ER_THD(thd, ER_XA_REPLICATION_FILTERS));
+                        ER_THD(*thd, ER_XA_REPLICATION_FILTERS));
     }
     /*
       If mapped already but with different properties, we raise an
@@ -10874,14 +10874,14 @@ int Table_map_log_event::do_apply_event(Relay_log_info const *rli) {
 
       if (thd->slave_thread)
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR), buf);
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR), buf);
       else
         /*
           For the cases in which a 'BINLOG' statement is set to
           execute in a user session
          */
         my_printf_error(ER_BINLOG_FATAL_ERROR,
-                        ER_THD(thd, ER_BINLOG_FATAL_ERROR), MYF(0), buf);
+                        ER_THD(*thd, ER_BINLOG_FATAL_ERROR), MYF(0), buf);
     }
 
     my_free(memory);
@@ -12741,7 +12741,7 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
   }
 
   rli->report(ERROR_LEVEL, ER_REPLICA_INCIDENT,
-              ER_THD(thd, ER_REPLICA_INCIDENT), description(),
+              ER_THD(*thd, ER_REPLICA_INCIDENT), description(),
               message_length > 0 ? message : "<none>");
   return 1;
 }
@@ -13423,7 +13423,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
     Applier_security_context_guard security_context{rli, *thd};
     if (!security_context.has_access({"TRANSACTION_GTID_TAG"})) {
       rli->report(ERROR_LEVEL, ER_SPECIFIC_ACCESS_DENIED, &spec,
-                  ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED),
+                  ER_THD(*thd, ER_SPECIFIC_ACCESS_DENIED),
                   "the TRANSACTION_GTID_TAG and at least one of the: "
                   "SYSTEM_VARIABLES_ADMIN, SESSION_VARIABLES_ADMIN or "
                   "REPLICATION_APPLIER");
@@ -14080,7 +14080,7 @@ int View_change_log_event::do_apply_event(Relay_log_info const *rli) {
     common_header->data_written = original_ev_data_written;
   if (error)
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Could not write the VIEW CHANGE event in the binary log.");
 
   return (error);

@@ -1059,7 +1059,7 @@ static bool mysql_admin_table(
         DBUG_PRINT("admin", ("open table failed"));
         if (thd->get_stmt_da()->cond_count() == 0)
           push_warning(thd, Sql_condition::SL_WARNING, ER_CHECK_NO_SUCH_TABLE,
-                       ER_THD(thd, ER_CHECK_NO_SUCH_TABLE));
+                       ER_THD(*thd, ER_CHECK_NO_SUCH_TABLE));
         if (thd->get_stmt_da()->is_error() &&
             table_not_corrupt_error(thd->get_stmt_da()->mysql_errno()))
           result_code = HA_ADMIN_FAILED;
@@ -1089,7 +1089,7 @@ static bool mysql_admin_table(
         protocol->store(table_name, system_charset_info);
         protocol->store(operator_name, system_charset_info);
         protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
-        length = snprintf(buff, sizeof(buff), ER_THD(thd, ER_OPEN_AS_READONLY),
+        length = snprintf(buff, sizeof(buff), ER_THD(*thd, ER_OPEN_AS_READONLY),
                           table_name);
         protocol->store_string(buff, length, system_charset_info);
         {
@@ -1281,7 +1281,7 @@ static bool mysql_admin_table(
         case HA_ADMIN_NOT_IMPLEMENTED: {
           char buf[MYSQL_ERRMSG_SIZE];
           const size_t length =
-              snprintf(buf, sizeof(buf), ER_THD(thd, ER_CHECK_NOT_IMPLEMENTED),
+              snprintf(buf, sizeof(buf), ER_THD(*thd, ER_CHECK_NOT_IMPLEMENTED),
                        operator_name);
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
           protocol->store_string(buf, length, system_charset_info);
@@ -1296,7 +1296,7 @@ static bool mysql_admin_table(
           tbl_name.append(String(table_name, system_charset_info));
 
           const size_t length =
-              snprintf(buf, sizeof(buf), ER_THD(thd, ER_BAD_TABLE_ERROR),
+              snprintf(buf, sizeof(buf), ER_THD(*thd, ER_BAD_TABLE_ERROR),
                        tbl_name.c_ptr());
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
           protocol->store_string(buf, length, system_charset_info);
@@ -1489,8 +1489,8 @@ static bool mysql_admin_table(
         }
         case HA_ADMIN_WRONG_CHECKSUM: {
           protocol->store_string(STRING_WITH_LEN("note"), system_charset_info);
-          protocol->store_string(ER_THD(thd, ER_VIEW_CHECKSUM),
-                                 strlen(ER_THD(thd, ER_VIEW_CHECKSUM)),
+          protocol->store_string(ER_THD(*thd, ER_VIEW_CHECKSUM),
+                                 strlen(ER_THD(*thd, ER_VIEW_CHECKSUM)),
                                  system_charset_info);
           break;
         }
@@ -1503,11 +1503,11 @@ static bool mysql_admin_table(
           protocol->store_string(STRING_WITH_LEN("error"), system_charset_info);
           if (table->table->file->ha_table_flags() & HA_CAN_REPAIR)
             length =
-                snprintf(buf, sizeof(buf), ER_THD(thd, ER_TABLE_NEEDS_UPGRADE),
+                snprintf(buf, sizeof(buf), ER_THD(*thd, ER_TABLE_NEEDS_UPGRADE),
                          table->table_name);
           else
             length =
-                snprintf(buf, sizeof(buf), ER_THD(thd, ER_TABLE_NEEDS_REBUILD),
+                snprintf(buf, sizeof(buf), ER_THD(*thd, ER_TABLE_NEEDS_REBUILD),
                          table->table_name);
           protocol->store_string(buf, length, system_charset_info);
           fatal_error = true;
@@ -2129,7 +2129,7 @@ class Alter_instance_reload_tls : public Alter_instance {
       if (force_) {
         push_warning_printf(&m_thd, Sql_condition::SL_WARNING,
                             ER_DA_SSL_LIBRARY_ERROR,
-                            ER_THD(&m_thd, ER_DA_SSL_LIBRARY_ERROR), error_text);
+                            ER_THD(m_thd, ER_DA_SSL_LIBRARY_ERROR), error_text);
         LogErr(WARNING_LEVEL, ER_SSL_LIBRARY_ERROR, sslGetErrString(error));
       } else {
         my_error(ER_DA_SSL_LIBRARY_ERROR, MYF(0), error_text);

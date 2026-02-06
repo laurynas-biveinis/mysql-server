@@ -414,7 +414,7 @@ bool Event_timed::fill_event_info(THD &thd, const dd::Event &event_obj,
                                                     &m_creation_ctx)) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_EVENT_INVALID_CREATION_CTX,
-                        ER_THD(&thd, ER_EVENT_INVALID_CREATION_CTX),
+                        ER_THD(thd, ER_EVENT_INVALID_CREATION_CTX),
                         m_schema_name.str, m_event_name.str);
   }
 

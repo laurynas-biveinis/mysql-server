@@ -2308,7 +2308,7 @@ bool MaterializeIterator<Profiler>::handle_hash_map_full(
       if (m_spill_state.save_offending_row()) return true;
 
       push_warning(thd(), Sql_condition::SL_NOTE, ER_WARN_SET_OPERATIONS_BUFFER,
-                   ER_THD(thd(), ER_WARN_SET_OPERATIONS_BUFFER));
+                   ER_THD(*thd(), ER_WARN_SET_OPERATIONS_BUFFER));
     }
 
     TABLE *const t = table();

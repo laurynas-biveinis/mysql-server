@@ -167,7 +167,7 @@ bool Window::check_window_functions1(THD &thd, Query_block *select) {
       */
       push_warning_printf(&thd, Sql_condition::SL_NOTE,
                           ER_WINDOW_FUNCTION_IGNORES_FRAME,
-                          ER_THD(&thd, ER_WINDOW_FUNCTION_IGNORES_FRAME),
+                          ER_THD(thd, ER_WINDOW_FUNCTION_IGNORES_FRAME),
                           wf.func_name(), printable_name());
     }
   }

@@ -2911,7 +2911,7 @@ Sql_cmd *PT_create_table_stmt::make_cmd(THD &thd) {
     }
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
-        ER_THD(&thd, ER_WARN_USING_OTHER_HANDLER),
+        ER_THD(thd, ER_WARN_USING_OTHER_HANDLER),
         ha_resolve_storage_engine_name(pc2.create_info->db_type),
         table_name->table.str);
   }

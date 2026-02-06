@@ -315,11 +315,11 @@ void Thd_ndb::push_ndb_error_warning(const NdbError &ndberr) const {
   if (ndberr.status == NdbError::TemporaryError) {
     push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                         ER_GET_TEMPORARY_ERRMSG,
-                        ER_THD(m_thd, ER_GET_TEMPORARY_ERRMSG), ndberr.code,
+                        ER_THD(*m_thd, ER_GET_TEMPORARY_ERRMSG), ndberr.code,
                         ndberr.message, "NDB");
   } else {
     push_warning_printf(m_thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
-                        ER_THD(m_thd, ER_GET_ERRMSG), ndberr.code,
+                        ER_THD(*m_thd, ER_GET_ERRMSG), ndberr.code,
                         ndberr.message, "NDB");
   }
 }

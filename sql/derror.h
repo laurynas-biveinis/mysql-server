@@ -101,13 +101,13 @@ class MY_LOCALE_ERRMSGS {
 #define ER_THD(T, X) X##_MSG
 #else
 const char *ER_DEFAULT(int mysql_errno);
-const char *ER_THD(const THD *thd, int mysql_errno);
+const char *ER_THD(const THD &thd, int mysql_errno);
 #endif  // CHECK_ERRMSG_FORMAT
 
 // Use these in place of ER_DEFAULT/ER_THD when the error number is not known at
 // compile time. Avoid using these if at all possible.
 const char *ER_DEFAULT_NONCONST(int mysql_errno);
-const char *ER_THD_NONCONST(const THD *thd, int mysql_errno);
+const char *ER_THD_NONCONST(const THD &thd, int mysql_errno);
 
 const char *error_message_for_error_log(int mysql_errno);
 const char *error_message_for_client(int mysql_errno);
@@ -116,7 +116,7 @@ const char *mysql_errno_to_symbol(int mysql_errno);
 int mysql_symbol_to_errno(const char *error_symbol);
 int mysql_errno_to_builtin(uint mysql_errno);
 
-int errmsgs_reload(THD *thd);
+int errmsgs_reload(THD &thd);
 
 /**
   Read the error message file, initialize and register error messages

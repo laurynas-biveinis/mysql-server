@@ -289,7 +289,7 @@ void Statement_handle::send_statement_status() {
       m_thd.get_protocol()->end_partial_result_set();
       push_warning(&m_thd, Sql_condition::SL_WARNING,
                    ER_WARN_SP_STATEMENT_PARTIALLY_EXECUTED,
-                   ER_THD(&m_thd, ER_WARN_SP_STATEMENT_PARTIALLY_EXECUTED));
+                   ER_THD(m_thd, ER_WARN_SP_STATEMENT_PARTIALLY_EXECUTED));
     }
 
     // Send statement status when error is not raised.

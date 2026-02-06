@@ -148,7 +148,7 @@ bool my_security_attr_add_rights_to_group(SECURITY_ATTRIBUTES *psa,
     if (current_thd) {
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           WARN_NAMED_PIPE_ACCESS_EVERYONE,
-                          ER_THD(current_thd, WARN_NAMED_PIPE_ACCESS_EVERYONE),
+                          ER_THD(*current_thd, WARN_NAMED_PIPE_ACCESS_EVERYONE),
                           group_name);
     }
   }

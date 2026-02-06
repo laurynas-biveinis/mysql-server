@@ -7160,7 +7160,7 @@ static void warn_index_not_applicable(THD &thd, const Field *field,
       if (cant_use_index.is_set(j))
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_INDEX_NOT_APPLICABLE,
-                            ER_THD(&thd, ER_WARN_INDEX_NOT_APPLICABLE), "ref",
+                            ER_THD(thd, ER_WARN_INDEX_NOT_APPLICABLE), "ref",
                             field->table->key_info[j].name, field->field_name);
 }
 

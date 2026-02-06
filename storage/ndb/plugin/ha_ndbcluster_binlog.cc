@@ -4847,7 +4847,7 @@ bool Ndb_binlog_client::read_replication_info(Ndb *ndb, const char *db,
     if (msg != nullptr) {
       push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                           ER_NDB_REPLICATION_SCHEMA_ERROR,
-                          ER_THD(m_thd, ER_NDB_REPLICATION_SCHEMA_ERROR), msg);
+                          ER_THD(*m_thd, ER_NDB_REPLICATION_SCHEMA_ERROR), msg);
       ndb_log_warning("Binlog: %s", msg);
     }
   } else {
@@ -4938,7 +4938,7 @@ int Ndb_binlog_client::apply_replication_info(
 
       push_warning_printf(m_thd, Sql_condition::SL_WARNING,
                           ER_CONFLICT_FN_PARSE_ERROR,
-                          ER_THD(m_thd, ER_CONFLICT_FN_PARSE_ERROR), tmp_buf);
+                          ER_THD(*m_thd, ER_CONFLICT_FN_PARSE_ERROR), tmp_buf);
 
       return -1;
     }
@@ -5633,7 +5633,7 @@ void Ndb_binlog_client::drop_events_for_table(THD *thd, Ndb *ndb,
 
     /* Failed to drop event, push warning and write to log */
     push_warning_printf(thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
-                        ER_THD(thd, ER_GET_ERRMSG), dict->getNdbError().code,
+                        ER_THD(*thd, ER_GET_ERRMSG), dict->getNdbError().code,
                         dict->getNdbError().message, "NDB");
 
     ndb_log_error(

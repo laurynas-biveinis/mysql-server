@@ -1551,7 +1551,7 @@ static void push_numerical_conversion_warning(
   String tmp(buf, sizeof(buf), cs);
   tmp.copy(str, length, cs);
   push_warning_printf(thd, Sql_condition::SL_WARNING, error,
-                      ER_THD_NONCONST(thd, error), typestr, tmp.c_ptr(),
+                      ER_THD_NONCONST(*thd, error), typestr, tmp.c_ptr(),
                       field_name, row_num);
 }
 
@@ -1586,7 +1586,7 @@ static void set_decimal_warning(THD &thd, Field_new_decimal *field,
       const auto *const da = thd.get_stmt_da();
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
+          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
           errmsg.ptr(), field->field_name, da->current_row_for_condition());
       my_decimal_set_zero(dec_value);
   }
@@ -1714,7 +1714,7 @@ type_conversion_status Field_num::check_int(const CHARSET_INFO *cs,
     const ErrConvString err(str, length, cs);
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "integer", err.ptr(),
+        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "integer", err.ptr(),
         field_name, thd.get_stmt_da()->current_row_for_condition());
     return TYPE_ERR_BAD_VALUE;
   }
@@ -3091,7 +3091,7 @@ type_conversion_status Field_new_decimal::store(
     const auto *const da = thd.get_stmt_da();
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
+        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "decimal",
         errmsg.ptr(), field_name, da->current_row_for_condition());
     if (err == E_DEC_BAD_NUM) return store_value(&decimal_value);
     // Ensure that we always store something for virtual generated columns.
@@ -4288,7 +4288,7 @@ type_conversion_status Field_float::store(const char *from, size_t len,
       const ErrConvString err(from, len, cs);
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "FLOAT", err.ptr(),
+          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "FLOAT", err.ptr(),
           field_name, thd.get_stmt_da()->current_row_for_condition());
       thd.num_truncated_fields += 1;
     }
@@ -4463,7 +4463,7 @@ type_conversion_status Field_double::store(const char *from, size_t len,
       const ErrConvString err(from, len, cs);
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-          ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "DOUBLE", err.ptr(),
+          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "DOUBLE", err.ptr(),
           field_name, thd.get_stmt_da()->current_row_for_condition());
       thd.num_truncated_fields += 1;
     }
@@ -4632,7 +4632,7 @@ longlong Field_double::val_int() const {
   const ErrConvString err(str);
   push_warning_printf(
       current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-      ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", err.ptr());
+      ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", err.ptr());
   return res;
 }
 
@@ -5957,7 +5957,7 @@ type_conversion_status Field_longstr::check_string_copy_error(
   } else {
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "string", tmp,
+        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), "string", tmp,
         field_name, thd.get_stmt_da()->current_row_for_condition());
 
     if (well_formed_error_pos != nullptr) return TYPE_WARN_INVALID_STRING;
@@ -6139,7 +6139,7 @@ double Field_string::val_real() const {
     const ErrConvString err(pos, length, cs);
     push_warning_printf(
         current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "DOUBLE", err.ptr());
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DOUBLE", err.ptr());
   }
   return result;
 }
@@ -6159,7 +6159,7 @@ longlong Field_string::val_int() const {
     const ErrConvString err(pos, length, cs);
     push_warning_printf(
         current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", err.ptr());
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "INTEGER", err.ptr());
   }
   return result;
 }
@@ -6188,7 +6188,7 @@ my_decimal *Field_string::val_decimal(my_decimal *decimal_value) const {
     const ErrConvString errmsg(pos, length, cs);
     push_warning_printf(
         current_thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(current_thd, ER_TRUNCATED_WRONG_VALUE), "DECIMAL", errmsg.ptr());
+        ER_THD(*current_thd, ER_TRUNCATED_WRONG_VALUE), "DECIMAL", errmsg.ptr());
   }
 
   return decimal_value;
@@ -9705,7 +9705,7 @@ bool Field::set_warning(Sql_condition::enum_severity_level level, uint code,
       thd.lex->sql_command != SQLCOM_REPLACE_SELECT) {
     // We aggregate warnings from only INSERT and REPLACE statements.
 
-    push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
+    push_warning_printf(&thd, level, code, ER_THD_NONCONST(thd, code),
                         field_name,
                         thd.get_stmt_da()->current_row_for_condition());
 
@@ -9721,7 +9721,7 @@ bool Field::set_warning(Sql_condition::enum_severity_level level, uint code,
 
   if (current_warning_mask) {
     if (!(m_warnings_pushed & current_warning_mask)) {
-      push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
+      push_warning_printf(&thd, level, code, ER_THD_NONCONST(thd, code),
                           field_name,
                           thd.get_stmt_da()->current_row_for_condition());
       m_warnings_pushed |= current_warning_mask;
@@ -9730,11 +9730,11 @@ bool Field::set_warning(Sql_condition::enum_severity_level level, uint code,
     if (!(m_warnings_pushed & NO_DEFAULT_FOR_VIEW_FIELD_PUSHED)) {
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_NO_DEFAULT_FOR_VIEW_FIELD,
-          ER_THD(&thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view_db_name, view_name);
+          ER_THD(thd, ER_NO_DEFAULT_FOR_VIEW_FIELD), view_db_name, view_name);
       m_warnings_pushed |= NO_DEFAULT_FOR_VIEW_FIELD_PUSHED;
     }
   } else {
-    push_warning_printf(&thd, level, code, ER_THD_NONCONST(&thd, code),
+    push_warning_printf(&thd, level, code, ER_THD_NONCONST(thd, code),
                         field_name,
                         thd.get_stmt_da()->current_row_for_condition());
   }

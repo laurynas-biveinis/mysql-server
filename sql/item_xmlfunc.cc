@@ -2475,7 +2475,7 @@ static bool parse_xml(String *raw_xml, ParsedXML *parsed_xml_buf) {
              static_cast<ulong>(my_xml_error_pos(&p)) + 1,
              my_xml_error_string(&p));
     push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE,
-                        ER_THD(current_thd, ER_WRONG_VALUE), "XML", buf);
+                        ER_THD(*current_thd, ER_WRONG_VALUE), "XML", buf);
   }
   my_xml_parser_free(&p);
 

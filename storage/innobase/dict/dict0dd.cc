@@ -1420,7 +1420,7 @@ static bool format_validate(THD *thd, const TABLE *form, row_type real_type,
   } else {
     push_warning(thd, Sql_condition::SL_WARNING,
                  ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE,
-                 ER_THD(thd, ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE));
+                 ER_THD(*thd, ER_UNSUPPORT_COMPRESSED_TEMPORARY_TABLE));
   }
 
   /* Check for a valid InnoDB ROW_FORMAT specifier and

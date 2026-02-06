@@ -791,11 +791,11 @@ int ndb_to_mysql_error(const NdbError *ndberr) {
     if (ndberr->status == NdbError::TemporaryError)
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_GET_TEMPORARY_ERRMSG,
-                          ER_THD(current_thd, ER_GET_TEMPORARY_ERRMSG),
+                          ER_THD(*current_thd, ER_GET_TEMPORARY_ERRMSG),
                           ndberr->code, ndberr->message, "NDB");
     else
       push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_GET_ERRMSG,
-                          ER_THD(current_thd, ER_GET_ERRMSG), ndberr->code,
+                          ER_THD(*current_thd, ER_GET_ERRMSG), ndberr->code,
                           ndberr->message, "NDB");
   }
   return error;
@@ -917,7 +917,7 @@ static inline int check_completed_operations_pre_commit(
         thd_ndb->push_ndb_error_warning(nonMaskedError);
         thd_ndb->push_warning(
             ER_EXCEPTIONS_WRITE_ERROR,
-            ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR),
+            ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR),
             "Failed executing extra operations for conflict handling");
         /* Slave will stop replication. */
         return ER_EXCEPTIONS_WRITE_ERROR;
@@ -3516,7 +3516,7 @@ int ha_ndbcluster::log_exclusive_read(const NdbRecord *key_rec,
         m_thd_ndb->trans->getNdbError().message);
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_EXCEPTIONS_WRITE_ERROR,
-                        ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+                        ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
     /*
       By returning -1 the caller (pk_unique_index_read_key) will return
       NULL and error on transaction object will be returned.
@@ -3552,7 +3552,7 @@ int ha_ndbcluster::scan_log_exclusive_read(NdbScanOperation *cursor,
              m_thd_ndb->trans->getNdbError().message);
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_EXCEPTIONS_WRITE_ERROR,
-                        ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+                        ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
     return -1;
   }
 
@@ -5367,7 +5367,7 @@ static int handle_row_conflict(
 
             push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                                 ER_EXCEPTIONS_WRITE_ERROR,
-                                ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR),
+                                ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR),
                                 msg);
 
             return ER_EXCEPTIONS_WRITE_ERROR;
@@ -5379,7 +5379,7 @@ static int handle_row_conflict(
                    table_name, err.code, err.message);
           push_warning_printf(
               current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
-              ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+              ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
           /* Slave will stop replication. */
           return ER_EXCEPTIONS_WRITE_ERROR;
         }
@@ -5411,7 +5411,7 @@ static int handle_row_conflict(
                    handling_type, table_name, err.code, err.message);
           push_warning_printf(
               current_thd, Sql_condition::SL_WARNING, ER_EXCEPTIONS_WRITE_ERROR,
-              ER_THD(current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
+              ER_THD(*current_thd, ER_EXCEPTIONS_WRITE_ERROR), msg);
           /* Slave will stop replication. */
           return ER_EXCEPTIONS_WRITE_ERROR;
         }
@@ -15131,7 +15131,7 @@ static int create_table_set_up_partition_info(partition_info *part_info,
     push_warning_printf(
         current_thd, Sql_condition::SL_WARNING,
         ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT,
-        ER_THD(current_thd, ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT),
+        ER_THD(*current_thd, ER_WARN_DEPRECATED_ENGINE_SYNTAX_NO_REPLACEMENT),
         partition_type_description(part_info->part_type), ndbcluster_hton_name);
 
     /*

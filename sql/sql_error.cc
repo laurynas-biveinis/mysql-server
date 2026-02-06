@@ -471,7 +471,7 @@ void Diagnostics_area::set_eof_status(THD &thd) {
 }
 
 void Diagnostics_area::set_error_status(THD &thd, uint mysql_errno) {
-  set_error_status(mysql_errno, ER_THD_NONCONST(&thd, mysql_errno),
+  set_error_status(mysql_errno, ER_THD_NONCONST(thd, mysql_errno),
                    mysql_errno_to_sqlstate(mysql_errno));
 }
 
@@ -740,7 +740,7 @@ void push_warning_printf(THD *thd, Sql_condition::enum_severity_level severity,
   DBUG_PRINT("enter", ("warning: %u", code));
 
   assert(code != 0);
-  if (format == nullptr) format = ER_THD_NONCONST(thd, code);
+  if (format == nullptr) format = ER_THD_NONCONST(*thd, code);
 
   va_start(args, format);
   vsnprintf(warning, sizeof(warning), format, args);
@@ -769,7 +769,7 @@ void push_warning_vprintf(THD *thd, Sql_condition::enum_severity_level severity,
     if (code >= EE_ERROR_FIRST && code < EE_ERROR_LAST)
       format = get_global_errmsg(code);
     else
-      format = ER_THD_NONCONST(thd, code);
+      format = ER_THD_NONCONST(*thd, code);
   }
 
   vsnprintf(warning, sizeof(warning), format, args);
@@ -781,7 +781,7 @@ void push_deprecated_warn(THD *thd, const char *old_syntax,
   if (thd != nullptr)
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_SYNTAX,
-        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX), old_syntax, new_syntax);
+        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX), old_syntax, new_syntax);
   else
     LogErr(WARNING_LEVEL, ER_DEPRECATED_SYNTAX_WITH_REPLACEMENT, old_syntax,
            new_syntax);
@@ -791,7 +791,7 @@ void push_deprecated_warn_no_replacement(THD *thd, const char *old_syntax) {
   if (thd != nullptr)
     push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(*thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         old_syntax);
   else
     LogErr(WARNING_LEVEL, ER_DEPRECATED_SYNTAX_NO_REPLACEMENT, old_syntax);
@@ -1109,7 +1109,7 @@ void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
     if (option == nullptr)
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_UTF8MB3_COLLATION,
-                          ER_THD(thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
+                          ER_THD(*thd, ER_WARN_DEPRECATED_UTF8MB3_COLLATION),
                           collation->m_coll_name);
     else
       LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_UTF8MB3_COLLATION_OPTION, option,
@@ -1118,7 +1118,7 @@ void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
     if (option == nullptr)
       push_warning_printf(thd, Sql_condition::SL_WARNING,
                           ER_WARN_DEPRECATED_COLLATION,
-                          ER_THD(thd, ER_WARN_DEPRECATED_COLLATION),
+                          ER_THD(*thd, ER_WARN_DEPRECATED_COLLATION),
                           collation->m_coll_name, collation->csname, "utf8mb4");
     else
       LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_COLLATION_OPTION, option,
@@ -1129,7 +1129,7 @@ void warn_on_deprecated_collation(THD *thd, const CHARSET_INFO *collation,
       push_warning_printf(
           thd, Sql_condition::SL_WARNING,
           ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS,
-          ER_THD(thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
+          ER_THD(*thd, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS),
           collation->m_coll_name);
     } else {
       LogErr(WARNING_LEVEL, ER_WARN_DEPRECATED_USER_DEFINED_COLLATIONS_OPTION,
@@ -1179,7 +1179,7 @@ void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
     case MYSQL_TIME_STATUS::DEPRECATION::DP_WRONG_SPACE:
       sys_cs->cset->snprintf(
           sys_cs, warn_buff, sizeof(warn_buff),
-          ER_THD(thd, ER_WARN_DEPRECATED_DATETIME_DELIMITER), delim,
+          ER_THD(*thd, ER_WARN_DEPRECATED_DATETIME_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
           static_cast<int>(thd->get_stmt_da()->current_row_for_condition()),
           status.m_deprecation.m_kind ==
@@ -1192,7 +1192,7 @@ void check_deprecated_datetime_format(THD *thd, const CHARSET_INFO *cs,
     case MYSQL_TIME_STATUS::DEPRECATION::DP_SUPERFLUOUS:
       sys_cs->cset->snprintf(
           sys_cs, warn_buff, sizeof(warn_buff),
-          ER_THD(thd, ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER), delim,
+          ER_THD(*thd, ER_WARN_DEPRECATED_SUPERFLUOUS_DELIMITER), delim,
           status.m_deprecation.m_position, argument.ptr(),
           static_cast<int>(thd->get_stmt_da()->current_row_for_condition()));
       push_warning(thd, Sql_condition::SL_WARNING,

@@ -414,7 +414,7 @@ bool Grant_validator::validate_dynamic_privileges() {
           push_warning_printf(
               &m_thd, Sql_condition::SL_WARNING,
               ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT,
-              ER_THD(&m_thd, ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT),
+              ER_THD(m_thd, ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT),
               s.c_str());
       }
       /*
@@ -2261,8 +2261,8 @@ bool check_access(THD &thd, Access_bitmask want_access, const char *db,
       else
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0), sctx->priv_user().str,
                  sctx->priv_host().str,
-                 (thd.password ? ER_THD(&thd, ER_YES)
-                               : ER_THD(&thd, ER_NO))); /* purecov: tested */
+                 (thd.password ? ER_THD(thd, ER_YES)
+                               : ER_THD(thd, ER_NO))); /* purecov: tested */
     }
     return true; /* purecov: tested */
   }
@@ -2614,12 +2614,12 @@ bool report_missing_user_grant_message(THD &thd, bool user_exists,
                                        const char *object_name, int err_code) {
   if (!user_exists && thd.lex->ignore_unknown_user) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-                        ER_THD(&thd, ER_USER_DOES_NOT_EXIST), user);
+                        ER_THD(thd, ER_USER_DOES_NOT_EXIST), user);
     return false;
   }
   if (user_exists && thd.lex->grant_if_exists) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
-                        ER_THD_NONCONST(&thd, err_code), user, host,
+                        ER_THD_NONCONST(thd, err_code), user, host,
                         object_name);
     return false;
   }
@@ -3168,7 +3168,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
         /* role being revoked is set as mandatory */
         if (thd.lex->grant_if_exists) {
           push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_MANDATORY_ROLE,
-                              ER_THD(&thd, ER_MANDATORY_ROLE), out.c_str());
+                              ER_THD(thd, ER_MANDATORY_ROLE), out.c_str());
         } else {
           my_error(ER_MANDATORY_ROLE, MYF(0), out.c_str());
           commit_and_close_mysql_tables(thd);
@@ -3202,7 +3202,7 @@ bool mysql_revoke_role(THD &thd, const List<LEX_USER> *users,
           if (thd.lex->grant_if_exists) {
             push_warning_printf(
                 &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_AUTHID,
-                ER_THD(&thd, ER_UNKNOWN_AUTHID), role->user.str, role->host.str);
+                ER_THD(thd, ER_UNKNOWN_AUTHID), role->user.str, role->host.str);
             continue;
           } else {
             my_error(ER_UNKNOWN_AUTHID, MYF(0), role->user.str, role->host.str);
@@ -3552,7 +3552,7 @@ bool mysql_grant(THD &thd, const char *db, List<LEX_USER> &list,
             thd.lex->sql_command == SQLCOM_REVOKE) {
           push_warning_printf(
               &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), user->user.str);
+              ER_THD(thd, ER_USER_DOES_NOT_EXIST), user->user.str);
           continue;
         }
       }
@@ -5237,7 +5237,7 @@ bool mysql_revoke_all(THD &thd, List<LEX_USER> &list) {
         if (thd.lex->ignore_unknown_user)
           push_warning_printf(
               &thd, Sql_condition::SL_WARNING, ER_USER_DOES_NOT_EXIST,
-              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), lex_user->user.str);
+              ER_THD(thd, ER_USER_DOES_NOT_EXIST), lex_user->user.str);
         else {
           result = true;
           continue;
@@ -6532,7 +6532,7 @@ bool mysql_alter_or_clear_default_roles(THD &thd, role_enum role_type,
             check_global_access(thd, CREATE_USER_ACL)) {
           my_error(ER_ACCESS_DENIED_ERROR, MYF(0), user->user.str,
                    user->host.str,
-                   (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
+                   (thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
           ret = true;
           break;
         }
@@ -7124,7 +7124,7 @@ bool revoke_dynamic_privilege(const LEX_CSTRING &str_priv,
       push_warning_printf(
           current_thd, Sql_condition::SL_WARNING,
           ER_WARN_DA_PRIVILEGE_NOT_REGISTERED,
-          ER_THD(current_thd, ER_WARN_DA_PRIVILEGE_NOT_REGISTERED),
+          ER_THD(*current_thd, ER_WARN_DA_PRIVILEGE_NOT_REGISTERED),
           str_priv.str);
     }
   } catch (...) {
@@ -7676,7 +7676,7 @@ bool check_valid_definer(THD &thd, LEX_USER *definer) {
       return true;
     } else
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
-                          ER_THD(&thd, ER_NO_SUCH_USER), definer->user.str,
+                          ER_THD(thd, ER_NO_SUCH_USER), definer->user.str,
                           definer->host.str);
   }
   return false;

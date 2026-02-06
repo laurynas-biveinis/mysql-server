@@ -667,7 +667,7 @@ static bool check_routine_already_exists(THD &thd, sp_head *sp,
   already_exists = true;
   if (if_not_exists) {
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_ALREADY_EXISTS,
-                        ER_THD(&thd, ER_SP_ALREADY_EXISTS),
+                        ER_THD(thd, ER_SP_ALREADY_EXISTS),
                         SP_TYPE_STRING(sp->m_type), sp->m_name.str);
     return false;
   }
@@ -2507,7 +2507,7 @@ static bool create_stored_procedure_and_function_string(
       }
       if (is_import_missing(thd, import)) {
         push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_LIBRARY_INVALID,
-                            ER_THD(&thd, ER_LIBRARY_INVALID), name,
+                            ER_THD(thd, ER_LIBRARY_INVALID), name,
                             import.m_db.str, import.m_name.str);
       }
     }

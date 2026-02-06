@@ -118,8 +118,8 @@ bool Foreign_key_spec::validate(THD &thd, const char *table_name,
                         thd.is_dd_system_thread(), true, ref_db.str,
                         ref_db.length, ref_table.str)) {
     my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
-             ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
-                                       ref_db.str, ref_table.str)),
+             ER_THD_NONCONST(thd, dictionary->table_type_error_code(
+                                      ref_db.str, ref_table.str)),
              ref_db.str, ref_table.str);
     return true;
   }
@@ -129,7 +129,7 @@ bool Foreign_key_spec::validate(THD &thd, const char *table_name,
   if (ref_columns.size() != columns.size()) {
     my_error(ER_WRONG_FK_DEF, MYF(0),
              (has_explicit_name ? name.str : "foreign key without name"),
-             ER_THD(&thd, ER_KEY_REF_DO_NOT_MATCH_TABLE_REF));
+             ER_THD(thd, ER_KEY_REF_DO_NOT_MATCH_TABLE_REF));
     return true;
   }
   for (const Key_part_spec *column : columns) {

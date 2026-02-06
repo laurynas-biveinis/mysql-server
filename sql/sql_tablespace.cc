@@ -320,7 +320,7 @@ bool get_stmt_hton(THD &thd, const LEX_CSTRING &engine, const char *object_name,
     if (engine.str != nullptr) {
       push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WARN_USING_OTHER_HANDLER,
-                          ER_THD(&thd, ER_WARN_USING_OTHER_HANDLER),
+                          ER_THD(thd, ER_WARN_USING_OTHER_HANDLER),
                           ha_resolve_storage_engine_name(hton), object_name);
     }
   }
@@ -360,7 +360,7 @@ bool get_dd_hton(THD &thd, const dd::String_type &dd_engine,
   if (stmt_engine.str != nullptr) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                        ER_THD(&thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
+                        ER_THD(thd, ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT),
                         "ENGINE tablespace option");
   }
 
@@ -852,7 +852,7 @@ static bool set_table_encryption_type(THD &thd, const dd::Tablespace &ts,
     if (is_request_to_encrypt == false)
       push_warning(&thd, Sql_condition::SL_WARNING,
                    WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                   ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                   ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
   }
 
   // Update encryption as 'Y/N' for all tables in this tablespace.

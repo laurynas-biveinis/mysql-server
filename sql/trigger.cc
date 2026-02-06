@@ -84,11 +84,11 @@ class Deprecated_trigger_syntax_handler : public Internal_error_handler {
       if (thd.lex->spname) m_trigger_name = &thd.lex->spname->m_name;
       if (m_trigger_name)
         snprintf(m_message, sizeof(m_message),
-                 ER_THD(&thd, ER_ERROR_IN_TRIGGER_BODY), m_trigger_name->str,
+                 ER_THD(thd, ER_ERROR_IN_TRIGGER_BODY), m_trigger_name->str,
                  message);
       else
         snprintf(m_message, sizeof(m_message),
-                 ER_THD(&thd, ER_ERROR_IN_UNKNOWN_TRIGGER_BODY), message);
+                 ER_THD(thd, ER_ERROR_IN_UNKNOWN_TRIGGER_BODY), message);
       return true;
     }
     return false;
@@ -690,7 +690,7 @@ void Trigger::print_upgrade_warning(THD &thd) {
 
   push_warning_printf(
       &thd, Sql_condition::SL_WARNING, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED,
-      ER_THD(&thd, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED), get_db_name().str,
+      ER_THD(thd, ER_WARN_TRIGGER_DOESNT_HAVE_CREATED), get_db_name().str,
       get_subject_table_name().str, get_trigger_name().str);
 }
 

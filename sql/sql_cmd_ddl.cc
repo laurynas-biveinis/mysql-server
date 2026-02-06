@@ -218,7 +218,7 @@ bool Sql_cmd_drop_library::execute(THD &thd) {
           return true;
         }
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SP_DOES_NOT_EXIST,
-                            ER_THD(&thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
+                            ER_THD(thd, ER_SP_DOES_NOT_EXIST), "LIBRARY",
                             m_name->m_qname.str);
         my_ok(thd);
         return false;

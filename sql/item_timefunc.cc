@@ -525,7 +525,7 @@ err:
   strmake(buff, val_begin, min<size_t>(length, sizeof(buff) - 1));
   push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                       ER_WRONG_VALUE_FOR_TYPE,
-                      ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE),
+                      ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                       date_time_type, buff, "str_to_date");
   return true;
 }
@@ -1864,7 +1864,7 @@ longlong Item_typecast_year::val_int() {
       if (error != 0) {
         const ErrConvString err(string_value);
         push_warning_printf(current_thd, Sql_condition::SL_WARNING,
-                            ER_WRONG_VALUE, ER_THD(current_thd, ER_WRONG_VALUE),
+                            ER_WRONG_VALUE, ER_THD(*current_thd, ER_WRONG_VALUE),
                             "YEAR", err.ptr());
         null_value = true;
         return 0;
@@ -1873,7 +1873,7 @@ longlong Item_typecast_year::val_int() {
         const ErrConvString err(string_value);
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-            ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
+            ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
       }
     }
     // Only for string values we replace 0 with 2000
@@ -1888,7 +1888,7 @@ longlong Item_typecast_year::val_int() {
     const ErrConvString err(value);
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
+        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "YEAR", err.ptr());
     null_value = true;
     return 0;
   }
@@ -4001,7 +4001,7 @@ bool Item_func_str_to_date::eval_datetime(Datetime_val *dt,
     strmake(buff, val->ptr(), min<size_t>(val->length(), sizeof(buff) - 1));
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_WRONG_VALUE_FOR_TYPE,
-                        ER_THD(current_thd, ER_WRONG_VALUE_FOR_TYPE),
+                        ER_THD(*current_thd, ER_WRONG_VALUE_FOR_TYPE),
                         "datetime", buff, "str_to_date");
     goto null_date;
   }

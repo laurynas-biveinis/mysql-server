@@ -1233,7 +1233,7 @@ error:
     */
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
-        ER_THD(thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
+        ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
 
     return false;
   }
@@ -1706,7 +1706,7 @@ bool set_and_validate_user_attributes(
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0),
                  thd.security_context()->priv_user().str,
                  thd.security_context()->priv_host().str,
-                 thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO));
+                 thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
         plugin_unlock(nullptr, plugin);
         return (true);
       }
@@ -1738,7 +1738,7 @@ bool set_and_validate_user_attributes(
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING,
             ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID,
-            ER_THD(&thd, ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID),
+            ER_THD(thd, ER_WARNING_PASSWORD_HISTORY_CLAUSES_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
       /* reset back the password history clauses for that user */
       Str->alter_status.password_history_length = 0;
@@ -1896,7 +1896,7 @@ bool set_and_validate_user_attributes(
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING,
             ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID,
-            ER_THD(&thd, ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID),
+            ER_THD(thd, ER_WARNING_RETAIN_CURRENT_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
         what_to_set.m_user_attributes &=
             ~acl_table::USER_ATTRIBUTE_RETAIN_PASSWORD;
@@ -1906,7 +1906,7 @@ bool set_and_validate_user_attributes(
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING,
             ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID,
-            ER_THD(&thd, ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID),
+            ER_THD(thd, ER_WARNING_DISCARD_OLD_PASSWORD_CLAUSE_VOID),
             Str->user.str, Str->host.str, plugin_decl(plugin)->name);
         what_to_set.m_user_attributes &=
             ~acl_table::USER_ATTRIBUTE_DISCARD_PASSWORD;
@@ -2746,7 +2746,7 @@ static bool stop_if_orphaned_definer(THD &thd, const LEX_USER *user_name,
   } else {
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_USER_REFERENCED_AS_DEFINER,
-                        ER_THD(&thd, ER_USER_REFERENCED_AS_DEFINER),
+                        ER_THD(thd, ER_USER_REFERENCED_AS_DEFINER),
                         wrong_user.c_ptr_safe(), object_type.c_str());
     return false;
   }
@@ -2915,7 +2915,7 @@ bool mysql_create_user(THD &thd, List<LEX_USER> &list, bool if_not_exists,
                    nullptr);  // a specific warning issued
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_ALREADY_EXISTS,
-              ER_THD(&thd, ER_USER_ALREADY_EXISTS), warn_user.c_ptr_safe());
+              ER_THD(thd, ER_USER_ALREADY_EXISTS), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_name);
           } catch (...) {
@@ -3208,7 +3208,7 @@ bool mysql_drop_user(THD &thd, List<LEX_USER> &list, bool if_exists,
                    nullptr);  // a specific error message
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
         } else {
           log_user(thd, &wrong_users, user_name, wrong_users.length() > 0,
                    "User account does not exist");
@@ -3615,7 +3615,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
                    nullptr);  // a specific error
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(tmp_user_from);
           } catch (...) {
@@ -3646,7 +3646,7 @@ bool mysql_alter_user(THD &thd, List<LEX_USER> &list, bool if_exists) {
                    nullptr);  // a specific error
           push_warning_printf(
               &thd, Sql_condition::SL_NOTE, ER_USER_DOES_NOT_EXIST,
-              ER_THD(&thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
+              ER_THD(thd, ER_USER_DOES_NOT_EXIST), warn_user.c_ptr_safe());
           try {
             extra_users.insert(user_from);
           } catch (...) {

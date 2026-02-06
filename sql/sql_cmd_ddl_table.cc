@@ -361,7 +361,7 @@ bool Sql_cmd_create_table::execute(THD &thd) {
     if (create_table->table || create_table->is_view()) {
       if (create_info.options & HA_LEX_CREATE_IF_NOT_EXISTS) {
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                            ER_THD(&thd, ER_TABLE_EXISTS_ERROR),
+                            ER_THD(thd, ER_TABLE_EXISTS_ERROR),
                             create_info.alias);
         my_ok(thd);
         return false;

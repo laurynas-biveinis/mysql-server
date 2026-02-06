@@ -185,7 +185,7 @@ void PT_hint::print_warn(THD &thd, uint err_code,
     String qb_name_str;
     append_identifier(&thd, &qb_name_str, qb_name_arg->str, qb_name_arg->length);
     push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
-                        ER_THD(&thd, ER_WARN_UNKNOWN_QB_NAME),
+                        ER_THD(thd, ER_WARN_UNKNOWN_QB_NAME),
                         qb_name_str.c_ptr_safe(), str.c_ptr_safe());
     return;
   }
@@ -219,7 +219,7 @@ void PT_hint::print_warn(THD &thd, uint err_code,
   str.append(')');
 
   push_warning_printf(&thd, Sql_condition::SL_WARNING, err_code,
-                      ER_THD_NONCONST(&thd, err_code), str.c_ptr_safe());
+                      ER_THD_NONCONST(thd, err_code), str.c_ptr_safe());
 }
 
 bool PT_qb_level_hint::do_contextualize(Parse_context *pc) {
@@ -524,7 +524,7 @@ bool PT_hint_max_execution_time::do_contextualize(Parse_context *pc) {
   {
     push_warning(pc->thd, Sql_condition::SL_WARNING,
                  ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME,
-                 ER_THD(pc->thd, ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME));
+                 ER_THD(*pc->thd, ER_WARN_UNSUPPORTED_MAX_EXECUTION_TIME));
     return false;
   }
 
@@ -558,7 +558,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
         pc->thd, Sql_condition::SL_WARNING, ER_UNRESOLVED_HINT_NAME,
-        ER_THD(pc->thd, ER_UNRESOLVED_HINT_NAME), str.c_ptr_safe(), "SET_VAR");
+        ER_THD(*pc->thd, ER_UNRESOLVED_HINT_NAME), str.c_ptr_safe(), "SET_VAR");
     return false;
   }
 
@@ -569,7 +569,7 @@ bool PT_hint_sys_var::do_contextualize(Parse_context *pc) {
     str.append(STRING_WITH_LEN("'"));
     push_warning_printf(
         pc->thd, Sql_condition::SL_WARNING, ER_NOT_HINT_UPDATABLE_VARIABLE,
-        ER_THD(pc->thd, ER_NOT_HINT_UPDATABLE_VARIABLE), str.c_ptr_safe());
+        ER_THD(*pc->thd, ER_NOT_HINT_UPDATABLE_VARIABLE), str.c_ptr_safe());
     return false;
   }
 

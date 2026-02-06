@@ -1614,7 +1614,7 @@ bool mysql_stmt_precheck(THD &thd, const COM_DATA *com_data,
         /* Error will be sent in execute call */
         (*stmt)->m_arena.set_state(Query_arena::STMT_ERROR);
         (*stmt)->m_last_errno = ER_WRONG_ARGUMENTS;
-        sprintf((*stmt)->m_last_error, ER_THD(&thd, ER_WRONG_ARGUMENTS),
+        sprintf((*stmt)->m_last_error, ER_THD(thd, ER_WRONG_ARGUMENTS),
                 "mysql_stmt_precheck");
         goto silent_error;
       }

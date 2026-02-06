@@ -244,7 +244,7 @@ View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
 
   if (!view->view_client_cs_name.str || !view->view_connection_cl_name.str) {
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_VIEW_NO_CREATION_CTX,
-                        ER_THD(&thd, ER_VIEW_NO_CREATION_CTX), view->db,
+                        ER_THD(thd, ER_VIEW_NO_CREATION_CTX), view->db,
                         view->table_name);
 
     ctx->m_client_cs = system_charset_info;
@@ -272,7 +272,7 @@ View_creation_ctx *View_creation_ctx::create(THD &thd, Table_ref *view) {
 
     push_warning_printf(
         &thd, Sql_condition::SL_NOTE, ER_VIEW_INVALID_CREATION_CTX,
-        ER_THD(&thd, ER_VIEW_INVALID_CREATION_CTX), view->db, view->table_name);
+        ER_THD(thd, ER_VIEW_INVALID_CREATION_CTX), view->db, view->table_name);
   }
 
   return ctx;
@@ -1334,7 +1334,7 @@ static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
-                        ER_THD(&thd, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD),
+                        ER_THD(thd, ER_TABLE_INCOMPATIBLE_DECIMAL_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
     share->crashed = true;  // Marker for CHECK TABLE
@@ -1345,7 +1345,7 @@ static int make_field_from_frm(THD &thd, TABLE_SHARE *share,
            frm_context->fieldnames.type_names[field_idx], share->table_name.str,
            share->table_name.str);
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CRASHED_ON_USAGE,
-                        ER_THD(&thd, ER_TABLE_INCOMPATIBLE_YEAR_FIELD),
+                        ER_THD(thd, ER_TABLE_INCOMPATIBLE_YEAR_FIELD),
                         frm_context->fieldnames.type_names[field_idx],
                         share->table_name.str, share->table_name.str);
     share->crashed = true;
@@ -3857,14 +3857,14 @@ bool Table_check_intact::check(THD &thd [[maybe_unused]], TABLE *table,
     /* previous MySQL version */
     if (MYSQL_VERSION_ID > table->s->mysql_version) {
       report_error(ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2,
-                   ER_THD(&thd, ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2),
+                   ER_THD(thd, ER_COL_COUNT_DOESNT_MATCH_PLEASE_UPDATE_V2),
                    table->s->db.str, table->alias, table_def->count,
                    table->s->fields, static_cast<int>(table->s->mysql_version),
                    MYSQL_VERSION_ID);
       return true;
     } else if (MYSQL_VERSION_ID == table->s->mysql_version) {
       report_error(ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2,
-                   ER_THD(&thd, ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2),
+                   ER_THD(thd, ER_COL_COUNT_DOESNT_MATCH_CORRUPTED_V2),
                    table->s->db.str, table->s->table_name.str, table_def->count,
                    table->s->fields);
       return true;
@@ -4984,7 +4984,7 @@ bool Table_ref::prepare_view_security_context(THD &thd) {
       if ((thd.lex->sql_command == SQLCOM_SHOW_CREATE) ||
           (thd.lex->sql_command == SQLCOM_SHOW_FIELDS)) {
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_NO_SUCH_USER,
-                            ER_THD(&thd, ER_NO_SUCH_USER), definer.user.str,
+                            ER_THD(thd, ER_NO_SUCH_USER), definer.user.str,
                             definer.host.str);
       } else {
         if (thd.security_context()->check_access(SUPER_ACL)) {
@@ -5000,7 +5000,7 @@ bool Table_ref::prepare_view_security_context(THD &thd) {
                 ER_ACCESS_DENIED_ERROR, MYF(0),
                 thd.security_context()->priv_user().str,
                 thd.security_context()->priv_host().str,
-                (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
+                (thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
         }
         return true;
       }
@@ -7809,7 +7809,7 @@ static void warn_user_trimmed(THD &thd, LEX_STRING *user_arg,
   append_query_string(&thd, system_charset_info, &host, &account);
   account.append(static_cast<char>(0));
   push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_WARN_ACCOUNT_TRIMMED,
-                      ER_THD(&thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
+                      ER_THD(thd, ER_WARN_ACCOUNT_TRIMMED), account.ptr(),
                       account.ptr());
 }
 
@@ -7837,7 +7837,7 @@ LEX_USER *LEX_USER::init(LEX_USER *ret, THD &thd, LEX_STRING *user_arg,
   ret->user.length = user_arg->length;
   ret->host.str = host_arg ? host_arg->str : "%";
   ret->host.length = host_arg ? host_arg->length : 1;
-  if (check_string_char_length(ret->user, ER_THD(&thd, ER_USERNAME),
+  if (check_string_char_length(ret->user, ER_THD(thd, ER_USERNAME),
                                USERNAME_CHAR_LENGTH, system_charset_info,
                                false) ||
       (host_arg && check_host_name(ret->host)))

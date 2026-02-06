@@ -1300,7 +1300,7 @@ bool Explain_join::shallow_explain() {
         temporary table and a filesort.
       */
       push_warning(explain_thd, Sql_condition::SL_NOTE, ER_WINDOW_EXPLAIN_JSON,
-                   ER_THD(explain_thd, ER_WINDOW_EXPLAIN_JSON));
+                   ER_THD(*explain_thd, ER_WINDOW_EXPLAIN_JSON));
     }
     windowing->m_windows = &query_block->m_windows;
     if (join->windowing_cost > 0)
@@ -2516,7 +2516,7 @@ bool Sql_cmd_explain_other_thread::execute(THD &thd) {
         my_error(ER_ACCESS_DENIED_ERROR, MYF(0),
                  thd.security_context()->priv_user().str,
                  thd.security_context()->priv_host().str,
-                 (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
+                 (thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
         goto err;
       }
     } else {

@@ -505,7 +505,7 @@ static bool tina_is_supported_system_table(const char *db,
   auto &thd = *current_thd;
   if (thd.lex->sql_command == SQLCOM_CREATE_TABLE) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
-                        ER_THD(&thd, ER_UNSUPPORTED_ENGINE), "CSV", db,
+                        ER_THD(thd, ER_UNSUPPORTED_ENGINE), "CSV", db,
                         table_name);
     return true;
   }

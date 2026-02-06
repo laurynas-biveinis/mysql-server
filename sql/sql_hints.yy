@@ -249,7 +249,7 @@ max_execution_time_hint:
             longlong n;
             if (parse_int(&n, $3.str, $3.length) || n > UINT_MAX32)
             {
-              scanner->syntax_warning(ER_THD(thd,
+              scanner->syntax_warning(ER_THD(*thd,
                                              ER_WARN_BAD_MAX_EXECUTION_TIME));
               $$= nullptr;
             }
@@ -658,7 +658,7 @@ set_var_num_item:
             longlong n;
             if (parse_int(&n, $1.str, $1.length))
             {
-              scanner->syntax_warning(ER_THD(thd, ER_WRONG_SIZE_NUMBER));
+              scanner->syntax_warning(ER_THD(*thd, ER_WRONG_SIZE_NUMBER));
               $$= nullptr;
             }
             else
@@ -677,7 +677,7 @@ set_var_num_item:
             longlong n;
             if (parse_int(&n, $1.str, $1.length - 1))
             {
-              scanner->syntax_warning(ER_THD(thd, ER_WRONG_SIZE_NUMBER));
+              scanner->syntax_warning(ER_THD(*thd, ER_WRONG_SIZE_NUMBER));
               $$= nullptr;
             }
             else
@@ -693,7 +693,7 @@ set_var_num_item:
               }
               if (1.0L * n * multiplier > LLONG_MAX_DOUBLE)
               {
-                scanner->syntax_warning(ER_THD(thd, ER_WRONG_SIZE_NUMBER));
+                scanner->syntax_warning(ER_THD(*thd, ER_WRONG_SIZE_NUMBER));
                 $$= nullptr;
               }
               else

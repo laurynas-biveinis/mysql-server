@@ -230,7 +230,7 @@ static int err2mysql(int error) {
   {
     char errbuf[MYSQL_ERRMSG_SIZE];
     push_warning_printf(current_thd, Sql_condition::SL_WARNING, ER_GET_ERRNO,
-                        ER_THD(current_thd, ER_GET_ERRNO), error,
+                        ER_THD(*current_thd, ER_GET_ERRNO), error,
                         my_strerror(errbuf, MYSQL_ERRMSG_SIZE, error));
   }
   return HA_ERR_INTERNAL_ERROR;

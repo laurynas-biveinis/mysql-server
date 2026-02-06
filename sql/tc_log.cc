@@ -228,7 +228,7 @@ int set_prepared_in_tc_one_ht(THD &thd, handlerton *ht) {
     return ht->set_prepared_in_tc(ht, thd);
   } else {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_ILLEGAL_HA,
-                        ER_THD(&thd, ER_ILLEGAL_HA),
+                        ER_THD(thd, ER_ILLEGAL_HA),
                         ha_resolve_storage_engine_name(ht));
   }
   return 0;

@@ -1402,10 +1402,10 @@ static void warn_if_dir_in_part_elem(THD &thd, partition_element *part_elem) {
   if (thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
     if (part_elem->data_file_name)
       push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(&thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+                          ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (part_elem->index_file_name)
       push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(&thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+                          ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
     part_elem->data_file_name = part_elem->index_file_name = nullptr;
   }
 }
@@ -1657,7 +1657,7 @@ void partition_info::print_no_partition_found(THD &thd, TABLE *table_arg) {
 
   if (check_single_table_access(thd, SELECT_ACL, &table_list, true)) {
     my_message(ER_NO_PARTITION_FOR_GIVEN_VALUE,
-               ER_THD(&thd, ER_NO_PARTITION_FOR_GIVEN_VALUE_SILENT), MYF(0));
+               ER_THD(thd, ER_NO_PARTITION_FOR_GIVEN_VALUE_SILENT), MYF(0));
   } else {
     if (column_list)
       buf_ptr = "from column_list";

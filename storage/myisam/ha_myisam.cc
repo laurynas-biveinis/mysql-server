@@ -689,7 +689,7 @@ static bool myisam_is_supported_system_table(const char *db,
   */
   if (thd.lex->sql_command == SQLCOM_CREATE_TABLE) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNSUPPORTED_ENGINE,
-                        ER_THD(&thd, ER_UNSUPPORTED_ENGINE), "MyISAM", db,
+                        ER_THD(thd, ER_UNSUPPORTED_ENGINE), "MyISAM", db,
                         table_name);
     return true;
   }
@@ -1024,7 +1024,7 @@ int ha_myisam::repair(THD *thd, MI_CHECK &param, bool do_optimize) {
   if (!has_old_locks &&
       mi_lock_database(file, table->s->tmp_table ? F_EXTRA_LCK : F_WRLCK)) {
     char errbuf[MYSYS_STRERROR_SIZE];
-    mi_check_print_error(&param, ER_THD(thd, ER_CANT_LOCK), my_errno(),
+    mi_check_print_error(&param, ER_THD(*thd, ER_CANT_LOCK), my_errno(),
                          my_strerror(errbuf, sizeof(errbuf), my_errno()));
     return HA_ADMIN_FAILED;
   }
@@ -1785,11 +1785,11 @@ int ha_myisam::create(const char *name, TABLE *table_arg,
     if (ha_create_info->data_file_name)
       push_warning_printf(
           table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-          ER_THD(table_arg->in_use, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+          ER_THD(*table_arg->in_use, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (ha_create_info->index_file_name)
       push_warning_printf(
           table_arg->in_use, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-          ER_THD(table_arg->in_use, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+          ER_THD(*table_arg->in_use, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
   }
 
   if (ha_create_info->options & HA_LEX_CREATE_TMP_TABLE)

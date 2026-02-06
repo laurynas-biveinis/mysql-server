@@ -508,7 +508,7 @@ static inline bool check_and_apply_resource_grp(
     else
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_INVALID_THREAD_ID,
-                          ER_THD(current_thd, ER_INVALID_THREAD_ID), thread_id);
+                          ER_THD(*current_thd, ER_INVALID_THREAD_ID), thread_id);
     return true;
   }
 
@@ -526,7 +526,7 @@ static inline bool check_and_apply_resource_grp(
     else
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Resource group type & thread type doesn't match");
     return true;
@@ -536,7 +536,7 @@ static inline bool check_and_apply_resource_grp(
       resource_group->controller()->priority() != 0)
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_ATTRIBUTE_IGNORED,
-                        ER_THD(current_thd, ER_ATTRIBUTE_IGNORED),
+                        ER_THD(*current_thd, ER_ATTRIBUTE_IGNORED),
                         "thread_priority", "using default value");
 
   // Check if resource group is already bound to this thread.
@@ -553,7 +553,7 @@ static inline bool check_and_apply_resource_grp(
       thd->clear_error();
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Unable to acquire MDL lock.");
     }
@@ -573,7 +573,7 @@ static inline bool check_and_apply_resource_grp(
     else
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_RESOURCE_GROUP_BIND_FAILED,
-                          ER_THD(current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                          ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Failed to apply thread controls.");
     res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);

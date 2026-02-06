@@ -139,7 +139,7 @@ bool check_stack_overrun(const THD &thd, long margin, unsigned char *buf) {
     char *ebuff = new (std::nothrow) char[MYSQL_ERRMSG_SIZE];
     if (ebuff) {
       snprintf(ebuff, MYSQL_ERRMSG_SIZE,
-               ER_THD(&thd, ER_STACK_OVERRUN_NEED_MORE), stack_used,
+               ER_THD(thd, ER_STACK_OVERRUN_NEED_MORE), stack_used,
                my_thread_stack_size, margin);
       my_message(ER_STACK_OVERRUN_NEED_MORE, ebuff, MYF(ME_FATALERROR));
       delete[] ebuff;

@@ -287,7 +287,7 @@ bool Sql_cmd_load_table::check_bulk_load_parameters(THD &thd) {
       !field_term->is_ascii() || !line_term->is_ascii()) {
     push_warning(&thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
-                 ER_THD(&thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
+                 ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
   return false;
 }
@@ -683,7 +683,7 @@ bool Sql_cmd_load_table::execute_bulk(THD &thd) {
   success = true;
   char ok_message[512];
   snprintf(
-      ok_message, sizeof(ok_message), ER_THD(&thd, ER_LOAD_INFO),
+      ok_message, sizeof(ok_message), ER_THD(thd, ER_LOAD_INFO),
       static_cast<long>(affected_rows), 0L, 0L,
       static_cast<long>(thd.get_stmt_da()->current_statement_cond_count()));
 
@@ -871,7 +871,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
       !m_exchange.line.line_start->is_ascii()) {
     push_warning(&thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
-                 ER_THD(&thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
+                 ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
 
   if (open_and_lock_tables(thd, table_list, 0)) return true;
@@ -1282,7 +1282,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
     goto err;
   }
 
-  snprintf(name, sizeof(name), ER_THD(&thd, ER_LOAD_INFO),
+  snprintf(name, sizeof(name), ER_THD(thd, ER_LOAD_INFO),
            (long)info.stats.records, (long)info.stats.deleted,
            (long)(info.stats.records - info.stats.copied),
            (long)thd.get_stmt_da()->current_statement_cond_count());
@@ -1463,7 +1463,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
         thd.num_truncated_fields++; /* Not enough fields */
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_TOO_FEW_RECORDS,
-                            ER_THD(&thd, ER_WARN_TOO_FEW_RECORDS),
+                            ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                             thd.get_stmt_da()->current_row_for_condition());
         if (thd.is_error()) return true;
         if (field->type() == FIELD_TYPE_TIMESTAMP && !field->is_nullable()) {
@@ -1487,7 +1487,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
       thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
-                          ER_THD(&thd, ER_WARN_TOO_MANY_RECORDS),
+                          ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
     }
 
@@ -1533,7 +1533,7 @@ bool Sql_cmd_load_table::read_fixed_length(THD &thd, COPY_INFO &info,
       thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
-                          ER_THD(&thd, ER_WARN_TOO_MANY_RECORDS),
+                          ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
     }
     thd.get_stmt_da()->inc_current_row_for_condition();
@@ -1710,7 +1710,7 @@ bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
           thd.num_truncated_fields++;
           push_warning_printf(&thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
-                              ER_THD(&thd, ER_WARN_TOO_FEW_RECORDS),
+                              ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                               thd.get_stmt_da()->current_row_for_condition());
           if (thd.is_error()) return true;
         } else if (item->type() == Item::STRING_ITEM) {
@@ -1782,7 +1782,7 @@ bool Sql_cmd_load_table::read_sep_field(THD &thd, COPY_INFO &info,
       thd.num_truncated_fields++; /* Too long row */
       push_warning_printf(&thd, Sql_condition::SL_WARNING,
                           ER_WARN_TOO_MANY_RECORDS,
-                          ER_THD(&thd, ER_WARN_TOO_MANY_RECORDS),
+                          ER_THD(thd, ER_WARN_TOO_MANY_RECORDS),
                           thd.get_stmt_da()->current_row_for_condition());
       if (thd.killed) return true;
     }
@@ -1923,7 +1923,7 @@ bool Sql_cmd_load_table::read_xml_field(THD &thd, COPY_INFO &info,
           thd.num_truncated_fields++;
           push_warning_printf(&thd, Sql_condition::SL_WARNING,
                               ER_WARN_TOO_FEW_RECORDS,
-                              ER_THD(&thd, ER_WARN_TOO_FEW_RECORDS),
+                              ER_THD(thd, ER_WARN_TOO_FEW_RECORDS),
                               thd.get_stmt_da()->current_row_for_condition());
           if (thd.is_error()) return true;
         } else {

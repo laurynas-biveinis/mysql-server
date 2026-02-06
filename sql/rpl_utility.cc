@@ -489,8 +489,8 @@ bool table_def::compatible_with(THD &thd, Relay_log_info *rli, TABLE *table,
                          table->s->db.str, table->s->table_name.str));
     rli->report(
         ERROR_LEVEL, ER_SERVER_NO_SYSTEM_TABLE_ACCESS,
-        ER_THD(&thd, ER_SERVER_NO_SYSTEM_TABLE_ACCESS),
-        ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
+        ER_THD(thd, ER_SERVER_NO_SYSTEM_TABLE_ACCESS),
+        ER_THD_NONCONST(thd, dictionary->table_type_error_code(
                                   table->s->db.str, table->s->table_name.str)),
         table->s->db.str, table->s->table_name.str);
     return false;
@@ -498,7 +498,7 @@ bool table_def::compatible_with(THD &thd, Relay_log_info *rli, TABLE *table,
 
   if (compute_source_table_gipk_info(thd, table)) {
     rli->report(ERROR_LEVEL, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK,
-                ER_THD(&thd, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK),
+                ER_THD(thd, ER_REPLICATION_INCOMPATIBLE_TABLE_WITH_GIPK),
                 static_cast<int>(size()),
                 decimal_numeric_version_to_string(
                     thd.variables.immediate_server_version)
@@ -622,7 +622,7 @@ bool table_def::compatible_with(THD &thd, Relay_log_info *rli, TABLE *table,
 
       if (report_level != INFORMATION_LEVEL)
         rli->report(report_level, ER_SERVER_REPLICA_CONVERSION_FAILED,
-                    ER_THD(&thd, ER_SERVER_REPLICA_CONVERSION_FAILED),
+                    ER_THD(thd, ER_SERVER_REPLICA_CONVERSION_FAILED),
                     (static_cast<int>(col)) + 1, db_name, tbl_name,
                     source_type.c_ptr_safe(), target_type.c_ptr_safe());
       return false;
@@ -797,7 +797,7 @@ err:
 
     if (report_level != INFORMATION_LEVEL)
       rli->report(report_level, ER_REPLICA_CANT_CREATE_CONVERSION,
-                  ER_THD(&thd, ER_REPLICA_CANT_CREATE_CONVERSION),
+                  ER_THD(thd, ER_REPLICA_CANT_CREATE_CONVERSION),
                   target_table->s->db.str, target_table->s->table_name.str);
   }
   return conv_table;

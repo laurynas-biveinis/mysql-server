@@ -1000,7 +1000,7 @@ static bool fix_fields_part_func(THD &thd, Item *func_expr, TABLE *table,
     } else
       push_warning(&thd, Sql_condition::SL_WARNING,
                    ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR,
-                   ER_THD(&thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
+                   ER_THD(thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
   }
 
   if ((!is_sub_part) && (error = check_signed_flag(part_info))) goto end;

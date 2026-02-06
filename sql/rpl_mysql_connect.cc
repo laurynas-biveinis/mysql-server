@@ -41,7 +41,7 @@ Mysql_connection::Mysql_connection(THD *thd, Master_info *mi, std::string host,
       m_is_io_thread(is_io_thread) {
   if (!(m_conn = mysql_init(nullptr))) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
+               ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
     return;
   }
   m_init = true;

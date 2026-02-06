@@ -1648,7 +1648,7 @@ static void login_failed_error(THD &thd, MPVIO_EXT *mpvio, int passwd_used) {
   } else {
     my_error(ER_ACCESS_DENIED_ERROR, MYF(0), mpvio->auth_info.user_name,
              mpvio->auth_info.host_or_ip,
-             passwd_used ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO));
+             passwd_used ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO));
     query_logger.general_log_print(
         &thd, COM_CONNECT, ER_DEFAULT(ER_ACCESS_DENIED_ERROR),
         mpvio->auth_info.user_name, mpvio->auth_info.host_or_ip,

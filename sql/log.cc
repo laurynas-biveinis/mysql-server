@@ -2167,7 +2167,7 @@ static bool reopen_error_log(const char *filename, uint log_type) {
       push_warning_printf(
           current_thd, Sql_condition::SL_WARNING,
           ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED,
-          ER_THD(current_thd, ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED),
+          ER_THD(*current_thd, ER_DA_ERROR_LOG_COMPONENT_FLUSH_FAILED),
           -component_failures);
 
     // Log failure to error-log.

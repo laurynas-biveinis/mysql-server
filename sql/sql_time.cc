@@ -862,17 +862,17 @@ bool make_truncated_value_warning(THD &thd,
   if (field_name)
     cs->cset->snprintf(
         cs, warn_buff, sizeof(warn_buff),
-        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), type_str, val.ptr(),
+        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD), type_str, val.ptr(),
         field_name,
         static_cast<long>(thd.get_stmt_da()->current_row_for_condition()));
   else {
     if (time_type > MYSQL_TIMESTAMP_ERROR)
       cs->cset->snprintf(cs, warn_buff, sizeof(warn_buff),
-                         ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), type_str,
+                         ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), type_str,
                          val.ptr());
     else
       cs->cset->snprintf(cs, warn_buff, sizeof(warn_buff),
-                         ER_THD(&thd, ER_WRONG_VALUE), type_str, val.ptr());
+                         ER_THD(thd, ER_WRONG_VALUE), type_str, val.ptr());
   }
   push_warning(&thd, level, ER_TRUNCATED_WRONG_VALUE, warn_buff);
 
@@ -903,7 +903,7 @@ void propagate_datetime_overflow_helper(THD &thd, int *warnings) {
   if (warnings && (*warnings & MYSQL_TIME_WARN_DATETIME_OVERFLOW) != 0) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_DATETIME_FUNCTION_OVERFLOW,
-                        ER_THD(&thd, ER_DATETIME_FUNCTION_OVERFLOW), "datetime");
+                        ER_THD(thd, ER_DATETIME_FUNCTION_OVERFLOW), "datetime");
     *warnings &= ~(MYSQL_TIME_WARN_DATETIME_OVERFLOW);
   }
 }

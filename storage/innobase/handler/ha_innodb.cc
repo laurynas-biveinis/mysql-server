@@ -20786,7 +20786,7 @@ debug_set:
     if (buffer_pool_size > UINT_MAX32) {
       push_warning_printf(
           thd, Sql_condition::SL_WARNING, ER_WRONG_VALUE_FOR_VAR,
-          ER_THD(thd, ER_WRONG_VALUE_FOR_VAR), "innodb_buffer_pool_size",
+          ER_THD(*thd, ER_WRONG_VALUE_FOR_VAR), "innodb_buffer_pool_size",
           std::to_string(buffer_pool_size).c_str());
       return false;
     }
@@ -20809,7 +20809,7 @@ debug_set:
     if (buffer_pool_size != static_cast<longlong>(aligned_buffer_pool_size)) {
       push_warning_printf(
           thd, Sql_condition::SL_WARNING, ER_TRUNCATED_WRONG_VALUE,
-          ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), "innodb_buffer_pool_size",
+          ER_THD(*thd, ER_TRUNCATED_WRONG_VALUE), "innodb_buffer_pool_size",
           std::to_string(buffer_pool_size).c_str());
     }
   }
@@ -20836,7 +20836,7 @@ static void innodb_extend_and_initialize_update(THD *thd, SYS_VAR *,
 #else  /* UNIV_LINUX */
   push_warning_printf(thd, Sql_condition::SL_WARNING,
                       ER_WARN_VAR_VALUE_CHANGE_NOT_SUPPORTED,
-                      ER_THD(thd, ER_WARN_VAR_VALUE_CHANGE_NOT_SUPPORTED),
+                      ER_THD(*thd, ER_WARN_VAR_VALUE_CHANGE_NOT_SUPPORTED),
                       "innodb_extend_and_initialize");
   *static_cast<bool *>(var_ptr) = true;
 #endif /* UNIV_LINUX */

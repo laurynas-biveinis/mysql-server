@@ -499,7 +499,7 @@ bool sp_cursor::fetch(List<sp_variable> *vars) {
   DBUG_EXECUTE_IF(
       "bug23032_emit_warning",
       push_warning(current_thd, Sql_condition::SL_WARNING, ER_UNKNOWN_ERROR,
-                   ER_THD(current_thd, ER_UNKNOWN_ERROR)););
+                   ER_THD(*current_thd, ER_UNKNOWN_ERROR)););
 
   m_result.set_spvar_list(vars);
 

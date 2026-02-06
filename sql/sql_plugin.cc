@@ -516,7 +516,7 @@ static void report_error(int where_to, uint error, ...) {
   va_list args;
   if (where_to & REPORT_TO_USER) {
     va_start(args, error);
-    my_printv_error(error, ER_THD_NONCONST(current_thd, error), MYF(0), args);
+    my_printv_error(error, ER_THD_NONCONST(*current_thd, error), MYF(0), args);
     va_end(args);
   }
   if (where_to & REPORT_TO_LOG) {
@@ -2358,7 +2358,7 @@ static bool mysql_install_plugin(THD &thd, LEX_CSTRING name,
   error = false;
   if (tmp->state == PLUGIN_IS_DISABLED) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_CANT_INITIALIZE_UDF,
-                        ER_THD(&thd, ER_CANT_INITIALIZE_UDF), name.str,
+                        ER_THD(thd, ER_CANT_INITIALIZE_UDF), name.str,
                         "Plugin is disabled");
   }
 
@@ -2609,7 +2609,7 @@ static bool mysql_uninstall_plugin(THD &thd, LEX_CSTRING name) {
   plugin->state = PLUGIN_IS_DELETED;
   if (plugin->ref_count)
     push_warning(&thd, Sql_condition::SL_WARNING, WARN_PLUGIN_BUSY,
-                 ER_THD(&thd, WARN_PLUGIN_BUSY));
+                 ER_THD(thd, WARN_PLUGIN_BUSY));
   else
     reap_needed = true;
 

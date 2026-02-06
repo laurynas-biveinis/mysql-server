@@ -1739,7 +1739,7 @@ static bool wrapper_to_string(const Json_wrapper &wr, String *buffer,
   if (buffer->length() > current_thd->variables.max_allowed_packet) {
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_WARN_ALLOWED_PACKET_OVERFLOWED,
-                        ER_THD(current_thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED),
+                        ER_THD(*current_thd, ER_WARN_ALLOWED_PACKET_OVERFLOWED),
                         func_name, current_thd->variables.max_allowed_packet);
     return true;
   }
@@ -3319,7 +3319,7 @@ size_t Json_wrapper::make_sort_key(uchar *to, size_t to_length) const {
         */
         push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                             ER_NOT_SUPPORTED_YET,
-                            ER_THD(current_thd, ER_NOT_SUPPORTED_YET),
+                            ER_THD(*current_thd, ER_NOT_SUPPORTED_YET),
                             "sorting of non-scalar JSON values");
         break;
       }

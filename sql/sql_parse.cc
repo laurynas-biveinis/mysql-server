@@ -1994,7 +1994,7 @@ bool dispatch_command(THD &thd, const COM_DATA *com_data,
         my_error(ER_ACCESS_DENIED_CHANGE_USER_ERROR, MYF(0),
                  thd.security_context()->user().str,
                  thd.security_context()->host_or_ip().str,
-                 (thd.password ? ER_THD(&thd, ER_YES) : ER_THD(&thd, ER_NO)));
+                 (thd.password ? ER_THD(thd, ER_YES) : ER_THD(thd, ER_NO)));
         thd.killed = THD::KILL_CONNECTION;
         error = true;
       } else {
@@ -2962,7 +2962,7 @@ void add_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
     if (sp_grant_privileges(thd, db_name, sp_name,
                             enum_sp_type_to_acl_type(sp_type)))
       push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_GRANT_FAIL,
-                   ER_THD(&thd, ER_PROC_AUTO_GRANT_FAIL));
+                   ER_THD(thd, ER_PROC_AUTO_GRANT_FAIL));
     thd.clear_error();
   }
 
@@ -3000,7 +3000,7 @@ bool remove_automatic_sp_privileges(THD &thd, enum_sp_type sp_type,
       sp_revoke_privileges(thd, db_name, sp_name,
                            enum_sp_type_to_acl_type(sp_type))) {
     push_warning(&thd, Sql_condition::SL_WARNING, ER_PROC_AUTO_REVOKE_FAIL,
-                 ER_THD(&thd, ER_PROC_AUTO_REVOKE_FAIL));
+                 ER_THD(thd, ER_PROC_AUTO_REVOKE_FAIL));
     /* If this happens, an error should have been reported. */
     return true;
   }
@@ -3135,14 +3135,14 @@ int mysql_execute_command(THD &thd, bool first_level) {
         auto res_grp_mgr = resourcegroups::Resource_group_mgr::instance();
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_FEATURE_UNSUPPORTED,
-                            ER_THD(&thd, ER_FEATURE_UNSUPPORTED),
+                            ER_THD(thd, ER_FEATURE_UNSUPPORTED),
                             "Resource groups", res_grp_mgr->unsupport_reason());
         break;
       }
       case WARN_RESOURCE_GROUP_UNSUPPORTED_HINT:
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_WARN_UNSUPPORTED_HINT,
-                            ER_THD(&thd, ER_WARN_UNSUPPORTED_HINT),
+                            ER_THD(thd, ER_WARN_UNSUPPORTED_HINT),
                             "Subquery or Stored procedure or Trigger");
         break;
       case WARN_RESOURCE_GROUP_TYPE_MISMATCH: {
@@ -3157,7 +3157,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
 #endif  // HAVE_PSI_THREAD_INTERFACE
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_RESOURCE_GROUP_BIND_FAILED,
-                            ER_THD(&thd, ER_RESOURCE_GROUP_BIND_FAILED),
+                            ER_THD(thd, ER_RESOURCE_GROUP_BIND_FAILED),
                             res_grp_name, pfs_thread_id,
                             "System resource group can't be bound"
                             " with a session thread");
@@ -3166,12 +3166,12 @@ int mysql_execute_command(THD &thd, bool first_level) {
       case WARN_RESOURCE_GROUP_NOT_EXISTS:
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING, ER_RESOURCE_GROUP_NOT_EXISTS,
-            ER_THD(&thd, ER_RESOURCE_GROUP_NOT_EXISTS), res_grp_name);
+            ER_THD(thd, ER_RESOURCE_GROUP_NOT_EXISTS), res_grp_name);
         break;
       case WARN_RESOURCE_GROUP_ACCESS_DENIED:
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_SPECIFIC_ACCESS_DENIED_ERROR,
-                            ER_THD(&thd, ER_SPECIFIC_ACCESS_DENIED_ERROR),
+                            ER_THD(thd, ER_SPECIFIC_ACCESS_DENIED_ERROR),
                             "SUPER OR RESOURCE_GROUP_ADMIN OR "
                             "RESOURCE_GROUP_USER");
     }
@@ -3696,7 +3696,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
       if (res == 11)  // GROUP_REPLICATION_STOP_WITH_RECOVERY_TIMEOUT
         push_warning(&thd, Sql_condition::SL_WARNING,
                      ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING,
-                     ER_THD(&thd, ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING));
+                     ER_THD(thd, ER_GRP_RPL_RECOVERY_CHANNEL_STILL_RUNNING));
 
       // Allow the command to commit any underlying transaction
       lex->set_was_replication_command_executed();
@@ -4137,7 +4137,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
               hostname_requires_resolving(user->host.str))
             push_warning(&thd, Sql_condition::SL_WARNING,
                          ER_WARN_HOSTNAME_WONT_WORK,
-                         ER_THD(&thd, ER_WARN_HOSTNAME_WONT_WORK));
+                         ER_THD(thd, ER_WARN_HOSTNAME_WONT_WORK));
           // Are we trying to change a password of another user
           assert(user->host.str != nullptr);
 
@@ -4158,7 +4158,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
           if (thd.lex->grant_if_exists) {
             push_warning_printf(&thd, Sql_condition::SL_WARNING,
                                 ER_ILLEGAL_PRIVILEGE_LEVEL,
-                                ER_THD(&thd, ER_ILLEGAL_PRIVILEGE_LEVEL),
+                                ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL),
                                 all_tables->table_name);
           } else {
             my_error(ER_ILLEGAL_PRIVILEGE_LEVEL, MYF(0),
@@ -4207,7 +4207,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
             if (thd.lex->grant_if_exists) {
               push_warning_printf(
                   &thd, Sql_condition::SL_WARNING, ER_ILLEGAL_PRIVILEGE_LEVEL,
-                  ER_THD(&thd, ER_ILLEGAL_PRIVILEGE_LEVEL), privs.c_ptr());
+                  ER_THD(thd, ER_ILLEGAL_PRIVILEGE_LEVEL), privs.c_ptr());
             } else {
               my_error(ER_ILLEGAL_PRIVILEGE_LEVEL, MYF(0), privs.c_ptr());
               goto error;
@@ -4464,7 +4464,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
         if (udf) {
           push_warning_printf(&thd, Sql_condition::SL_NOTE,
                               ER_WARN_SF_UDF_NAME_COLLISION,
-                              ER_THD(&thd, ER_WARN_SF_UDF_NAME_COLLISION), name);
+                              ER_THD(thd, ER_WARN_SF_UDF_NAME_COLLISION), name);
         }
       }
 
@@ -4565,7 +4565,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
           if (lex->drop_if_exists) {
             push_warning_printf(&thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
-                                ER_THD(&thd, ER_SP_DOES_NOT_EXIST),
+                                ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 "FUNCTION (UDF)", lex->spname->m_name.str);
             res = false;
             my_ok(thd);
@@ -4607,7 +4607,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
                 write_bin_log(thd, true, thd.query().str, thd.query().length);
             push_warning_printf(&thd, Sql_condition::SL_NOTE,
                                 ER_SP_DOES_NOT_EXIST,
-                                ER_THD(&thd, ER_SP_DOES_NOT_EXIST),
+                                ER_THD(thd, ER_SP_DOES_NOT_EXIST),
                                 SP_COM_STRING(lex), lex->spname->m_qname.str);
             if (!res) my_ok(thd);
             break;
@@ -6265,7 +6265,7 @@ Table_ref *Query_block::add_table_to_list(
           dd::get_dictionary()->is_system_view_name(
               lex->query_tables->db, lex->query_tables->table_name))) {
       my_error(ER_NO_SYSTEM_TABLE_ACCESS, MYF(0),
-               ER_THD_NONCONST(&thd, dictionary->table_type_error_code(
+               ER_THD_NONCONST(thd, dictionary->table_type_error_code(
                                          ptr->db, ptr->table_name)),
                ptr->db, ptr->table_name);
       // Take error handler into account to see if we should return.
@@ -7067,7 +7067,7 @@ int test_if_data_home_dir(const char *dir) {
 bool check_host_name(const LEX_CSTRING &str) {
   const char *name = str.str;
   const char *end = str.str + str.length;
-  if (check_string_byte_length(str, ER_THD(current_thd, ER_HOSTNAME),
+  if (check_string_byte_length(str, ER_THD(*current_thd, ER_HOSTNAME),
                                HOSTNAME_LENGTH))
     return true;
 
@@ -7101,7 +7101,7 @@ class Parser_oom_handler : public Internal_error_handler {
           my_error(ER_CAPACITY_EXCEEDED, MYF(0),
                    static_cast<ulonglong>(thd.variables.parser_max_mem_size),
                    "parser_max_mem_size",
-                   ER_THD(&thd, ER_CAPACITY_EXCEEDED_IN_PARSER));
+                   ER_THD(thd, ER_CAPACITY_EXCEEDED_IN_PARSER));
         else
           my_error(ER_OUT_OF_RESOURCES, MYF(ME_FATALERROR));
         return true;

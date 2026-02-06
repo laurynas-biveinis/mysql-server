@@ -90,10 +90,10 @@ class Range_optimizer_error_handler : public Internal_error_handler {
         *level = Sql_condition::SL_WARNING;
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING, ER_CAPACITY_EXCEEDED,
-            ER_THD(&thd, ER_CAPACITY_EXCEEDED),
+            ER_THD(thd, ER_CAPACITY_EXCEEDED),
             (ulonglong)thd.variables.range_optimizer_max_mem_size,
             "range_optimizer_max_mem_size",
-            ER_THD(&thd, ER_CAPACITY_EXCEEDED_IN_RANGE_OPTIMIZER));
+            ER_THD(thd, ER_CAPACITY_EXCEEDED_IN_RANGE_OPTIMIZER));
         return true;
       }
     }

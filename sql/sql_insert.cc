@@ -806,12 +806,12 @@ bool Sql_cmd_insert_values::execute_inner(THD &thd) {
             ? info.stats.touched
             : info.stats.updated;
     if (lex->is_ignore())
-      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
                (long)info.stats.records,
                (long)(info.stats.records - info.stats.copied),
                (long)thd.get_stmt_da()->current_statement_cond_count());
     else
-      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
                (long)info.stats.records, (long)(info.stats.deleted + updated),
                (long)thd.get_stmt_da()->current_statement_cond_count());
     my_ok(thd, info.stats.copied + info.stats.deleted + updated, id, buff);
@@ -2536,12 +2536,12 @@ bool Query_result_insert::send_eof(THD &thd) {
 
   char buff[160];
   if (thd.lex->is_ignore())
-    snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
+    snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
              (long)info.stats.records,
              (long)(info.stats.records - info.stats.copied),
              (long)thd.get_stmt_da()->current_statement_cond_count());
   else
-    snprintf(buff, sizeof(buff), ER_THD(&thd, ER_INSERT_INFO),
+    snprintf(buff, sizeof(buff), ER_THD(thd, ER_INSERT_INFO),
              (long)info.stats.records,
              (long)(info.stats.deleted + info.stats.updated),
              (long)thd.get_stmt_da()->current_statement_cond_count());

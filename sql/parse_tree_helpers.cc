@@ -301,7 +301,7 @@ bool resolve_engine(THD &thd, const LEX_CSTRING &name, bool is_temp_table,
     return true;
   }
   push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-                      ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), name.str);
+                      ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), name.str);
   *ret = nullptr;
   return false;
 }
@@ -404,7 +404,7 @@ bool validate_resource_group_priority(THD &thd, int *priority,
     }
   } else if (*priority != 0) {
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_ATTRIBUTE_IGNORED,
-                        ER_THD(&thd, ER_ATTRIBUTE_IGNORED), "thread_priority",
+                        ER_THD(thd, ER_ATTRIBUTE_IGNORED), "thread_priority",
                         "using default value");
     *priority = 0;
   }
@@ -431,7 +431,7 @@ bool check_resource_group_name_len(
   } else {
     push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                         ER_TOO_LONG_IDENT,
-                        ER_THD(current_thd, ER_TOO_LONG_IDENT), name.str);
+                        ER_THD(*current_thd, ER_TOO_LONG_IDENT), name.str);
   }
   return true;
 }

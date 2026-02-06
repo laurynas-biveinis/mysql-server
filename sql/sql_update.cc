@@ -549,7 +549,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
       }
 
       char buff[MYSQL_ERRMSG_SIZE];
-      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), 0L, 0L,
+      snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), 0L, 0L,
                (long)thd.get_stmt_da()->current_statement_cond_count());
       my_ok(thd, 0, 0, buff);
 
@@ -1173,7 +1173,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
   if (table_list->is_json_duality_view()) {
     if (error < 0) {
       char buff[MYSQL_ERRMSG_SIZE];
-      snprintf(buff, sizeof(buff), ER_THD(&thd, ER_JDV_DML_INFO),
+      snprintf(buff, sizeof(buff), ER_THD(thd, ER_JDV_DML_INFO),
                static_cast<long>(jdv_affected_rows),
                (long)thd.get_stmt_da()->current_statement_cond_count());
       my_ok(thd, jdv_affected_rows, 0, buff);
@@ -1218,7 +1218,7 @@ bool Sql_cmd_update::update_single_table(THD &thd) {
 
   if (error < 0) {
     char buff[MYSQL_ERRMSG_SIZE];
-    snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), (long)found_rows,
+    snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
              (long)updated_rows,
              (long)thd.get_stmt_da()->current_statement_cond_count());
     my_ok(thd,
@@ -3060,7 +3060,7 @@ bool Query_result_update::send_eof(THD &thd) {
   const ha_rows found_rows = iterator->found_rows();
   const ha_rows updated_rows = iterator->updated_rows();
 
-  snprintf(buff, sizeof(buff), ER_THD(&thd, ER_UPDATE_INFO), (long)found_rows,
+  snprintf(buff, sizeof(buff), ER_THD(thd, ER_UPDATE_INFO), (long)found_rows,
            (long)updated_rows,
            (long)thd.get_stmt_da()->current_statement_cond_count());
   ::my_ok(thd,

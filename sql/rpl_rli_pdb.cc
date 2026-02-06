@@ -1460,7 +1460,7 @@ bool Slave_worker::retry_transaction(my_off_t start_relay_pos,
         const auto transient_error =
             (error == 0) ? thd.get_stmt_da()->mysql_errno() : error;
         current_thd->rli_slave->retried_processing(
-            transient_error, ER_THD_NONCONST(&thd, transient_error),
+            transient_error, ER_THD_NONCONST(thd, transient_error),
             trans_retries);
 #ifndef NDEBUG
         if (trans_retries == 2 || trans_retries == 6)

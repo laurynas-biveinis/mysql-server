@@ -466,7 +466,7 @@ bool mysql_create_db(THD &thd, const char *db, HA_CREATE_INFO *create_info) {
       return true;
     }
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_DB_CREATE_EXISTS,
-                        ER_THD(&thd, ER_DB_CREATE_EXISTS), db);
+                        ER_THD(thd, ER_DB_CREATE_EXISTS), db);
 
     store_in_dd = false;
   }
@@ -767,7 +767,7 @@ class Rmdir_error_handler : public Internal_error_handler {
       /* Disable the handler to avoid infinite recursion. */
       m_is_active = true;
       push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_DB_DROP_RMDIR2,
-                          ER_THD(&thd, ER_DB_DROP_RMDIR2), msg);
+                          ER_THD(thd, ER_DB_DROP_RMDIR2), msg);
       LogErr(WARNING_LEVEL, ER_DROP_DATABASE_FAILED_RMDIR_MANUALLY, msg);
       m_is_active = false;
       return true;
@@ -853,7 +853,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
       return true;
     }
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_DB_DROP_EXISTS,
-                        ER_THD(&thd, ER_DB_DROP_EXISTS), db.str);
+                        ER_THD(thd, ER_DB_DROP_EXISTS), db.str);
 
     /*
       We don't have active transaction at this point so we can't use
@@ -873,7 +873,7 @@ bool mysql_rm_db(THD &thd, const LEX_CSTRING &db, bool if_exists) {
         return true;
       }
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_SCHEMA_DIR_MISSING,
-                          ER_THD(&thd, ER_SCHEMA_DIR_MISSING), path);
+                          ER_THD(thd, ER_SCHEMA_DIR_MISSING), path);
     } else {
       if (find_unknown_and_remove_deletable_files(thd, schema_dirp, path)) {
         return true;
@@ -1598,7 +1598,7 @@ bool mysql_change_db(THD &thd, const LEX_CSTRING &new_db_name,
       /* Throw a warning and free new_db_file_name. */
 
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_BAD_DB_ERROR,
-                          ER_THD(&thd, ER_BAD_DB_ERROR), new_db_file_name.str);
+                          ER_THD(thd, ER_BAD_DB_ERROR), new_db_file_name.str);
 
       my_free(new_db_file_name.str);
 

@@ -910,7 +910,7 @@ std::string push_view_warning_or_error(THD &thd, const char *db,
   else
     // Push invalid view warning.
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_INVALID,
-                        ER_THD(&thd, ER_VIEW_INVALID), db, view_name);
+                        ER_THD(thd, ER_VIEW_INVALID), db, view_name);
 
   /*
      We can probably fetch the error message string from DA. The problem
@@ -920,6 +920,6 @@ std::string push_view_warning_or_error(THD &thd, const char *db,
      simple, we just prepare the error/warning string.
    */
   char err_message[MYSQL_ERRMSG_SIZE];
-  sprintf(err_message, ER_THD(&thd, ER_VIEW_INVALID), db, view_name);
+  sprintf(err_message, ER_THD(thd, ER_VIEW_INVALID), db, view_name);
   return std::string(err_message);
 }

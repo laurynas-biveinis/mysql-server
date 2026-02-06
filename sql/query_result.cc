@@ -302,12 +302,12 @@ bool sql_exchange::do_contextualize(Parse_context *pc) {
         file_info.filetype == FILETYPE_JSON) {
       if (file_info.compression != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "COMPRESSION",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "COMPRESSION",
                             "OUTFILE");
       }
       if (file_info.cs != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "CHARACTER SET",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "CHARACTER SET",
                             "OUTFILE");
       }
     }
@@ -315,38 +315,38 @@ bool sql_exchange::do_contextualize(Parse_context *pc) {
         file_info.filetype == FILETYPE_TEXT) {
       if (field.empty_value != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "EMPTY VALUE",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "EMPTY VALUE",
                             "OUTFILE");
       }
       if (field.not_enclosed) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "NOT ENCLOSED BY",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "NOT ENCLOSED BY",
                             "OUTFILE");
       }
       if (field.enclosed != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED),
+                            ER_THD(*thd, ER_CLAUSE_IGNORED),
                             "ENCLOSED BY or OPTIONALLY ENCLOSED BY", "OUTFILE");
       }
       if (field.escaped != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "ESCAPED BY",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "ESCAPED BY",
                             "OUTFILE");
       }
       if (field.trim_spaces != enum_trim_spaces::DEFAULT_TRIM_SPACES) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "TRIM SPACES",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "TRIM SPACES",
                             "OUTFILE");
       }
       if (field.date_format != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "DATE FORMAT",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "DATE FORMAT",
                             "OUTFILE");
       }
 
       if (field.time_format != nullptr) {
         push_warning_printf(thd, Sql_condition::SL_WARNING, ER_CLAUSE_IGNORED,
-                            ER_THD(thd, ER_CLAUSE_IGNORED), "TIME FORMAT",
+                            ER_THD(*thd, ER_CLAUSE_IGNORED), "TIME FORMAT",
                             "OUTFILE");
       }
     }
@@ -607,7 +607,7 @@ bool Query_result_export::prepare(THD &thd, const mem_root_deque<Item *> &list,
     */
     push_warning(&thd, Sql_condition::SL_WARNING,
                  WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED,
-                 ER_THD(&thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
+                 ER_THD(thd, WARN_NON_ASCII_SEPARATOR_NOT_IMPLEMENTED));
   }
   field_term_length = exchange->field.field_term->length();
   field_term_char = field_term_length
@@ -640,7 +640,7 @@ bool Query_result_export::prepare(THD &thd, const mem_root_deque<Item *> &list,
       (exchange->field.opt_enclosed && non_string_results &&
        field_term_length && strchr(NUMERIC_CHARS, field_term_char))) {
     push_warning(&thd, Sql_condition::SL_WARNING, ER_AMBIGUOUS_FIELD_TERM,
-                 ER_THD(&thd, ER_AMBIGUOUS_FIELD_TERM));
+                 ER_THD(thd, ER_AMBIGUOUS_FIELD_TERM));
     is_ambiguous_field_term = true;
   } else
     is_ambiguous_field_term = false;
@@ -719,7 +719,7 @@ bool Query_result_export::send_data(THD &thd,
                              res->charset(), 6);
         push_warning_printf(&thd, Sql_condition::SL_WARNING,
                             ER_TRUNCATED_WRONG_VALUE_FOR_FIELD,
-                            ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD),
+                            ER_THD(thd, ER_TRUNCATED_WRONG_VALUE_FOR_FIELD),
                             "string", printable_buff, item->item_name.ptr(),
                             static_cast<long>(row_count));
       } else if (from_end_pos < res->ptr() + res->length()) {
@@ -727,7 +727,7 @@ bool Query_result_export::send_data(THD &thd,
           result is longer than UINT_MAX32 and doesn't fit into String
         */
         push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_DATA_TRUNCATED,
-                            ER_THD(&thd, WARN_DATA_TRUNCATED), item->full_name(),
+                            ER_THD(thd, WARN_DATA_TRUNCATED), item->full_name(),
                             static_cast<long>(row_count));
       }
       cvt_str.length(bytes);
@@ -1055,7 +1055,7 @@ bool Query_dumpvar::send_data(THD &thd, const mem_root_deque<Item *> &items) {
 bool Query_dumpvar::send_eof(THD &thd) {
   if (!row_count)
     push_warning(&thd, Sql_condition::SL_WARNING, ER_SP_FETCH_NO_DATA,
-                 ER_THD(&thd, ER_SP_FETCH_NO_DATA));
+                 ER_THD(thd, ER_SP_FETCH_NO_DATA));
   /*
     Don't send EOF if we're in error condition (which implies we've already
     sent or are sending an error)

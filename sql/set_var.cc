@@ -492,7 +492,7 @@ void sys_var::do_deprecated_warning(THD &thd) {
                             : ER_DEPRECATE_MSG_WITH_REPLACEMENT;
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_WARN_DEPRECATED_SYNTAX,
-                        ER_THD_NONCONST(&thd, errmsg), buf1,
+                        ER_THD_NONCONST(thd, errmsg), buf1,
                         deprecation_substitute);
   }
 }
@@ -565,7 +565,7 @@ bool throw_bounds_warning(THD &thd, const char *name, bool fixed,
     }
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
-                        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
+                        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }
   return false;
 }
@@ -583,7 +583,7 @@ bool throw_bounds_warning(THD &thd, const char *name, bool fixed, double v) {
     }
     push_warning_printf(&thd, Sql_condition::SL_WARNING,
                         ER_TRUNCATED_WRONG_VALUE,
-                        ER_THD(&thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
+                        ER_THD(thd, ER_TRUNCATED_WRONG_VALUE), name, buf);
   }
   return false;
 }

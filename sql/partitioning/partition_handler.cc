@@ -958,7 +958,7 @@ bool Partition_helper::print_partition_error(int error) {
              m_table->s->table_name.str, str.c_ptr_safe());
 
       max_length =
-          (MYSQL_ERRMSG_SIZE - strlen(ER_THD(thd, ER_ROW_IN_WRONG_PARTITION)));
+          (MYSQL_ERRMSG_SIZE - strlen(ER_THD(*thd, ER_ROW_IN_WRONG_PARTITION)));
       if (str.length() >= max_length) {
         str.length(max_length - 4);
         str.append(STRING_WITH_LEN("..."));

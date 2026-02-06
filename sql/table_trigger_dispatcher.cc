@@ -192,7 +192,7 @@ bool Table_trigger_dispatcher::create_trigger(
 
       push_warning_printf(
           thd, Sql_condition::SL_NOTE, ER_WARN_TRG_ALREADY_EXISTS,
-          ER_THD(thd, ER_WARN_TRG_ALREADY_EXISTS), lex->spname->m_name.str,
+          ER_THD(*thd, ER_WARN_TRG_ALREADY_EXISTS), lex->spname->m_name.str,
           m_subject_table->s->db.str, table_name.c_str());
 
       /* SUID trigger is only supported (DEFINER is specified by the user). */

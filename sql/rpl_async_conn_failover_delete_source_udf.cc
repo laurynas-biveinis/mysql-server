@@ -84,7 +84,7 @@ char *Rpl_async_conn_failover_delete_source::delete_source(
       push_warning(
           current_thd, Sql_condition::SL_WARNING,
           ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE,
-          ER_THD(current_thd, ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE));
+          ER_THD(*current_thd, ER_WARN_ASYNC_CONN_FAILOVER_NETWORK_NAMESPACE));
     }
   }
 

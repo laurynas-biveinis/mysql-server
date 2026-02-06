@@ -66,7 +66,7 @@ bool PT_subpartition::do_contextualize(Partition_parse_context *pc) {
       the second partition (the current partition processed
       have already been put into the partitions list.
     */
-    error(pc, m_errpos, ER_THD(pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
+    error(pc, m_errpos, ER_THD(*pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
     return true;
   }
 
@@ -106,7 +106,7 @@ bool PT_part_value_item_max::do_contextualize(Partition_parse_context *pc) {
   if (super::do_contextualize(pc)) return true;
 
   if (pc->part_info->part_type == partition_type::LIST) {
-    error(pc, m_pos, ER_THD(pc->thd, ER_MAXVALUE_IN_VALUES_IN));
+    error(pc, m_pos, ER_THD(*pc->thd, ER_MAXVALUE_IN_VALUES_IN));
     return true;
   }
   if (pc->add_max_value()) return true;
@@ -120,7 +120,7 @@ bool PT_part_value_item_expr::do_contextualize(Partition_parse_context *pc) {
   if (super::do_contextualize(pc) || expr->itemize(pc, &expr)) return true;
 
   if (!lex->safe_to_cache_query) {
-    error(pc, m_pos, ER_THD(pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
+    error(pc, m_pos, ER_THD(*pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
     return true;
   }
   if (pc->add_column_list_value(*pc->thd, expr)) return true;
@@ -154,7 +154,7 @@ bool PT_part_value_item_list_paren::do_contextualize(
       error.
     */
     pc->part_info->print_debug("Kilroy I", nullptr);
-    error(pc, paren_pos, ER_THD(pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
+    error(pc, paren_pos, ER_THD(*pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
     return true;
   }
   pc->curr_list_object = 0;
@@ -171,7 +171,7 @@ bool PT_part_values_in_item::do_contextualize(Partition_parse_context *pc) {
     if (!pc->is_add_or_reorganize_partition || part_info->num_columns == 0 ||
         part_info->num_columns > MAX_REF_PARTS) {
       part_info->print_debug("Kilroy III", nullptr);
-      error(pc, m_errpos, ER_THD(pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
+      error(pc, m_errpos, ER_THD(*pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
       return true;
     }
     /*
@@ -194,7 +194,7 @@ bool PT_part_values_in_list::do_contextualize(Partition_parse_context *pc) {
   }
 
   if (pc->part_info->num_columns < 2U) {
-    error(pc, m_errpos, ER_THD(pc->thd, ER_ROW_SINGLE_PARTITION_FIELD_ERROR));
+    error(pc, m_errpos, ER_THD(*pc->thd, ER_ROW_SINGLE_PARTITION_FIELD_ERROR));
     return true;
   }
   return false;
@@ -232,12 +232,12 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
         part_info->part_type = partition_type::HASH;
       else if (part_info->part_type == partition_type::RANGE) {
         errorf(&ppc, m_errpos,
-               ER_THD(pc->thd, ER_PARTITION_REQUIRES_VALUES_ERROR), "RANGE",
+               ER_THD(*pc->thd, ER_PARTITION_REQUIRES_VALUES_ERROR), "RANGE",
                "LESS THAN");
         return true;
       } else if (part_info->part_type == partition_type::LIST) {
         errorf(&ppc, m_errpos,
-               ER_THD(pc->thd, ER_PARTITION_REQUIRES_VALUES_ERROR), "LIST",
+               ER_THD(*pc->thd, ER_PARTITION_REQUIRES_VALUES_ERROR), "LIST",
                "IN");
         return true;
       }
@@ -255,7 +255,7 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
         if (part_info->num_columns && part_info->num_columns != 1U) {
           part_info->print_debug("Kilroy II", nullptr);
           error(&ppc, values_pos,
-                ER_THD(pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
+                ER_THD(*pc->thd, ER_PARTITION_COLUMN_LIST_ERROR));
           return true;
         } else
           part_info->num_columns = 1U;
@@ -275,7 +275,7 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
     } break;
     default:
       assert(false);
-      error(&ppc, m_errpos, ER_THD(pc->thd, ER_UNKNOWN_ERROR));
+      error(&ppc, m_errpos, ER_THD(*pc->thd, ER_UNKNOWN_ERROR));
       return true;
   }
 
@@ -294,7 +294,7 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
         partition but not on all the subsequent partitions.
       */
       error(&ppc, sub_partitions_pos,
-            ER_THD(pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
+            ER_THD(*pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
       return true;
     }
   } else {
@@ -305,13 +305,13 @@ bool PT_part_definition::do_contextualize(Partition_parse_context *pc) {
     if (part_info->num_subparts != 0) {
       if (part_info->num_subparts != ppc.count_curr_subparts) {
         error(&ppc, sub_partitions_pos,
-              ER_THD(pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
+              ER_THD(*pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
         return true;
       }
     } else if (ppc.count_curr_subparts > 0) {
       if (part_info->partitions.elements > 1) {
         error(&ppc, sub_partitions_pos,
-              ER_THD(pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
+              ER_THD(*pc->thd, ER_PARTITION_WRONG_NO_SUBPART_ERROR));
         return true;
       }
       part_info->num_subparts = ppc.count_curr_subparts;
@@ -331,7 +331,7 @@ bool PT_sub_partition_by_hash::do_contextualize(Partition_parse_context *pc) {
   part_info->linear_hash_ind = is_linear;
 
   if (!lex->safe_to_cache_query) {
-    error(pc, hash_pos, ER_THD(pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
+    error(pc, hash_pos, ER_THD(*pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
     return true;
   }
 
@@ -394,7 +394,7 @@ bool PT_part_type_def::itemize_part_expr(Partition_parse_context *pc,
   lex->expr_allows_subquery = true;
 
   if (!lex->safe_to_cache_query) {
-    error(pc, pos, ER_THD(pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
+    error(pc, pos, ER_THD(*pc->thd, ER_WRONG_EXPR_IN_PARTITION_FUNC_ERROR));
     return true;
   }
 
@@ -508,7 +508,7 @@ bool PT_partition::do_contextualize(Parse_context *pc) {
     if (part_info.num_parts != 0) {
       if (part_info.num_parts != count_curr_parts) {
         error(&part_pc, part_defs_pos,
-              ER_THD(pc->thd, ER_PARTITION_WRONG_NO_PART_ERROR));
+              ER_THD(*pc->thd, ER_PARTITION_WRONG_NO_PART_ERROR));
         return true;
       }
     } else if (count_curr_parts > 0)

@@ -791,7 +791,7 @@ bool mysql_create_view(THD &thd, Table_ref *views, enum_view_create_mode mode) {
     // This is a CREATE VIEW IF NOT EXISTS statement dealing with
     // an existing view.
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                        ER_THD(&thd, ER_TABLE_EXISTS_ERROR), views->table_name);
+                        ER_THD(thd, ER_TABLE_EXISTS_ERROR), views->table_name);
   }
 
   my_ok(thd);
@@ -1000,7 +1000,7 @@ bool mysql_register_view(THD &thd, Table_ref *view, enum_view_create_mode mode,
 
   if (lex->create_view_algorithm == VIEW_ALGORITHM_MERGE && !can_be_merged) {
     push_warning(&thd, Sql_condition::SL_WARNING, ER_WARN_VIEW_MERGE,
-                 ER_THD(&thd, ER_WARN_VIEW_MERGE));
+                 ER_THD(thd, ER_WARN_VIEW_MERGE));
     lex->create_view_algorithm = VIEW_ALGORITHM_UNDEFINED;
   }
   view->algorithm = lex->create_view_algorithm;
@@ -1231,7 +1231,7 @@ bool open_and_read_view(THD &thd, TABLE_SHARE *share, Table_ref *view_ref) {
     assert(!view_ref->definer.host.str && !view_ref->definer.user.length &&
            !view_ref->definer.host.length);
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VIEW_FRM_NO_USER,
-                        ER_THD(&thd, ER_VIEW_FRM_NO_USER), view_ref->db,
+                        ER_THD(thd, ER_VIEW_FRM_NO_USER), view_ref->db,
                         view_ref->table_name);
     get_default_definer(thd, &view_ref->definer);
   }
@@ -1894,7 +1894,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
 
       if (thd.lex->drop_if_exists)
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_BAD_TABLE_ERROR,
-                            ER_THD(&thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
+                            ER_THD(thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
       else {
         if (non_existant_views.length()) non_existant_views.append(',');
         non_existant_views.append(tbl_name);
@@ -1902,7 +1902,7 @@ bool mysql_drop_view(THD &thd, Table_ref *views) {
     } else if (base_table_with_same_name_exists) {
       if (thd.lex->drop_if_exists)
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_WRONG_OBJECT,
-                            ER_THD(&thd, ER_WRONG_OBJECT), view->db,
+                            ER_THD(thd, ER_WRONG_OBJECT), view->db,
                             view->table_name, "VIEW");
       else {
         my_error(ER_WRONG_OBJECT, MYF(0), view->db, view->table_name, "VIEW");
@@ -2115,7 +2115,7 @@ bool check_key_in_view(THD &thd, Table_ref *view, const Table_ref *table_ref) {
         if (thd.variables.updatable_views_with_limit) {
           /* update allowed, but issue warning */
           push_warning(&thd, Sql_condition::SL_NOTE, ER_WARN_VIEW_WITHOUT_KEY,
-                       ER_THD(&thd, ER_WARN_VIEW_WITHOUT_KEY));
+                       ER_THD(thd, ER_WARN_VIEW_WITHOUT_KEY));
           return false;
         }
         /* prohibit update */

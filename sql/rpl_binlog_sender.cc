@@ -705,7 +705,7 @@ bool Binlog_sender::check_event_type(Log_event_type type, const char *log_file,
                       { return false; };);
       char buf[MYSQL_ERRMSG_SIZE];
       snprintf(buf, MYSQL_ERRMSG_SIZE,
-               ER_THD(&m_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
+               ER_THD(m_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
                log_file, log_pos);
       set_fatal_error(buf);
       return true;
@@ -720,7 +720,7 @@ bool Binlog_sender::check_event_type(Log_event_type type, const char *log_file,
     else if (global_gtid_mode.get() == Gtid_mode::ON) {
       char buf[MYSQL_ERRMSG_SIZE];
       snprintf(buf, MYSQL_ERRMSG_SIZE,
-               ER_THD(&m_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON),
+               ER_THD(m_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON),
                log_file, log_pos);
       set_fatal_error(buf);
       return true;
@@ -737,7 +737,7 @@ bool Binlog_sender::check_event_type(Log_event_type type, const char *log_file,
     if (global_gtid_mode.get() == Gtid_mode::OFF) {
       char buf[MYSQL_ERRMSG_SIZE];
       snprintf(buf, MYSQL_ERRMSG_SIZE,
-               ER_THD(&m_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
+               ER_THD(m_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
                log_file, log_pos);
       set_fatal_error(buf);
       return true;
@@ -899,7 +899,7 @@ int Binlog_sender::check_start_file() {
     if (!m_exclude_gtid->is_subset_for_sid(&gtid_executed_and_owned,
                                            server_tsid.get_uuid())) {
       global_tsid_lock->unlock();
-      set_fatal_error(ER_THD(&m_thd, ER_REPLICA_HAS_MORE_GTIDS_THAN_SOURCE));
+      set_fatal_error(ER_THD(m_thd, ER_REPLICA_HAS_MORE_GTIDS_THAN_SOURCE));
       return 1;
     }
     /*

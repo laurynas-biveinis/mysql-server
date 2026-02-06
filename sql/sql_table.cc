@@ -229,7 +229,7 @@ static constexpr const int KEY_DEFAULT_PACK_LENGTH{8};
 static constexpr const int MAX_ENUM_VALUES{65535};
 
 #define ER_THD_OR_DEFAULT(thd, X) \
-  ((thd) ? ER_THD_NONCONST(thd, X) : ER_DEFAULT_NONCONST(X))
+  ((thd) ? ER_THD_NONCONST(*(thd), X) : ER_DEFAULT_NONCONST(X))
 
 const char *primary_key_name = "PRIMARY";
 namespace {
@@ -286,10 +286,10 @@ Viability get_viability(const handlerton &hton, const HA_CREATE_INFO &ci) {
             [](THD *t, const char *ren, const char *sen, const char *tn) {
               push_warning_printf(t, Sql_condition::SL_WARNING,
                                   ER_DISABLED_STORAGE_ENGINE,
-                                  ER_THD(t, ER_DISABLED_STORAGE_ENGINE), ren);
+                                  ER_THD(*t, ER_DISABLED_STORAGE_ENGINE), ren);
               push_warning_printf(
                   t, Sql_condition::SL_WARNING, ER_WARN_USING_OTHER_HANDLER,
-                  ER_THD(t, ER_WARN_USING_OTHER_HANDLER), sen, tn);
+                  ER_THD(*t, ER_WARN_USING_OTHER_HANDLER), sen, tn);
             }};
   }
   if (is_temp_table(ci) &&
@@ -410,7 +410,7 @@ handlerton *get_viable_handlerton_for_alter(THD &thd, const HA_CREATE_INFO &ci,
     return nullptr;
   }
   push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-                      ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), en);
+                      ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), en);
   return hp.alternate;
 }
 }  // namespace
@@ -2781,7 +2781,7 @@ static bool secondary_engine_load_table(THD &thd, const TABLE &table,
                                               MYSQL_STORAGE_ENGINE_PLUGIN)) {
     push_warning_printf(
         &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-        ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), table.s->secondary_engine.str);
+        ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), table.s->secondary_engine.str);
     return false;
   }
 
@@ -2881,7 +2881,7 @@ bool secondary_engine_unload_table_inner(THD &thd, const char *db_name,
     if (error_if_not_loaded) {
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING, ER_UNKNOWN_STORAGE_ENGINE,
-          ER_THD(&thd, ER_UNKNOWN_STORAGE_ENGINE), secondary_engine.str);
+          ER_THD(thd, ER_UNKNOWN_STORAGE_ENGINE), secondary_engine.str);
     }
     return false;
   }
@@ -3346,7 +3346,7 @@ bool mysql_rm_table_no_locks(THD &thd, Table_ref *tables, bool if_exists,
       String tbl_name;
       append_table_name(&tbl_name, table);
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_BAD_TABLE_ERROR,
-                          ER_THD(&thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
+                          ER_THD(thd, ER_BAD_TABLE_ERROR), tbl_name.c_ptr());
     }
   }
 
@@ -4151,7 +4151,7 @@ static bool check_duplicates_in_interval(THD &thd, const char *set_or_name,
       }
       push_warning_printf(&thd, Sql_condition::SL_NOTE,
                           ER_DUPLICATED_VALUE_IN_TYPE,
-                          ER_THD(&thd, ER_DUPLICATED_VALUE_IN_TYPE), name,
+                          ER_THD(thd, ER_DUPLICATED_VALUE_IN_TYPE), name,
                           err.ptr(), set_or_name);
       (*dup_val_count)++;
     }
@@ -4493,7 +4493,7 @@ static bool check_duplicate_key(THD &thd, const char *error_schema_name,
 
     if (all_columns_are_identical) {
       push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_DUP_INDEX,
-                          ER_THD(&thd, ER_DUP_INDEX), key->name,
+                          ER_THD(thd, ER_DUP_INDEX), key->name,
                           error_schema_name, error_table_name);
       if (thd.is_error()) {
         // An error was reported.
@@ -5238,7 +5238,7 @@ static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
       if (key->check_for_duplicate_indexes && !sql_field->m_srid.has_value()) {
         push_warning_printf(
             &thd, Sql_condition::SL_WARNING, WARN_USELESS_SPATIAL_INDEX,
-            ER_THD(&thd, WARN_USELESS_SPATIAL_INDEX), sql_field->field_name);
+            ER_THD(thd, WARN_USELESS_SPATIAL_INDEX), sql_field->field_name);
       }
 
       /*
@@ -5352,7 +5352,7 @@ static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
         if (key->type == KEYTYPE_MULTIPLE) {
           /* not a critical problem */
           push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
-                              ER_THD(&thd, ER_TOO_LONG_KEY),
+                              ER_THD(thd, ER_TOO_LONG_KEY),
                               static_cast<int>(key_part_length));
           /* Align key length to multibyte char boundary */
           key_part_length -= key_part_length % sql_field->charset->mbmaxlen;
@@ -5410,7 +5410,7 @@ static bool prepare_key_column(THD &thd, HA_CREATE_INFO *create_info,
     if (key->type == KEYTYPE_MULTIPLE) {
       /* not a critical problem */
       push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_TOO_LONG_KEY,
-                          ER_THD(&thd, ER_TOO_LONG_KEY),
+                          ER_THD(thd, ER_TOO_LONG_KEY),
                           static_cast<int>(key_part_length));
       /* Align key length to multibyte char boundary */
       key_part_length -= key_part_length % sql_field->charset->mbmaxlen;
@@ -5729,7 +5729,7 @@ void warn_fk_on_non_standard_key(THD &thd, const char *key_name) {
   deprecated_use_fk_on_non_standard_key_count++;
   push_warning_printf(
       &thd, Sql_condition::SL_WARNING, ER_WARN_DEPRECATED_NON_STANDARD_KEY,
-      ER_THD(&thd, ER_WARN_DEPRECATED_NON_STANDARD_KEY), key_name);
+      ER_THD(thd, ER_WARN_DEPRECATED_NON_STANDARD_KEY), key_name);
 }
 }  // namespace
 
@@ -7701,7 +7701,7 @@ static bool prepare_key(
           if (!Overlaps(file->ht->flags, HTON_SUPPORTS_EXTERNAL_SOURCE)) {
             push_warning_printf(
                 &thd, Sql_condition::SL_NOTE, ER_UNSUPPORTED_INDEX_ALGORITHM,
-                ER_THD(&thd, ER_UNSUPPORTED_INDEX_ALGORITHM),
+                ER_THD(thd, ER_UNSUPPORTED_INDEX_ALGORITHM),
                 ((key->key_create_info.algorithm == HA_KEY_ALG_HASH)
                      ? "HASH"
                      : "BTREE"));
@@ -8357,7 +8357,7 @@ bool mysql_prepare_create_table(
     // Values larger than uint32_max are capped to uint32_max.
     // Emit a warning about this.
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
-                        ER_THD(&thd, ER_VALUE_OUT_OF_RANGE), "max_rows",
+                        ER_THD(thd, ER_VALUE_OUT_OF_RANGE), "max_rows",
                         create_info->max_rows, 0ULL, u32max, u32max);
     create_info->max_rows = UINT_MAX32;
   }
@@ -8365,7 +8365,7 @@ bool mysql_prepare_create_table(
     // Values larger than uint32_max are capped to uint32_max.
     // Emit a warning about this.
     push_warning_printf(&thd, Sql_condition::SL_WARNING, ER_VALUE_OUT_OF_RANGE,
-                        ER_THD(&thd, ER_VALUE_OUT_OF_RANGE), "min_rows",
+                        ER_THD(thd, ER_VALUE_OUT_OF_RANGE), "min_rows",
                         create_info->min_rows, 0ULL, u32max, u32max);
     create_info->min_rows = UINT_MAX32;
   }
@@ -8759,7 +8759,7 @@ bool validate_comment_length(THD &thd, const char *comment_str,
     }
     char warn_buff[MYSQL_ERRMSG_SIZE];
     length =
-        snprintf(warn_buff, sizeof(warn_buff), ER_THD_NONCONST(&thd, err_code),
+        snprintf(warn_buff, sizeof(warn_buff), ER_THD_NONCONST(thd, err_code),
                  comment_name, static_cast<ulong>(max_len));
     /* do not push duplicate warnings */
     if (!thd.get_stmt_da()->has_sql_condition(warn_buff, length))
@@ -8850,7 +8850,7 @@ static bool prepare_blob_field(THD &thd, Create_field *sql_field,
     sql_field->sql_type =
         get_blob_type_from_length(sql_field->max_display_width_in_bytes());
     sql_field->flags |= BLOB_FLAG;
-    snprintf(warn_buff, sizeof(warn_buff), ER_THD(&thd, ER_AUTO_CONVERT),
+    snprintf(warn_buff, sizeof(warn_buff), ER_THD(thd, ER_AUTO_CONVERT),
              sql_field->field_name,
              (sql_field->charset == &my_charset_bin) ? "VARBINARY" : "VARCHAR",
              (sql_field->charset == &my_charset_bin) ? "BLOB" : "TEXT");
@@ -8940,7 +8940,7 @@ static Table_exists_result check_if_table_exists(
       find_temporary_table(thd, schema_name, table_name)) {
     if (ha_create_if_not_exists) {
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                          ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
+                          ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
       return {true, false};
     }
     my_error(ER_TABLE_EXISTS_ERROR, MYF(0), alias);
@@ -8957,7 +8957,7 @@ static Table_exists_result check_if_table_exists(
     if (at != nullptr) {
       if (ha_create_if_not_exists) {
         push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_TABLE_EXISTS_ERROR,
-                            ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
+                            ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
         return {true, false};
       }
       my_error(ER_TABLE_EXISTS_ERROR, MYF(0), table_name);
@@ -8989,7 +8989,7 @@ static Table_exists_result check_if_table_exists(
         if (ha_create_if_not_exists) {
           push_warning_printf(&thd, Sql_condition::SL_NOTE,
                               ER_TABLE_EXISTS_ERROR,
-                              ER_THD(&thd, ER_TABLE_EXISTS_ERROR), alias);
+                              ER_THD(thd, ER_TABLE_EXISTS_ERROR), alias);
           return {true, false};
         }
         my_error(ER_TABLE_EXISTS_ERROR, MYF(0), table_name);
@@ -9854,10 +9854,10 @@ static bool create_table_impl(
   if (thd.variables.sql_mode & MODE_NO_DIR_IN_CREATE) {
     if (create_info->data_file_name)
       push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(&thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
+                          ER_THD(thd, WARN_OPTION_IGNORED), "DATA DIRECTORY");
     if (create_info->index_file_name)
       push_warning_printf(&thd, Sql_condition::SL_WARNING, WARN_OPTION_IGNORED,
-                          ER_THD(&thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
+                          ER_THD(thd, WARN_OPTION_IGNORED), "INDEX DIRECTORY");
     create_info->data_file_name = create_info->index_file_name = nullptr;
   }
 
@@ -9961,7 +9961,7 @@ static void warn_on_deprecated_float_precision(THD &thd,
         sql_field.sql_type == MYSQL_TYPE_DOUBLE) {
       push_warning(&thd, Sql_condition::SL_WARNING,
                    ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                   ER_THD(&thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
+                   ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_DIGITS));
     }
   }
 }
@@ -9974,7 +9974,7 @@ static void warn_on_deprecated_float_unsigned(THD &thd,
        sql_field.sql_type == MYSQL_TYPE_NEWDECIMAL)) {
     push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                 ER_THD(&thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
+                 ER_THD(thd, ER_WARN_DEPRECATED_FLOAT_UNSIGNED));
   }
 }
 
@@ -9988,7 +9988,7 @@ static void warn_on_deprecated_zerofill(THD &thd,
   if (sql_field.flags & ZEROFILL_FLAG)
     push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                 ER_THD(&thd, ER_WARN_DEPRECATED_ZEROFILL));
+                 ER_THD(thd, ER_WARN_DEPRECATED_ZEROFILL));
 }
 
 /**
@@ -10088,7 +10088,7 @@ bool mysql_create_table_no_lock(THD &thd, const char *db,
         } else if (schema->default_encryption() && !request_type) {
           push_warning(&thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                       ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                       ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }
       }
     }
@@ -13808,7 +13808,7 @@ static bool alter_table_manage_keys(
 
   if (error == HA_ERR_WRONG_COMMAND) {
     push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
-                        ER_THD(&thd, ER_ILLEGAL_HA), table->s->table_name.str);
+                        ER_THD(thd, ER_ILLEGAL_HA), table->s->table_name.str);
     error = 0;
   } else if (error)
     table->file->print_error(error, MYF(0));
@@ -16551,7 +16551,7 @@ static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
         case FK_COLUMN_RENAMED:
           my_error(
               ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0), "ALGORITHM=COPY",
-              ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
+              ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
               "ALGORITHM=INPLACE");
           return true;
         case FK_COLUMN_DROPPED:
@@ -16604,7 +16604,7 @@ static bool fk_check_copy_alter_table(THD &thd, Table_ref *table_list,
       case FK_COLUMN_RENAMED:
         my_error(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0),
                  "ALGORITHM=COPY",
-                 ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
+                 ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_FK_RENAME),
                  "ALGORITHM=INPLACE");
         return true;
       case FK_COLUMN_DROPPED:
@@ -16762,7 +16762,7 @@ static bool simple_rename_or_index_change(
 
     if (error == HA_ERR_WRONG_COMMAND) {
       push_warning_printf(&thd, Sql_condition::SL_NOTE, ER_ILLEGAL_HA,
-                          ER_THD(&thd, ER_ILLEGAL_HA), table->alias);
+                          ER_THD(thd, ER_ILLEGAL_HA), table->alias);
       error = 0;
     } else if (error > 0) {
       table->file->print_error(error, MYF(0));
@@ -16842,7 +16842,7 @@ static bool simple_rename_or_index_change(
         } else if (new_schema.default_encryption() && !is_table_encrypted) {
           push_warning(&thd, Sql_condition::SL_WARNING,
                        WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                       ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                       ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
         }
       }
     }
@@ -17304,7 +17304,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
                    "ALTER TABLE .. DEFAULT (NDF function)");
             push_warning(&thd, Sql_condition::SL_WARNING,
                          ER_BINLOG_UNSAFE_SYSTEM_FUNCTION,
-                         ER_THD(&thd, ER_BINLOG_UNSAFE_SYSTEM_FUNCTION));
+                         ER_THD(thd, ER_BINLOG_UNSAFE_SYSTEM_FUNCTION));
             break;
           } else {
             my_error(ER_BINLOG_UNSAFE_SYSTEM_FUNCTION, MYF(0));
@@ -18273,7 +18273,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
                  !destination_encrytion_type) {
         push_warning(&thd, Sql_condition::SL_WARNING,
                      WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB,
-                     ER_THD(&thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
+                     ER_THD(thd, WARN_UNENCRYPTED_TABLE_IN_ENCRYPTED_DB));
       }
     }
   }
@@ -18517,7 +18517,7 @@ bool mysql_alter_table(THD &thd, const char *new_db, const char *new_name,
     // COPY algorithm doesn't work with concurrent writes.
     if (alter_info->requested_lock == Alter_info::ALTER_TABLE_LOCK_NONE) {
       my_error(ER_ALTER_OPERATION_NOT_SUPPORTED_REASON, MYF(0), "LOCK=NONE",
-               ER_THD(&thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_COPY),
+               ER_THD(thd, ER_ALTER_OPERATION_NOT_SUPPORTED_REASON_COPY),
                "LOCK=SHARED");
       goto err_new_table_cleanup;
     }
@@ -19207,7 +19207,7 @@ end_inplace:
 
 end_temporary:
   snprintf(alter_ctx.tmp_name, sizeof(alter_ctx.tmp_name),
-           ER_THD(&thd, ER_INSERT_INFO), (long)(copied + deleted), (long)deleted,
+           ER_THD(thd, ER_INSERT_INFO), (long)(copied + deleted), (long)deleted,
            (long)thd.get_stmt_da()->current_statement_cond_count());
   my_ok(thd, copied + deleted, 0L, alter_ctx.tmp_name);
   return false;
@@ -19656,10 +19656,10 @@ static int copy_data_between_tables(
         /* Report duplicate key error. */
         const uint key_nr = to->file->get_dup_key(error);
         if ((int)key_nr >= 0) {
-          const char *err_msg = ER_THD(&thd, ER_DUP_ENTRY_WITH_KEY_NAME);
+          const char *err_msg = ER_THD(thd, ER_DUP_ENTRY_WITH_KEY_NAME);
           if (key_nr == 0 && (to->key_info[0].key_part[0].field->is_flag_set(
                                  AUTO_INCREMENT_FLAG)))
-            err_msg = ER_THD(&thd, ER_DUP_ENTRY_AUTOINCREMENT_CASE);
+            err_msg = ER_THD(thd, ER_DUP_ENTRY_AUTOINCREMENT_CASE);
           print_keydup_error(
               to, key_nr == MAX_KEY ? nullptr : &to->key_info[key_nr], err_msg,
               MYF(0), from->s->table_name.str);

@@ -4260,7 +4260,7 @@ void print_keydup_error(TABLE *table, KEY *key, const char *msg, myf errflag,
 void print_keydup_error(TABLE *table, KEY *key, myf errflag,
                         const char *org_table_name) {
   print_keydup_error(table, key,
-                     ER_THD(current_thd, ER_DUP_ENTRY_WITH_KEY_NAME), errflag,
+                     ER_THD(*current_thd, ER_DUP_ENTRY_WITH_KEY_NAME), errflag,
                      org_table_name);
 }
 

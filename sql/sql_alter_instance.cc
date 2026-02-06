@@ -147,7 +147,7 @@ bool Rotate_innodb_master_key::execute() {
 
     push_warning(&m_thd, Sql_condition::SL_WARNING,
                  ER_MASTER_KEY_ROTATION_BINLOG_FAILED,
-                 ER_THD(&m_thd, ER_MASTER_KEY_ROTATION_BINLOG_FAILED));
+                 ER_THD(m_thd, ER_MASTER_KEY_ROTATION_BINLOG_FAILED));
   }
 
   my_ok(m_thd);

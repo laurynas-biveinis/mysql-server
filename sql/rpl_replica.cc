@@ -2069,7 +2069,7 @@ bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
     int error = (!mi->inited ? ER_REPLICA_CM_INIT_REPOSITORY
                              : ER_REPLICA_AM_INIT_REPOSITORY);
     Rpl_info *info = (!mi->inited ? mi : static_cast<Rpl_info *>(mi->rli));
-    const char *prefix = current_thd ? ER_THD_NONCONST(current_thd, error)
+    const char *prefix = current_thd ? ER_THD_NONCONST(*current_thd, error)
                                      : ER_DEFAULT_NONCONST(error);
     info->report(ERROR_LEVEL,
                  (!mi->inited ? ER_SERVER_REPLICA_CM_INIT_REPOSITORY
@@ -2091,7 +2091,7 @@ bool start_slave_threads(bool need_lock_slave, bool wait_for_start,
       push_warning_printf(
           current_thd, Sql_condition::SL_WARNING,
           ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED,
-          ER_THD(current_thd, ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED),
+          ER_THD(*current_thd, ER_WARN_SQL_AFTER_MTS_GAPS_GAP_NOT_CALCULATED),
           mi->get_channel());
     }
   }
@@ -2361,10 +2361,10 @@ bool sql_slave_killed(THD &thd, Relay_log_info *rli) {
                           ? ERROR_LEVEL
                           : WARNING_LEVEL,  // an error was reported by Worker
                       ER_MTA_INCONSISTENT_DATA,
-                      ER_THD(&thd, ER_MTA_INCONSISTENT_DATA), msg_stopped_mts);
+                      ER_THD(thd, ER_MTA_INCONSISTENT_DATA), msg_stopped_mts);
         else
           rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                      ER_THD(&thd, ER_REPLICA_FATAL_ERROR), msg_stopped);
+                      ER_THD(thd, ER_REPLICA_FATAL_ERROR), msg_stopped);
       }
     }
   }
@@ -2519,7 +2519,7 @@ err:
 
     sprintf(errmsg, errmsg_fmt, query);
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+               ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
     ret = 1;
   }
   mysql_free_result(mysql_store_result(mysql));
@@ -2568,7 +2568,7 @@ static int get_master_uuid(MYSQL *mysql, Master_info *mi) {
           "MySQL server UUIDs; these UUIDs must be different for "
           "replication to work.";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+                 ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       // Fatal error
       ret = 1;
     } else {
@@ -2622,7 +2622,7 @@ static int get_master_uuid(MYSQL *mysql, Master_info *mi) {
           "The replica I/O thread stops because a fatal error is encountered "
           "when it tries to get the value of SERVER_UUID variable from source.";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+                 ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       ret = 1;
     }
   } else {
@@ -2674,7 +2674,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
       version_number < 5) {
     errmsg = "Source reported unrecognized MySQL version";
     err_code = ER_REPLICA_FATAL_ERROR;
-    sprintf(err_buff, ER_THD_NONCONST(current_thd, err_code), errmsg);
+    sprintf(err_buff, ER_THD_NONCONST(*current_thd, err_code), errmsg);
     goto err;
   }
 
@@ -2687,7 +2687,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
     mysql_mutex_unlock(mi->rli->relay_log.get_log_lock());
     errmsg = "default Format_description_log_event";
     err_code = ER_REPLICA_CREATE_EVENT_FAILURE;
-    sprintf(err_buff, ER_THD_NONCONST(current_thd, err_code), errmsg);
+    sprintf(err_buff, ER_THD_NONCONST(*current_thd, err_code), errmsg);
     goto err;
   }
 
@@ -2806,7 +2806,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
           "replica but this does not always make sense; please check the "
           "manual before using it).";
       err_code = ER_REPLICA_FATAL_ERROR;
-      sprintf(err_buff, ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+      sprintf(err_buff, ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
       goto err;
     }
   } else if (mysql_errno(mysql) != ER_UNKNOWN_SYSTEM_VARIABLE) {
@@ -2840,7 +2840,7 @@ static int get_master_version_and_clock(MYSQL *mysql, Master_info *mi) {
         "source "
         "server id.";
     err_code = ER_REPLICA_FATAL_ERROR;
-    sprintf(err_buff, ER_THD(current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
+    sprintf(err_buff, ER_THD(*current_thd, ER_REPLICA_FATAL_ERROR), errmsg);
     goto err;
   }
 
@@ -3180,7 +3180,7 @@ static int write_rotate_to_master_pos_into_relay_log(THD &thd, Master_info *mi,
     ev->server_id = 0;  // don't be ignored by slave SQL thread
     if (unlikely(rli->relay_log.write_event(ev, mi) != 0))
       mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                 ER_THD(&thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                 ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                  "failed to write a Rotate event"
                  " to the relay log, SHOW REPLICA STATUS may be"
                  " inaccurate");
@@ -3195,7 +3195,7 @@ static int write_rotate_to_master_pos_into_relay_log(THD &thd, Master_info *mi,
   } else {
     error = 1;
     mi->report(ERROR_LEVEL, ER_REPLICA_CREATE_EVENT_FAILURE,
-               ER_THD(&thd, ER_REPLICA_CREATE_EVENT_FAILURE),
+               ER_THD(thd, ER_REPLICA_CREATE_EVENT_FAILURE),
                "Rotate_event (out of memory?),"
                " SHOW REPLICA STATUS may be inaccurate");
   }
@@ -3300,7 +3300,7 @@ static int register_slave_on_master(MYSQL *mysql, Master_info *mi,
       std::stringstream ss;
       ss << mysql_error(mysql) << " (Errno: " << err << ")";
       mi->report(ERROR_LEVEL, ER_REPLICA_SOURCE_COM_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_SOURCE_COM_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_SOURCE_COM_FAILURE),
                  "COM_REGISTER_REPLICA", ss.str().c_str());
     }
     if (is_network_error(err)) mi->set_network_error();
@@ -5099,7 +5099,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
               rli->trans_retries++;
               if (rli->is_processing_trx()) {
                 rli->retried_processing(temp_trans_errno,
-                                        ER_THD_NONCONST(&thd, temp_trans_errno),
+                                        ER_THD_NONCONST(thd, temp_trans_errno),
                                         rli->trans_retries);
               }
             }
@@ -5162,7 +5162,7 @@ static int exec_relay_log_event(THD &thd, Relay_log_info *rli,
 
   mysql_mutex_unlock(&rli->data_lock);
   rli->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_READ_FAILURE,
-              ER_THD(&thd, ER_REPLICA_RELAY_LOG_READ_FAILURE),
+              ER_THD(thd, ER_REPLICA_RELAY_LOG_READ_FAILURE),
               "Could not parse relay log event entry. The possible reasons "
               "are: the source's "
               "binary log is corrupted (you can check this by running "
@@ -5254,7 +5254,7 @@ static int try_to_reconnect(THD &thd, MYSQL *mysql, Master_info *mi,
                llstr(mi->get_master_log_pos(), llbuff));
 
       mi->report(WARNING_LEVEL, ER_REPLICA_SOURCE_COM_FAILURE,
-                 ER_THD(&thd, ER_REPLICA_SOURCE_COM_FAILURE),
+                 ER_THD(thd, ER_REPLICA_SOURCE_COM_FAILURE),
                  messages.triggering_command.c_str(), buf);
     } else {
       LogErr(INFORMATION_LEVEL, ER_REPLICA_RECONNECT_FAILED,
@@ -5321,7 +5321,7 @@ extern "C" void *handle_slave_io(void *arg) {
       mysql_cond_broadcast(&mi->start_cond);
       mysql_mutex_unlock(&mi->run_lock);
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                  "Failed during replica I/O thread initialization ");
       goto err;
     }
@@ -5343,7 +5343,7 @@ extern "C" void *handle_slave_io(void *arg) {
 
     if (RUN_HOOK(binlog_relay_io, thread_start, (thd, mi))) {
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                  "Failed to run 'thread_start' hook");
       goto err;
     }
@@ -5351,7 +5351,7 @@ extern "C" void *handle_slave_io(void *arg) {
     retry_count = 0;
     if (!(mi->mysql = mysql = mysql_init(nullptr))) {
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
+                 ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
       goto err;
     }
 
@@ -5533,13 +5533,13 @@ extern "C" void *handle_slave_io(void *arg) {
             case ER_SOURCE_FATAL_ERROR_READING_BINLOG:
               mi->report(ERROR_LEVEL,
                          ER_SERVER_SOURCE_FATAL_ERROR_READING_BINLOG,
-                         ER_THD(thd, ER_SOURCE_FATAL_ERROR_READING_BINLOG),
+                         ER_THD(*thd, ER_SOURCE_FATAL_ERROR_READING_BINLOG),
                          mysql_error_number, mysql_error(mysql));
               goto err;
             case ER_OUT_OF_RESOURCES:
               LogErr(ERROR_LEVEL, ER_RPL_REPLICA_STOPPING_AS_SOURCE_OOM);
               mi->report(ERROR_LEVEL, ER_SERVER_OUT_OF_RESOURCES, "%s",
-                         ER_THD(thd, ER_SERVER_OUT_OF_RESOURCES));
+                         ER_THD(*thd, ER_SERVER_OUT_OF_RESOURCES));
               goto err;
           }
           if (try_to_reconnect(*thd, mysql, mi, &retry_count, suppress_warnings,
@@ -5558,7 +5558,7 @@ extern "C" void *handle_slave_io(void *arg) {
                      (thd, mi, (const char *)mysql->net.read_pos + 1, event_len,
                       &event_buf, &event_len))) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to run 'after_read_event' hook");
           goto err;
         }
@@ -5583,7 +5583,7 @@ extern "C" void *handle_slave_io(void *arg) {
           mysql_mutex_unlock(rli->relay_log.get_log_lock());
           if (!gtid_ev.is_valid()) {
             mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                       ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                       ER_THD(*thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                        "could not queue event from source");
             goto err;
           }
@@ -5617,7 +5617,7 @@ extern "C" void *handle_slave_io(void *arg) {
         QUEUE_EVENT_RESULT queue_res = queue_event(mi, event_buf, event_len);
         if (queue_res == QUEUE_EVENT_ERROR_QUEUING) {
           mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                     ER_THD(thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                     ER_THD(*thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                      "could not queue event from source");
           goto err;
         }
@@ -5631,7 +5631,7 @@ extern "C" void *handle_slave_io(void *arg) {
         if (RUN_HOOK(binlog_relay_io, after_queue_event,
                      (thd, mi, event_buf, event_len, synced))) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to run 'after_queue_event' hook");
           goto err;
         }
@@ -5639,7 +5639,7 @@ extern "C" void *handle_slave_io(void *arg) {
         /* The event was queued, but there was a failure flushing master info */
         if (queue_res == QUEUE_EVENT_ERROR_FLUSHING_INFO) {
           mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                     ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                     ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                      "Failed to flush connection metadata.");
           goto err;
         }
@@ -6031,7 +6031,7 @@ static void *handle_slave_worker(void *arg) {
 
   if (w->update_is_transactional()) {
     rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                 "Error checking if the worker repository is transactional.");
     goto err;
   }
@@ -6988,7 +6988,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed during replica thread initialization");
         goto err;
       }
@@ -7039,7 +7039,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed to run 'applier_start' hook");
         goto err;
       }
@@ -7050,7 +7050,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_cond_broadcast(&rli->start_cond);
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                    ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+                    ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
                     "Failed during replica workers initialization");
         goto err;
       }
@@ -7088,7 +7088,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         mysql_mutex_unlock(&rli->run_lock);
         rli->report(
             ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-            ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+            ER_THD(*thd, ER_REPLICA_FATAL_ERROR),
             "Error checking if the relay log repository is transactional.");
         goto err;
       }
@@ -7165,7 +7165,7 @@ extern "C" void *handle_slave_sql(void *arg) {
         execute_init_command(*thd, &opt_init_replica, &LOCK_sys_init_replica);
         if (thd->is_slave_error) {
           rli->report(ERROR_LEVEL, ER_SERVER_REPLICA_INIT_QUERY_FAILED,
-                      ER_THD(current_thd, ER_SERVER_REPLICA_INIT_QUERY_FAILED),
+                      ER_THD(*current_thd, ER_SERVER_REPLICA_INIT_QUERY_FAILED),
                       thd->get_stmt_da()->mysql_errno(),
                       thd->get_stmt_da()->message_text());
           goto err;
@@ -7430,7 +7430,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
                           unsigned long &inc_pos, bool &do_flush_mi) {
   if (!is_valid) {
     mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-               ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+               ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                "heartbeat event content seems corrupted");
     return 1;
   }
@@ -7461,7 +7461,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
           << binlog_name << "' which is different from '" << mi_log_filename
           << "' that was specified in earlier Rotate events.";
       mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                  oss.str().c_str());
       return 1;
     } else if (mi->get_master_log_pos() > position ||
@@ -7473,7 +7473,7 @@ int heartbeat_queue_event(bool is_valid, Master_info *&mi,
           << " that was computed from earlier events received in the stream. "
           << "The filename is '" << mi_log_filename << "'.";
       mi->report(ERROR_LEVEL, ER_REPLICA_HEARTBEAT_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_HEARTBEAT_FAILURE),
                  oss.str().c_str());
       return 1;
     }
@@ -7621,7 +7621,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
           const_cast<uchar *>(pointer_cast<const uchar *>(buf)), event_len,
           checksum_alg)) {
     mi->report(ERROR_LEVEL, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE, "%s",
-               ER_THD(current_thd, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE));
+               ER_THD(*current_thd, ER_NETWORK_READ_EVENT_CHECKSUM_FAILURE));
     goto err;
   }
 
@@ -7941,7 +7941,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       if (global_gtid_mode.get() == Gtid_mode::OFF) {
         mi->report(
             ERROR_LEVEL, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF,
-            ER_THD(current_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
+            ER_THD(*current_thd, ER_CANT_REPLICATE_GTID_WITH_GTID_MODE_OFF),
             mi->get_master_log_name(), mi->get_master_log_pos());
         goto err;
       }
@@ -7974,7 +7974,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
       if (mi->is_auto_position()) {
         mi->report(
             ERROR_LEVEL, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION,
-            ER_THD(current_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
+            ER_THD(*current_thd, ER_CANT_REPLICATE_ANONYMOUS_WITH_AUTO_POSITION),
             mi->get_master_log_name(), mi->get_master_log_pos());
         goto err;
       }
@@ -7997,7 +7997,7 @@ QUEUE_EVENT_RESULT queue_event(Master_info *mi, const char *buf,
                                       enum_type::AGAT_OFF) {
         if (global_gtid_mode.get() == Gtid_mode::ON) {
           mi->report(ERROR_LEVEL, ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON,
-                     ER_THD(current_thd,
+                     ER_THD(*current_thd,
                             ER_CANT_REPLICATE_ANONYMOUS_WITH_GTID_MODE_ON),
                      mi->get_master_log_name(), mi->get_master_log_pos());
           goto err;
@@ -8255,15 +8255,15 @@ static int connect_to_master_via_namespace(THD &thd, MYSQL *mysql,
       ss << mi->network_namespace;
       ss << "'";
       mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-                 ER_THD(&thd, ER_REPLICA_FATAL_ERROR), ss.str().c_str());
+                 ER_THD(thd, ER_REPLICA_FATAL_ERROR), ss.str().c_str());
       return 1;
     }
 #else
     // Network namespace not supported by the platform. Report error.
     LogErr(ERROR_LEVEL, ER_NETWORK_NAMESPACES_NOT_SUPPORTED);
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
-               ER_THD(&thd, ER_NETWORK_NAMESPACES_NOT_SUPPORTED));
+               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(thd, ER_NETWORK_NAMESPACES_NOT_SUPPORTED));
     return 1;
 #endif
     // Save default value of network namespace
@@ -8410,7 +8410,7 @@ int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
 
   if (mi->get_password(password, &password_size)) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
                "Unable to configure password when attempting to "
                "connect to the source server. Connection attempt "
                "terminated.");
@@ -8420,7 +8420,7 @@ int connect_to_master(THD &thd, MYSQL *mysql, Master_info *mi, bool reconnect,
   const char *user = mi->get_user();
   if (user == nullptr || user[0] == 0) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(&thd, ER_REPLICA_FATAL_ERROR),
+               ER_THD(thd, ER_REPLICA_FATAL_ERROR),
                "Invalid (empty) username when attempting to "
                "connect to the source server. Connection attempt "
                "terminated.");
@@ -8794,7 +8794,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
   if (connection_param->user || connection_param->password) {
     if (!thd.get_ssl()) {
       push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
-                   ER_THD(&thd, ER_INSECURE_PLAIN_TEXT));
+                   ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
   }
 
@@ -8898,7 +8898,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
       } else if (master_param->pos || master_param->relay_log_pos ||
                  master_param->gtid)
         push_warning(&thd, Sql_condition::SL_NOTE, ER_UNTIL_COND_IGNORED,
-                     ER_THD(&thd, ER_UNTIL_COND_IGNORED));
+                     ER_THD(thd, ER_UNTIL_COND_IGNORED));
 
       if (!is_error)
         is_error =
@@ -8912,7 +8912,7 @@ bool start_slave(THD &thd, LEX_REPLICA_CONNECTION *connection_param,
     /* no error if all threads are already started, only a warning */
     push_warning_printf(
         &thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_RUNNING,
-        ER_THD(&thd, ER_REPLICA_CHANNEL_WAS_RUNNING), mi->get_channel());
+        ER_THD(thd, ER_REPLICA_CHANNEL_WAS_RUNNING), mi->get_channel());
   }
 
   /*
@@ -9016,7 +9016,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
     slave_errno = 0;
     push_warning_printf(
         thd, Sql_condition::SL_NOTE, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING,
-        ER_THD(thd, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING), mi->get_channel());
+        ER_THD(*thd, ER_REPLICA_CHANNEL_WAS_NOT_RUNNING), mi->get_channel());
   }
 
   /*
@@ -9030,7 +9030,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
   if (mi->rli->atomic_channel_open_temp_tables && *push_temp_tables_warning) {
     push_warning(thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
-                 ER_THD(thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
+                 ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
     *push_temp_tables_warning = false;
   }
 
@@ -9043,7 +9043,7 @@ int stop_slave(THD *thd, Master_info *mi, bool net_report, bool for_one_channel,
         (slave_errno == ER_STOP_REPLICA_MONITOR_IO_THREAD_TIMEOUT) ||
         (slave_errno == ER_STOP_REPLICA_IO_THREAD_TIMEOUT)) {
       push_warning(thd, Sql_condition::SL_NOTE, slave_errno,
-                   ER_THD_NONCONST(thd, slave_errno));
+                   ER_THD_NONCONST(*thd, slave_errno));
 
       /*
         If new slave_errno is added in the if() condition above then make sure
@@ -9255,7 +9255,7 @@ int reset_slave(THD *thd, Master_info *mi, bool reset_all) {
               INFO_REPOSITORY_TABLE, INFO_REPOSITORY_TABLE,
               channel_map.get_default_channel(), &channel_map)) {
         error = ER_CONNECTION_METADATA;
-        my_message(ER_CONNECTION_METADATA, ER_THD(thd, ER_CONNECTION_METADATA),
+        my_message(ER_CONNECTION_METADATA, ER_THD(*thd, ER_CONNECTION_METADATA),
                    MYF(0));
       }
     }
@@ -9553,17 +9553,17 @@ static int change_receive_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
   if (lex_mi->log_file_name && !lex_mi->pos)
     push_warning(&thd, Sql_condition::SL_WARNING,
                  ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS,
-                 ER_THD(&thd, ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS));
+                 ER_THD(thd, ER_WARN_ONLY_SOURCE_LOG_FILE_NO_POS));
 
   DBUG_PRINT("info", ("source_log_pos: %lu", (ulong)mi->get_master_log_pos()));
 
   if (lex_mi->user || lex_mi->password) {
     if (!thd.get_ssl()) {
       push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_PLAIN_TEXT,
-                   ER_THD(&thd, ER_INSECURE_PLAIN_TEXT));
+                   ER_THD(thd, ER_INSECURE_PLAIN_TEXT));
     }
     push_warning(&thd, Sql_condition::SL_NOTE, ER_INSECURE_CHANGE_SOURCE,
-                 ER_THD(&thd, ER_INSECURE_CHANGE_SOURCE));
+                 ER_THD(thd, ER_INSECURE_CHANGE_SOURCE));
   }
 
   if (lex_mi->user) mi->set_user(lex_mi->user);
@@ -9858,7 +9858,7 @@ static bool change_applier_receiver_options(THD &thd, LEX_SOURCE_INFO *lex_mi,
           &thd, Sql_condition::SL_NOTE,
           ER_USING_ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS_AS_LOCAL_OR_UUID,
           ER_THD(
-              &thd,
+              thd,
               ER_USING_ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS_AS_LOCAL_OR_UUID));
     }
 
@@ -10283,7 +10283,7 @@ static void log_invalid_position_warning(THD &thd,
       push_warning_printf(
           &thd, Sql_condition::SL_WARNING,
           ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS,
-          ER_THD(&thd,
+          ER_THD(thd,
                  ER_WARN_C_DISABLE_GTID_ONLY_WITH_SOURCE_AUTO_POS_INVALID_POS),
           mi->get_channel());
       LogErr(WARNING_LEVEL,
@@ -10350,7 +10350,7 @@ static std::pair<bool, bool> validate_change_replication_source_options(
       (mi->rli->atomic_channel_open_temp_tables > 0))
     push_warning(thd, Sql_condition::SL_WARNING,
                  ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO,
-                 ER_THD(thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
+                 ER_THD(*thd, ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO));
 
   /**
     Although this check is redone when the user is set, we do an early

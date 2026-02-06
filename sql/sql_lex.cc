@@ -1338,7 +1338,7 @@ static bool consume_comment(Lex_input_stream *lip,
         push_warning(
             lip->m_thd, Sql_condition::SL_WARNING,
             ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-            ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+            ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
         lip->yyUnput('(');  // Replace nested "/*..." with "(*..."
         lip->yySkip();      // and skip "("
         lip->yySkip();      /* Eat asterisk */
@@ -1947,7 +1947,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
             } else if (!my_isspace(cs, lip->yyPeekn(5))) {
               push_warning(&thd, Sql_condition::SL_WARNING,
                            ER_WARN_NO_SPACE_VERSION_COMMENT,
-                           ER_THD(&thd, ER_WARN_NO_SPACE_VERSION_COMMENT));
+                           ER_THD(thd, ER_WARN_NO_SPACE_VERSION_COMMENT));
             }
 
             ulong version = strtol(version_str, nullptr, 10);
@@ -1981,7 +1981,7 @@ static int lex_one_token(Lexer_yystype *yylval, THD &thd) {
             push_warning(
                 lip->m_thd, Sql_condition::SL_WARNING,
                 ER_WARN_DEPRECATED_SYNTAX_NO_REPLACEMENT,
-                ER_THD(lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
+                ER_THD(*lip->m_thd, ER_WARN_DEPRECATED_NESTED_COMMENT_SYNTAX));
           }
           lip->in_comment = PRESERVE_COMMENT;
           lip->yySkip();  // Accept /

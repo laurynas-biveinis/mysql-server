@@ -922,7 +922,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
         if (thd) {
           push_warning_printf(
               thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
-              ER_THD(thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
+              ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
         }
         LogErr(INFORMATION_LEVEL, ER_CANT_STAT_FILE, log_info.log_file_name);
         set_my_errno(0);
@@ -984,7 +984,7 @@ int Binlog_index_monitor::purge_index_entry(THD *thd,
             if (thd) {
               push_warning_printf(
                   thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
-                  ER_THD(thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
+                  ER_THD(*thd, ER_LOG_PURGE_NO_FILE), log_info.log_file_name);
             }
             LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
                    log_info.log_file_name);

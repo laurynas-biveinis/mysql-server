@@ -349,7 +349,7 @@ error:
   if (policy_priv_exist) {
     push_warning_printf(
         thd, Sql_condition::SL_WARNING, ER_AUTHENTICATION_POLICY_MISMATCH,
-        ER_THD(thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
+        ER_THD(*thd, ER_AUTHENTICATION_POLICY_MISMATCH), nth_factor);
     return false;
   }
   my_error(ER_AUTHENTICATION_POLICY_MISMATCH, MYF(0), nth_factor);

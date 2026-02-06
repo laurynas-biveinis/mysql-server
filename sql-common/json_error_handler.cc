@@ -79,7 +79,7 @@ void JsonCoercionWarnHandler::operator()(const char *target_type,
    changing error message format.
   */
   push_warning_printf(current_thd, Sql_condition::SL_WARNING, error_code,
-                      ER_THD_NONCONST(current_thd, error_code), target_type, "",
+                      ER_THD_NONCONST(*current_thd, error_code), target_type, "",
                       m_msgnam,
                       current_thd->get_stmt_da()->current_row_for_condition());
 }

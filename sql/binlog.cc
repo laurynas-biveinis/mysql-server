@@ -1279,7 +1279,7 @@ void check_binlog_cache_size(THD *thd) {
     if (thd) {
       push_warning_printf(
           thd, Sql_condition::SL_WARNING, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX,
-          ER_THD(thd, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX),
+          ER_THD(*thd, ER_BINLOG_CACHE_SIZE_GREATER_THAN_MAX),
           (ulong)binlog_cache_size, (ulong)max_binlog_cache_size);
     } else {
       LogErr(WARNING_LEVEL, ER_BINLOG_CACHE_SIZE_TOO_LARGE, binlog_cache_size,
@@ -1300,7 +1300,7 @@ void check_binlog_stmt_cache_size(THD *thd) {
       push_warning_printf(
           thd, Sql_condition::SL_WARNING,
           ER_BINLOG_STMT_CACHE_SIZE_GREATER_THAN_MAX,
-          ER_THD(thd, ER_BINLOG_STMT_CACHE_SIZE_GREATER_THAN_MAX),
+          ER_THD(*thd, ER_BINLOG_STMT_CACHE_SIZE_GREATER_THAN_MAX),
           (ulong)binlog_stmt_cache_size, (ulong)max_binlog_stmt_cache_size);
     } else {
       LogErr(WARNING_LEVEL, ER_BINLOG_STMT_CACHE_SIZE_TOO_LARGE,
@@ -3731,7 +3731,7 @@ int MYSQL_BIN_LOG::generate_new_name(char *new_name, const char *log_name,
     if (find_uniq_filename(new_name, new_index_number)) {
       if (current_thd != nullptr)
         my_printf_error(ER_NO_UNIQUE_LOGFILE,
-                        ER_THD(current_thd, ER_NO_UNIQUE_LOGFILE),
+                        ER_THD(*current_thd, ER_NO_UNIQUE_LOGFILE),
                         MYF(ME_FATALERROR), log_name);
       LogErr(ERROR_LEVEL, ER_FAILED_TO_GENERATE_UNIQUE_LOGFILE, log_name);
       return 1;
@@ -4235,7 +4235,7 @@ static enum_read_gtids_from_binlog_status read_gtids_from_binlog(
              */
             const char *msg_fmt =
                 (current_thd != nullptr)
-                    ? ER_THD(current_thd, ER_BINLOG_LOGICAL_CORRUPTION)
+                    ? ER_THD(*current_thd, ER_BINLOG_LOGICAL_CORRUPTION)
                     : ER_DEFAULT(ER_BINLOG_LOGICAL_CORRUPTION);
             my_printf_error(
                 ER_BINLOG_LOGICAL_CORRUPTION, msg_fmt, MYF(0), filename,
@@ -5199,7 +5199,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
       if (my_errno() == ENOENT) {
         push_warning_printf(
             current_thd, Sql_condition::SL_WARNING, ER_LOG_PURGE_NO_FILE,
-            ER_THD(current_thd, ER_LOG_PURGE_NO_FILE), linfo.log_file_name);
+            ER_THD(*current_thd, ER_LOG_PURGE_NO_FILE), linfo.log_file_name);
         LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
                linfo.log_file_name);
         set_my_errno(0);
@@ -5230,7 +5230,7 @@ bool MYSQL_BIN_LOG::reset_logs(THD &thd, bool delete_only) {
     if (my_errno() == ENOENT) {
       push_warning_printf(current_thd, Sql_condition::SL_WARNING,
                           ER_LOG_PURGE_NO_FILE,
-                          ER_THD(current_thd, ER_LOG_PURGE_NO_FILE),
+                          ER_THD(*current_thd, ER_LOG_PURGE_NO_FILE),
                           m_binlog_index_monitor.get_index_fname());
       LogErr(INFORMATION_LEVEL, ER_BINLOG_CANT_DELETE_FILE,
              m_binlog_index_monitor.get_index_fname());
@@ -5369,7 +5369,7 @@ int MYSQL_BIN_LOG::purge_logs(const char *to_log, bool included,
       if (!auto_purge)
         push_warning_printf(
             thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
-            ER_THD(thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
+            ER_THD(*thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
       break;
     }
 
@@ -5377,7 +5377,7 @@ int MYSQL_BIN_LOG::purge_logs(const char *to_log, bool included,
       if (!auto_purge)
         push_warning_printf(thd, Sql_condition::SL_WARNING,
                             ER_WARN_PURGE_LOG_IN_USE,
-                            ER_THD(thd, ER_WARN_PURGE_LOG_IN_USE),
+                            ER_THD(*thd, ER_WARN_PURGE_LOG_IN_USE),
                             log_info.log_file_name, no_of_threads_locking_log,
                             no_of_log_files_purged, no_of_log_files_to_purge);
       break;
@@ -5542,7 +5542,7 @@ int MYSQL_BIN_LOG::purge_logs_before_date(time_t purge_time, bool auto_purge) {
     if (!auto_purge)
       push_warning_printf(
           thd, Sql_condition::SL_WARNING, ER_WARN_PURGE_LOG_IS_ACTIVE,
-          ER_THD(thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
+          ER_THD(*thd, ER_WARN_PURGE_LOG_IS_ACTIVE), log_info.log_file_name);
   }
 
   if (log_is_in_use) {
@@ -5563,7 +5563,7 @@ int MYSQL_BIN_LOG::purge_logs_before_date(time_t purge_time, bool auto_purge) {
 
     push_warning_printf(thd, Sql_condition::SL_WARNING,
                         ER_WARN_PURGE_LOG_IN_USE,
-                        ER_THD(thd, ER_WARN_PURGE_LOG_IN_USE), copy_log_in_use,
+                        ER_THD(*thd, ER_WARN_PURGE_LOG_IN_USE), copy_log_in_use,
                         no_of_threads_locking_log, no_of_log_files_purged,
                         no_of_log_files_to_purge);
   }
@@ -5734,7 +5734,7 @@ int MYSQL_BIN_LOG::new_file_impl(
                  "use.");
         } else {
           snprintf(close_on_error_msg, sizeof close_on_error_msg,
-                   ER_THD(current_thd, ER_RPL_GTID_TABLE_CANNOT_OPEN), "mysql",
+                   ER_THD(*current_thd, ER_RPL_GTID_TABLE_CANNOT_OPEN), "mysql",
                    "gtid_executed");
 
           if (binlog_error_action != ABORT_SERVER)
@@ -5750,7 +5750,7 @@ int MYSQL_BIN_LOG::new_file_impl(
       } else {
         close_on_error = true;
         snprintf(close_on_error_msg, sizeof close_on_error_msg, "%s",
-                 ER_THD(current_thd, ER_OOM_SAVE_GTIDS));
+                 ER_THD(*current_thd, ER_OOM_SAVE_GTIDS));
       }
       goto end;
     }
@@ -5767,7 +5767,7 @@ int MYSQL_BIN_LOG::new_file_impl(
     strcpy(new_name, name);
     close_on_error = true;
     snprintf(close_on_error_msg, sizeof close_on_error_msg,
-             ER_THD(current_thd, ER_NO_UNIQUE_LOGFILE), name);
+             ER_THD(*current_thd, ER_NO_UNIQUE_LOGFILE), name);
     if (strlen(close_on_error_msg)) {
       close_on_error_msg[strlen(close_on_error_msg) - 1] = '\0';
     }
@@ -5793,9 +5793,9 @@ int MYSQL_BIN_LOG::new_file_impl(
       DBUG_EXECUTE_IF("fault_injection_new_file_rotate_event", errno = 2;);
       close_on_error = true;
       snprintf(close_on_error_msg, sizeof close_on_error_msg,
-               ER_THD(current_thd, ER_ERROR_ON_WRITE), name, errno,
+               ER_THD(*current_thd, ER_ERROR_ON_WRITE), name, errno,
                my_strerror(errbuf, sizeof(errbuf), errno));
-      my_printf_error(ER_ERROR_ON_WRITE, ER_THD(current_thd, ER_ERROR_ON_WRITE),
+      my_printf_error(ER_ERROR_ON_WRITE, ER_THD(*current_thd, ER_ERROR_ON_WRITE),
                       MYF(ME_FATALERROR), name, errno,
                       my_strerror(errbuf, sizeof(errbuf), errno));
       goto end;
@@ -5852,12 +5852,12 @@ int MYSQL_BIN_LOG::new_file_impl(
   /* handle reopening errors */
   if (error) {
     char errbuf[MYSYS_STRERROR_SIZE];
-    my_printf_error(ER_CANT_OPEN_FILE, ER_THD(current_thd, ER_CANT_OPEN_FILE),
+    my_printf_error(ER_CANT_OPEN_FILE, ER_THD(*current_thd, ER_CANT_OPEN_FILE),
                     MYF(ME_FATALERROR), file_to_open, error,
                     my_strerror(errbuf, sizeof(errbuf), error));
     close_on_error = true;
     snprintf(close_on_error_msg, sizeof close_on_error_msg,
-             ER_THD(current_thd, ER_CANT_OPEN_FILE), file_to_open, error,
+             ER_THD(*current_thd, ER_CANT_OPEN_FILE), file_to_open, error,
              my_strerror(errbuf, sizeof(errbuf), error));
   }
   my_free(old_name);
@@ -5940,7 +5940,7 @@ bool MYSQL_BIN_LOG::after_write_to_relay_log(Master_info *mi) {
   bool error = flush_and_sync(false);
   if (error) {
     mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-               ER_THD(current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+               ER_THD(*current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                "failed to flush event to relay log file");
     truncate_relaylog_file(mi, atomic_binlog_end_pos);
   } else {
@@ -6059,7 +6059,7 @@ bool MYSQL_BIN_LOG::write_event(Log_event *ev, Master_info *mi) {
     error = after_write_to_relay_log(mi);
   } else {
     mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-               ER_THD(current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+               ER_THD(*current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                "failed to write event to the relay log file");
     truncate_relaylog_file(mi, atomic_binlog_end_pos);
     error = true;
@@ -6082,7 +6082,7 @@ bool MYSQL_BIN_LOG::write_buffer(const char *buf, uint len, Master_info *mi) {
     error = after_write_to_relay_log(mi);
   } else {
     mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-               ER_THD(current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+               ER_THD(*current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                "failed to write event to the relay log file");
     truncate_relaylog_file(mi, atomic_binlog_end_pos);
     error = true;
@@ -7024,7 +7024,7 @@ bool MYSQL_BIN_LOG::truncate_relaylog_file(Master_info *mi,
   if (truncate_pos > 0 && truncate_pos < relaylog_file_size) {
     if (m_binlog_file->truncate(truncate_pos)) {
       mi->report(ERROR_LEVEL, ER_REPLICA_RELAY_LOG_WRITE_FAILURE,
-                 ER_THD(current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
+                 ER_THD(*current_thd, ER_REPLICA_RELAY_LOG_WRITE_FAILURE),
                  "failed to truncate relay log file");
       error = true;
     } else {
@@ -7995,7 +7995,7 @@ int MYSQL_BIN_LOG::ordered_commit(THD &thd, bool all, bool skip_commit) {
     handle_binlog_flush_or_sync_error(
         thd, false /* need_lock_log */,
         (thd.commit_error == THD::CE_FLUSH_GNO_EXHAUSTED_ERROR)
-            ? ER_THD(&thd, ER_GNO_EXHAUSTED)
+            ? ER_THD(thd, ER_GNO_EXHAUSTED)
             : nullptr);
   }
 
@@ -8235,7 +8235,7 @@ void MYSQL_BIN_LOG::report_missing_purged_gtids(
   std::ostringstream gtid_info;
   gtid_info << "The GTID set sent by the replica is '" << slave_executed_gtids
             << "', and the missing transactions are '" << missing_gtids << "'";
-  errmsg.assign(ER_THD(&thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
+  errmsg.assign(ER_THD(thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
 
   /* Don't consider the "%s" in the format string. Subtract 2 from the
      total length */
@@ -8300,7 +8300,7 @@ void MYSQL_BIN_LOG::report_missing_gtids(
   std::ostringstream gtid_info;
   gtid_info << "The GTID set sent by the replica is '" << slave_executed_gtids
             << "', and the missing transactions are '" << missing_gtids << "'";
-  errmsg.assign(ER_THD(&thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
+  errmsg.assign(ER_THD(thd, ER_SOURCE_HAS_PURGED_REQUIRED_GTIDS));
 
   /* Don't consider the "%s" in the format string. Subtract 2 from the
      total length */
@@ -8705,7 +8705,7 @@ void THD::add_to_binlog_accessed_dbs(const char *db_param) {
   if (binlog_accessed_db_names->elements > MAX_DBS_IN_EVENT_MTS) {
     push_warning_printf(
         this, Sql_condition::SL_WARNING, ER_MTA_UPDATED_DBS_GREATER_MAX,
-        ER_THD(this, ER_MTA_UPDATED_DBS_GREATER_MAX), MAX_DBS_IN_EVENT_MTS);
+        ER_THD(*this, ER_MTA_UPDATED_DBS_GREATER_MAX), MAX_DBS_IN_EVENT_MTS);
     return;
   }
 
@@ -8946,7 +8946,7 @@ void THD ::check_and_emit_warning_for_non_composable_engines(
         push_warning_printf(
             this, Sql_condition::SL_WARNING,
             ER_DEPRECATE_NON_COMPOSABLE_MULTIPLE_ENGINE,
-            ER_THD(this, ER_DEPRECATE_NON_COMPOSABLE_MULTIPLE_ENGINE),
+            ER_THD(*this, ER_DEPRECATE_NON_COMPOSABLE_MULTIPLE_ENGINE),
             engine_name.c_str(), prev_engine_name.c_str(), engine_name.c_str(),
             database_name.c_str(), table_name.c_str(), prev_engine_name.c_str(),
             prev_database_name.c_str(), prev_table_name.c_str());
@@ -9470,7 +9470,7 @@ int THD::decide_logging_format(Table_ref *tables) {
           if (unsafe_flags & (1 << unsafe_type))
             my_error(
                 (error = ER_BINLOG_UNSAFE_AND_STMT_ENGINE), MYF(0),
-                ER_THD_NONCONST(current_thd,
+                ER_THD_NONCONST(*current_thd,
                                 LEX::binlog_stmt_unsafe_errcode[unsafe_type]));
       } else if (is_write &&
                  ((unsafe_flags = lex->get_stmt_unsafe_flags()) != 0)) {
@@ -9481,7 +9481,7 @@ int THD::decide_logging_format(Table_ref *tables) {
         binlog_unsafe_warning_flags |= unsafe_flags;
         DBUG_PRINT("info", ("Scheduling warning to be issued by "
                             "binlog_query: '%s'",
-                            ER_THD(current_thd, ER_BINLOG_UNSAFE_STATEMENT)));
+                            ER_THD(*current_thd, ER_BINLOG_UNSAFE_STATEMENT)));
         DBUG_PRINT("info", ("binlog_unsafe_warning_flags: 0x%x",
                             binlog_unsafe_warning_flags));
       }
@@ -9513,7 +9513,7 @@ int THD::decide_logging_format(Table_ref *tables) {
           binlog_unsafe_warning_flags |= unsafe_flags;
           DBUG_PRINT("info", ("Scheduling warning to be issued by "
                               "binlog_query: '%s'",
-                              ER_THD(current_thd, ER_BINLOG_UNSAFE_STATEMENT)));
+                              ER_THD(*current_thd, ER_BINLOG_UNSAFE_STATEMENT)));
           DBUG_PRINT("info", ("binlog_unsafe_warning_flags: 0x%x",
                               binlog_unsafe_warning_flags));
         }
@@ -9538,7 +9538,7 @@ int THD::decide_logging_format(Table_ref *tables) {
                   "info",
                   ("unsafe reason: %s",
                    ER_THD_NONCONST(
-                       current_thd,
+                       *current_thd,
                        Query_tables_list::binlog_stmt_unsafe_errcode[i])));
           }
           DBUG_PRINT("info",
@@ -9638,7 +9638,7 @@ int THD::decide_logging_format(Table_ref *tables) {
         table_names.replace(table_names.length() - 1, 1, ".", 1);
         push_warning_printf(
             this, Sql_condition::SL_WARNING, WARN_ON_BLOCKHOLE_IN_RBR,
-            ER_THD(this, WARN_ON_BLOCKHOLE_IN_RBR),
+            ER_THD(*this, WARN_ON_BLOCKHOLE_IN_RBR),
             is_update ? "UPDATE" : "DELETE", table_names.c_ptr());
       }
     }
@@ -9756,7 +9756,7 @@ static bool handle_gtid_consistency_violation(THD &thd, int error_code,
       LogErr(WARNING_LEVEL, log_error_code);
       // Need to print to client so that users can adjust their workload.
       push_warning(&thd, Sql_condition::SL_WARNING, error_code,
-                   ER_THD_NONCONST(&thd, error_code));
+                   ER_THD_NONCONST(thd, error_code));
     }
     return true;
   }
@@ -10593,8 +10593,8 @@ void THD::issue_unsafe_warnings() {
     if ((unsafe_type_flags & (1 << unsafe_type)) != 0) {
       push_warning_printf(
           this, Sql_condition::SL_NOTE, ER_BINLOG_UNSAFE_STATEMENT,
-          ER_THD(this, ER_BINLOG_UNSAFE_STATEMENT),
-          ER_THD_NONCONST(this, LEX::binlog_stmt_unsafe_errcode[unsafe_type]));
+          ER_THD(*this, ER_BINLOG_UNSAFE_STATEMENT),
+          ER_THD_NONCONST(*this, LEX::binlog_stmt_unsafe_errcode[unsafe_type]));
       if (log_error_verbosity > 1 && opt_log_unsafe_statements) {
         if (unsafe_type == LEX::BINLOG_STMT_UNSAFE_LIMIT)
           do_unsafe_limit_checkout(buf, unsafe_type, query().str);

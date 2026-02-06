@@ -2764,7 +2764,7 @@ int Relay_log_info::init_until_option(THD &thd,
     /* Issuing warning then started without --skip-replica-start */
     if (!opt_skip_replica_start)
       push_warning(&thd, Sql_condition::SL_NOTE, ER_MISSING_SKIP_REPLICA,
-                   ER_THD(&thd, ER_MISSING_SKIP_REPLICA));
+                   ER_THD(thd, ER_MISSING_SKIP_REPLICA));
   }
 
   mysql_mutex_lock(&data_lock);
@@ -3139,7 +3139,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3151,7 +3151,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3163,7 +3163,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3176,7 +3176,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3189,7 +3189,7 @@ void Relay_log_info::report_privilege_check_error(
         THD_instance_guard thd{current_thd != nullptr ? current_thd
                                                       : this->info_thd};
         this->report(level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT,
-                     ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
+                     ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_CORRUPT),
                      channel_name);
       }
       break;
@@ -3203,7 +3203,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST,
-            ER_THD(thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST),
+            ER_THD(*thd, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_DOES_NOT_EXIST),
             channel_name, user_name, host_name);
       }
       break;
@@ -3214,7 +3214,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_WARN_LOG_PRIVILEGE_CHECKS_USER_NEEDS_RPL_APPLIER_PRIV,
-            ER_THD(thd,
+            ER_THD(*thd,
                    ER_WARN_LOG_PRIVILEGE_CHECKS_USER_NEEDS_RPL_APPLIER_PRIV),
             channel_name, user_name, host_name);
       }
@@ -3226,7 +3226,7 @@ void Relay_log_info::report_privilege_check_error(
                                                       : this->info_thd};
         this->report(
             level, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS,
-            ER_THD(thd, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS),
+            ER_THD(*thd, ER_CLIENT_FILE_PRIVILEGE_FOR_REPLICATION_CHECKS),
             channel_name);
       }
       break;
