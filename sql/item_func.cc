@@ -5364,12 +5364,12 @@ longlong Item_master_pos_wait::val_int() {
 */
 
 class Interruptible_wait {
-  THD *m_thd;
+  THD &m_thd;
   struct timespec m_abs_timeout;
   static const ulonglong m_interrupt_interval;
 
  public:
-  Interruptible_wait(THD &thd) : m_thd(&thd) {}
+  Interruptible_wait(THD &thd) : m_thd(thd) {}
 
   ~Interruptible_wait() = default;
 
@@ -5421,7 +5421,7 @@ int Interruptible_wait::wait(mysql_cond_t *cond, mysql_mutex_t *mutex) {
     error = mysql_cond_timedwait(cond, mutex, &timeout);
     if (is_timeout(error)) {
       /* Return error if timed out or connection is broken. */
-      if (!cmp_timespec(&timeout, &m_abs_timeout) || !m_thd->is_connected())
+      if (!cmp_timespec(&timeout, &m_abs_timeout) || !m_thd.is_connected())
         break;
     }
     /* Otherwise, propagate status to the caller. */
@@ -9667,7 +9667,7 @@ static ulonglong get_table_statistics(
   const auto se_private_id =
       static_cast<dd::Object_id>(args[3]->val_uint());
   const ulonglong result = thd.lex->m_IS_table_stats.read_stat(
-      &thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
+      thd, *schema_name_ptr, *table_name_ptr, *engine_name_ptr,
       (partition_name_ptr ? partition_name_ptr->c_ptr_safe() : nullptr),
       se_private_id,
       (ts_se_private_data_ptr ? ts_se_private_data_ptr->c_ptr_safe() : nullptr),
@@ -9868,7 +9868,7 @@ longlong Item_func_internal_index_column_cardinality::val_int() {
   ulonglong result = 0;
   auto &thd = *current_thd;
   result = thd.lex->m_IS_table_stats.read_stat(
-      &thd, *schema_name_ptr, *table_name_ptr, *index_name_ptr, nullptr,
+      thd, *schema_name_ptr, *table_name_ptr, *index_name_ptr, nullptr,
       *column_name_ptr, index_ordinal_position - 1, column_ordinal_position - 1,
       *engine_name_ptr, se_private_id, nullptr, nullptr, stat_cardinality,
       cached_timestamp,
