@@ -120,7 +120,7 @@ class Implicit_substatement_state_guard {
       THD &thd,
       enum_implicit_substatement_guard_mode mode =
           enum_implicit_substatement_guard_mode::DISABLE_GTID_AND_SPCO)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_save_is_operating_substatement_implicitly(
             thd.is_operating_substatement_implicitly),
         m_save_skip_gtid_rollback(thd.skip_gtid_rollback),
@@ -138,20 +138,20 @@ class Implicit_substatement_state_guard {
     const bool disable_gtid_and_spco =
         (mode != enum_implicit_substatement_guard_mode ::
                      ENABLE_GTID_AND_SPCO_IF_SPCO_ACTIVE);
-    m_thd->is_operating_substatement_implicitly = disable_gtid_and_spco;
-    m_thd->skip_gtid_rollback = disable_gtid_and_spco;
+    m_thd.is_operating_substatement_implicitly = disable_gtid_and_spco;
+    m_thd.skip_gtid_rollback = disable_gtid_and_spco;
   }
 
   ~Implicit_substatement_state_guard() {
     DBUG_TRACE;
     if (m_guard_ignored) return;
-    m_thd->is_operating_substatement_implicitly =
+    m_thd.is_operating_substatement_implicitly =
         m_save_is_operating_substatement_implicitly;
-    m_thd->skip_gtid_rollback = m_save_skip_gtid_rollback;
+    m_thd.skip_gtid_rollback = m_save_skip_gtid_rollback;
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   bool m_save_is_operating_substatement_implicitly;
   bool m_save_skip_gtid_rollback;
   bool m_guard_ignored;
@@ -164,33 +164,33 @@ class Implicit_substatement_state_guard {
 class Disable_binlog_guard {
  public:
   explicit Disable_binlog_guard(THD &thd)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_binlog_disabled(thd.variables.option_bits & OPTION_BIN_LOG) {
     thd.variables.option_bits &= ~OPTION_BIN_LOG;
   }
 
   ~Disable_binlog_guard() {
-    if (m_binlog_disabled) m_thd->variables.option_bits |= OPTION_BIN_LOG;
+    if (m_binlog_disabled) m_thd.variables.option_bits |= OPTION_BIN_LOG;
   }
 
  private:
-  THD *const m_thd;
+  THD &m_thd;
   const bool m_binlog_disabled;
 };
 
 class Disable_sql_log_bin_guard {
  public:
   explicit Disable_sql_log_bin_guard(THD &thd)
-      : m_thd(&thd), m_saved_sql_log_bin(thd.variables.sql_log_bin) {
+      : m_thd(thd), m_saved_sql_log_bin(thd.variables.sql_log_bin) {
     thd.variables.sql_log_bin = false;
   }
 
   ~Disable_sql_log_bin_guard() {
-    m_thd->variables.sql_log_bin = m_saved_sql_log_bin;
+    m_thd.variables.sql_log_bin = m_saved_sql_log_bin;
   }
 
  private:
-  THD *const m_thd;
+  THD &m_thd;
   const bool m_saved_sql_log_bin;
 };
 
@@ -206,7 +206,7 @@ class Disable_sql_log_bin_guard {
 class Save_and_Restore_binlog_format_state {
  public:
   explicit Save_and_Restore_binlog_format_state(THD &thd)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_global_binlog_format(thd.variables.binlog_format),
         m_current_stmt_binlog_format(BINLOG_FORMAT_STMT) {
     if (thd.is_current_stmt_binlog_format_row())
@@ -217,14 +217,14 @@ class Save_and_Restore_binlog_format_state {
   }
 
   ~Save_and_Restore_binlog_format_state() {
-    assert(!m_thd->is_current_stmt_binlog_format_row());
-    m_thd->variables.binlog_format = m_global_binlog_format;
+    assert(!m_thd.is_current_stmt_binlog_format_row());
+    m_thd.variables.binlog_format = m_global_binlog_format;
     if (m_current_stmt_binlog_format == BINLOG_FORMAT_ROW)
-      m_thd->set_current_stmt_binlog_format_row();
+      m_thd.set_current_stmt_binlog_format_row();
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   ulong m_global_binlog_format;
   enum_binlog_format m_current_stmt_binlog_format;
 };
@@ -239,7 +239,7 @@ class Save_and_Restore_binlog_format_state {
 class Sql_mode_parse_guard {
  public:
   explicit Sql_mode_parse_guard(THD &thd)
-      : m_thd(&thd), m_old_sql_mode(thd.variables.sql_mode) {
+      : m_thd(thd), m_old_sql_mode(thd.variables.sql_mode) {
     /*
       Switch off modes which can prevent normal parsing of expressions:
 
@@ -270,10 +270,10 @@ class Sql_mode_parse_guard {
                                 MODE_IGNORE_SPACE | MODE_NO_BACKSLASH_ESCAPES);
   }
 
-  ~Sql_mode_parse_guard() { m_thd->variables.sql_mode = m_old_sql_mode; }
+  ~Sql_mode_parse_guard() { m_thd.variables.sql_mode = m_old_sql_mode; }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   const sql_mode_t m_old_sql_mode;
 };
 
@@ -283,16 +283,16 @@ class Sql_mode_parse_guard {
 class Swap_mem_root_guard {
  public:
   Swap_mem_root_guard(THD &thd, MEM_ROOT *mem_root)
-      : m_thd(&thd), m_old_mem_root(thd.mem_root) {
+      : m_thd(thd), m_old_mem_root(thd.mem_root) {
     thd.mem_root = mem_root;
   }
 
-  ~Swap_mem_root_guard() { m_thd->mem_root = m_old_mem_root; }
+  ~Swap_mem_root_guard() { m_thd.mem_root = m_old_mem_root; }
 
   MEM_ROOT *old_mem_root() { return m_old_mem_root; }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   MEM_ROOT *m_old_mem_root;
 };
 
@@ -305,18 +305,18 @@ class Swap_mem_root_guard {
 */
 template <typename Error_handler, typename Error_handler_arg>
 class Internal_error_handler_holder {
-  THD *m_thd;
+  THD &m_thd;
   bool m_activate;
   Error_handler m_error_handler;
 
  public:
   Internal_error_handler_holder(THD &thd, bool activate, Error_handler_arg *arg)
-      : m_thd(&thd), m_activate(activate), m_error_handler(arg) {
+      : m_thd(thd), m_activate(activate), m_error_handler(arg) {
     if (activate) thd.push_internal_handler(&m_error_handler);
   }
 
   ~Internal_error_handler_holder() {
-    if (m_activate) m_thd->pop_internal_handler();
+    if (m_activate) m_thd.pop_internal_handler();
   }
 };
 
@@ -336,11 +336,11 @@ class Prepared_stmt_arena_holder {
   */
   explicit Prepared_stmt_arena_holder(THD &thd,
                                       bool activate_now_if_needed = true)
-      : m_thd(&thd), m_arena(nullptr) {
-    if (activate_now_if_needed && !m_thd->stmt_arena->is_regular() &&
-        m_thd->mem_root != m_thd->stmt_arena->mem_root) {
-      m_thd->swap_query_arena(*m_thd->stmt_arena, &m_backup);
-      m_arena = m_thd->stmt_arena;
+      : m_thd(thd), m_arena(nullptr) {
+    if (activate_now_if_needed && !m_thd.stmt_arena->is_regular() &&
+        m_thd.mem_root != m_thd.stmt_arena->mem_root) {
+      m_thd.swap_query_arena(*m_thd.stmt_arena, &m_backup);
+      m_arena = m_thd.stmt_arena;
     }
   }
 
@@ -349,14 +349,14 @@ class Prepared_stmt_arena_holder {
     been activated.
   */
   ~Prepared_stmt_arena_holder() {
-    if (is_activated()) m_thd->swap_query_arena(m_backup, m_arena);
+    if (is_activated()) m_thd.swap_query_arena(m_backup, m_arena);
   }
 
   bool is_activated() const { return m_arena != nullptr; }
 
  private:
   /// The thread context to work with.
-  THD *const m_thd;
+  THD &m_thd;
 
   /// The arena set by this holder (by activate()).
   Query_arena *m_arena;
@@ -370,20 +370,20 @@ class Prepared_stmt_arena_holder {
 */
 class Pushed_lex_guard {
  public:
-  Pushed_lex_guard(THD &thd, LEX *new_lex) : m_thd(&thd), m_old_lex(thd.lex) {
+  Pushed_lex_guard(THD &thd, LEX *new_lex) : m_thd(thd), m_old_lex(thd.lex) {
     thd.lex = new_lex;
     lex_start(thd);
   }
   ~Pushed_lex_guard() {
     // Clean up this statement context and restore the old one:
-    m_thd->lex->cleanup(true);
-    lex_end(m_thd->lex);
+    m_thd.lex->cleanup(true);
+    lex_end(m_thd.lex);
 
-    m_thd->lex = m_old_lex;
+    m_thd.lex = m_old_lex;
   }
 
  private:
-  THD *const m_thd;
+  THD &m_thd;
   LEX *m_old_lex;
 };
 
@@ -393,13 +393,13 @@ class Pushed_lex_guard {
 class Column_privilege_tracker {
  public:
   Column_privilege_tracker(THD &thd, Access_bitmask privilege)
-      : m_thd(&thd), m_saved_privilege(thd.want_privilege) {
+      : m_thd(thd), m_saved_privilege(thd.want_privilege) {
     thd.want_privilege = privilege;
   }
-  ~Column_privilege_tracker() { m_thd->want_privilege = m_saved_privilege; }
+  ~Column_privilege_tracker() { m_thd.want_privilege = m_saved_privilege; }
 
  private:
-  THD *const m_thd;
+  THD &m_thd;
   const Access_bitmask m_saved_privilege;
 };
 
@@ -410,20 +410,20 @@ class Column_privilege_tracker {
 class Enable_derived_merge_guard {
  public:
   explicit Enable_derived_merge_guard(THD &thd, bool enable_derived_merge)
-      : m_thd(&thd), m_derived_merge(enable_derived_merge) {
+      : m_thd(thd), m_derived_merge(enable_derived_merge) {
     if (m_derived_merge) {
-      m_save_optimizer_switch = m_thd->variables.optimizer_switch;
-      m_thd->variables.optimizer_switch |= OPTIMIZER_SWITCH_DERIVED_MERGE;
+      m_save_optimizer_switch = m_thd.variables.optimizer_switch;
+      m_thd.variables.optimizer_switch |= OPTIMIZER_SWITCH_DERIVED_MERGE;
     }
   }
 
   ~Enable_derived_merge_guard() {
     if (m_derived_merge)
-      m_thd->variables.optimizer_switch = m_save_optimizer_switch;
+      m_thd.variables.optimizer_switch = m_save_optimizer_switch;
   }
 
  private:
-  THD *const m_thd{nullptr};
+  THD &m_thd;
   bool m_derived_merge{false};
   ulonglong m_save_optimizer_switch{0};
 };
