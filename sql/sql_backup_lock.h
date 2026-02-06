@@ -86,10 +86,10 @@ class Shared_backup_lock_guard {
 
   Shared_backup_lock_guard(THD &thd);
   Shared_backup_lock_guard(const Shared_backup_lock_guard &o) = delete;
-  Shared_backup_lock_guard(Shared_backup_lock_guard &&o) = default;
+  Shared_backup_lock_guard(Shared_backup_lock_guard &&o) = delete;
   Shared_backup_lock_guard &operator=(const Shared_backup_lock_guard &o) =
       delete;
-  Shared_backup_lock_guard &operator=(Shared_backup_lock_guard &&o) = default;
+  Shared_backup_lock_guard &operator=(Shared_backup_lock_guard &&o) = delete;
 
   ~Shared_backup_lock_guard();
 
@@ -99,7 +99,6 @@ class Shared_backup_lock_guard {
   /**
     Try to acquire shared backup lock.
 
-    @param[in] thd                Current thread context
     @param[in] for_trx            true if MDL duration is MDL_TRANSACTION
                                   false if MDL duration is MDL_EXPLICIT
 
@@ -112,9 +111,9 @@ class Shared_backup_lock_guard {
     not lock shared BACKUP lock.
   */
   Shared_backup_lock_guard::Lock_result try_acquire_shared_backup_lock(
-      THD *thd, bool for_trx);
+      bool for_trx);
   Shared_backup_lock_guard::Lock_result m_lock_state;
-  THD *m_thd;
+  THD &m_thd;
 };
 
 /**

@@ -78,7 +78,7 @@ bool Sql_cmd_unlock_instance::execute(THD &thd) {
   return false;
 }
 
-Shared_backup_lock_guard::Shared_backup_lock_guard(THD &thd) : m_thd(&thd) {
+Shared_backup_lock_guard::Shared_backup_lock_guard(THD &thd) : m_thd(thd) {
   // If instance is locked for the backup, then even block operations requisting
   // shared backup lock. For example, PURGE BINARY LOG is not allowed even when
   // instance is locked for backup by the same session.
@@ -87,12 +87,12 @@ Shared_backup_lock_guard::Shared_backup_lock_guard(THD &thd) : m_thd(&thd) {
     m_lock_state = Shared_backup_lock_guard::Lock_result::not_locked;
     return;
   }
-  m_lock_state = try_acquire_shared_backup_lock(m_thd, false);
+  m_lock_state = try_acquire_shared_backup_lock(false);
 }
 
 Shared_backup_lock_guard::~Shared_backup_lock_guard() {
   if (m_lock_state == Shared_backup_lock_guard::Lock_result::locked) {
-    release_backup_lock(*m_thd);
+    release_backup_lock(m_thd);
   }
 }
 
@@ -102,15 +102,14 @@ Shared_backup_lock_guard::operator Shared_backup_lock_guard::Lock_result()
 }
 
 Shared_backup_lock_guard::Lock_result
-Shared_backup_lock_guard::try_acquire_shared_backup_lock(THD *thd,
-                                                         bool for_trx) {
+Shared_backup_lock_guard::try_acquire_shared_backup_lock(bool for_trx) {
   MDL_request mdl_request;
   const enum_mdl_duration duration = (for_trx ? MDL_TRANSACTION : MDL_EXPLICIT);
 
   MDL_REQUEST_INIT(&mdl_request, MDL_key::BACKUP_LOCK, "", "",
                    MDL_INTENTION_EXCLUSIVE, duration);
 
-  if (thd->mdl_context.try_acquire_lock(&mdl_request)) {
+  if (m_thd.mdl_context.try_acquire_lock(&mdl_request)) {
     return Shared_backup_lock_guard::Lock_result::oom;
   }
   if (mdl_request.ticket == nullptr) {
