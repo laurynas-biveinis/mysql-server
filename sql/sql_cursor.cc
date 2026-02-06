@@ -475,7 +475,7 @@ bool Query_result_materialize::prepare(THD &thd,
       since the handler must be kept open for subsequent FETCH operations.
       This must be ensured when the temporary table is instantiated.
   */
-  if (create_result_table(&thd, *unit->get_unit_column_types(), false,
+  if (create_result_table(thd, *unit->get_unit_column_types(), false,
                           thd.variables.option_bits | TMP_TABLE_ALL_COLUMNS,
                           "", false)) {
     ::destroy_at(m_cursor);

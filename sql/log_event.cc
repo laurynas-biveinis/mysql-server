@@ -4740,7 +4740,7 @@ int Query_log_event::do_apply_event(Relay_log_info const *rli,
     /* Parser errors shall be ignored when (GTID) skipping statements */
     if (thd->is_error() &&
         thd->get_stmt_da()->mysql_errno() == ER_PARSE_ERROR &&
-        gtid_pre_statement_checks(thd) == GTID_STATEMENT_SKIP) {
+        gtid_pre_statement_checks(*thd) == GTID_STATEMENT_SKIP) {
       thd->get_stmt_da()->reset_diagnostics_area();
     }
     /*
@@ -6330,7 +6330,7 @@ void XA_prepare_log_event::print(FILE *,
 */
 
 bool XA_prepare_log_event::do_commit(THD &thd_arg) {
-  auto state = gtid_pre_statement_checks(&thd_arg);
+  auto state = gtid_pre_statement_checks(thd_arg);
   if (state == GTID_STATEMENT_EXECUTE) {
     if (gtid_pre_statement_post_implicit_commit_checks(thd_arg))
       state = GTID_STATEMENT_CANCEL;
@@ -9471,7 +9471,7 @@ int Rows_log_event::do_apply_event(Relay_log_info const *rli) {
     lex_start(*thd);
     mysql_reset_thd_for_next_command(*thd);
 
-    enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+    enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
     if (state == GTID_STATEMENT_EXECUTE) {
       if (gtid_pre_statement_post_implicit_commit_checks(*thd))
         state = GTID_STATEMENT_CANCEL;
@@ -12722,7 +12722,7 @@ int Incident_log_event::do_apply_event(Relay_log_info const *rli) {
     return 0;
   }
 
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   if (state == GTID_STATEMENT_EXECUTE) {
     if (gtid_pre_statement_post_implicit_commit_checks(*thd))
       state = GTID_STATEMENT_CANCEL;
@@ -13462,7 +13462,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
     Set the original_commit_timestamp.
     0 will be used if this event does not contain such information.
   */
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   thd->variables.original_commit_timestamp = original_commit_timestamp;
   thd->set_original_commit_timestamp_for_slave_thread();
   /**
@@ -13499,7 +13499,7 @@ int Gtid_log_event::do_apply_event(Relay_log_info const *rli) {
   if (DBUG_EVALUATE_IF(
           "force_trx_as_rbr_only", true,
           !may_have_sbr_stmts && thd->tx_isolation > ISO_READ_COMMITTED &&
-              gtid_pre_statement_checks(thd) != GTID_STATEMENT_SKIP)) {
+              gtid_pre_statement_checks(*thd) != GTID_STATEMENT_SKIP)) {
     assert(thd->get_transaction()->is_empty(Transaction_ctx::STMT));
     assert(thd->get_transaction()->is_empty(Transaction_ctx::SESSION));
     assert(!thd->lock);
@@ -14049,7 +14049,7 @@ void View_change_log_event::print(FILE *,
 #if defined(MYSQL_SERVER)
 
 int View_change_log_event::do_apply_event(Relay_log_info const *rli) {
-  enum_gtid_statement_status state = gtid_pre_statement_checks(thd);
+  enum_gtid_statement_status state = gtid_pre_statement_checks(*thd);
   if (state == GTID_STATEMENT_SKIP) return 0;
 
   if (state == GTID_STATEMENT_CANCEL ||

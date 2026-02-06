@@ -305,12 +305,12 @@ static inline bool table_not_corrupt_error(uint sql_errno) {
 }
 
 Sql_cmd_analyze_table::Sql_cmd_analyze_table(
-    THD *thd, Alter_info *alter_info, Histogram_command histogram_command,
+    THD &thd, Alter_info *alter_info, Histogram_command histogram_command,
     int histogram_buckets, LEX_STRING data, bool histogram_auto_update)
     : Sql_cmd_ddl_table(alter_info),
       m_histogram_command(histogram_command),
       m_histogram_fields(Column_name_comparator(),
-                         Mem_root_allocator<String>(thd->mem_root)),
+                         Mem_root_allocator<String>(thd.mem_root)),
       m_histogram_buckets(histogram_buckets),
       m_data{data},
       m_histogram_auto_update(histogram_auto_update) {}
@@ -2267,7 +2267,7 @@ bool Sql_cmd_clone::execute(THD &thd) {
 
   if (is_local()) {
     assert(!is_replace);
-    auto err = m_clone->clone_local(&thd, m_data_dir.str);
+    auto err = m_clone->clone_local(thd, m_data_dir.str);
     clone_plugin_unlock(&thd, m_plugin);
 
     if (err != 0) {
@@ -2292,7 +2292,7 @@ bool Sql_cmd_clone::execute(THD &thd) {
   }
 
   auto err = m_clone->clone_remote_client(
-      &thd, m_host.str, static_cast<uint>(m_port), m_user.str, m_passwd.str,
+      thd, m_host.str, static_cast<uint>(m_port), m_user.str, m_passwd.str,
       m_data_dir.str, ssl_mode);
   clone_plugin_unlock(&thd, m_plugin);
   m_clone = nullptr;
@@ -2377,7 +2377,7 @@ bool Sql_cmd_clone::execute_server(THD &thd) {
 
   thd.push_diagnostics_area(&clone_da);
 
-  auto err = m_clone->clone_remote_server(&thd, sock);
+  auto err = m_clone->clone_remote_server(thd, sock);
 
   if (err == 0) {
     my_ok(thd);

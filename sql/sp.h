@@ -406,7 +406,7 @@ uint sp_get_flags_for_command(LEX *lex);
 
 bool sp_check_name(LEX_STRING *ident);
 
-Table_ref *sp_add_to_query_tables(THD *thd, LEX *lex, const char *db,
+Table_ref *sp_add_to_query_tables(THD &thd, LEX *lex, const char *db,
                                   const char *name);
 
 Item *sp_prepare_func_item(THD &thd, bool standalone, Item **it_addr);

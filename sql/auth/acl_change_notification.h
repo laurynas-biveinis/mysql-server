@@ -42,7 +42,7 @@ class Acl_change_notification {
         : name(lex_user.user.str, lex_user.user.length),
           host(lex_user.host.str, lex_user.host.length) {}
   };
-  Acl_change_notification(THD *thd, enum_sql_command op,
+  Acl_change_notification(THD &thd, enum_sql_command op,
                           const List<LEX_USER> *users,
                           std::set<LEX_USER *> *rewrite_params,
                           const List<LEX_CSTRING> *dynamic_privs);

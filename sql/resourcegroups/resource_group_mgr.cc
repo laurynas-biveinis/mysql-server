@@ -252,7 +252,7 @@ Resource_group *Resource_group_mgr::deserialize_resource_group(
 }
 
 bool Resource_group_mgr::acquire_shared_mdl_for_resource_group(
-    THD *thd, const char *res_grp_name, enum_mdl_duration lock_duration,
+    THD &thd, const char *res_grp_name, enum_mdl_duration lock_duration,
     MDL_ticket **ticket, bool try_acquire) {
   DBUG_TRACE;
 
@@ -263,9 +263,9 @@ bool Resource_group_mgr::acquire_shared_mdl_for_resource_group(
   MDL_REQUEST_INIT_BY_KEY(&mdl_request, &mdl_key, MDL_INTENTION_EXCLUSIVE,
                           lock_duration);
 
-  bool res = try_acquire ? thd->mdl_context.acquire_lock(&mdl_request, 0)
-                         : thd->mdl_context.acquire_lock(
-                               &mdl_request, thd->variables.lock_wait_timeout);
+  bool res = try_acquire ? thd.mdl_context.acquire_lock(&mdl_request, 0)
+                         : thd.mdl_context.acquire_lock(
+                               &mdl_request, thd.variables.lock_wait_timeout);
   if (!res && ticket != nullptr) *ticket = mdl_request.ticket;
 
   return res;
@@ -545,7 +545,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
         resourcegroups::Resource_group_mgr::instance();
 
     if (mgr_instance->acquire_shared_mdl_for_resource_group(
-            thd, res_grp_name, MDL_EXPLICIT, ticket, false)) {
+            *thd, res_grp_name, MDL_EXPLICIT, ticket, false)) {
       LogErr(WARNING_LEVEL, ER_FAILED_TO_ACQUIRE_LOCK_ON_RESOURCE_GROUP,
              res_grp_name);
       res_grp_name[0] = '\0';
@@ -587,7 +587,7 @@ bool Resource_group_mgr::switch_resource_group_if_needed(
 
     if (src_res_grp_str != nullptr &&
         mgr_instance->acquire_shared_mdl_for_resource_group(
-            thd, src_res_grp_str, MDL_EXPLICIT, cur_ticket, true)) {
+            *thd, src_res_grp_str, MDL_EXPLICIT, cur_ticket, true)) {
       LogErr(WARNING_LEVEL, ER_FAILED_TO_ACQUIRE_LOCK_ON_RESOURCE_GROUP,
              src_res_grp_str);
       mysql_mutex_unlock(&thd->LOCK_thd_data);

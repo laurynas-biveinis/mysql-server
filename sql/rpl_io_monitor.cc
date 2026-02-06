@@ -436,7 +436,7 @@ int Source_IO_monitor::connect_senders(THD *thd,
 
     THD_STAGE_INFO(thd, stage_connecting_to_source);
     Mysql_connection *conn =
-        new Mysql_connection(thd, mi, host, port, mi_network_namespace);
+        new Mysql_connection(*thd, mi, host, port, mi_network_namespace);
     if (!conn->is_connected()) {
       LogErr(WARNING_LEVEL, ER_RPL_ASYNC_CHANNEL_CANT_CONNECT, host.c_str(),
              port, "", channel.c_str());
@@ -593,7 +593,7 @@ bool Source_IO_monitor::check_connection_and_run_query(
       conn_detail;
 
   Mysql_connection *conn_single_server =
-      new Mysql_connection(thd, mi, host, port, mi_network_namespace);
+      new Mysql_connection(*thd, mi, host, port, mi_network_namespace);
   if (conn_single_server != nullptr && conn_single_server->is_connected())
     std::tie(query_failed, std::ignore) = execute_query(
         conn_single_server, enum_sql_query_tag::QUERY_SERVER_SELECT_ONE);

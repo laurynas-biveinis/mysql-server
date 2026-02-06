@@ -293,7 +293,7 @@ class Resource_group_mgr {
   /**
     Acquire an shared MDL lock on resource group name.
 
-    @param        thd                Pointer to THD context.
+    @param        thd                THD context.
     @param        res_grp_name       Resource group name.
     @param        lock_duration      Duration of lock.
     @param[out]   ticket             reference to ticket object.
@@ -303,7 +303,7 @@ class Resource_group_mgr {
     @return true if lock acquisition failed else false.
   */
 
-  bool acquire_shared_mdl_for_resource_group(THD *thd, const char *res_grp_name,
+  bool acquire_shared_mdl_for_resource_group(THD &thd, const char *res_grp_name,
                                              enum_mdl_duration lock_duration,
                                              MDL_ticket **ticket,
                                              bool acquire_lock);
@@ -315,9 +315,9 @@ class Resource_group_mgr {
     @param ticket     Pointer to lock ticket object.
   */
 
-  void release_shared_mdl_for_resource_group(THD *thd, MDL_ticket *ticket) {
+  void release_shared_mdl_for_resource_group(THD &thd, MDL_ticket *ticket) {
     assert(ticket != nullptr);
-    thd->mdl_context.release_lock(ticket);
+    thd.mdl_context.release_lock(ticket);
   }
 
   /**

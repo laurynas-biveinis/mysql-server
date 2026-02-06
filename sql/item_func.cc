@@ -9273,7 +9273,7 @@ longlong Item_func_can_access_resource_group::val_int() {
 
   MDL_ticket *ticket = nullptr;
   if (mgr_ptr->acquire_shared_mdl_for_resource_group(
-          current_thd, res_grp_name_ptr->c_ptr(), MDL_EXPLICIT, &ticket, false))
+          *current_thd, res_grp_name_ptr->c_ptr(), MDL_EXPLICIT, &ticket, false))
     return false;
 
   auto res_grp_ptr = mgr_ptr->get_resource_group(res_grp_name_ptr->c_ptr());
@@ -9294,7 +9294,7 @@ longlong Item_func_can_access_resource_group::val_int() {
         result = false;
     }
   }
-  mgr_ptr->release_shared_mdl_for_resource_group(current_thd, ticket);
+  mgr_ptr->release_shared_mdl_for_resource_group(*current_thd, ticket);
   return res_grp_ptr != nullptr ? result : false;
 }
 

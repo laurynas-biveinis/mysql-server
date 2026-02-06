@@ -67,7 +67,7 @@ class Mysql_connection {
     @param[in] is_io_thread  to determine its IO or Monitor IO thread.
   */
 
-  Mysql_connection(THD *thd, Master_info *mi, std::string host, uint port,
+  Mysql_connection(THD &thd, Master_info *mi, std::string host, uint port,
                    std::string network_namespace, bool is_io_thread = false);
 
   /**
@@ -146,7 +146,7 @@ class Mysql_connection {
     @param[in] network_namespace  the network_namespace for mysql client
                                   connection.
   */
-  bool safe_connect(THD *thd, Master_info *mi, std::string host, uint port,
+  bool safe_connect(THD &thd, Master_info *mi, std::string host, uint port,
                     std::string network_namespace);
 
   /**
@@ -158,7 +158,7 @@ class Mysql_connection {
     @param[in] host the host or ip address for mysql client connection.
     @param[in] port the port for mysql client connection.
   */
-  bool safe_reconnect(THD *thd, Master_info *mi, bool suppress_warnings,
+  bool safe_reconnect(THD &thd, Master_info *mi, bool suppress_warnings,
                       std::string host, uint port);
 };
 #endif  // RPL_MYSQL_CONNECT

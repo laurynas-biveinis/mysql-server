@@ -66,7 +66,7 @@ class Clone_handler {
   @param[in]	thd		server thread handle
   @param[in]	data_dir	cloned data directory
   @return error code */
-  int clone_local(THD *thd, const char *data_dir);
+  int clone_local(THD &thd, const char *data_dir);
 
   /** Clone handler interface for remote clone client.
   @param[in]	thd		server thread handle
@@ -77,7 +77,7 @@ class Clone_handler {
   @param[in]	data_dir	cloned data directory
   @param[in]	ssl_mode	remote connection ssl mode
   @return error code */
-  int clone_remote_client(THD *thd, const char *remote_host, uint remote_port,
+  int clone_remote_client(THD &thd, const char *remote_host, uint remote_port,
                           const char *remote_user, const char *remote_passwd,
                           const char *data_dir, enum mysql_ssl_mode ssl_mode);
 
@@ -85,7 +85,7 @@ class Clone_handler {
   @param[in]	thd	server thread handle
   @param[in]	socket	network socket to remote client
   @return error code */
-  int clone_remote_server(THD *thd, MYSQL_SOCKET socket);
+  int clone_remote_server(THD &thd, MYSQL_SOCKET socket);
 
   /** Get donor error and message for ER_CLONE_DONOR error.
   @param[in]	session	server session

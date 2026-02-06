@@ -576,9 +576,9 @@ Access_bitmask get_access(TABLE *form, uint fieldnr, uint *next_field) {
 
 */
 Acl_change_notification::Acl_change_notification(
-    THD *thd, enum_sql_command op, const List<LEX_USER> *stmt_users,
+    THD &thd, enum_sql_command op, const List<LEX_USER> *stmt_users,
     std::set<LEX_USER *> *rewrite_users, const List<LEX_CSTRING> *dynamic_privs)
-    : db{thd->db().str, thd->db().length},
+    : db{thd.db().str, thd.db().length},
       operation(op),
       users(stmt_users ? *stmt_users : empty_users),
       rewrite_user_params(rewrite_users),
@@ -590,7 +590,7 @@ void acl_notify_htons(THD &thd, enum_sql_command operation,
                       const List<LEX_CSTRING> *dynamic_privs) {
   DBUG_TRACE;
   DBUG_PRINT("enter", ("db: %s query: '%s'", thd.db().str, thd.query().str));
-  Acl_change_notification notice(&thd, operation, users, rewrite_users,
+  Acl_change_notification notice(thd, operation, users, rewrite_users,
                                  dynamic_privs);
   ha_acl_notify(thd, &notice);
 }

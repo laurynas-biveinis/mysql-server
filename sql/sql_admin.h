@@ -73,7 +73,7 @@ class Sql_cmd_analyze_table : public Sql_cmd_ddl_table {
   /**
     Constructor, used to represent a ANALYZE TABLE statement.
   */
-  Sql_cmd_analyze_table(THD *thd, Alter_info *alter_info,
+  Sql_cmd_analyze_table(THD &thd, Alter_info *alter_info,
                         Histogram_command histogram_command,
                         int histogram_buckets, LEX_STRING data,
                         bool histogram_auto_update);

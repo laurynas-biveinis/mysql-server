@@ -166,17 +166,17 @@ bool Query_result_union::flush() { return false; }
 */
 
 bool Query_result_union::create_result_table(
-    THD *thd_arg, const mem_root_deque<Item *> &column_types,
+    THD &thd_arg, const mem_root_deque<Item *> &column_types,
     bool is_union_distinct, ulonglong options, const char *table_alias,
     bool create_table, Query_term_set_op *op) {
-  mem_root_deque<Item *> visible_fields(thd_arg->mem_root);
+  mem_root_deque<Item *> visible_fields(thd_arg.mem_root);
   for (Item *item : VisibleFields(column_types)) {
     visible_fields.push_back(item);
   }
 
   assert(table == nullptr);
   tmp_table_param = Temp_table_param();
-  count_field_types(thd_arg->lex->current_query_block(), &tmp_table_param,
+  count_field_types(thd_arg.lex->current_query_block(), &tmp_table_param,
                     visible_fields, false, true);
   tmp_table_param.skip_create_table = !create_table;
   if (unit != nullptr && op == nullptr) {
@@ -221,9 +221,9 @@ bool Query_result_union::create_result_table(
   const bool use_setop_hashing =
       op != nullptr &&
       (op->term_type() == QT_EXCEPT || op->term_type() == QT_INTERSECT) &&
-      thd_arg->optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS);
+      thd_arg.optimizer_switch_flag(OPTIMIZER_SWITCH_HASH_SET_OPERATIONS);
 
-  if (!(table = create_tmp_table(*thd_arg, &tmp_table_param, visible_fields,
+  if (!(table = create_tmp_table(thd_arg, &tmp_table_param, visible_fields,
                                  nullptr, is_union_distinct, true, options,
                                  HA_POS_ERROR, table_alias)))
     return true;

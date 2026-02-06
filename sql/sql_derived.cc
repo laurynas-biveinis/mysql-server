@@ -917,7 +917,7 @@ bool Table_ref::setup_materialized_derived_tmp_table(THD &thd)
                              derived->has_top_level_distinct();
 
     const bool rc = derived_result->create_result_table(
-        &thd, *derived->get_unit_column_types(), is_distinct, create_options,
+        thd, *derived->get_unit_column_types(), is_distinct, create_options,
         alias, false);
 
     if (m_derived_column_names)  // Restore names

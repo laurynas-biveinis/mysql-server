@@ -282,8 +282,8 @@ bool Gtid_state::wait_for_sidno(THD &thd, rpl_sidno sidno,
     stage.m_name = thd.proc_info();
   }
 
-  tsid_locks.enter_cond(&thd, sidno, &stage, &old_stage);
-  const auto ret = tsid_locks.wait(&thd, sidno, abstime);
+  tsid_locks.enter_cond(thd, sidno, &stage, &old_stage);
+  const auto ret = tsid_locks.wait(thd, sidno, abstime);
   // Can't call tsid_locks.unlock() as that requires global_tsid_lock.
   mysql_mutex_unlock(thd.current_mutex);
   thd.EXIT_COND(&old_stage);

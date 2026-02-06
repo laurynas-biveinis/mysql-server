@@ -3640,9 +3640,9 @@ bool Prepared_statement::execute(THD &thd, String *expanded_query,
       mgr_ptr->restore_original_resource_group(&thd, src_res_grp, dest_res_grp);
     thd.resource_group_ctx()->m_switch_resource_group_str[0] = '\0';
     if (ticket != nullptr)
-      mgr_ptr->release_shared_mdl_for_resource_group(&thd, ticket);
+      mgr_ptr->release_shared_mdl_for_resource_group(thd, ticket);
     if (cur_ticket != nullptr)
-      mgr_ptr->release_shared_mdl_for_resource_group(&thd, cur_ticket);
+      mgr_ptr->release_shared_mdl_for_resource_group(thd, cur_ticket);
 
     /*
       Note that we cannot call restore_thd() here as that would overwrite

@@ -3320,7 +3320,7 @@ int mysql_execute_command(THD &thd, bool first_level) {
   assert(thd.get_transaction()->cannot_safely_rollback(
              Transaction_ctx::STMT) == false);
 
-  switch (gtid_pre_statement_checks(&thd)) {
+  switch (gtid_pre_statement_checks(thd)) {
     case GTID_STATEMENT_EXECUTE:
       break;
     case GTID_STATEMENT_CANCEL:
@@ -5431,9 +5431,9 @@ void dispatch_sql_command(THD &thd, Parser_state *parser_state, bool is_retry) {
                                                      dest_res_grp);
           thd.resource_group_ctx()->m_switch_resource_group_str[0] = '\0';
           if (ticket != nullptr)
-            mgr_ptr->release_shared_mdl_for_resource_group(&thd, ticket);
+            mgr_ptr->release_shared_mdl_for_resource_group(thd, ticket);
           if (cur_ticket != nullptr)
-            mgr_ptr->release_shared_mdl_for_resource_group(&thd, cur_ticket);
+            mgr_ptr->release_shared_mdl_for_resource_group(thd, cur_ticket);
         }
       }
     }

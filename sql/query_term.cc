@@ -209,7 +209,7 @@ bool Query_term::create_tmp_table(THD &thd, ulonglong create_options) {
   snprintf(buffer, 64, "<%s temporary>", m_parent->operator_string());
 
   if (setop_query_result_union()->create_result_table(
-          &thd, *m_parent->types_array(), distinct, create_options, buffer,
+          thd, *m_parent->types_array(), distinct, create_options, buffer,
           /*instantiate_tmp_table*/ m_parent->is_materialized(), m_parent))
     return true;
   setop_query_result_union()->table->pos_in_table_list = m_result_table;

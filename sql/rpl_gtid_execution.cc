@@ -466,20 +466,20 @@ static bool is_stmt_innocent(const THD &thd) {
          !lex->uses_stored_routines();
 }
 
-enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
+enum_gtid_statement_status gtid_pre_statement_checks(THD &thd) {
   DBUG_TRACE;
 
-  Gtid_specification *gtid_next = &thd->variables.gtid_next;
+  Gtid_specification *gtid_next = &thd.variables.gtid_next;
 
   DBUG_PRINT("info",
              ("gtid_next->type=%d "
               "owned_gtid.{sidno,gno}={%d,%" PRId64 "}",
-              gtid_next->type, thd->owned_gtid.sidno, thd->owned_gtid.gno));
-  assert(gtid_next->type != AUTOMATIC_GTID || thd->owned_gtid_is_empty());
+              gtid_next->type, thd.owned_gtid.sidno, thd.owned_gtid.gno));
+  assert(gtid_next->type != AUTOMATIC_GTID || thd.owned_gtid_is_empty());
 
-  if ((stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_BEGIN) ||
-       thd->lex->sql_command == SQLCOM_BEGIN) &&
-      thd->in_active_multi_stmt_transaction() &&
+  if ((stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_BEGIN) ||
+       thd.lex->sql_command == SQLCOM_BEGIN) &&
+      thd.in_active_multi_stmt_transaction() &&
       gtid_next->type == ASSIGNED_GTID) {
     my_error(ER_CANT_DO_IMPLICIT_COMMIT_IN_TRX_WHEN_GTID_NEXT_IS_SET, MYF(0));
     return GTID_STATEMENT_CANCEL;
@@ -497,9 +497,9 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
 
     @todo: figure out how to handle SQLCOM_XA_*
   */
-  const auto sql_command = thd->lex->sql_command;
+  const auto sql_command = thd.lex->sql_command;
   if (sql_command == SQLCOM_COMMIT || sql_command == SQLCOM_BEGIN ||
-      sql_command == SQLCOM_ROLLBACK || is_stmt_innocent(*thd))
+      sql_command == SQLCOM_ROLLBACK || is_stmt_innocent(thd))
     return GTID_STATEMENT_EXECUTE;
 
   /*
@@ -533,18 +533,18 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
     return GTID_STATEMENT_CANCEL;
   }
 
-  const Gtid_set *gtid_next_list = thd->get_gtid_next_list_const();
+  const Gtid_set *gtid_next_list = thd.get_gtid_next_list_const();
 
   DBUG_PRINT("info", ("gtid_next_list=%p gtid_next->type=%d "
-                      "thd->owned_gtid.gtid.{sidno,gno}={%d,%" PRId64 "} "
-                      "thd->thread_id=%u",
-                      gtid_next_list, gtid_next->type, thd->owned_gtid.sidno,
-                      thd->owned_gtid.gno, thd->thread_id()));
+                      "thd.owned_gtid.gtid.{sidno,gno}={%d,%" PRId64 "} "
+                      "thd.thread_id=%u",
+                      gtid_next_list, gtid_next->type, thd.owned_gtid.sidno,
+                      thd.owned_gtid.gno, thd.thread_id()));
 
-  const bool skip_transaction = is_already_logged_transaction(*thd);
+  const bool skip_transaction = is_already_logged_transaction(thd);
   if (gtid_next_list == nullptr) {
     if (skip_transaction) {
-      skip_statement(*thd);
+      skip_statement(thd);
       return GTID_STATEMENT_SKIP;
     }
     return GTID_STATEMENT_EXECUTE;
@@ -557,7 +557,7 @@ enum_gtid_statement_status gtid_pre_statement_checks(THD *thd) {
         return GTID_STATEMENT_CANCEL;
       case ASSIGNED_GTID:
         if (skip_transaction) {
-          skip_statement(*thd);
+          skip_statement(thd);
           return GTID_STATEMENT_SKIP;
         }
         [[fallthrough]];

@@ -3639,7 +3639,7 @@ bool subselect_hash_sj_engine::setup(
   if (!(tmp_result_sink = new (thd.mem_root) Query_result_union()))
     return true;
   if (tmp_result_sink->create_result_table(
-          &thd, tmp_columns,
+          thd, tmp_columns,
           true,  // Eliminate duplicates
           thd.variables.option_bits | TMP_TABLE_ALL_COLUMNS,
           "<materialized_subquery>", true))

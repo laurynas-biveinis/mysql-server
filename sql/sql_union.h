@@ -66,7 +66,7 @@ class Query_result_union : public Query_result_interceptor {
   virtual bool flush();
   void cleanup() override { (void)reset(); }
   bool reset() override;
-  bool create_result_table(THD *thd, const mem_root_deque<Item *> &column_types,
+  bool create_result_table(THD &thd, const mem_root_deque<Item *> &column_types,
                            bool is_distinct, ulonglong options,
                            const char *alias, bool create_table,
                            Query_term_set_op *op = nullptr);

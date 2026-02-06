@@ -1007,7 +1007,7 @@ class Mutex_cond_array {
     @retval true Failure: either timeout or thread was killed.  If
     thread was killed, the error has been generated.
   */
-  inline bool wait(const THD *thd, int sidno, struct timespec *abstime) const {
+  inline bool wait(const THD &thd, int sidno, struct timespec *abstime) const {
     DBUG_TRACE;
     int error = 0;
     Mutex_cond *mutex_cond = get_mutex_cond(sidno);
@@ -1024,7 +1024,7 @@ class Mutex_cond_array {
   }
 #ifdef MYSQL_SERVER
   /// Execute THD::enter_cond for the n'th condition variable.
-  void enter_cond(THD *thd, int n, PSI_stage_info *stage,
+  void enter_cond(THD &thd, int n, PSI_stage_info *stage,
                   PSI_stage_info *old_stage) const;
 #endif  // ifdef MYSQL_SERVER
   /// Return the greatest addressable index in this Mutex_cond_array.
@@ -1052,7 +1052,7 @@ class Mutex_cond_array {
     @retval true  - thread is killed
             false - thread not killed
   */
-  bool is_thd_killed(const THD *thd) const;
+  bool is_thd_killed(const THD &thd) const;
   /// A mutex/cond pair.
   struct Mutex_cond {
     mysql_mutex_t mutex;
@@ -4230,7 +4230,7 @@ bool is_already_logged_transaction(const THD &thd);
   must not execute; however, if there are implicit commits, then the
   implicit commits must execute.
 */
-enum_gtid_statement_status gtid_pre_statement_checks(THD *thd);
+enum_gtid_statement_status gtid_pre_statement_checks(THD &thd);
 
 /**
   Perform GTID-related checks before executing a statement, but after

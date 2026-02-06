@@ -4861,7 +4861,7 @@ class PT_alter_table_analyze_partition
   bool do_contextualize(Table_ddl_parse_context *pc) override;
   Sql_cmd *make_cmd(Table_ddl_parse_context *pc) override {
     return new (pc->mem_root)
-        Sql_cmd_alter_table_analyze_partition(pc->thd, pc->alter_info);
+        Sql_cmd_alter_table_analyze_partition(*pc->thd, pc->alter_info);
   }
 
  private:

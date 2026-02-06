@@ -28,12 +28,12 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA */
 #include "sql-common/net_ns.h"
 #include "sql/rpl_replica.h"
 
-Mysql_connection::Mysql_connection(THD *thd, Master_info *mi, std::string host,
+Mysql_connection::Mysql_connection(THD &thd, Master_info *mi, std::string host,
                                    uint port, std::string network_namespace,
                                    bool is_io_thread)
     : m_conn(nullptr),
       m_init(false),
-      m_thd(thd),
+      m_thd(&thd),
       m_mi(mi),
       m_host(host),
       m_port(port),
@@ -41,7 +41,7 @@ Mysql_connection::Mysql_connection(THD *thd, Master_info *mi, std::string host,
       m_is_io_thread(is_io_thread) {
   if (!(m_conn = mysql_init(nullptr))) {
     mi->report(ERROR_LEVEL, ER_REPLICA_FATAL_ERROR,
-               ER_THD(*thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
+               ER_THD(thd, ER_REPLICA_FATAL_ERROR), "error in mysql_init()");
     return;
   }
   m_init = true;
@@ -59,7 +59,7 @@ Mysql_connection::~Mysql_connection() {
 
 bool Mysql_connection::is_connected() { return m_connected; }
 
-bool Mysql_connection::safe_connect(THD *thd, Master_info *mi, std::string host,
+bool Mysql_connection::safe_connect(THD &thd, Master_info *mi, std::string host,
                                     uint port, std::string network_namespace) {
   DBUG_TRACE;
   bool successfully_connected{false};
@@ -77,7 +77,7 @@ bool Mysql_connection::safe_connect(THD *thd, Master_info *mi, std::string host,
   }
 
   successfully_connected = !connect_to_master(
-      *thd, m_conn, mi, false, true, host.c_str(), port, m_is_io_thread);
+      thd, m_conn, mi, false, true, host.c_str(), port, m_is_io_thread);
 
 #ifdef HAVE_SETNS
   if (!tmp_net_ns.empty()) {
@@ -91,12 +91,12 @@ bool Mysql_connection::safe_connect(THD *thd, Master_info *mi, std::string host,
   return successfully_connected;
 }
 
-bool Mysql_connection::safe_reconnect(THD *thd, Master_info *mi,
+bool Mysql_connection::safe_reconnect(THD &thd, Master_info *mi,
                                       bool suppress_warnings, std::string host,
                                       uint port) {
   DBUG_TRACE;
   const auto successfully_connected =
-      !connect_to_master(*thd, m_conn, mi, true, suppress_warnings, host.c_str(),
+      !connect_to_master(thd, m_conn, mi, true, suppress_warnings, host.c_str(),
                          port, m_is_io_thread);
   return successfully_connected;
 }
@@ -105,7 +105,7 @@ bool Mysql_connection::reconnect() {
   if (!m_init) return false;
 
   if (!m_connected)
-    m_connected = !safe_reconnect(m_thd, m_mi, true, m_host, m_port);
+    m_connected = !safe_reconnect(*m_thd, m_mi, true, m_host, m_port);
 
   return m_connected;
 }

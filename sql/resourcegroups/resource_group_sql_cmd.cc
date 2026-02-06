@@ -544,7 +544,7 @@ static inline bool check_and_apply_resource_grp(
 
   MDL_ticket *ticket = nullptr;
   if (res_grp_mgr->acquire_shared_mdl_for_resource_group(
-          thd, pfs_thread_attr.m_groupname, MDL_EXPLICIT, &ticket, true)) {
+          *thd, pfs_thread_attr.m_groupname, MDL_EXPLICIT, &ticket, true)) {
     if (error)
       my_error(ER_RESOURCE_GROUP_BIND_FAILED, MYF(0),
                resource_group->name().c_str(), thread_id,
@@ -576,7 +576,7 @@ static inline bool check_and_apply_resource_grp(
                           ER_THD(*current_thd, ER_RESOURCE_GROUP_BIND_FAILED),
                           resource_group->name().c_str(), thread_id,
                           "Failed to apply thread controls.");
-    res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
+    res_grp_mgr->release_shared_mdl_for_resource_group(*thd, ticket);
     return true;
   }
 
@@ -595,7 +595,7 @@ static inline bool check_and_apply_resource_grp(
 
   res_grp_mgr->set_res_grp_in_pfs(resource_group->name().c_str(),
                                   resource_group->name().length(), thread_id);
-  res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
+  res_grp_mgr->release_shared_mdl_for_resource_group(*thd, ticket);
   return false;
 }
 
@@ -665,7 +665,7 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD &thd) {
     MDL_ticket *ticket = nullptr;
     if (resource_group_name != nullptr &&
         res_grp_mgr->acquire_shared_mdl_for_resource_group(
-            &thd, resource_group_name, MDL_EXPLICIT, &ticket, true)) {
+            thd, resource_group_name, MDL_EXPLICIT, &ticket, true)) {
       my_error(ER_RESOURCE_GROUP_BIND_FAILED, MYF(0),
                resource_group->name().c_str(), pfs_thread_id,
                "Unable to acquire MDL lock.");
@@ -692,7 +692,7 @@ bool resourcegroups::Sql_cmd_set_resource_group::execute(THD &thd) {
         pfs_thread_id);
     resource_group->add_pfs_thread_id(pfs_thread_id);
     if (ticket != nullptr)
-      res_grp_mgr->release_shared_mdl_for_resource_group(&thd, ticket);
+      res_grp_mgr->release_shared_mdl_for_resource_group(thd, ticket);
   } else {
     if (m_thread_id_list->size() == 1 &&
         check_and_apply_resource_grp(&thd, m_thread_id_list->at(0),
