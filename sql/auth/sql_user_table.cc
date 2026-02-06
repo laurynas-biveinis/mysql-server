@@ -607,7 +607,7 @@ void acl_notify_htons(THD &thd, enum_sql_command operation,
 */
 
 static bool acl_end_trans_and_close_tables(
-    THD *thd, bool rollback_transaction,
+    THD &thd, bool rollback_transaction,
     Lock_state_list *modified_user_lock_state_list) {
   bool result;
 
@@ -626,13 +626,13 @@ static bool acl_end_trans_and_close_tables(
     It is safe to do so since ACL statement always do implicit commit at the
     end of statement.
   */
-  assert(stmt_causes_implicit_commit(*thd, CF_IMPLICIT_COMMIT_END));
+  assert(stmt_causes_implicit_commit(thd, CF_IMPLICIT_COMMIT_END));
 
   /*
     ACL DDL operations must acquire IX Backup Lock in order to be mutually
     exclusive with LOCK INSTANCE FOR BACKUP.
   */
-  assert(thd->mdl_context.owns_equal_or_stronger_lock(
+  assert(thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::BACKUP_LOCK, "", "", MDL_INTENTION_EXCLUSIVE));
 
   if (rollback_transaction) {
@@ -640,13 +640,13 @@ static bool acl_end_trans_and_close_tables(
       Transaction rollback request by SE is unlikely. Still let us
       handle it and also do ACL reload if it happens.
     */
-    result = trans_rollback_stmt(*thd);
-    result |= trans_rollback_implicit(*thd);
+    result = trans_rollback_stmt(thd);
+    result |= trans_rollback_implicit(thd);
   } else {
-    result = trans_commit_stmt(*thd);
-    result |= trans_commit_implicit(*thd);
+    result = trans_commit_stmt(thd);
+    result |= trans_commit_implicit(thd);
   }
-  close_thread_tables(*thd);
+  close_thread_tables(thd);
   if (result || rollback_transaction) {
     /*
       Try to bring in-memory structures back in sync with on-disk data if we
@@ -654,10 +654,10 @@ static bool acl_end_trans_and_close_tables(
     */
     DBUG_EXECUTE_IF("wl14084_acl_ddl_error_before_cache_reload_trigger_timeout",
                     sleep(2););
-    reload_acl_caches(*thd, true, true, modified_user_lock_state_list);
-    close_thread_tables(*thd);
+    reload_acl_caches(thd, true, true, modified_user_lock_state_list);
+    close_thread_tables(thd);
   }
-  thd->mdl_context.release_transactional_locks();
+  thd.mdl_context.release_transactional_locks();
 
   return result;
 }
@@ -776,7 +776,7 @@ bool log_and_commit_acl_ddl(
     mysql_rewrite_acl_query(thd, rlb, Consumer_type::TEXTLOG, rewrite_params);
   }
 
-  if (acl_end_trans_and_close_tables(&thd, result,
+  if (acl_end_trans_and_close_tables(thd, result,
                                      modified_user_lock_state_list)) {
     result = true;
   }
