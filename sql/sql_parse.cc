@@ -6611,17 +6611,17 @@ static void sql_kill(THD &thd, my_thread_id id, bool only_kill_query) {
 class Kill_non_super_conn : public Do_THD_Impl {
  private:
   /* THD of connected client. */
-  THD *m_client_thd;
+  THD &m_client_thd;
   bool m_is_client_regular_user;
 
  public:
-  Kill_non_super_conn(THD &thd) : m_client_thd(&thd) {
-    assert(m_client_thd->security_context()->check_access(SUPER_ACL) ||
-           (m_client_thd->is_connection_admin() &&
-            m_client_thd->security_context()
+  explicit Kill_non_super_conn(THD &thd) : m_client_thd(thd) {
+    assert(m_client_thd.security_context()->check_access(SUPER_ACL) ||
+           (m_client_thd.is_connection_admin() &&
+            m_client_thd.security_context()
                 ->has_global_grant(STRING_WITH_LEN("SYSTEM_VARIABLES_ADMIN"))
                 .first));
-    m_is_client_regular_user = !m_client_thd->is_system_user();
+    m_is_client_regular_user = !m_client_thd.is_system_user();
   }
 
   void operator()(THD *thd_to_kill) override {
