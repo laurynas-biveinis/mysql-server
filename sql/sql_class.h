@@ -890,7 +890,7 @@ extern "C" void my_message_sql(uint error, const char *str, myf MyFlags);
 */
 class Transactional_ddl_context {
  public:
-  explicit Transactional_ddl_context(THD &thd) : m_thd(&thd) {}
+  explicit Transactional_ddl_context(THD &thd) : m_thd(thd) {}
 
   ~Transactional_ddl_context() {
     assert(!m_hton);
@@ -908,7 +908,7 @@ class Transactional_ddl_context {
 
  private:
   // The current thread.
-  THD *m_thd{nullptr};
+  THD &m_thd;
 
   // Handlerton pointer to table's engine begin created.
   const handlerton *m_hton{nullptr};
