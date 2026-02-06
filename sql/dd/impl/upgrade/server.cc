@@ -173,17 +173,17 @@ std::set<uint> Bootstrap_error_handler::m_allowlist_errors;
  ***************************************************************************/
 
 Routine_event_context_guard::Routine_event_context_guard(THD &thd)
-    : m_thd(&thd) {
-  m_sql_mode = m_thd->variables.sql_mode;
-  m_client_cs = m_thd->variables.character_set_client;
-  m_connection_cl = m_thd->variables.collation_connection;
-  m_saved_time_zone = m_thd->variables.time_zone;
+    : m_thd(thd) {
+  m_sql_mode = m_thd.variables.sql_mode;
+  m_client_cs = m_thd.variables.character_set_client;
+  m_connection_cl = m_thd.variables.collation_connection;
+  m_saved_time_zone = m_thd.variables.time_zone;
 }
 Routine_event_context_guard::~Routine_event_context_guard() {
-  m_thd->variables.sql_mode = m_sql_mode;
-  m_thd->variables.character_set_client = m_client_cs;
-  m_thd->variables.collation_connection = m_connection_cl;
-  m_thd->variables.time_zone = m_saved_time_zone;
+  m_thd.variables.sql_mode = m_sql_mode;
+  m_thd.variables.character_set_client = m_client_cs;
+  m_thd.variables.collation_connection = m_connection_cl;
+  m_thd.variables.time_zone = m_saved_time_zone;
 }
 
 /***************************************************************************

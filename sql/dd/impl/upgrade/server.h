@@ -138,7 +138,7 @@ class Syntax_error_handler : public Internal_error_handler {
 */
 
 class Routine_event_context_guard {
-  THD *m_thd;
+  THD &m_thd;
   sql_mode_t m_sql_mode;
   ::Time_zone *m_saved_time_zone;
   const CHARSET_INFO *m_client_cs;

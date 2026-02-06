@@ -3734,7 +3734,7 @@ class Release_acl_cache_locks : public MDL_release_locks_visitor {
 */
 
 Acl_cache_lock_guard::Acl_cache_lock_guard(THD &thd, Acl_cache_lock_mode mode)
-    : m_thd(&thd), m_mode(mode), m_locked(false) {}
+    : m_thd(thd), m_mode(mode), m_locked(false) {}
 
 /**
   Explicitly take lock on Acl_cache_lock_cache object.
@@ -3762,10 +3762,10 @@ bool Acl_cache_lock_guard::lock(bool raise_error) /* = true */
       m_mode == Acl_cache_lock_mode::READ_MODE ? MDL_SHARED : MDL_EXCLUSIVE,
       MDL_EXPLICIT);
   Acl_cache_error_handler handler;
-  m_thd->push_internal_handler(&handler);
+  m_thd.push_internal_handler(&handler);
   m_locked =
-      !m_thd->mdl_context.acquire_lock(&lock_request, ACL_CACHE_LOCK_TIMEOUT);
-  m_thd->pop_internal_handler();
+      !m_thd.mdl_context.acquire_lock(&lock_request, ACL_CACHE_LOCK_TIMEOUT);
+  m_thd.pop_internal_handler();
 
   if (!m_locked && raise_error)
     my_error(ER_CANNOT_LOCK_USER_MANAGEMENT_CACHES, MYF(0));
@@ -3796,7 +3796,7 @@ void Acl_cache_lock_guard::unlock() {
   */
   if (m_locked) {
     Release_acl_cache_locks lock_visitor;
-    m_thd->mdl_context.release_locks(&lock_visitor);
+    m_thd.mdl_context.release_locks(&lock_visitor);
     m_locked = false;
   }
 }
@@ -3810,7 +3810,7 @@ void Acl_cache_lock_guard::unlock() {
 */
 
 bool Acl_cache_lock_guard::already_locked() {
-  return m_thd->mdl_context.owns_equal_or_stronger_lock(
+  return m_thd.mdl_context.owns_equal_or_stronger_lock(
       MDL_key::ACL_CACHE, "", "",
       m_mode == Acl_cache_lock_mode::READ_MODE ? MDL_SHARED : MDL_EXCLUSIVE);
 }

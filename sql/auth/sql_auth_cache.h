@@ -801,7 +801,7 @@ class Acl_cache_lock_guard {
 
  private:
   /** Handle to THD object */
-  THD *m_thd;
+  THD &m_thd;
   /** Lock mode */
   Acl_cache_lock_mode m_mode;
   /** Lock status */

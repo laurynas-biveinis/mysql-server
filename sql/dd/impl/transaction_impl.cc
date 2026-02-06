@@ -104,7 +104,7 @@ bool Open_dictionary_tables_ctx::open_tables() {
        (m_ignore_global_read_lock ? MYSQL_OPEN_IGNORE_GLOBAL_READ_LOCK : 0));
   uint counter;
 
-  if (::open_tables(*m_thd, &table_list, &counter, flags)) return true;
+  if (::open_tables(m_thd, &table_list, &counter, flags)) return true;
 
   /*
     Data-dictionary tables must use storage engine supporting attachable
@@ -121,7 +121,7 @@ bool Open_dictionary_tables_ctx::open_tables() {
   }
 
   // Lock the tables.
-  if (lock_dictionary_tables(*m_thd, table_list, counter, flags)) return true;
+  if (lock_dictionary_tables(m_thd, table_list, counter, flags)) return true;
 
   return false;
 }
@@ -137,36 +137,36 @@ Raw_table *Open_dictionary_tables_ctx::get_table(
 
 Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD &thd)
     : otx(thd, TL_WRITE),
-      m_thd(&thd),
+      m_thd(thd),
       m_kill_immunizer(thd),
       m_query_tables_list_backup(new Query_tables_list()),
       m_saved_in_sub_stmt(thd.in_sub_stmt),
       m_saved_time_zone_used(thd.time_zone_used),
       m_saved_auto_increment_increment(
           thd.variables.auto_increment_increment) {
-  m_saved_check_for_truncated_fields = m_thd->check_for_truncated_fields;
+  m_saved_check_for_truncated_fields = m_thd.check_for_truncated_fields;
 
-  m_saved_mode = m_thd->variables.sql_mode;
-  m_thd->variables.sql_mode = 0;  // Reset during DD operations
+  m_saved_mode = m_thd.variables.sql_mode;
+  m_thd.variables.sql_mode = 0;  // Reset during DD operations
 
   /*
     Backup and reset part of LEX which will be accessed while opening
     and closing data-dictionary tables.
   */
-  m_thd->lex->reset_n_backup_query_tables_list(m_query_tables_list_backup);
+  m_thd.lex->reset_n_backup_query_tables_list(m_query_tables_list_backup);
 
-  m_thd->reset_n_backup_open_tables_state(&m_open_tables_state_backup,
-                                          Open_tables_state::SYSTEM_TABLES);
+  m_thd.reset_n_backup_open_tables_state(&m_open_tables_state_backup,
+                                         Open_tables_state::SYSTEM_TABLES);
 
-  if ((m_saved_binlog_row_based = m_thd->is_current_stmt_binlog_format_row()))
-    m_thd->clear_current_stmt_binlog_format_row();
+  if ((m_saved_binlog_row_based = m_thd.is_current_stmt_binlog_format_row()))
+    m_thd.clear_current_stmt_binlog_format_row();
 
   // Disable bin logging
-  m_saved_options = m_thd->variables.option_bits;
-  m_thd->variables.option_bits &= ~OPTION_BIN_LOG;
+  m_saved_options = m_thd.variables.option_bits;
+  m_thd.variables.option_bits &= ~OPTION_BIN_LOG;
 
   // Set bit to indicate that the thread is updating the data dictionary tables.
-  m_thd->variables.option_bits |= OPTION_DD_UPDATE_CONTEXT;
+  m_thd.variables.option_bits |= OPTION_DD_UPDATE_CONTEXT;
 
   /*
     In @@autocommit=1 mode InnoDB automatically commits its transaction when
@@ -179,52 +179,52 @@ Update_dictionary_tables_ctx::Update_dictionary_tables_ctx(THD &thd)
     mode. This means that all DDL statements using Update_dictionary_tables_ctx
     to update data-dictionary need to turn off @@autocommit for its duration.
   */
-  assert((m_thd->variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
-         !(m_thd->variables.option_bits & OPTION_AUTOCOMMIT));
+  assert((m_thd.variables.option_bits & OPTION_NOT_AUTOCOMMIT) &&
+         !(m_thd.variables.option_bits & OPTION_AUTOCOMMIT));
 
   // Store current intervals.
-  m_thd->auto_inc_intervals_in_cur_stmt_for_binlog.swap(
+  m_thd.auto_inc_intervals_in_cur_stmt_for_binlog.swap(
       &m_auto_inc_intervals_in_cur_stmt_for_binlog_saved);
 
   // Store current interval.
-  m_thd->auto_inc_intervals_forced.swap(&m_auto_inc_intervals_forced_saved);
+  m_thd.auto_inc_intervals_forced.swap(&m_auto_inc_intervals_forced_saved);
 
-  m_thd->variables.auto_increment_increment = 1;
+  m_thd.variables.auto_increment_increment = 1;
 
-  m_thd->in_sub_stmt = 0;
+  m_thd.in_sub_stmt = 0;
 
-  m_thd->time_zone_used = false;
+  m_thd.time_zone_used = false;
 }
 
 Update_dictionary_tables_ctx::~Update_dictionary_tables_ctx() {
   // Close all the tables that are open till now.
-  close_thread_tables(*m_thd);
+  close_thread_tables(m_thd);
 
-  m_thd->check_for_truncated_fields = m_saved_check_for_truncated_fields;
-  m_thd->variables.sql_mode = m_saved_mode;
+  m_thd.check_for_truncated_fields = m_saved_check_for_truncated_fields;
+  m_thd.variables.sql_mode = m_saved_mode;
 
-  m_thd->variables.option_bits = m_saved_options;
+  m_thd.variables.option_bits = m_saved_options;
 
-  if (m_saved_binlog_row_based) m_thd->set_current_stmt_binlog_format_row();
+  if (m_saved_binlog_row_based) m_thd.set_current_stmt_binlog_format_row();
   m_saved_binlog_row_based = false;
 
-  m_thd->restore_backup_open_tables_state(&m_open_tables_state_backup);
+  m_thd.restore_backup_open_tables_state(&m_open_tables_state_backup);
 
-  m_thd->lex->restore_backup_query_tables_list(m_query_tables_list_backup);
+  m_thd.lex->restore_backup_query_tables_list(m_query_tables_list_backup);
 
   // Restore auto_inc_intervals_in_cur_stmt_for_binlog
   m_auto_inc_intervals_in_cur_stmt_for_binlog_saved.clear();  // XXX: remove?
   m_auto_inc_intervals_in_cur_stmt_for_binlog_saved.swap(
-      &m_thd->auto_inc_intervals_in_cur_stmt_for_binlog);
+      &m_thd.auto_inc_intervals_in_cur_stmt_for_binlog);
 
   // Restore forced auto-inc interva.
-  m_auto_inc_intervals_forced_saved.swap(&m_thd->auto_inc_intervals_forced);
+  m_auto_inc_intervals_forced_saved.swap(&m_thd.auto_inc_intervals_forced);
 
-  m_thd->variables.auto_increment_increment = m_saved_auto_increment_increment;
+  m_thd.variables.auto_increment_increment = m_saved_auto_increment_increment;
 
-  m_thd->in_sub_stmt = m_saved_in_sub_stmt;
+  m_thd.in_sub_stmt = m_saved_in_sub_stmt;
 
-  m_thd->time_zone_used = m_saved_time_zone_used;
+  m_thd.time_zone_used = m_saved_time_zone_used;
 
   delete m_query_tables_list_backup;
 }
