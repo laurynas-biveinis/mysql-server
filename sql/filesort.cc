@@ -660,7 +660,7 @@ Filesort::Filesort(THD &thd, Mem_root_array<TABLE *> tables_arg,
                    bool keep_buffers_arg, ORDER *order, ha_rows limit_arg,
                    bool remove_duplicates, bool force_sort_rowids,
                    bool unwrap_rollup)
-    : m_thd(&thd),
+    : m_thd(thd),
       tables(std::move(tables_arg)),
       keep_buffers(keep_buffers_arg),
       limit(limit_arg),

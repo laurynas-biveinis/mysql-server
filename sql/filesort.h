@@ -51,7 +51,7 @@ enum class Addon_fields_status;
 */
 class Filesort {
  public:
-  THD *m_thd;
+  THD &m_thd;
   /// The tables we are sorting.
   Mem_root_array<TABLE *> tables;
   /// If true, do not free the filesort buffers (use if you expect to sort many
