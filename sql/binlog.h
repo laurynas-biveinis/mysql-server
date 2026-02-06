@@ -1022,7 +1022,7 @@ class MYSQL_BIN_LOG : public TC_LOG {
 };
 
 struct LOAD_FILE_INFO {
-  THD *thd;
+  THD &thd;
   my_off_t last_pos_in_file;
   bool logged_data_file, log_delayed;
 };

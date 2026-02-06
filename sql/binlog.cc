@@ -3333,7 +3333,7 @@ int log_loaded_block(IO_CACHE *file) {
   uchar *buffer = (uchar *)my_b_get_buffer_start(file);
   uint max_event_size = current_thd->variables.max_allowed_packet;
   lf_info = (LOAD_FILE_INFO *)file->arg;
-  if (lf_info->thd->is_current_stmt_binlog_format_row()) return 0;
+  if (lf_info->thd.is_current_stmt_binlog_format_row()) return 0;
   if (lf_info->last_pos_in_file != HA_POS_ERROR &&
       lf_info->last_pos_in_file >= my_b_get_pos_in_file(file))
     return 0;
@@ -3343,12 +3343,12 @@ int log_loaded_block(IO_CACHE *file) {
       block_len -= min(block_len, max_event_size)) {
     lf_info->last_pos_in_file = my_b_get_pos_in_file(file);
     if (lf_info->logged_data_file) {
-      Append_block_log_event a(lf_info->thd, lf_info->thd->db().str, buffer,
+      Append_block_log_event a(&lf_info->thd, lf_info->thd.db().str, buffer,
                                min(block_len, max_event_size),
                                lf_info->log_delayed);
       if (mysql_bin_log.write_event(&a)) return 1;
     } else {
-      Begin_load_query_log_event b(lf_info->thd, lf_info->thd->db().str, buffer,
+      Begin_load_query_log_event b(&lf_info->thd, lf_info->thd.db().str, buffer,
                                    min(block_len, max_event_size),
                                    lf_info->log_delayed);
       if (mysql_bin_log.write_event(&b)) return 1;

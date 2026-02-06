@@ -837,7 +837,7 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
   const String *enclosed = m_exchange.field.enclosed;
   bool is_fifo = false;
   Query_block *select = thd.lex->query_block;
-  LOAD_FILE_INFO lf_info;
+  LOAD_FILE_INFO lf_info{thd, 0, false, false};
   THD::killed_state killed_status = THD::NOT_KILLED;
   bool is_concurrent;
   bool transactional_table;
@@ -1171,7 +1171,6 @@ bool Sql_cmd_load_table::execute_inner(THD &thd,
   }
 
   if (mysql_bin_log.is_open()) {
-    lf_info.thd = &thd;
     lf_info.logged_data_file = false;
     lf_info.last_pos_in_file = HA_POS_ERROR;
     lf_info.log_delayed = transactional_table;
@@ -1355,7 +1354,7 @@ bool Sql_cmd_load_table::write_execute_load_query_log_event(
   }
   append_identifier(&thd, &string_buf, table_name_arg, strlen(table_name_arg));
   tbl = string_buf.c_ptr_safe();
-  Load_query_generator gen(&thd, &m_exchange, tdb, tbl, is_concurrent,
+  Load_query_generator gen(thd, &m_exchange, tdb, tbl, is_concurrent,
                            duplicates == DUP_REPLACE, thd.lex->is_ignore());
   query = gen.generate(&fname_start, &fname_end);
 

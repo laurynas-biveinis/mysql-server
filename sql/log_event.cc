@@ -7428,7 +7428,7 @@ int Execute_load_query_log_event::do_apply_event(Relay_log_info const *rli) {
    Load_query_generator is used to generate the LOAD DATA statement for binlog
 ******************************************************************************/
 
-Load_query_generator::Load_query_generator(THD *thd_arg, const sql_exchange *ex,
+Load_query_generator::Load_query_generator(THD &thd_arg, const sql_exchange *ex,
                                            const char *db_arg,
                                            const char *table_name_arg,
                                            bool is_concurrent_arg, bool replace,
@@ -7446,8 +7446,8 @@ Load_query_generator::Load_query_generator(THD *thd_arg, const sql_exchange *ex,
 }
 
 const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
-  assert(thd->lex->sql_command == SQLCOM_LOAD);
-  auto cmd = down_cast<Sql_cmd_load_table *>(thd->lex->m_sql_cmd);
+  assert(thd.lex->sql_command == SQLCOM_LOAD);
+  auto cmd = down_cast<Sql_cmd_load_table *>(thd.lex->m_sql_cmd);
 
   str.append("LOAD DATA ");
 
@@ -7506,10 +7506,10 @@ const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
 
     for (Item *item : cmd->m_opt_fields_or_vars) {
       if (item->type() == Item::FIELD_ITEM || item->type() == Item::REF_ITEM)
-        append_identifier(thd, &str, item->item_name.ptr(),
+        append_identifier(&thd, &str, item->item_name.ptr(),
                           strlen(item->item_name.ptr()));
       else
-        item->print(thd, &str, QT_ORDINARY);
+        item->print(&thd, &str, QT_ORDINARY);
       str.append(", ");
     }
     // remove the last ", "
@@ -7525,7 +7525,7 @@ const String *Load_query_generator::generate(size_t *fn_start, size_t *fn_end) {
     for (Item *item : cmd->m_opt_set_fields) {
       String *s = ls++;
 
-      append_identifier(thd, &str, item->item_name.ptr(),
+      append_identifier(&thd, &str, item->item_name.ptr(),
                         strlen(item->item_name.ptr()));
       str.append(*s);
       str.append(", ");

@@ -2352,7 +2352,7 @@ class Execute_load_query_log_event
 #if defined MYSQL_SERVER
 class Load_query_generator {
  public:
-  Load_query_generator(THD *thd_arg, const sql_exchange *ex, const char *db_arg,
+  Load_query_generator(THD &thd_arg, const sql_exchange *ex, const char *db_arg,
                        const char *table_name_arg, bool is_concurrent_arg,
                        bool replace, bool ignore);
 
@@ -2363,7 +2363,7 @@ class Load_query_generator {
   String str;
   char *buf[2048];
 
-  THD *thd;
+  THD &thd;
   const sql_exchange *sql_ex;
   const char *db;
   const char *table_name;
