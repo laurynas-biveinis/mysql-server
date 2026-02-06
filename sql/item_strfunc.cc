@@ -829,7 +829,7 @@ namespace {
 class Thd_parse_modifier {
  public:
   Thd_parse_modifier(THD &thd, uchar *token_buffer)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_arena(&m_mem_root, Query_arena::STMT_REGULAR_EXECUTION),
         m_backed_up_lex(thd.lex),
         m_saved_parser_state(thd.m_parser_state),
@@ -844,16 +844,16 @@ class Thd_parse_modifier {
 
   ~Thd_parse_modifier() {
     lex_end(&m_lex);
-    m_thd->lex = m_backed_up_lex;
-    m_thd->set_query_arena(m_arena);
-    m_thd->m_parser_state = m_saved_parser_state;
-    m_thd->m_digest = m_saved_digest;
-    m_thd->variables.character_set_client = m_cs;
-    m_thd->update_charset();
+    m_thd.lex = m_backed_up_lex;
+    m_thd.set_query_arena(m_arena);
+    m_thd.m_parser_state = m_saved_parser_state;
+    m_thd.m_digest = m_saved_digest;
+    m_thd.variables.character_set_client = m_cs;
+    m_thd.update_charset();
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   MEM_ROOT m_mem_root;
   Query_arena m_arena;
   LEX *m_backed_up_lex;

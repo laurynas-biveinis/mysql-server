@@ -7315,13 +7315,13 @@ uint64_t Item_func_get_system_var::hash() {
 
 Audit_global_variable_get_event::Audit_global_variable_get_event(
     THD &thd, Item_func_get_system_var *item, uchar cache_type)
-    : m_thd(&thd), m_item(item), m_val_type(cache_type) {
+    : m_thd(thd), m_item(item), m_val_type(cache_type) {
   // Variable is of GLOBAL scope.
   const bool is_global_var = m_item->var_scope == OPT_GLOBAL;
 
   // Event is already audited for the same query.
   const bool event_is_audited =
-      m_item->cache_present != 0 && m_item->used_query_id == m_thd->query_id;
+      m_item->cache_present != 0 && m_item->used_query_id == m_thd.query_id;
 
   m_audit_event = (is_global_var && !event_is_audited);
 }
@@ -7338,11 +7338,11 @@ Audit_global_variable_get_event::~Audit_global_variable_get_event() {
     String str;
     String *outStr = nullptr;
 
-    if (!m_item->cached_null_value || !m_thd->is_error()) {
+    if (!m_item->cached_null_value || !m_thd.is_error()) {
       outStr = &str;
 
       assert(m_item->cache_present != 0 &&
-             m_item->used_query_id == m_thd->query_id);
+             m_item->used_query_id == m_thd.query_id);
 
       if (m_item->cache_present & GET_SYS_VAR_CACHE_STRING)
         outStr = &m_item->cached_strval;
@@ -7354,7 +7354,7 @@ Audit_global_variable_get_event::~Audit_global_variable_get_event() {
     }
 
     mysql_event_tracking_global_variable_notify(
-        m_thd, AUDIT_EVENT(EVENT_TRACKING_GLOBAL_VARIABLE_GET),
+        &m_thd, AUDIT_EVENT(EVENT_TRACKING_GLOBAL_VARIABLE_GET),
         m_item->var_tracker.get_var_name(), outStr ? outStr->ptr() : nullptr,
         outStr ? outStr->length() : 0);
   }

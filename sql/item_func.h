@@ -3526,7 +3526,7 @@ class Audit_global_variable_get_event {
 
  private:
   // Thread handle.
-  THD *m_thd;
+  THD &m_thd;
 
   // Item_func_get_system_var instance.
   Item_func_get_system_var *m_item;
