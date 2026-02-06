@@ -253,7 +253,7 @@ class Grant_validator {
                            const List<LEX_CSTRING> &dynamic_privilege,
                            bool grant_all, LEX_GRANT_AS *grant_as,
                            TABLE *dynamic_priv_table)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_db(db),
         m_user_list(user_list),
         m_rights(rights),
@@ -274,7 +274,7 @@ class Grant_validator {
   bool validate_and_process_grant_as();
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   const char *m_db;
   const List<LEX_USER> &m_user_list;
   Access_bitmask m_rights;
@@ -293,7 +293,7 @@ class Grant_validator {
 */
 Grant_validator::~Grant_validator() {
   if (m_restore)
-    m_thd->security_context()->restore_security_context(*m_thd, m_backup);
+    m_thd.security_context()->restore_security_context(m_thd, m_backup);
 }
 
 /**
@@ -305,14 +305,14 @@ bool Grant_validator::mask_and_return_error() {
   DBUG_TRACE;
   /* Restore security context */
   if (m_restore)
-    m_thd->security_context()->restore_security_context(*m_thd, m_backup);
+    m_thd.security_context()->restore_security_context(m_thd, m_backup);
   m_restore = false;
   /*
     Any error set before this point may potentially give away
     information about user and/or role. So, clear any error
     that may have been raised and replace it with a generic error.
   */
-  m_thd->get_stmt_da()->reset_diagnostics_area();
+  m_thd.get_stmt_da()->reset_diagnostics_area();
   my_error(ER_UKNOWN_AUTH_ID_OR_ACCESS_DENIED_FOR_GRANT_AS, MYF(0));
   return true;
 }
@@ -329,24 +329,24 @@ bool Grant_validator::validate_and_process_grant_as() {
 
   if (m_grant_as == nullptr || !m_grant_as->grant_as_used) return false;
 
-  LEX_USER *user = get_current_user(*m_thd, m_grant_as->user);
+  LEX_USER *user = get_current_user(m_thd, m_grant_as->user);
   if (user == nullptr) return mask_and_return_error();
 
   /* Change security context */
-  if (m_security_context.change_security_context(*m_thd, user->user, user->host,
+  if (m_security_context.change_security_context(m_thd, user->user, user->host,
                                                  nullptr, &m_backup, true))
     return mask_and_return_error();
 
   m_restore = true;
 
-  Roles::Role_activation role_activation(*m_thd, m_thd->security_context(),
+  Roles::Role_activation role_activation(m_thd, m_thd.security_context(),
                                          m_grant_as->role_type,
                                          m_grant_as->role_list, false);
 
   if (role_activation.activate()) return mask_and_return_error();
 
   /* Compare restrictions */
-  Restrictions this_restrictions = m_thd->security_context()->restrictions();
+  Restrictions this_restrictions = m_thd.security_context()->restrictions();
   const Restrictions other_restrictions = m_backup->restrictions();
   if (this_restrictions.has_more_db_restrictions(other_restrictions, m_rights))
     return mask_and_return_error();
@@ -363,7 +363,7 @@ bool Grant_validator::validate_and_process_grant_as() {
 */
 bool Grant_validator::validate_system_user_privileges() {
   DBUG_TRACE;
-  if (check_system_user_privilege(*m_thd, m_user_list)) return true;
+  if (check_system_user_privilege(m_thd, m_user_list)) return true;
   return false;
 }
 
@@ -384,7 +384,7 @@ bool Grant_validator::validate_dynamic_privileges() {
   /* Sanity checks for dynamic privileges */
   if (!m_db && (m_dynamic_privilege.elements > 0 || m_grant_all)) {
     LEX_CSTRING *priv;
-    const Update_dynamic_privilege_table update_table(*m_thd,
+    const Update_dynamic_privilege_table update_table(m_thd,
                                                       m_dynamic_priv_table);
     List<LEX_CSTRING> *privileges_to_check;
     if (m_grant_all) {
@@ -392,10 +392,10 @@ bool Grant_validator::validate_dynamic_privileges() {
         Copy all currently available dynamic privileges to the list of
         dynamic privileges to grant.
       */
-      privileges_to_check = new (m_thd->mem_root) List<LEX_CSTRING>;
-      iterate_all_dynamic_privileges(*m_thd, [&](const char *str) {
+      privileges_to_check = new (m_thd.mem_root) List<LEX_CSTRING>;
+      iterate_all_dynamic_privileges(m_thd, [&](const char *str) {
         LEX_CSTRING *new_str =
-            reinterpret_cast<LEX_CSTRING *>(m_thd->alloc(sizeof(LEX_CSTRING)));
+            reinterpret_cast<LEX_CSTRING *>(m_thd.alloc(sizeof(LEX_CSTRING)));
         new_str->str = str;
         new_str->length = strlen(str);
         privileges_to_check->push_back(new_str);
@@ -406,15 +406,15 @@ bool Grant_validator::validate_dynamic_privileges() {
           &const_cast<List<LEX_CSTRING> &>(m_dynamic_privilege);
     List_iterator<LEX_CSTRING> priv_it(*privileges_to_check);
     bool error = false;
-    Security_context *sctx = m_thd->security_context();
+    Security_context *sctx = m_thd.security_context();
     while ((priv = priv_it++) && !error) {
       if (!m_grant_all && !m_revoke) {
         std::string s(priv->str, priv->length);
         if (is_dynamic_privilege_deprecated(s))
           push_warning_printf(
-              m_thd, Sql_condition::SL_WARNING,
+              &m_thd, Sql_condition::SL_WARNING,
               ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT,
-              ER_THD(m_thd, ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT),
+              ER_THD(&m_thd, ER_WARN_DEPRECATED_DYNAMIC_PRIV_IN_GRANT),
               s.c_str());
       }
       /*
@@ -431,7 +431,7 @@ bool Grant_validator::validate_dynamic_privileges() {
         for future improvements where all privileges objects have their own
         grant option.
       */
-      if (check_access(*m_thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
+      if (check_access(m_thd, UPDATE_ACL, consts::mysql.c_str(), nullptr,
                        nullptr, true, true) &&
           !sctx->has_global_grant(priv->str, priv->length).second) {
         my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "GRANT OPTION");
@@ -447,7 +447,7 @@ bool Grant_validator::validate_dynamic_privileges() {
               const_cast<List<LEX_USER> &>(m_user_list));
           LEX_USER *user, *target_user;
           while ((target_user = str_list++)) {
-            if (!(user = get_current_user(*m_thd, target_user))) {
+            if (!(user = get_current_user(m_thd, target_user))) {
               my_error(ER_OUTOFMEMORY, MYF(0), sizeof(LEX_USER));
               return true;
             }

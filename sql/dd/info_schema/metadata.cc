@@ -97,7 +97,7 @@ namespace {
 class Update_context {
  public:
   Update_context(THD &thd, bool commit_gaurd)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_saved_var_tx_read_only(thd.variables.transaction_read_only),
         m_saved_tx_read_only(thd.tx_read_only),
         m_autocommit_guard(commit_gaurd ? &thd : nullptr),
@@ -109,11 +109,11 @@ class Update_context {
       Set tx_read_only to false to allow installing DD tables even
       if the server is started with --transaction-read-only=true.
     */
-    m_thd->variables.transaction_read_only = false;
-    m_thd->tx_read_only = false;
+    m_thd.variables.transaction_read_only = false;
+    m_thd.tx_read_only = false;
 
     if (m_mdl_handler.ensure_locked(INFORMATION_SCHEMA_NAME.str) ||
-        m_thd->dd_client()->acquire(INFORMATION_SCHEMA_NAME.str, &m_schema_obj))
+        m_thd.dd_client()->acquire(INFORMATION_SCHEMA_NAME.str, &m_schema_obj))
       m_schema_obj = nullptr;
 
     assert(m_schema_obj);
@@ -121,8 +121,8 @@ class Update_context {
 
   ~Update_context() {
     // Restore thd state.
-    m_thd->variables.transaction_read_only = m_saved_var_tx_read_only;
-    m_thd->tx_read_only = m_saved_tx_read_only;
+    m_thd.variables.transaction_read_only = m_saved_var_tx_read_only;
+    m_thd.tx_read_only = m_saved_tx_read_only;
   }
 
   const dd::Schema *info_schema() { return m_schema_obj; }
@@ -134,7 +134,7 @@ class Update_context {
   std::vector<dd::String_type> *plugin_names() { return m_plugin_names; }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   bool m_saved_var_tx_read_only;
   bool m_saved_tx_read_only;
   Disable_autocommit_guard m_autocommit_guard;
@@ -155,16 +155,16 @@ class Update_context {
 class View_metadata_update_ctx {
  public:
   View_metadata_update_ctx(THD &thd, bool is_drop_tbl_op)
-      : m_thd(&thd), m_saved_sql_command(thd.lex->sql_command) {
-    m_thd->lex->sql_command =
+      : m_thd(thd), m_saved_sql_command(thd.lex->sql_command) {
+    m_thd.lex->sql_command =
         is_drop_tbl_op ? SQLCOM_UNINSTALL_PLUGIN : SQLCOM_INSTALL_PLUGIN;
   }
 
-  ~View_metadata_update_ctx() { m_thd->lex->sql_command = m_saved_sql_command; }
+  ~View_metadata_update_ctx() { m_thd.lex->sql_command = m_saved_sql_command; }
 
  private:
   // Thread Handle.
-  THD *m_thd;
+  THD &m_thd;
 
   // Saved SQL command.
   enum_sql_command m_saved_sql_command;

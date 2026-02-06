@@ -878,7 +878,7 @@ void reset_hash_map(hash_map_type *hash_map) {
 class SpillState {
  public:
   SpillState(THD &thd, MEM_ROOT *mem_root)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_chunk_files(mem_root),
         m_row_counts(mem_root, HashJoinIterator::kMaxChunks) {}
 
@@ -1057,7 +1057,7 @@ class SpillState {
   // Save away the contents of the row that made the hash table run out of
   // memory - for later processing
   bool save_offending_row();
-  THD *thd() { return m_thd; }
+  THD *thd() { return &m_thd; }
 
  private:
   /**
@@ -1095,7 +1095,7 @@ class SpillState {
   */
   bool append_hash_map_to_HF();
 
-  THD *m_thd;
+  THD &m_thd;
 
   /// If not SS_NONE, we have detected an overflow in the in-memory hash map
   /// while reading the left(-most) operand of an INTERSECT or EXCEPT operation
@@ -3088,7 +3088,7 @@ bool SpillState::compute_chunk_file_sets(const Operand *current_operand) {
     return true;
   }
 
-  Opt_trace_context *const trace = &m_thd->opt_trace;
+  Opt_trace_context *const trace = &m_thd.opt_trace;
   Opt_trace_object trace_wrapper(trace);
   Opt_trace_object trace_exec(trace, "spill to disk initiated");
   trace_exec.add("chunk files",
@@ -3110,7 +3110,7 @@ bool SpillState::initialize_first_HF_chunk_files() {
       return true;
     }
     // Initialize counters matrix
-    Mem_root_array<CountPair> ma(m_thd->mem_root, 1);
+    Mem_root_array<CountPair> ma(m_thd.mem_root, 1);
     if (ma.resize(m_no_of_chunk_file_sets)) {
       return true;
     }
@@ -3276,13 +3276,13 @@ bool SpillState::save_operand_to_IF_chunk_files(
 
       if (set == 0) {
         int error = current_operand->subquery_iterator->Read();
-        if (error > 0 || m_thd->is_error()) return true;
+        if (error > 0 || m_thd.is_error()) return true;
         if (error < 0) {
           done = true;  // done reading the rest of left operand
         } else {
           // Materialize items for this row.
           if (current_operand->copy_items) {
-            if (copy_funcs(current_operand->temp_table_param, *m_thd))
+            if (copy_funcs(current_operand->temp_table_param, m_thd))
               return true;
           }
           if (StoreFromTableBuffers(m_table_collection, &m_row_buffer))
@@ -3489,13 +3489,13 @@ bool SpillState::simulated_secondary_overflow(bool *spill) {
       "in debug_set_operations_secondary_overflow_at too high: should be "
       "lower than or equal to:";
   // Have we indicated a value?
-  if (strlen(m_thd->variables.debug_set_operations_secondary_overflow_at) > 0 &&
+  if (strlen(m_thd.variables.debug_set_operations_secondary_overflow_at) > 0 &&
       m_simulated_set_idx == std::numeric_limits<size_t>::max()) {
     // Parse out variables with
     // syntax: <set-idx:integer 0-based> <chunk-idx:integer 0-based>
     // <row_no:integer 1-based>
     int tokens =
-        sscanf(m_thd->variables.debug_set_operations_secondary_overflow_at,
+        sscanf(m_thd.variables.debug_set_operations_secondary_overflow_at,
                "%zu %zu %zu", &m_simulated_set_idx, &m_simulated_chunk_idx,
                &m_simulated_row_no);
     if (tokens != 3 || m_simulated_row_no < 1 ||

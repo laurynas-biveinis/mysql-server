@@ -7821,21 +7821,21 @@ class Replace_field_processor_arg {
   Replace_field_processor_arg(THD &thd, List<Create_field> *fields,
                               const HA_CREATE_INFO *create_info,
                               const char *functional_index_name)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_fields(fields),
         m_create_info(create_info),
         m_functional_index_name(functional_index_name) {}
 
   const HA_CREATE_INFO *create_info() const { return m_create_info; }
 
-  const THD *thd() const { return m_thd; }
+  const THD &thd() const { return m_thd; }
 
   List<Create_field> const *fields() const { return m_fields; }
 
   const char *functional_index_name() const { return m_functional_index_name; }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   List<Create_field> *m_fields;
   const HA_CREATE_INFO *m_create_info;
   const char *m_functional_index_name;
@@ -7868,7 +7868,7 @@ bool Item_field::replace_field_processor(uchar *arg) {
   }
 
   if (create_field) {
-    field = new (targ->thd()->mem_root) Create_field_wrapper(create_field);
+    field = new (targ->thd().mem_root) Create_field_wrapper(create_field);
     switch (create_field->sql_type) {
       case MYSQL_TYPE_VECTOR:
         my_error(ER_INCORRECT_TYPE, MYF(0), create_field->field_name,

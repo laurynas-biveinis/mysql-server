@@ -282,25 +282,25 @@ bool Table_ref::resolve_derived(THD &thd, bool apply_semijoin) {
   class Context_handler {
    public:
     Context_handler(THD &thd)
-        : m_thd(&thd),
+        : m_thd(thd),
           m_deny_window_func_saved(thd.lex->m_deny_window_func),
           m_derived_tables_processing_saved(thd.derived_tables_processing) {
       /*
         Window functions are allowed; they're aggregated in the derived
         table's definition.
       */
-      m_thd->lex->m_deny_window_func = 0;
-      m_thd->derived_tables_processing = true;
+      m_thd.lex->m_deny_window_func = 0;
+      m_thd.derived_tables_processing = true;
     }
 
     ~Context_handler() {
-      m_thd->lex->m_deny_window_func = m_deny_window_func_saved;
-      m_thd->derived_tables_processing = m_derived_tables_processing_saved;
+      m_thd.lex->m_deny_window_func = m_deny_window_func_saved;
+      m_thd.derived_tables_processing = m_derived_tables_processing_saved;
     }
 
    private:
     // Thread handle.
-    THD *m_thd;
+    THD &m_thd;
 
     // Saved state of THD::LEX::m_deny_window_func.
     nesting_map m_deny_window_func_saved;

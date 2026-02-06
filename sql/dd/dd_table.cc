@@ -509,22 +509,22 @@ bool fill_dd_columns_from_create_fields(THD &thd, dd::Abstract_table *tab_obj,
   // which is allocated for the same purpose.
   class Context_handler {
    private:
-    THD *m_thd;
+    THD &m_thd;
     uchar *m_buf;
     enum_check_fields m_check_for_truncated_fields;
 
    public:
     Context_handler(THD &thd, uchar *buf)
-        : m_thd(&thd),
+        : m_thd(thd),
           m_buf(buf),
-          m_check_for_truncated_fields(m_thd->check_for_truncated_fields) {
+          m_check_for_truncated_fields(m_thd.check_for_truncated_fields) {
       // Set to warn about wrong default values.
-      m_thd->check_for_truncated_fields = CHECK_FIELD_WARN;
+      m_thd.check_for_truncated_fields = CHECK_FIELD_WARN;
     }
     ~Context_handler() {
       // Delete buffer and restore context.
       my_free(m_buf);
-      m_thd->check_for_truncated_fields = m_check_for_truncated_fields;
+      m_thd.check_for_truncated_fields = m_check_for_truncated_fields;
     }
   };
 

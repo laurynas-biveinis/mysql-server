@@ -82,26 +82,26 @@ class Diagnostics_area_handler_raii {
   Diagnostics_area_handler_raii(THD &thd,
                                 bool clear_diagnostics_area_on_success,
                                 bool reset_cond_info = false)
-      : m_thd(&thd),
+      : m_thd(thd),
         m_stmt_da(false),
         m_clear_diagnostics_area_on_success(clear_diagnostics_area_on_success) {
-    if (m_thd->is_error()) {
+    if (m_thd.is_error()) {
       /*
         If a statement is being executed after an error is occurred, then push
         temporary DA instance for statement execution.
       */
-      m_thd->push_diagnostics_area(&m_stmt_da);
+      m_thd.push_diagnostics_area(&m_stmt_da);
     } else {
       // Use caller DA otherwise.
-      if (reset_cond_info) m_thd->get_stmt_da()->reset_condition_info(thd);
-      m_thd->get_stmt_da()->reset_diagnostics_area();
+      if (reset_cond_info) m_thd.get_stmt_da()->reset_condition_info(thd);
+      m_thd.get_stmt_da()->reset_diagnostics_area();
     }
   }
 
   ~Diagnostics_area_handler_raii() {
-    if (m_thd->get_stmt_da() == &m_stmt_da) {
+    if (m_thd.get_stmt_da() == &m_stmt_da) {
       // Pop m_stmt_da instance from the DA stack.
-      m_thd->pop_diagnostics_area();
+      m_thd.pop_diagnostics_area();
 
       /*
         If error is reported for a statement being executed, then clear
@@ -109,27 +109,27 @@ class Diagnostics_area_handler_raii {
       */
       if (m_stmt_da.is_error()) {
         // Clear current diagnostics information.
-        m_thd->get_stmt_da()->reset_diagnostics_area();
-        m_thd->get_stmt_da()->reset_condition_info(*m_thd);
+        m_thd.get_stmt_da()->reset_diagnostics_area();
+        m_thd.get_stmt_da()->reset_condition_info(m_thd);
 
         // Copy diagnostics from src_da.
-        m_thd->get_stmt_da()->set_error_status(m_stmt_da.mysql_errno(),
+        m_thd.get_stmt_da()->set_error_status(m_stmt_da.mysql_errno(),
                                                m_stmt_da.message_text(),
                                                m_stmt_da.returned_sqlstate());
 
         // Copy warnings.
-        m_thd->get_stmt_da()->copy_sql_conditions_from_da(*m_thd, &m_stmt_da);
+        m_thd.get_stmt_da()->copy_sql_conditions_from_da(m_thd, &m_stmt_da);
       }
     } else {
       // Reset caller DA if statement execution is successful.
-      if (m_clear_diagnostics_area_on_success && !m_thd->is_error()) {
-        m_thd->get_stmt_da()->reset_diagnostics_area();
+      if (m_clear_diagnostics_area_on_success && !m_thd.is_error()) {
+        m_thd.get_stmt_da()->reset_diagnostics_area();
       }
     }
   }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
   Diagnostics_area m_stmt_da;
   bool m_clear_diagnostics_area_on_success;
 };
@@ -180,7 +180,7 @@ class PFS_instrumentation_handle_raii {
  public:
   PFS_instrumentation_handle_raii(THD &thd, std::string *new_query,
                                   PSI_statement_info *psi_info)
-      : m_thd(&thd) {
+      : m_thd(thd) {
     // Set query text of statement being execution for PFS instrumentation.
     assert(new_query != nullptr);
     m_saved_query_string = thd.query();
@@ -199,51 +199,51 @@ class PFS_instrumentation_handle_raii {
 #ifdef HAVE_PSI_INTERFACE
     // Set PSI_sp_share if statement is executed within SP.
     PSI_sp_share *sp_share = nullptr;
-    if (m_thd->sp_runtime_ctx != nullptr)
-      sp_share = m_thd->sp_runtime_ctx->sp->m_sp_share;
+    if (m_thd.sp_runtime_ctx != nullptr)
+      sp_share = m_thd.sp_runtime_ctx->sp->m_sp_share;
 
-    m_saved_parent_statement_psi = m_thd->m_statement_psi;
-    m_thd->m_statement_psi =
-        MYSQL_START_STATEMENT(&m_psi_state, psi_info->m_key, m_thd->db().str,
-                              m_thd->db().length, m_thd->charset(), sp_share);
+    m_saved_parent_statement_psi = m_thd.m_statement_psi;
+    m_thd.m_statement_psi =
+        MYSQL_START_STATEMENT(&m_psi_state, psi_info->m_key, m_thd.db().str,
+                              m_thd.db().length, m_thd.charset(), sp_share);
 #endif
 
     // Set statement digest.
-    m_saved_parent_digest = m_thd->m_digest;
-    m_thd->m_digest = &m_digest;
+    m_saved_parent_digest = m_thd.m_digest;
+    m_thd.m_digest = &m_digest;
   }
 
   ~PFS_instrumentation_handle_raii() {
     // Use parent digest.
-    m_thd->m_digest = m_saved_parent_digest;
+    m_thd.m_digest = m_saved_parent_digest;
     m_saved_parent_digest = nullptr;
 
     // End statement instrumentation.
 #ifdef HAVE_PSI_INTERFACE
-    MYSQL_END_STATEMENT(m_thd->m_statement_psi, m_thd->get_stmt_da());
+    MYSQL_END_STATEMENT(m_thd.m_statement_psi, m_thd.get_stmt_da());
 
-    m_thd->m_statement_psi = m_saved_parent_statement_psi;
+    m_thd.m_statement_psi = m_saved_parent_statement_psi;
     m_saved_parent_statement_psi = nullptr;
 #endif
 
     // Set query text of a parent statement.
-    m_thd->set_query(m_saved_query_string);
+    m_thd.set_query(m_saved_query_string);
 
     if (m_saved_rewritten_query.length() > 0) {
-      m_thd->swap_rewritten_query(m_saved_rewritten_query);
+      m_thd.swap_rewritten_query(m_saved_rewritten_query);
       m_saved_rewritten_query.mem_free();
     } else {
-      m_thd->reset_rewritten_query();
+      m_thd.reset_rewritten_query();
     }
 
-    set_query_for_display(*m_thd);
-    m_thd->set_safe_display(m_saved_safe_to_display);
+    set_query_for_display(m_thd);
+    m_thd.set_safe_display(m_saved_safe_to_display);
 
-    DEBUG_SYNC(m_thd, "wait_after_resetting_pfs_query_text");
+    DEBUG_SYNC(&m_thd, "wait_after_resetting_pfs_query_text");
   }
 
  private:
-  THD *m_thd{nullptr};
+  THD &m_thd;
 
   LEX_CSTRING m_saved_query_string;
   String m_saved_rewritten_query;
