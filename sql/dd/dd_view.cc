@@ -272,18 +272,18 @@ static bool fill_dd_view_columns(THD &thd, View *view_obj,
   // delete handler created for dummy table.
   class Context_handler {
    public:
-    Context_handler(THD &thd, handler *file) : m_thd(&thd), m_file(file) {
-      m_sql_mode = m_thd->variables.sql_mode;
-      m_thd->variables.sql_mode = 0;
+    Context_handler(THD &thd, handler *file) : m_thd(thd), m_file(file) {
+      m_sql_mode = m_thd.variables.sql_mode;
+      m_thd.variables.sql_mode = 0;
     }
     ~Context_handler() {
-      m_thd->variables.sql_mode = m_sql_mode;
+      m_thd.variables.sql_mode = m_sql_mode;
       if (m_file != nullptr) ::destroy_at(m_file);
     }
 
    private:
     // Thread Handle.
-    THD *m_thd;
+    THD &m_thd;
 
     // Handler object of dummy table.
     handler *m_file;

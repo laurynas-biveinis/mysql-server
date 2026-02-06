@@ -125,15 +125,15 @@ int injector::transaction::rollback() {
 
 // Utility class for changing THD::server_id in a limited scope
 class Change_server_id_scope {
-  THD *const m_thd;
+  THD &m_thd;
   const uint32 m_save_id;
 
  public:
   Change_server_id_scope(THD &thd, int32 new_server_id)
-      : m_thd(&thd), m_save_id(thd.server_id) {
-    m_thd->set_server_id(new_server_id);
+      : m_thd(thd), m_save_id(thd.server_id) {
+    m_thd.set_server_id(new_server_id);
   }
-  ~Change_server_id_scope() { m_thd->set_server_id(m_save_id); }
+  ~Change_server_id_scope() { m_thd.set_server_id(m_save_id); }
 };
 
 int injector::transaction::use_table(server_id_type sid, table tbl) {

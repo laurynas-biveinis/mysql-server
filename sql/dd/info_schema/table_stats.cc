@@ -120,8 +120,8 @@ inline bool is_persistent_statistics_expired(
 
 class Update_I_S_statistics_ctx {
  public:
-  Update_I_S_statistics_ctx(THD &thd) : m_thd(&thd) {
-    m_thd->begin_attachable_rw_transaction();
+  Update_I_S_statistics_ctx(THD &thd) : m_thd(thd) {
+    m_thd.begin_attachable_rw_transaction();
     /*
       Turn Autocommit OFF to avoid assert in dictionary write.
       Autocommit was switched ON by Attachable transaction.
@@ -130,10 +130,10 @@ class Update_I_S_statistics_ctx {
     thd.variables.option_bits |= OPTION_NOT_AUTOCOMMIT;
   }
 
-  ~Update_I_S_statistics_ctx() { m_thd->end_attachable_transaction(); }
+  ~Update_I_S_statistics_ctx() { m_thd.end_attachable_transaction(); }
 
  private:
-  THD *m_thd;
+  THD &m_thd;
 };
 
 /**
